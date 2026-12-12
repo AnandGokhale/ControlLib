@@ -52,6 +52,22 @@ For `min E(x)` subject to `A x = b`, the primal-dual vector field `primalDualFie
   — strongly convex, smooth `E`: strongly infinitesimally contracting in the weight
   `saddleWeight`.
 
+Redundant constraints, `A` not surjective with `b ∈ range A` and `a Π ⪯ A A†` for the orthogonal
+projection `Π` onto `range A`:
+
+* `PrimalDual.isTrajectoryOn_rangeRestrict`, `PrimalDual.starProjection_orthogonal_range_snd_eq`
+  — `(x, Π λ)` follows the primal-dual flow of the range restriction of `A`, and the
+  `ker A†`-component of `λ` is constant;
+* `PrimalDual.primalDualField_eq_zero_iff_of_kkt` — the equilibria are `{x⋆} × (λ⋆ + ker A†)`;
+* `PrimalDual.exists_norm_le_exp_of_smul_starProjection_le`,
+  `PrimalDual.tendsto_fst_of_smul_starProjection_le`,
+  `PrimalDual.tendsto_snd_of_smul_starProjection_le` — `(x, Π λ)` converges exponentially, `x` to
+  the minimizer and `λ` to the multiplier selected by its initial `ker A†`-component;
+* `PrimalDual.redundantSaddleWeight`, `PrimalDual.redundantSaddleWeight_lmi`,
+  `PrimalDual.inner_redundantSaddleWeight_primalDualField_sub_le` — the flow is strongly
+  infinitesimally semicontracting in a positive semidefinite weight with kernel
+  `{0} × ker A†`.
+
 Distributed optimization `min Σᵢ Eᵢ(xᵢ)` subject to consensus `(Bᵀ ⊗ I_V) x = 0`, for `B` with zero
 column sums and full column rank and `λ₂(B Bᵀ) > 0` (the incidence matrix of a tree):
 
@@ -62,6 +78,18 @@ column sums and full column rank and `λ₂(B Bᵀ) > 0` (the incidence matrix o
   `a_min = λ₂(B Bᵀ)`;
 * `PrimalDual.tendsto_fst_apply_kroneckerOneCLM` — every agent's state converges to the minimizer
   of `Σᵢ Eᵢ`.
+
+The same problem with the consensus constraint `(L ⊗ I_V) x = 0`, for `L` symmetric with zero row
+sums and `λ₂(L) > 0` (the Laplacian of a connected graph):
+
+* `PrimalDual.algebraicConnectivity_sq_smul_starProjection_le_kroneckerOneCLM_comp_adjoint` —
+  `λ₂(L)² Π ⪯ A A†` for `A = L ⊗ I_V`;
+* `PrimalDual.inner_redundantSaddleWeight_kroneckerOneCLM_sub_le` — the primal-dual flow is
+  strongly infinitesimally semicontracting, at `a = λ₂(L)²`;
+* `PrimalDual.tendsto_fst_apply_kroneckerOneCLM_laplacian`,
+  `PrimalDual.sum_snd_eq_of_kroneckerOneCLM`, `PrimalDual.exists_tendsto_snd_kroneckerOneCLM` —
+  every agent's state converges to the minimizer, the sum of the multipliers is conserved, and the
+  multipliers converge.
 -/
 
 @[expose] public section
@@ -1987,6 +2015,662 @@ theorem weightedInner_sub_le_exp_mul [FiniteDimensional ℝ X] [FiniteDimensiona
     (fun _ _ => mem_univ _) (fun _ _ => mem_univ _) t ⟨ht, le_rfl⟩
   simpa using h
 
+/-! ### Redundant constraints -/
+
+section Redundant
+
+open Filter Topology
+
+/-- **The projected coordinates conjugate the primal-dual field**: for `b ∈ range A`, the map
+`e (x, λ) = (x, Π λ)`, with `Π` the orthogonal projection onto `range A`, sends the primal-dual
+field of `(A, b)` to the primal-dual field of the range restriction `A' : X → range A`:
+`e (F(z)) = F'(e z)`. -/
+@[blueprint "lem:primalDual-fromBlocks-orthogonalProjectionOnto-primalDualField"
+  (title := "Projecting the dual variable onto the range of the constraint")
+  (latexEnv := "lemma")
+  (statement := /-- Let $\Lambda$ be finite dimensional, $b \in \operatorname{range}(A)$,
+    $A' : X \to \operatorname{range}(A)$ the map $A$ with codomain $\operatorname{range}(A)$,
+    $\Pi : \Lambda \to \operatorname{range}(A)$ the orthogonal projection and
+    $e(x, \lambda) = (x, \Pi \lambda)$.  Then the primal-dual vector fields
+    (\cref{ctds:eq:pd-flow}) of $(A, b)$ and of $(A', b)$ satisfy
+    $e(\mathsf{F}_{A, b}(z)) = \mathsf{F}_{A', b}(e(z))$ for every $z$. -/)
+  (proof := /-- $A^{\dagger} \lambda = A'^{\dagger} \Pi \lambda$
+    (\cref{lem:continuousLinearMap-adjoint-rangeRestrict-apply}), and
+    $\Pi(\tau^{-1}(A x - b)) = \tau^{-1}(A' x - b)$ since $A x - b \in \operatorname{range}(A)$.
+    -/)]
+theorem fromBlocks_orthogonalProjectionOnto_primalDualField [FiniteDimensional ℝ Λ]
+    (hb : b ∈ A.range)
+    (z : WithLp 2 (X × Λ)) :
+    fromBlocks 1 0 0 A.range.orthogonalProjectionOnto (primalDualField E A b τ z) =
+      primalDualField E A.rangeRestrict ⟨b, hb⟩ τ
+        (fromBlocks 1 0 0 A.range.orthogonalProjectionOnto z) := by
+  rcases z with ⟨⟨x, m⟩⟩
+  -- `τ⁻¹ (A x - b)` lies in `range A`, so `Π` fixes it
+  have hmem : τ⁻¹ • (A x - b) ∈ A.range :=
+    A.range.smul_mem _ (A.range.sub_mem (LinearMap.mem_range_self (A : X →ₗ[ℝ] Λ) x) hb)
+  simp only [primalDualField, fromBlocks_apply, one_apply_eq_self, zero_apply,
+    add_zero, zero_add, WithLp.toLp_fst, WithLp.toLp_snd, adjoint_rangeRestrict_apply]
+  rw [show τ⁻¹ • (A x - b) = ((⟨_, hmem⟩ : A.range) : Λ) from rfl,
+    Submodule.orthogonalProjectionOnto_mem_subspace_eq_self]
+  rfl
+
+/-- **The projected coordinates conjugate the saddle operators**: with `e (x, λ) = (x, Π λ)`,
+`e (S z) = S' (e z)` for the saddle operators `S` of `A` and `S'` of its range restriction. -/
+@[blueprint "lem:primalDual-fromBlocks-orthogonalProjectionOnto-saddleOperator"
+  (title := "Projecting the saddle operator onto the range of the constraint")
+  (latexEnv := "lemma")
+  (statement := /-- Let $\Lambda$ be finite dimensional, $A'$, $\Pi$ and $e$ as in
+    \cref{lem:primalDual-fromBlocks-orthogonalProjectionOnto-primalDualField}, and
+    $B : X \to X$ bounded linear.  The saddle operators
+    (\cref{ctds:ex:lognorm-saddle-pinv:saddle-matrix}) satisfy
+    $e(\mathcal{S}_{A}\, z) = \mathcal{S}_{A'}\, e(z)$ for every $z$. -/)
+  (proof := /-- $A^{\dagger} \lambda = A'^{\dagger} \Pi \lambda$
+    (\cref{lem:continuousLinearMap-adjoint-rangeRestrict-apply}) and $\Pi A x = A' x$. -/)]
+theorem fromBlocks_orthogonalProjectionOnto_saddleOperator [FiniteDimensional ℝ Λ]
+    (B : X →L[ℝ] X)
+    (z : WithLp 2 (X × Λ)) :
+    fromBlocks 1 0 0 A.range.orthogonalProjectionOnto (saddleOperator τ A B z) =
+      saddleOperator τ A.rangeRestrict B (fromBlocks 1 0 0 A.range.orthogonalProjectionOnto z) := by
+  rcases z with ⟨⟨x, m⟩⟩
+  have hAx : A.range.orthogonalProjectionOnto (A x) = A.rangeRestrict x :=
+    Submodule.orthogonalProjectionOnto_mem_subspace_eq_self (A.rangeRestrict x)
+  simp [saddleOperator, adjoint_rangeRestrict_apply, map_smul, hAx]
+
+/-- **Reduction to the range of the constraint**: for `b ∈ range A`, along every trajectory
+`(x, λ)` of the primal-dual flow of `(A, b)`, the pair `(x, Π λ)` is a trajectory of the
+primal-dual flow of the range restriction `A' : X → range A`.
+
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 8.16. -/
+@[blueprint "ctds:rem:primal-dual-redundant:reduction"
+  (title := "Redundant constraints: reduction to the range")
+  (statement := /-- Let $\Lambda$ be finite dimensional, $b \in \operatorname{range}(A)$, and
+    $A'$, $\Pi$ as in \cref{lem:primalDual-fromBlocks-orthogonalProjectionOnto-primalDualField}.
+    If $(x(t), \lambda(t))$ is a trajectory on $I$ (\cref{def:continuousSystem-isTrajectoryOn})
+    of the primal-dual dynamics (\cref{ctds:eq:pd-flow}) of $(A, b)$, then
+    $(x(t), \Pi \lambda(t))$ is a trajectory on $I$ of the primal-dual dynamics of $(A', b)$.
+
+    Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
+    Remark~8.16. -/)
+  (proof := /-- The linear map $e(x, \lambda) = (x, \Pi \lambda)$ conjugates the two vector
+    fields (\cref{lem:primalDual-fromBlocks-orthogonalProjectionOnto-primalDualField}); apply
+    \cref{lem:continuousSystem-isTrajectoryOn-semiconj}. -/)]
+theorem isTrajectoryOn_rangeRestrict [FiniteDimensional ℝ Λ] {Y' : Type*}
+    {s' : ContinuousSystem (WithLp 2 (X × A.range)) Unit Y'} {z : ℝ → WithLp 2 (X × Λ)}
+    {I : Set ℝ}
+    (hF : ∀ t z, s.F t z () = primalDualField E A b τ z)
+    (hb : b ∈ A.range)
+    (hF' : ∀ t z, s'.F t z () = primalDualField E A.rangeRestrict ⟨b, hb⟩ τ z)
+    (hz : s.IsTrajectoryOn (fun _ => ()) z I) :
+    s'.IsTrajectoryOn (fun _ => ())
+      (fun t => WithLp.toLp 2 ((z t).fst, A.range.orthogonalProjectionOnto (z t).snd)) I := by
+  have h := hz.semiconj (s' := s') (u' := fun _ => ())
+    (fromBlocks 1 0 0 A.range.orthogonalProjectionOnto) 0 fun t w => by
+      rw [zero_add, hF', hF, fromBlocks_orthogonalProjectionOnto_primalDualField hb]
+  simpa using h
+
+/-- **The redundant component of the multiplier is constant**: for `b ∈ range A`, along every
+trajectory of the primal-dual flow, the component `Π⊥ λ` of the multiplier in
+`range(A)⊥ = ker A†` is constant.
+
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 8.16. -/
+@[blueprint "ctds:rem:primal-dual-redundant:conserved"
+  (title := "Redundant constraints: the redundant multiplier component is constant")
+  (statement := /-- Let $\Lambda$ be finite dimensional, $b \in \operatorname{range}(A)$, and
+    $\Pi^{\perp}$ the orthogonal projection onto
+    $\operatorname{range}(A)^{\perp} = \ker(A^{\dagger})$.  If $(x(t), \lambda(t))$ is a
+    trajectory on $I$ (\cref{def:continuousSystem-isTrajectoryOn}) of the primal-dual dynamics
+    (\cref{ctds:eq:pd-flow}) and $[t_0, t] \subseteq I$, then
+    $\Pi^{\perp} \lambda(t) = \Pi^{\perp} \lambda(t_0)$.
+
+    Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
+    Remark~8.16. -/)
+  (proof := /-- $\dot \lambda = \tau^{-1}(A x - b) \in \operatorname{range}(A)$, so for every
+    $v$ the functional $\langle v, \Pi^{\perp} \lambda \rangle$ has zero derivative along the
+    vector field; apply
+    \cref{lem:continuousSystem-isTrajectoryOn-map-eq-of-map-vectorField-eq-zero}. -/)]
+theorem starProjection_orthogonal_range_snd_eq [FiniteDimensional ℝ Λ]
+    {z : ℝ → WithLp 2 (X × Λ)} {I : Set ℝ}
+    (hF : ∀ t z, s.F t z () = primalDualField E A b τ z)
+    (hb : b ∈ A.range)
+    (hz : s.IsTrajectoryOn (fun _ => ()) z I)
+    {t₀ t : ℝ} (ht : t₀ ≤ t) (hI : Icc t₀ t ⊆ I) :
+    A.rangeᗮ.starProjection (z t).snd = A.rangeᗮ.starProjection (z t₀).snd := by
+  refine ext_inner_left ℝ fun v => ?_
+  -- `⟪v, Π⊥ λ⟫` is a linear functional killed by the vector field, as `λ̇ ∈ range A`
+  let ℓ : WithLp 2 (X × Λ) →L[ℝ] ℝ := innerSL ℝ v ∘L A.rangeᗮ.starProjection ∘L
+    ContinuousLinearMap.snd ℝ X Λ ∘L
+      (WithLp.prodContinuousLinearEquiv 2 ℝ X Λ).toContinuousLinearMap
+  have h := hz.map_eq_of_map_vectorField_eq_zero (ℓ := ℓ) (fun τ' w => by
+    have hmem : τ⁻¹ • (A w.fst - b) ∈ A.range :=
+      A.range.smul_mem _ (A.range.sub_mem (LinearMap.mem_range_self (A : X →ₗ[ℝ] Λ) _) hb)
+    simp [ℓ, ContinuousSystem.vectorField_apply, hF, primalDualField,
+      Submodule.starProjection_orthogonal_apply_eq_zero hmem]) ht hI
+  simpa [ℓ] using h
+
+/-- **A multiplier exists for every constraint operator**: if `x⋆` minimizes `E` on
+`{x | A x = b}` and `E` is differentiable at `x⋆`, then `∇E(x⋆) + A† λ⋆ = 0` for some `λ⋆`,
+without assuming `A` surjective. -/
+@[blueprint "lem:primalDual-exists-gradient-add-adjoint-eq-zero"
+  (title := "Existence of a Lagrange multiplier")
+  (latexEnv := "lemma")
+  (statement := /-- Let $\Lambda$ be finite dimensional, $\mathcal{E}$ differentiable at
+    $x^\star$, $A x^\star = b$, and $x^\star$ a minimizer of $\mathcal{E}$ on
+    $\{x \mid A x = b\}$.  Then $\nabla \mathcal{E}(x^\star) + A^{\dagger} \lambda^\star = 0$ for
+    some $\lambda^\star \in \Lambda$. -/)
+  (proof := /-- The range restriction $A' : X \to \operatorname{range}(A)$ is surjective with the
+    same feasible set, so a multiplier $\mu$ for $A'$ exists
+    (\cref{ctds:thm:primal-dual-contractivity:i:multiplier}), and $\lambda^\star = \mu$ works
+    since $A'^{\dagger} \mu = A^{\dagger} \mu$
+    (\cref{lem:continuousLinearMap-adjoint-rangeRestrict-apply}). -/)]
+theorem exists_gradient_add_adjoint_eq_zero [FiniteDimensional ℝ Λ] {xstar : X}
+    (hE : DifferentiableAt ℝ E xstar)
+    (hfeas : A xstar = b)
+    (hmin : IsMinOn E {x | A x = b} xstar) :
+    ∃ lamstar, ∇ E xstar + adjoint A lamstar = 0 := by
+  have hb : b ∈ A.range := hfeas ▸ LinearMap.mem_range_self (A : X →ₗ[ℝ] Λ) xstar
+  -- the range restriction is surjective and has the same feasible set
+  have hset : {x | A.rangeRestrict x = (⟨b, hb⟩ : A.range)} = {x | A x = b} := by
+    ext x
+    exact Subtype.ext_iff
+  obtain ⟨m, hm, -⟩ := existsUnique_gradient_add_adjoint_eq_zero (A := A.rangeRestrict)
+    (b := ⟨b, hb⟩) hE (fun k => by obtain ⟨x, hx⟩ := k.2; exact ⟨x, Subtype.ext hx⟩)
+    (Subtype.ext hfeas) (hset ▸ hmin)
+  refine ⟨(m : Λ), ?_⟩
+  rwa [← adjoint_rangeRestrict_apply A (m : Λ),
+    Submodule.orthogonalProjectionOnto_mem_subspace_eq_self]
+
+/-- **Equilibria with redundant constraints**: for a KKT pair `(x⋆, λ⋆)`, the equilibria of the
+primal-dual flow are the pairs `(x⋆, λ)` with `λ - λ⋆ ∈ ker A†`.
+
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 8.16. -/
+@[blueprint "ctds:rem:primal-dual-redundant:equilibria"
+  (title := "Redundant constraints: the equilibria")
+  (statement := /-- Let $X$ and $\Lambda$ be finite dimensional, $\tau \ne 0$, $\mathcal{E}$
+    twice differentiable with $\nu \|u\|^2 \le \langle D\nabla \mathcal{E}(x) u, u \rangle$,
+    $\nu > 0$, and $(x^\star, \lambda^\star)$ a KKT pair (\cref{ctds:eq:pd-KKT:equilibria}).
+    Then $(x, \lambda)$ is an equilibrium of the primal-dual dynamics (\cref{ctds:eq:pd-flow}) if
+    and only if $x = x^\star$ and $A^{\dagger} (\lambda - \lambda^\star) = 0$: the equilibria form
+    $\{x^\star\} \times (\lambda^\star + \ker(A^{\dagger}))$.
+
+    Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
+    Remark~8.16. -/)
+  (proof := /-- With $A'$ and $\Pi$ as in
+    \cref{lem:primalDual-fromBlocks-orthogonalProjectionOnto-primalDualField}, $(x, \lambda)$ is a
+    KKT pair for $(A, b)$ if and only if $(x, \Pi \lambda)$ is one for the surjective $A'$, whose
+    unique KKT pair is $(x^\star, \Pi \lambda^\star)$
+    (\cref{ctds:thm:primal-dual-contractivity:i:kkt}); and $\Pi \lambda = \Pi \lambda^\star$ if
+    and only if $\lambda - \lambda^\star \in \operatorname{range}(A)^{\perp} = \ker(A^{\dagger})$.
+    -/)]
+theorem primalDualField_eq_zero_iff_of_kkt [FiniteDimensional ℝ X] [FiniteDimensional ℝ Λ]
+    {ν : ℝ} {xstar : X} {lamstar : Λ}
+    (hτ : τ ≠ 0)
+    (hE : Differentiable ℝ E)
+    (hE₂ : Differentiable ℝ (∇ E))
+    (hν : 0 < ν)
+    (hν_hess : ∀ x u, ν * ‖u‖ ^ 2 ≤ ⟪fderiv ℝ (∇ E) x u, u⟫)
+    (hkkt : ∇ E xstar + adjoint A lamstar = 0)
+    (hfeas : A xstar = b)
+    (z : WithLp 2 (X × Λ)) :
+    primalDualField E A b τ z = 0 ↔ z.fst = xstar ∧ adjoint A (z.snd - lamstar) = 0 := by
+  have hb : b ∈ A.range := hfeas ▸ LinearMap.mem_range_self (A : X →ₗ[ℝ] Λ) xstar
+  rcases z with ⟨⟨x, lam⟩⟩
+  -- the reduced KKT pair is the unique equilibrium of the reduced flow
+  have hkkt' : ∇ E xstar + adjoint A.rangeRestrict (A.range.orthogonalProjectionOnto lamstar) =
+      0 := by
+    rw [adjoint_rangeRestrict_apply]
+    exact hkkt
+  have h := primalDualField_eq_zero_iff_eq (A := A.rangeRestrict) (b := ⟨b, hb⟩) hτ hE hE₂ hν
+    hν_hess (fun k => by obtain ⟨y, hy⟩ := k.2; exact ⟨y, Subtype.ext hy⟩) hkkt'
+    (Subtype.ext hfeas) (WithLp.toLp 2 (x, A.range.orthogonalProjectionOnto lam))
+  rw [primalDualField_eq_zero_iff hτ, adjoint_rangeRestrict_apply,
+    (WithLp.toLp_injective 2).eq_iff, Prod.mk.injEq] at h
+  -- `Π λ = Π λ⋆` iff `λ - λ⋆ ∈ range(A)⊥ = ker A†`
+  have hker : adjoint A (lam - lamstar) = 0 ↔
+      A.range.orthogonalProjectionOnto lam = A.range.orthogonalProjectionOnto lamstar := by
+    rw [← sub_eq_zero (a := A.range.orthogonalProjectionOnto lam), ← map_sub,
+      Submodule.orthogonalProjectionOnto_eq_zero_iff, ContinuousLinearMap.orthogonal_range]
+    rfl
+  rw [primalDualField_eq_zero_iff hτ, WithLp.toLp_fst, WithLp.toLp_snd, hker, ← h,
+    Subtype.ext_iff]
+  rfl
+
+/-- **Exponential convergence with redundant constraints**: under the hypotheses of
+`globallyExponentiallyStableWithRate`, with `a I ⪯ A A†` weakened to `a Π ⪯ A A†`, the pair
+`(x, Π λ)` converges exponentially to `(x⋆, Π λ⋆)` at rate `c = ν a / (τ ν ℓ + 2 a)`, uniformly
+over the trajectories.
+
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 8.16. -/
+@[blueprint "ctds:rem:primal-dual-redundant:exponential"
+  (title := "Redundant constraints: exponential convergence")
+  (statement := /-- Under the hypotheses of \cref{ctds:thm:primal-dual-contractivity:ii:ges},
+    with the bound $a_{\min} I \preceq A A^{\dagger}$ replaced by $a \Pi \preceq A A^{\dagger}$
+    for some $a > 0$, where $\Pi$ is the orthogonal projection onto $\operatorname{range}(A)$,
+    there is $k > 0$ such that every trajectory $(x(t), \lambda(t))$ on $[0, \infty)$
+    (\cref{def:continuousSystem-isTrajectoryOn}) satisfies, for $t \ge 0$,
+    \[ \|(x(t) - x^\star, \Pi(\lambda(t) - \lambda^\star))\|
+      \le k\, \|(x(0) - x^\star, \Pi(\lambda(0) - \lambda^\star))\|\, e^{-c t},
+      \qquad c = \frac{\nu a}{\tau \nu \ell + 2 a}. \]
+
+    Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
+    Remark~8.16. -/)
+  (proof := /-- The range restriction $A'$ satisfies $a I \preceq A' A'^{\dagger}$
+    (\cref{lem:continuousLinearMap-smul-one-le-rangeRestrict-comp-adjoint}) and
+    $(x^\star, \Pi \lambda^\star)$ is a KKT pair for $(A', b)$, so it is globally exponentially
+    stable with rate $c$ (\cref{ctds:thm:primal-dual-contractivity:ii:ges}); and
+    $(x(t), \Pi \lambda(t))$ is a trajectory of the flow of $(A', b)$
+    (\cref{ctds:rem:primal-dual-redundant:reduction}). -/)]
+theorem exists_norm_le_exp_of_smul_starProjection_le [FiniteDimensional ℝ X]
+    [FiniteDimensional ℝ Λ] {ν ℓ a : ℝ} {xstar : X} {lamstar : Λ}
+    (hF : ∀ t z, s.F t z () = primalDualField E A b τ z)
+    (hτ : 0 < τ)
+    (hE : Differentiable ℝ E)
+    (hE₂ : Differentiable ℝ (∇ E))
+    (hν : 0 < ν)
+    (hνℓ : ν ≤ ℓ)
+    (hν_hess : ∀ x u, ν * ‖u‖ ^ 2 ≤ ⟪fderiv ℝ (∇ E) x u, u⟫)
+    (hℓ_hess : ∀ x u, ⟪fderiv ℝ (∇ E) x u, u⟫ ≤ ℓ * ‖u‖ ^ 2)
+    (ha : 0 < a)
+    (hA : a • A.range.starProjection ≤ A ∘L adjoint A)
+    (hkkt : ∇ E xstar + adjoint A lamstar = 0)
+    (hfeas : A xstar = b) :
+    ∃ k > (0 : ℝ), ∀ z : ℝ → WithLp 2 (X × Λ), s.IsTrajectoryOn (fun _ => ()) z (Ici 0) →
+      ∀ t, 0 ≤ t →
+        ‖WithLp.toLp 2 ((z t).fst - xstar, A.range.orthogonalProjectionOnto ((z t).snd - lamstar))‖
+          ≤ k * ‖WithLp.toLp 2 ((z 0).fst - xstar,
+              A.range.orthogonalProjectionOnto ((z 0).snd - lamstar))‖ *
+            Real.exp (-(ν * a / (τ * ν * ℓ + 2 * a)) * t) := by
+  have hb : b ∈ A.range := hfeas ▸ LinearMap.mem_range_self (A : X →ₗ[ℝ] Λ) xstar
+  -- the reduced flow, for the range restriction of `A`
+  set s' : ContinuousSystem (WithLp 2 (X × A.range)) Unit Unit :=
+    ContinuousSystem.timeInvariant (fun z _ => primalDualField E A.rangeRestrict ⟨b, hb⟩ τ z)
+      fun _ _ => ()
+  have hkkt' : ∇ E xstar + adjoint A.rangeRestrict (A.range.orthogonalProjectionOnto lamstar) =
+      0 := by
+    rw [adjoint_rangeRestrict_apply]
+    exact hkkt
+  obtain ⟨k, hk0, hk⟩ := globallyExponentiallyStableWithRate (s := s') (fun _ _ => rfl) hτ hE hE₂
+    hν hνℓ hν_hess hℓ_hess ha (smul_one_le_rangeRestrict_comp_adjoint hA) hkkt'
+    (Subtype.ext hfeas : A.rangeRestrict xstar = ⟨b, hb⟩)
+  refine ⟨k, hk0, fun z hz t ht => ?_⟩
+  have h := hk 0 le_rfl t _ ((isTrajectoryOn_rangeRestrict (s' := s') hF hb (fun _ _ => rfl)
+    hz).mono Icc_subset_Ici_self) (mem_univ _) t ⟨ht, le_rfl⟩
+  simpa [map_sub, ← WithLp.toLp_sub] using h
+
+/-- **Convergence of the primal variable with redundant constraints**: under the hypotheses of
+`exists_norm_le_exp_of_smul_starProjection_le`, `x(t) → x⋆` along every trajectory on
+`[0, ∞)`.
+
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 8.16. -/
+@[blueprint "ctds:rem:primal-dual-redundant:primal"
+  (title := "Redundant constraints: convergence of the primal variable")
+  (statement := /-- Under the hypotheses of \cref{ctds:rem:primal-dual-redundant:exponential},
+    every trajectory $(x(t), \lambda(t))$ on $[0, \infty)$
+    (\cref{def:continuousSystem-isTrajectoryOn}) satisfies $x(t) \to x^\star$ as $t \to \infty$.
+
+    Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
+    Remark~8.16. -/)
+  (proof := /-- $\|x(t) - x^\star\| \le \|(x(t) - x^\star, \Pi(\lambda(t) - \lambda^\star))\|
+    \le k\, C\, e^{-c t} \to 0$ (\cref{ctds:rem:primal-dual-redundant:exponential}). -/)]
+theorem tendsto_fst_of_smul_starProjection_le [FiniteDimensional ℝ X] [FiniteDimensional ℝ Λ]
+    {ν ℓ a : ℝ} {xstar : X} {lamstar : Λ} {z : ℝ → WithLp 2 (X × Λ)}
+    (hF : ∀ t z, s.F t z () = primalDualField E A b τ z)
+    (hτ : 0 < τ)
+    (hE : Differentiable ℝ E)
+    (hE₂ : Differentiable ℝ (∇ E))
+    (hν : 0 < ν)
+    (hνℓ : ν ≤ ℓ)
+    (hν_hess : ∀ x u, ν * ‖u‖ ^ 2 ≤ ⟪fderiv ℝ (∇ E) x u, u⟫)
+    (hℓ_hess : ∀ x u, ⟪fderiv ℝ (∇ E) x u, u⟫ ≤ ℓ * ‖u‖ ^ 2)
+    (ha : 0 < a)
+    (hA : a • A.range.starProjection ≤ A ∘L adjoint A)
+    (hkkt : ∇ E xstar + adjoint A lamstar = 0)
+    (hfeas : A xstar = b)
+    (hz : s.IsTrajectoryOn (fun _ => ()) z (Ici 0)) :
+    Tendsto (fun t => (z t).fst) atTop (𝓝 xstar) := by
+  obtain ⟨k, -, hk⟩ := exists_norm_le_exp_of_smul_starProjection_le hF hτ hE hE₂ hν hνℓ hν_hess
+    hℓ_hess ha hA hkkt hfeas
+  set c := ν * a / (τ * ν * ℓ + 2 * a)
+  have hc : 0 < c := by
+    have := hν.trans_le hνℓ
+    positivity
+  set C := ‖WithLp.toLp 2 ((z 0).fst - xstar,
+    A.range.orthogonalProjectionOnto ((z 0).snd - lamstar))‖
+  have hlim : Tendsto (fun t : ℝ => k * C * Real.exp (-c * t)) atTop (𝓝 0) := by
+    have h := (Real.tendsto_exp_atTop.comp (tendsto_id.const_mul_atTop' hc)).inv_tendsto_atTop
+    simpa [Real.exp_neg] using h.const_mul (k * C)
+  rw [tendsto_iff_norm_sub_tendsto_zero]
+  refine squeeze_zero' (Eventually.of_forall fun _ => norm_nonneg _) ?_ hlim
+  filter_upwards [eventually_ge_atTop 0] with t ht
+  exact (WithLp.norm_fst_le _ _).trans (hk z hz t ht)
+
+/-- **Convergence of the multiplier with redundant constraints**: under the hypotheses of
+`exists_norm_le_exp_of_smul_starProjection_le`, along every trajectory on `[0, ∞)`,
+`λ(t) → Π λ⋆ + Π⊥ λ(0)`: the multiplier converges to the one selected by its initial
+`ker A†`-component.
+
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 8.16. -/
+@[blueprint "ctds:rem:primal-dual-redundant:dual"
+  (title := "Redundant constraints: convergence of the multiplier")
+  (statement := /-- Under the hypotheses of \cref{ctds:rem:primal-dual-redundant:exponential},
+    with $\Pi^{\perp}$ the orthogonal projection onto
+    $\operatorname{range}(A)^{\perp} = \ker(A^{\dagger})$, every trajectory
+    $(x(t), \lambda(t))$ on $[0, \infty)$ (\cref{def:continuousSystem-isTrajectoryOn}) satisfies
+    $\lambda(t) \to \Pi \lambda^\star + \Pi^{\perp} \lambda(0)$ as $t \to \infty$.
+
+    Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
+    Remark~8.16. -/)
+  (proof := /-- $\lambda(t) = \Pi \lambda(t) + \Pi^{\perp} \lambda(t)$, with
+    $\Pi^{\perp} \lambda(t) = \Pi^{\perp} \lambda(0)$
+    (\cref{ctds:rem:primal-dual-redundant:conserved}) and
+    $\|\Pi \lambda(t) - \Pi \lambda^\star\| \le k\, C\, e^{-c t} \to 0$
+    (\cref{ctds:rem:primal-dual-redundant:exponential}). -/)]
+theorem tendsto_snd_of_smul_starProjection_le [FiniteDimensional ℝ X] [FiniteDimensional ℝ Λ]
+    {ν ℓ a : ℝ} {xstar : X} {lamstar : Λ} {z : ℝ → WithLp 2 (X × Λ)}
+    (hF : ∀ t z, s.F t z () = primalDualField E A b τ z)
+    (hτ : 0 < τ)
+    (hE : Differentiable ℝ E)
+    (hE₂ : Differentiable ℝ (∇ E))
+    (hν : 0 < ν)
+    (hνℓ : ν ≤ ℓ)
+    (hν_hess : ∀ x u, ν * ‖u‖ ^ 2 ≤ ⟪fderiv ℝ (∇ E) x u, u⟫)
+    (hℓ_hess : ∀ x u, ⟪fderiv ℝ (∇ E) x u, u⟫ ≤ ℓ * ‖u‖ ^ 2)
+    (ha : 0 < a)
+    (hA : a • A.range.starProjection ≤ A ∘L adjoint A)
+    (hkkt : ∇ E xstar + adjoint A lamstar = 0)
+    (hfeas : A xstar = b)
+    (hz : s.IsTrajectoryOn (fun _ => ()) z (Ici 0)) :
+    Tendsto (fun t => (z t).snd) atTop
+      (𝓝 (A.range.starProjection lamstar + A.rangeᗮ.starProjection (z 0).snd)) := by
+  have hb : b ∈ A.range := hfeas ▸ LinearMap.mem_range_self (A : X →ₗ[ℝ] Λ) xstar
+  obtain ⟨k, -, hk⟩ := exists_norm_le_exp_of_smul_starProjection_le hF hτ hE hE₂ hν hνℓ hν_hess
+    hℓ_hess ha hA hkkt hfeas
+  set c := ν * a / (τ * ν * ℓ + 2 * a)
+  have hc : 0 < c := by
+    have := hν.trans_le hνℓ
+    positivity
+  set C := ‖WithLp.toLp 2 ((z 0).fst - xstar,
+    A.range.orthogonalProjectionOnto ((z 0).snd - lamstar))‖
+  have hlim : Tendsto (fun t : ℝ => k * C * Real.exp (-c * t)) atTop (𝓝 0) := by
+    have h := (Real.tendsto_exp_atTop.comp (tendsto_id.const_mul_atTop' hc)).inv_tendsto_atTop
+    simpa [Real.exp_neg] using h.const_mul (k * C)
+  rw [tendsto_iff_norm_sub_tendsto_zero]
+  refine squeeze_zero' (Eventually.of_forall fun _ => norm_nonneg _) ?_ hlim
+  filter_upwards [eventually_ge_atTop 0] with t ht
+  -- `λ(t) = Π λ(t) + Π⊥ λ(t)`, and `Π⊥ λ(t) = Π⊥ λ(0)`
+  have hcons := starProjection_orthogonal_range_snd_eq hF hb hz ht Icc_subset_Ici_self
+  have heq : (z t).snd - (A.range.starProjection lamstar + A.rangeᗮ.starProjection (z 0).snd) =
+      ((A.range.orthogonalProjectionOnto ((z t).snd - lamstar) : A.range) : Λ) := by
+    rw [← hcons, map_sub, Submodule.coe_sub, ← Submodule.starProjection_apply,
+      ← Submodule.starProjection_apply]
+    nth_rewrite 1 [← A.range.starProjection_add_starProjection_orthogonal (z t).snd]
+    abel
+  rw [heq, Submodule.norm_coe]
+  exact (WithLp.norm_snd_le _ _).trans (hk z hz t ht)
+
+/-- **The weight for redundant constraints**: `P = e† P' e`, with `e (x, λ) = (x, Π λ)` and `P'`
+the saddle weight of the range restriction `A' : X → range A`.  In blocks,
+`P = [[I, τ ζ A⁺], [τ ζ (A⁺)†, τ Π]]`, with `A⁺ = A'⁺ Π` the Moore–Penrose pseudoinverse of `A`;
+it is positive semidefinite with kernel `{0} × ker A†`.
+
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 8.16. -/
+@[blueprint "ctds:rem:primal-dual-redundant:weight"
+  (title := "Redundant constraints: the degenerate weight")
+  (statement := /-- Let $\Lambda$ be finite dimensional, $A'$, $\Pi$ and $e$ as in
+    \cref{lem:primalDual-fromBlocks-orthogonalProjectionOnto-primalDualField}, and $P'$ the saddle
+    weight of $A'$ (\cref{ctds:ex:lognorm-saddle-pinv:weight}).  The weight for redundant
+    constraints is $P = e^{\dagger} P' e$ on $X \times \Lambda$; in blocks,
+    \[ P = \begin{bmatrix} I & \tau \zeta A^{+} \\ \tau \zeta (A^{+})^{\dagger} & \tau \Pi
+      \end{bmatrix}, \]
+    with $A^{+} = A'^{\dagger} (A' A'^{\dagger})^{-1} \Pi$ the Moore--Penrose pseudoinverse of
+    $A$.
+
+    Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
+    Remark~8.16. -/)]
+noncomputable def redundantSaddleWeight [FiniteDimensional ℝ Λ] (τ ζ : ℝ) (A : X →L[ℝ] Λ) :
+    WithLp 2 (X × Λ) →L[ℝ] WithLp 2 (X × Λ) :=
+  adjoint (fromBlocks 1 0 0 A.range.orthogonalProjectionOnto) ∘L
+    saddleWeight τ ζ A.rangeRestrict ∘L fromBlocks 1 0 0 A.range.orthogonalProjectionOnto
+
+/-- **The quadratic form of the weight for redundant constraints**:
+`⟪P z, w⟫ = ⟪P' (e z), e w⟫`. -/
+@[blueprint "lem:primalDual-inner-redundantSaddleWeight"
+  (title := "The form of the weight for redundant constraints")
+  (latexEnv := "lemma")
+  (statement := /-- With the notation of \cref{ctds:rem:primal-dual-redundant:weight},
+    $\langle P z, w \rangle = \langle P' e(z), e(w) \rangle$ for all $z, w$. -/)
+  (proof := /-- The definition of the adjoint of $e$. -/)]
+theorem inner_redundantSaddleWeight [FiniteDimensional ℝ Λ] (τ ζ : ℝ) (z w : WithLp 2 (X × Λ)) :
+    ⟪redundantSaddleWeight τ ζ A z, w⟫ =
+      ⟪saddleWeight τ ζ A.rangeRestrict (fromBlocks 1 0 0 A.range.orthogonalProjectionOnto z),
+        fromBlocks 1 0 0 A.range.orthogonalProjectionOnto w⟫ := by
+  rw [redundantSaddleWeight, comp_apply, adjoint_inner_left, comp_apply]
+
+/-- **The weight for redundant constraints is positive semidefinite**: under the hypotheses of
+`saddleOperator_lmi`, with `a I ⪯ A A†` weakened to `a Π ⪯ A A†`, `P ⪰ 0`.
+
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 8.16. -/
+@[blueprint "ctds:rem:primal-dual-redundant:weight-nonneg"
+  (title := "Redundant constraints: the weight is positive semidefinite")
+  (statement := /-- Let $X$ and $\Lambda$ be finite dimensional, $\tau > 0$,
+    $0 < b_{\min} \le b_{\max}$, $a > 0$ with $a \Pi \preceq A A^{\dagger}$, and
+    $\zeta = 2 b_{\min} a / (\tau b_{\min} b_{\max} + 4 a)$.  Then the weight
+    $P$ (\cref{ctds:rem:primal-dual-redundant:weight}) satisfies $P \succeq 0$.
+
+    Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
+    Remark~8.16. -/)
+  (proof := /-- $a I \preceq A' A'^{\dagger}$
+    (\cref{lem:continuousLinearMap-smul-one-le-rangeRestrict-comp-adjoint}), so $P' \succ 0$
+    (\cref{ctds:ex:lognorm-saddle-pinv:i}), and $P = e^{\dagger} P' e \succeq 0$. -/)]
+theorem isPositive_redundantSaddleWeight [FiniteDimensional ℝ X] [FiniteDimensional ℝ Λ]
+    {b_min b_max a : ℝ}
+    (hτ : 0 < τ)
+    (hb_min : 0 < b_min)
+    (hb : b_min ≤ b_max)
+    (ha : 0 < a)
+    (hA : a • A.range.starProjection ≤ A ∘L adjoint A) :
+    (redundantSaddleWeight τ (2 * b_min * a / (τ * b_min * b_max + 4 * a)) A).IsPositive :=
+  (nonneg_iff_isPositive.1 (isStrictlyPositive_saddleWeight hτ hb_min hb ha
+    (smul_one_le_rangeRestrict_comp_adjoint hA)).nonneg).adjoint_conj _
+
+/-- **The kernel of the weight for redundant constraints**: under the hypotheses of
+`isPositive_redundantSaddleWeight`, `P z = 0` if and only if `z ∈ {0} × ker A†`.
+
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 8.16. -/
+@[blueprint "ctds:rem:primal-dual-redundant:kernel"
+  (title := "Redundant constraints: the kernel of the weight")
+  (statement := /-- Under the hypotheses of
+    \cref{ctds:rem:primal-dual-redundant:weight-nonneg}, $P (x, \lambda) = 0$ if and only if
+    $x = 0$ and $A^{\dagger} \lambda = 0$: the kernel of $P$ is
+    $\{0\} \times \ker(A^{\dagger}) = \{0\} \times \operatorname{range}(A)^{\perp}$.
+
+    Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
+    Remark~8.16. -/)
+  (proof := /-- If $P z = 0$, then $\langle P' e(z), e(z) \rangle = \langle P z, z \rangle = 0$
+    (\cref{lem:primalDual-inner-redundantSaddleWeight}), and $P' \succ 0$ forces $e(z) = 0$;
+    conversely $e(z) = 0$ gives $P z = e^{\dagger} P' e(z) = 0$.  Finally
+    $e(x, \lambda) = (x, \Pi \lambda) = 0$ if and only if $x = 0$ and
+    $\lambda \in \operatorname{range}(A)^{\perp} = \ker(A^{\dagger})$. -/)]
+theorem redundantSaddleWeight_apply_eq_zero_iff [FiniteDimensional ℝ X] [FiniteDimensional ℝ Λ]
+    {b_min b_max a : ℝ}
+    (hτ : 0 < τ)
+    (hb_min : 0 < b_min)
+    (hb : b_min ≤ b_max)
+    (ha : 0 < a)
+    (hA : a • A.range.starProjection ≤ A ∘L adjoint A)
+    (z : WithLp 2 (X × Λ)) :
+    redundantSaddleWeight τ (2 * b_min * a / (τ * b_min * b_max + 4 * a)) A z = 0 ↔
+      z.fst = 0 ∧ adjoint A z.snd = 0 := by
+  set e : WithLp 2 (X × Λ) →L[ℝ] WithLp 2 (X × A.range) :=
+    fromBlocks 1 0 0 A.range.orthogonalProjectionOnto
+  have hP := isStrictlyPositive_saddleWeight hτ hb_min hb ha
+    (smul_one_le_rangeRestrict_comp_adjoint hA)
+  -- `e z = (x, Π λ)` vanishes iff `x = 0` and `λ ∈ range(A)⊥ = ker A†`
+  have he : e z = 0 ↔ z.fst = 0 ∧ adjoint A z.snd = 0 := by
+    have hker : adjoint A z.snd = 0 ↔ A.range.orthogonalProjectionOnto z.snd = 0 := by
+      rw [Submodule.orthogonalProjectionOnto_eq_zero_iff, ContinuousLinearMap.orthogonal_range]
+      rfl
+    rw [hker]
+    simp [e, WithLp.ext_iff]
+  rw [← he]
+  constructor
+  · -- `⟪P' (e z), e z⟫ = ⟪P z, z⟫ = 0`, and `P'` is positive and injective
+    intro h
+    have h0 : ⟪saddleWeight τ (2 * b_min * a / (τ * b_min * b_max + 4 * a)) A.rangeRestrict
+        (e z), e z⟫ = 0 := by
+      rw [← inner_redundantSaddleWeight, h, inner_zero_left]
+    have hPz := (nonneg_iff_isPositive.1 hP.nonneg).apply_eq_zero_of_inner_eq_zero h0
+    exact (ContinuousLinearMap.isUnit_iff_bijective.1 hP.isUnit).1 (hPz.trans (map_zero _).symm)
+  · intro h
+    rw [redundantSaddleWeight, comp_apply, comp_apply, h, map_zero, map_zero]
+
+/-- **The LMI with redundant constraints**: under the hypotheses of `saddleOperator_lmi`, with
+`a I ⪯ A A†` weakened to `a Π ⪯ A A†`, the saddle operator satisfies `S† P + P S ⪯ -2 c P` for
+the weight `P` of `redundantSaddleWeight`, with `c = b_min a / (τ b_min b_max + 2 a)`.
+
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 8.16. -/
+@[blueprint "ctds:rem:primal-dual-redundant:lmi"
+  (title := "Redundant constraints: the semicontraction LMI")
+  (statement := /-- Under the hypotheses of
+    \cref{ctds:rem:primal-dual-redundant:weight-nonneg}, let $B : X \to X$ be bounded linear with
+    $b_{\min} I \preceq B \preceq b_{\max} I$ and $\mathcal{S}$ the saddle operator of $A$ and $B$
+    (\cref{ctds:ex:lognorm-saddle-pinv:saddle-matrix}).  Then
+    \[ \mathcal{S}^{\dagger} P + P \mathcal{S} \preceq -2 c P, \qquad
+      c = \frac{b_{\min} a}{\tau b_{\min} b_{\max} + 2 a}. \]
+
+    Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
+    Remark~8.16. -/)
+  (proof := /-- Both sides are quadratic-form bounds
+    (\cref{lem:continuousLinearMap-lmi-iff-inner-le}).  With
+    $e(\mathcal{S} z) = \mathcal{S}' e(z)$
+    (\cref{lem:primalDual-fromBlocks-orthogonalProjectionOnto-saddleOperator}) and
+    \cref{lem:primalDual-inner-redundantSaddleWeight},
+    $\langle P z, \mathcal{S} z \rangle = \langle P' e(z), \mathcal{S}' e(z) \rangle
+    \le -c \langle P' e(z), e(z) \rangle = -c \langle P z, z \rangle$ by the LMI for the
+    surjective $A'$ (\cref{ctds:ex:lognorm-saddle-pinv:ii}), which applies since
+    $a I \preceq A' A'^{\dagger}$
+    (\cref{lem:continuousLinearMap-smul-one-le-rangeRestrict-comp-adjoint}). -/)]
+theorem redundantSaddleWeight_lmi [FiniteDimensional ℝ X] [FiniteDimensional ℝ Λ]
+    {b_min b_max a : ℝ} {B : X →L[ℝ] X}
+    (hτ : 0 < τ)
+    (hb_min : 0 < b_min)
+    (hb : b_min ≤ b_max)
+    (ha : 0 < a)
+    (hA : a • A.range.starProjection ≤ A ∘L adjoint A)
+    (hB_min : b_min • (1 : X →L[ℝ] X) ≤ B)
+    (hB_max : B ≤ b_max • (1 : X →L[ℝ] X)) :
+    adjoint (saddleOperator τ A B) ∘L
+          redundantSaddleWeight τ (2 * b_min * a / (τ * b_min * b_max + 4 * a)) A +
+        redundantSaddleWeight τ (2 * b_min * a / (τ * b_min * b_max + 4 * a)) A ∘L
+          saddleOperator τ A B ≤
+      (2 * -(b_min * a / (τ * b_min * b_max + 2 * a))) •
+        redundantSaddleWeight τ (2 * b_min * a / (τ * b_min * b_max + 4 * a)) A := by
+  have hA' := smul_one_le_rangeRestrict_comp_adjoint hA
+  -- the LMI for the range restriction, as a quadratic-form bound
+  have h := (lmi_iff_inner_le (nonneg_iff_isPositive.1 (isStrictlyPositive_saddleWeight hτ hb_min
+    hb ha hA').nonneg).isSelfAdjoint).1 (saddleOperator_lmi hτ hb_min hb ha hA' hB_min hB_max)
+  rw [lmi_iff_inner_le (isPositive_redundantSaddleWeight hτ hb_min hb ha hA).isSelfAdjoint]
+  intro z
+  rw [inner_redundantSaddleWeight, inner_redundantSaddleWeight,
+    fromBlocks_orthogonalProjectionOnto_saddleOperator]
+  exact h _
+
+/-- **The saddle operator leaves the kernel of the weight invariant**: under the hypotheses of
+`isPositive_redundantSaddleWeight`, if `P z = 0`, then `P (S z) = 0` for every saddle operator
+`S` of `A`.
+
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 8.16. -/
+@[blueprint "ctds:rem:primal-dual-redundant:invariant"
+  (title := "Redundant constraints: the kernel is invariant")
+  (statement := /-- Under the hypotheses of
+    \cref{ctds:rem:primal-dual-redundant:weight-nonneg}, let $B : X \to X$ be bounded linear and
+    $\mathcal{S}$ the saddle operator of $A$ and $B$
+    (\cref{ctds:ex:lognorm-saddle-pinv:saddle-matrix}).  Then $\mathcal{S}$ maps the kernel of
+    $P$ into itself: $P z = 0$ implies $P \mathcal{S} z = 0$.
+
+    Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
+    Remark~8.16. -/)
+  (proof := /-- If $P z = 0$, then $z = (0, \lambda)$ with $A^{\dagger} \lambda = 0$
+    (\cref{ctds:rem:primal-dual-redundant:kernel}), so
+    $\mathcal{S} z = (-A^{\dagger} \lambda, 0) = 0$. -/)]
+theorem redundantSaddleWeight_saddleOperator_apply_eq_zero [FiniteDimensional ℝ X]
+    [FiniteDimensional ℝ Λ] {b_min b_max a : ℝ} {z : WithLp 2 (X × Λ)}
+    (hτ : 0 < τ)
+    (hb_min : 0 < b_min)
+    (hb : b_min ≤ b_max)
+    (ha : 0 < a)
+    (hA : a • A.range.starProjection ≤ A ∘L adjoint A)
+    (B : X →L[ℝ] X)
+    (hz : redundantSaddleWeight τ (2 * b_min * a / (τ * b_min * b_max + 4 * a)) A z = 0) :
+    redundantSaddleWeight τ (2 * b_min * a / (τ * b_min * b_max + 4 * a)) A
+      (saddleOperator τ A B z) = 0 := by
+  obtain ⟨h₁, h₂⟩ := (redundantSaddleWeight_apply_eq_zero_iff hτ hb_min hb ha hA z).1 hz
+  -- `S (0, λ) = (-A† λ, 0) = 0`
+  have hS : saddleOperator τ A B z = 0 := by
+    rcases z with ⟨⟨x, m⟩⟩
+    simp only [WithLp.toLp_fst, WithLp.toLp_snd] at h₁ h₂
+    simp [saddleOperator, h₁, h₂]
+  rw [hS, map_zero]
+
+/-- **Strong infinitesimal semicontraction with redundant constraints**: under the hypotheses of
+`exists_norm_le_exp_of_smul_starProjection_le` with `b ∈ range A`, the primal-dual field `F`
+satisfies `⟪P (F z₁ - F z₂), z₁ - z₂⟫ ≤ -c ⟪P (z₁ - z₂), z₁ - z₂⟫` for the weight `P` of
+`redundantSaddleWeight`, with `c = ν a / (τ ν ℓ + 2 a)`.
+
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 8.16. -/
+@[blueprint "ctds:rem:primal-dual-redundant:semicontracting"
+  (title := "Redundant constraints: strong infinitesimal semicontraction")
+  (statement := /-- Under the hypotheses of \cref{ctds:rem:primal-dual-redundant:exponential},
+    with $b \in \operatorname{range}(A)$ in place of the KKT pair, let
+    $\zeta = 2 \nu a / (\tau \nu \ell + 4 a)$ and $P$ the weight of
+    \cref{ctds:rem:primal-dual-redundant:weight}.  The primal-dual vector field
+    $\mathsf{F}$ (\cref{ctds:eq:pd-flow}) satisfies, for all $z_1, z_2$,
+    \[ \langle P (\mathsf{F}(z_1) - \mathsf{F}(z_2)), z_1 - z_2 \rangle
+      \le -c\, \langle P (z_1 - z_2), z_1 - z_2 \rangle,
+      \qquad c = \frac{\nu a}{\tau \nu \ell + 2 a}: \]
+    the flow is strongly infinitesimally semicontracting with rate $c$ in the seminorm
+    $\sqrt{\langle P z, z \rangle}$, whose kernel is $\{0\} \times \ker(A^{\dagger})$
+    (\cref{ctds:rem:primal-dual-redundant:kernel}).
+
+    Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
+    Remark~8.16. -/)
+  (proof := /-- With $e$ as in
+    \cref{lem:primalDual-fromBlocks-orthogonalProjectionOnto-primalDualField},
+    $e(\mathsf{F}(z)) = \mathsf{F}'(e(z))$ for the field $\mathsf{F}'$ of the range restriction
+    $A'$, and $\langle P w, v \rangle = \langle P' e(w), e(v) \rangle$
+    (\cref{lem:primalDual-inner-redundantSaddleWeight}).  The flow of $A'$ is strongly
+    infinitesimally contracting with rate $c$ in $\|\cdot\|_{P'}$
+    (\cref{ctds:thm:primal-dual-contractivity:ii:contracting}), since
+    $a I \preceq A' A'^{\dagger}$
+    (\cref{lem:continuousLinearMap-smul-one-le-rangeRestrict-comp-adjoint}); apply
+    \cref{thm:oneSidedLipschitz-weightedInner-le-iff} at $e(z_1)$, $e(z_2)$. -/)]
+theorem inner_redundantSaddleWeight_primalDualField_sub_le [FiniteDimensional ℝ X]
+    [FiniteDimensional ℝ Λ] {ν ℓ a : ℝ}
+    (hτ : 0 < τ)
+    (hE : Differentiable ℝ E)
+    (hE₂ : Differentiable ℝ (∇ E))
+    (hν : 0 < ν)
+    (hνℓ : ν ≤ ℓ)
+    (hν_hess : ∀ x u, ν * ‖u‖ ^ 2 ≤ ⟪fderiv ℝ (∇ E) x u, u⟫)
+    (hℓ_hess : ∀ x u, ⟪fderiv ℝ (∇ E) x u, u⟫ ≤ ℓ * ‖u‖ ^ 2)
+    (ha : 0 < a)
+    (hA : a • A.range.starProjection ≤ A ∘L adjoint A)
+    (hb : b ∈ A.range)
+    (z₁ z₂ : WithLp 2 (X × Λ)) :
+    ⟪redundantSaddleWeight τ (2 * ν * a / (τ * ν * ℓ + 4 * a)) A
+        (primalDualField E A b τ z₁ - primalDualField E A b τ z₂), z₁ - z₂⟫ ≤
+      -(ν * a / (τ * ν * ℓ + 2 * a)) *
+        ⟪redundantSaddleWeight τ (2 * ν * a / (τ * ν * ℓ + 4 * a)) A (z₁ - z₂), z₁ - z₂⟫ := by
+  -- contraction of the reduced flow, in its weighted inner-product form
+  have h := (oneSidedLipschitz_weightedInner_le_iff _ _).1
+    (oneSidedLipschitz_saddleWeight_le (A := A.rangeRestrict) (b := ⟨b, hb⟩) hτ hE hE₂ hν hνℓ
+      hν_hess hℓ_hess ha (smul_one_le_rangeRestrict_comp_adjoint hA))
+  rw [inner_redundantSaddleWeight, inner_redundantSaddleWeight]
+  simpa only [map_sub, fromBlocks_orthogonalProjectionOnto_primalDualField hb] using
+    h (fromBlocks 1 0 0 A.range.orthogonalProjectionOnto z₁) (mem_univ _)
+      (fromBlocks 1 0 0 A.range.orthogonalProjectionOnto z₂) (mem_univ _)
+
+end Redundant
+
 end PrimalDual
 
 /-! ## Distributed optimization over a tree -/
@@ -2185,5 +2869,352 @@ theorem tendsto_fst_apply_kroneckerOneCLM {B : Matrix ι κ ℝ} {E : ι → V �
   calc ‖(z t).fst i - xstar‖ = ‖(z t - WithLp.toLp 2 (xbar, lamstar)).fst i‖ := by simp [xbar]
     _ ≤ ‖(z t - WithLp.toLp 2 (xbar, lamstar)).fst‖ := PiLp.norm_apply_le _ i
     _ ≤ ‖z t - WithLp.toLp 2 (xbar, lamstar)‖ := WithLp.norm_fst_le _ _
+
+/-! ## Distributed optimization with the Laplacian constraint -/
+
+/-- **The Laplacian bound of distributed optimization**: for `L` symmetric with zero row sums
+and `λ₂(L) ≥ 0`, the operator `A = L ⊗ I_V` satisfies `λ₂(L)² Π ⪯ A A†`, with `Π` the orthogonal
+projection onto `range A`.
+
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 8.17. -/
+@[blueprint "ctds:fact:distributed-gradient:Laplacian:lmi"
+  (title := "Distributed optimization with the Laplacian: the range bound")
+  (statement := /-- Let $L \in \mathbb{R}^{n \times n}$ be symmetric with zero row sums,
+    $L \mathbb{1}_n = 0$, and $\lambda_2(L) \ge 0$ (\cref{def:laplacian-algebraicConnectivity}),
+    $V$ a finite-dimensional real inner product space, $A = L \otimes I_V$
+    (\cref{def:matrix-kroneckerOneCLM}) and $\Pi_A$ the orthogonal projection onto
+    $\operatorname{range}(A)$.  Then $\lambda_2(L)^2\, \Pi_A \preceq A A^{\dagger}$.
+
+    Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
+    Theorem~8.17. -/)
+  (proof := /-- $A^{\dagger} = A$ (\cref{lem:matrix-adjoint-kroneckerOneCLM}).  For $y$, let
+    $p = \Pi_A y$.  Then $y - p \in \operatorname{range}(A)^{\perp} = \ker(A)$, so $A y = A p$,
+    and $\sum_i p_i = 0$ (\cref{lem:laplacian-sum-kroneckerOneCLM-apply}).  Hence
+    $\lambda_2 \|p\|^2 \le \langle A p, p \rangle \le \|A p\| \|p\|$
+    (\cref{lem:laplacian-algebraicConnectivity-mul-norm-sq-le-inner-kroneckerOneCLM}), so
+    $\lambda_2^2 \langle \Pi_A y, y \rangle = \lambda_2^2 \|p\|^2 \le \|A p\|^2
+    = \langle A A^{\dagger} y, y \rangle$. -/)]
+theorem algebraicConnectivity_sq_smul_starProjection_le_kroneckerOneCLM_comp_adjoint
+    {L : Matrix ι ι ℝ}
+    (hL : Lᵀ = L)
+    (hL1 : ∀ i, ∑ j, L i j = 0)
+    (hconn : 0 ≤ algebraicConnectivity L) :
+    algebraicConnectivity L ^ 2 • (kroneckerOneCLM L V).range.starProjection ≤
+      kroneckerOneCLM L V ∘L adjoint (kroneckerOneCLM L V) := by
+  set A := kroneckerOneCLM L V
+  set c := algebraicConnectivity L
+  have hAA : adjoint A = A := by rw [adjoint_kroneckerOneCLM, hL]
+  have hcol : ∀ j, ∑ i, L i j = 0 := fun j => by
+    rw [← hL1 j]
+    exact Finset.sum_congr rfl fun i _ => by rw [← transpose_apply L j i, hL]
+  have hsa : IsSelfAdjoint (A ∘L adjoint A - c ^ 2 • A.range.starProjection) :=
+    (isPositive_self_comp_adjoint A).isSelfAdjoint.sub
+      ((IsSelfAdjoint.all _).smul (isSelfAdjoint_starProjection _))
+  rw [ContinuousLinearMap.le_def, isPositive_iff', and_iff_right hsa]
+  intro y
+  -- `p = Π y` has zero sum, and `A y = A p` since `y - p ∈ range(A)⊥ = ker A`
+  set p := A.range.starProjection y
+  have hp : p ∈ A.range := A.range.starProjection_apply_mem y
+  have hAp : A y = A p := by
+    have h := A.range.sub_starProjection_mem_orthogonal y
+    rw [ContinuousLinearMap.orthogonal_range, hAA] at h
+    rw [← sub_eq_zero, ← map_sub]
+    exact h
+  have hsum : ∑ i, p i = 0 := by
+    obtain ⟨u, hu⟩ := hp
+    rw [← hu]
+    exact sum_kroneckerOneCLM_apply hcol u
+  -- `c ‖p‖² ≤ ⟪A p, p⟫ ≤ ‖A p‖ ‖p‖`, so `c ‖p‖ ≤ ‖A p‖`
+  have h1 := algebraicConnectivity_mul_norm_sq_le_inner_kroneckerOneCLM L hsum
+  have h2 : c * ‖p‖ ≤ ‖A p‖ := by
+    rcases (norm_nonneg p).eq_or_lt with h0 | h0
+    · rw [← h0, mul_zero]
+      exact norm_nonneg _
+    · refine le_of_mul_le_mul_right ?_ h0
+      calc c * ‖p‖ * ‖p‖ = c * ‖p‖ ^ 2 := by ring
+        _ ≤ ⟪A p, p⟫ := h1
+        _ ≤ ‖A p‖ * ‖p‖ := real_inner_le_norm _ _
+  have h3 : (c * ‖p‖) ^ 2 ≤ ‖A p‖ ^ 2 := pow_le_pow_left₀ (by positivity) h2 2
+  -- `⟪A A† y, y⟫ = ‖A p‖²` and `⟪Π y, y⟫ = ‖p‖²`
+  have hq : ⟪A (adjoint A y), y⟫ = ‖A p‖ ^ 2 := by
+    rw [← adjoint_inner_right, hAA, hAp, real_inner_self_eq_norm_sq]
+  have hpy : ⟪p, y⟫ = ‖p‖ ^ 2 := by
+    have h := A.range.starProjection_inner_eq_zero y p hp
+    rw [inner_sub_left, sub_eq_zero] at h
+    rw [real_inner_comm, h, real_inner_self_eq_norm_sq]
+  rw [sub_apply, smul_apply, ContinuousLinearMap.comp_apply, inner_sub_left, real_inner_smul_left,
+    hq, hpy]
+  nlinarith [h3]
+
+/-- **Distributed optimization with the Laplacian: semicontraction**: for `L` symmetric with
+zero row sums and `λ₂(L) > 0`, `Eᵢ` with `ν I ⪯ ∇²Eᵢ ⪯ ℓ I`, and `A = L ⊗ I_V`, the primal-dual
+flow of `min Σᵢ Eᵢ(xᵢ)` subject to `A x = 0` is strongly infinitesimally semicontracting in the
+weight `P` of `redundantSaddleWeight` at `a = λ₂(L)²`, with rate
+`c = ν λ₂(L)² / (τ ν ℓ + 2 λ₂(L)²)`.
+
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 8.17. -/
+@[blueprint "ctds:fact:distributed-gradient:Laplacian:semicontracting"
+  (title := "Distributed optimization with the Laplacian: semicontraction")
+  (statement := /-- Let $L$ be as in \cref{ctds:fact:distributed-gradient:Laplacian:lmi} with
+    $\lambda_2 = \lambda_2(L) > 0$, $\tau > 0$, and $\mathcal{E}_i : V \to \mathbb{R}$
+    differentiable with differentiable gradients and
+    $\nu \|u\|^2 \le \langle D\nabla \mathcal{E}_i(y) u, u \rangle \le \ell \|u\|^2$,
+    $0 < \nu \le \ell$.  For the cost $\mathcal{E}(x) = \sum_i \mathcal{E}_i(x_i)$,
+    $A = L \otimes I_V$, $b = 0$, and the weight $P$ of
+    \cref{ctds:rem:primal-dual-redundant:weight} with
+    $\zeta = 2 \nu \lambda_2^2 / (\tau \nu \ell + 4 \lambda_2^2)$, the primal-dual vector field
+    $\mathsf{F}$ (\cref{ctds:eq:pd-flow}) satisfies
+    \[ \langle P (\mathsf{F}(z_1) - \mathsf{F}(z_2)), z_1 - z_2 \rangle
+      \le -c\, \langle P (z_1 - z_2), z_1 - z_2 \rangle,
+      \qquad c = \frac{\nu \lambda_2^2}{\tau \nu \ell + 2 \lambda_2^2}. \]
+
+    Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
+    Theorem~8.17. -/)
+  (proof := /-- The cost has $\nu I \preceq \nabla^2 \mathcal{E} \preceq \ell I$, being a sum of
+    the $\mathcal{E}_i$ in separate variables (\cref{lem:gradient-piLp-sum}), and
+    $\lambda_2^2 \Pi_A \preceq A A^{\dagger}$
+    (\cref{ctds:fact:distributed-gradient:Laplacian:lmi}).  Apply
+    \cref{ctds:rem:primal-dual-redundant:semicontracting} with $a = \lambda_2^2$. -/)]
+theorem inner_redundantSaddleWeight_kroneckerOneCLM_sub_le {L : Matrix ι ι ℝ} {E : ι → V → ℝ}
+    {ν ℓ τ : ℝ}
+    (hL : Lᵀ = L)
+    (hL1 : ∀ i, ∑ j, L i j = 0)
+    (hconn : 0 < algebraicConnectivity L)
+    (hτ : 0 < τ)
+    (hE : ∀ i, Differentiable ℝ (E i))
+    (hE₂ : ∀ i, Differentiable ℝ (∇ (E i)))
+    (hν : 0 < ν)
+    (hνℓ : ν ≤ ℓ)
+    (hν_hess : ∀ i y u, ν * ‖u‖ ^ 2 ≤ ⟪fderiv ℝ (∇ (E i)) y u, u⟫)
+    (hℓ_hess : ∀ i y u, ⟪fderiv ℝ (∇ (E i)) y u, u⟫ ≤ ℓ * ‖u‖ ^ 2)
+    (z₁ z₂ : WithLp 2 (PiLp 2 (fun _ : ι => V) × PiLp 2 (fun _ : ι => V))) :
+    ⟪redundantSaddleWeight τ (2 * ν * algebraicConnectivity L ^ 2 /
+          (τ * ν * ℓ + 4 * algebraicConnectivity L ^ 2)) (kroneckerOneCLM L V)
+        (primalDualField (fun x : PiLp 2 (fun _ : ι => V) => ∑ i, E i (x i))
+            (kroneckerOneCLM L V) 0 τ z₁ -
+          primalDualField (fun x : PiLp 2 (fun _ : ι => V) => ∑ i, E i (x i))
+            (kroneckerOneCLM L V) 0 τ z₂), z₁ - z₂⟫ ≤
+      -(ν * algebraicConnectivity L ^ 2 / (τ * ν * ℓ + 2 * algebraicConnectivity L ^ 2)) *
+        ⟪redundantSaddleWeight τ (2 * ν * algebraicConnectivity L ^ 2 /
+            (τ * ν * ℓ + 4 * algebraicConnectivity L ^ 2)) (kroneckerOneCLM L V) (z₁ - z₂),
+          z₁ - z₂⟫ := by
+  -- the aggregate cost is differentiable with a block-diagonal Hessian
+  have hEs : Differentiable ℝ (fun x : PiLp 2 (fun _ : ι => V) => ∑ i, E i (x i)) :=
+    Differentiable.fun_sum fun i _ => (hE i).comp (PiLp.proj 2 (fun _ : ι => V) i).differentiable
+  refine inner_redundantSaddleWeight_primalDualField_sub_le hτ hEs
+    (fun x => (hasFDerivAt_gradient_piLp_sum hE hE₂ x).differentiableAt) hν hνℓ
+    (fun x u => ?_) (fun x u => ?_) (by positivity)
+    (algebraicConnectivity_sq_smul_starProjection_le_kroneckerOneCLM_comp_adjoint hL hL1
+      hconn.le) (zero_mem _) z₁ z₂
+  · rw [inner_fderiv_gradient_piLp_sum hE hE₂, PiLp.norm_sq_eq_of_L2, Finset.mul_sum]
+    exact Finset.sum_le_sum fun i _ => hν_hess i _ _
+  · rw [inner_fderiv_gradient_piLp_sum hE hE₂, PiLp.norm_sq_eq_of_L2, Finset.mul_sum]
+    exact Finset.sum_le_sum fun i _ => hℓ_hess i _ _
+
+/-- **A multiplier for the Laplacian consensus constraint**: for `L` with zero row sums and
+`λ₂(L) > 0`, if `x⋆` minimizes `Σᵢ Eᵢ`, then the consensus point `(x⋆, …, x⋆)` has a multiplier
+for the constraint `(L ⊗ I_V) x = 0`. -/
+@[blueprint "lem:primalDual-exists-gradient-add-adjoint-kroneckerOneCLM-eq-zero"
+  (title := "A multiplier for the Laplacian consensus constraint")
+  (latexEnv := "lemma")
+  (statement := /-- Let $L \in \mathbb{R}^{n \times n}$ have zero row sums and
+    $\lambda_2(L) > 0$ (\cref{def:laplacian-algebraicConnectivity}), $V$ a finite-dimensional real
+    inner product space, $\mathcal{E}_i : V \to \mathbb{R}$ differentiable, and $x^\star$ a
+    minimizer of $\sum_i \mathcal{E}_i$.  For $\mathcal{E}(x) = \sum_i \mathcal{E}_i(x_i)$,
+    $A = L \otimes I_V$ (\cref{def:matrix-kroneckerOneCLM}) and
+    $\bar x = (x^\star, \dots, x^\star)$, there is $\lambda^\star$ with
+    $\nabla \mathcal{E}(\bar x) + A^{\dagger} \lambda^\star = 0$. -/)
+  (proof := /-- $A \bar x = 0$ since $L \mathbb{1}_n = 0$, and every feasible $x$ is a consensus,
+    $x_i = x_j$ (\cref{lem:laplacian-eq-of-kroneckerOneCLM-eq-zero}), so
+    $\mathcal{E}(x) = \sum_i \mathcal{E}_i(x_1) \ge \mathcal{E}(\bar x)$: $\bar x$ minimizes
+    $\mathcal{E}$ on the feasible set.  Apply
+    \cref{lem:primalDual-exists-gradient-add-adjoint-eq-zero}. -/)]
+theorem exists_gradient_add_adjoint_kroneckerOneCLM_eq_zero {L : Matrix ι ι ℝ}
+    {E : ι → V → ℝ} {xstar : V}
+    (hL1 : ∀ i, ∑ j, L i j = 0)
+    (hconn : 0 < algebraicConnectivity L)
+    (hE : ∀ i, Differentiable ℝ (E i))
+    (hmin : IsMinOn (fun y => ∑ i, E i y) Set.univ xstar) :
+    ∃ lamstar, ∇ (fun x : PiLp 2 (fun _ : ι => V) => ∑ i, E i (x i))
+        (WithLp.toLp 2 fun _ => xstar) + adjoint (kroneckerOneCLM L V) lamstar = 0 := by
+  set A := kroneckerOneCLM L V
+  set Es := fun x : PiLp 2 (fun _ : ι => V) => ∑ i, E i (x i)
+  have hEs : Differentiable ℝ Es :=
+    Differentiable.fun_sum fun i _ => (hE i).comp (PiLp.proj 2 (fun _ : ι => V) i).differentiable
+  -- the consensus point is feasible, and every feasible point is a consensus
+  have hfeas : A (WithLp.toLp 2 fun _ => xstar) = 0 := by
+    ext i
+    simp [A, ← Finset.sum_smul, hL1]
+  refine exists_gradient_add_adjoint_eq_zero (hEs _) hfeas (isMinOn_iff.2 fun x hx => ?_)
+  rcases isEmpty_or_nonempty ι with hι | ⟨⟨i⟩⟩
+  · simp [Es]
+  · have hcons : ∀ j, x j = x i := fun j => eq_of_kroneckerOneCLM_eq_zero hL1 hconn hx j i
+    simp only [Es, hcons]
+    exact isMinOn_iff.1 hmin (x i) (Set.mem_univ _)
+
+/-- **Distributed optimization with the Laplacian: convergence**: under the hypotheses of
+`inner_redundantSaddleWeight_kroneckerOneCLM_sub_le`, if `x⋆` minimizes `Σᵢ Eᵢ`, every agent's
+state converges to `x⋆` along every trajectory of the primal-dual flow.
+
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 8.17. -/
+@[blueprint "ctds:fact:distributed-gradient:Laplacian:convergence"
+  (title := "Distributed optimization with the Laplacian: convergence of the estimates")
+  (statement := /-- Under the hypotheses of
+    \cref{ctds:fact:distributed-gradient:Laplacian:semicontracting}, let $x^\star \in V$ minimize
+    $\sum_i \mathcal{E}_i$.  Along every trajectory $(x(t), \lambda(t))$ of the primal-dual
+    dynamics on $[0, \infty)$ (\cref{def:continuousSystem-isTrajectoryOn}),
+    $x_i(t) \to x^\star$ as $t \to \infty$ for every agent $i$.
+
+    Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
+    Theorem~8.17. -/)
+  (proof := /-- $\bar x = (x^\star, \dots, x^\star)$ is feasible and has a multiplier
+    $\lambda^\star$
+    (\cref{lem:primalDual-exists-gradient-add-adjoint-kroneckerOneCLM-eq-zero}), and
+    $\lambda_2^2 \Pi_A \preceq A A^{\dagger}$
+    (\cref{ctds:fact:distributed-gradient:Laplacian:lmi}).  So $x(t) \to \bar x$
+    (\cref{ctds:rem:primal-dual-redundant:primal}), and $x_i(t) \to x^\star$ for each $i$. -/)]
+theorem tendsto_fst_apply_kroneckerOneCLM_laplacian {L : Matrix ι ι ℝ} {E : ι → V → ℝ}
+    {ν ℓ τ : ℝ} {xstar : V}
+    {s : ContinuousSystem (WithLp 2 (PiLp 2 (fun _ : ι => V) × PiLp 2 (fun _ : ι => V))) Unit Y}
+    {z : ℝ → WithLp 2 (PiLp 2 (fun _ : ι => V) × PiLp 2 (fun _ : ι => V))}
+    (hF : ∀ t z, s.F t z () = primalDualField (fun x : PiLp 2 (fun _ : ι => V) => ∑ i, E i (x i))
+      (kroneckerOneCLM L V) 0 τ z)
+    (hL : Lᵀ = L)
+    (hL1 : ∀ i, ∑ j, L i j = 0)
+    (hconn : 0 < algebraicConnectivity L)
+    (hτ : 0 < τ)
+    (hE : ∀ i, Differentiable ℝ (E i))
+    (hE₂ : ∀ i, Differentiable ℝ (∇ (E i)))
+    (hν : 0 < ν)
+    (hνℓ : ν ≤ ℓ)
+    (hν_hess : ∀ i y u, ν * ‖u‖ ^ 2 ≤ ⟪fderiv ℝ (∇ (E i)) y u, u⟫)
+    (hℓ_hess : ∀ i y u, ⟪fderiv ℝ (∇ (E i)) y u, u⟫ ≤ ℓ * ‖u‖ ^ 2)
+    (hmin : IsMinOn (fun y => ∑ i, E i y) Set.univ xstar)
+    (hz : s.IsTrajectoryOn (fun _ => ()) z (Set.Ici 0))
+    (i : ι) :
+    Tendsto (fun t => (z t).fst i) atTop (𝓝 xstar) := by
+  have hEs : Differentiable ℝ (fun x : PiLp 2 (fun _ : ι => V) => ∑ i, E i (x i)) :=
+    Differentiable.fun_sum fun i _ => (hE i).comp (PiLp.proj 2 (fun _ : ι => V) i).differentiable
+  have hfeas : kroneckerOneCLM L V (WithLp.toLp 2 fun _ => xstar) = 0 := by
+    ext i
+    simp [← Finset.sum_smul, hL1]
+  obtain ⟨lamstar, hkkt⟩ := exists_gradient_add_adjoint_kroneckerOneCLM_eq_zero hL1 hconn hE hmin
+  -- the stacked state converges to the consensus point
+  have h := tendsto_fst_of_smul_starProjection_le hF hτ hEs
+    (fun x => (hasFDerivAt_gradient_piLp_sum hE hE₂ x).differentiableAt) hν hνℓ
+    (fun x u => by
+      rw [inner_fderiv_gradient_piLp_sum hE hE₂, PiLp.norm_sq_eq_of_L2, Finset.mul_sum]
+      exact Finset.sum_le_sum fun i _ => hν_hess i _ _)
+    (fun x u => by
+      rw [inner_fderiv_gradient_piLp_sum hE hE₂, PiLp.norm_sq_eq_of_L2, Finset.mul_sum]
+      exact Finset.sum_le_sum fun i _ => hℓ_hess i _ _)
+    (by positivity)
+    (algebraicConnectivity_sq_smul_starProjection_le_kroneckerOneCLM_comp_adjoint hL hL1
+      hconn.le) hkkt hfeas hz
+  exact (((PiLp.continuous_apply 2 (fun _ : ι => V) i).tendsto _).comp h :)
+
+/-- **Distributed optimization with the Laplacian: the consensus component of the multipliers
+is conserved**: for `L` with zero column sums, along every trajectory of the primal-dual flow
+with constraint `(L ⊗ I_V) x = 0`, the sum `Σᵢ λᵢ` of the multipliers is constant.
+
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 8.17. -/
+@[blueprint "ctds:fact:distributed-gradient:Laplacian:consensus"
+  (title := "Distributed optimization with the Laplacian: the consensus component is conserved")
+  (statement := /-- Let $L \in \mathbb{R}^{n \times n}$ have zero column sums,
+    $\mathbb{1}_n^\top L = 0$, $V$ a finite-dimensional real inner product space, and
+    $(x(t), \lambda(t))$ a trajectory on $I$ (\cref{def:continuousSystem-isTrajectoryOn}) of the
+    primal-dual dynamics (\cref{ctds:eq:pd-flow}) of a cost $\mathcal{E}$ with
+    $A = L \otimes I_V$ (\cref{def:matrix-kroneckerOneCLM}) and $b = 0$.  If
+    $[t_0, t] \subseteq I$, then $\sum_i \lambda_i(t) = \sum_i \lambda_i(t_0)$: the component of
+    $\lambda$ along the consensus subspace is conserved.
+
+    Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
+    Theorem~8.17. -/)
+  (proof := /-- $\sum_i \dot \lambda_i = \tau^{-1} \sum_i (A x)_i = 0$
+    (\cref{lem:laplacian-sum-kroneckerOneCLM-apply}), so for every $v$ the functional
+    $\langle v, \sum_i \lambda_i \rangle$ has zero derivative along the vector field; apply
+    \cref{lem:continuousSystem-isTrajectoryOn-map-eq-of-map-vectorField-eq-zero}. -/)]
+theorem sum_snd_eq_of_kroneckerOneCLM {L : Matrix ι ι ℝ} {E : PiLp 2 (fun _ : ι => V) → ℝ}
+    {τ : ℝ}
+    {s : ContinuousSystem (WithLp 2 (PiLp 2 (fun _ : ι => V) × PiLp 2 (fun _ : ι => V))) Unit Y}
+    {z : ℝ → WithLp 2 (PiLp 2 (fun _ : ι => V) × PiLp 2 (fun _ : ι => V))} {I : Set ℝ}
+    (hF : ∀ t z, s.F t z () = primalDualField E (kroneckerOneCLM L V) 0 τ z)
+    (hL1 : ∀ j, ∑ i, L i j = 0)
+    (hz : s.IsTrajectoryOn (fun _ => ()) z I)
+    {t₀ t : ℝ} (ht : t₀ ≤ t) (hI : Set.Icc t₀ t ⊆ I) :
+    ∑ i, (z t).snd i = ∑ i, (z t₀).snd i := by
+  refine ext_inner_left ℝ fun v => ?_
+  -- `⟪v, Σᵢ λᵢ⟫` is a linear functional killed by the vector field, as `𝟙ᵀ L = 0`
+  let ℓ : WithLp 2 (PiLp 2 (fun _ : ι => V) × PiLp 2 (fun _ : ι => V)) →L[ℝ] ℝ :=
+    innerSL ℝ v ∘L (∑ i, PiLp.proj 2 (fun _ : ι => V) i) ∘L
+      ContinuousLinearMap.snd ℝ _ _ ∘L
+        (WithLp.prodContinuousLinearEquiv 2 ℝ _ _).toContinuousLinearMap
+  have h := hz.map_eq_of_map_vectorField_eq_zero (ℓ := ℓ) (fun τ' w => by
+    simp only [ContinuousSystem.vectorField_apply, hF, primalDualField, sub_zero,
+      ContinuousLinearMap.comp_apply, ContinuousLinearEquiv.coe_coe,
+      WithLp.prodContinuousLinearEquiv_apply, coe_snd', map_smul, sum_apply, PiLp.proj_apply,
+      kroneckerOneCLM_apply, map_sum, coe_innerSL_apply, smul_eq_mul, mul_eq_zero, inv_eq_zero, ℓ]
+    right
+    rw [Finset.sum_comm]
+    simp [← Finset.sum_mul, hL1]) ht hI
+  simpa [ℓ, inner_sum] using h
+
+/-- **Distributed optimization with the Laplacian: convergence of the multipliers**: under the
+hypotheses of `tendsto_fst_apply_kroneckerOneCLM_laplacian`, the multipliers `λ(t)` converge along
+every trajectory on `[0, ∞)`.
+
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 8.17. -/
+@[blueprint "ctds:fact:distributed-gradient:Laplacian:multiplier"
+  (title := "Distributed optimization with the Laplacian: convergence of the multipliers")
+  (statement := /-- Under the hypotheses of
+    \cref{ctds:fact:distributed-gradient:Laplacian:convergence}, along every trajectory
+    $(x(t), \lambda(t))$ of the primal-dual dynamics on $[0, \infty)$
+    (\cref{def:continuousSystem-isTrajectoryOn}), $\lambda(t)$ converges as $t \to \infty$: its
+    disagreement component along $\operatorname{range}(L \otimes I_V)$ converges, while its
+    consensus component is conserved
+    (\cref{ctds:fact:distributed-gradient:Laplacian:consensus}).
+
+    Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
+    Theorem~8.17. -/)
+  (proof := /-- With $\bar x$ and $\lambda^\star$ as in the proof of
+    \cref{ctds:fact:distributed-gradient:Laplacian:convergence},
+    $\lambda(t) \to \Pi_A \lambda^\star + \Pi_A^{\perp} \lambda(0)$
+    (\cref{ctds:rem:primal-dual-redundant:dual}). -/)]
+theorem exists_tendsto_snd_kroneckerOneCLM {L : Matrix ι ι ℝ} {E : ι → V → ℝ}
+    {ν ℓ τ : ℝ} {xstar : V}
+    {s : ContinuousSystem (WithLp 2 (PiLp 2 (fun _ : ι => V) × PiLp 2 (fun _ : ι => V))) Unit Y}
+    {z : ℝ → WithLp 2 (PiLp 2 (fun _ : ι => V) × PiLp 2 (fun _ : ι => V))}
+    (hF : ∀ t z, s.F t z () = primalDualField (fun x : PiLp 2 (fun _ : ι => V) => ∑ i, E i (x i))
+      (kroneckerOneCLM L V) 0 τ z)
+    (hL : Lᵀ = L)
+    (hL1 : ∀ i, ∑ j, L i j = 0)
+    (hconn : 0 < algebraicConnectivity L)
+    (hτ : 0 < τ)
+    (hE : ∀ i, Differentiable ℝ (E i))
+    (hE₂ : ∀ i, Differentiable ℝ (∇ (E i)))
+    (hν : 0 < ν)
+    (hνℓ : ν ≤ ℓ)
+    (hν_hess : ∀ i y u, ν * ‖u‖ ^ 2 ≤ ⟪fderiv ℝ (∇ (E i)) y u, u⟫)
+    (hℓ_hess : ∀ i y u, ⟪fderiv ℝ (∇ (E i)) y u, u⟫ ≤ ℓ * ‖u‖ ^ 2)
+    (hmin : IsMinOn (fun y => ∑ i, E i y) Set.univ xstar)
+    (hz : s.IsTrajectoryOn (fun _ => ()) z (Set.Ici 0)) :
+    ∃ lam, Tendsto (fun t => (z t).snd) atTop (𝓝 lam) := by
+  have hEs : Differentiable ℝ (fun x : PiLp 2 (fun _ : ι => V) => ∑ i, E i (x i)) :=
+    Differentiable.fun_sum fun i _ => (hE i).comp (PiLp.proj 2 (fun _ : ι => V) i).differentiable
+  have hfeas : kroneckerOneCLM L V (WithLp.toLp 2 fun _ => xstar) = 0 := by
+    ext i
+    simp [← Finset.sum_smul, hL1]
+  obtain ⟨lamstar, hkkt⟩ := exists_gradient_add_adjoint_kroneckerOneCLM_eq_zero hL1 hconn hE hmin
+  exact ⟨_, tendsto_snd_of_smul_starProjection_le hF hτ hEs
+    (fun x => (hasFDerivAt_gradient_piLp_sum hE hE₂ x).differentiableAt) hν hνℓ
+    (fun x u => by
+      rw [inner_fderiv_gradient_piLp_sum hE hE₂, PiLp.norm_sq_eq_of_L2, Finset.mul_sum]
+      exact Finset.sum_le_sum fun i _ => hν_hess i _ _)
+    (fun x u => by
+      rw [inner_fderiv_gradient_piLp_sum hE hE₂, PiLp.norm_sq_eq_of_L2, Finset.mul_sum]
+      exact Finset.sum_le_sum fun i _ => hℓ_hess i _ _)
+    (by positivity)
+    (algebraicConnectivity_sq_smul_starProjection_le_kroneckerOneCLM_comp_adjoint hL hL1
+      hconn.le) hkkt hfeas hz⟩
 
 end PrimalDual
