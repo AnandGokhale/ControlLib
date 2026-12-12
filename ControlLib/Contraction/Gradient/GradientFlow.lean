@@ -751,6 +751,73 @@ theorem globallyAsymptoticallyStable_of_strictConvexOn [FiniteDimensional ℝ X]
   obtain ⟨xinf, hxinf, hlim⟩ := exists_isMinOn_tendsto hF hE hconv.convexOn hxstar hx
   rwa [hconv.eq_of_isMinOn hxinf hxstar (mem_univ _) (mem_univ _)] at hlim
 
+/-- **The cost along a convex gradient flow converges to its infimum**: for `E` bounded below,
+`E(x(t)) → inf E` along every trajectory on `[0, ∞)`, whether or not `E` has a minimizer.
+
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remarks 8.7 (iii). -/
+@[blueprint "ctds:fact:convex-gradient:value:iInf"
+  (title := "The cost of a convex gradient flow converges to its infimum")
+  (statement := /-- Let $\mathcal{E} : X \to \mathbb{R}$ be continuously differentiable,
+    convex and bounded below, with $\mathcal{E}^\star = \inf \mathcal{E}$.  Every trajectory
+    $x$ of $\dot x = -\nabla \mathcal{E}(x)$ on $[0, \infty)$ satisfies
+    $\mathcal{E}\bigl(x(t)\bigr) \to \mathcal{E}^\star$ as $t \to \infty$.
+
+    Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
+    Remarks~8.7~(iii). -/)
+  (proof := /-- $\mathcal{E}^\star \le \mathcal{E}(x(t))$ for every $t$.  For
+    $a > \mathcal{E}^\star$, pick $y$ with $\mathcal{E}(y) < a$.  The bound
+    $\mathcal{E}(x(t)) \le \mathcal{E}(y) + \|x(0) - y\|^2 / (2t)$
+    (\cref{ctds:thm:convex-gradient-convergence:ii:rate}, which holds for any reference
+    point) gives $\mathcal{E}(x(t)) < a$ for all large $t$. -/)]
+theorem tendsto_cost_iInf {x : ℝ → X}
+    (hF : ∀ t x, s.F t x () = -∇ E x)
+    (hE : ContDiff ℝ 1 E)
+    (hconv : ConvexOn ℝ univ E)
+    (hbdd : BddBelow (range E))
+    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0)) :
+    Tendsto (fun t => E (x t)) atTop (𝓝 (⨅ y, E y)) := by
+  refine tendsto_order.2 ⟨fun a ha => Eventually.of_forall fun t => ha.trans_le
+    (ciInf_le hbdd _), fun a ha => ?_⟩
+  obtain ⟨y, hy⟩ := exists_lt_of_ciInf_lt ha
+  -- `E(x(t)) ≤ E(y) + ‖x(0) - y‖² / (2t)`, and the right side tends to `E(y) < a`
+  have hdecay : Tendsto (fun t : ℝ => E y + ‖x 0 - y‖ ^ 2 / (2 * t)) atTop (𝓝 (E y)) := by
+    simpa using tendsto_const_nhds.add
+      (tendsto_const_nhds.div_atTop (tendsto_id.const_mul_atTop (two_pos : (0 : ℝ) < 2)))
+  filter_upwards [eventually_gt_atTop 0, hdecay.eventually (gt_mem_nhds hy)] with t ht h
+  have hgap := optimalityGap_le (xstar := y) hF hE hconv hx ht
+  linarith
+
+/-- **The cost along a convex gradient flow diverges to `-∞` when it is unbounded below.**
+
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remarks 8.7 (iii). -/
+@[blueprint "ctds:fact:convex-gradient:value:atBot"
+  (title := "The cost of a convex gradient flow diverges when unbounded below")
+  (statement := /-- Let $\mathcal{E} : X \to \mathbb{R}$ be continuously differentiable,
+    convex and unbounded below.  Every trajectory $x$ of $\dot x = -\nabla \mathcal{E}(x)$ on
+    $[0, \infty)$ satisfies $\mathcal{E}\bigl(x(t)\bigr) \to -\infty$ as $t \to \infty$.
+
+    Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
+    Remarks~8.7~(iii). -/)
+  (proof := /-- For $b \in \mathbb{R}$, pick $y$ with $\mathcal{E}(y) < b - 1$.  The bound
+    $\mathcal{E}(x(t)) \le \mathcal{E}(y) + \|x(0) - y\|^2 / (2t)$
+    (\cref{ctds:thm:convex-gradient-convergence:ii:rate}) gives $\mathcal{E}(x(t)) < b$ once
+    $\|x(0) - y\|^2 / (2t) < 1$. -/)]
+theorem tendsto_cost_atBot {x : ℝ → X}
+    (hF : ∀ t x, s.F t x () = -∇ E x)
+    (hE : ContDiff ℝ 1 E)
+    (hconv : ConvexOn ℝ univ E)
+    (hbdd : ¬BddBelow (range E))
+    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0)) :
+    Tendsto (fun t => E (x t)) atTop atBot := by
+  refine tendsto_atBot.2 fun b => ?_
+  obtain ⟨_, ⟨y, rfl⟩, hy⟩ := not_bddBelow_iff.1 hbdd (b - 1)
+  -- `E(x(t)) ≤ E(y) + ‖x(0) - y‖² / (2t)`, and the last term is eventually below `1`
+  have hdecay : Tendsto (fun t : ℝ => ‖x 0 - y‖ ^ 2 / (2 * t)) atTop (𝓝 0) :=
+    tendsto_const_nhds.div_atTop (tendsto_id.const_mul_atTop (two_pos : (0 : ℝ) < 2))
+  filter_upwards [eventually_gt_atTop 0, hdecay.eventually (gt_mem_nhds one_pos)] with t ht h
+  have hgap := optimalityGap_le (xstar := y) hF hE hconv hx ht
+  linarith
+
 /-! ## Radial curvature -/
 
 /-- **The radial comparison inequality**: on an open convex set `C`, for `E` twice continuously
