@@ -9,6 +9,7 @@ public import ControlLib.Contraction.Interconnection.TwoTimescale
 public import ControlLib.Analysis.FrechetDerivative
 public import ControlLib.Comparison.SaturatedDecay
 public import ControlLib.Contraction.Norms.WeightedNorm
+public import ControlLib.MatrixAlgebra.Laplacian
 public import Mathlib.Analysis.InnerProductSpace.ProdL2
 public import Mathlib.Analysis.InnerProductSpace.StarOrder
 public import Mathlib.Order.SaddlePoint
@@ -50,6 +51,17 @@ For `min E(x)` subject to `A x = b`, the primal-dual vector field `primalDualFie
 * `PrimalDual.oneSidedLipschitz_saddleWeight_le`, `PrimalDual.globallyExponentiallyStableWithRate`
   — strongly convex, smooth `E`: strongly infinitesimally contracting in the weight
   `saddleWeight`.
+
+Distributed optimization `min Σᵢ Eᵢ(xᵢ)` subject to consensus `(Bᵀ ⊗ I_V) x = 0`, for `B` with zero
+column sums and full column rank and `λ₂(B Bᵀ) > 0` (the incidence matrix of a tree):
+
+* `PrimalDual.algebraicConnectivity_smul_one_le_kroneckerOneCLM_comp_adjoint` — `λ₂(B Bᵀ) I ⪯ A A†`
+  for `A = Bᵀ ⊗ I_V`;
+* `PrimalDual.oneSidedLipschitz_kroneckerOneCLM_le` — the primal-dual flow is strongly
+  infinitesimally contracting, with the rate of `oneSidedLipschitz_saddleWeight_le` at
+  `a_min = λ₂(B Bᵀ)`;
+* `PrimalDual.tendsto_fst_apply_kroneckerOneCLM` — every agent's state converges to the minimizer
+  of `Σᵢ Eᵢ`.
 -/
 
 @[expose] public section
@@ -1974,5 +1986,204 @@ theorem weightedInner_sub_le_exp_mul [FiniteDimensional ℝ X] [FiniteDimensiona
         (primalDualField_eq_zero_iff (hτ.ne') xstar lamstar).2 ⟨hkkt, hfeas⟩])
     (fun _ _ => mem_univ _) (fun _ _ => mem_univ _) t ⟨ht, le_rfl⟩
   simpa using h
+
+end PrimalDual
+
+/-! ## Distributed optimization over a tree -/
+
+namespace PrimalDual
+
+open ContinuousLinearMap Filter Matrix Topology VectorNorm
+open scoped Gradient RealInnerProductSpace MatrixOrder
+
+variable {ι κ V Y : Type*} [Fintype ι] [Fintype κ]
+  [NormedAddCommGroup V] [InnerProductSpace ℝ V] [FiniteDimensional ℝ V]
+
+/-- **The consensus constraint of a tree is well conditioned**: for `B` with zero column sums and
+full column rank, `A = Bᵀ ⊗ I_V` satisfies `λ₂(B Bᵀ) I ⪯ A A†`.
+
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 8.17. -/
+@[blueprint "ctds:fact:distributed-gradient:incidence:lmi"
+  (title := "Distributed optimization: the incidence constraint")
+  (statement := /-- Let $B \in \mathbb{R}^{n \times m}$ have zero column sums and full column
+    rank, as the oriented incidence matrix of a tree, with Laplacian $L = B B^\top$, and let $V$
+    be a finite-dimensional real inner product space, such as $\mathbb{R}^d$.  Then
+    $A = B^\top \otimes I_V$ (\cref{def:matrix-kroneckerOneCLM}) satisfies
+    $\lambda_2(L) I \preceq A A^{\dagger}$ (\cref{def:laplacian-algebraicConnectivity}).
+
+    Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
+    Theorem~8.17. -/)
+  (proof := /-- $A^{\dagger} = B \otimes I_V$ (\cref{lem:matrix-adjoint-kroneckerOneCLM}), so
+    $\langle A A^{\dagger} y, y \rangle = \|(B \otimes I_V) y\|^2 \ge \lambda_2(L) \|y\|^2$ by
+    \cref{lem:laplacian-algebraicConnectivity-smul-one-le-transpose-mul} and
+    \cref{lem:matrix-mul-norm-sq-le-norm-kroneckerOneCLM-sq}. -/)]
+theorem algebraicConnectivity_smul_one_le_kroneckerOneCLM_comp_adjoint {B : Matrix ι κ ℝ}
+    (hB1 : ∀ j, ∑ i, B i j = 0)
+    (hB : Function.Injective B.mulVec) :
+    algebraicConnectivity (B * Bᵀ) • (1 : PiLp 2 (fun _ : κ => V) →L[ℝ] PiLp 2 (fun _ : κ => V)) ≤
+      kroneckerOneCLM Bᵀ V ∘L adjoint (kroneckerOneCLM Bᵀ V) := by
+  classical
+  rw [smul_one_le_iff_mul_norm_sq_le_inner (isPositive_self_comp_adjoint _).isSelfAdjoint]
+  intro y
+  -- `⟪A A† y, y⟫ = ‖A† y‖²` and `A† = B ⊗ I_V`
+  rw [ContinuousLinearMap.comp_apply, ← adjoint_inner_right, real_inner_self_eq_norm_sq,
+    adjoint_kroneckerOneCLM, transpose_transpose]
+  exact mul_norm_sq_le_norm_kroneckerOneCLM_sq B
+    (algebraicConnectivity_smul_one_le_transpose_mul hB1 hB) y
+
+/-- **Distributed optimization over a tree: contractivity**: for agents with `ν`-strongly convex,
+`ℓ`-smooth costs `Eᵢ` on `V`, coupled by the consensus constraint `(Bᵀ ⊗ I_V) x = 0` of a tree,
+the primal-dual flow is strongly infinitesimally contracting with rate
+`c = ν λ₂ / (τ ν ℓ + 2 λ₂)`, `λ₂ = λ₂(B Bᵀ)`.
+
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 8.17. -/
+@[blueprint "ctds:fact:distributed-gradient:incidence:contracting"
+  (title := "Distributed optimization over a tree: contractivity")
+  (statement := /-- Let $B$ be as in \cref{ctds:fact:distributed-gradient:incidence:lmi} with
+    $\lambda_2 = \lambda_2(B B^\top) > 0$ (a tree), $\tau > 0$, $0 < \nu \le \ell$, and let
+    $\mathcal{E}_i : V \to \mathbb{R}$ be differentiable with differentiable gradients and
+    $\nu \|u\|^2 \le \langle D \nabla \mathcal{E}_i(y) u, u \rangle \le \ell \|u\|^2$ for all
+    $i$, $y$, $u$, so that $\nu$ and $\ell$ bound every agent's convexity and smoothness
+    constants.  For
+    $\mathcal{E}(x) = \sum_i \mathcal{E}_i(x_i)$ and $A = B^\top \otimes I_V$, the
+    primal-dual vector field of $\min \mathcal{E}(x)$ subject to $A x = 0$
+    (\cref{ctds:eq:pd-flow}) is strongly infinitesimally contracting with rate
+    \[ c = \frac{\nu \lambda_2}{\tau \nu \ell + 2 \lambda_2} \]
+    in the norm of \cref{ctds:thm:primal-dual-contractivity:ii:contracting} with
+    $a_{\min} = \lambda_2$.
+
+    Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
+    Theorem~8.17. -/)
+  (proof := /-- The Hessian of $\mathcal{E}$ is block diagonal
+    (\cref{lem:inner-fderiv-gradient-piLp-sum}), so the bounds on each block give
+    $\nu I \preceq D \nabla \mathcal{E}(x) \preceq \ell I$; and
+    $\lambda_2 I \preceq A A^{\dagger}$ (\cref{ctds:fact:distributed-gradient:incidence:lmi}).
+    Apply \cref{ctds:thm:primal-dual-contractivity:ii:contracting} with
+    $a_{\min} = \lambda_2$. -/)]
+theorem oneSidedLipschitz_kroneckerOneCLM_le {B : Matrix ι κ ℝ} {E : ι → V → ℝ} {ν ℓ τ : ℝ}
+    (hB1 : ∀ j, ∑ i, B i j = 0)
+    (hB : Function.Injective B.mulVec)
+    (hconn : 0 < algebraicConnectivity (B * Bᵀ))
+    (hτ : 0 < τ)
+    (hE : ∀ i, Differentiable ℝ (E i))
+    (hE₂ : ∀ i, Differentiable ℝ (∇ (E i)))
+    (hν : 0 < ν)
+    (hνℓ : ν ≤ ℓ)
+    (hν_hess : ∀ i y u, ν * ‖u‖ ^ 2 ≤ ⟪fderiv ℝ (∇ (E i)) y u, u⟫)
+    (hℓ_hess : ∀ i y u, ⟪fderiv ℝ (∇ (E i)) y u, u⟫ ≤ ℓ * ‖u‖ ^ 2) :
+    VectorNorm.oneSidedLipschitz (weightedInner (isStrictlyPositive_saddleWeight hτ hν hνℓ hconn
+        (algebraicConnectivity_smul_one_le_kroneckerOneCLM_comp_adjoint (V := V) hB1 hB)))
+      Set.univ (primalDualField (fun x : PiLp 2 (fun _ : ι => V) => ∑ i, E i (x i))
+        (kroneckerOneCLM Bᵀ V) 0 τ) ≤
+      ((-(ν * algebraicConnectivity (B * Bᵀ) /
+        (τ * ν * ℓ + 2 * algebraicConnectivity (B * Bᵀ))) : ℝ) : EReal) := by
+  -- the aggregate cost is differentiable with a block-diagonal Hessian
+  have hEs : Differentiable ℝ (fun x : PiLp 2 (fun _ : ι => V) => ∑ i, E i (x i)) :=
+    Differentiable.fun_sum fun i _ => (hE i).comp (PiLp.proj 2 (fun _ : ι => V) i).differentiable
+  refine oneSidedLipschitz_saddleWeight_le hτ hEs
+    (fun x => (hasFDerivAt_gradient_piLp_sum hE hE₂ x).differentiableAt) hν hνℓ
+    (fun x u => ?_) (fun x u => ?_) hconn
+    (algebraicConnectivity_smul_one_le_kroneckerOneCLM_comp_adjoint hB1 hB)
+  · rw [inner_fderiv_gradient_piLp_sum hE hE₂, PiLp.norm_sq_eq_of_L2, Finset.mul_sum]
+    exact Finset.sum_le_sum fun i _ => hν_hess i _ _
+  · rw [inner_fderiv_gradient_piLp_sum hE hE₂, PiLp.norm_sq_eq_of_L2, Finset.mul_sum]
+    exact Finset.sum_le_sum fun i _ => hℓ_hess i _ _
+
+/-- **Distributed optimization over a tree: convergence**: under the hypotheses of
+`oneSidedLipschitz_kroneckerOneCLM_le`, if `x⋆` minimizes `Σᵢ Eᵢ`, every agent's state converges
+to `x⋆` along every trajectory of the primal-dual flow.
+
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 8.17. -/
+@[blueprint "ctds:fact:distributed-gradient:incidence:convergence"
+  (title := "Distributed optimization over a tree: convergence")
+  (statement := /-- Under the hypotheses of
+    \cref{ctds:fact:distributed-gradient:incidence:contracting}, let $x^\star \in V$ minimize
+    $\sum_i \mathcal{E}_i$.  Along every trajectory $(x(t), \lambda(t))$ of the primal-dual
+    dynamics on $[0, \infty)$ (\cref{def:continuousSystem-isTrajectoryOn}),
+    $x_i(t) \to x^\star$ as $t \to \infty$ for every agent $i$.
+
+    Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
+    Theorem~8.17. -/)
+  (proof := /-- $A = B^\top \otimes I_V$ is surjective
+    (\cref{ctds:fact:distributed-gradient:incidence:lmi},
+    \cref{lem:primalDual-isUnit-comp-adjoint}), and $\bar x = (x^\star, \dots, x^\star)$ is
+    feasible since $B$ has zero column sums.  A feasible $x$ is a consensus,
+    $x_i = x_j$ (\cref{lem:laplacian-eq-of-kroneckerOneCLM-transpose-eq-zero}), so
+    $\mathcal{E}(x) = \sum_i \mathcal{E}_i(x_1) \ge \mathcal{E}(\bar x)$: $\bar x$ minimizes
+    $\mathcal{E}$ on the feasible set, and a multiplier $\lambda^\star$ exists
+    (\cref{ctds:thm:primal-dual-contractivity:i:multiplier}).  The KKT pair is globally
+    exponentially stable (\cref{ctds:thm:primal-dual-contractivity:ii:ges}), and
+    $\|x_i(t) - x^\star\| \le \|(x(t), \lambda(t)) - (\bar x, \lambda^\star)\| \to 0$. -/)]
+theorem tendsto_fst_apply_kroneckerOneCLM {B : Matrix ι κ ℝ} {E : ι → V → ℝ} {ν ℓ τ : ℝ}
+    {xstar : V}
+    {s : ContinuousSystem (WithLp 2 (PiLp 2 (fun _ : ι => V) × PiLp 2 (fun _ : κ => V))) Unit Y}
+    {z : ℝ → WithLp 2 (PiLp 2 (fun _ : ι => V) × PiLp 2 (fun _ : κ => V))}
+    (hF : ∀ t z, s.F t z () = primalDualField (fun x : PiLp 2 (fun _ : ι => V) => ∑ i, E i (x i))
+      (kroneckerOneCLM Bᵀ V) 0 τ z)
+    (hB1 : ∀ j, ∑ i, B i j = 0)
+    (hB : Function.Injective B.mulVec)
+    (hconn : 0 < algebraicConnectivity (B * Bᵀ))
+    (hτ : 0 < τ)
+    (hE : ∀ i, Differentiable ℝ (E i))
+    (hE₂ : ∀ i, Differentiable ℝ (∇ (E i)))
+    (hν : 0 < ν)
+    (hνℓ : ν ≤ ℓ)
+    (hν_hess : ∀ i y u, ν * ‖u‖ ^ 2 ≤ ⟪fderiv ℝ (∇ (E i)) y u, u⟫)
+    (hℓ_hess : ∀ i y u, ⟪fderiv ℝ (∇ (E i)) y u, u⟫ ≤ ℓ * ‖u‖ ^ 2)
+    (hmin : IsMinOn (fun y => ∑ i, E i y) Set.univ xstar)
+    (hz : s.IsTrajectoryOn (fun _ => ()) z (Set.Ici 0))
+    (i : ι) :
+    Tendsto (fun t => (z t).fst i) atTop (𝓝 xstar) := by
+  classical
+  set A := kroneckerOneCLM Bᵀ V
+  set Es := fun x : PiLp 2 (fun _ : ι => V) => ∑ i, E i (x i)
+  have hA := algebraicConnectivity_smul_one_le_kroneckerOneCLM_comp_adjoint (V := V) hB1 hB
+  have hEs : Differentiable ℝ Es :=
+    Differentiable.fun_sum fun i _ => (hE i).comp (PiLp.proj 2 (fun _ : ι => V) i).differentiable
+  have hEs₂ : Differentiable ℝ (∇ Es) :=
+    fun x => (hasFDerivAt_gradient_piLp_sum hE hE₂ x).differentiableAt
+  have hν' : ∀ x u, ν * ‖u‖ ^ 2 ≤ ⟪fderiv ℝ (∇ Es) x u, u⟫ := fun x u => by
+    rw [inner_fderiv_gradient_piLp_sum hE hE₂, PiLp.norm_sq_eq_of_L2, Finset.mul_sum]
+    exact Finset.sum_le_sum fun i _ => hν_hess i _ _
+  have hℓ' : ∀ x u, ⟪fderiv ℝ (∇ Es) x u, u⟫ ≤ ℓ * ‖u‖ ^ 2 := fun x u => by
+    rw [inner_fderiv_gradient_piLp_sum hE hE₂, PiLp.norm_sq_eq_of_L2, Finset.mul_sum]
+    exact Finset.sum_le_sum fun i _ => hℓ_hess i _ _
+  -- `A` is surjective, since `A A†` is invertible
+  have hsurj : Function.Surjective A := fun y => by
+    obtain ⟨m, hm⟩ := (ContinuousLinearMap.isUnit_iff_bijective.1
+      (isUnit_comp_adjoint hconn hA)).2 y
+    exact ⟨adjoint A m, hm⟩
+  -- the consensus point `x̄ = (x⋆, …, x⋆)` is feasible and minimizes `E` on the feasible set
+  set xbar : PiLp 2 (fun _ : ι => V) := WithLp.toLp 2 fun _ => xstar
+  have hfeas : A xbar = 0 := by
+    ext e
+    simp [A, xbar, ← Finset.sum_smul, hB1]
+  have hmin' : IsMinOn Es {x | A x = 0} xbar := isMinOn_iff.2 fun x hx => by
+    have hcons : ∀ j, x j = x i := fun j =>
+      eq_of_kroneckerOneCLM_transpose_eq_zero hB1 hconn hx j i
+    simp only [Es, xbar, hcons]
+    exact isMinOn_iff.1 hmin (x i) (Set.mem_univ _)
+  obtain ⟨lamstar, hkkt, -⟩ :=
+    existsUnique_gradient_add_adjoint_eq_zero (hEs xbar) hsurj hfeas hmin'
+  -- the KKT pair is globally exponentially stable
+  obtain ⟨k, -, hk⟩ := globallyExponentiallyStableWithRate (s := s) hF hτ hEs hEs₂ hν hνℓ hν' hℓ'
+    hconn hA hkkt hfeas
+  set c := ν * algebraicConnectivity (B * Bᵀ) / (τ * ν * ℓ + 2 * algebraicConnectivity (B * Bᵀ))
+  have hℓ : 0 < ℓ := hν.trans_le hνℓ
+  have hc : 0 < c := by positivity
+  -- `‖xᵢ(t) - x⋆‖ ≤ ‖z(t) - z⋆‖ ≤ k ‖z(0) - z⋆‖ e^{-c t}`
+  rw [tendsto_iff_norm_sub_tendsto_zero]
+  have hlim : Tendsto (fun t : ℝ => k * ‖z 0 - WithLp.toLp 2 (xbar, lamstar)‖ * Real.exp (-c * t))
+      atTop (𝓝 0) := by
+    have h := (Real.tendsto_exp_atTop.comp (tendsto_id.const_mul_atTop' hc)).inv_tendsto_atTop
+    simpa [Real.exp_neg] using h.const_mul (k * ‖z 0 - WithLp.toLp 2 (xbar, lamstar)‖)
+  refine squeeze_zero' (Eventually.of_forall fun _ => norm_nonneg _) ?_ hlim
+  filter_upwards [eventually_ge_atTop 0] with t ht
+  have h := hk 0 le_rfl t z (hz.mono Set.Icc_subset_Ici_self) (Set.mem_univ _) t ⟨ht, le_rfl⟩
+  rw [sub_zero] at h
+  refine le_trans ?_ h
+  calc ‖(z t).fst i - xstar‖ = ‖(z t - WithLp.toLp 2 (xbar, lamstar)).fst i‖ := by simp [xbar]
+    _ ≤ ‖(z t - WithLp.toLp 2 (xbar, lamstar)).fst‖ := PiLp.norm_apply_le _ i
+    _ ≤ ‖z t - WithLp.toLp 2 (xbar, lamstar)‖ := WithLp.norm_fst_le _ _
 
 end PrimalDual

@@ -18,6 +18,7 @@ public import Mathlib.Topology.MetricSpace.Thickening
 public import Mathlib.Analysis.InnerProductSpace.Adjoint
 public import Mathlib.Analysis.InnerProductSpace.Calculus
 public import Mathlib.Analysis.InnerProductSpace.ProdL2
+public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import Mathlib.Analysis.Calculus.Gradient.Basic
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
 public import Architect
@@ -48,6 +49,10 @@ field `(f(x, λ), g(x, λ))` as the block operator of its partial derivatives
 differentiability in each argument (`DifferentiableAt.withLp_partial_left`,
 `.withLp_partial_right`).  The inner product and norm split by Mathlib's
 `WithLp.prod_inner_apply` and `WithLp.prod_norm_sq_eq_of_L2`.
+
+On the `ℓ²` product `PiLp 2 (fun _ : ι => V)`, a separable function `x ↦ Σᵢ fᵢ(xᵢ)` has the
+gradient `(∇fᵢ(xᵢ))ᵢ` (`gradient_piLp_sum`), whose derivative acts block by block
+(`hasFDerivAt_gradient_piLp_sum`, `inner_fderiv_gradient_piLp_sum`).
 
 The Hessian `D∇E(x)` is self-adjoint (`DifferentiableAt.isSelfAdjoint_fderiv_gradient`).
 Along a segment: the averaged Hessian `∇E(x) - ∇E(y) = H̄ (x - y)`, whose quadratic form is the
@@ -1015,3 +1020,89 @@ theorem HasFDerivAt.withLp_prodMk {f : X × Λ → X'} {g : X × Λ → Λ'} {f'
   rfl
 
 end ProductCalculus
+
+section PiCalculus
+
+open scoped RealInnerProductSpace Gradient
+
+variable {ι V : Type*} [Fintype ι] [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+  [CompleteSpace V]
+
+/-- **The gradient of a separable function**: on the `ℓ²` product of copies of `V`, the gradient
+of `x ↦ Σᵢ fᵢ(xᵢ)` is `(∇fᵢ(xᵢ))ᵢ`. -/
+@[blueprint "lem:gradient-piLp-sum"
+  (title := "The gradient of a separable function")
+  (latexEnv := "lemma")
+  (statement := /-- Let $V$ be a real Hilbert space and $f_i : V \to \mathbb{R}$, $i \in \iota$,
+    differentiable, with $\iota$ finite.  On $V^{\iota}$ with the $\ell^2$ inner product
+    $\langle x, y \rangle = \sum_i \langle x_i, y_i \rangle$, the function
+    $F(x) = \sum_i f_i(x_i)$ has gradient $\nabla F(x) = (\nabla f_i(x_i))_{i \in \iota}$. -/)
+  (proof := /-- By the chain rule through the coordinate projections,
+    $DF(x) u = \sum_i Df_i(x_i) u_i = \sum_i \langle \nabla f_i(x_i), u_i \rangle$, which is the
+    $\ell^2$ inner product of $(\nabla f_i(x_i))_i$ with $u$. -/)]
+theorem gradient_piLp_sum {f : ι → V → ℝ}
+    (hf : ∀ i, Differentiable ℝ (f i))
+    (x : PiLp 2 (fun _ : ι => V)) :
+    ∇ (fun x : PiLp 2 (fun _ : ι => V) => ∑ i, f i (x i)) x =
+      WithLp.toLp 2 fun i => ∇ (f i) (x i) := by
+  refine HasGradientAt.gradient ?_
+  rw [hasGradientAt_iff_hasFDerivAt]
+  -- `DF(x) = Σᵢ Dfᵢ(xᵢ) ∘ projᵢ`
+  have h : HasFDerivAt (fun x : PiLp 2 (fun _ : ι => V) => ∑ i, f i (x i))
+      (∑ i, (fderiv ℝ (f i) (x i)).comp (PiLp.proj 2 (fun _ : ι => V) i)) x :=
+    HasFDerivAt.fun_sum fun i _ =>
+      (hf i (x i)).hasFDerivAt.comp x (PiLp.proj 2 (fun _ : ι => V) i).hasFDerivAt
+  convert h using 1
+  ext u
+  simp [PiLp.inner_apply, inner_gradient_left]
+
+/-- **The derivative of the gradient of a separable function** acts block by block:
+`D∇F(x) u = (D∇fᵢ(xᵢ) uᵢ)ᵢ`. -/
+@[blueprint "lem:hasFDerivAt-gradient-piLp-sum"
+  (title := "The Hessian of a separable function is block diagonal")
+  (latexEnv := "lemma")
+  (statement := /-- In the setting of \cref{lem:gradient-piLp-sum}, if each $\nabla f_i$ is
+    differentiable, then $\nabla F$ is differentiable at every $x$ with
+    $D \nabla F(x) u = (D \nabla f_i(x_i) u_i)_{i \in \iota}$. -/)
+  (proof := /-- $\nabla F(x) = (\nabla f_i(x_i))_i$ (\cref{lem:gradient-piLp-sum}); differentiate
+    each block by the chain rule through the coordinate projection. -/)]
+theorem hasFDerivAt_gradient_piLp_sum {f : ι → V → ℝ}
+    (hf : ∀ i, Differentiable ℝ (f i))
+    (hf₂ : ∀ i, Differentiable ℝ (∇ (f i)))
+    (x : PiLp 2 (fun _ : ι => V)) :
+    HasFDerivAt (∇ (fun x : PiLp 2 (fun _ : ι => V) => ∑ i, f i (x i)))
+      (((PiLp.continuousLinearEquiv 2 ℝ (fun _ : ι => V)).symm : _ →L[ℝ] _).comp
+        (ContinuousLinearMap.pi fun i => (fderiv ℝ (∇ (f i)) (x i)).comp
+          (PiLp.proj 2 (fun _ : ι => V) i))) x := by
+  have hg : ∇ (fun x : PiLp 2 (fun _ : ι => V) => ∑ i, f i (x i)) =
+      fun x => (PiLp.continuousLinearEquiv 2 ℝ (fun _ : ι => V)).symm
+        (fun i => ∇ (f i) (x i)) := funext fun x => gradient_piLp_sum hf x
+  -- the blocks `x ↦ ∇fᵢ(xᵢ)`, by the chain rule through `projᵢ`
+  have h : HasFDerivAt (fun x : PiLp 2 (fun _ : ι => V) => (fun i => ∇ (f i) (x i)))
+      (ContinuousLinearMap.pi fun i => (fderiv ℝ (∇ (f i)) (x i)).comp
+        (PiLp.proj 2 (fun _ : ι => V) i)) x :=
+    hasFDerivAt_pi.2 fun i =>
+      HasFDerivAt.comp (g := ∇ (f i)) (f := fun x : PiLp 2 (fun _ : ι => V) => x i) x
+        (hf₂ i (x i)).hasFDerivAt (PiLp.proj 2 (fun _ : ι => V) i).hasFDerivAt
+  rw [hg]
+  exact (PiLp.continuousLinearEquiv 2 ℝ (fun _ : ι => V)).symm.hasFDerivAt.comp x h
+
+/-- **The quadratic form of the Hessian of a separable function** is the sum of the blocks':
+`⟪D∇F(x) u, u⟫ = Σᵢ ⟪D∇fᵢ(xᵢ) uᵢ, uᵢ⟫`. -/
+@[blueprint "lem:inner-fderiv-gradient-piLp-sum"
+  (title := "The quadratic form of a block-diagonal Hessian")
+  (latexEnv := "lemma")
+  (statement := /-- In the setting of \cref{lem:hasFDerivAt-gradient-piLp-sum},
+    $\langle D \nabla F(x) u, u \rangle = \sum_i \langle D \nabla f_i(x_i) u_i, u_i \rangle$
+    for all $x, u \in V^{\iota}$. -/)
+  (proof := /-- \cref{lem:hasFDerivAt-gradient-piLp-sum} and the $\ell^2$ inner product. -/)]
+theorem inner_fderiv_gradient_piLp_sum {f : ι → V → ℝ}
+    (hf : ∀ i, Differentiable ℝ (f i))
+    (hf₂ : ∀ i, Differentiable ℝ (∇ (f i)))
+    (x u : PiLp 2 (fun _ : ι => V)) :
+    ⟪fderiv ℝ (∇ (fun x : PiLp 2 (fun _ : ι => V) => ∑ i, f i (x i))) x u, u⟫ =
+      ∑ i, ⟪fderiv ℝ (∇ (f i)) (x i) (u i), u i⟫ := by
+  rw [(hasFDerivAt_gradient_piLp_sum hf hf₂ x).fderiv]
+  simp [PiLp.inner_apply]
+
+end PiCalculus
