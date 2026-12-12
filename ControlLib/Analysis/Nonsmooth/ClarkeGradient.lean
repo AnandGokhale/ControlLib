@@ -191,6 +191,42 @@ lemma clarkeDirDeriv_eq_of_hasStrictFDerivAt {f' : E →L[ℝ] ℝ} (hf : HasStr
     (v : E) : clarkeDirDeriv f x v = f' v :=
   (hf.tendsto_sub_div v).limsup_eq
 
+/-- Subtracting a constant from `f` does not change its generalized directional derivative. -/
+@[blueprint "lem:clarkeDirDeriv-sub-const"
+  (title := "Generalized directional derivative of a shifted function")
+  (latexEnv := "lemma")
+  (statement := /-- For every constant $c \in \mathbb{R}$, the generalized directional derivative
+    (\cref{def:clarkeDirDeriv}) of $y \mapsto f(y) - c$ equals that of $f$. -/)
+  (proof := /-- The difference quotients of the two functions coincide. -/)]
+lemma clarkeDirDeriv_sub_const (c : ℝ) (v : E) :
+    clarkeDirDeriv (fun y => f y - c) x v = clarkeDirDeriv f x v := by
+  simp only [clarkeDirDeriv, sub_sub_sub_cancel_right]
+
+/-- **The generalized directional derivative is upper semicontinuous in the base point.**  If `f`
+is Lipschitz near `x` and `clarkeDirDeriv f x v < c`, then `clarkeDirDeriv f y v ≤ c` for all `y`
+near `x`. -/
+@[blueprint "lem:eventually-clarkeDirDeriv-le"
+  (title := "Upper semicontinuity of the generalized directional derivative")
+  (latexEnv := "lemma")
+  (statement := /-- If $f$ is Lipschitz on a neighborhood of $x$ and $f^\circ(x; v) < c$
+    (\cref{def:clarkeDirDeriv}), then $f^\circ(y; v) \le c$ for all $y$ near $x$. -/)
+  (proof := /-- The difference quotients at base points $y'$ near $x$ with small steps $h > 0$ are
+    below $c$, since they are bounded (\cref{lem:eventually-abs-sub-div-le-of-lipschitzOnWith}).
+    For $y$ in the interior of that neighborhood of $x$, every base point near $y$ is such a $y'$,
+    so the $\limsup$ at $y$ is at most $c$. -/)]
+lemma eventually_clarkeDirDeriv_le {v : E} {c : ℝ} (hU : U ∈ 𝓝 x) (hf : LipschitzOnWith K f U)
+    (hc : clarkeDirDeriv f x v < c) : ∀ᶠ y in 𝓝 x, clarkeDirDeriv f y v ≤ c := by
+  have hle : ∀ᶠ p : E × ℝ in 𝓝 x ×ˢ 𝓝[>] 0, (f (p.1 + p.2 • v) - f p.1) / p.2 ≤ K * ‖v‖ :=
+    (eventually_abs_sub_div_le_of_lipschitzOnWith hU hf v).mono fun _ hp =>
+      (le_abs_self _).trans hp
+  obtain ⟨pa, hpa, pb, hpb, hp⟩ :=
+    eventually_prod_iff.1 (eventually_lt_of_limsup_lt hc (isBoundedUnder_of_eventually_le hle))
+  filter_upwards [eventually_eventually_nhds.2 hpa, eventually_mem_nhds_iff.2 hU] with y hy hyU
+  have hge : ∀ᶠ p : E × ℝ in 𝓝 y ×ˢ 𝓝[>] 0, -(K * ‖v‖) ≤ (f (p.1 + p.2 • v) - f p.1) / p.2 :=
+    (eventually_abs_sub_div_le_of_lipschitzOnWith hyU hf v).mono fun _ hp => neg_le_of_abs_le hp
+  exact limsup_le_of_le (isBoundedUnder_of_eventually_ge hge).isCoboundedUnder_le
+    ((hy.prod_mk hpb).mono fun p hp' => (hp hp'.1 hp'.2).le)
+
 end DirDeriv
 
 section Gradient
@@ -405,5 +441,106 @@ lemma IsLocalMax.isClarkeCritical (hmax : IsLocalMax f x) (hU : U ∈ 𝓝 x)
   filter_upwards [hmove.eventually hmax, self_mem_nhdsWithin] with h hh1 hh2
   rw [id, sub_add_cancel]
   exact div_nonneg (sub_nonneg.2 hh1) (le_of_lt hh2)
+
+/-- Subtracting a constant from `f` does not change its generalized gradient. -/
+@[blueprint "lem:clarkeGradient-sub-const"
+  (title := "Generalized gradient of a shifted function")
+  (latexEnv := "lemma")
+  (statement := /-- For every constant $c \in \mathbb{R}$, the generalized gradient
+    (\cref{def:clarkeGradient}) of $y \mapsto f(y) - c$ equals that of $f$. -/)
+  (proof := /-- The generalized directional derivatives coincide
+    (\cref{lem:clarkeDirDeriv-sub-const}). -/)]
+lemma clarkeGradient_sub_const (c : ℝ) :
+    clarkeGradient (fun y => f y - c) x = clarkeGradient f x := by
+  simp only [clarkeGradient, clarkeDirDeriv_sub_const]
+
+/-- **The generalized gradient is upper semicontinuous.**  If `E` is finite-dimensional and `f` is
+Lipschitz near `x`, then `y ↦ ∂f(y)` is upper hemicontinuous at `x`.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+Proposition 6. -/
+@[blueprint "thm:upperHemicontinuousAt-clarkeGradient"
+  (title := "The generalized gradient is upper semicontinuous")
+  (statement := /-- Let $E$ be a finite-dimensional real inner product space.  If $f$ is Lipschitz
+    on a neighborhood of $x$, then $y \mapsto \partial f(y)$ (\cref{def:clarkeGradient}) is upper
+    hemicontinuous at $x$.
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), Proposition 6. -/)
+  (proof := /-- Let $W$ be open with $\partial f(x) \subseteq W$, and let $K$ be a Lipschitz
+    constant near $x$, so that $\partial f(y) \subseteq \bar B(0, K)$ for $y$ near $x$
+    (\cref{lem:clarkeGradient-subset-closedBall}).  Every $\zeta$ in the compact set
+    $\bar B(0, K) \setminus W$ lies outside $\partial f(x)$, so
+    $f^\circ(x; v) < c < \langle \zeta, v \rangle$ for some $v$ and $c$.  Then
+    $f^\circ(y; v) \le c$ for $y$ near $x$ (\cref{lem:eventually-clarkeDirDeriv-le}) and
+    $\langle \zeta', v \rangle > c$ for $\zeta'$ near $\zeta$, so $\zeta' \notin \partial f(y)$.
+    Compactness makes the neighborhood of $x$ uniform in $\zeta$, and then
+    $\partial f(y) \subseteq W$. -/)]
+theorem upperHemicontinuousAt_clarkeGradient [FiniteDimensional ℝ E] {U : Set E}
+    (hU : U ∈ 𝓝 x) (hf : LipschitzOnWith K f U) : UpperHemicontinuousAt (clarkeGradient f) x := by
+  rw [upperHemicontinuousAt_iff_forall_isOpen]
+  intro W hW hxW
+  have hC : IsCompact (closedBall (0 : E) K \ W) := (isCompact_closedBall 0 K).diff hW
+  have hball : ∀ᶠ y in 𝓝 x, clarkeGradient f y ⊆ closedBall 0 K :=
+    (eventually_mem_nhds_iff.2 hU).mono fun y hy => clarkeGradient_subset_closedBall hy hf
+  have hout : ∀ᶠ y in 𝓝 x, ∀ ζ ∈ closedBall (0 : E) K \ W, ζ ∉ clarkeGradient f y := by
+    refine hC.eventually_forall_of_forall_eventually fun ζ hζ => ?_
+    have hζx : ζ ∉ clarkeGradient f x := fun h => hζ.2 (hxW h)
+    rw [mem_clarkeGradient_iff, not_forall] at hζx
+    obtain ⟨v, hv⟩ := hζx
+    obtain ⟨c, hc1, hc2⟩ := exists_between (not_le.1 hv)
+    have h2 : ∀ᶠ ζ' in 𝓝 ζ, c < inner ℝ ζ' v :=
+      (continuous_id.inner continuous_const).continuousAt.eventually (lt_mem_nhds hc2)
+    rw [nhds_prod_eq]
+    filter_upwards [(eventually_clarkeDirDeriv_le hU hf hc1).prod_mk h2] with p hp hpζ
+    exact lt_irrefl c (hp.2.trans_le ((hpζ v).trans hp.1))
+  filter_upwards [hball, hout] with y hy1 hy2 ζ hζ
+  by_contra hζW
+  exact hy2 ζ ⟨hy1 hζ, hζW⟩ hζ
+
+/-- **The generalized gradient is locally bounded.**  If `f` is locally Lipschitz, then
+`y ↦ ∂f(y)` is locally bounded.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+Proposition 6. -/
+@[blueprint "lem:isLocallyBounded-clarkeGradient"
+  (title := "The generalized gradient is locally bounded")
+  (latexEnv := "lemma")
+  (statement := /-- If $f$ is locally Lipschitz, then $y \mapsto \partial f(y)$
+    (\cref{def:clarkeGradient}) is locally bounded (\cref{def:isLocallyBounded}).
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), Proposition 6. -/)
+  (proof := /-- If $f$ is $K$-Lipschitz on a neighborhood $U$ of $x$, then
+    $\partial f(y) \subseteq \bar B(0, K)$ for $y$ in the interior of $U$
+    (\cref{lem:clarkeGradient-subset-closedBall}). -/)]
+lemma isLocallyBounded_clarkeGradient (hf : LocallyLipschitz f) :
+    IsLocallyBounded (clarkeGradient f) := by
+  intro x
+  obtain ⟨K, t, ht, hft⟩ := hf x
+  refine ⟨interior t, interior_mem_nhds.2 ht,
+    (isBounded_closedBall (x := (0 : E)) (r := K)).subset ?_⟩
+  exact iUnion₂_subset fun y hy =>
+    clarkeGradient_subset_closedBall (mem_interior_iff_mem_nhds.1 hy) hft
+
+/-- **The critical set is closed.**  If `E` is finite-dimensional and `f` is locally Lipschitz,
+the set of critical points of `f` is closed. -/
+@[blueprint "lem:isClosed-setOf-isClarkeCritical"
+  (title := "The critical set is closed")
+  (latexEnv := "lemma")
+  (statement := /-- Let $E$ be a finite-dimensional real inner product space.  If $f$ is locally
+    Lipschitz, the set of critical points of $f$ (\cref{def:isClarkeCritical}) is closed. -/)
+  (proof := /-- If $0 \notin \partial f(x)$, then $\partial f(x)$ lies in the open set
+    $E \setminus \{0\}$, and so does $\partial f(y)$ for $y$ near $x$
+    (\cref{thm:upperHemicontinuousAt-clarkeGradient}). -/)]
+lemma isClosed_setOf_isClarkeCritical [FiniteDimensional ℝ E] (hf : LocallyLipschitz f) :
+    IsClosed {y | IsClarkeCritical f y} := by
+  rw [← isOpen_compl_iff, isOpen_iff_mem_nhds]
+  intro x hx
+  obtain ⟨K, t, ht, hft⟩ := hf x
+  filter_upwards [(upperHemicontinuousAt_iff_forall_isOpen.1
+    (upperHemicontinuousAt_clarkeGradient ht hft)) {0}ᶜ isOpen_compl_singleton
+    fun ζ hζ h0 => hx (by rw [mem_singleton_iff.1 h0] at hζ; exact hζ)] with y hy h0
+  exact hy h0 rfl
 
 end Gradient

@@ -35,7 +35,7 @@ of differential inclusions `ẋ ∈ F(x)` need:
 @[expose] public section
 
 open Set Filter Topology Metric
-open scoped NNReal ENNReal
+open scoped NNReal ENNReal Pointwise
 
 variable {α β : Type*}
 
@@ -94,6 +94,23 @@ lemma upperHemicontinuousAt_iff_forall_thickening [TopologicalSpace α] [PseudoM
   refine ⟨fun h ε hε => h _ isOpen_thickening (self_subset_thickening hε _), fun h u hu hxu => ?_⟩
   obtain ⟨δ, hδ, hδu⟩ := hx.exists_thickening_subset_open hu hxu
   filter_upwards [h δ hδ] with y hy using hy.trans hδu
+
+/-- **Negation preserves upper hemicontinuity.**  If `F` is upper hemicontinuous at `x`, so is
+`y ↦ -F y`. -/
+@[blueprint "lem:upperHemicontinuousAt-neg"
+  (title := "Negation preserves upper hemicontinuity")
+  (latexEnv := "lemma")
+  (statement := /-- Let $X$ be a topological space and $G$ a topological additive group.  If a map
+    $F$ from $X$ to the subsets of $G$ is upper hemicontinuous at $x$, then so is
+    $y \mapsto -F(y)$. -/)
+  (proof := /-- If $W$ is open and contains $-F(x)$, then $-W$ is open and contains $F(x)$, so
+    $F(y) \subseteq -W$, that is $-F(y) \subseteq W$, for all $y$ near $x$. -/)]
+lemma UpperHemicontinuousAt.neg [TopologicalSpace α] [AddGroup β] [TopologicalSpace β]
+    [ContinuousNeg β] {F : α → Set β} {x : α} (hF : UpperHemicontinuousAt F x) :
+    UpperHemicontinuousAt (fun y => -F y) x := by
+  rw [upperHemicontinuousAt_iff_forall_isOpen] at hF ⊢
+  intro u hu hxu
+  filter_upwards [hF (-u) hu.neg (Set.neg_subset.1 hxu)] with y hy using Set.neg_subset.2 hy
 
 /-! ## Lipschitz set-valued maps -/
 

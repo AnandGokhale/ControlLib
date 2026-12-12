@@ -72,3 +72,14 @@ lemma setValuedLieDerivative_eq_image_of_hasStrictFDerivAt [CompleteSpace E] {F 
   ext a
   simp only [mem_setValuedLieDerivative_iff, clarkeGradient_eq_singleton_of_hasStrictFDerivAt hf,
     forall_eq, InnerProductSpace.toDual_symm_apply, mem_image, mem_singleton_iff]
+
+/-- Subtracting a constant from `f` does not change its set-valued Lie derivative. -/
+@[blueprint "lem:setValuedLieDerivative-sub-const"
+  (title := "Set-valued Lie derivative of a shifted function")
+  (latexEnv := "lemma")
+  (statement := /-- For every constant $c \in \mathbb{R}$, the set-valued Lie derivative
+    (\cref{def:setValuedLieDerivative}) of $y \mapsto f(y) - c$ along $F$ equals that of $f$. -/)
+  (proof := /-- The generalized gradients coincide (\cref{lem:clarkeGradient-sub-const}). -/)]
+lemma setValuedLieDerivative_sub_const (F : E → Set E) (f : E → ℝ) (c : ℝ) (x : E) :
+    setValuedLieDerivative F (fun y => f y - c) x = setValuedLieDerivative F f x := by
+  simp only [setValuedLieDerivative, clarkeGradient_sub_const]

@@ -124,6 +124,19 @@ lemma IsClarkeRegularAt.eq_clarkeDirDeriv_of_hasDerivAt {γ : ℝ → E} {t d : 
     ring
   exact tendsto_nhds_unique (by simpa using h3) (hreg w)
 
+/-- Subtracting a constant preserves regularity. -/
+@[blueprint "lem:isClarkeRegularAt-sub-const"
+  (title := "Regularity of a shifted function")
+  (latexEnv := "lemma")
+  (statement := /-- If $f$ is regular at $x$ (\cref{def:isClarkeRegularAt}), then so is
+    $y \mapsto f(y) - c$ for every $c \in \mathbb{R}$. -/)
+  (proof := /-- The difference quotients and the generalized directional derivatives of the two
+    functions coincide (\cref{lem:clarkeDirDeriv-sub-const}). -/)]
+lemma IsClarkeRegularAt.sub_const (hf : IsClarkeRegularAt f x) (c : ℝ) :
+    IsClarkeRegularAt (fun y => f y - c) x := by
+  intro v
+  simpa only [clarkeDirDeriv_sub_const, sub_sub_sub_cancel_right] using hf v
+
 end Normed
 
 section Inner
