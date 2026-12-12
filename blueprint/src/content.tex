@@ -155,6 +155,8 @@ from Schur's test for a kernel whose rows and columns have integral at most the 
 
 \inputleannode{lem:eLpNorm-convolution-nat-le}
 
+\inputleannode{lem:inv-smul-intervalIntegral-mem-of-ae-mem}
+
 \subsection{Absolutely continuous functions}
 
 A Carath\'eodory solution of $\dot x = g(t)$ is a curve $x$ with $x(t) - x(a) =
@@ -553,6 +555,8 @@ maps whose values are sets, and the one-sided Lipschitz condition for set-valued
 
 \inputleannode{lem:upperHemicontinuousAt-iff-forall-thickening}
 
+\inputleannode{lem:upperHemicontinuousAt-neg}
+
 \inputleannode{def:hausdorffLocallyLipschitz}
 
 \inputleannode{lem:hausdorffLocallyLipschitz-upperHemicontinuousAt}
@@ -637,6 +641,10 @@ a differential inclusion.
 
 \inputleannode{lem:le-clarkeDirDeriv-of-tendsto}
 
+\inputleannode{lem:clarkeDirDeriv-sub-const}
+
+\inputleannode{lem:eventually-clarkeDirDeriv-le}
+
 \inputleannode{lem:hasStrictFDerivAt-tendsto-sub-div}
 
 \inputleannode{lem:clarkeDirDeriv-eq-of-hasStrictFDerivAt}
@@ -653,6 +661,12 @@ a differential inclusion.
 
 \inputleannode{lem:isCompact-clarkeGradient}
 
+\inputleannode{lem:clarkeGradient-sub-const}
+
+\inputleannode{thm:upperHemicontinuousAt-clarkeGradient}
+
+\inputleannode{lem:isLocallyBounded-clarkeGradient}
+
 \inputleannode{thm:clarkeGradient-eq-singleton-of-hasStrictFDerivAt}
 
 \inputleannode{def:isClarkeCritical}
@@ -660,6 +674,8 @@ a differential inclusion.
 \inputleannode{lem:isLocalMin-isClarkeCritical}
 
 \inputleannode{lem:isLocalMax-isClarkeCritical}
+
+\inputleannode{lem:isClosed-setOf-isClarkeCritical}
 
 \inputleannode{def:isClarkeRegularAt}
 
@@ -669,11 +685,15 @@ a differential inclusion.
 
 \inputleannode{lem:isClarkeRegularAt-inner-eq-of-hasDerivAt}
 
+\inputleannode{lem:isClarkeRegularAt-sub-const}
+
 \inputleannode{def:setValuedLieDerivative}
 
 \inputleannode{lem:mem-setValuedLieDerivative-iff}
 
 \inputleannode{lem:setValuedLieDerivative-eq-image-of-hasStrictFDerivAt}
+
+\inputleannode{lem:setValuedLieDerivative-sub-const}
 
 \subsection{Fixed points}
 
@@ -2015,6 +2035,8 @@ Arzel\`a--Ascoli a subsequence converges uniformly, and the limit solves the ori
 
 \inputleannode{lem:exists-subseq-tendstoUniformlyOn-of-lipschitzOnWith}
 
+\inputleannode{lem:tendstoUniformlyOn-of-tendsto-of-lipschitzOnWith}
+
 \inputleannode{lem:tendstoUniformlyOn-comp-tendstoUniformlyOn}
 
 \inputleannode{lem:exists-lipschitzWith-forall-mem-Icc-eq-picard}
@@ -2541,6 +2563,8 @@ exist or be unique.
 
 \inputleannode{lem:differentialInclusion-filippov-eq-ofVectorField-of-continuous}
 
+\inputleannode{def:differentialInclusion-clarkeGradientFlow}
+
 \inputleannode{def:differentialInclusion-isEquilibrium}
 
 \inputleannode{def:differentialInclusion-isSolutionOn}
@@ -2553,6 +2577,8 @@ exist or be unique.
 
 \inputleannode{lem:differentialInclusion-isSolutionOn-of-forall-subset}
 
+\inputleannode{lem:differentialInclusion-isSolutionOn-congr}
+
 \inputleannode{lem:differentialInclusion-isSolutionOn-continuousOn}
 
 \inputleannode{lem:differentialInclusion-isSolutionOn-lipschitzOnWith}
@@ -2560,6 +2586,8 @@ exist or be unique.
 \inputleannode{thm:differentialInclusion-isSolutionOn-iff-ae-hasDerivAt}
 
 \inputleannode{lem:differentialInclusion-isSolutionOn-ofVectorField-iff-isTrajectoryOn}
+
+\inputleannode{lem:differentialInclusion-isSolutionOn-Ici-of-forall-Icc}
 
 \subsection{Invariance}
 
@@ -2575,6 +2603,8 @@ exist or be unique.
 
 \inputleannode{lem:differentialInclusion-isWeaklyInvariant-subset-largestWeaklyInvariantSubset}
 
+\inputleannode{lem:differentialInclusion-isStronglyInvariant-mem-of-isSolutionOn-Ici}
+
 \subsection{Locally Lipschitz functions along solutions}
 
 \inputleannode{thm:differentialInclusion-isSolutionOn-ae-differentiableAt-comp}
@@ -2582,6 +2612,15 @@ exist or be unique.
 \inputleannode{thm:differentialInclusion-isSolutionOn-ae-deriv-comp-mem-setValuedLieDerivative}
 
 \inputleannode{lem:differentialInclusion-isSolutionOn-antitoneOn-comp}
+
+\subsection{Limits of solutions}
+
+Solutions with velocities bounded by one constant are equi-Lipschitz, so pointwise convergence is
+uniform on compact intervals.  A uniform limit of solutions is again a solution when $F$ is upper
+semicontinuous with closed convex values along the limit: the averages
+$h^{-1}(x(t + h) - x(t))$ stay close to the closed convex set $F(x(t))$.
+
+\inputleannode{thm:differentialInclusion-isSolutionOn-of-tendstoUniformlyOn}
 
 \section{Discrete time}
 
@@ -3398,6 +3437,37 @@ is measured by the set-valued Lie derivative (\cref{def:setValuedLieDerivative})
 \inputleannode{def:differentialInclusion-isStrictNonsmoothLyapunovFunctionOn}
 
 \inputleannode{thm:differentialInclusion-isNonsmoothLyapunovFunctionOn-stronglyStable}
+
+\inputleannode{thm:differentialInclusion-strictNonsmoothLyapunov-stronglyAsymptoticallyStable}
+
+\section{The invariance principle}
+
+A bounded solution approaches its $\omega$-limit set, which is weakly invariant and lies where the
+set-valued Lie derivative of a nonincreasing function can vanish.
+
+\inputleannode{thm:differentialInclusion-isSolutionOn-isWeaklyInvariant-omegaLimitSet}
+
+\inputleannode{lem:differentialInclusion-isSolutionOn-exists-forall-mem-omegaLimitSet-eq}
+
+\inputleannode{lem:differentialInclusion-isSolutionOn-omegaLimitSet-subset-closure}
+
+\inputleannode{thm:differentialInclusion-isSolutionOn-tendsto-infDist-largestWeaklyInvariantSubset}
+
+\inputleannode{thm:differentialInclusion-isSolutionOn-exists-tendsto-of-finite}
+
+\section{Nonsmooth gradient flows}
+
+Along the nonsmooth gradient flow $\dot x \in -\partial f(x)$, every element of the set-valued Lie
+derivative of $f$ is $-\|\zeta\|^2$ for some $\zeta \in \partial f(x)$, so $f$ decreases and stays
+constant only at critical points.
+
+\inputleannode{lem:setValuedLieDerivative-clarkeGradientFlow-nonpos}
+
+\inputleannode{lem:isClarkeCritical-of-zero-mem-setValuedLieDerivative-clarkeGradientFlow}
+
+\inputleannode{thm:differentialInclusion-stronglyStable-clarkeGradientFlow}
+
+\inputleannode{thm:differentialInclusion-tendsto-infDist-setOf-isClarkeCritical}
 
 \chapter{Stability of discrete-time systems}
 

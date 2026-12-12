@@ -29,13 +29,15 @@ solutions are *strong*.
 * `DifferentialInclusion.filippov X` — the Filippov inclusion `ẋ ∈ 𝓕[X](x)` of a possibly
   discontinuous vector field, whose solutions are the Filippov solutions of `ẋ = X(x)`.  For
   continuous `X` it is `ofVectorField X` (`filippov_eq_ofVectorField_of_continuous`).
+* `DifferentialInclusion.clarkeGradientFlow f` — the nonsmooth gradient flow `ẋ ∈ -∂f(x)`.
 * `DifferentialInclusion.IsSolutionOn` — a Carathéodory solution on a set of times: an integral of
   a velocity that lies in `F(x(t))` at almost every time.
   `isSolutionOn_iff_ae_hasDerivAt` relates it to the classical formulation, an absolutely
   continuous curve with derivative in `F(x(t))` at almost every time, and
   `isSolutionOn_ofVectorField_iff_isTrajectoryOn` to the trajectories of `Systems.Continuous`.
-* `IsSolutionOn.mono`, `.comp_add`, `.of_forall_subset`, `.continuousOn`, `.lipschitzOnWith`, and
-  `isSolutionOn_const` at an equilibrium — basic properties of solutions.
+* `IsSolutionOn.mono`, `.comp_add`, `.of_forall_subset`, `.congr`, `.continuousOn`,
+  `.lipschitzOnWith`, `isSolutionOn_Ici_of_forall_Icc`, and `isSolutionOn_const` at an
+  equilibrium — basic properties of solutions.
 * `IsWeaklyInvariant`, `IsStronglyInvariant` — invariance of a set for some, respectively every,
   solution, and `largestWeaklyInvariantSubset`, the union of the weakly invariant subsets of a set.
 * `IsSolutionOn.ae_differentiableAt_comp`, `IsSolutionOn.ae_deriv_comp_mem_setValuedLieDerivative`
@@ -158,6 +160,29 @@ lemma filippov_eq_ofVectorField_of_continuous [(volume : Measure E).IsOpenPosMea
 
 end Filippov
 
+section GradientFlow
+
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℝ H]
+
+/-- The **nonsmooth gradient flow** of `f : H → ℝ` is the differential inclusion
+`ẋ ∈ -∂f(x)`, with `∂f` the generalized gradient.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+equation (50). -/
+@[blueprint "def:differentialInclusion-clarkeGradientFlow"
+  (title := "Nonsmooth gradient flow")
+  (statement := /-- Let $H$ be a real inner product space and $f : H \to \mathbb{R}$.  The
+    \emph{nonsmooth gradient flow} of $f$ is the differential inclusion
+    $\dot x \in -\partial f(x)$ (\cref{def:differentialInclusion}), with $\partial f$ the
+    generalized gradient (\cref{def:clarkeGradient}).
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), equation (50). -/)]
+def clarkeGradientFlow (f : H → ℝ) : DifferentialInclusion H :=
+  ⟨fun y => -clarkeGradient f y⟩
+
+end GradientFlow
+
 /-! ## Solutions -/
 
 /-- `x` is a **solution** of `ẋ ∈ F(x)` on a set `I` of times, in the sense of Carathéodory, when
@@ -264,6 +289,22 @@ lemma IsSolutionOn.continuousOn (h : S.IsSolutionOn x I) (hI : I.OrdConnected) :
   -- `x` is a trajectory of `ẋ = v(t)`
   exact (show (ContinuousSystem.autonomous (fun t _ => v t) fun _ _ => ()).IsTrajectoryOn
     (fun _ => ()) x I from hv).continuousOn hI
+
+/-- A curve that agrees with a solution on a set of times is a solution there. -/
+@[blueprint "lem:differentialInclusion-isSolutionOn-congr"
+  (title := "Solutions agreeing on a set of times")
+  (latexEnv := "lemma")
+  (statement := /-- If $x$ is a solution on $I$ (\cref{def:differentialInclusion-isSolutionOn})
+    and $y = x$ on $I$, then $y$ is a solution on $I$. -/)
+  (proof := /-- The velocity of $x$ serves for $y$: the endpoints of every segment in $I$ lie in
+    $I$, where $x$ and $y$ agree. -/)]
+lemma IsSolutionOn.congr {y : ℝ → E} (h : S.IsSolutionOn x I) (hxy : EqOn x y I) :
+    S.IsSolutionOn y I := by
+  obtain ⟨v, hvF, hv⟩ := h
+  refine ⟨v, hvF.mono fun t ht htI => hxy htI ▸ ht htI, fun a b hab hJ => ?_⟩
+  obtain ⟨hint, heq⟩ := hv a b hab hJ
+  refine ⟨hint, ?_⟩
+  rw [← hxy (hJ ⟨le_rfl, hab⟩), ← hxy (hJ ⟨hab, le_rfl⟩), heq]
 
 /-- **A solution with bounded velocities is Lipschitz**: if every velocity available along the
 solution has norm at most `M`, the solution is `M`-Lipschitz on the interval. -/
@@ -453,6 +494,39 @@ lemma IsWeaklyInvariant.subset_largestWeaklyInvariantSubset (hM : S.IsWeaklyInva
     (hMN : M ⊆ N) : M ⊆ S.largestWeaklyInvariantSubset N :=
   subset_sUnion_of_mem ⟨hMN, hM⟩
 
+/-- A curve that is a solution on every segment `[0, k]`, `k ∈ ℕ`, is a solution on `[0, ∞)`. -/
+@[blueprint "lem:differentialInclusion-isSolutionOn-Ici-of-forall-Icc"
+  (title := "Solutions on growing segments")
+  (latexEnv := "lemma")
+  (statement := /-- Let $E$ be finite-dimensional.  If $x$ is a solution on $[0, k]$
+    (\cref{def:differentialInclusion-isSolutionOn}) for every $k \in \mathbb{N}$, then $x$ is a
+    solution on $[0, \infty)$. -/)
+  (proof := /-- Use \cref{thm:differentialInclusion-isSolutionOn-iff-ae-hasDerivAt}: every segment
+    of $[0, \infty)$ lies in some $[0, k]$, and a countable intersection of sets of full measure
+    has full measure. -/)]
+lemma isSolutionOn_Ici_of_forall_Icc [FiniteDimensional ℝ E]
+    (h : ∀ k : ℕ, S.IsSolutionOn x (Icc 0 k)) : S.IsSolutionOn x (Ici 0) := by
+  have hk := fun k : ℕ => (isSolutionOn_iff_ae_hasDerivAt ordConnected_Icc).1 (h k)
+  rw [isSolutionOn_iff_ae_hasDerivAt ordConnected_Ici]
+  refine ⟨fun a b hab hJ => ?_, ?_⟩
+  · obtain ⟨k, hk'⟩ := exists_nat_ge b
+    exact (hk k).1 a b hab fun t ht => ⟨hJ ht, ht.2.trans hk'⟩
+  · filter_upwards [ae_all_iff.2 fun k => (hk k).2] with t ht ht0
+    obtain ⟨k, hk'⟩ := exists_nat_ge t
+    exact ht k ⟨ht0, hk'⟩
+
+/-- A solution on `[0, ∞)` starting in a strongly invariant set stays in it. -/
+@[blueprint "lem:differentialInclusion-isStronglyInvariant-mem-of-isSolutionOn-Ici"
+  (title := "Solutions on the half-line in a strongly invariant set")
+  (latexEnv := "lemma")
+  (statement := /-- If $M$ is strongly invariant
+    (\cref{def:differentialInclusion-isStronglyInvariant}) and $x$ is a solution on
+    $[0, \infty)$ with $x(0) \in M$, then $x(t) \in M$ for every $t \ge 0$. -/)
+  (proof := /-- Apply strong invariance to the restriction of $x$ to $[0, t]$. -/)]
+lemma IsStronglyInvariant.mem_of_isSolutionOn_Ici {M : Set E} (hM : S.IsStronglyInvariant M)
+    (hx : S.IsSolutionOn x (Ici 0)) (hx0 : x 0 ∈ M) {t : ℝ} (ht : 0 ≤ t) : x t ∈ M :=
+  hM t x (hx.mono Icc_subset_Ici_self) hx0 t ⟨ht, le_rfl⟩
+
 /-! ## Locally Lipschitz functions along solutions -/
 
 /-- **A locally Lipschitz function along a solution is differentiable almost everywhere.**  If
@@ -530,16 +604,16 @@ theorem IsSolutionOn.ae_deriv_comp_mem_setValuedLieDerivative {S : DifferentialI
     (hreg _ hxt).inner_eq_of_hasDerivAt hU hK hw (hdiff ht).hasDerivAt hζ⟩
 
 /-- **A function with nonpositive set-valued Lie derivative decreases along solutions.**  If `f`
-is locally Lipschitz and regular on an open set `D`, and every element of its set-valued Lie
-derivative along `F` is nonpositive on `D`, then `t ↦ f (x t)` is nonincreasing along every
-solution on `[a, b]` with values in `D`. -/
+is locally Lipschitz and regular on an open set `D` containing a solution on `[a, b]`, and every
+element of its set-valued Lie derivative along `F` is nonpositive at the points of the solution,
+then `t ↦ f (x t)` is nonincreasing on `[a, b]`. -/
 @[blueprint "lem:differentialInclusion-isSolutionOn-antitoneOn-comp"
   (title := "Nonpositive set-valued Lie derivative")
   (latexEnv := "lemma")
   (statement := /-- Under the hypotheses of
     \cref{thm:differentialInclusion-isSolutionOn-ae-deriv-comp-mem-setValuedLieDerivative}, if
-    every element of $\widetilde{\mathcal{L}}_F f(y)$ is nonpositive for every $y \in D$, then
-    $t \mapsto f(x(t))$ is nonincreasing on $[a, b]$. -/)
+    every element of $\widetilde{\mathcal{L}}_F f(x(t))$ is nonpositive for every
+    $t \in [a, b]$, then $t \mapsto f(x(t))$ is nonincreasing on $[a, b]$. -/)
   (proof := /-- $f \circ x$ is absolutely continuous on $[a, b]$
     (\cref{lem:locallyLipschitzOn-comp-absolutelyContinuousOnInterval}), and its derivative is
     nonpositive almost everywhere by
@@ -548,14 +622,15 @@ solution on `[a, b]` with values in `D`. -/
 lemma IsSolutionOn.antitoneOn_comp {S : DifferentialInclusion H} {x : ℝ → H} {f : H → ℝ}
     {D : Set H} {a b : ℝ} (h : S.IsSolutionOn x (Icc a b)) (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f) (hreg : ∀ y ∈ D, IsClarkeRegularAt f y)
-    (hle : ∀ y ∈ D, ∀ c ∈ setValuedLieDerivative S.F f y, c ≤ 0) (hxD : MapsTo x (Icc a b) D) :
+    (hxD : MapsTo x (Icc a b) D)
+    (hle : ∀ t ∈ Icc a b, ∀ c ∈ setValuedLieDerivative S.F f (x t), c ≤ 0) :
     AntitoneOn (fun s => f (x s)) (Icc a b) := by
   rcases le_or_gt a b with hab | hab
   · have hx := ((isSolutionOn_iff_ae_hasDerivAt ordConnected_Icc).1 h).1 a b hab subset_rfl
     have hfx := hf.comp_absolutelyContinuousOnInterval (by rwa [uIcc_of_le hab]) hx
     refine hfx.antitoneOn_of_deriv_nonpos ?_
     filter_upwards [h.ae_deriv_comp_mem_setValuedLieDerivative hD hf hreg hxD] with t ht htI
-    exact hle _ (hxD (Ioo_subset_Icc_self htI)) _ (ht (Ioo_subset_Icc_self htI))
+    exact hle _ (Ioo_subset_Icc_self htI) _ (ht (Ioo_subset_Icc_self htI))
   · intro s hs
     exact absurd (hs.1.trans hs.2) (not_le.2 hab)
 

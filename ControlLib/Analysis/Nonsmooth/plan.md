@@ -23,7 +23,9 @@ Clarke.  It supports Lyapunov theory for differential inclusions
 | Smooth case of the set-valued Lie derivative | `setValuedLieDerivative_eq_image_of_hasStrictFDerivAt` | `SetValuedLieDerivative.lean` | ✅ done |
 | `f°` subadditive and positively homogeneous in `v`; `(-f)°(x; v) = f°(x; -v)` | | `ClarkeGradient.lean` | open |
 | Support function `f°(x; v) = max_{ζ ∈ ∂f(x)} ⟨ζ, v⟩`; `∂f(x)` nonempty | | `ClarkeGradient.lean` | open, needs Hahn–Banach separation |
-| Upper semicontinuity of `f°` and of `∂f` | | `ClarkeGradient.lean` | open |
+| Upper semicontinuity of `f°(·; v)` and of `∂f`; `∂f` locally bounded; critical set closed | `eventually_clarkeDirDeriv_le`, `upperHemicontinuousAt_clarkeGradient`, `isLocallyBounded_clarkeGradient`, `isClosed_setOf_isClarkeCritical` | `ClarkeGradient.lean` | ✅ done |
+| Joint upper semicontinuity of `f°` in `(x, v)` | | `ClarkeGradient.lean` | open |
+| Subtracting a constant changes neither `f°`, `∂f`, regularity nor `L̃_F f` | `clarkeDirDeriv_sub_const`, `clarkeGradient_sub_const`, `IsClarkeRegularAt.sub_const`, `setValuedLieDerivative_sub_const` | all three files | ✅ done |
 | Calculus rules: `∂(-f)`, dilation, sum, finite maxima and minima | | `ClarkeGradient.lean`, `Regular.lean` | open |
 | Convex ⇒ regular | | `Regular.lean` | open |
 | Least-norm element and the descent direction `-Ln(∂f(x))` | | `Analysis/SetValued.lean`, `ClarkeGradient.lean` | open |

@@ -182,6 +182,7 @@ public import ControlLib.ODEs.Analytic
 public import ControlLib.ODEs.ComparisonLemma
 public import ControlLib.ODEs.DefsPeanoBaker
 public import ControlLib.ODEs.GronwallBellman
+public import ControlLib.ODEs.InclusionConvergence
 public import ControlLib.ODEs.ODE_properties
 public import ControlLib.ODEs.PeanoBaker
 public import ControlLib.ODEs.PicardLindelof
@@ -200,6 +201,8 @@ public import ControlLib.Stability.Discrete.Defs
 public import ControlLib.Stability.Discrete.ISS
 public import ControlLib.Stability.Discrete.LyapunovTheorems
 public import ControlLib.Stability.Inclusion.Defs
+public import ControlLib.Stability.Inclusion.GradientFlow
+public import ControlLib.Stability.Inclusion.LaSalle
 public import ControlLib.Stability.Inclusion.LyapunovFunctions
 public import ControlLib.Stability.Inclusion.LyapunovTheorems
 public import ControlLib.Systems.Continuous

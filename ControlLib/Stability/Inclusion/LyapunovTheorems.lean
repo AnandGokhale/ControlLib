@@ -6,6 +6,7 @@ Authors: Francesco Bullo
 module
 
 public import ControlLib.Stability.Inclusion.LyapunovFunctions
+public import ControlLib.Stability.Inclusion.LaSalle
 public import ControlLib.Analysis.Continuity
 public import Architect
 
@@ -87,7 +88,7 @@ theorem IsNonsmoothLyapunovFunctionOn.stronglyStable
   have hmaps : MapsTo x (Icc 0 τ) D := fun s hs =>
     hrD (by rw [mem_closedBall, dist_eq_norm]; exact hbefore s hs)
   have hanti := (hx.mono (Icc_subset_Icc le_rfl hτ.2)).antitoneOn_comp hV.isOpen
-    hV.locallyLipschitzOn hV.isClarkeRegularAt hV.lie_nonpos hmaps
+    hV.locallyLipschitzOn hV.isClarkeRegularAt hmaps fun s hs => hV.lie_nonpos _ (hmaps hs)
   have h1 : f (x τ) ≤ f (x 0) := hanti ⟨le_rfl, hτ.1⟩ ⟨hτ.1, le_rfl⟩ hτ.1
   have h2 : f (x 0) < m := by
     have h := hδ'f (by rw [dist_eq_norm]; exact hx0.trans_le (min_le_left _ _))
@@ -95,5 +96,62 @@ theorem IsNonsmoothLyapunovFunctionOn.stronglyStable
     exact (abs_lt.1 h).2
   have h3 : m ≤ f (x τ) := hmf _ (by rw [mem_sphere, dist_eq_norm]; exact hτr)
   linarith
+
+/-- **Nonsmooth Lyapunov theorem, asymptotic stability.**  An equilibrium with a strict nonsmooth
+Lyapunov function on `D` is strongly asymptotically stable, provided `F` is locally bounded and,
+on `D`, upper semicontinuous with closed convex values.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+Theorem 1. -/
+@[blueprint "thm:differentialInclusion-strictNonsmoothLyapunov-stronglyAsymptoticallyStable"
+  (title := "Nonsmooth Lyapunov theorem, asymptotic stability")
+  (statement := /-- Let $E$ be a finite-dimensional real inner product space, $F$ locally
+    bounded (\cref{def:isLocallyBounded}) and, at every point $y \in D$, upper hemicontinuous with
+    $F(y)$ closed and convex.  If $f$ is a strict nonsmooth Lyapunov function for
+    $x_{\mathrm{eq}}$ on $D$ (\cref{def:differentialInclusion-isStrictNonsmoothLyapunovFunctionOn}),
+    then $x_{\mathrm{eq}}$ is strongly asymptotically stable
+    (\cref{def:differentialInclusion-stronglyAsymptoticallyStable}).
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), Theorem 1. -/)
+  (proof := /-- Strong stability is
+    \cref{thm:differentialInclusion-isNonsmoothLyapunovFunctionOn-stronglyStable}.  Choose $r > 0$
+    with $K = \bar B(x_{\mathrm{eq}}, r) \subseteq D$, and $\delta$ such that solutions starting
+    within $\delta$ stay within $r$.  Such a solution on $[0, \infty)$ stays in the compact $K$,
+    on which the velocities are bounded, so its $\omega$-limit set lies in the closure of
+    $K \cap \{y : 0 \in \widetilde{\mathcal{L}}_F f(y)\}$
+    (\cref{lem:differentialInclusion-isSolutionOn-omegaLimitSet-subset-closure}).  The strict
+    decrease makes that set $\{x_{\mathrm{eq}}\}$ or empty, so the solution converges to
+    $x_{\mathrm{eq}}$ (\cref{lem:tendsto-nhdsSet-of-omegaLimitSet-subset}). -/)]
+theorem IsStrictNonsmoothLyapunovFunctionOn.stronglyAsymptoticallyStable
+    (hV : S.IsStrictNonsmoothLyapunovFunctionOn f D x_eq) (hbdd : IsLocallyBounded S.F)
+    (husc : ∀ y ∈ D, UpperHemicontinuousAt S.F y) (hconv : ∀ y ∈ D, Convex ℝ (S.F y))
+    (hclosed : ∀ y ∈ D, IsClosed (S.F y)) : S.StronglyAsymptoticallyStable x_eq := by
+  refine ⟨hV.stronglyStable, ?_⟩
+  -- a compact ball `K` inside `D`
+  obtain ⟨ρ, hρ, hρD⟩ := Metric.isOpen_iff.1 hV.isOpen x_eq hV.mem
+  set K := closedBall x_eq (ρ / 2) with hK_def
+  have hKD : K ⊆ D := (closedBall_subset_ball (half_lt_self hρ)).trans hρD
+  have hK : IsCompact K := isCompact_closedBall _ _
+  obtain ⟨δ, hδ, hstay⟩ := hV.stronglyStable (ρ / 2) (half_pos hρ)
+  obtain ⟨C, hC⟩ := (hbdd.isBounded_biUnion_of_isCompact hK).exists_norm_le
+  refine ⟨δ, hδ, fun x hx hx0 => ?_⟩
+  have hxK : ∀ t, 0 ≤ t → x t ∈ K := fun t ht => by
+    rw [hK_def, mem_closedBall, dist_eq_norm]
+    exact (hstay t x (hx.mono Icc_subset_Ici_self) hx0 t ⟨ht, le_rfl⟩).le
+  have hM : ∀ y ∈ K, ∀ w ∈ S.F y, ‖w‖ ≤ (Real.toNNReal C : ℝ) := fun y hy w hw =>
+    (hC w (mem_iUnion₂.2 ⟨y, hy, hw⟩)).trans (Real.le_coe_toNNReal C)
+  have hω := hx.omegaLimitSet_subset_closure hK hxK hM (fun y hy => husc y (hKD hy))
+    (fun y hy => hconv y (hKD hy)) (fun y hy => hclosed y (hKD hy)) hV.isOpen hKD
+    hV.locallyLipschitzOn hV.isClarkeRegularAt fun y hy => hV.lie_nonpos y (hKD hy)
+  -- the zeros of the set-valued Lie derivative in `K` are at most `x_eq`
+  have hZ : K ∩ {y | 0 ∈ setValuedLieDerivative S.F f y} ⊆ {x_eq} := by
+    rintro y ⟨hyK, hy0⟩
+    by_contra hne
+    exact lt_irrefl _ (hV.lie_neg y (hKD hyK) hne 0 hy0)
+  have hωx : omegaLimitSet x ⊆ {x_eq} :=
+    hω.trans ((closure_mono hZ).trans closure_singleton.subset)
+  simpa [nhdsSet_singleton] using
+    tendsto_nhdsSet_of_omegaLimitSet_subset hK ((eventually_ge_atTop 0).mono hxK) hωx
 
 end DifferentialInclusion

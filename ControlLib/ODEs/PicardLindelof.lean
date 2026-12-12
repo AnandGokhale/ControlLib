@@ -522,6 +522,56 @@ theorem exists_subseq_tendstoUniformlyOn_of_lipschitzOnWith {X Y : Type*} [Metri
   · ext x
     simp [x.2]
 
+/-- **Pointwise limits of uniformly Lipschitz maps are uniform on compact sets.**  If maps that are
+eventually Lipschitz with one constant on a compact set `K` converge at every point of `K`, the
+convergence is uniform on `K`.  The filter is arbitrary, so the lemma also applies to subnets
+obtained from cluster points. -/
+@[blueprint "lem:tendstoUniformlyOn-of-tendsto-of-lipschitzOnWith"
+  (title := "Pointwise limits of uniformly Lipschitz maps")
+  (latexEnv := "lemma")
+  (statement := /-- Let $X$ and $Y$ be metric spaces and $K \subseteq X$ compact.  If maps
+    $u_i : X \to Y$ are eventually $L$-Lipschitz on $K$ and $u_i(x) \to v(x)$ for every
+    $x \in K$, then $u_i \to v$ uniformly on $K$. -/)
+  (proof := /-- The limit $v$ is $L$-Lipschitz on $K$.  Given $\varepsilon > 0$, cover $K$ by
+    finitely many balls of radius $\delta = \varepsilon / (3(L + 1))$.  Eventually $u_i$ is within
+    $\varepsilon / 3$ of $v$ at their centers, and the triangle inequality through the nearest
+    center gives $d(v(x), u_i(x)) < \varepsilon$ for every $x \in K$. -/)]
+theorem tendstoUniformlyOn_of_tendsto_of_lipschitzOnWith {ι X Y : Type*} [MetricSpace X]
+    [MetricSpace Y] {l : Filter ι} {u : ι → X → Y} {v : X → Y} {K : Set X} {L : NNReal}
+    (hK : IsCompact K) (hu : ∀ᶠ i in l, LipschitzOnWith L (u i) K)
+    (hv : ∀ x ∈ K, Tendsto (fun i => u i x) l (𝓝 (v x))) : TendstoUniformlyOn u v l K := by
+  rcases l.eq_or_neBot with rfl | hne
+  · exact fun _ _ => eventually_bot
+  have hvL : LipschitzOnWith L v K :=
+    LipschitzOnWith.of_dist_le_mul fun x hx y hy =>
+      le_of_tendsto ((hv x hx).dist (hv y hy)) (hu.mono fun i hi => hi.dist_le_mul x hx y hy)
+  rw [Metric.tendstoUniformlyOn_iff]
+  intro ε hε
+  set δ := ε / (3 * (L + 1)) with hδ_def
+  have hδ : 0 < δ := by positivity
+  have hLδ : (L : ℝ) * δ < ε / 3 := by
+    rw [hδ_def, mul_div_assoc', div_lt_div_iff₀ (by positivity) (by positivity)]
+    nlinarith [L.coe_nonneg]
+  obtain ⟨T, hTK, hTfin, hcover⟩ := finite_cover_balls_of_compact hK hδ
+  have hnet : ∀ᶠ i in l, ∀ τ ∈ T, dist (v τ) (u i τ) < ε / 3 :=
+    (eventually_all_finite hTfin).2 fun τ hτ =>
+      (Metric.tendsto_nhds.1 (hv τ (hTK hτ)) (ε / 3) (by positivity)).mono fun i hi => by
+        rw [dist_comm]
+        exact hi
+  filter_upwards [hu, hnet] with i hi hnet x hx
+  obtain ⟨τ, hτ, hxτ⟩ := mem_iUnion₂.1 (hcover hx)
+  have hxτ' : dist x τ < δ := hxτ
+  have h1 := hvL.dist_le_mul x hx τ (hTK hτ)
+  have h2 := hi.dist_le_mul τ (hTK hτ) x hx
+  have h3 := hnet τ hτ
+  have hLx : (L : ℝ) * dist x τ ≤ L * δ := by gcongr
+  calc dist (v x) (u i x) ≤ dist (v x) (v τ) + dist (v τ) (u i τ) + dist (u i τ) (u i x) :=
+        dist_triangle4 _ _ _ _
+    _ < ε / 3 + ε / 3 + ε / 3 := by
+        rw [dist_comm τ x] at h2
+        gcongr <;> linarith
+    _ = ε := by ring
+
 /-- **Uniform convergence of compositions.** If `F i → f` uniformly on a compact set `S`, with `f`
 continuous there, and `u i → v` uniformly on `I` with `u i` mapping `I` into `S`, then
 `F i ∘ u i → f ∘ v` uniformly on `I`. -/
