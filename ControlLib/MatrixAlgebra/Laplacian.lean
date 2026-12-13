@@ -15,6 +15,7 @@ public import Mathlib.Analysis.Matrix.Order
 public import Mathlib.Analysis.Matrix.Spectrum
 public import Mathlib.LinearAlgebra.Matrix.Rank
 public import ControlLib.MatrixAlgebra.Exponential
+public import ControlLib.MatrixAlgebra.Kronecker
 public import ControlLib.LinearSystems.Stability.DefsStability
 import ControlLib.LinearSystems.Stability.Continuous.Hurwitz
 import ControlLib.MatrixAlgebra.HermitianEigen
@@ -34,6 +35,9 @@ Laplacian and its globally reachable nodes.  The results: a maximum principle, t
 `span {𝟙}` and the range `vᗮ` of a Laplacian with a globally reachable node, the quadratic form
 of a weight-balanced Laplacian, and the algebraic connectivity, also as the optimal value of a
 linear matrix inequality in `Πₙ`.
+For `B ∈ ℝ^{n × m}` with zero column sums, as the incidence matrix of a graph: `λ₂(B Bᵀ) I ⪯ Bᵀ B`
+when `B` has full column rank, and `Bᵀ x = 0` forces consensus when `λ₂(B Bᵀ) > 0`, also for
+vectors in a Hilbert space.
 
 Further results: weight-balanced digraphs and zero row sums, the spectrum and rank of a Laplacian
 and the sinks of its condensation digraph, the algebraic connectivity as the second smallest
@@ -1970,6 +1974,255 @@ theorem algebraicConnectivity_mul_sum_le (L : Matrix ι ι ℝ) {w : ι → κ �
   rw [← Finset.mul_sum, h4] at h3
   rw [h2]
   exact h3
+
+omit [DecidableEq ι] in
+open scoped MatrixOrder in
+/-- **The algebraic connectivity bounds `Bᵀ B` below**: for `B` with zero column sums and full
+column rank, `λ₂(B Bᵀ) I ⪯ Bᵀ B`. -/
+@[blueprint "lem:laplacian-algebraicConnectivity-smul-one-le-transpose-mul"
+  (title := "The algebraic connectivity bounds the edge Gram matrix")
+  (latexEnv := "lemma")
+  (statement := /-- Let $B \in \mathbb{R}^{n \times m}$ have zero column sums,
+    $\mathbb{1}_n^\top B = 0$, and full column rank.  Then
+    $\lambda_2(B B^\top) I_m \preceq B^\top B$
+    (\cref{def:laplacian-algebraicConnectivity}).  For the oriented incidence matrix $B$ of a
+    tree, $L = B B^\top$ is the Laplacian. -/)
+  (proof := /-- $B^\top B$ is symmetric, so it suffices that every eigenvalue $\mu$ is at least
+    $\lambda_2(B B^\top)$.  Let $B^\top B w = \mu w$, $w \ne 0$, and $v = B w \neq 0$.  Then
+    $\mathbb{1}_n^\top v = 0$, $v^\top v = \mu\, w^\top w$, so $\mu > 0$, and
+    $B B^\top v = \mu v$, so $v^\top B B^\top v = \mu^2 w^\top w$.  By
+    \cref{lem:laplacian-algebraicConnectivity-mul-le},
+    $\lambda_2(B B^\top) \mu\, w^\top w \le \mu^2 w^\top w$, hence
+    $\lambda_2(B B^\top) \le \mu$. -/)]
+theorem algebraicConnectivity_smul_one_le_transpose_mul {B : Matrix ι κ ℝ}
+    (hB1 : ∀ j, ∑ i, B i j = 0)
+    (hB : Function.Injective B.mulVec) :
+    algebraicConnectivity (B * Bᵀ) • (1 : Matrix κ κ ℝ) ≤ Bᵀ * B := by
+  have hM : (Bᵀ * B).IsHermitian := by
+    simpa using isHermitian_conjTranspose_mul_self B
+  -- it suffices to bound every eigenvalue `μ` of `Bᵀ B` below
+  rw [← Algebra.algebraMap_eq_smul_one, algebraMap_le_iff_le_spectrum hM.isSelfAdjoint]
+  intro μ hμ
+  obtain ⟨w, hw0, hMw⟩ := (mem_spectrum_iff_exists_eigenpair _ μ).1 hμ
+  set v := B *ᵥ w with hv
+  -- `𝟙ᵀ v = 0`, since the columns of `B` sum to zero
+  have hsum : ∑ i, v i = 0 := by
+    simp only [hv, mulVec, dotProduct]
+    rw [Finset.sum_comm]
+    simp [← Finset.sum_mul, hB1]
+  -- `vᵀ v = μ wᵀ w` and `vᵀ (B Bᵀ) v = μ² wᵀ w`
+  have hvv : v ⬝ᵥ v = μ * (w ⬝ᵥ w) := by
+    rw [hv, dotProduct_mulVec, ← mulVec_transpose, mulVec_mulVec, hMw, smul_dotProduct,
+      smul_eq_mul]
+  have hLv : (B * Bᵀ) *ᵥ v = μ • v := by
+    rw [hv, mulVec_mulVec, Matrix.mul_assoc, ← mulVec_mulVec, hMw, mulVec_smul]
+  have hvLv : v ⬝ᵥ ((B * Bᵀ) *ᵥ v) = μ ^ 2 * (w ⬝ᵥ w) := by
+    rw [hLv, dotProduct_smul, smul_eq_mul, hvv]
+    ring
+  -- `wᵀ w > 0`, and `v ≠ 0` as `B` is injective, so `μ > 0`
+  have hw : 0 < w ⬝ᵥ w :=
+    lt_of_le_of_ne (Finset.sum_nonneg fun j _ => mul_self_nonneg (w j))
+      (Ne.symm (dotProduct_self_eq_zero.not.2 hw0))
+  have hv0 : v ≠ 0 := fun h => hw0 (hB (by rw [← hv, h, mulVec_zero]))
+  have hvpos : 0 < v ⬝ᵥ v :=
+    lt_of_le_of_ne (Finset.sum_nonneg fun i _ => mul_self_nonneg (v i))
+      (Ne.symm (dotProduct_self_eq_zero.not.2 hv0))
+  have hμ0 : 0 < μ := by
+    rw [hvv] at hvpos
+    exact pos_of_mul_pos_left hvpos hw.le
+  -- `λ₂ μ wᵀ w ≤ μ² wᵀ w`
+  have h := algebraicConnectivity_mul_le (B * Bᵀ) hsum
+  rw [hvv, hvLv] at h
+  have h' : (algebraicConnectivity (B * Bᵀ) - μ) * (μ * (w ⬝ᵥ w)) ≤ 0 := by nlinarith
+  linarith [nonpos_of_mul_nonpos_left h' (mul_pos hμ0 hw)]
+
+omit [DecidableEq ι] [DecidableEq κ] in
+/-- **`Bᵀ w = 0` forces consensus**: for `B` with zero column sums and `λ₂(B Bᵀ) > 0`, if
+`Bᵀ w = 0` then all entries of `w` are equal. -/
+@[blueprint "lem:laplacian-eq-of-transpose-mulVec-eq-zero"
+  (title := "The kernel of the transposed incidence matrix")
+  (latexEnv := "lemma")
+  (statement := /-- Let $B \in \mathbb{R}^{n \times m}$ have zero column sums and
+    $\lambda_2(B B^\top) > 0$ (\cref{def:laplacian-algebraicConnectivity}).  If
+    $B^\top w = 0$, then $w_i = w_j$ for all $i, j$. -/)
+  (proof := /-- Let $\bar w$ be the average of the entries and $u = w - \bar w \mathbb{1}_n$.
+    Then $\mathbb{1}_n^\top u = 0$ and $B^\top u = B^\top w = 0$, since
+    $B^\top \mathbb{1}_n = 0$, so \cref{lem:laplacian-algebraicConnectivity-mul-le} gives
+    $\lambda_2(B B^\top)\, u^\top u \le u^\top B B^\top u = 0$, hence $u = 0$. -/)]
+theorem eq_of_transpose_mulVec_eq_zero {B : Matrix ι κ ℝ}
+    (hB1 : ∀ j, ∑ i, B i j = 0)
+    (hconn : 0 < algebraicConnectivity (B * Bᵀ))
+    {w : ι → ℝ}
+    (hw : Bᵀ *ᵥ w = 0)
+    (i j : ι) :
+    w i = w j := by
+  have : Nonempty ι := ⟨i⟩
+  have hn : (Fintype.card ι : ℝ) ≠ 0 := Nat.cast_ne_zero.2 Fintype.card_ne_zero
+  -- `u = w - w̄ 𝟙` sums to zero and is in the kernel of `Bᵀ`
+  set a := (∑ k, w k) / Fintype.card ι
+  set u : ι → ℝ := fun k => w k - a
+  have hsum : ∑ k, u k = 0 := by
+    simp only [u, Finset.sum_sub_distrib, Finset.sum_const, Finset.card_univ, nsmul_eq_mul, a]
+    field_simp
+    ring
+  have hBu : Bᵀ *ᵥ u = 0 := by
+    ext e
+    have he := congrFun hw e
+    simp only [mulVec, dotProduct, transpose_apply, Pi.zero_apply, u, mul_sub,
+      Finset.sum_sub_distrib, ← Finset.sum_mul, hB1, zero_mul, sub_zero] at he ⊢
+    exact he
+  -- `λ₂ uᵀ u ≤ uᵀ B Bᵀ u = 0`, so `u = 0`
+  have h := algebraicConnectivity_mul_le (B * Bᵀ) hsum
+  rw [← mulVec_mulVec, hBu, mulVec_zero, dotProduct_zero] at h
+  have hu : u ⬝ᵥ u = 0 :=
+    le_antisymm (nonpos_of_mul_nonpos_right h hconn)
+      (Finset.sum_nonneg fun k _ => mul_self_nonneg (u k))
+  have hu0 := dotProduct_self_eq_zero.1 hu
+  have hi := congrFun hu0 i
+  have hj := congrFun hu0 j
+  simp only [u, Pi.zero_apply, sub_eq_zero] at hi hj
+  rw [hi, hj]
+
+omit [DecidableEq ι] [DecidableEq κ] in
+/-- **`(Bᵀ ⊗ I_V) x = 0` forces consensus**: for `B` with zero column sums and `λ₂(B Bᵀ) > 0`,
+if `Σᵢ Bᵢₑ xᵢ = 0` for every column `e`, then all the blocks `xᵢ ∈ V` are equal. -/
+@[blueprint "lem:laplacian-eq-of-kroneckerOneCLM-transpose-eq-zero"
+  (title := "The kernel of the transposed incidence operator")
+  (latexEnv := "lemma")
+  (statement := /-- Let $B \in \mathbb{R}^{n \times m}$ have zero column sums and
+    $\lambda_2(B B^\top) > 0$, and let $V$ be a finite-dimensional real inner product space.  If
+    $(B^\top \otimes I_V) x = 0$ for $x \in V^n$ (\cref{def:matrix-kroneckerOneCLM}), then
+    $x_i = x_j$ for all $i, j$. -/)
+  (proof := /-- For $v \in V$, the vector $w = (\langle v, x_k \rangle)_k$ satisfies
+    $B^\top w = 0$, so $w_i = w_j$ (\cref{lem:laplacian-eq-of-transpose-mulVec-eq-zero}):
+    $\langle v, x_i - x_j \rangle = 0$ for every $v$. -/)]
+theorem eq_of_kroneckerOneCLM_transpose_eq_zero {V : Type*} [NormedAddCommGroup V]
+    [InnerProductSpace ℝ V] [FiniteDimensional ℝ V]
+    {B : Matrix ι κ ℝ}
+    (hB1 : ∀ j, ∑ i, B i j = 0)
+    (hconn : 0 < algebraicConnectivity (B * Bᵀ))
+    {x : PiLp 2 (fun _ : ι => V)}
+    (hx : kroneckerOneCLM Bᵀ V x = 0)
+    (i j : ι) :
+    x i = x j := by
+  refine ext_inner_left ℝ fun v => ?_
+  -- the coordinates `⟪v, xₖ⟫` are in the kernel of `Bᵀ`
+  refine eq_of_transpose_mulVec_eq_zero hB1 hconn (w := fun k => inner ℝ v (x k)) ?_ i j
+  ext e
+  have he := congrArg (fun y : PiLp 2 (fun _ : κ => V) => inner ℝ v (y e)) hx
+  simpa [mulVec, dotProduct, inner_sum, real_inner_smul_right] using he
+
+omit [DecidableEq ι] in
+/-- **Zero column sums give zero-sum images**: if the columns of `L` sum to zero, then
+`Σᵢ ((L ⊗ I_V) x)ᵢ = 0` for every `x`. -/
+@[blueprint "lem:laplacian-sum-kroneckerOneCLM-apply"
+  (title := "Zero column sums give zero-sum images")
+  (latexEnv := "lemma")
+  (statement := /-- Let $L \in \mathbb{R}^{n \times n}$ have zero column sums,
+    $\mathbb{1}_n^\top L = 0$, and let $V$ be a finite-dimensional real inner product space.
+    Then $\sum_i ((L \otimes I_V) x)_i = 0$ for every $x \in V^n$
+    (\cref{def:matrix-kroneckerOneCLM}). -/)
+  (proof := /-- $\sum_i \sum_j L_{ij} x_j = \sum_j \bigl(\sum_i L_{ij}\bigr) x_j = 0$. -/)]
+theorem sum_kroneckerOneCLM_apply {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+    [FiniteDimensional ℝ V] {L : Matrix ι ι ℝ}
+    (hL1 : ∀ j, ∑ i, L i j = 0)
+    (x : PiLp 2 (fun _ : ι => V)) :
+    ∑ i, kroneckerOneCLM L V x i = 0 := by
+  simp only [kroneckerOneCLM_apply]
+  rw [Finset.sum_comm]
+  simp [← Finset.sum_smul, hL1]
+
+omit [DecidableEq ι] in
+open scoped RealInnerProductSpace in
+/-- **The algebraic connectivity bounds `L ⊗ I_V` below on zero-sum vectors**: if
+`Σᵢ wᵢ = 0`, then `λ₂(L) ‖w‖² ≤ ⟪(L ⊗ I_V) w, w⟫`. -/
+@[blueprint "lem:laplacian-algebraicConnectivity-mul-norm-sq-le-inner-kroneckerOneCLM"
+  (title := "The algebraic connectivity on vectors with values in a Hilbert space")
+  (latexEnv := "lemma")
+  (statement := /-- Let $L \in \mathbb{R}^{n \times n}$, $V$ a finite-dimensional real inner
+    product space, and $w \in V^n$ with $\sum_i w_i = 0$.  Then
+    $\lambda_2(L) \|w\|^2 \le \langle (L \otimes I_V) w, w \rangle$
+    (\cref{def:laplacian-algebraicConnectivity}, \cref{def:matrix-kroneckerOneCLM}). -/)
+  (proof := /-- In an orthonormal basis $(v_b)$ of $V$, the coordinate vectors
+    $W_b = (\langle v_b, w_i \rangle)_i$ have zero sum, so
+    $\lambda_2(L)\, W_b^\top W_b \le W_b^\top L W_b$
+    (\cref{lem:laplacian-algebraicConnectivity-mul-le}); summing over $b$ gives the claim by
+    Parseval's identity. -/)]
+theorem algebraicConnectivity_mul_norm_sq_le_inner_kroneckerOneCLM {V : Type*}
+    [NormedAddCommGroup V] [InnerProductSpace ℝ V] [FiniteDimensional ℝ V] (L : Matrix ι ι ℝ)
+    {w : PiLp 2 (fun _ : ι => V)}
+    (hw : ∑ i, w i = 0) :
+    algebraicConnectivity L * ‖w‖ ^ 2 ≤ ⟪kroneckerOneCLM L V w, w⟫ := by
+  -- coordinates `W b = (⟪v b, wᵢ⟫)ᵢ` in an orthonormal basis `v` of `V`, each with zero sum
+  let v := stdOrthonormalBasis ℝ V
+  let W : Fin (Module.finrank ℝ V) → ι → ℝ := fun b j => ⟪v b, w j⟫
+  have hW : ∀ b, ∑ i, W b i = 0 := fun b => by
+    simp only [W, ← inner_sum, hw, inner_zero_right]
+  -- Parseval, for `‖w‖²` and for `⟪(L ⊗ I_V) w, w⟫`
+  have hx : ‖w‖ ^ 2 = ∑ b, W b ⬝ᵥ W b := by
+    rw [PiLp.norm_sq_eq_of_L2]
+    simp only [dotProduct, W]
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl fun j _ => ?_
+    rw [← real_inner_self_eq_norm_sq, ← v.sum_inner_mul_inner (w j) (w j)]
+    exact Finset.sum_congr rfl fun b _ => by rw [real_inner_comm]
+  have hLw : ⟪kroneckerOneCLM L V w, w⟫ = ∑ b, W b ⬝ᵥ (L *ᵥ W b) := by
+    rw [PiLp.inner_apply]
+    simp only [dotProduct, mulVec, W]
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    rw [← v.sum_inner_mul_inner]
+    refine Finset.sum_congr rfl fun b _ => ?_
+    simp only [kroneckerOneCLM_apply, real_inner_comm (v b), inner_sum, real_inner_smul_right,
+      Finset.sum_mul, Finset.mul_sum]
+    exact Finset.sum_congr rfl fun j _ => by ring
+  rw [hx, hLw, Finset.mul_sum]
+  exact Finset.sum_le_sum fun b _ => algebraicConnectivity_mul_le L (hW b)
+
+omit [DecidableEq ι] in
+open scoped RealInnerProductSpace in
+/-- **`(L ⊗ I_V) x = 0` forces consensus**: for `L` with zero row sums and `λ₂(L) > 0`, if
+`(L ⊗ I_V) x = 0`, then all the blocks `xᵢ ∈ V` are equal. -/
+@[blueprint "lem:laplacian-eq-of-kroneckerOneCLM-eq-zero"
+  (title := "The kernel of a Laplacian operator")
+  (latexEnv := "lemma")
+  (statement := /-- Let $L \in \mathbb{R}^{n \times n}$ have zero row sums, $L \mathbb{1}_n = 0$,
+    and $\lambda_2(L) > 0$ (\cref{def:laplacian-algebraicConnectivity}), and let $V$ be a
+    finite-dimensional real inner product space.  If $(L \otimes I_V) x = 0$ for $x \in V^n$
+    (\cref{def:matrix-kroneckerOneCLM}), then $x_i = x_j$ for all $i, j$. -/)
+  (proof := /-- Let $m = \frac{1}{n} \sum_k x_k$ and $d = x - \mathbb{1}_n \otimes m$.  Then
+    $\sum_k d_k = 0$ and $(L \otimes I_V) d = 0$, since $L \mathbb{1}_n = 0$, so
+    $\lambda_2(L) \|d\|^2 \le 0$
+    (\cref{lem:laplacian-algebraicConnectivity-mul-norm-sq-le-inner-kroneckerOneCLM}), and
+    $d = 0$: every $x_i$ equals $m$. -/)]
+theorem eq_of_kroneckerOneCLM_eq_zero {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+    [FiniteDimensional ℝ V] {L : Matrix ι ι ℝ}
+    (hL : ∀ i, ∑ j, L i j = 0)
+    (hconn : 0 < algebraicConnectivity L)
+    {x : PiLp 2 (fun _ : ι => V)}
+    (hx : kroneckerOneCLM L V x = 0)
+    (i j : ι) :
+    x i = x j := by
+  have : Nonempty ι := ⟨i⟩
+  -- the deviation `d = x - 𝟙 ⊗ m` from the mean `m` has zero sum and `(L ⊗ I_V) d = 0`
+  set m : V := (Fintype.card ι : ℝ)⁻¹ • ∑ k, x k
+  set d : PiLp 2 (fun _ : ι => V) := x - WithLp.toLp 2 fun _ => m
+  have hd : ∑ k, d k = 0 := by
+    simp only [d, PiLp.sub_apply, Finset.sum_sub_distrib, Finset.sum_const, Finset.card_univ, m]
+    rw [← Nat.cast_smul_eq_nsmul ℝ, smul_smul, mul_inv_cancel₀ (by positivity), one_smul,
+      sub_self]
+  have hLd : kroneckerOneCLM L V d = 0 := by
+    rw [map_sub, hx, zero_sub, neg_eq_zero]
+    ext k
+    simp [← Finset.sum_smul, hL]
+  -- `λ₂(L) ‖d‖² ≤ ⟪(L ⊗ I_V) d, d⟫ = 0`
+  have h := algebraicConnectivity_mul_norm_sq_le_inner_kroneckerOneCLM L hd
+  rw [hLd, inner_zero_left] at h
+  have hd0 : d = 0 := norm_eq_zero.1 ((pow_eq_zero_iff two_ne_zero).1
+    (le_antisymm (nonpos_of_mul_nonpos_right h hconn) (sq_nonneg _)))
+  have hk : ∀ k, x k = m := fun k => by
+    simpa [d, sub_eq_zero] using congrArg (· k) hd0
+  rw [hk i, hk j]
 
 /-! ### The Laplacian flow -/
 

@@ -467,6 +467,12 @@ its partial derivatives.
 
 \inputleannode{lem:gradient-withLp-prod}
 
+\inputleannode{lem:gradient-piLp-sum}
+
+\inputleannode{lem:hasFDerivAt-gradient-piLp-sum}
+
+\inputleannode{lem:inner-fderiv-gradient-piLp-sum}
+
 \inputleannode{lem:fderiv-withLp-prod-eq-fromBlocks}
 
 \inputleannode{lem:hasFDerivAt-withLp-prodMk}
@@ -1631,6 +1637,18 @@ The consensus space and the projection $\Pi_n$, Laplacian matrices of weighted d
 
 \inputleannode{lem:laplacian-algebraicConnectivity-mul-sum-le}
 
+\inputleannode{lem:laplacian-algebraicConnectivity-smul-one-le-transpose-mul}
+
+\inputleannode{lem:laplacian-eq-of-transpose-mulVec-eq-zero}
+
+\inputleannode{lem:laplacian-eq-of-kroneckerOneCLM-transpose-eq-zero}
+
+\inputleannode{lem:laplacian-sum-kroneckerOneCLM-apply}
+
+\inputleannode{lem:laplacian-algebraicConnectivity-mul-norm-sq-le-inner-kroneckerOneCLM}
+
+\inputleannode{lem:laplacian-eq-of-kroneckerOneCLM-eq-zero}
+
 \inputleannode{lem:laplacian-exp-apply-eq-exp-add-smul-one}
 
 \inputleannode{lem:laplacian-pow-apply-div-le-exp-apply}
@@ -1802,6 +1820,12 @@ identity factor.
 \inputleannode{lem:kronecker-one-left-mulVec-apply}
 
 \inputleannode{lem:kronecker-one-right-mulVec-apply}
+
+\inputleannode{def:matrix-kroneckerOneCLM}
+
+\inputleannode{lem:matrix-adjoint-kroneckerOneCLM}
+
+\inputleannode{lem:matrix-mul-norm-sq-le-norm-kroneckerOneCLM-sq}
 
 \section{Gronwall--Bellman inequality}
 
@@ -4095,6 +4119,8 @@ its operator and log norms relate to the unweighted ones.
 \inputleannode{lem:continuousLinearMap-mul-norm-sq-le-inner-of-smul-one-le}
 \inputleannode{lem:continuousLinearMap-smul-one-le-iff-mul-norm-sq-le-inner}
 \inputleannode{lem:continuousLinearMap-le-smul-one-iff-inner-le-mul-norm-sq}
+\inputleannode{lem:continuousLinearMap-adjoint-rangeRestrict-apply}
+\inputleannode{lem:continuousLinearMap-smul-one-le-rangeRestrict-comp-adjoint}
 \inputleannode{lem:continuousLinearMap-norm-sub-smul-apply-sq-le}
 \inputleannode{lem:continuousLinearMap-lmi-iff-inner-le}
 \inputleannode{lem:vectorNorm-weightedInner-one}
@@ -5473,6 +5499,8 @@ and exponential rates; strongly convex costs give exponential rates that are sha
 \inputleannode{ctds:rem:convex-gradient-convergence:i:gas}
 \inputleannode{ctds:rem:convex-gradient-convergence:i:unique}
 \inputleannode{ctds:fact:convex-gradient:slow}
+\inputleannode{ctds:fact:convex-gradient:value:iInf}
+\inputleannode{ctds:fact:convex-gradient:value:atBot}
 \inputleannode{ctds:thm:gradient-radial-curvature:i}
 \inputleannode{ctds:thm:gradient-radial-curvature:i:comparison}
 \inputleannode{ctds:thm:gradient-radial-curvature:ii}
@@ -5580,6 +5608,44 @@ certifies contraction of every admissible saddle matrix, hence of the flow.
 \inputleannode{ctds:thm:primal-dual-contractivity:ii:contracting}
 \inputleannode{ctds:thm:primal-dual-contractivity:ii:ges}
 \inputleannode{ctds:thm:primal-dual-contractivity:ii:estimate}
+
+Redundant constraints: when $A$ is not surjective and $b \in \operatorname{range}(A)$, the pair
+$(x, \Pi \lambda)$ follows the primal-dual flow of the range restriction of $A$, and the flow is
+semicontracting in a positive semidefinite weight.
+
+\inputleannode{lem:primalDual-fromBlocks-orthogonalProjectionOnto-primalDualField}
+\inputleannode{lem:primalDual-fromBlocks-orthogonalProjectionOnto-saddleOperator}
+\inputleannode{ctds:rem:primal-dual-redundant:reduction}
+\inputleannode{ctds:rem:primal-dual-redundant:conserved}
+\inputleannode{lem:primalDual-exists-gradient-add-adjoint-eq-zero}
+\inputleannode{ctds:rem:primal-dual-redundant:equilibria}
+\inputleannode{ctds:rem:primal-dual-redundant:exponential}
+\inputleannode{ctds:rem:primal-dual-redundant:primal}
+\inputleannode{ctds:rem:primal-dual-redundant:dual}
+\inputleannode{ctds:rem:primal-dual-redundant:weight}
+\inputleannode{lem:primalDual-inner-redundantSaddleWeight}
+\inputleannode{ctds:rem:primal-dual-redundant:weight-nonneg}
+\inputleannode{ctds:rem:primal-dual-redundant:kernel}
+\inputleannode{ctds:rem:primal-dual-redundant:lmi}
+\inputleannode{ctds:rem:primal-dual-redundant:invariant}
+\inputleannode{ctds:rem:primal-dual-redundant:semicontracting}
+
+Distributed optimization over a tree: the consensus constraint is the incidence operator
+$B^\top \otimes I$.
+
+\inputleannode{ctds:fact:distributed-gradient:incidence:lmi}
+\inputleannode{ctds:fact:distributed-gradient:incidence:contracting}
+\inputleannode{ctds:fact:distributed-gradient:incidence:convergence}
+
+Distributed optimization with the Laplacian: the consensus constraint is $L \otimes I$, which is
+rank deficient.
+
+\inputleannode{ctds:fact:distributed-gradient:Laplacian:lmi}
+\inputleannode{ctds:fact:distributed-gradient:Laplacian:semicontracting}
+\inputleannode{lem:primalDual-exists-gradient-add-adjoint-kroneckerOneCLM-eq-zero}
+\inputleannode{ctds:fact:distributed-gradient:Laplacian:convergence}
+\inputleannode{ctds:fact:distributed-gradient:Laplacian:consensus}
+\inputleannode{ctds:fact:distributed-gradient:Laplacian:multiplier}
 
 \subsection{Proximal gradient dynamics}
 

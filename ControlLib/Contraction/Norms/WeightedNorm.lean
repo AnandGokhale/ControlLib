@@ -1108,6 +1108,60 @@ theorem le_smul_one_iff_inner_le_mul_norm_sq [CompleteSpace X] {T : X →L[ℝ] 
   simp only [sub_apply, smul_apply, one_apply_eq_self, inner_sub_left, real_inner_smul_left,
     real_inner_self_eq_norm_sq, sub_nonneg]
 
+/-- **The adjoint of the range restriction**: for `T : X → F` with `F` finite dimensional and
+`T' : X → range T` its range restriction, `T'† (Π m) = T† m` for every `m ∈ F`, where `Π` is the
+orthogonal projection onto `range T`. -/
+@[blueprint "lem:continuousLinearMap-adjoint-rangeRestrict-apply"
+  (title := "The adjoint of a range restriction")
+  (latexEnv := "lemma")
+  (statement := /-- Let $X$ be a real Hilbert space, $F$ a finite-dimensional real inner product
+    space, $T : X \to F$ bounded linear, $T' : X \to \operatorname{range}(T)$ the same map with
+    codomain $\operatorname{range}(T)$, and $\Pi : F \to \operatorname{range}(T)$ the orthogonal
+    projection.  Then $T'^{\dagger} (\Pi m) = T^{\dagger} m$ for every $m \in F$. -/)
+  (proof := /-- $T = \iota T'$ with $\iota$ the inclusion of $\operatorname{range}(T)$, and
+    $\iota^{\dagger} = \Pi$, so $T^{\dagger} = T'^{\dagger} \Pi$. -/)]
+theorem adjoint_rangeRestrict_apply [CompleteSpace X] {F : Type*} [NormedAddCommGroup F]
+    [InnerProductSpace ℝ F] [FiniteDimensional ℝ F] (T : X →L[ℝ] F) (m : F) :
+    adjoint T.rangeRestrict (T.range.orthogonalProjectionOnto m) = adjoint T m := by
+  -- `T = ι ∘ T'` and `ι† = Π`
+  conv_rhs => rw [← T.subtypeL_comp_codRestrict T.range
+    fun x => LinearMap.mem_range_self (T : X →ₗ[ℝ] F) x]
+  rw [adjoint_comp, Submodule.adjoint_subtypeL]
+  rfl
+
+/-- **A Loewner bound on the range passes to the range restriction**: if
+`a Π ⪯ T T†`, with `Π` the orthogonal projection onto `range T`, then `a I ⪯ T' T'†` for the
+range restriction `T' : X → range T`. -/
+@[blueprint "lem:continuousLinearMap-smul-one-le-rangeRestrict-comp-adjoint"
+  (title := "A Loewner bound on the range of an operator")
+  (latexEnv := "lemma")
+  (statement := /-- Let $X$ be a real Hilbert space, $F$ a finite-dimensional real inner product
+    space, $T : X \to F$ bounded linear, $\Pi_T$ the orthogonal projection of $F$ onto
+    $\operatorname{range}(T)$, and $a \in \mathbb{R}$ with $a \Pi_T \preceq T T^{\dagger}$.  Then
+    $T' : X \to \operatorname{range}(T)$, the same map with codomain $\operatorname{range}(T)$,
+    satisfies $a I \preceq T' T'^{\dagger}$. -/)
+  (proof := /-- For $k \in \operatorname{range}(T)$, $\Pi_T k = k$ and
+    $T'^{\dagger} k = T^{\dagger} k$ (\cref{lem:continuousLinearMap-adjoint-rangeRestrict-apply}),
+    so $a \|k\|^2 = \langle a \Pi_T k, k \rangle \le \|T^{\dagger} k\|^2
+    = \langle T' T'^{\dagger} k, k \rangle$; conclude by
+    \cref{lem:continuousLinearMap-smul-one-le-iff-mul-norm-sq-le-inner}. -/)]
+theorem smul_one_le_rangeRestrict_comp_adjoint [CompleteSpace X] {F : Type*}
+    [NormedAddCommGroup F] [InnerProductSpace ℝ F] [FiniteDimensional ℝ F] {T : X →L[ℝ] F} {a : ℝ}
+    (hT : a • T.range.starProjection ≤ T ∘L adjoint T) :
+    a • (1 : T.range →L[ℝ] T.range) ≤ T.rangeRestrict ∘L adjoint T.rangeRestrict := by
+  rw [smul_one_le_iff_mul_norm_sq_le_inner (isPositive_self_comp_adjoint _).isSelfAdjoint]
+  intro k
+  have h := (le_def.1 hT).inner_nonneg_left (k : F)
+  have hk : T.range.starProjection (k : F) = k := Submodule.starProjection_mem_subspace_eq_self k
+  have hadj : adjoint T.rangeRestrict k = adjoint T (k : F) := by
+    rw [← adjoint_rangeRestrict_apply T (k : F),
+      Submodule.orthogonalProjectionOnto_mem_subspace_eq_self]
+  -- both quadratic forms are `‖T† k‖²`
+  rw [comp_apply, ← adjoint_inner_right, real_inner_self_eq_norm_sq, hadj]
+  rw [sub_apply, comp_apply, smul_apply, hk, inner_sub_left, ← adjoint_inner_right,
+    real_inner_self_eq_norm_sq, real_inner_smul_left, real_inner_self_eq_norm_sq] at h
+  simpa [Submodule.norm_coe] using h
+
 /-- **A gradient-step bound from Loewner bounds**: if `s I ⪯ B ⪯ β I`, then
 `‖B x - s x‖² ≤ (β - s) (⟪B x, x⟫ - s ‖x‖²)`. -/
 @[blueprint "lem:continuousLinearMap-norm-sub-smul-apply-sq-le"
