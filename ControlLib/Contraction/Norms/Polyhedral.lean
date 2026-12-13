@@ -52,7 +52,7 @@ def IsPolyhedral (N : VectorNorm ℝ (n → ℝ)) : Prop :=
 /-- **Polyhedral max norms are polyhedral**: for `W ∈ ℝ^{m×n}` with full column rank, the norm
 `‖x‖_W = ‖W x‖∞` is polyhedral.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.52. -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.50. -/
 @[blueprint "ctds:ex:polyhedral-norms:unit-disk"
   (title := "Polyhedral max norms are polyhedral")
   (statement := /-- Let $W \in \mathbb{R}^{m \times n}$ have full column rank.  The polyhedral
@@ -60,7 +60,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     (\cref{ctds:sec:properties-norms:polyhedral}).
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E3.52. -/)
+    Exercise~E3.50. -/)
   (proof := /-- Let $w_1^\top, \dots, w_m^\top$ be the rows of $W$.  Then $\|W x\|_\infty \le 1$
     if and only if $|w_i^\top x| \le 1$ for every $i$, so the unit disk is the polyhedron
     $\{x \in \mathbb{R}^n \mid |w_i^\top x| \le 1,\ i \in \{1, \dots, m\}\}$: the
@@ -100,14 +100,14 @@ theorem isPolyhedral_lpNorm_top : (lpNorm ℝ ⊤ : VectorNorm ℝ (n → ℝ)).
 
 /-- **The `ℓ₁` norm is polyhedral.**
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.52. -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.50. -/
 @[blueprint "ctds:ex:polyhedral-norms:l1"
   (title := "The $\\ell_1$ norm is polyhedral")
   (statement := /-- The norm $\|\cdot\|_1$ on $\mathbb{R}^n$ is polyhedral
     (\cref{ctds:sec:properties-norms:polyhedral}).
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E3.52. -/)
+    Exercise~E3.50. -/)
   (proof := /-- Let $S \in \mathbb{R}^{2^n \times n}$ have as rows the $2^n$ vectors of
     $\{-1, +1\}^n$.  For every $x$, $\max_{s \in \{-1,+1\}^n} |s^\top x| = \sum_{i=1}^n |x_i|$:
     each $|s^\top x| \le \sum_i |x_i|$ by the triangle inequality, with equality for
@@ -146,7 +146,7 @@ theorem isPolyhedral_lpNorm_one : (lpNorm ℝ 1 : VectorNorm ℝ (n → ℝ)).Is
 /-- **Every polyhedral norm is a polyhedral max norm**: a norm on `ℝⁿ` whose unit disk is a
 polyhedron is `x ↦ ‖W x‖∞` for a matrix `W` with full column rank.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.52 (ii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.50 (ii). -/
 @[blueprint "ctds:ex:polyhedral-norms:ii"
   (title := "Every polyhedral norm is a polyhedral max norm")
   (statement := /-- Every polyhedral norm $\|\cdot\|$ on $\mathbb{R}^n$
@@ -155,7 +155,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     every $x \in \mathbb{R}^n$ (\cref{def:vectorNorm-comap}).
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E3.52~(ii). -/)
+    Exercise~E3.50~(ii). -/)
   (proof := /-- Let $\mathcal{B} = \{x \mid \|x\| \le 1\} = \{x \mid A x \le y\}$, with rows
     $a_i^\top$ of $A$.  Since $\mathbf{0}_n \in \mathcal{B}$, every $y_i \ge 0$.  Each
     inequality is homogeneous: $a_i^\top x \le y_i \|x\|$ for every $x$, because for
@@ -236,7 +236,7 @@ theorem IsPolyhedral.exists_eq_comap_lpNorm_top {N : VectorNorm ℝ (n → ℝ)}
 with full column rank and rows `w₁ᵀ, …, wₘᵀ`, `‖x‖_W = max_{w ∈ 𝒲} wᵀ x` with
 `𝒲 = {±w₁, …, ±wₘ}`, the rows of `W` and of `-W`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.2 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.3 (i). -/
 @[blueprint "ctds:ex:analytic-velocity-polyhedral:i"
   (title := "The polyhedral max norm as a maximum of linear functions")
   (statement := /-- Let $W \in \mathbb{R}^{m \times n}$, $m \ge 1$, have full column rank, with
@@ -246,7 +246,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
       \mathcal{W} = \{\pm w_1, \dots, \pm w_m\}. \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.2~(i). -/)
+    Exercise~E6.3~(i). -/)
   (proof := /-- $|a| = \max\{a, -a\}$, so $\|x\|_W = \max_i |w_i^\top x| = \max_i \max\{w_i^\top x,
     -w_i^\top x\} = \max_{w \in \mathcal{W}} w^\top x$. -/)]
 theorem isGreatest_dotProduct_comap_lpNorm_top {m : Type*} [Fintype m] [Nonempty m]

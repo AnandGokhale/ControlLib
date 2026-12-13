@@ -262,7 +262,7 @@ section TwoByTwo
 these are `(1 - a)(1 - d) > b c`, `(1 + a)(1 + d) > b c` and `a d - b c < 1`
 (`Matrix.det_fin_two_of`, `Matrix.trace_fin_two_of`).
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.2 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E7.9 (i). -/
 @[blueprint "ctds:ex:2x2-Schur:i"
   (title := "Schur test for $2 \\times 2$ matrices")
   (statement := /-- A matrix $A \in \mathbb{R}^{2 \times 2}$ is Schur
@@ -275,7 +275,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     $(1 + a)(1 + d) > bc$ and $1 > ad - bc$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E3.2~(i). -/)
+    Exercise~E7.9~(i). -/)
   (proof := /-- The eigenvalues $\lambda_1, \lambda_2$ of $A$, the roots of its characteristic
     polynomial $s^2 - \operatorname{tr}(A) s + \det(A)$ counted with multiplicity
     (these roots are exactly the eigenvalues, \cref{lem:exists-eigenpair-fin-two-iff}), satisfy
@@ -357,7 +357,7 @@ theorem isSchur_fin_two_iff (A : Matrix (Fin 2) (Fin 2) ℝ) :
 /-- **The `2 × 2` Schur test for nonnegative matrices**: a nonnegative matrix `!![a, b; c, d]`
 is Schur if and only if `(1 - a)(1 - d) > b c` and `a + d < 2`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.2 (ii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E7.9 (ii). -/
 @[blueprint "ctds:ex:2x2-Schur:ii"
   (title := "Schur test for $2 \\times 2$ nonnegative matrices")
   (statement := /-- Let $A = \begin{bmatrix} a & b \\ c & d \end{bmatrix} \in
@@ -368,7 +368,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E3.2~(ii). -/)
+    Exercise~E7.9~(ii). -/)
   (proof := /-- Note $1 - \operatorname{tr}(A) + \det(A) = (1 - a)(1 - d) - bc$ and
     $1 + \operatorname{tr}(A) + \det(A) = (1 + a)(1 + d) - bc$.  If $A$ is Schur,
     \cref{ctds:ex:2x2-Schur:i} gives $(1 - a)(1 - d) > bc$ and

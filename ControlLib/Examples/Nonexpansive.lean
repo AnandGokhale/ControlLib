@@ -4279,13 +4279,13 @@ example : ∀ σ ∈ Ioc (0 : ℝ) 2, ∃ θ ∈ Ioo 0 (2 * π), 2 * sin (θ / 2
 
 -- The fixed-point flow of the soft-thresholding map `T(x) = x - sat_δ(x)` is `ẋ = -sat_δ(x)`,
 -- the saturated flow `ẋ = -c sat_δ(x)` with `c = 1`.
--- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (v).
+-- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (v).
 example (δ z : ℝ) : (z - symmetricSaturation δ z) - z = -1 * symmetricSaturation δ z := by
   ring
 
 -- The averaged iteration of the soft-thresholding map with `α = 1 - q` is
 -- `x⁺ = x - (1 - q) sat_δ(x)`, the saturated map `x⁺ = x - (1 - q) c sat_δ(x)` with `c = 1`.
--- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (v).
+-- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (v).
 example (δ q z : ℝ) :
     (1 - (1 - q)) * z + (1 - q) * (z - symmetricSaturation δ z) =
       z - (1 - q) * symmetricSaturation δ z := by

@@ -181,7 +181,7 @@ variable {n : Type*} [Fintype n]
 `W ∈ ℝ^{m×n}` with full column rank, if `y` is bounded and real analytic on `(0, ∞)` and
 `‖W ẏ(t)‖∞` is constant there, then `ẏ ≡ 0` on `(0, ∞)`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.2 (ii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.3 (ii). -/
 @[blueprint "ctds:ex:analytic-velocity-polyhedral:ii"
   (title := "Analytic curves with velocity of constant polyhedral norm")
   (statement := /-- Let $W \in \mathbb{R}^{m \times n}$ have full column rank and let
@@ -191,7 +191,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     constant.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.2~(ii). -/)
+    Exercise~E6.3~(ii). -/)
   (proof := /-- Let $v \ge 0$ be the constant value of $\|\dot y(t)\|_W$ and suppose $v > 0$.  For
     each $w$ in the finite set $\mathcal{W} = \{\pm w_1, \dots, \pm w_m\}$ of rows of $W$ and
     $-W$, the function $q_w(t) = w^\top \dot y(t) - v$ is real analytic on $(0, \infty)$.  By
@@ -270,7 +270,7 @@ time-invariant system `ẋ = F(x)` on `ℝⁿ` with a polyhedral norm, `F` real 
 neighborhood of `C`, a bounded trajectory on `[0, ∞)` with values in `C` along which `‖F(x(t))‖`
 is constant is constant, and its value is an equilibrium.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.2 (iv). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.3 (iv). -/
 @[blueprint "ctds:ex:analytic-velocity-polyhedral:iv"
   (title := "Bounded solutions with velocity of constant polyhedral norm are equilibria")
   (statement := /-- Let $\|\cdot\|$ be a polyhedral norm on $\mathbb{R}^n$
@@ -282,7 +282,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     and $F(x(0)) = \mathbf{0}_n$: $x(0)$ is an equilibrium.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.2~(iv). -/)
+    Exercise~E6.3~(iv). -/)
   (proof := /-- By \cref{thm:continuousSystem-isTrajectoryOn-analyticOnNhd} on the open interval
     $(0, \infty)$, $x$ is real analytic there, and $\dot x(t) = F(x(t))$ for $t > 0$
     (\cref{thm:continuousSystem-isTrajectoryOn-iff-isIntegralCurveOn}; $F$ is continuous on a
@@ -1593,7 +1593,7 @@ namespace VectorNorm
 real normed space satisfies `‖z‖ ≤ κ_glb N(z)` and `N(z) ≤ κ_loc ‖z‖` for every `z`, then
 `κ_glb κ_loc ≥ 1`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.4. -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.5. -/
 @[blueprint "ctds:ex:mixed-norms-linear-decay:overshoot-factor"
   (title := "The overshoot factor of two equivalent norms is at least one")
   (latexEnv := "lemma")
@@ -1605,7 +1605,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     Then $\kappa = \kappa_{\mathrm{glb}} \kappa_{\mathrm{loc}} \ge 1$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.4. -/)
+    Exercise~E6.5. -/)
   (proof := /-- Pick $z \ne 0$, so $\|z\| > 0$ and $N(z) > 0$.  The first inequality gives
     $\kappa_{\mathrm{glb}} > 0$, and then
     $\|z\| \le \kappa_{\mathrm{glb}} N(z) \le \kappa_{\mathrm{glb}} \kappa_{\mathrm{loc}} \|z\|$;
@@ -1642,7 +1642,7 @@ second norm `N`, where `‖z‖ ≤ κ_glb N(z)` and `N(z) ≤ κ_loc ‖z‖`. 
 `[0, ∞)` starting in `C` within `δ` of `x⋆` satisfies
 `‖y(t) - x⋆‖ ≤ min {1, κ_glb κ_loc e^{-ct}} ‖y(0) - x⋆‖`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.4 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.5 (i). -/
 @[blueprint "ctds:ex:mixed-norms-linear-decay:i"
   (title := "Local exponential estimate with overshoot from a local norm")
   (statement := /-- Consider the time-invariant system $\dot x = F(x)$, with
@@ -1660,7 +1660,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
       \, \|y(0) - x^\star\|, \qquad t \ge 0. \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.4~(i). -/)
+    Exercise~E6.5~(i). -/)
   (proof := /-- Write $d(t) = \|y(t) - x^\star\|$ and $\kappa = \kappa_{\mathrm{glb}}
     \kappa_{\mathrm{loc}}$.  The trajectory stays in $C$ by forward invariance, and $d$ is
     nonincreasing (\cref{ctds:thm:monotonicity:iii}), so $d(t) \le d(0) \le \delta$: the
@@ -1811,7 +1811,7 @@ private lemma log_div_optimal_comparison_factor {κ : ℝ} (hκ : 1 < κ) :
 /-- **The optimal comparison factor lies in `(0, 1)`**: for `κ > 1`, the optimal comparison factor
 `ϑ⋆(κ) = -1 / W₋₁(-1/(eκ))` lies in `(0, 1)`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.4 (iii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.5 (iii). -/
 @[blueprint "ctds:ex:mixed-norms-linear-decay:iii:mem"
   (title := "The optimal comparison factor lies in the unit interval")
   (latexEnv := "lemma")
@@ -1821,7 +1821,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     satisfies $0 < \vartheta^\star(\kappa) < 1$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.4~(iii). -/)
+    Exercise~E6.5~(iii). -/)
   (proof := /-- Since $\kappa > 1$, $y = -1/(e\kappa)$ lies in $(-1/e, 0)$, so
     $w = W_{-1}(y)$ satisfies $w e^{w} = y$ and $w \le -1$
     (\cref{lem:real-lambertWNegOne-mul-exp-self}, \cref{lem:real-lambertWNegOne-le-neg-one}).
@@ -1839,7 +1839,7 @@ theorem optimal_comparison_factor_mem_Ioo {κ : ℝ}
 `κ > 1`, the effective decay threshold `δ_ϑ = δ (1 - ϑ) / log(κ/ϑ)` has the unique maximizer
 `ϑ⋆(κ) = -1 / W₋₁(-1/(eκ))` on `(0, 1)`: `δ_ϑ < δ_{ϑ⋆(κ)}` for every other `ϑ ∈ (0, 1)`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.4 (iii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.5 (iii). -/
 @[blueprint "ctds:ex:mixed-norms-linear-decay:iii"
   (title := "The optimal comparison factor maximizes the effective decay threshold")
   (latexEnv := "lemma")
@@ -1852,7 +1852,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
       \vartheta \in (0, 1), \ \vartheta \ne \vartheta^\star(\kappa). \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.4~(iii). -/)
+    Exercise~E6.5~(iii). -/)
   (proof := /-- Write $\vartheta^\star = \vartheta^\star(\kappa) \in (0, 1)$
     (\cref{ctds:ex:mixed-norms-linear-decay:iii:mem}) and $w = -1/\vartheta^\star$.  Taking
     logarithms of $(-w) e^{w} = 1/(e\kappa)$ (\cref{lem:real-lambertWNegOne-mul-exp-self}) gives
@@ -1894,7 +1894,7 @@ theorem effective_decay_threshold_lt_optimal {δ κ ϑ : ℝ}
 /-- **The optimal effective decay threshold**: for `κ > 1`, the effective decay threshold at the
 optimal comparison factor `ϑ⋆(κ) = -1 / W₋₁(-1/(eκ))` is `δ_{ϑ⋆(κ)} = δ ϑ⋆(κ)`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.4 (iii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.5 (iii). -/
 @[blueprint "ctds:ex:mixed-norms-linear-decay:iii:value"
   (title := "The optimal effective decay threshold")
   (latexEnv := "lemma")
@@ -1905,7 +1905,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     \[ \delta_{\vartheta^\star(\kappa)} = \delta \, \vartheta^\star(\kappa). \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.4~(iii). -/)
+    Exercise~E6.5~(iii). -/)
   (proof := /-- As in \cref{ctds:ex:mixed-norms-linear-decay:iii},
     $\log(\kappa/\vartheta^\star) = (1 - \vartheta^\star)/\vartheta^\star$ with
     $\vartheta^\star = \vartheta^\star(\kappa)$, and $1 - \vartheta^\star > 0$
@@ -1922,7 +1922,7 @@ theorem effective_decay_threshold_optimal_eq {δ κ : ℝ}
 /-- **The optimal comparison factor tends to one**: `ϑ⋆(κ) = -1 / W₋₁(-1/(eκ)) → 1` from below
 as `κ → 1` from above.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.4 (iii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.5 (iii). -/
 @[blueprint "ctds:ex:mixed-norms-linear-decay:iii:tendsto-comparison-factor"
   (title := "The optimal comparison factor tends to one")
   (latexEnv := "lemma")
@@ -1932,7 +1932,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     as $\kappa \to 1^+$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.4~(iii). -/)
+    Exercise~E6.5~(iii). -/)
   (proof := /-- As $\kappa \to 1^+$, $-1/(e\kappa) \to -1/e$ from above, so
     $W_{-1}(-1/(e\kappa)) \to -1$ from below (\cref{lem:real-tendsto-lambertWNegOne-nhdsGT}).
     The map $w \mapsto -1/w$ is continuous at $-1$ with value $1$ and sends $(-\infty, -1)$
@@ -1956,7 +1956,7 @@ theorem tendsto_optimal_comparison_factor :
 /-- **The overshoot delay tends to zero**: for `c > 0`, the overshoot delay `t_κ = log κ / c`
 tends to `0` from above as `κ → 1` from above.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.4 (iii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.5 (iii). -/
 @[blueprint "ctds:ex:mixed-norms-linear-decay:iii:tendsto-overshoot-delay"
   (title := "The overshoot delay tends to zero")
   (latexEnv := "lemma")
@@ -1964,7 +1964,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     (\cref{ctds:thm:convergence:iii}) satisfies $t_\kappa \to 0^+$ as $\kappa \to 1^+$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.4~(iii). -/)
+    Exercise~E6.5~(iii). -/)
   (proof := /-- $\log$ is continuous at $1$ with $\log 1 = 0$, and $\log \kappa > 0$ for
     $\kappa > 1$; divide by $c > 0$. -/)]
 theorem tendsto_overshoot_delay {c : ℝ}
@@ -1979,7 +1979,7 @@ theorem tendsto_overshoot_delay {c : ℝ}
 effective decay threshold at the optimal comparison factor, `δ_{ϑ⋆(κ)}`, tends to `δ` from below
 as `κ → 1` from above.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.4 (iii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.5 (iii). -/
 @[blueprint "ctds:ex:mixed-norms-linear-decay:iii:tendsto-threshold"
   (title := "The optimal effective decay threshold tends to the local radius")
   (latexEnv := "lemma")
@@ -1990,7 +1990,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     $\delta_{\vartheta^\star(\kappa)} \to \delta^-$ as $\kappa \to 1^+$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.4~(iii). -/)
+    Exercise~E6.5~(iii). -/)
   (proof := /-- For $\kappa > 1$, $\delta_{\vartheta^\star(\kappa)} = \delta
     \vartheta^\star(\kappa)$ (\cref{ctds:ex:mixed-norms-linear-decay:iii:value}), and
     $\vartheta^\star(\kappa) \to 1^-$
@@ -2011,7 +2011,7 @@ theorem tendsto_effective_decay_threshold_optimal {δ : ℝ}
 /-- **Without overshoot the effective decay threshold increases with the comparison factor**:
 for `κ = 1` and `δ > 0`, `ϑ ↦ δ_ϑ = δ (1 - ϑ) / log(1/ϑ)` is strictly increasing on `(0, 1)`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.4 (iii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.5 (iii). -/
 @[blueprint "ctds:ex:mixed-norms-linear-decay:iii:no-overshoot-monotone"
   (title := "Without overshoot the effective decay threshold increases")
   (latexEnv := "lemma")
@@ -2021,7 +2021,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     $\vartheta \in (0, 1)$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.4~(iii). -/)
+    Exercise~E6.5~(iii). -/)
   (proof := /-- Let $0 < a < b < 1$, so $\log a < \log b < 0$.  The slopes of the strictly
     convex function $\exp$ towards $0$ increase:
     \[ \frac{1 - a}{0 - \log a} < \frac{1 - b}{0 - \log b}, \]
@@ -2041,7 +2041,7 @@ theorem strictMonoOn_effective_decay_threshold_no_overshoot {δ : ℝ}
 /-- **Without overshoot the effective decay threshold tends to the local radius**: for `κ = 1`,
 `δ_ϑ = δ (1 - ϑ) / log(1/ϑ) → δ` as `ϑ → 1` from below.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.4 (iii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.5 (iii). -/
 @[blueprint "ctds:ex:mixed-norms-linear-decay:iii:no-overshoot-limit"
   (title := "Without overshoot the effective decay threshold tends to the local radius")
   (latexEnv := "lemma")
@@ -2051,7 +2051,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     $\vartheta \to 1^-$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.4~(iii). -/)
+    Exercise~E6.5~(iii). -/)
   (proof := /-- $\log(1/\vartheta) = -\log \vartheta$, and
     $-\log(\vartheta)/(1 - \vartheta) \to 1$ as $\vartheta \to 1$, the derivative of $\log$ at
     $1$.  So $(1 - \vartheta)/\log(1/\vartheta) \to 1$. -/)]
@@ -3268,7 +3268,7 @@ variable {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] {s : DiscreteS
 `y` on `[0, ∞)` starting in `C` within `δ` of `x⋆` satisfies
 `‖y(j) - x⋆‖ ≤ min {1, κ_glb κ_loc qʲ} ‖y(0) - x⋆‖`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.6 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.7 (i). -/
 @[blueprint "ctds:ex:mixed-norms-linear-geometric:i"
   (title := "Local geometric estimate with overshoot from a local norm")
   (statement := /-- Consider the time-invariant system $x(k+1) = T(x(k))$, with
@@ -3286,7 +3286,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
       \, \|y(0) - x^\star\|, \qquad j \in \mathbb{N}. \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.6~(i). -/)
+    Exercise~E6.7~(i). -/)
   (proof := /-- Write $d(j) = \|y(j) - x^\star\|$.  The trajectory stays in $C$, since
     $T(C) \subseteq C$, and $d$ is nonincreasing (\cref{ctds:thm:discrete-monotonicity:iii}), so
     $d(j) \le d(0) \le \delta$: the trajectory stays in $C \cap \bar B(x^\star, \delta)$, which
@@ -3414,7 +3414,7 @@ section OptimalRoundLength
 /-- **An optimal round length exists**: for `q ∈ [0, 1)`, the ratio `(1 - κ qᵐ) / (m (1 - q))`
 attains its maximum over the integers `m ≥ 1` with `κ qᵐ < 1`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.6 (iii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.7 (iii). -/
 @[blueprint "ctds:ex:mixed-norms-linear-geometric:iii:exists"
   (title := "An optimal round length exists")
   (latexEnv := "lemma")
@@ -3424,7 +3424,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     $m^\star \in S$ with $g(m) \le g(m^\star)$ for every $m \in S$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.6~(iii). -/)
+    Exercise~E6.7~(iii). -/)
   (proof := /-- Since $0 \le q < 1$, $\kappa q^{m} \to 0$, so $S$ contains some $m_0$, and
     $g(m_0) > 0$.  For $m \in S$, $0 < g(m) \le (1 + |\kappa|)/(m (1 - q))$, which is below
     $g(m_0)$ for all large $m$.  So the maximum of $g$ over the finite set of $m \in S$ below such
@@ -3485,7 +3485,7 @@ if `m⋆` maximizes `(1 - κ qᵐ) / (m (1 - q))` over the integers `m ≥ 1` wi
 largest effective decay threshold `δ_ϑ = δ (1 - ϑ) / ((1 - q) m_ϑ)` over `ϑ ∈ (0, 1)` is
 `δ (1 - κ q^{m⋆}) / (m⋆ (1 - q))`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.6 (iii),
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.7 (iii),
 equation (6.87). -/
 @[blueprint "ctds:ex:mixed-norms-linear-geometric:iii"
   (title := "The maximal discrete effective decay threshold")
@@ -3500,7 +3500,7 @@ equation (6.87). -/
       = \delta \max_{m \in S} \frac{1 - \kappa q^{m}}{m (1 - q)}. \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.6~(iii), equation~(6.87). -/)
+    Exercise~E6.7~(iii), equation~(6.87). -/)
   (proof := /-- \emph{Attained.}  $\vartheta^\star = \kappa q^{m^\star}$ lies in $(0, 1)$ and
     $\delta_{\vartheta^\star} = \delta g(m^\star)$, since $j \mapsto \kappa q^{j}$ is strictly
     decreasing, so the round length of $\kappa q^{m^\star}$ is $m^\star$
@@ -3548,7 +3548,7 @@ effective decay threshold at `ϑ = κ qᵐ` is `δ (1 - κ qᵐ) / (m (1 - q))`.
 `isGreatest_discrete_effective_decay_threshold`, `ϑ⋆ = κ q^{m⋆}` is an optimal comparison factor
 for every maximizing integer `m⋆`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.6 (iii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.7 (iii). -/
 @[blueprint "ctds:ex:mixed-norms-linear-geometric:iii:value"
   (title := "The effective decay threshold at an optimal comparison factor")
   (latexEnv := "lemma")
@@ -3561,7 +3561,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     optimal.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.6~(iii). -/)
+    Exercise~E6.7~(iii). -/)
   (proof := /-- Since $\kappa > 0$ and $0 < q < 1$, $j \mapsto \kappa q^{j}$ is strictly
     decreasing, so $\kappa q^{j} \le \kappa q^{m}$ exactly when $j \ge m$, and the least such
     $j$ is $m$.  Substitute. -/)]
@@ -3577,7 +3577,7 @@ ratio `(1 - qᵐ) / (m (1 - q))`, the average of `1, q, …, q^{m-1}`, is below 
 `m = 1` for every `m ≥ 2`.  So, for `q ∈ (0, 1)`, `m⋆ = 1` is the only maximizing integer,
 `ϑ⋆ = q`, and `δ_{ϑ⋆} = δ`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.6 (iii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.7 (iii). -/
 @[blueprint "ctds:ex:mixed-norms-linear-geometric:iii:no-overshoot"
   (title := "Without overshoot the optimal round length is one")
   (latexEnv := "lemma")
@@ -3588,7 +3588,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     $\delta_{\vartheta^\star} = \delta$ (\cref{ctds:ex:mixed-norms-linear-geometric:iii:value}).
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.6~(iii). -/)
+    Exercise~E6.7~(iii). -/)
   (proof := /-- $1 - q^{m} = (1 - q)(1 + q + \dots + q^{m-1})$, and $q^{\ell} < 1$ for
     $\ell \ge 1$, so $1 + q + \dots + q^{m-1} < m$ for $m \ge 2$; divide by
     $m (1 - q) > 0$. -/)]

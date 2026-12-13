@@ -266,7 +266,7 @@ theorem comparison_lemma
 equation, `x(t) ≤ e^{A(t₀, t)} x(t₀) + ∫_{t₀}^t e^{A(τ, t)} b(τ) dτ` with
 `A(s, t) = ∫_s^t a`.  The rate `a` may take either sign.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.30 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.28 (i). -/
 @[blueprint "ctds:ex:comparison-lemma:i"
   (title := "Grönwall–Bellman Comparison Lemma")
   (statement := /-- Let $t_0 < T$, let $a, b, x$ be continuous on $[t_0, T)$, and suppose
@@ -276,7 +276,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
       \qquad t \in [t_0, T). \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E3.30~(i). -/)
+    Exercise~E3.28~(i). -/)
   (proof := /-- At $t = t_0$ both sides equal $x(t_0)$.  Fix $t \in (t_0, T)$ and work on
     $[t_0, t]$, where $a$ and $b$ are continuous; extend them to continuous functions
     $\bar a, \bar b$ on $\mathbb{R}$ that agree with them on $[t_0, t]$ (compose with the
@@ -371,7 +371,7 @@ on `[t₀, ∞)` and `D⁺ x ≤ a x + b` there, then
 `x(t) ≤ e^{A(t₀, t)} x(t₀) + ∫_{t₀}^t e^{A(τ, t)} b(τ) dτ` for `t ≥ t₀`, with
 `A(s, t) = ∫_s^t a`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.30 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.28 (i). -/
 @[blueprint "ctds:ex:comparison-lemma:i:half-line"
   (title := "Grönwall–Bellman Comparison Lemma on a half-line")
   (statement := /-- Let $a, b, x$ be continuous on $[t_0, \infty)$, and suppose
@@ -381,7 +381,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
       \qquad t \ge t_0. \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E3.30~(i). -/)
+    Exercise~E3.28~(i). -/)
   (proof := /-- Given $t \ge t_0$, apply \cref{ctds:ex:comparison-lemma:i} on
     $[t_0, t + 1)$. -/)]
 theorem gronwall_bellman_comparison_Ici {a b x : ℝ → ℝ} {t₀ : ℝ}
@@ -475,7 +475,7 @@ theorem le_exp_mul_add_integral_of_diniDerivRight_le
 continuous on `[t₀, T)` and let `r` solve `ṙ = f(r)` on `[t₀, T)`, both with values in `J`.  If
 `x(t₀) ≤ r(t₀)` and `D⁺ x ≤ f(x)` on `[t₀, T)`, then `x ≤ r` on `[t₀, T)`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.30 (ii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.28 (ii). -/
 @[blueprint "ctds:ex:comparison-lemma:ii"
   (title := "Nonlinear comparison lemma")
   (statement := /-- Let $t_0 < T$, let $J \subseteq \mathbb{R}$, let $f : J \to \mathbb{R}$ be
@@ -486,7 +486,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     (\cref{ctds:def:Dini-derivatives}).  Then $x(t) \le r(t)$ for $t \in [t_0, T)$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E3.30~(ii). -/)
+    Exercise~E3.28~(ii). -/)
   (proof := /-- At $t = t_0$ this is the assumption.  Fix $t \in (t_0, T)$ and work on
     $[t_0, t]$.  The function $r$ is continuous there, being differentiable, so
     $K = x([t_0, t]) \cup r([t_0, t])$ is a compact subset of $J$, and $f$, locally Lipschitz on
@@ -545,7 +545,7 @@ theorem nonlinear_comparison {f x r : ℝ → ℝ} {J : Set ℝ} {t₀ T : ℝ}
 `J ⊆ ℝ`, let `x` be continuous on `[t₀, ∞)` and let `r` solve `ṙ = f(r)` on `[t₀, ∞)`, both with
 values in `J`.  If `x(t₀) ≤ r(t₀)` and `D⁺ x ≤ f(x)` for `t ≥ t₀`, then `x ≤ r` for `t ≥ t₀`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.30 (ii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.28 (ii). -/
 @[blueprint "ctds:ex:comparison-lemma:ii:half-line"
   (title := "Nonlinear comparison lemma on a half-line")
   (statement := /-- Let $J \subseteq \mathbb{R}$, let $f : J \to \mathbb{R}$ be locally
@@ -556,7 +556,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     (\cref{ctds:def:Dini-derivatives}).  Then $x(t) \le r(t)$ for $t \ge t_0$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E3.30~(ii). -/)
+    Exercise~E3.28~(ii). -/)
   (proof := /-- Given $t \ge t_0$, apply \cref{ctds:ex:comparison-lemma:ii} on
     $[t_0, t + 1)$. -/)]
 theorem nonlinear_comparison_Ici {f x r : ℝ → ℝ} {J : Set ℝ} {t₀ : ℝ}
@@ -917,7 +917,7 @@ theorem IsIntegralCurveOn.tendsto_zero_of_monotone {G ρ : ℝ → ℝ}
 `b ≥ 0` is continuous there, and `m D⁺ m ≤ a m² + b m` at almost every `t ∈ [t₀, T)` for a
 constant `a`, then `m(t) ≤ e^{a(t - t₀)} m(t₀) + ∫_{t₀}^t e^{a(t - τ)} b(τ) dτ` on `[t₀, T)`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.31 (iii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.29 (iii). -/
 @[blueprint "ctds:lemma:promotion:iii"
   (title := "Promotion Lemma: exponential estimate")
   (latexEnv := "lemma")
@@ -929,7 +929,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
       \qquad t \in [t_0, T). \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E3.31~(iii). -/)
+    Exercise~E3.29~(iii). -/)
   (proof := /-- \cref{ctds:lemma:promotion:ii} with the constant $a$ gives
     $D^{+} m \le a\, m + b$ on $[t_0, T)$, and $m$ is continuous; the Gr\"onwall--Bellman
     Comparison Lemma (\cref{ctds:ex:comparison-lemma:i}) with $A(s, t) = a(t - s)$ gives the
@@ -953,7 +953,7 @@ theorem LocallyLipschitzOn.le_exp_mul_add_integral_of_ae_mul_diniDerivRight_le {
 `[t₀, ∞)`, `b ≥ 0` is continuous there, and `m D⁺ m ≤ a m² + b m` at almost every `t ≥ t₀` for a
 constant `a`, then `m(t) ≤ e^{a(t - t₀)} m(t₀) + ∫_{t₀}^t e^{a(t - τ)} b(τ) dτ` for `t ≥ t₀`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.31 (iii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.29 (iii). -/
 @[blueprint "ctds:lemma:promotion:iii:half-line"
   (title := "Promotion Lemma: exponential estimate on a half-line")
   (latexEnv := "lemma")
@@ -965,7 +965,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
       \qquad t \ge t_0. \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E3.31~(iii). -/)
+    Exercise~E3.29~(iii). -/)
   (proof := /-- Given $t \ge t_0$, apply \cref{ctds:lemma:promotion:iii} on $[t_0, t + 1)$. -/)]
 theorem LocallyLipschitzOn.le_exp_mul_add_integral_of_ae_mul_diniDerivRight_le_Ici
     {m b : ℝ → ℝ} {a t₀ : ℝ}
@@ -984,8 +984,8 @@ theorem LocallyLipschitzOn.le_exp_mul_add_integral_of_ae_mul_diniDerivRight_le_I
 on `[t₀, ∞)` with `a < 0` and `b` bounded above as `t → ∞`,
 `limsup m ≤ limsup b / (-a)`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.31 (iv),
-equation (3.101). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.29 (iv),
+equation (3.99). -/
 @[blueprint "ctds:lemma:promotion:iv:limsup"
   (title := "Promotion Lemma: asymptotic estimate")
   (latexEnv := "lemma")
@@ -996,7 +996,7 @@ equation (3.101). -/
     \[ \limsup_{t \to +\infty} m(t) \le \frac{1}{-a} \limsup_{t \to +\infty} b(t). \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E3.31~(iv), equation~(3.101). -/)
+    Exercise~E3.29~(iv), equation~(3.99). -/)
   (proof := /-- Let $\beta = \limsup_{t} b(t)$ and $\varepsilon > 0$; pick $t_1 \ge t_0$ with
     $b \le \beta + \varepsilon$ on $[t_1, \infty)$, so that $\beta + \varepsilon \ge b(t_1) \ge 0$.
     The exponential estimate (\cref{ctds:lemma:promotion:iii:half-line}) started at $t_1$ gives,
@@ -1051,8 +1051,8 @@ theorem LocallyLipschitzOn.limsup_le_limsup_div_of_ae_mul_diniDerivRight_le {m b
 on `[t₀, T)` with `a < 0` and `m(t₀) = 0`, every bound `B` of `b` on `[t₀, T)` gives
 `m ≤ B / (-a)` there.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.31 (iv),
-equation (3.102). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.29 (iv),
+equation (3.100). -/
 @[blueprint "ctds:lemma:promotion:iv:sup"
   (title := "Promotion Lemma: uniform estimate")
   (latexEnv := "lemma")
@@ -1064,7 +1064,7 @@ equation (3.102). -/
     that is, $\sup_{t_0 \le t < T} m(t) \le \frac{1}{-a} \sup_{t_0 \le t < T} b(t)$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E3.31~(iv), equation~(3.102). -/)
+    Exercise~E3.29~(iv), equation~(3.100). -/)
   (proof := /-- By the exponential estimate (\cref{ctds:lemma:promotion:iii}) with
     $m(t_0) = 0$,
     \[ m(t) \le \int_{t_0}^t e^{a(t - \tau)} b(\tau)\,\mathrm{d}\tau
@@ -1093,8 +1093,8 @@ theorem LocallyLipschitzOn.le_div_of_ae_mul_diniDerivRight_le {m b : ℝ → ℝ
 exponential estimate on `[t₀, ∞)` with `a < 0` and `m(t₀) = 0`, every bound `B` of `b` on
 `[t₀, ∞)` gives `m ≤ B / (-a)` there.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.31 (iv),
-equation (3.102). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.29 (iv),
+equation (3.100). -/
 @[blueprint "ctds:lemma:promotion:iv:sup:half-line"
   (title := "Promotion Lemma: uniform estimate on a half-line")
   (latexEnv := "lemma")
@@ -1105,7 +1105,7 @@ equation (3.102). -/
     $m(t) \le B/(-a)$ for every $t \ge t_0$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E3.31~(iv), equation~(3.102). -/)
+    Exercise~E3.29~(iv), equation~(3.100). -/)
   (proof := /-- Given $t \ge t_0$, apply \cref{ctds:lemma:promotion:iv:sup} on
     $[t_0, t + 1)$. -/)]
 theorem LocallyLipschitzOn.le_div_of_ae_mul_diniDerivRight_le_Ici {m b : ℝ → ℝ} {a t₀ B : ℝ}
@@ -1203,7 +1203,7 @@ variable {n : Type*} [Fintype n] [DecidableEq n]
 componentwise at almost every `t ∈ [t₀, T)`.  Then, componentwise,
 `x(t) ≤ e^{M(t - t₀)} x(t₀) + ∫_{t₀}^t e^{M(t - s)} u(s) ds` on `[t₀, T)`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.32 (iii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.30 (iii). -/
 @[blueprint "ctds:ex:comparison-lemma-linear:iii"
   (title := "Comparison lemma for cooperative linear systems: time-invariant case")
   (statement := /-- Let $M \in \mathbb{R}^{n \times n}$ be Metzler (\cref{def:isMetzler}), let
@@ -1215,7 +1215,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
       \qquad t \in [t_0, T). \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E3.32~(iii). -/)
+    Exercise~E3.30~(iii). -/)
   (proof := /-- At $t = t_0$ both sides equal $x(t_0)$.  Fix $t \in (t_0, T)$; on $[t_0, t]$ the
     function $x$ is Lipschitz, hence absolutely continuous and differentiable almost everywhere.
     So is $w(s) = e^{M(t - s)} x(s)$, and at almost every $s \in [t_0, t]$
@@ -1302,7 +1302,7 @@ theorem cooperative_comparison {M : Matrix n n ℝ}
 `ẋ ≤ M x + u` componentwise at almost every `t ≥ t₀`.  Then, componentwise,
 `x(t) ≤ e^{M(t - t₀)} x(t₀) + ∫_{t₀}^t e^{M(t - s)} u(s) ds` for `t ≥ t₀`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.32 (iii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.30 (iii). -/
 @[blueprint "ctds:ex:comparison-lemma-linear:iii:half-line"
   (title := "Comparison lemma for cooperative linear systems on a half-line")
   (statement := /-- Let $M \in \mathbb{R}^{n \times n}$ be Metzler (\cref{def:isMetzler}), let
@@ -1314,7 +1314,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
       \qquad t \ge t_0. \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E3.32~(iii). -/)
+    Exercise~E3.30~(iii). -/)
   (proof := /-- Given $t \ge t_0$, apply \cref{ctds:ex:comparison-lemma-linear:iii} on
     $[t_0, t + 1)$. -/)]
 theorem cooperative_comparison_Ici {M : Matrix n n ℝ}
