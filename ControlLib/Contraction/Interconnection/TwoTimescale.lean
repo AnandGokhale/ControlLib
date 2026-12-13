@@ -339,7 +339,7 @@ open Filter Topology in
 /-- **The rate in the fast limit**: for the gain matrix `M_ε` of a two-time-scale
 interconnection, the rate `-α(M_ε)` tends to `c_fred` as `ε → 0⁺`.  Only `c_g > 0` is needed.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E7.8. -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E7.10. -/
 @[blueprint "ctds:ex:fast-limit"
   (title := "Convergence rate in the fast limit")
   (statement := /-- Let $c_{\mathsf{G}} > 0$ and $c_{\mathsf{F}_{\mathrm{red}}}$,
@@ -353,7 +353,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E7.8. -/)
+    Exercise~E7.10. -/)
   (proof := /-- Write $t_\varepsilon = \operatorname{tr}(M_\varepsilon)$ and
     $D_\varepsilon = \det(M_\varepsilon)$.  Then $\varepsilon t_\varepsilon = a\varepsilon
     - c_{\mathsf{G}}$ and $\varepsilon D_\varepsilon = c_{\mathsf{F}_{\mathrm{red}}} c_{\mathsf{G}}

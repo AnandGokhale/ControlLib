@@ -119,7 +119,7 @@ theorem linearExponentialDecay_of_le {t h₀ h₁ c : ℝ}
 
 /-- The linear–exponential decay function starts at `h₀`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.3 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.4 (i). -/
 @[blueprint "ctds:ex:linear-exponential-decay:i:initial-value"
   (title := "Initial value of the linear--exponential decay function")
   (latexEnv := "lemma")
@@ -127,7 +127,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     (\cref{ctds:def:linear-exponential-decay}).
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.3~(i). -/)
+    Exercise~E6.4~(i). -/)
   (proof := /-- $0 \le t^{\star}$, so the linear transient applies:
     $h_0 - c h_1 \cdot 0 = h_0$. -/)]
 theorem linearExponentialDecay_zero (h₀ h₁ c : ℝ) :
@@ -137,7 +137,7 @@ theorem linearExponentialDecay_zero (h₀ h₁ c : ℝ) :
 
 /-- The linear–exponential decay function solves `ṙ = -c sat_{h₁}(r)` on `[0, ∞)`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.3 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.4 (i). -/
 @[blueprint "ctds:ex:linear-exponential-decay:i:solution"
   (title := "The linear--exponential decay function solves the saturated equation")
   (statement := /-- Let $h_0 \ge 0$, $h_1 > 0$ and $c > 0$.  The function
@@ -148,7 +148,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     (\cref{ctds:ex:linear-exponential-decay:i:initial-value}).
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.3~(i). -/)
+    Exercise~E6.4~(i). -/)
   (proof := /-- Both phases are classical solutions, so it suffices to check the derivative and
     continuity (a continuous right-hand side along a continuous solution makes it a trajectory).
     On $\operatorname{led} \ge 0$, $\operatorname{sat}_{h_1}(r) = \min\{r, h_1\}$
@@ -234,7 +234,7 @@ theorem isTrajectoryOn_linearExponentialDecay {h₀ h₁ c : ℝ}
 /-- The linear–exponential decay function is the only solution of `ṙ = -c sat_{h₁}(r)`,
 `r(0) = h₀`, on `[0, ∞)`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.3 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.4 (i). -/
 @[blueprint "ctds:ex:linear-exponential-decay:i:unique"
   (title := "Uniqueness of the saturated solution")
   (statement := /-- Let $h_0 \ge 0$, $h_1 > 0$ and $c > 0$.  Every trajectory $r$ on $[0, \infty)$
@@ -245,7 +245,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     $[0, \infty)$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.3~(i). -/)
+    Exercise~E6.4~(i). -/)
   (proof := /-- The right-hand side $r \mapsto -c \operatorname{sat}_{h_1}(r)$ is $c$-Lipschitz,
     since $\operatorname{sat}_{h_1}(r) = \min\{h_1, \max\{-h_1, r\}\}$
     (\cref{ctds:eq:saturation:apply}) is $1$-Lipschitz, so the system has unique solutions
@@ -274,7 +274,7 @@ theorem ContinuousSystem.IsTrajectoryOn.eqOn_linearExponentialDecay {h₀ h₁ c
 /-- **Linear–exponential scalar comparison**: a continuous `z` with `z(0) ≤ h₀` and
 `D⁺z ≤ -c sat_{h₁}(z)` stays below the linear–exponential decay function.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.3 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.4 (i). -/
 @[blueprint "ctds:ex:linear-exponential-decay:i:comparison"
   (title := "Linear--exponential scalar comparison")
   (statement := /-- Let $h_0 \ge 0$, $h_1 > 0$ and $c > 0$.  If $z$ is continuous on
@@ -286,7 +286,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     (\cref{ctds:def:linear-exponential-decay}).
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.3~(i). -/)
+    Exercise~E6.4~(i). -/)
   (proof := /-- Apply the nonlinear comparison lemma (\cref{ctds:ex:comparison-lemma:ii}) on
     $[0, T)$ for each $T > 0$, with the Lipschitz scalar field
     $f(r) = -c \operatorname{sat}_{h_1}(r)$ (\cref{ctds:eq:saturation:apply}: a composition of
@@ -346,7 +346,7 @@ theorem sub_mul_le_linearExponentialDecay {s h₀ h₁ c : ℝ}
 /-- The linear–exponential decay function decays no faster than the unsaturated exponential:
 `h₀ e^{-ct} ≤ led(t; h₀, h₁, c)` for `t ≥ 0`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.3 (iii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.4 (iii). -/
 @[blueprint "ctds:ex:linear-exponential-decay:iii:lower"
   (title := "Exponential lower envelope")
   (statement := /-- Let $h_0 \ge 0$, $h_1 > 0$ and $c > 0$.  For $t \ge 0$,
@@ -354,7 +354,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     (\cref{ctds:def:linear-exponential-decay}).
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.3~(iii). -/)
+    Exercise~E6.4~(iii). -/)
   (proof := /-- $z(t) = h_0 e^{-ct}$ is continuous and nonnegative with $z(0) = h_0$, and
     $\operatorname{sat}_{h_1}(z) = \min\{z, h_1\} \le z$
     (\cref{ctds:ex:linear-exponential-decay:i:saturation-nonneg}), so
@@ -378,7 +378,7 @@ theorem mul_exp_le_linearExponentialDecay {t h₀ h₁ c : ℝ}
 /-- The **exponential-envelope factor** `γ(u)`: `1` for `u ≤ 1` and `e^{u-1}/u` for `u > 1`, at
 the ratio `u = h₀/h₁` of the initial value to the threshold.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.3 (iii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.4 (iii). -/
 @[blueprint "ctds:ex:linear-exponential-decay:iii:factor"
   (title := "Exponential-envelope factor")
   (statement := /-- The \emph{exponential-envelope factor} at the ratio $u$ is
@@ -386,14 +386,14 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     It is used at $u = h_0/h_1$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.3~(iii). -/)]
+    Exercise~E6.4~(iii). -/)]
 noncomputable def exponentialEnvelopeFactor (u : ℝ) : ℝ :=
   if u ≤ 1 then 1 else Real.exp (u - 1) / u
 
 /-- The linear–exponential decay function lies below the exponential envelope
 `γ(h₀/h₁) h₀ e^{-ct}`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.3 (iii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.4 (iii). -/
 @[blueprint "ctds:ex:linear-exponential-decay:iii:upper"
   (title := "Exponential upper envelope")
   (statement := /-- Let $h_1 > 0$ and $c > 0$.  For $t \ge 0$,
@@ -402,7 +402,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     \cref{ctds:ex:linear-exponential-decay:iii:factor}).
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.3~(iii). -/)
+    Exercise~E6.4~(iii). -/)
   (proof := /-- With $u = h_0/h_1$, $\gamma(u) h_0 = \min\{h_0, h_1\} e^{c t^{\star}}$ in both
     cases, so the right-hand side is the exponential tail extended to all $t \ge 0$, with
     equality for $t \ge t^{\star}$.  For $0 \le t < t^{\star}$ (so $h_0 > h_1$), put
@@ -438,7 +438,7 @@ theorem linearExponentialDecay_le_exponentialEnvelopeFactor_mul {t h₀ h₁ c :
 
 /-- The exponential-envelope factor is at least `1`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.3 (iii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.4 (iii). -/
 @[blueprint "ctds:ex:linear-exponential-decay:iii:one-le-factor"
   (title := "The exponential-envelope factor is at least one")
   (latexEnv := "lemma")
@@ -446,7 +446,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     (\cref{ctds:ex:linear-exponential-decay:iii:factor}).
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.3~(iii). -/)
+    Exercise~E6.4~(iii). -/)
   (proof := /-- For $u > 1$, $e^{u - 1} \ge 1 + (u - 1) = u$. -/)]
 theorem one_le_exponentialEnvelopeFactor (u : ℝ) :
     1 ≤ exponentialEnvelopeFactor u := by
@@ -460,7 +460,7 @@ theorem one_le_exponentialEnvelopeFactor (u : ℝ) :
 
 /-- The exponential-envelope factor is nondecreasing in the ratio `u`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.3 (iii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.4 (iii). -/
 @[blueprint "ctds:ex:linear-exponential-decay:iii:factor-monotone"
   (title := "The exponential-envelope factor is nondecreasing")
   (latexEnv := "lemma")
@@ -468,7 +468,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     (\cref{ctds:ex:linear-exponential-decay:iii:factor}).
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.3~(iii). -/)
+    Exercise~E6.4~(iii). -/)
   (proof := /-- $\gamma = 1$ on $(-\infty, 1]$ and $\gamma(u) \ge 1$ for $u > 1$
     (\cref{ctds:ex:linear-exponential-decay:iii:one-le-factor}).  For $1 < a \le b$,
     $e^{b - a} \ge 1 + (b - a) \ge 1 + (b - a)/a = b/a$, that is,
@@ -622,7 +622,7 @@ theorem tendsto_linearGeometricDecay_atTop {h₀ h₁ q : ℝ}
 
 /-- The linear–geometric decay sequence is nonnegative.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.5 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.6 (i). -/
 @[blueprint "ctds:ex:linear-geometric-decay:i:nonneg"
   (title := "The linear--geometric decay sequence is nonnegative")
   (latexEnv := "lemma")
@@ -631,7 +631,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     (\cref{ctds:def:linear-geometric-decay}).
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.5~(i). -/)
+    Exercise~E6.6~(i). -/)
   (proof := /-- If $\ell_0 \le \ell_1$, $\operatorname{lgd}(k) = \ell_0 q^{k} \ge 0$
     (\cref{ctds:def:linear-geometric-decay:of-le}).  Otherwise the linear transient decreases to
     $\operatorname{lgd}(N) > q \ell_1 \ge 0$ (\cref{ctds:ex:linear-geometric-decay:i:residual}),
@@ -660,7 +660,7 @@ theorem linearGeometricDecay_nonneg {ℓ₀ ℓ₁ q : ℝ}
 /-- After the linear transient the sequence lies in `(q ℓ₁, ℓ₁]`: if `ℓ₀ > ℓ₁`, then
 `q ℓ₁ < lgd(N) ≤ ℓ₁`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.5 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.6 (i). -/
 @[blueprint "ctds:ex:linear-geometric-decay:i:residual"
   (title := "Value at the entry index")
   (latexEnv := "lemma")
@@ -670,7 +670,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     (\cref{ctds:def:linear-geometric-decay}).
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.5~(i). -/)
+    Exercise~E6.6~(i). -/)
   (proof := /-- $\operatorname{lgd}(N) = \ell_0 - N \zeta$ with $\zeta = (1 - q)\ell_1 > 0$ and
     $N = \lceil (\ell_0 - \ell_1)/\zeta \rceil \ge 1$.  From $N \ge (\ell_0 - \ell_1)/\zeta$,
     $\ell_0 - N\zeta \le \ell_1$; from $N - 1 < (\ell_0 - \ell_1)/\zeta$,
@@ -687,7 +687,7 @@ theorem linearGeometricDecay_entryIndex_mem_Ioc {ℓ₀ ℓ₁ q : ℝ}
 /-- The linear–geometric decay sequence is the solution of
 `r(k+1) = r(k) - (1 - q) sat_{ℓ₁}(r(k))`, `r(0) = ℓ₀`: the iterates of that map from `ℓ₀`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.5 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.6 (i). -/
 @[blueprint "ctds:ex:linear-geometric-decay:i:recursion"
   (title := "The linear--geometric decay sequence solves the saturated recursion")
   (statement := /-- Let $\ell_0 \ge 0$, $\ell_1 > 0$ and $q \in [0, 1)$.  The sequence
@@ -699,7 +699,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     iterate of $r \mapsto r - (1 - q) \operatorname{sat}_{\ell_1}(r)$ at $\ell_0$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.5~(i). -/)
+    Exercise~E6.6~(i). -/)
   (proof := /-- By induction on $k$; on nonnegative values
     $\operatorname{sat}_{\ell_1}(r) = \min\{r, \ell_1\}$
     (\cref{ctds:ex:linear-exponential-decay:i:saturation-nonneg},
@@ -811,7 +811,7 @@ theorem mul_one_sub_pow_le_mul_one_sub_pow {q : ℝ} {ℓ m : ℕ}
 /-- **Linear–geometric scalar comparison**: a sequence with `d(0) ≤ ℓ₀` and
 `d(k+1) - d(k) ≤ -(1 - q) sat_{ℓ₁}(d(k))` stays below the linear–geometric decay sequence.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.5 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.6 (i). -/
 @[blueprint "ctds:ex:linear-geometric-decay:i:comparison"
   (title := "Linear--geometric scalar comparison")
   (statement := /-- Let $\ell_0 \ge 0$, $\ell_1 > 0$ and $q \in [0, 1)$.  If a sequence $d$
@@ -823,7 +823,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     (\cref{ctds:def:linear-geometric-decay}).
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.5~(i). -/)
+    Exercise~E6.6~(i). -/)
   (proof := /-- The map $g(r) = r - (1 - q) \operatorname{sat}_{\ell_1}(r)$ is nondecreasing:
     $\operatorname{sat}_{\ell_1}$ is $1$-Lipschitz (\cref{lem:lipschitzWith-symmetricSaturation}),
     so for $r \le s$, $\operatorname{sat}_{\ell_1}(s) - \operatorname{sat}_{\ell_1}(r) \le s - r$
@@ -947,7 +947,7 @@ theorem isTrajectoryOn_softLinearExponentialDecay {r₀ h₁ c : ℝ}
 /-- **A larger threshold gives a smaller linear–geometric bound**: for `q ∈ [0, 1)`, the
 linear–geometric decay sequence `lgd(k; ℓ₀, ℓ₁, q)` is nonincreasing in the threshold `ℓ₁ > 0`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.6 (iii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.7 (iii). -/
 @[blueprint "ctds:ex:mixed-norms-linear-geometric:iii:antitone"
   (title := "A larger threshold gives a smaller linear--geometric bound")
   (latexEnv := "lemma")
@@ -956,7 +956,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     (\cref{ctds:def:linear-geometric-decay}) is nonincreasing on $\ell_1 > 0$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.6~(iii). -/)
+    Exercise~E6.7~(iii). -/)
   (proof := /-- If $\ell_0 < 0$, then $\ell_0 \le \ell_1$ and
     $\operatorname{lgd}(k) = \ell_0 q^{k}$ does not depend on $\ell_1$
     (\cref{ctds:def:linear-geometric-decay:of-le}).  Let $\ell_0 \ge 0$ and

@@ -159,7 +159,7 @@ variable {F : E → E} {xstar : E} {G : ℝ → ℝ}
 a radial modulus for `F` at `xstar` for one regular pairing if and only if it is one for every
 regular pairing, in particular for the pairing of the norm (the upper pairing).
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.7 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (i). -/
 @[blueprint "ctds:ex:radial-pairing:i"
   (title := "The radial modulus inequality is independent of the pairing")
   (statement := /-- Let $F : E \to E$ be continuous, $x^\star \in E$, and
@@ -169,7 +169,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     the upper pairing $\pair{\cdot}{\cdot}_+$ (\cref{def:regularPairing-ofNorm}).
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.7~(i). -/)
+    Exercise~E6.8~(i). -/)
   (proof := /-- ($\Leftarrow$) is immediate.  ($\Rightarrow$): every regular pairing lies below the
     upper pairing (\cref{thm:regularPairing-le-ofNorm}), so it suffices to prove the inequality
     for $\pair{\cdot}{\cdot}_+$.  Fix $x_0 \ne x^\star$, let $u = F(x_0)$, $v = x_0 - x^\star$,
@@ -307,7 +307,7 @@ variable [CompleteSpace E] {Y : Type*} {s : ContinuousSystem E Unit Y} {F : E �
 every trajectory on `[t₀, t₁]` satisfies `D⁺‖x(t) - xstar‖ ≤ -G(‖x(t) - xstar‖)`
 at every `t ∈ [t₀, t₁)`, not merely almost everywhere.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.7 (ii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (ii). -/
 @[blueprint "ctds:ex:radial-pairing:ii"
   (title := "The upper-Dini inequality of a radial modulus")
   (statement := /-- Let $E$ be complete and consider the time-invariant system $\dot x = F(x)$,
@@ -320,7 +320,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     every time.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.7~(ii). -/)
+    Exercise~E6.8~(ii). -/)
   (proof := /-- $F$ is continuous, so $x$ is a classical solution
     (\cref{thm:continuousSystem-isTrajectoryOn-iff-isIntegralCurveOn-of-continuous}): at every
     $t \in [t_0, t_1)$ the curve $x - x^\star$ has right derivative $F(x(t))$.  By

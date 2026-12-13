@@ -256,8 +256,8 @@ theorem logNorm_add_le (A B : E →L[ℝ] E) : μ (A + B) ≤ μ A + μ B :=
 /-- **Perturbations that cannot decrease the log norm**: adding `B` never decreases the log norm,
 `μ(A) ≤ μ(A + B)` for every `A`, exactly when `μ(-B) ≤ 0`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.23,
-equation (3.86). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E3.21,
+equation (3.84). -/
 @[blueprint "ctds:eq:equivalence:mu-monotone-perturbation"
   (title := "Perturbations that cannot decrease a log norm")
   (latexEnv := "lemma")
@@ -265,7 +265,7 @@ equation (3.86). -/
     \[ \mu(A) \le \mu(A + B) \ \text{ for all } A \qquad\iff\qquad \mu(-B) \le 0. \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E3.23, equation~(3.86). -/)
+    Exercise~E3.21, equation~(3.84). -/)
   (proof := /-- If $\mu(-B) \le 0$, subadditivity (\cref{lem:logNorm-add-le}) gives
     $\mu(A) = \mu(A + B - B) \le \mu(A + B) + \mu(-B) \le \mu(A + B)$.  Conversely, take
     $A = -B$: $\mu(-B) \le \mu(0) = 0$. -/)]

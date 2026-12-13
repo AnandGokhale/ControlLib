@@ -182,7 +182,7 @@ variable {X : Type*} [MetricSpace X] [ProperSpace X]
 /-- **The ω-limit set of a bounded curve is nonempty**: in a proper metric space, a curve or
 sequence bounded on `[t₀, ∞)` has a point in its ω-limit set.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.1 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.2 (i). -/
 @[blueprint "ctds:ex:omegalimit-weakly-contracting:i:nonempty"
   (title := "The $\\omega$-limit set of a bounded curve is nonempty")
   (statement := /-- Let $X$ be a proper metric space (closed balls are compact), let the index
@@ -191,7 +191,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     (\cref{def:omegaLimitSet}) is nonempty.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.1~(i). -/)
+    Exercise~E6.2~(i). -/)
   (proof := /-- The closure $K$ of $\{x(t) : t \ge t_0\}$ is compact, being closed and bounded in
     a proper space, and contains $x(t)$ for every $t \ge t_0$.  The index set being nonempty and
     directed, $t \to \infty$ is a proper filter, and $x(t)$ is frequently in $K$; by
@@ -207,7 +207,7 @@ theorem nonempty_omegaLimitSet_of_isBounded [IsDirectedOrder τ] {x : τ → X} 
 /-- **The ω-limit set of a bounded curve is compact**: in a proper metric space, a curve or
 sequence bounded on `[t₀, ∞)` has a compact ω-limit set.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.1 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.2 (i). -/
 @[blueprint "ctds:ex:omegalimit-weakly-contracting:i:compact"
   (title := "The $\\omega$-limit set of a bounded curve is compact")
   (statement := /-- Let $X$ be a proper metric space (closed balls are compact) and
@@ -215,7 +215,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     (\cref{def:omegaLimitSet}) is compact.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.1~(i). -/)
+    Exercise~E6.2~(i). -/)
   (proof := /-- The closure $K$ of $\{x(t) : t \ge t_0\}$ is compact, being closed and bounded in
     a proper space, and $x(t) \in K$ for every $t \ge t_0$, so $\omega(x) \subseteq K$
     (\cref{lem:omegaLimitSet-subset-of-eventually-mem}).  The $\omega$-limit set is closed,
@@ -232,7 +232,7 @@ theorem isCompact_omegaLimitSet_of_isBounded {x : τ → X} {t₀ : τ}
 /-- **A bounded curve approaches its ω-limit set**: in a proper metric space, a curve or sequence
 bounded on `[t₀, ∞)` satisfies `infDist (x t) (ω(x)) → 0`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.1 (iii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.2 (iii). -/
 @[blueprint "ctds:ex:omegalimit-weakly-contracting:iii"
   (title := "A bounded curve approaches its $\\omega$-limit set")
   (statement := /-- Let $X$ be a proper metric space (closed balls are compact) and
@@ -241,7 +241,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     \[ \operatorname{dist}\bigl(x(t), \omega(x)\bigr) \to 0 \quad \text{as } t \to \infty. \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.1~(iii). -/)
+    Exercise~E6.2~(iii). -/)
   (proof := /-- The closure $K$ of $\{x(t) : t \ge t_0\}$ is compact, being closed and bounded in
     a proper space, and contains $x(t)$ for every $t \ge t_0$.  So $x$ is eventually inside
     every open set containing $\omega(x)$

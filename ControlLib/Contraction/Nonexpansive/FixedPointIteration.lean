@@ -1778,7 +1778,7 @@ variable {X : Type*} [NormedAddCommGroup X] [InnerProductSpace ℝ X] [FiniteDim
 /-- **The reflection through a closed convex set is nonexpansive**: for a nonempty closed convex
 `C`, the reflection `2 proj_C - id` is `1`-Lipschitz.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (i). -/
 @[blueprint "ctds:ex:error-bound-examples:i:reflection"
   (title := "The reflection through a closed convex set is nonexpansive")
   (statement := /-- Let $C$ be a nonempty closed convex subset of a finite-dimensional real
@@ -1787,7 +1787,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     $2 \operatorname{proj}_C - \mathrm{id}$ is nonexpansive.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.8~(i). -/)
+    Exercise~E6.9~(i). -/)
   (proof := /-- Write $p_x = \operatorname{proj}_C(x)$, $p_z = \operatorname{proj}_C(z)$.
     Expanding the square,
     \[ \|(2p_x - x) - (2p_z - z)\|^2 = 4\|p_x - p_z\|^2 - 4\langle x - z, p_x - p_z\rangle
@@ -1818,7 +1818,7 @@ theorem lipschitzWith_reflection
 /-- **The fixed points of the projection**: for a nonempty closed convex `C`, the fixed-point set
 of `proj_C` is `C`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (i). -/
 @[blueprint "ctds:ex:error-bound-examples:i:fixed-points"
   (title := "The fixed points of the projection")
   (statement := /-- Let $C$ be a nonempty closed convex subset of a finite-dimensional real
@@ -1826,7 +1826,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     (\cref{lem:eq-prox-convexIndicator-iff-isMinOn}) is $C$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.8~(i). -/)
+    Exercise~E6.9~(i). -/)
   (proof := /-- $\operatorname{proj}_C(x) \in C$, and for $x \in C$ the nearest point of $C$
     to $x$ is $x$ itself (\cref{lem:eq-prox-convexIndicator-iff-isMinOn}). -/)]
 theorem fixedPoints_prox_convexIndicator
@@ -1846,7 +1846,7 @@ theorem fixedPoints_prox_convexIndicator
 /-- **The fixed points of the reflection**: for a nonempty closed convex `C`, the fixed-point set
 of `2 proj_C - id` is `C`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (i). -/
 @[blueprint "ctds:ex:error-bound-examples:i:fixed-points-reflection"
   (title := "The fixed points of the reflection")
   (statement := /-- Let $C$ be a nonempty closed convex subset of a finite-dimensional real
@@ -1854,7 +1854,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     $2 \operatorname{proj}_C - \mathrm{id}$ is $C$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.8~(i). -/)
+    Exercise~E6.9~(i). -/)
   (proof := /-- $2 \operatorname{proj}_C(x) - x = x$ if and only if
     $\operatorname{proj}_C(x) = x$; apply \cref{ctds:ex:error-bound-examples:i:fixed-points}. -/)]
 theorem fixedPoints_reflection
@@ -1870,7 +1870,7 @@ theorem fixedPoints_reflection
 /-- **The residual of the projection is the distance to its fixed points**: for a nonempty
 closed convex `C`, `‖proj_C(y) - y‖ = dist(y, E_T)` with `T = proj_C`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (i). -/
 @[blueprint "ctds:ex:error-bound-examples:i"
   (title := "Projection: the residual equals the distance to the fixed points")
   (statement := /-- Let $C$ be a nonempty closed convex subset of a finite-dimensional real
@@ -1882,7 +1882,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     with $\sigma = 1$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.8~(i). -/)
+    Exercise~E6.9~(i). -/)
   (proof := /-- $E_T = C$ (\cref{ctds:ex:error-bound-examples:i:fixed-points}), and
     $\operatorname{proj}_C(y)$ is a nearest point of $C$ to $y$
     (\cref{lem:eq-prox-convexIndicator-iff-isMinOn}), so
@@ -1905,7 +1905,7 @@ theorem norm_prox_convexIndicator_sub_eq_infDist
 /-- **The residual of the reflection is twice the distance to its fixed points**: for a nonempty
 closed convex `C`, `‖T y - y‖ = 2 dist(y, E_T)` with `T = 2 proj_C - id`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (i). -/
 @[blueprint "ctds:ex:error-bound-examples:i:reflection-residual"
   (title := "Reflection: the residual is twice the distance to the fixed points")
   (statement := /-- Let $C$ be a nonempty closed convex subset of a finite-dimensional real
@@ -1916,7 +1916,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     with $\sigma = 2$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.8~(i). -/)
+    Exercise~E6.9~(i). -/)
   (proof := /-- $T(y) - y = 2(\operatorname{proj}_C(y) - y)$ and $E_T = C$
     (\cref{ctds:ex:error-bound-examples:i:fixed-points-reflection}); apply
     \cref{ctds:ex:error-bound-examples:i}. -/)]
@@ -2009,7 +2009,7 @@ private lemma IsTrajectoryOn.eq_add_exp_smul_of_sub_eq {T : X → X} {K : NNReal
 convex `C`, every trajectory of `ẋ = proj_C(x) - x` on `[0, ∞)` is
 `x(t) = p + e^{-t} (x(0) - p)`, with `p = proj_C(x(0))`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (i). -/
 @[blueprint "ctds:ex:error-bound-examples:i:flow"
   (title := "The fixed-point flow of the projection")
   (statement := /-- Let $C$ be a nonempty closed convex subset of a finite-dimensional real
@@ -2020,7 +2020,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     \[ x(t) = p + e^{-t} \bigl(x(0) - p\bigr), \qquad t \ge 0. \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.8~(i). -/)
+    Exercise~E6.9~(i). -/)
   (proof := /-- For $s \ge 0$ and $y \in C$, the projection characterization
     (\cref{lem:eq-prox-convexIndicator-iff}) at $x(0)$ gives
     $\langle p + s(x(0) - p) - p, y - p\rangle = s \langle x(0) - p, y - p\rangle \le 0$, hence,
@@ -2044,7 +2044,7 @@ theorem IsTrajectoryOn.eq_add_exp_smul_prox
 convex `C`, every trajectory of `ẋ = 2 proj_C(x) - 2x` on `[0, ∞)` is
 `x(t) = p + e^{-2t} (x(0) - p)`, with `p = proj_C(x(0))`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (i). -/
 @[blueprint "ctds:ex:error-bound-examples:i:flow-reflection"
   (title := "The fixed-point flow of the reflection")
   (statement := /-- Let $C$ be a nonempty closed convex subset of a finite-dimensional real
@@ -2055,7 +2055,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     \[ x(t) = p + e^{-2t} \bigl(x(0) - p\bigr), \qquad t \ge 0. \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.8~(i). -/)
+    Exercise~E6.9~(i). -/)
   (proof := /-- As in \cref{ctds:ex:error-bound-examples:i:flow},
     $\operatorname{proj}_C(c(t)) = p$ along $c(t) = p + e^{-2t}(x(0) - p)$, so
     $\dot c(t) = -2e^{-2t}(x(0) - p) = 2 \operatorname{proj}_C(c(t)) - 2c(t)$, and $c(0) = x(0)$;
@@ -2075,7 +2075,7 @@ theorem IsTrajectoryOn.eq_add_exp_smul_reflection
 a nonempty closed convex `C`, every trajectory of `ẋ = proj_C(x) - x` on `[0, ∞)` has
 `dist(x(t), C) = e^{-t} dist(x(0), C)`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (i). -/
 @[blueprint "ctds:ex:error-bound-examples:i:distance"
   (title := "Projection: exponential decay of the distance at rate one")
   (statement := /-- Let $C$ be a nonempty closed convex subset of a finite-dimensional real
@@ -2087,7 +2087,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
       \qquad t \ge 0. \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.8~(i). -/)
+    Exercise~E6.9~(i). -/)
   (proof := /-- By \cref{ctds:ex:error-bound-examples:i:flow}, $x(t) = p + e^{-t}(x(0) - p)$
     with $\operatorname{proj}_C(x(t)) = p = \operatorname{proj}_C(x(0))$, so
     $\operatorname{dist}(x(t), C) = \|x(t) - p\| = e^{-t}\|x(0) - p\|
@@ -2106,7 +2106,7 @@ theorem IsTrajectoryOn.infDist_eq_exp_mul_prox
 a nonempty closed convex `C`, every trajectory of `ẋ = 2 proj_C(x) - 2x` on `[0, ∞)` has
 `dist(x(t), C) = e^{-2t} dist(x(0), C)`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (i). -/
 @[blueprint "ctds:ex:error-bound-examples:i:distance-reflection"
   (title := "Reflection: exponential decay of the distance at rate two")
   (statement := /-- Let $C$ be a nonempty closed convex subset of a finite-dimensional real
@@ -2118,7 +2118,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
       \qquad t \ge 0. \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.8~(i). -/)
+    Exercise~E6.9~(i). -/)
   (proof := /-- By \cref{ctds:ex:error-bound-examples:i:flow-reflection},
     $x(t) = p + e^{-2t}(x(0) - p)$ with $\operatorname{proj}_C(x(t)) = p$; as in
     \cref{ctds:ex:error-bound-examples:i:distance}. -/)]
@@ -2170,7 +2170,7 @@ private lemma two_mul_sin_half_sq (θ : ℝ) : (2 * sin (θ / 2)) ^ 2 = 2 * (1 -
 /-- **Rotations are nonexpansive**: the rotation `x ↦ R_θ x` of the Euclidean plane is
 `1`-Lipschitz.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (ii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (ii). -/
 @[blueprint "ctds:ex:error-bound-examples:ii:nonexpansive"
   (title := "Rotations are nonexpansive")
   (statement := /-- For $\theta \in \mathbb{R}$ and
@@ -2179,7 +2179,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     the Euclidean norm.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.8~(ii). -/)
+    Exercise~E6.9~(ii). -/)
   (proof := /-- $R_\theta^{\mathsf T} R_\theta = I_2$, so $\|R_\theta x\|_2 = \|x\|_2$ and the
     rotation is an isometry. -/)]
 theorem lipschitzWith_rotation :
@@ -2189,14 +2189,14 @@ theorem lipschitzWith_rotation :
 /-- **The fixed point of a rotation**: for `θ ∈ (0, 2π)`, the only fixed point of `x ↦ R_θ x` is
 the origin.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (ii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (ii). -/
 @[blueprint "ctds:ex:error-bound-examples:ii:fixed-points"
   (title := "The fixed point of a rotation")
   (statement := /-- For $\theta \in (0, 2\pi)$, the fixed-point set of the rotation
     $x \mapsto R_\theta x$ of $\mathbb{R}^2$ is $\{\mathbb{0}_2\}$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.8~(ii). -/)
+    Exercise~E6.9~(ii). -/)
   (proof := /-- $R_\theta^{\mathsf T} R_\theta = I_2$ and $R_\theta + R_\theta^{\mathsf T} =
     2 \cos\theta \, I_2$, so $\|R_\theta x - x\|_2^2 = 2(1 - \cos\theta)\|x\|_2^2$, which vanishes
     only at $x = \mathbb{0}_2$ since $\cos\theta < 1$ for $\theta \in (0, 2\pi)$. -/)]
@@ -2218,7 +2218,7 @@ theorem fixedPoints_rotation
 /-- **The residual of a rotation**: for `θ ∈ (0, 2π)`, the rotation `T(x) = R_θ x` has
 `‖T y - y‖ = σ dist(y, E_T)` with `σ = 2 sin(θ/2)`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (ii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (ii). -/
 @[blueprint "ctds:ex:error-bound-examples:ii"
   (title := "Rotation: the residual is a multiple of the distance to the fixed points")
   (statement := /-- For $\theta \in (0, 2\pi)$, the rotation $T(x) = R_\theta x$ of
@@ -2229,7 +2229,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     with $\sigma = 2 \sin(\theta/2)$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.8~(ii). -/)
+    Exercise~E6.9~(ii). -/)
   (proof := /-- $y^{\mathsf T} R_\theta y = \cos\theta \|y\|_2^2$, so
     $\|R_\theta y - y\|_2^2 = 2(1 - \cos\theta)\|y\|_2^2 = 4 \sin^2(\theta/2) \|y\|_2^2$, and
     $E_T = \{\mathbb{0}_2\}$ (\cref{ctds:ex:error-bound-examples:ii:fixed-points}) gives
@@ -2250,7 +2250,7 @@ and `σ = 2 sin(θ/2)`, every trajectory of `ẋ = R_θ x - x` on `[0, ∞)` has
 `dist(x(t), E_T) = e^{-σ²t/2} dist(x(0), E_T)`: equality in
 `IsTrajectoryOn.infDist_fixedPoints_le_exp`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (ii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (ii). -/
 @[blueprint "ctds:ex:error-bound-examples:ii:flow"
   (title := "Rotation: equality in the exponential estimate of the fixed-point flow")
   (statement := /-- For $\theta \in (0, 2\pi)$ and $\sigma = 2 \sin(\theta/2)$, every
@@ -2261,7 +2261,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     the first estimate of \cref{ctds:thm:fixed-point-flow:iv} holds with equality.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.8~(ii). -/)
+    Exercise~E6.9~(ii). -/)
   (proof := /-- $V_{E_T}(x) = \|x\|_2$ (\cref{ctds:ex:error-bound-examples:ii:fixed-points}),
     and along the flow
     $\frac{d}{dt}\|x(t)\|_2^2 = 2x(t)^{\mathsf T}(R_\theta x(t) - x(t))
@@ -2309,7 +2309,7 @@ theorem ContinuousSystem.IsTrajectoryOn.infDist_fixedPoints_eq_exp_rotation
 `dist(x(k), E_T) = qᵏ dist(x(0), E_T)` with `q = √(1 - α (1 - α) σ²)`: equality in
 `IsTrajectory.infDist_fixedPoints_le_pow`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (ii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (ii). -/
 @[blueprint "ctds:ex:error-bound-examples:ii:averaged"
   (title := "Rotation: equality in the geometric estimate of the averaged iteration")
   (statement := /-- For $\theta \in (0, 2\pi)$, $\sigma = 2 \sin(\theta/2)$ and
@@ -2322,7 +2322,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     the first estimate of \cref{ctds:thm:averaged-iteration:iv} holds with equality.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.8~(ii). -/)
+    Exercise~E6.9~(ii). -/)
   (proof := /-- $V_{E_T}(x) = \|x\|_2$ (\cref{ctds:ex:error-bound-examples:ii:fixed-points}),
     and $\|(1 - \alpha)x + \alpha R_\theta x\|_2^2
     = ((1 - \alpha)^2 + 2\alpha(1 - \alpha)\cos\theta + \alpha^2)\|x\|_2^2
@@ -2480,7 +2480,7 @@ private lemma infDist_affine_fixedPoints_eq {P : Matrix n n ℝ}
 `σ dist(y, E_T) ≤ ‖T y - y‖`, with `σ` the smallest nonzero singular value of
 `P^{1/2} (A - I) P^{-1/2}`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (iii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (iii). -/
 @[blueprint "ctds:ex:error-bound-examples:iii"
   (title := "Linear error bound of an affine map")
   (statement := /-- Let $P \in \mathbb{R}^{n \times n}$ be positive definite,
@@ -2493,7 +2493,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
       y \in \mathbb{R}^n. \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.8~(iii). -/)
+    Exercise~E6.9~(iii). -/)
   (proof := /-- If $E_T$ is empty, the left side is $0$.  Otherwise let $x^\star \in E_T$, so
     that $T(x) - x = (A - I_n)(x - x^\star)$ and $E_T = x^\star + \ker(A - I_n)$.  Set
     $M = P^{1/2}(A - I_n)P^{-1/2}$ and $z = P^{1/2}(x - x^\star)$; the map
@@ -2522,7 +2522,7 @@ theorem Matrix.smallestNonzeroSingularValue_mul_infDist_fixedPoints_le
 /-- **The error-bound constant of an affine map is positive**: for `P ≻ 0` and `A ≠ I`, the
 smallest nonzero singular value of `P^{1/2} (A - I) P^{-1/2}` is positive.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (iii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (iii). -/
 @[blueprint "ctds:ex:error-bound-examples:iii:pos"
   (title := "The error-bound constant of an affine map is positive")
   (statement := /-- Let $P \in \mathbb{R}^{n \times n}$ be positive definite and
@@ -2531,7 +2531,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     of \cref{ctds:ex:error-bound-examples:iii}, is positive.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.8~(iii). -/)
+    Exercise~E6.9~(iii). -/)
   (proof := /-- $P^{1/2}$ is invertible, so $P^{1/2}(A - I_n)P^{-1/2} \ne 0$ as $A \ne I_n$;
     apply \cref{lem:smallestNonzeroSingularValue-pos}. -/)]
 theorem Matrix.smallestNonzeroSingularValue_sqrt_mul_sub_one_mul_inv_sqrt_pos
@@ -2547,7 +2547,7 @@ theorem Matrix.smallestNonzeroSingularValue_sqrt_mul_sub_one_mul_inv_sqrt_pos
 `Matrix.smallestNonzeroSingularValue_mul_infDist_fixedPoints_le`, if `A ≠ I` and `T` has a fixed
 point, the bound holds with equality at some point outside `E_T`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (iii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (iii). -/
 @[blueprint "ctds:ex:error-bound-examples:iii:sharp"
   (title := "The linear error bound of an affine map is sharp")
   (statement := /-- Let $P$, $A$, $b$, $T$, $E_T$ and $\sigma$ be as in
@@ -2556,7 +2556,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     \[ \|T(y) - y\|_{2,P^{1/2}} = \sigma \operatorname{dist}(y, E_T). \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.8~(iii). -/)
+    Exercise~E6.9~(iii). -/)
   (proof := /-- In the coordinates $z = P^{1/2}(x - x^\star)$ of
     \cref{ctds:ex:error-bound-examples:iii}, $M = P^{1/2}(A - I_n)P^{-1/2} \ne 0$ since
     $A \ne I_n$ and $P^{1/2}$ is invertible, and
@@ -2620,7 +2620,7 @@ private lemma Matrix.IsIrreducible.exists_pos_vecMul_eq_iff
 /-- **The left Perron vector of a strongly connected row-stochastic matrix is positive**: if `W`
 is row stochastic and irreducible, `vᵀ W = vᵀ` and `vᵀ 1 = 1`, then `v > 0`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (iv). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (iv). -/
 @[blueprint "ctds:ex:error-bound-examples:iv:pos"
   (title := "The left dominant eigenvector of an irreducible row-stochastic matrix is positive")
   (statement := /-- Let $W \in \mathbb{R}^{n \times n}$ be row stochastic with strongly
@@ -2629,7 +2629,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     every $i$, so $D = \operatorname{diag}(v)$ is positive definite.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.8~(iv). -/)
+    Exercise~E6.9~(iv). -/)
   (proof := /-- By the Perron--Frobenius theorem for irreducible matrices
     (\cref{ctds:thm:pf:iv:left}), the left eigenspace of $W$ for $\rho(W)$ is the line spanned by
     a positive vector $w$.  Since $W \mathbb{1}_n = \mathbb{1}_n$,
@@ -2657,7 +2657,7 @@ theorem Matrix.IsIrreducible.pos_of_vecMul_eq
 eigenvector**: if `W` is row stochastic, `vᵀ W = vᵀ` and `D = diag(v) ≻ 0`, then
 `x ↦ W x + d` is `1`-Lipschitz in `‖·‖_{2,D^{1/2}}`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (iv). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (iv). -/
 @[blueprint "ctds:ex:error-bound-examples:iv"
   (title := "The affine averaging map is nonexpansive in a diagonally weighted Euclidean norm")
   (statement := /-- Let $W \in \mathbb{R}^{n \times n}$ be row stochastic, $d \in \mathbb{R}^n$,
@@ -2667,7 +2667,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     (\cref{def:vectorNorm-weightedEuclidean}).
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.8~(iv). -/)
+    Exercise~E6.9~(iv). -/)
   (proof := /-- With entries $w_{ij}$, convexity of $s \mapsto s^2$ and the unit row sums give
     $(Wx)_i^2 \le \sum_j w_{ij} x_j^2$.  Hence, since $v^{\mathsf T} W = v^{\mathsf T}$,
     \[ \|Wx\|_{2,D^{1/2}}^2 = \sum_i v_i (Wx)_i^2 \le \sum_{i,j} v_i w_{ij} x_j^2
@@ -2709,7 +2709,7 @@ theorem Matrix.lipschitzWith_affineAveraging_weightedEuclidean
 /-- **The affine averaging map has a fixed point when `vᵀ d = 0`**: if `W` is row stochastic and
 irreducible, `vᵀ W = vᵀ`, `vᵀ 1 = 1` and `vᵀ d = 0`, then `x ↦ W x + d` has a fixed point.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (iv). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (iv). -/
 @[blueprint "ctds:ex:error-bound-examples:iv:fixed-point"
   (title := "The affine averaging map has a fixed point")
   (statement := /-- Let $W \in \mathbb{R}^{n \times n}$ be row stochastic with strongly
@@ -2718,7 +2718,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     $v^{\mathsf T} d = 0$.  Then $\mathsf{T}_{W,d}(x) = Wx + d$ has a fixed point.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.8~(iv). -/)
+    Exercise~E6.9~(iv). -/)
   (proof := /-- By the Perron--Frobenius theorem (\cref{ctds:thm:pf:iv:left}), as in
     \cref{ctds:ex:error-bound-examples:iv:pos},
     $\ker\bigl((I_n - W)^{\mathsf T}\bigr) = \operatorname{span}\{v\}$.  Since
@@ -2765,7 +2765,7 @@ theorem Matrix.IsIrreducible.fixedPoints_affineAveraging_nonempty
 irreducible and `D = diag(v) ≻ 0`, the smallest nonzero singular value of
 `D^{1/2} (W - I) D^{-1/2}` is positive.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (iv). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (iv). -/
 @[blueprint "ctds:ex:error-bound-examples:iv:sigma-pos"
   (title := "The error-bound constant of an affine averaging map is positive")
   (statement := /-- Let $n \ge 2$, $W \in \mathbb{R}^{n \times n}$ with strongly connected
@@ -2777,7 +2777,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     \cref{ctds:thm:fixed-point-flow:iv} in $\|\cdot\|_{2,D^{1/2}}$ with this $\sigma$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.8~(iv). -/)
+    Exercise~E6.9~(iv). -/)
   (proof := /-- Since $n \ge 2$ and the digraph is strongly connected, some row of $W$ has a
     positive off-diagonal entry, so $W \ne I_n$; apply
     \cref{ctds:ex:error-bound-examples:iii:pos} at $P = D$. -/)]
@@ -2801,7 +2801,7 @@ variable {δ : ℝ}
 
 /-- **The soft-thresholding map is nonexpansive**: `x ↦ x - sat_δ(x)` is `1`-Lipschitz.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (v). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (v). -/
 @[blueprint "ctds:ex:error-bound-examples:v:nonexpansive"
   (title := "The soft-thresholding map is nonexpansive")
   (statement := /-- For $\delta \in \mathbb{R}$, the \emph{soft-thresholding} map
@@ -2809,7 +2809,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     (\cref{ctds:ex:linear-exponential-decay:symmetric-saturation}) is nonexpansive.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.8~(v). -/)
+    Exercise~E6.9~(v). -/)
   (proof := /-- $T$ vanishes on $[-\delta, \delta]$ and equals $x \mp \delta$ for
     $\pm x > \delta$: it is continuous and piecewise affine with slopes $0$ and $1$, hence
     nonexpansive. -/)]
@@ -2826,14 +2826,14 @@ theorem lipschitzWith_sub_symmetricSaturation (δ : ℝ) :
 /-- **The fixed point of the soft-thresholding map**: for `δ > 0`, the only fixed point of
 `x ↦ x - sat_δ(x)` is `0`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (v). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (v). -/
 @[blueprint "ctds:ex:error-bound-examples:v:fixed-points"
   (title := "The fixed point of the soft-thresholding map")
   (statement := /-- For $\delta > 0$, the fixed-point set of the soft-thresholding map
     $T(x) = x - \operatorname{sat}_\delta(x)$ is $\{0\}$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.8~(v). -/)
+    Exercise~E6.9~(v). -/)
   (proof := /-- $T(x) = x$ if and only if $\operatorname{sat}_\delta(x) = 0$, that is,
     $x = 0$. -/)]
 theorem fixedPoints_sub_symmetricSaturation
@@ -2847,7 +2847,7 @@ theorem fixedPoints_sub_symmetricSaturation
 /-- **Local linear error bound of the soft-thresholding map**: for `0 < δ ≤ R`, the map
 `T(x) = x - sat_δ(x)` satisfies `(δ / R) dist(y, E_T) ≤ ‖T y - y‖` on `[-R, R]`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (v). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (v). -/
 @[blueprint "ctds:ex:error-bound-examples:v"
   (title := "Local linear error bound of the soft-thresholding map")
   (statement := /-- For $0 < \delta \le R$, the soft-thresholding map
@@ -2857,7 +2857,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     \[ \frac{\delta}{R} \operatorname{dist}(y, E_T) \le |T(y) - y|, \qquad y \in [-R, R]. \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.8~(v). -/)
+    Exercise~E6.9~(v). -/)
   (proof := /-- $E_T = \{0\}$ (\cref{ctds:ex:error-bound-examples:v:fixed-points}), so
     $V_{E_T}(y) = |y|$, and $V_T(y) = |\operatorname{sat}_\delta(y)| = \min\{|y|, \delta\}$.  If
     $|y| \le \delta$, $V_T(y) = |y| \ge (\delta/R)|y|$; if $\delta < |y| \le R$,
@@ -2881,7 +2881,7 @@ theorem div_mul_infDist_fixedPoints_le_norm_symmetricSaturation {R : ℝ}
 /-- **No global linear error bound for the soft-thresholding map**: for `δ > 0` and every
 `σ > 0`, the bound `σ dist(y, E_T) ≤ ‖T y - y‖` fails at some `y ∈ ℝ`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.8 (v). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.9 (v). -/
 @[blueprint "ctds:ex:error-bound-examples:v:not-global"
   (title := "No global linear error bound for the soft-thresholding map")
   (statement := /-- For $\delta > 0$, the soft-thresholding map
@@ -2890,7 +2890,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     $\sigma > 0$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.8~(v). -/)
+    Exercise~E6.9~(v). -/)
   (proof := /-- For $|y| > \delta$, $V_T(y) / V_{E_T}(y) = \delta / |y|$
     (\cref{ctds:ex:error-bound-examples:v:fixed-points}), which is less than $\sigma$ for
     $|y| > \max\{\delta, \delta/\sigma\}$. -/)]

@@ -158,7 +158,7 @@ theorem saturation_zero_top {n : ℕ} (x : Fin n → ℝ) (i : Fin n) :
 `[-δ, δ]`, seen as a vector with one component.  For `δ > 0` it is `sign r * min |r| δ`
 (`saturation_symmetric`).
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E1.4 (iv). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.4 (iv). -/
 @[blueprint "ctds:ex:linear-exponential-decay:symmetric-saturation"
   (title := "Symmetric saturation of a real number")
   (statement := /-- For $\delta > 0$, the \emph{symmetric saturation}
@@ -169,7 +169,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     (\cref{ctds:ex:elementary-maps:iv:symmetric}).
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E1.4~(iv). -/)]
+    Exercise~E6.4~(iv). -/)]
 noncomputable def symmetricSaturation (δ r : ℝ) : ℝ :=
   saturation (fun _ : Fin 1 => ((-δ : ℝ) : EReal)) (fun _ => (δ : EReal)) (fun _ => r) 0
 
@@ -230,7 +230,7 @@ theorem symmetricSaturation_of_abs_le {δ r : ℝ}
 
 /-- On nonnegative numbers the symmetric saturation is `min r δ`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.3 (i). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.4 (i). -/
 @[blueprint "ctds:ex:linear-exponential-decay:i:saturation-nonneg"
   (title := "Symmetric saturation of a nonnegative number")
   (latexEnv := "lemma")
@@ -239,7 +239,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     (\cref{ctds:ex:linear-exponential-decay:symmetric-saturation}).
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.3~(i). -/)
+    Exercise~E6.4~(i). -/)
   (proof := /-- By \cref{lem:symmetricSaturation-eq-min-max} the value is
     $\min\{\delta, \max\{-\delta, r\}\}$.  If $\delta \ge 0$, then $\max\{-\delta, r\} = r$.  If
     $\delta < 0$, then $\max\{-\delta, r\} \ge -\delta > \delta$, so both sides equal

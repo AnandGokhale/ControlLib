@@ -78,7 +78,7 @@ finite-dimensional space, with `osL(F) ≤ 0` on a closed forward invariant set 
 from `C` forward complete, the ω-limit set `Ω` of a bounded trajectory on `[t₀, ∞)` starting in
 `C` satisfies `φ_τ(Ω) = Ω` for every `τ ≥ 0`, where `φ_τ(p) = φ(τ; 0, p)`.
 
-Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.1 (ii). -/
+Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E6.2 (ii). -/
 @[blueprint "ctds:ex:omegalimit-weakly-contracting:ii"
   (title := "The flow maps the $\\omega$-limit set onto itself")
   (statement := /-- Let $E$ be finite-dimensional and consider the time-invariant system
@@ -92,7 +92,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     (\cref{def:continuousSystem-stateTransitionMap}) satisfies $\varphi_\tau(\Omega) = \Omega$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
-    Exercise~E6.1~(ii). -/)
+    Exercise~E6.2~(ii). -/)
   (proof := /-- The trajectory stays in $C$, which is closed, so $\Omega \subseteq C$
     (\cref{lem:omegaLimitSet-subset-of-eventually-mem}).  Solutions are unique in $C$
     (\cref{thm:continuousSystem-isInfinitesimallyContractingOn-hasUniqueSolutionsOn}), and from
