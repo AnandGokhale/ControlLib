@@ -133,9 +133,11 @@ public import ControlLib.LinearSystems.Discrete
 public import ControlLib.LinearSystems.KalmanDecomposition.Decomposition
 public import ControlLib.LinearSystems.KalmanDecomposition.DecompositionExamples
 public import ControlLib.LinearSystems.KalmanDecomposition.Defs
+public import ControlLib.LinearSystems.MatrixDecompositions
 public import ControlLib.LinearSystems.Observability.Defs
 public import ControlLib.LinearSystems.Observability.Hautus
 public import ControlLib.LinearSystems.Observability.Observability
+public import ControlLib.LinearSystems.SingularValueDecomposition
 public import ControlLib.LinearSystems.Solutions.CtsLTI
 public import ControlLib.LinearSystems.Solutions.CtsLTV
 public import ControlLib.LinearSystems.Solutions.DefsCtsLTV
