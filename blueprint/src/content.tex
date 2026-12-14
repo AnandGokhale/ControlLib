@@ -4276,6 +4276,90 @@ Positively invariant sets, radially unbounded functions, and LaSalle's invarianc
 
 \inputleannode{thm:isGloballyAsymptoticallyStable-of-lasalle}
 
+\section{Stability of linear time-invariant systems}
+
+Stability of $\dot x = Ax$ and $x(t+1) = Ax(t)$, the Lyapunov equation, LaSalle's principle for linear systems and Lyapunov's indirect method (Pappas, Chapter 10). Hurwitz and Schur matrices are those of \cref{def:stability-isHurwitz} and \cref{def:stability-isSchur}; the stability notions are those of the previous section.
+
+\subsection{Eigenvalue criteria for $\dot x = Ax$}
+
+The spectrum form of Hurwitz and Schur matrices; asymptotic stability of a linear system is global; the growth bound $\lVert e^{At}\rVert_2 \le p(t)e^{\alpha t}$; semisimple eigenvalues; stability exactly when every eigenvalue has $\operatorname{Re}\lambda \le 0$ and those on the imaginary axis are semisimple.
+
+\inputleannode{thm:isHurwitz-iff-forall-mem-spectrum}
+
+\inputleannode{thm:isSchur-iff-forall-mem-spectrum}
+
+\inputleannode{thm:isGloballyAsymptoticallyStable-linear-of-isAsymptoticallyStable}
+
+\inputleannode{thm:exists-poly-matNorm2-exp-smul-le}
+
+\inputleannode{thm:isSemisimpleEigenvalue-iff-geoMult-eq-algMult}
+
+\inputleannode{thm:isLyapunovStable-linear-iff-re-nonpos-semisimple}
+
+\inputleannode{thm:not-isLyapunovStable-linear-iff-re-pos-or-defective}
+
+\subsection{The Lyapunov equation}
+
+Quadratic Lyapunov functions for $\dot x = Ax$; the solution $P = \int_0^\infty e^{A^{\mathsf{T}}t}Qe^{At}\,dt$ of $A^{\mathsf{T}}P + PA = -Q$; the spectrum of the Lyapunov operator and unique solvability; instability from an indefinite solution; the quadratic cost $\int_0^\infty x^{\mathsf{T}}Qx\,dt = x_0^{\mathsf{T}}Px_0$; LaSalle's principle for linear systems.
+
+\inputleannode{thm:isLyapunovStable-linear-of-lyapunov-posSemidef}
+
+\inputleannode{thm:sqrt-dotProduct-le-of-lyapunov-posSemidef}
+
+\inputleannode{thm:sqrt-dotProduct-le-exp-of-lyapunov-posDef}
+
+\inputleannode{thm:integrableOn-exp-transpose-mul-mul-exp-apply}
+
+\inputleannode{thm:transpose-integral-exp-transpose-mul-mul-exp}
+
+\inputleannode{thm:integral-exp-transpose-mul-mul-exp-solves-lyapunov}
+
+\inputleannode{thm:eq-integral-exp-transpose-mul-mul-exp-of-lyapunov-eq}
+
+\inputleannode{thm:charpoly-lyapunovOperator-eq-prod}
+
+\inputleannode{thm:isUnit-lyapunovOperator-iff}
+
+\inputleannode{thm:forall-existsUnique-lyapunov-eq-iff}
+
+\inputleannode{thm:not-isLyapunovStable-of-lyapunov-eq-of-neg-eigenvalue}
+
+\inputleannode{thm:exists-near-zero-tendsto-atTop-of-lyapunov-eq}
+
+\inputleannode{thm:integrableOn-quadForm-exp-smul-mulVec}
+
+\inputleannode{thm:integral-quadForm-exp-smul-mulVec-eq}
+
+\inputleannode{thm:integrableOn-dotProduct-self-exp-smul-mulVec}
+
+\inputleannode{thm:integral-dotProduct-self-exp-smul-mulVec-eq}
+
+\inputleannode{thm:isAsymptoticallyStable-linear-iff-lasalle}
+
+\subsection{Discrete-time systems}
+
+Stability of $x(t+1) = f(x(t))$; marginal stability of $x(t+1) = Ax(t)$; the discrete Lyapunov solution as the series $\sum_{k\ge0}(A^{\mathsf{T}})^kQA^k$.
+
+\inputleannode{def:isLyapunovStableDT}
+
+\inputleannode{def:isAsymptoticallyStableDT}
+
+\inputleannode{thm:isLyapunovStableDT-linear-iff}
+
+\inputleannode{thm:hasSum-transpose-pow-mul-mul-pow-of-isSchur}
+
+\subsection{Lyapunov's indirect method}
+
+If the Jacobian of $f$ at the origin is Hurwitz, the origin of $\dot x = f(x)$ is exponentially stable, with an explicit bound from the Lyapunov equation $A^{\mathsf{T}}P + PA = -I$.
+
+\inputleannode{def:jacX}
+
+\inputleannode{thm:isExponentiallyStable-of-isHurwitz-jacX}
+
+\inputleannode{thm:exists-ball-lieDeriv-quadForm-le-of-isHurwitz-jacX}
+
+\inputleannode{thm:exists-nhds-sqrt-dotProduct-le-of-isHurwitz-jacX}
+
 \section{Continuous-time solutions}
 
 The state transition matrix of the ODE chapter (\cref{def:stateTransitionMatrix}) gives the
