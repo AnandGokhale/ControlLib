@@ -4207,6 +4207,75 @@ Systems with $A(t+T) = A(t)$: the monodromy matrix, the matrix logarithm, Floque
 
 \inputleannode{thm:hasDerivAt-floquet-inv-mulVec}
 
+\section{Lyapunov stability of autonomous systems}
+
+Stability notions for $\dot x = f(x)$ with $f$ locally Lipschitz on an open domain $D$,
+Lyapunov's theorems and LaSalle's invariance principle (Pappas, Chapter 9).
+
+\subsection{Stability notions and the stability hierarchy}
+
+Stability, asymptotic stability, region of attraction and exponential stability of the origin of $\dot x = f(x)$, where every notion includes the existence of solutions on $[0, \infty)$ inside the domain $D$; exponential stability implies asymptotic stability, and the harmonic oscillator and $\dot x = -x^3$ show that neither implication reverses.
+
+\inputleannode{def:isODESolutionOn}
+
+\inputleannode{def:isLyapunovStable}
+
+\inputleannode{def:isAsymptoticallyStable}
+
+\inputleannode{def:regionOfAttraction}
+
+\inputleannode{def:isGloballyAsymptoticallyStable}
+
+\inputleannode{def:isExponentiallyStable}
+
+\inputleannode{def:isGloballyExponentiallyStable}
+
+\inputleannode{lem:isGloballyAsymptoticallyStable-cubic}
+
+\inputleannode{lem:not-isExponentiallyStable-cubic}
+
+\inputleannode{lem:isLyapunovStable-rotation}
+
+\inputleannode{lem:not-isAsymptoticallyStable-rotation}
+
+\inputleannode{thm:isAsymptoticallyStable-of-isExponentiallyStable}
+
+\subsection{Lyapunov's theorems}
+
+The derivative $\dot V$ along trajectories, Lyapunov's stability theorem, and exponential stability from a quadratic Lyapunov function with the explicit bound $\lVert x(t)\rVert_2 \le \sqrt{c_2/c_1}\, e^{-(c_3/(2c_2))t}\lVert x(0)\rVert_2$.
+
+\inputleannode{def:lieDeriv}
+
+\inputleannode{thm:isLyapunovStable-of-lyapunov}
+
+\inputleannode{thm:lieDeriv-eq-sum}
+
+\inputleannode{thm:lieDeriv-eq-dotProduct}
+
+\inputleannode{thm:isExponentiallyStable-of-quadratic-bounds}
+
+\inputleannode{thm:exists-nhds-sqrt-dotProduct-le-of-quadratic-bounds}
+
+\inputleannode{thm:sqrt-dotProduct-le-of-quadratic-bounds-univ}
+
+\inputleannode{thm:isGloballyExponentiallyStable-of-quadratic-bounds}
+
+\subsection{LaSalle's invariance principle}
+
+Positively invariant sets, radially unbounded functions, and LaSalle's invariance principle for $f$ locally Lipschitz on $D$.
+
+\inputleannode{def:isRadiallyUnbounded}
+
+\inputleannode{def:isPosInvariantSet}
+
+\inputleannode{thm:isAsymptoticallyStable-of-lasalle}
+
+\inputleannode{thm:tendsto-zero-of-lasalle}
+
+\inputleannode{thm:subset-regionOfAttraction-of-lasalle}
+
+\inputleannode{thm:isGloballyAsymptoticallyStable-of-lasalle}
+
 \section{Continuous-time solutions}
 
 The state transition matrix of the ODE chapter (\cref{def:stateTransitionMatrix}) gives the

@@ -137,6 +137,7 @@ public import ControlLib.LinearSystems.MatrixDecompositions
 public import ControlLib.LinearSystems.MatrixFunctions
 public import ControlLib.LinearSystems.LTISolutions
 public import ControlLib.LinearSystems.LTVSolutions
+public import ControlLib.LinearSystems.LyapunovStability
 public import ControlLib.LinearSystems.Observability.Defs
 public import ControlLib.LinearSystems.Observability.Hautus
 public import ControlLib.LinearSystems.Observability.Observability
