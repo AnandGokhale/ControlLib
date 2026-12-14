@@ -127,6 +127,7 @@ public import ControlLib.Examples.Thompson
 public import ControlLib.LinearSystems.Continuous
 public import ControlLib.LinearSystems.Controllability.Controllability
 public import ControlLib.LinearSystems.Controllability.Defs
+public import ControlLib.LinearSystems.Controllability.Gramian
 public import ControlLib.LinearSystems.Controllability.Hautus
 public import ControlLib.LinearSystems.Controllability.Reachability
 public import ControlLib.LinearSystems.Discrete

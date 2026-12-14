@@ -2661,7 +2661,7 @@ private theorem spectral_mapping_symm (A : Matrix (Fin n) (Fin n) ℝ) (hA : A�
 /-! ## From `Model/DT.lean` -/
 
 /-- State of `x(t+1) = Ax(t) + Bu(t)` after `N` steps. -/
-private def dtState {ι : Type*} [Fintype ι] (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) ι ℝ)
+def dtState {ι : Type*} [Fintype ι] (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) ι ℝ)
     (x₀ : Fin n → ℝ) (u : ℕ → ι → ℝ) : ℕ → Fin n → ℝ
   | 0 => x₀
   | t + 1 => A *ᵥ dtState A B x₀ u t + B *ᵥ u t
