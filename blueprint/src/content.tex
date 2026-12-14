@@ -4360,6 +4360,138 @@ If the Jacobian of $f$ at the origin is Hurwitz, the origin of $\dot x = f(x)$ i
 
 \inputleannode{thm:exists-nhds-sqrt-dotProduct-le-of-isHurwitz-jacX}
 
+\section{Stability of linear time-varying systems}
+
+Stability notions for $\dot x = A(t)x$ with $A$ piecewise continuous on $[0, \infty)$, their characterizations through the state transition matrix $\Phi(t, t_0)$ (\cref{def:stm}), time-varying Lyapunov functions, robustness, periodic systems and discrete-time LTV systems (Pappas, Chapter 11).
+
+\subsection{Stability notions and the state transition matrix}
+
+Stability, uniform stability, (uniform) asymptotic stability and (uniform) exponential stability; their characterizations by bounds on $\lVert\Phi(t, t_0)\rVert_2$; uniform asymptotic stability is uniform exponential stability; the integral criterion.
+
+\inputleannode{def:isLyapunovStableLTV}
+
+\inputleannode{def:isUniformlyStableLTV}
+
+\inputleannode{def:isAsymptoticallyStableLTV}
+
+\inputleannode{def:isUniformlyAsymptoticallyStableLTV}
+
+\inputleannode{def:isUniformlyExponentiallyStableLTV}
+
+\inputleannode{def:isExponentiallyStableLTV}
+
+\inputleannode{thm:isLyapunovStableLTV-iff-stm-bounded}
+
+\inputleannode{thm:isAsymptoticallyStableLTV-iff-stm-tendsto}
+
+\inputleannode{thm:isUniformlyAsymptoticallyStableLTV-iff-stm}
+
+\inputleannode{thm:isUniformlyAsymptoticallyStableLTV-iff-exponential}
+
+\inputleannode{thm:isUniformlyStableLTV-iff-matNorm2-stm-le}
+
+\inputleannode{thm:sqrt-ltvSolution-le-mul-of-matNorm2-stm-le}
+
+\inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-matNorm2-stm-le}
+
+\inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-exists-matNorm2-stm-le}
+
+\inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-exists-norm-stm-le}
+
+\inputleannode{thm:intervalIntegrable-matNorm2-stm}
+
+\inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-integral-matNorm2-stm-le}
+
+\inputleannode{thm:isUniformlyExponentiallyStableLTV-const-iff-integrableOn-matNorm2-exp}
+
+\inputleannode{thm:isExponentiallyStableLTV-const-iff-integrableOn-matNorm2-exp}
+
+\subsection{Time-varying Lyapunov functions and robustness}
+
+Uniformly bounded positive definite matrix functions; the derivative of $x^{\mathsf T}P(t)x$ along solutions; a Gr\"onwall-type differential inequality; Lyapunov's theorems for $\dot x = A(t)x$, the converse theorem and the Lyapunov characterization of uniform exponential stability; robustness to perturbations.
+
+\inputleannode{def:isUniformlyBoundedPosDef}
+
+\inputleannode{thm:isUniformlyBoundedPosDef-iff-posSemidef}
+
+\inputleannode{thm:hasDerivWithinAt-quadForm-ltv-of-hasDerivWithinAt}
+
+\inputleannode{thm:exists-locallyFinite-hasDerivWithinAt-quadForm-ltv}
+
+\inputleannode{thm:le-exp-integral-mul-of-deriv-le-mul}
+
+\inputleannode{thm:exp-integral-mul-le-of-mul-le-deriv}
+
+\inputleannode{thm:isUniformlyStableLTV-of-lyapunov-nonpos}
+
+\inputleannode{thm:sqrt-dotProduct-le-of-lyapunov-nonpos}
+
+\inputleannode{thm:isUniformlyExponentiallyStableLTV-of-lyapunov-le-neg}
+
+\inputleannode{thm:sqrt-dotProduct-le-exp-of-lyapunov-le-neg}
+
+\inputleannode{thm:integrableOn-stm-transpose-mul-mul-stm-apply}
+
+\inputleannode{thm:exists-hasDerivWithinAt-integral-stm-transpose-mul-mul-stm}
+
+\inputleannode{thm:continuousOn-of-hasDerivWithinAt-integral-stm-transpose-mul-mul-stm}
+
+\inputleannode{thm:integral-stm-transpose-mul-mul-stm-solves-lyapunov}
+
+\inputleannode{thm:integral-stm-transpose-mul-mul-stm-lyapunov-le-neg}
+
+\inputleannode{thm:quadForm-integral-stm-transpose-mul-mul-stm-ge}
+
+\inputleannode{thm:quadForm-integral-stm-transpose-mul-mul-stm-le}
+
+\inputleannode{thm:isUniformlyBoundedPosDef-integral-stm-transpose-mul-mul-stm}
+
+\inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-exists-lyapunov}
+
+\inputleannode{thm:iInf-sub-two-mul-mul-iSup-pos-of-lt-div}
+
+\inputleannode{thm:isUniformlyExponentiallyStableLTV-const-add-of-matNorm2-le}
+
+\inputleannode{thm:sqrt-dotProduct-le-exp-of-const-add-of-matNorm2-le}
+
+\inputleannode{thm:matNorm2-stm-add-le-of-matNorm2-le}
+
+\inputleannode{thm:isUniformlyExponentiallyStableLTV-add-of-lt-div}
+
+\subsection{Periodic systems}
+
+For $T$-periodic $A$, stability is uniform and asymptotic stability is uniform exponential stability; stability is decided by the monodromy matrix $\Phi(T, 0)$.
+
+\inputleannode{thm:isUniformlyStableLTV-of-isPeriodicLTV-of-isLyapunovStableLTV}
+
+\inputleannode{thm:isUniformlyAsymptoticallyStableLTV-of-isPeriodicLTV-of-isAsymptoticallyStableLTV}
+
+\inputleannode{thm:isUniformlyExponentiallyStableLTV-of-isPeriodicLTV-of-isAsymptoticallyStableLTV}
+
+\inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-isSchur-monodromy}
+
+\inputleannode{thm:isUniformlyStableLTV-iff-monodromy-norm-le-one-semisimple}
+
+\inputleannode{thm:not-isLyapunovStableLTV-of-not-monodromy-norm-le-one-semisimple}
+
+\subsection{Discrete-time LTV systems}
+
+Uniform and uniform exponential stability of $x(t+1) = A(t)x(t)$, and Lyapunov's theorems for them.
+
+\inputleannode{def:isUniformlyStableDTLTV}
+
+\inputleannode{def:isUniformlyExponentiallyStableDTLTV}
+
+\inputleannode{thm:isUniformlyStableDTLTV-of-dtLyapunov-nonpos}
+
+\inputleannode{thm:matNorm2-dtSTM-le-sqrt-of-dtLyapunov-nonpos}
+
+\inputleannode{thm:le-of-dtLyapunov-le-neg}
+
+\inputleannode{thm:isUniformlyExponentiallyStableDTLTV-of-dtLyapunov-le-neg}
+
+\inputleannode{thm:sqrt-dotProduct-le-rpow-of-dtLyapunov-le-neg}
+
 \section{Continuous-time solutions}
 
 The state transition matrix of the ODE chapter (\cref{def:stateTransitionMatrix}) gives the

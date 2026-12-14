@@ -1547,7 +1547,7 @@ theorem hasDerivWithinAt_matrix_of_entries {f : ℝ → Matrix (Fin n) (Fin n) �
 
 /-- Helper (no book label, l08 state transition matrix): `X(t)c` solves `ẋ = A(t)x` when `X` solves
 `Ẋ = A(t)X`. -/
-private theorem IsLTVMatSolutionOn.mulVec {I : Set ℝ} {A X : ℝ → Matrix (Fin n) (Fin n) ℝ}
+theorem IsLTVMatSolutionOn.mulVec {I : Set ℝ} {A X : ℝ → Matrix (Fin n) (Fin n) ℝ}
     (hX : IsLTVMatSolutionOn I A X) (c : Fin n → ℝ) :
     IsLTVSolutionOn I A (fun t => X t *ᵥ c) := by
   choose hc S hS hd using hX
@@ -2149,7 +2149,7 @@ private theorem stm_change_of_variables_aux (I : Set ℝ) (hI : I.OrdConnected)
   rw [key, Matrix.mul_assoc, Matrix.mul_nonsing_inv _ (hPinv t₀ ht₀), Matrix.mul_one]
 
 /-- Helper (no book label, l08:lem:shift): `Φ(t + T, τ + T) = Φ(t, τ)` when `A` is `T`-periodic. -/
-private theorem stm_shift_of_periodic {A : ℝ → Matrix (Fin n) (Fin n) ℝ} {T : ℝ}
+theorem stm_shift_of_periodic {A : ℝ → Matrix (Fin n) (Fin n) ℝ} {T : ℝ}
     (hA : IsPiecewiseContinuousOn Set.univ A) (hper : ∀ t, A (t + T) = A t) (t τ : ℝ) :
     stm A (t + T) (τ + T) = stm A t τ := by
   have hI : (Set.univ : Set ℝ).OrdConnected := Set.ordConnected_univ
