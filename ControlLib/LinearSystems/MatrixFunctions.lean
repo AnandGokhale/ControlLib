@@ -1090,6 +1090,17 @@ private theorem jordan_form (A : Matrix (Fin n) (Fin n) ℂ) {s : ℕ} (lam : Fi
     simp [hi']
   · simp
 
+/-- Helper (no book label): the Jordan form of a complex matrix in George's block layout,
+`A = M J M⁻¹` with `J = jordanMatrix (λ ∘ ev) k (finSigmaFinEquiv.trans (finCongr h))`, the block
+eigenvalues taken from an injective listing `λ` of the spectrum. -/
+theorem exists_eq_mul_jordanMatrix_mul_inv (A : Matrix (Fin n) (Fin n) ℂ) {s : ℕ}
+    (lam : Fin s → ℂ) (hlam : Function.Injective lam) (hσ : Set.range lam = spectrum ℂ A) :
+    ∃ (q : ℕ) (ev : Fin q → Fin s) (k : Fin q → ℕ) (h : ∑ b, k b = n)
+      (M : Matrix (Fin n) (Fin n) ℂ), IsUnit M.det ∧
+      A = M * jordanMatrix (fun b => lam (ev b)) k (finSigmaFinEquiv.trans (finCongr h)) * M⁻¹ := by
+  obtain ⟨q, ev, k, h, M, -, -, hM, -, -, hA, -⟩ := jordan_form A lam hlam hσ
+  exact ⟨q, ev, k, h, M, hM, hA⟩
+
 /-! ## From `Foundations/MatrixFunction.lean` -/
 
 /-- The partial sum `p_N(A) = ∑_{k=0}^{N} cₖ Aᵏ` of the matrix power series with coefficients `c`,

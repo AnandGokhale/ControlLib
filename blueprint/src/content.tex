@@ -3785,6 +3785,201 @@ interpolation formula $f(A) = p(A)$, and the spectral mapping theorem.
 
 \inputleannode{thm:posDef-matFun-iff}
 
+\section{Solutions of continuous-time LTI systems}
+
+Zero-input and forced responses, modes, phase portraits, change of basis and sampled-data
+systems, with classical solutions for piecewise-continuous inputs (Pappas, Chapter 7).
+
+\subsection{Zero-input solutions, modes and the state transition matrix}
+
+The zero-input solution $x(t) = e^{At}x_0$, the state transition matrix $\Phi(t, t_0) =
+e^{A(t-t_0)}$, and the modes of $\dot x = Ax$.
+
+\inputleannode{thm:modes-diagonalizable}
+
+\inputleannode{thm:existsUnique-hasDerivAt-mulVec}
+
+\inputleannode{thm:eq-exp-smul-mulVec-of-hasDerivAt}
+
+\inputleannode{thm:existsUnique-hasDerivAt-mulVec-at}
+
+\inputleannode{thm:hasDerivAt-exp-sub-smul-mulVec}
+
+\inputleannode{thm:eq-exp-sub-smul-mulVec-of-hasDerivAt}
+
+\inputleannode{thm:eq-exp-sub-smul-mulVec-apply-of-hasDerivAt}
+
+\inputleannode{thm:det-exp-sub-smul}
+
+\inputleannode{thm:apply-eq-exp-mul-smul-of-mulVec-eq-smul}
+
+\inputleannode{thm:apply-eq-cexp-mul-smul-of-complexify-mulVec-eq-smul}
+
+\inputleannode{thm:exists-apply-eq-sum-pow-mul-cexp}
+
+\inputleannode{thm:exists-apply-eq-sum-pow-mul-exp-mul-cos-add-sin}
+
+\subsection{Phase portraits of planar systems}
+
+Nodes, saddles, foci and centers of $\dot x = Ax$ with $A \in \mathbb{R}^{2\times 2}$, the real Jordan form of a
+complex eigenvalue pair, polar coordinates, and the trace--determinant classification.
+
+\inputleannode{thm:expm-rotation}
+
+\inputleannode{def:isStableNode}
+
+\inputleannode{def:isUnstableNode}
+
+\inputleannode{def:isSaddle}
+
+\inputleannode{def:isStableFocus}
+
+\inputleannode{def:isUnstableFocus}
+
+\inputleannode{def:isCenter}
+
+\inputleannode{thm:real-jordan-isUnit-det}
+
+\inputleannode{thm:real-jordan-inv-mul-mul}
+
+\inputleannode{thm:isStableNode-iff}
+
+\inputleannode{thm:isUnstableNode-iff}
+
+\inputleannode{thm:isSaddle-iff}
+
+\inputleannode{thm:polar-hasDerivAt-radius}
+
+\inputleannode{thm:polar-radius-eq}
+
+\inputleannode{thm:polar-exists-angle}
+
+\inputleannode{thm:polar-hasDerivAt-angle}
+
+\inputleannode{thm:polar-angle-eq}
+
+\inputleannode{thm:isStableFocus-iff}
+
+\inputleannode{thm:isUnstableFocus-iff}
+
+\inputleannode{thm:isCenter-iff}
+
+\inputleannode{thm:isSaddle-of-det-neg}
+
+\inputleannode{thm:isStableNode-or-isUnstableNode}
+
+\inputleannode{thm:isStableNode-of-trace-neg}
+
+\inputleannode{thm:isUnstableNode-of-trace-pos}
+
+\inputleannode{thm:isStableFocus-or-isUnstableFocus-or-isCenter}
+
+\inputleannode{thm:isStableFocus-of-trace-neg}
+
+\inputleannode{thm:isUnstableFocus-of-trace-pos}
+
+\inputleannode{thm:isCenter-of-trace-eq-zero}
+
+\inputleannode{thm:charpoly-eq-X-sub-C-trace-div-two-sq}
+
+\inputleannode{thm:isDiagonalizable-iff-eq-trace-div-two-smul-one}
+
+\inputleannode{thm:zero-mem-spectrum-complexify-of-det-eq-zero}
+
+\subsection{The forced response, change of basis and invariants}
+
+Piecewise-continuous inputs and classical solutions, variation of constants, the output
+response, change of state coordinates, and what a similarity transformation leaves invariant.
+
+\inputleannode{def:isPiecewiseContinuous}
+
+\inputleannode{def:isJordanForm}
+
+\inputleannode{def:isCTSolutionOn}
+
+\inputleannode{def:finalState}
+
+\inputleannode{thm:invariants-norm}
+
+\inputleannode{thm:isCTSolutionOn-finalState}
+
+\inputleannode{thm:finalState-zero}
+
+\inputleannode{thm:eq-finalState-of-isCTSolutionOn}
+
+\inputleannode{thm:isCTSolutionOn-exp-sub-smul-mulVec-add-integral}
+
+\inputleannode{thm:exp-sub-smul-mulVec-add-integral-self}
+
+\inputleannode{thm:eq-exp-sub-smul-mulVec-add-integral-of-isCTSolutionOn}
+
+\inputleannode{thm:output-eq-of-isCTSolutionOn}
+
+\inputleannode{thm:isCTSolutionOn-conj-mulVec}
+
+\inputleannode{thm:output-eq-conj-mulVec}
+
+\inputleannode{thm:isCTSolutionOn-inv-mulVec-of-conj}
+
+\inputleannode{thm:output-eq-inv-mulVec-of-conj}
+
+\inputleannode{thm:inv-mulVec-eq-of-conj}
+
+\inputleannode{thm:response-conj-eq}
+
+\inputleannode{thm:eval-charpoly-complexify-conj}
+
+\inputleannode{thm:spectrum-complexify-conj}
+
+\inputleannode{thm:algMult-complexify-conj}
+
+\inputleannode{thm:exp-smul-conj}
+
+\inputleannode{thm:exists-complexify-conj-eq-of-isJordanForm}
+
+\inputleannode{thm:exists-complexify-eq-of-conj-of-isJordanForm}
+
+\inputleannode{thm:charpoly-complexify-conj-eq-prod}
+
+\inputleannode{thm:exists-exp-smul-apply-eq-sum-pow-mul-cexp}
+
+\inputleannode{thm:exists-exp-smul-conj-apply-eq-sum-pow-mul-cexp}
+
+\inputleannode{thm:geoMult-complexify-conj}
+
+\inputleannode{thm:mul-exp-smul-conj-mul}
+
+\inputleannode{thm:mul-pow-conj-mul}
+
+\inputleannode{thm:complexify-mulVec-eq-smul-iff-conj}
+
+\subsection{Sampled-data systems}
+
+Zero-order hold, the sampled discrete-time LTI model $(e^{AT}, B_d, C, D)$, formulas for $B_d$, and
+the eigenvalues of $e^{AT}$.
+
+\inputleannode{def:isZOH}
+
+\inputleannode{def:sampledB}
+
+\inputleannode{thm:isTrajectory-sampled-of-isZOH}
+
+\inputleannode{thm:sampled-output-eq-of-isZOH}
+
+\inputleannode{thm:hasSum-sampledB}
+
+\inputleannode{thm:exists-hasSum-sampledB-eq-mul}
+
+\inputleannode{thm:sampledB-eq-inv-mul-exp-sub-one-mul}
+
+\inputleannode{thm:sampledB-eq-exp-sub-one-mul-inv-mul}
+
+\inputleannode{thm:exp-smul-fromBlocks-eq-fromBlocks-exp-sampledB}
+
+\inputleannode{thm:charpoly-complexify-exp-smul-eq-prod}
+
+\inputleannode{thm:re-neg-iff-norm-cexp-mul-lt-one}
+
 \section{Continuous-time solutions}
 
 The state transition matrix of the ODE chapter (\cref{def:stateTransitionMatrix}) gives the
