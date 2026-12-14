@@ -4492,6 +4492,132 @@ Uniform and uniform exponential stability of $x(t+1) = A(t)x(t)$, and Lyapunov's
 
 \inputleannode{thm:sqrt-dotProduct-le-rpow-of-dtLyapunov-le-neg}
 
+\section{Input--output stability}
+
+Bounded-input bounded-output stability of $\dot x = A(t)x + B(t)u$, $y = C(t)x + D(t)u$ and of linear time-invariant systems, gains, the converse results, discrete-time BIBO stability, input-to-state stability, $L_2$ gains, causality and the small-gain theorem (Pappas, Chapter 12).
+
+\subsection{BIBO stability and gains}
+
+The impulse response, the zero-state output, uniform BIBO stability and its gain; the kernel characterization for time-varying systems, the impulse-response characterization for time-invariant systems, and the SISO gain.
+
+\inputleannode{def:matNormInf}
+
+\inputleannode{def:forcedOutput}
+
+\inputleannode{def:isBIBOStable}
+
+\inputleannode{def:isBIBOGainBound}
+
+\inputleannode{def:ltvImpulseResponse}
+
+\inputleannode{def:ltvZeroStateOutput}
+
+\inputleannode{def:isUniformBIBOGainBound}
+
+\inputleannode{def:isUniformlyBIBOStable}
+
+\inputleannode{thm:uniformlyBIBOStable-const-iff}
+
+\inputleannode{thm:exists-isLeast-isUniformBIBOGainBound}
+
+\inputleannode{thm:isUniformlyBIBOStable-iff-exists-kernel-bound}
+
+\inputleannode{thm:isUniformBIBOGainBound-of-kernel-bound}
+
+\inputleannode{thm:isUniformBIBOGainBound-of-stm-exp-bound}
+
+\inputleannode{thm:isBIBOStable-iff-integrableOn-norm-impulse}
+
+\inputleannode{thm:isBIBOGainBound-of-isBIBOStable}
+
+\inputleannode{thm:isLeast-isBIBOGainBound-siso}
+
+\inputleannode{thm:isLeast-isBIBOGainBound-siso-of-sign}
+
+\inputleannode{thm:tendsto-forcedOutput-step-siso}
+
+\subsection{Hurwitz matrices, discrete time and small gain}
+
+BIBO stability of Hurwitz systems and its converses, discrete-time BIBO stability, causal truncation, and the small-gain theorem.
+
+\inputleannode{def:dtImpulseResponse}
+
+\inputleannode{def:dtZeroStateOutput}
+
+\inputleannode{def:isUniformBIBOGainBoundDT}
+
+\inputleannode{def:isUniformlyBIBOStableDT}
+
+\inputleannode{thm:isHurwitz-of-isBIBOStable-minimal}
+
+\inputleannode{thm:isHurwitz-of-isBIBOStable-distinct}
+
+\inputleannode{thm:isUniformlyBIBOStableDT-iff-kernel-bound}
+
+\inputleannode{thm:isHurwitz-isBIBOStable}
+
+\inputleannode{thm:isBIBOStable-of-isAsymptoticallyStable}
+
+\inputleannode{thm:isUniformlyBIBOStableDT-const-iff-summable-vectorNorm}
+
+\inputleannode{thm:isSchur-summable-vectorNorm-mul-pow-mul}
+
+\inputleannode{thm:ltvZeroStateOutput-le-on-Icc}
+
+\inputleannode{thm:small-gain-e1-le}
+
+\inputleannode{thm:small-gain-e2-le}
+
+\inputleannode{thm:small-gain-y1-le}
+
+\inputleannode{thm:small-gain-y2-le}
+
+\inputleannode{thm:isUniformlyBIBOStable-add-of-small-gain}
+
+\inputleannode{thm:isUniformBIBOGainBound-add-of-small-gain}
+
+\subsection{Input-to-state stability and \texorpdfstring{$L_2$}{L2} gains}
+
+Input-to-state stability with exponential decay and linear gain, its Lyapunov characterization, $L_2$ gains and the bounded-real inequality.
+
+\inputleannode{def:isISSWith}
+
+\inputleannode{def:isISS}
+
+\inputleannode{def:isBIBS}
+
+\inputleannode{def:isL2GainBound}
+
+\inputleannode{def:isFiniteGainL2Stable}
+
+\inputleannode{thm:exists-isLeast-l2GainBound}
+
+\inputleannode{thm:isISSWith-of-matNorm2-stm-le}
+
+\inputleannode{thm:exists-matNorm2-stm-le-exp-of-isISS}
+
+\inputleannode{thm:isUniformlyBIBOStable-of-isISSWith}
+
+\inputleannode{thm:isUniformBIBOGainBound-of-isISSWith}
+
+\inputleannode{thm:isHurwitz-iff-isISS-const}
+
+\inputleannode{thm:isBIBS-const-of-isHurwitz}
+
+\inputleannode{thm:isISS-const-iff-forall-isISS-const}
+
+\inputleannode{thm:isISSWith-const-of-matNorm2-exp-le}
+
+\inputleannode{thm:exists-hasDerivWithinAt-quadForm-le-of-lyapunov-eq}
+
+\inputleannode{thm:sqrt-dotProduct-le-max-of-lyapunov-eq}
+
+\inputleannode{thm:isISSWith-const-of-lyapunov-eq}
+
+\inputleannode{thm:integral-output-sq-le-of-boundedReal}
+
+\inputleannode{thm:isL2GainBound-const-of-boundedReal}
+
 \section{Controllability of linear systems}
 
 Controllability of $\dot x = Ax + Bu$ on $[0, T]$ with square-integrable inputs, the controllability Gramian, the minimum-energy input, the Kalman rank and Popov--Belevitch--Hautus tests, the infinite-horizon Gramian, discrete-time reachability, the reachability operator and its adjoint, and controllability of linear time-varying systems (Pappas, Chapter 13).
