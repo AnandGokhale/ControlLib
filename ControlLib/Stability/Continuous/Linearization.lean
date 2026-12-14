@@ -6,6 +6,7 @@ Authors: Anand Gokhale
 module
 
 public import ControlLib.Analysis.FrechetDerivative
+public import ControlLib.LinearSystems.SystemModels
 public import ControlLib.MatrixAlgebra.QuadraticForm
 public import ControlLib.MatrixAlgebra.Complexify
 public import ControlLib.LinearSystems.Stability.DefsStability
@@ -43,7 +44,9 @@ system whose state equation is `ẋ = f(x)` (`s.F t x () = f x`):
   which is its own linearization.
 
 Time-varying systems `ẋ = f(t, x)`, `A(t) = ∂f/∂x(t, x_eq)`, with `f` and its Jacobian
-Lipschitz near `x_eq` uniformly in `t`:
+Lipschitz near `x_eq` uniformly in `t`. The linearization is
+`s.linearization (fun _ => x_eq) (fun _ => ())`, the system `x̂' = A(t) x̂` in the deviation
+`x̂ = x - x_eq`, so its equilibrium is the origin:
 
 * `ContinuousSystem.locallyExponentiallyStable_of_linearization_zero` — Lyapunov's indirect
   method for time-varying systems: exponential stability of `ẋ = A(t)x` gives that of the origin.
@@ -407,11 +410,33 @@ private lemma norm_linearization_remainder_le {Y : Type*} {s : ContinuousSystem 
   simp only [h_eq t, sub_zero] at h
   exact h.trans (mul_le_mul_of_nonneg_right (half_le_self L₁.coe_nonneg) (sq_nonneg _))
 
+/-- With the input space `Unit`, the linearization at a constant reference `(x_eq, ())` has the
+state equation `x̂' = A(t) x̂`, `A(t) = ∂f/∂x(t, x_eq)`. -/
+private lemma linearization_F_unit {Y : Type*} [NormedAddCommGroup Y] [NormedSpace ℝ Y]
+    (s : ContinuousSystem ℝⁿ Unit Y) (x_eq : ℝⁿ) (t : ℝ) (x : ℝⁿ) :
+    (s.linearization (fun _ => x_eq) (fun _ => ())).toContinuousSystem.F t x () =
+      fderiv ℝ (fun y => s.F t y ()) x_eq x := by
+  rw [ContinuousLTV.toContinuousSystem_F, ContinuousSystem.linearization_A,
+    show ((s.linearization (fun _ => x_eq) (fun _ => ())).B t) () = 0 from map_zero _, add_zero]
+
+/-- The linearization at `(x_eq, ())`, in the deviation `x̂ = x - x_eq`, is exponentially stable at
+the origin if and only if `ẋ = A(t)(x - x_eq)` is exponentially stable at `x_eq`. -/
+private lemma locallyExponentiallyStable_linearization_iff {Y : Type*} [NormedAddCommGroup Y]
+    [NormedSpace ℝ Y] (s : ContinuousSystem ℝⁿ Unit Y) (x_eq : ℝⁿ) :
+    (s.linearization (fun _ => x_eq) (fun _ => ())).toContinuousSystem.LocallyExponentiallyStable
+      0 ↔ (ContinuousSystem.autonomous (fun t x => fderiv ℝ (fun y => s.F t y ()) x_eq (x - x_eq))
+      (fun _ _ => ())).LocallyExponentiallyStable x_eq := by
+  constructor <;> intro h <;>
+    refine h.of_semiconj (ContinuousLinearMap.id ℝ ℝⁿ) one_pos one_pos (fun v => by simp)
+      (fun v => by simp) fun t x => ?_
+  · rw [linearization_F_unit]; simp
+  · rw [linearization_F_unit]; simp
+
 /-- **Exponential stability passes to the linearization** (the "only if" direction of Khalil's
 linearization theorem).  Let `x_eq` be an equilibrium of `ẋ = f(t, x)` with `f` continuously
 differentiable, Lipschitz, and with Lipschitz Jacobian on a ball `D`, uniformly in `t`.  If
-`x_eq` is locally exponentially stable, so it is for the linearization
-`ẋ = A(t)(x - x_eq)`, `A(t) = ∂f/∂x(t, x_eq)`.
+`x_eq` is locally exponentially stable, then the origin is locally exponentially stable for the
+linearization `x̂' = A(t) x̂` at `x_eq`, with `A(t) = ∂f/∂x(t, x_eq)` and `x̂ = x - x_eq`.
 
 The converse Lyapunov function for exponential stability of the nonlinear system serves for the
 linearization near `x_eq`: the two vector fields differ by `O(‖x - x_eq‖²)` and `∂V/∂x` is
@@ -423,11 +448,13 @@ linearization near `x_eq`: the two vector fields differ by `O(‖x - x_eq‖²)`
     $D = \{x : \|x - x_{\mathrm{eq}}\| < r\}$, and $f(t, \cdot)$ and
     $\partial f / \partial x(t, \cdot)$ Lipschitz on $D$, uniformly in $t$.  If $x_{\mathrm{eq}}$ is
     locally exponentially stable (\cref{def:continuousSystem-locallyExponentiallyStable}), then
-    it is a locally exponentially stable equilibrium of the linearization
+    the origin is a locally exponentially stable equilibrium of the linearization at
+    $x_{\mathrm{eq}}$ (\cref{def:continuousSystem-linearization})
     \[
-      \dot x = A(t)(x - x_{\mathrm{eq}}), \qquad
-      A(t) = \frac{\partial f}{\partial x}(t, x_{\mathrm{eq}}).
+      \dot{\hat x} = A(t)\hat x, \qquad
+      A(t) = \frac{\partial f}{\partial x}(t, x_{\mathrm{eq}}),
     \]
+    in the deviation $\hat x = x - x_{\mathrm{eq}}$.
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), the linearization theorem for
     exponential stability, "only if" direction.
@@ -441,6 +468,7 @@ linearization near `x_eq`: the two vector fields differ by `O(‖x - x_eq‖²)`
     (\cref{lem:continuousSystem-isExponentialLyapunovFunction-of-norm-sub-le-sq}); conclude by
     \cref{thm:continuousSystem-isExponentialLyapunovFunction-locallyExponentiallyStable}. -/)]
 theorem ContinuousSystem.locallyExponentiallyStable_linearization {Y : Type*}
+    [NormedAddCommGroup Y] [NormedSpace ℝ Y]
     {s : ContinuousSystem ℝⁿ Unit Y} {x_eq : ℝⁿ} {r : ℝ} (hr : 0 < r)
     (h_eq : ∀ t : ℝ, s.F t x_eq () = 0)
     (hf : ContDiffOn ℝ 1 (fun p : ℝ × ℝⁿ => s.F p.1 p.2 ()) (univ ×ˢ ball x_eq r))
@@ -448,8 +476,9 @@ theorem ContinuousSystem.locallyExponentiallyStable_linearization {Y : Type*}
     (h_jac_lip : ∃ L₁ : ℝ≥0, ∀ t : ℝ,
       LipschitzOnWith L₁ (fderiv ℝ (fun x => s.F t x ())) (ball x_eq r))
     (h_les : s.LocallyExponentiallyStable x_eq) :
-    (ContinuousSystem.autonomous (fun t x => fderiv ℝ (fun y => s.F t y ()) x_eq (x - x_eq))
-      (fun _ _ => ())).LocallyExponentiallyStable x_eq := by
+    (s.linearization (fun _ => x_eq) (fun _ => ())).toContinuousSystem.LocallyExponentiallyStable
+      0 := by
+  rw [locallyExponentiallyStable_linearization_iff]
   obtain ⟨L₁, hL₁⟩ := h_jac_lip
   obtain ⟨c, hc, k, hk, γ, hγ, h_est⟩ := h_les
   -- Step 1. The converse Lyapunov function of the nonlinear system, on `D₀ = ball x_eq r₀`.
@@ -472,8 +501,8 @@ theorem ContinuousSystem.locallyExponentiallyStable_linearization {Y : Type*}
 /-- **Lyapunov's indirect method for time-varying systems** (Khalil).  Let the
 origin be an equilibrium of `ẋ = f(t, x)`, with `f` continuously differentiable on `ℝ × D`,
 `D = {‖x‖ < r}`, and `f(t, ·)` and its Jacobian Lipschitz on `D`, uniformly in `t`.  If the origin
-is exponentially stable for the linear system `ẋ = A(t) x`, `A(t) = ∂f/∂x(t, 0)`, it is so for
-`ẋ = f(t, x)`.
+is exponentially stable for the linearization at the origin, `ẋ = A(t) x` with
+`A(t) = ∂f/∂x(t, 0)`, it is so for `ẋ = f(t, x)`.
 
 Khalil's proof: the differential Lyapunov equation gives `P(t)` for the linear system, and along
 `f = A(t)x + g`,
@@ -486,7 +515,8 @@ time-varying systems. -/
   (statement := /-- Let the origin be an equilibrium of $\dot x = f(t, x)$ on $\mathbb{R}^n$, with
     $f$ continuously differentiable on $\mathbb{R} \times D$, $D = \{x : \|x\| < r\}$, and
     $f(t, \cdot)$ and $\partial f / \partial x(t, \cdot)$ Lipschitz on $D$, uniformly in $t$.  If
-    the origin is an exponentially stable equilibrium of the linear system $\dot x = A(t)x$,
+    the origin is an exponentially stable equilibrium of the linearization at the origin
+    (\cref{def:continuousSystem-linearization}) $\dot x = A(t)x$,
     $A(t) = \frac{\partial f}{\partial x}(t, 0)$, then it is an exponentially stable equilibrium
     of $\dot x = f(t, x)$.
 
@@ -504,13 +534,14 @@ time-varying systems. -/
     (\cref{lem:continuousSystem-isExponentialLyapunovFunction-of-norm-sub-le-sq}); conclude by
     \cref{thm:continuousSystem-isExponentialLyapunovFunction-locallyExponentiallyStable}. -/)]
 theorem ContinuousSystem.locallyExponentiallyStable_of_linearization_zero {Y : Type*}
+    [NormedAddCommGroup Y] [NormedSpace ℝ Y]
     {s : ContinuousSystem ℝⁿ Unit Y} {r : ℝ} (hr : 0 < r) (h_eq : ∀ t : ℝ, s.F t 0 () = 0)
     (hf : ContDiffOn ℝ 1 (fun p : ℝ × ℝⁿ => s.F p.1 p.2 ()) (univ ×ˢ ball 0 r))
     (h_lip : ∃ L : ℝ≥0, ∀ t : ℝ, LipschitzOnWith L (fun x => s.F t x ()) (ball 0 r))
     (h_jac_lip : ∃ L₁ : ℝ≥0, ∀ t : ℝ,
       LipschitzOnWith L₁ (fderiv ℝ (fun x => s.F t x ())) (ball 0 r))
-    (h_lin : (ContinuousSystem.autonomous (fun t x => fderiv ℝ (fun y => s.F t y ()) 0 x)
-      (fun _ _ => ())).LocallyExponentiallyStable 0) :
+    (h_lin : (s.linearization (fun _ => 0) (fun _ => ())).toContinuousSystem
+      |>.LocallyExponentiallyStable 0) :
     s.LocallyExponentiallyStable 0 := by
   obtain ⟨L, hL⟩ := h_lip
   obtain ⟨L₁, hL₁⟩ := h_jac_lip
@@ -533,7 +564,7 @@ theorem ContinuousSystem.locallyExponentiallyStable_of_linearization_zero {Y : T
   have h_sl : sl.toContinuousSystem.zeroInput.LocallyExponentiallyStable 0 :=
     h_lin.of_semiconj (x_eq := (0 : ℝⁿ)) (ContinuousLinearMap.id ℝ ℝⁿ) one_pos one_pos
       (fun v => by simp) (fun v => by simp) fun t v => by
-        rw [hF]
+        rw [hF, linearization_F_unit]
         simp [J]
   -- Step 2. The differential Lyapunov equation with `Q = I` gives `P(t)`;
   -- `V(t, x) = ⟪x, P(t) x⟫` is an exponential Lyapunov function for the linear system.
@@ -567,26 +598,27 @@ systems at an equilibrium `x_eq`, by translating it to the origin, `y = x - x_eq
   (statement := /-- Let $x_{\mathrm{eq}}$ be an equilibrium of $\dot x = f(t, x)$, with $f$
     continuously differentiable on $\mathbb{R} \times D$,
     $D = \{x : \|x - x_{\mathrm{eq}}\| < r\}$, and $f(t, \cdot)$ and
-    $\partial f / \partial x(t, \cdot)$ Lipschitz on $D$, uniformly in $t$.  If $x_{\mathrm{eq}}$
-    is a locally exponentially stable equilibrium of the linearization
-    $\dot x = A(t)(x - x_{\mathrm{eq}})$,
-    $A(t) = \frac{\partial f}{\partial x}(t, x_{\mathrm{eq}})$, then it is locally exponentially
-    stable for $\dot x = f(t, x)$. -/)
+    $\partial f / \partial x(t, \cdot)$ Lipschitz on $D$, uniformly in $t$.  If the origin is a
+    locally exponentially stable equilibrium of the linearization at $x_{\mathrm{eq}}$
+    (\cref{def:continuousSystem-linearization}) $\dot{\hat x} = A(t)\hat x$,
+    $A(t) = \frac{\partial f}{\partial x}(t, x_{\mathrm{eq}})$,
+    $\hat x = x - x_{\mathrm{eq}}$, then $x_{\mathrm{eq}}$ is locally exponentially stable for
+    $\dot x = f(t, x)$. -/)
   (proof := /-- In the coordinates $y = x - x_{\mathrm{eq}}$ the system is
     $\dot y = f(t, y + x_{\mathrm{eq}})$, with the same hypotheses on $\|y\| < r$ and the same
     Jacobian at the origin; apply
     \cref{thm:continuousSystem-locallyExponentiallyStable-of-linearization-zero} and translate
     back (\cref{lem:continuousSystem-locallyExponentiallyStable-of-semiconj}). -/)]
 theorem ContinuousSystem.locallyExponentiallyStable_of_linearization {Y : Type*}
+    [NormedAddCommGroup Y] [NormedSpace ℝ Y]
     {s : ContinuousSystem ℝⁿ Unit Y} {x_eq : ℝⁿ} {r : ℝ} (hr : 0 < r)
     (h_eq : ∀ t : ℝ, s.F t x_eq () = 0)
     (hf : ContDiffOn ℝ 1 (fun p : ℝ × ℝⁿ => s.F p.1 p.2 ()) (univ ×ˢ ball x_eq r))
     (h_lip : ∃ L : ℝ≥0, ∀ t : ℝ, LipschitzOnWith L (fun x => s.F t x ()) (ball x_eq r))
     (h_jac_lip : ∃ L₁ : ℝ≥0, ∀ t : ℝ,
       LipschitzOnWith L₁ (fderiv ℝ (fun x => s.F t x ())) (ball x_eq r))
-    (h_lin : (ContinuousSystem.autonomous
-      (fun t x => fderiv ℝ (fun y => s.F t y ()) x_eq (x - x_eq))
-      (fun _ _ => ())).LocallyExponentiallyStable x_eq) :
+    (h_lin : (s.linearization (fun _ => x_eq) (fun _ => ())).toContinuousSystem
+      |>.LocallyExponentiallyStable 0) :
     s.LocallyExponentiallyStable x_eq := by
   obtain ⟨L, hL⟩ := h_lip
   obtain ⟨L₁, hL₁⟩ := h_jac_lip
@@ -610,11 +642,8 @@ theorem ContinuousSystem.locallyExponentiallyStable_of_linearization {Y : Type*}
       rw [h_jac]; simpa [Function.comp_def] using (hL₁ t).comp h_shift.lipschitzOnWith h_maps⟩
     (h_lin.of_semiconj (x_eq := (0 : ℝⁿ)) (ContinuousLinearMap.id ℝ ℝⁿ) one_pos one_pos
       (fun v => by simp) (fun v => by simp) fun t y => by
-        change fderiv ℝ (fun x => s.F t x ()) x_eq (x_eq + (y - 0) - x_eq) =
-          fderiv ℝ (fun z => s'.F t z ()) 0 y
-        rw [h_jac]
-        beta_reduce
-        rw [zero_add, sub_zero, add_sub_cancel_left])
+        rw [linearization_F_unit, linearization_F_unit, h_jac]
+        simp)
   exact h_zero.of_semiconj (ContinuousLinearMap.id ℝ ℝⁿ) one_pos one_pos (fun v => by simp)
     (fun v => by simp) fun t x => by
       change s.F t (0 + (x - x_eq) + x_eq) () = s.F t x ()
@@ -622,28 +651,31 @@ theorem ContinuousSystem.locallyExponentiallyStable_of_linearization {Y : Type*}
 
 /-- **Exponential stability is decided by the linearization** (Khalil): under the
 hypotheses of `ContinuousSystem.locallyExponentiallyStable_linearization`, `x_eq` is locally
-exponentially stable for `ẋ = f(t, x)` if and only if it is so for the linearization. -/
+exponentially stable for `ẋ = f(t, x)` if and only if the origin is so for the linearization at
+`x_eq`. -/
 @[blueprint "thm:continuousSystem-locallyExponentiallyStable-iff-linearization"
   (title := "Exponential stability and the linearization")
   (statement := /-- Under the hypotheses of
     \cref{thm:continuousSystem-locallyExponentiallyStable-linearization}, $x_{\mathrm{eq}}$ is
-    locally exponentially stable for $\dot x = f(t, x)$ if and only if it is for the
-    linearization.
+    locally exponentially stable for $\dot x = f(t, x)$ if and only if the origin is locally
+    exponentially stable for the linearization at $x_{\mathrm{eq}}$
+    (\cref{def:continuousSystem-linearization}).
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), the linearization theorem for
     exponential stability. -/)
   (proof := /-- \Cref{thm:continuousSystem-locallyExponentiallyStable-linearization} and
     \cref{thm:continuousSystem-locallyExponentiallyStable-of-linearization}. -/)]
 theorem ContinuousSystem.locallyExponentiallyStable_iff_linearization {Y : Type*}
+    [NormedAddCommGroup Y] [NormedSpace ℝ Y]
     {s : ContinuousSystem ℝⁿ Unit Y} {x_eq : ℝⁿ} {r : ℝ} (hr : 0 < r)
     (h_eq : ∀ t : ℝ, s.F t x_eq () = 0)
     (hf : ContDiffOn ℝ 1 (fun p : ℝ × ℝⁿ => s.F p.1 p.2 ()) (univ ×ˢ ball x_eq r))
     (h_lip : ∃ L : ℝ≥0, ∀ t : ℝ, LipschitzOnWith L (fun x => s.F t x ()) (ball x_eq r))
     (h_jac_lip : ∃ L₁ : ℝ≥0, ∀ t : ℝ,
       LipschitzOnWith L₁ (fderiv ℝ (fun x => s.F t x ())) (ball x_eq r)) :
-    s.LocallyExponentiallyStable x_eq ↔ (ContinuousSystem.autonomous
-      (fun t x => fderiv ℝ (fun y => s.F t y ()) x_eq (x - x_eq))
-      (fun _ _ => ())).LocallyExponentiallyStable x_eq :=
+    s.LocallyExponentiallyStable x_eq ↔
+      (s.linearization (fun _ => x_eq) (fun _ => ())).toContinuousSystem.LocallyExponentiallyStable
+        0 :=
   ⟨s.locallyExponentiallyStable_linearization hr h_eq hf h_lip h_jac_lip,
     s.locallyExponentiallyStable_of_linearization hr h_eq hf h_lip h_jac_lip⟩
 
