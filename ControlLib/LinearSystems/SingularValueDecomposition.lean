@@ -1,14 +1,14 @@
 /-
-Copyright (c) 2026 Anand Gokhale. All rights reserved.
+Copyright (c) 2026 George J. Pappas. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Anand Gokhale
+Authors: George J. Pappas, Anand Gokhale
 -/
 module
 
+public import ControlLib.LinearSystems.MatrixDecompositions
 public import Mathlib.Analysis.InnerProductSpace.SingularValues
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import Mathlib.LinearAlgebra.UnitaryGroup
-public import ControlLib.MatrixAlgebra.SingularValues
 public import Mathlib.Analysis.CStarAlgebra.Matrix
 public import Mathlib.Analysis.Normed.Module.FiniteDimension
 public import Mathlib.Analysis.InnerProductSpace.Trace
@@ -20,784 +20,951 @@ public import Architect
 # The singular value decomposition
 
 Results of Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter* (1st ed.),
-Chapter 4, on the singular value decomposition: the decomposition of a linear map and of a
-matrix, the range and kernel in terms of the singular vectors, and the induced 2-norm and the
-Frobenius norm in terms of the singular values. The singular values themselves are Mathlib's
-`LinearMap.singularValues`.
+Chapter 4, on the singular value decomposition of a real matrix: existence and uniqueness of the
+singular values, rank, range and null space, and the 2-norm and Frobenius norm. The statements
+and proofs are George Pappas's, from his LinearSystems library.
 -/
 
 @[expose] public section
 
-section svd
+open Matrix
+open scoped Matrix
 
-/-!
-## The singular value decomposition
+namespace LinearSystems
 
-Pappas, Theorem 4.13 (`l04:thm:svd`) and Proposition 4.3 (`l04:pro:svdrank`), for a linear map
-`T : E →ₗ[𝕜] F` between finite-dimensional inner product spaces over `𝕜 = ℝ` or `ℂ`, with Mathlib's
-singular values `T.singularValues` (indexed from `0`, decreasing, the first `rank T` positive).
+variable {n m p : ℕ}
 
-The singular values themselves, and the facts about them that the book proves along with the
-decomposition, are already in Mathlib and are not restated here:
-* `σᵢ²` are the eigenvalues of `T* T`: `LinearMap.sq_singularValues_fin`;
-* `σ₀ ≥ σ₁ ≥ ⋯ ≥ 0`: `LinearMap.singularValues_antitone`, `LinearMap.singularValues_nonneg`;
-* `rank T` is the number of nonzero singular values: `LinearMap.card_support_singularValues`,
-  `LinearMap.support_singularValues`, `LinearMap.singularValues_pos_iff_lt_finrank_range`.
--/
+attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
-namespace LinearMap
-
-open Module Submodule
-
-/-- Only the first `rank T` singular values are nonzero; in particular a nonzero singular value
-`σⱼ` has `j < rank T ≤ min(dim E, dim F)`. -/
-private lemma lt_finrank_range_of_singularValues_ne_zero
-    {𝕜 E F : Type*} [RCLike 𝕜]
-    [NormedAddCommGroup E] [InnerProductSpace 𝕜 E] [FiniteDimensional 𝕜 E]
-    [NormedAddCommGroup F] [InnerProductSpace 𝕜 F] [FiniteDimensional 𝕜 F]
-    (T : E →ₗ[𝕜] F) {j : ℕ}
-    (hj : T.singularValues j ≠ 0) :
-    j < finrank 𝕜 (range T) :=
-  T.singularValues_pos_iff_lt_finrank_range.mp ((T.singularValues_pos_iff_ne_zero j).mpr hj)
-
-/-- **Singular value decomposition.** A linear map `T : E → F` between finite-dimensional inner
-product spaces of dimensions `n` and `m` has an orthonormal basis `v` of `E` and an orthonormal
-basis `u` of `F` with `T vᵢ = σᵢ uᵢ` for `i < min(m, n)` and `T vᵢ = 0` for `m ≤ i < n`, where
-`σ₀ ≥ σ₁ ≥ ⋯ ≥ 0` are the singular values of `T` (indexed from `0`). In matrix terms this is the
-factorization `T = U Σ V*`, with `U`, `V` the unitary matrices whose columns are the `uᵢ`, `vᵢ`.
-
-Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
-(1st ed.), Theorem 4.13. -/
-@[blueprint "thm:linear-map-exists-orthonormalBasis-apply-eq-singularValues-smul"
-  (title := "Singular value decomposition")
-  (statement := /-- Let $T : E \to F$ be a linear map between finite-dimensional inner product
-    spaces over $\mathbb{K} = \mathbb{R}$ or $\mathbb{C}$, with $\dim E = n$ and $\dim F = m$,
-    and let $\sigma_0 \ge \sigma_1 \ge \dots \ge 0$ be its singular values ($\sigma_0^2, \dots,
-    \sigma_{n-1}^2$ are the eigenvalues of $T^{*}T$ in decreasing order, and $\sigma_i = 0$ for
-    $i \ge n$). Then there are an orthonormal basis $v_0, \dots, v_{n-1}$ of $E$ and an
-    orthonormal basis $u_0, \dots, u_{m-1}$ of $F$ such that
-    \[
-    T v_i = \sigma_i u_i \quad (i < \min(m, n)),
-    \qquad
-    T v_i = 0 \quad (m \le i < n).
-    \]
+/-- Dictionary entry `rectDiag` (book l04:thm:svd; module `Foundations/SVD`): the `m × n` matrix
+with `σ₁, …, σ_{min(m,n)}` on its diagonal and `0` elsewhere. -/
+@[blueprint "def:rectDiag"
+  (title := "Rectangular diagonal matrix")
+  (statement := /-- For $p = \min(m, n)$ and numbers $\sigma_{1}, \dots, \sigma_{p}$, the
+    rectangular diagonal matrix $\Sigma \in \mathbb{R}^{m \times n}$ has entries
+    $\Sigma_{ii} = \sigma_{i}$ for $i = 1, \dots, p$ and $\Sigma_{ij} = 0$ for $i \ne j$.
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Theorem 4.13.
-  -/)
-  (proof := /-- The map $T^{*}T$ is self-adjoint and positive semidefinite, so by the spectral
-    theorem it has an orthonormal eigenbasis $v_0, \dots, v_{n-1}$ with eigenvalues
-    $\sigma_0^2 \ge \dots \ge \sigma_{n-1}^2 \ge 0$. For $\sigma_i \ne 0$ put
-    $u_i = \sigma_i^{-1} T v_i$; these are orthonormal, since
-    $\langle T v_i, T v_j\rangle = \langle v_i, T^{*}T v_j\rangle = \sigma_j^2 \delta_{ij}$.
-    For $\sigma_i = 0$, $\lVert T v_i\rVert^2 = \langle v_i, T^{*}T v_i\rangle = 0$, so
-    $T v_i = 0$. Extend the $u_i$ with $\sigma_i \ne 0$ to an orthonormal basis
-    $u_0, \dots, u_{m-1}$ of $F$; there are at most $m$ of them, as there are
-    $\operatorname{rank} T \le m$ nonzero singular values. -/)]
-theorem exists_orthonormalBasis_apply_eq_singularValues_smul
-    {𝕜 E F : Type*} [RCLike 𝕜]
-    [NormedAddCommGroup E] [InnerProductSpace 𝕜 E] [FiniteDimensional 𝕜 E]
-    [NormedAddCommGroup F] [InnerProductSpace 𝕜 F] [FiniteDimensional 𝕜 F]
-    (T : E →ₗ[𝕜] F) {n m : ℕ}
-    (hn : finrank 𝕜 E = n)
-    (hm : finrank 𝕜 F = m) :
-    ∃ (v : OrthonormalBasis (Fin n) 𝕜 E) (u : OrthonormalBasis (Fin m) 𝕜 F),
-      (∀ (i : Fin n) (j : Fin m), (i : ℕ) = j → T (v i) = (T.singularValues i : 𝕜) • u j) ∧
-      ∀ i : Fin n, m ≤ i → T (v i) = 0 := by
-  classical
-  -- `v` is an orthonormal eigenbasis of `T* T`, with eigenvalues `σ₀² ≥ σ₁² ≥ ⋯`.
-  have hT := T.isSymmetric_adjoint_comp_self
-  set v := hT.eigenvectorBasis hn
-  -- The images `T vᵢ` are orthogonal, with `‖T vᵢ‖² = σᵢ²`.
-  have hinner : ∀ i j : Fin n,
-      inner 𝕜 (T (v i)) (T (v j)) = if i = j then ((T.singularValues j ^ 2 : ℝ) : 𝕜) else 0 := by
-    intro i j
-    rw [← LinearMap.adjoint_inner_right, ← LinearMap.comp_apply, hT.apply_eigenvectorBasis hn,
-      inner_smul_right, v.inner_eq_ite, T.sq_singularValues_fin hn, mul_ite, mul_one, mul_zero]
-  have hzero : ∀ i : Fin n, T.singularValues i = 0 → T (v i) = 0 := by
-    intro i hi
-    rw [← inner_self_eq_zero (𝕜 := 𝕜), hinner]
-    simp [hi]
-  have hσn : ∀ j : ℕ, T.singularValues j ≠ 0 → j < n := fun j hj =>
-    (T.lt_finrank_range_of_singularValues_ne_zero hj).trans_le (T.finrank_range_le.trans_eq hn)
-  -- The left singular vectors `uⱼ = σⱼ⁻¹ T vⱼ` for `σⱼ ≠ 0` (the value elsewhere is irrelevant).
-  let w : Fin m → F := fun j =>
-    if h : (j : ℕ) < n then ((T.singularValues j)⁻¹ : 𝕜) • T (v ⟨j, h⟩) else 0
-  have hw : Orthonormal 𝕜 ({j : Fin m | T.singularValues j ≠ 0}.domRestrict w) := by
-    rw [orthonormal_iff_ite]
-    rintro ⟨j, hj⟩ ⟨k, hk⟩
-    have hj' := hσn j hj
-    have hk' := hσn k hk
-    simp only [Set.domRestrict_apply, w, hj', hk', ↓reduceDIte, inner_smul_left,
-      inner_smul_right, hinner, Subtype.mk.injEq, ← Fin.val_inj]
-    split_ifs with h
-    · obtain rfl := Fin.ext h
-      have hσ : (T.singularValues j : 𝕜) ≠ 0 := by exact_mod_cast hj
-      simp only [map_inv₀, RCLike.conj_ofReal, RCLike.ofReal_pow]
-      field_simp
-    · simp
-  -- Extend them to an orthonormal basis `u` of `F`.
-  obtain ⟨u, hu⟩ := hw.exists_orthonormalBasis_extension_of_card_eq (by simp [hm])
-  refine ⟨v, u, fun i j hij => ?_, fun i hi => ?_⟩
-  · by_cases hσ : T.singularValues i = 0
-    · rw [hzero i hσ, hσ, RCLike.ofReal_zero, zero_smul]
-    · -- `σᵢ uᵢ = σᵢ σᵢ⁻¹ T vᵢ = T vᵢ`
-      have hj : T.singularValues j ≠ 0 := by rwa [← hij]
-      have hσ' : (T.singularValues i : 𝕜) ≠ 0 := by exact_mod_cast hσ
-      rw [hu j hj]
-      simp only [w, ← hij, i.isLt, ↓reduceDIte, Fin.eta, smul_smul, mul_inv_cancel₀ hσ',
-        one_smul]
-  · -- For `i ≥ m ≥ rank T` the singular value `σᵢ` vanishes, hence so does `T vᵢ`.
-    apply hzero
-    rw [T.singularValues_eq_zero_iff_le_finrank_range]
-    calc finrank 𝕜 (range T) ≤ finrank 𝕜 F := Submodule.finrank_le _
-      _ = m := hm
-      _ ≤ i := hi
-
-/-- **The range from a singular value decomposition.** If `v`, `u` are orthonormal bases of `E`
-and `F` with `T vᵢ = σᵢ uᵢ` for `i < min(m, n)` and `T vᵢ = 0` for `i ≥ m`, then the range of
-`T` is spanned by the left singular vectors `uᵢ` with `σᵢ ≠ 0`. (That their number, the rank of
-`T`, is the number of nonzero singular values is Mathlib's
-`LinearMap.card_support_singularValues`.)
-
-Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
-(1st ed.), Proposition 4.3. -/
-@[blueprint "lem:linear-map-range-eq-span-singularValues-ne-zero"
-  (title := "The range from a singular value decomposition")
-  (latexEnv := "lemma")
-  (statement := /-- Let $T : E \to F$ be a linear map between finite-dimensional inner product
-    spaces with singular values $\sigma_0 \ge \sigma_1 \ge \dots$, and let
-    $v_0, \dots, v_{n-1}$ and $u_0, \dots, u_{m-1}$ be orthonormal bases of $E$ and $F$ with
-    $T v_i = \sigma_i u_i$ for $i < \min(m, n)$ and $T v_i = 0$ for $m \le i < n$, as in
-    \cref{thm:linear-map-exists-orthonormalBasis-apply-eq-singularValues-smul}. Then
-    \[
-    \mathcal{R}(T) = \operatorname{span}\{u_i : \sigma_i \ne 0\}.
-    \]
-    Since the nonzero singular values are $\sigma_0, \dots, \sigma_{r-1}$ with
-    $r = \operatorname{rank} T$, this is $\operatorname{span}\{u_0, \dots, u_{r-1}\}$.
-
-    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Proposition 4.3.
-  -/)
-  (proof := /-- The range of $T$ is spanned by the images $T v_i$ of the basis vectors. Each is
-    $\sigma_i u_i$ or $0$, so it lies in $\operatorname{span}\{u_i : \sigma_i \ne 0\}$.
-    Conversely, if $\sigma_i \ne 0$ then $i < \operatorname{rank} T \le \min(m, n)$ and
-    $u_i = \sigma_i^{-1} T v_i \in \mathcal{R}(T)$. -/)]
-theorem range_eq_span_singularValues_ne_zero
-    {𝕜 E F : Type*} [RCLike 𝕜]
-    [NormedAddCommGroup E] [InnerProductSpace 𝕜 E] [FiniteDimensional 𝕜 E]
-    [NormedAddCommGroup F] [InnerProductSpace 𝕜 F] [FiniteDimensional 𝕜 F]
-    (T : E →ₗ[𝕜] F) {n m : ℕ}
-    (v : OrthonormalBasis (Fin n) 𝕜 E)
-    (u : OrthonormalBasis (Fin m) 𝕜 F)
-    (hTv : ∀ (i : Fin n) (j : Fin m), (i : ℕ) = j →
-      T (v i) = (T.singularValues i : 𝕜) • u j)
-    (hTv_zero : ∀ i : Fin n, m ≤ i → T (v i) = 0) :
-    range T = span 𝕜 (u '' {j | T.singularValues j ≠ 0}) := by
-  classical
-  apply le_antisymm
-  · -- `T x = ∑ₖ cₖ T vₖ`, and each `T vₖ` is `σₖ uₖ` or `0`.
-    rintro _ ⟨x, rfl⟩
-    rw [← v.sum_repr x, map_sum]
-    refine sum_mem fun k _ => ?_
-    rw [map_smul]
-    refine smul_mem _ _ ?_
-    by_cases hk : (k : ℕ) < m
-    · rw [hTv k ⟨k, hk⟩ rfl]
-      by_cases hσ : T.singularValues k = 0
-      · rw [hσ, RCLike.ofReal_zero, zero_smul]
-        exact zero_mem _
-      · exact smul_mem _ _ (subset_span ⟨⟨k, hk⟩, hσ, rfl⟩)
-    · rw [hTv_zero k (not_lt.mp hk)]
-      exact zero_mem _
-  · -- For `σⱼ ≠ 0`, `uⱼ = σⱼ⁻¹ T vⱼ` lies in the range.
-    rw [span_le]
-    rintro _ ⟨j, hj, rfl⟩
-    have hE : finrank 𝕜 E = n := (finrank_eq_card_basis v.toBasis).trans (Fintype.card_fin n)
-    have hjn : (j : ℕ) < n :=
-      (T.lt_finrank_range_of_singularValues_ne_zero hj).trans_le (T.finrank_range_le.trans_eq hE)
-    have hσ : (T.singularValues j : 𝕜) ≠ 0 := by exact_mod_cast hj
-    have huj : u j = ((T.singularValues j : 𝕜)⁻¹) • T (v ⟨j, hjn⟩) := by
-      rw [hTv ⟨j, hjn⟩ j rfl, smul_smul, inv_mul_cancel₀ hσ, one_smul]
-    rw [SetLike.mem_coe, huj]
-    exact smul_mem _ _ (mem_range_self T _)
-
-/-- **The kernel from a singular value decomposition.** If `v`, `u` are orthonormal bases of `E`
-and `F` with `T vᵢ = σᵢ uᵢ` for `i < min(m, n)` and `T vᵢ = 0` for `i ≥ m`, then the kernel of
-`T` is spanned by the right singular vectors `vᵢ` with `σᵢ = 0`.
-
-Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
-(1st ed.), Proposition 4.3. -/
-@[blueprint "lem:linear-map-ker-eq-span-singularValues-eq-zero"
-  (title := "The kernel from a singular value decomposition")
-  (latexEnv := "lemma")
-  (statement := /-- Let $T : E \to F$ be a linear map between finite-dimensional inner product
-    spaces with singular values $\sigma_0 \ge \sigma_1 \ge \dots$, and let
-    $v_0, \dots, v_{n-1}$ and $u_0, \dots, u_{m-1}$ be orthonormal bases of $E$ and $F$ with
-    $T v_i = \sigma_i u_i$ for $i < \min(m, n)$ and $T v_i = 0$ for $m \le i < n$, as in
-    \cref{thm:linear-map-exists-orthonormalBasis-apply-eq-singularValues-smul}. Then
-    \[
-    \mathcal{N}(T) = \operatorname{span}\{v_i : \sigma_i = 0\}.
-    \]
-    Since the nonzero singular values are $\sigma_0, \dots, \sigma_{r-1}$ with
-    $r = \operatorname{rank} T$, this is $\operatorname{span}\{v_r, \dots, v_{n-1}\}$.
-
-    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Proposition 4.3.
-  -/)
-  (proof := /-- Each $v_i$ with $\sigma_i = 0$ satisfies $T v_i = 0$: either
-    $T v_i = \sigma_i u_i = 0$ or $i \ge m$. Conversely, write $x = \sum_i c_i v_i$. Then
-    $T x = \sum_{i < \min(m,n)} c_i \sigma_i u_i$, and the $u_i$ are independent, so $T x = 0$
-    forces $c_i \sigma_i = 0$ for all $i < \min(m, n)$. For $i \ge m$ we have $\sigma_i = 0$,
-    because only the first $\operatorname{rank} T \le m$ singular values are nonzero. Hence
-    $c_i = 0$ whenever $\sigma_i \ne 0$, and $x \in \operatorname{span}\{v_i : \sigma_i = 0\}$.
-    -/)]
-theorem ker_eq_span_singularValues_eq_zero
-    {𝕜 E F : Type*} [RCLike 𝕜]
-    [NormedAddCommGroup E] [InnerProductSpace 𝕜 E] [FiniteDimensional 𝕜 E]
-    [NormedAddCommGroup F] [InnerProductSpace 𝕜 F] [FiniteDimensional 𝕜 F]
-    (T : E →ₗ[𝕜] F) {n m : ℕ}
-    (v : OrthonormalBasis (Fin n) 𝕜 E)
-    (u : OrthonormalBasis (Fin m) 𝕜 F)
-    (hTv : ∀ (i : Fin n) (j : Fin m), (i : ℕ) = j →
-      T (v i) = (T.singularValues i : 𝕜) • u j)
-    (hTv_zero : ∀ i : Fin n, m ≤ i → T (v i) = 0) :
-    ker T = span 𝕜 (v '' {i | T.singularValues i = 0}) := by
-  classical
-  apply le_antisymm
-  · intro x hx
-    rw [mem_ker] at hx
-    have hF : finrank 𝕜 F = m := (finrank_eq_card_basis u.toBasis).trans (Fintype.card_fin m)
-    -- If `σᵢ ≠ 0`, the coefficient `cᵢ` of `vᵢ` in `x` satisfies `cᵢ σᵢ = ⟪uᵢ, T x⟫ = 0`.
-    have hcoeff : ∀ i : Fin n, T.singularValues i ≠ 0 → v.repr x i = 0 := by
-      intro i hσ
-      have him : (i : ℕ) < m :=
-        (T.lt_finrank_range_of_singularValues_ne_zero hσ).trans_le
-          ((Submodule.finrank_le (range T)).trans_eq hF)
-      have key : inner 𝕜 (u ⟨i, him⟩) (T x) = v.repr x i * T.singularValues i := by
-        conv_lhs => rw [← v.sum_repr x]
-        rw [map_sum, inner_sum, Finset.sum_eq_single i]
-        · rw [map_smul, inner_smul_right, hTv i ⟨i, him⟩ rfl, inner_smul_right,
-            u.inner_eq_ite]
-          simp
-        · -- the other terms vanish: `uᵢ ⟂ uₖ` for `k ≠ i`, and `T vₖ = 0` for `k ≥ m`
-          intro k _ hki
-          rw [map_smul, inner_smul_right]
-          by_cases hk : (k : ℕ) < m
-          · have hne : (⟨i, him⟩ : Fin m) ≠ ⟨k, hk⟩ := fun h =>
-              hki (Fin.ext (congrArg Fin.val h).symm)
-            rw [hTv k ⟨k, hk⟩ rfl, inner_smul_right, u.inner_eq_ite]
-            simp [hne]
-          · rw [hTv_zero k (not_lt.mp hk), inner_zero_right, mul_zero]
-        · simp
-      rw [hx, inner_zero_right, eq_comm, mul_eq_zero] at key
-      exact key.resolve_right (by exact_mod_cast hσ)
-    -- So only the `vᵢ` with `σᵢ = 0` occur in `x`.
-    have hmem : x ∈ span 𝕜 (v.toBasis '' {i | T.singularValues i = 0}) := by
-      rw [Basis.mem_span_image]
-      intro i hi
-      rw [Finset.mem_coe, Finsupp.mem_support_iff, OrthonormalBasis.coe_toBasis_repr_apply] at hi
-      by_contra hσ
-      exact hi (hcoeff i hσ)
-    simpa using hmem
-  · -- Each `vᵢ` with `σᵢ = 0` is in the kernel: `T vᵢ = σᵢ uᵢ = 0` or `i ≥ m`.
-    rw [span_le]
-    rintro _ ⟨i, hi, rfl⟩
-    rw [SetLike.mem_coe, mem_ker]
-    by_cases hk : (i : ℕ) < m
-    · rw [hTv i ⟨i, hk⟩ rfl, show T.singularValues i = 0 from hi, RCLike.ofReal_zero, zero_smul]
-    · exact hTv_zero i (not_lt.mp hk)
-
-end LinearMap
-
-end svd
-
-section svdmatrix
-
-namespace Matrix
-
-/-- The **singular value matrix** `Σ ∈ 𝕜^{m×n}` of `A ∈ 𝕜^{m×n}`: the rectangular diagonal
-matrix whose entry `(i, j)` is the singular value `σᵢ` of `A` when `i = j` and `0` otherwise.
-The singular values `σ₀ ≥ σ₁ ≥ ⋯ ≥ 0` are Mathlib's `LinearMap.singularValues` of `x ↦ A x`:
-the square roots of the eigenvalues of `A* A`, in decreasing order.
-
-Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
-(1st ed.), Theorem 4.13. -/
-@[blueprint "def:matrix-singularValueMatrix"
-  (title := "Singular value matrix")
-  (statement := /-- Let $\mathbb{K}$ be $\mathbb{R}$ or $\mathbb{C}$ and $A \in
-    \mathbb{K}^{m\times n}$, and let $\sigma_0 \ge \sigma_1 \ge \dots \ge 0$ be the
-    \emph{singular values} of $A$: $\sigma_0^2, \dots, \sigma_{n-1}^2$ are the eigenvalues of
-    $A^{*} A$ in decreasing order, and $\sigma_i = 0$ for $i \ge n$. The \emph{singular value
-    matrix} of $A$ is the rectangular diagonal matrix $\Sigma \in \mathbb{K}^{m\times n}$ with
-    \[
-    \Sigma_{ij} = \begin{cases} \sigma_i & i = j, \\ 0 & i \ne j, \end{cases}
-    \qquad 0 \le i < m,\ 0 \le j < n .
-    \]
-    If $A$ has rank $r$, then $\sigma_0, \dots, \sigma_{r-1}$ are positive and the other
-    singular values are $0$, so that
-    $\Sigma = \left[\begin{smallmatrix}\Sigma_r & 0\\ 0 & 0\end{smallmatrix}\right]$ with
-    $\Sigma_r = \operatorname{Diag}(\sigma_0, \dots, \sigma_{r-1})$.
-
-    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Theorem 4.13.
+    Theorem~4.13.
   -/)]
-noncomputable def singularValueMatrix {𝕜 : Type*} [RCLike 𝕜] {m n : ℕ}
-    (A : Matrix (Fin m) (Fin n) 𝕜) : Matrix (Fin m) (Fin n) 𝕜 :=
-  of fun i j ↦ if (i : ℕ) = j then ((toEuclideanLin A).singularValues i : 𝕜) else 0
+def rectDiag {m k : ℕ} (σ : Fin (min m k) → ℝ) : Matrix (Fin m) (Fin k) ℝ :=
+  Matrix.of fun i j => if h : (i : ℕ) = j then σ ⟨i, lt_min i.2 (h ▸ j.2)⟩ else 0
 
-open Module InnerProductSpace in
-/-- The images `T bᵢ` of the eigenvectors of `T* T` are orthogonal, with `‖T bᵢ‖² = σᵢ²`. -/
-private theorem inner_apply_eigenvectorBasis {𝕜 : Type*} [RCLike 𝕜]
-    {E F : Type*} [NormedAddCommGroup E] [InnerProductSpace 𝕜 E] [FiniteDimensional 𝕜 E]
-    [NormedAddCommGroup F] [InnerProductSpace 𝕜 F] [FiniteDimensional 𝕜 F]
-    (T : E →ₗ[𝕜] F) {n : ℕ} (hn : finrank 𝕜 E = n) (i j : Fin n) :
-    ⟪T (T.isSymmetric_adjoint_comp_self.eigenvectorBasis hn i),
-      T (T.isSymmetric_adjoint_comp_self.eigenvectorBasis hn j)⟫_𝕜 =
-      if i = j then ((T.singularValues i ^ 2 : ℝ) : 𝕜) else 0 := by
-  rw [← LinearMap.adjoint_inner_right, ← LinearMap.comp_apply,
-    LinearMap.IsSymmetric.apply_eigenvectorBasis, inner_smul_right,
-    orthonormal_iff_ite.mp (OrthonormalBasis.orthonormal _), T.sq_singularValues_fin hn]
-  split_ifs with h <;> simp [h]
-
-/-- **Singular value decomposition.** Every matrix `A ∈ 𝕜^{m×n}`, `𝕜 = ℝ` or `ℂ`, factors as
-`A = U Σ Vᴴ` with `U`, `V` unitary and `Σ = A.singularValueMatrix` the rectangular diagonal
-matrix of the singular values `σ₀ ≥ σ₁ ≥ ⋯ ≥ 0` of `A` (the square roots of the eigenvalues of
-`A* A`, in decreasing order). Exactly the first `rank A` of them are positive
-(`LinearMap.singularValues_pos_iff_lt_finrank_range`).
-
-Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
-(1st ed.), Theorem 4.13. -/
-@[blueprint "thm:singular-value-decomposition"
+/-- Dictionary entry `IsSVD` (book l04:thm:svd; module `Foundations/SVD`): `A = UΣVᵀ` is a
+singular value decomposition: `U`, `V` orthogonal (`UᵀU = I`, `VᵀV = I`), `Σ = rectDiag σ` with `σ₁
+≥ σ₂ ≥ … ≥ σ_{min(m,n)} ≥ 0`. -/
+@[blueprint "def:isSVD"
   (title := "Singular value decomposition")
-  (statement := /-- Let $\mathbb{K}$ be $\mathbb{R}$ or $\mathbb{C}$, let $A \in
-    \mathbb{K}^{m\times n}$ have singular values $\sigma_0 \ge \sigma_1 \ge \dots \ge 0$, and
-    let $\Sigma \in \mathbb{K}^{m\times n}$ be its singular value matrix
-    (\cref{def:matrix-singularValueMatrix}). Then there exist unitary matrices
-    $U \in \mathbb{K}^{m\times m}$ and $V \in \mathbb{K}^{n\times n}$ ($U^{*} U = I$,
-    $V^{*} V = I$) such that
+  (statement := /-- Let $A \in \mathbb{R}^{m \times n}$ and $p = \min(m, n)$. A \emph{singular value
+    decomposition} of $A$ is a factorization $A = U \Sigma V^\top$ where
+    $U \in \mathbb{R}^{m \times m}$ and $V \in \mathbb{R}^{n \times n}$ are orthogonal
+    ($U^\top U = I$, $V^\top V = I$) and $\Sigma \in \mathbb{R}^{m \times n}$ is the rectangular
+    diagonal matrix (\cref{def:rectDiag}) of the \emph{singular values}
+    $\sigma_{1} \ge \sigma_{2} \ge \dots \ge \sigma_{p} \ge 0$.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Theorem~4.13.
+  -/)]
+def IsSVD {m k : ℕ} (A : Matrix (Fin m) (Fin k) ℝ) (U : Matrix (Fin m) (Fin m) ℝ)
+    (σ : Fin (min m k) → ℝ) (V : Matrix (Fin k) (Fin k) ℝ) : Prop :=
+  Uᵀ * U = 1 ∧ Vᵀ * V = 1 ∧ Antitone σ ∧ (∀ i, 0 ≤ σ i) ∧ A = U * rectDiag σ * Vᵀ
+
+/-- Dictionary entry `matNorm2` (book l04:def:matnorm; module `Foundations/SVD`): the induced
+Euclidean norm `‖A‖₂ = sup_{x ≠ 0} ‖Ax‖₂ / ‖x‖₂`, Euclidean norms as dot products (a real
+`⨆`; `0` when there is no `x ≠ 0`). -/
+@[blueprint "def:matNorm2"
+  (title := "Induced 2-norm of a matrix")
+  (statement := /-- The \emph{induced 2-norm} of $A \in \mathbb{R}^{m \times n}$ is
     \[
-    A = U\Sigma V^{*},
-    \qquad
-    \Sigma_{ij} = \begin{cases} \sigma_i & i = j, \\ 0 & i \ne j. \end{cases}
+    \|A\|_2 = \sup_{x \ne 0} \frac{\|Ax\|_2}{\|x\|_2},
+    \]
+    where $\|x\|_2 = (x^\top x)^{1/2}$ is the Euclidean norm; it is $0$ when $n = 0$.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Definition~4.7.
+  -/)]
+noncomputable def matNorm2 {m k : ℕ} (A : Matrix (Fin m) (Fin k) ℝ) : ℝ :=
+  ⨆ x : {x : Fin k → ℝ // x ≠ 0},
+    Real.sqrt ((A *ᵥ x.1) ⬝ᵥ (A *ᵥ x.1)) / Real.sqrt (x.1 ⬝ᵥ x.1)
+
+/-- Dictionary entry `frobNorm` (book l04:def:matnorm; module `Foundations/SVD`): the Frobenius
+norm `‖A‖_F = (∑ᵢ ∑ⱼ a_{ij}²)^{1/2}`. -/
+@[blueprint "def:frobNorm"
+  (title := "Frobenius norm of a matrix")
+  (statement := /-- The \emph{Frobenius norm} of $A = (a_{ij}) \in \mathbb{R}^{m \times n}$ is
+    \[
+    \|A\|_F = \Bigl(\sum_{i=1}^{m} \sum_{j=1}^{n} a_{ij}^2\Bigr)^{1/2}.
     \]
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Theorem 4.13.
-  -/)
-  (proof := /-- The matrix $A^{*} A$ is Hermitian and positive semidefinite, since
-    $x^{*} A^{*} A x = \lVert Ax\rVert^2 \ge 0$. By the spectral theorem it has an orthonormal
-    eigenbasis $v_0, \dots, v_{n-1}$ with eigenvalues
-    $\sigma_0^2 \ge \sigma_1^2 \ge \dots \ge \sigma_{n-1}^2 \ge 0$. Let $r'$ be the number of
-    positive $\sigma_i$ and put $u_i = \sigma_i^{-1} A v_i$ for $i < r'$. These are orthonormal:
-    $u_i^{*} u_j = v_i^{*} A^{*} A v_j / (\sigma_i \sigma_j) = \sigma_j^2\, v_i^{*} v_j /
-    (\sigma_i \sigma_j) = \delta_{ij}$. For $i \ge r'$, $\lVert Av_i\rVert^2 = \sigma_i^2 = 0$,
-    so $Av_i = 0$. Extend $u_0, \dots, u_{r'-1}$ to an orthonormal basis $u_0, \dots, u_{m-1}$ of
-    $\mathbb{K}^m$, and let $U = [u_0\ \cdots\ u_{m-1}]$, $V = [v_0\ \cdots\ v_{n-1}]$. The
-    $(i,j)$ entry of $U^{*} A V$ is $u_i^{*} A v_j$, which is $\sigma_j u_i^{*} u_j =
-    \sigma_j \delta_{ij}$ for $j < r'$ and $0$ for $j \ge r'$. Thus $U^{*} A V = \Sigma$, and
-    $A = U \Sigma V^{*}$ because $U^{-1} = U^{*}$ and $V^{-1} = V^{*}$. -/)]
-theorem singular_value_decomposition {𝕜 : Type*} [RCLike 𝕜] {m n : ℕ}
-    (A : Matrix (Fin m) (Fin n) 𝕜) :
-    ∃ U ∈ unitaryGroup (Fin m) 𝕜, ∃ V ∈ unitaryGroup (Fin n) 𝕜,
-      A = U * A.singularValueMatrix * Vᴴ := by
-  classical
-  -- `T x = A x` on Euclidean space, `σ₀ ≥ σ₁ ≥ ⋯` its singular values, and `b` an orthonormal
-  -- eigenbasis of `T* T`, with `T* T bⱼ = σⱼ² bⱼ`.
-  set T := toEuclideanLin A
-  set σ := T.singularValues
-  have hn : Module.finrank 𝕜 (EuclideanSpace 𝕜 (Fin n)) = n := finrank_euclideanSpace_fin
-  have hm : Module.finrank 𝕜 (EuclideanSpace 𝕜 (Fin m)) = Fintype.card (Fin m) := by simp
-  set b := T.isSymmetric_adjoint_comp_self.eigenvectorBasis hn
-  have hb : ∀ i j, inner 𝕜 (T (b i)) (T (b j)) = if i = j then ((σ i ^ 2 : ℝ) : 𝕜) else 0 :=
-    inner_apply_eigenvectorBasis T hn
-  -- If `σⱼ = 0` then `‖T bⱼ‖² = σⱼ² = 0`, so `T bⱼ = 0`.
-  have hzero : ∀ j : Fin n, σ j = 0 → T (b j) = 0 := by
-    intro j hj
-    rw [← inner_self_eq_zero (𝕜 := 𝕜), hb, ite_eq_left rfl, hj]
-    simp
-  -- A nonzero `σⱼ` has index `j < rank A ≤ m`, and `j < n`.
-  have hlt_m : ∀ j : ℕ, σ j ≠ 0 → j < m := by
-    intro j hj
-    have hrank : j < Module.finrank 𝕜 (LinearMap.range T) :=
-      T.singularValues_pos_iff_lt_finrank_range.1 ((T.singularValues_pos_iff_ne_zero j).2 hj)
-    exact hrank.trans_le ((Submodule.finrank_le _).trans_eq finrank_euclideanSpace_fin)
-  have hlt_n : ∀ j : ℕ, σ j ≠ 0 → j < n := by
-    intro j hj
-    by_contra h
-    exact hj (T.singularValues_of_finrank_le (by rw [hn]; omega))
-  -- The vectors `wᵢ = σᵢ⁻¹ T bᵢ` for `σᵢ ≠ 0` are orthonormal.
-  let w : Fin m → EuclideanSpace 𝕜 (Fin m) := fun i ↦
-    if h : (i : ℕ) < n then ((σ i)⁻¹ : 𝕜) • T (b ⟨i, h⟩) else 0
-  let s : Set (Fin m) := {i | σ i ≠ 0}
-  have hw : Orthonormal 𝕜 (s.domRestrict w) := by
-    rw [orthonormal_iff_ite]
-    rintro ⟨i, hi⟩ ⟨j, hj⟩
-    simp only [Set.domRestrict_apply, w, dite_eq_left (hlt_n _ hi), dite_eq_left (hlt_n _ hj),
-      inner_smul_left, inner_smul_right, hb]
+    Definition~4.7.
+  -/)]
+noncomputable def frobNorm {m k : ℕ} (A : Matrix (Fin m) (Fin k) ℝ) : ℝ :=
+  Real.sqrt (∑ i, ∑ j, A i j ^ 2)
+
+/-- Helper (no book label, l04:thm:svd): the columns of `M * rectDiag σ`. -/
+theorem mul_rectDiag_apply {k : ℕ} (M : Matrix (Fin p) (Fin m) ℝ)
+    (σ : Fin (min m k) → ℝ) (a : Fin p) (j : Fin k) :
+    (M * rectDiag σ) a j =
+      if h : (j : ℕ) < min m k then M a ⟨j, (lt_min_iff.mp h).1⟩ * σ ⟨j, h⟩ else 0 := by
+  rw [Matrix.mul_apply]
+  split_ifs with h
+  · rw [Finset.sum_eq_single ⟨j, (lt_min_iff.mp h).1⟩]
+    · simp [rectDiag]
+    · intro b _ hb
+      have : (b : ℕ) ≠ j := fun h' => hb (Fin.ext h')
+      simp [rectDiag, this]
+    · simp
+  · refine Finset.sum_eq_zero fun i _ => ?_
+    have : (i : ℕ) ≠ j := fun h' => h (lt_min_iff.mpr ⟨h' ▸ i.2, j.2⟩)
+    simp [rectDiag, this]
+
+/-- Helper (no book label, l04:thm:svd): `rectDiag σ` acting on a vector. -/
+theorem rectDiag_mulVec_apply {k : ℕ} (σ : Fin (min m k) → ℝ) (y : Fin k → ℝ) (i : Fin m) :
+    (rectDiag σ *ᵥ y) i =
+      if h : (i : ℕ) < min m k then σ ⟨i, h⟩ * y ⟨i, (lt_min_iff.mp h).2⟩ else 0 := by
+  simp only [mulVec, dotProduct]
+  split_ifs with h
+  · rw [Finset.sum_eq_single ⟨i, (lt_min_iff.mp h).2⟩]
+    · simp [rectDiag]
+    · intro b _ hb
+      have : (i : ℕ) ≠ b := fun h' => hb (Fin.ext h'.symm)
+      simp [rectDiag, this]
+    · simp
+  · refine Finset.sum_eq_zero fun j _ => ?_
+    have : (i : ℕ) ≠ j := fun h' => h (lt_min_iff.mpr ⟨i.2, h' ▸ j.2⟩)
+    simp [rectDiag, this]
+
+/-- Helper (no book label, l04:thm:svd): matrix consequences of an SVD `A = UΣVᵀ`. -/
+theorem isSVD_matrix_identities {k : ℕ} {A : Matrix (Fin m) (Fin k) ℝ} {U : Matrix (Fin m) (Fin m)
+    ℝ}
+    {σ : Fin (min m k) → ℝ} {V : Matrix (Fin k) (Fin k) ℝ} (h : IsSVD A U σ V) :
+    U * Uᵀ = 1 ∧ V * Vᵀ = 1 ∧ A * V = U * rectDiag σ ∧ Uᵀ * A = rectDiag σ * Vᵀ ∧
+    Aᵀ * A = V * ((rectDiag σ)ᵀ * rectDiag σ) * Vᵀ := by
+  obtain ⟨hU, hV, -, -, hA⟩ := h
+  refine ⟨mul_eq_one_comm.mp hU, mul_eq_one_comm.mp hV, ?_, ?_, ?_⟩
+  · rw [hA, Matrix.mul_assoc, hV, Matrix.mul_one]
+  · rw [hA, ← Matrix.mul_assoc, ← Matrix.mul_assoc, hU, Matrix.one_mul]
+  · rw [hA]
+    simp only [transpose_mul, transpose_transpose, Matrix.mul_assoc]
+    rw [← Matrix.mul_assoc Uᵀ U, hU, Matrix.one_mul]
+
+/-- Helper (no book label, l04:pro:svdrank): `A vⱼ = σⱼ uⱼ` (`0` for `j ≥ min(m,n)`). -/
+theorem mulVec_col_of_isSVD {k : ℕ} {A : Matrix (Fin m) (Fin k) ℝ}
+    {U : Matrix (Fin m) (Fin m) ℝ} {σ : Fin (min m k) → ℝ} {V : Matrix (Fin k) (Fin k) ℝ}
+    (h : IsSVD A U σ V) (j : Fin k) :
+    A *ᵥ (fun r => V r j) = fun a =>
+      if hj : (j : ℕ) < min m k then U a ⟨j, (lt_min_iff.mp hj).1⟩ * σ ⟨j, hj⟩ else 0 := by
+  funext a
+  rw [← mul_rectDiag_apply, ← (isSVD_matrix_identities h).2.2.1]
+  simp [mulVec, dotProduct, Matrix.mul_apply]
+
+/-- `l04:pro:svdrank` If `A = UΣVᵀ` is an SVD with `r` nonzero singular values, then `rank A = r`,
+`ℛ(A) = span{u₁, …, u_r}` and `𝒩(A) = span{v_{r+1}, …, vₙ}`.
+DECISION: "`r` nonzero singular values" is `r ≤ min(m,n)` and `σᵢ ≠ 0 ↔ i < r` (the nonzero
+ones come first since `σ` is antitone). -/
+private theorem svd_rank {m : ℕ} (A : Matrix (Fin m) (Fin n) ℝ) (U : Matrix (Fin m) (Fin m) ℝ)
+    (σ : Fin (min m n) → ℝ) (V : Matrix (Fin n) (Fin n) ℝ) (h : IsSVD A U σ V) (r : ℕ)
+    (hrle : r ≤ min m n) (hr : ∀ i : Fin (min m n), ((i : ℕ) < r ↔ σ i ≠ 0)) :
+    A.rank = r ∧
+    LinearMap.range A.mulVecLin =
+      Submodule.span ℝ ((fun i r' => U r' i) '' {i : Fin m | (i : ℕ) < r}) ∧
+    LinearMap.ker A.mulVecLin =
+      Submodule.span ℝ ((fun j r' => V r' j) '' {j : Fin n | r ≤ (j : ℕ)}) := by
+  obtain ⟨hUU, hVV, -, hUA, -⟩ := isSVD_matrix_identities h
+  have hσ0 : ∀ i : Fin (min m n), r ≤ (i : ℕ) → σ i = 0 := fun i hi => by
+    by_contra h0
+    have := (hr i).mpr h0
+    omega
+  have hrange : LinearMap.range A.mulVecLin =
+      Submodule.span ℝ ((fun i r' => U r' i) '' {i : Fin m | (i : ℕ) < r}) := by
+    apply le_antisymm
+    · rintro _ ⟨x, rfl⟩
+      rw [Matrix.mulVecLin_apply]
+      have hx : A *ᵥ x = U *ᵥ (rectDiag σ *ᵥ (Vᵀ *ᵥ x)) := by
+        rw [mulVec_mulVec, mulVec_mulVec, ← h.2.2.2.2]
+      rw [hx]
+      set z := rectDiag σ *ᵥ (Vᵀ *ᵥ x)
+      have hz : U *ᵥ z = ∑ i, z i • fun r' => U r' i := by
+        ext a
+        simp [mulVec, dotProduct, Finset.sum_apply, mul_comm]
+      rw [hz]
+      refine Submodule.sum_mem _ fun i _ => ?_
+      by_cases hi : (i : ℕ) < r
+      · exact Submodule.smul_mem _ _ (Submodule.subset_span ⟨i, hi, rfl⟩)
+      · have hzi : z i = 0 := by
+          simp only [z, rectDiag_mulVec_apply]
+          split_ifs with hk
+          · rw [hσ0 _ (not_lt.mp hi), zero_mul]
+          · rfl
+        rw [hzi, zero_smul]
+        exact zero_mem _
+    · rw [Submodule.span_le]
+      rintro _ ⟨i, hi, rfl⟩
+      have hik : (i : ℕ) < min m n := lt_of_lt_of_le hi hrle
+      have hin : (i : ℕ) < n := (lt_min_iff.mp hik).2
+      have hne := (hr ⟨i, hik⟩).mp hi
+      refine ⟨(σ ⟨i, hik⟩)⁻¹ • fun r' => V r' ⟨i, hin⟩, ?_⟩
+      rw [Matrix.mulVecLin_apply, mulVec_smul, mulVec_col_of_isSVD h]
+      funext a
+      simp only [hik, dite_eq_left, Pi.smul_apply, smul_eq_mul]
+      field_simp
+  have hker : LinearMap.ker A.mulVecLin =
+      Submodule.span ℝ ((fun j r' => V r' j) '' {j : Fin n | r ≤ (j : ℕ)}) := by
+    apply le_antisymm
+    · intro x hx
+      rw [LinearMap.mem_ker, Matrix.mulVecLin_apply] at hx
+      set y := Vᵀ *ᵥ x
+      have hy : rectDiag σ *ᵥ y = 0 := by
+        have : Uᵀ *ᵥ (A *ᵥ x) = rectDiag σ *ᵥ y := by
+          rw [mulVec_mulVec, hUA, ← mulVec_mulVec]
+        rw [← this, hx, mulVec_zero]
+      have hxy : x = ∑ j, y j • fun r' => V r' j := by
+        have : x = V *ᵥ y := by rw [mulVec_mulVec, hVV, one_mulVec]
+        conv_lhs => rw [this]
+        ext a
+        simp [mulVec, dotProduct, Finset.sum_apply, mul_comm]
+      rw [hxy]
+      refine Submodule.sum_mem _ fun j _ => ?_
+      by_cases hj : r ≤ (j : ℕ)
+      · exact Submodule.smul_mem _ _ (Submodule.subset_span ⟨j, hj, rfl⟩)
+      · push Not at hj
+        have hjk : (j : ℕ) < min m n := lt_of_lt_of_le hj hrle
+        have hjm : (j : ℕ) < m := (lt_min_iff.mp hjk).1
+        have h1 := congrFun hy ⟨j, hjm⟩
+        rw [rectDiag_mulVec_apply, dite_eq_left hjk] at h1
+        have hne := (hr ⟨j, hjk⟩).mp hj
+        have hyj : y j = 0 := (mul_eq_zero.mp h1).resolve_left hne
+        rw [hyj, zero_smul]
+        exact zero_mem _
+    · rw [Submodule.span_le]
+      rintro _ ⟨j, hj, rfl⟩
+      rw [SetLike.mem_coe, LinearMap.mem_ker, Matrix.mulVecLin_apply,
+        mulVec_col_of_isSVD h]
+      funext a
+      split_ifs with hjk
+      · rw [hσ0 ⟨j, hjk⟩ hj, mul_zero]
+        rfl
+      · rfl
+  refine ⟨?_, hrange, hker⟩
+  have hrm : r ≤ m := hrle.trans (min_le_left m n)
+  have himg : (fun i r' => U r' i) '' {i : Fin m | (i : ℕ) < r} =
+      Set.range (U.col ∘ Fin.castLE hrm) := by
+    ext v
+    constructor
+    · rintro ⟨i, hi, rfl⟩
+      exact ⟨⟨i, hi⟩, rfl⟩
+    · rintro ⟨i, rfl⟩
+      exact ⟨_, i.2, rfl⟩
+  have hunit : IsUnit U := (Matrix.isUnit_iff_isUnit_det U).mpr
+    (Matrix.isUnit_det_of_left_inverse h.1)
+  have hli : LinearIndependent ℝ U.col := linearIndependent_col_iff_isUnit.mpr hunit
+  rw [Matrix.rank, hrange, himg, finrank_span_eq_card (hli.comp _ (Fin.castLE_injective hrm)),
+    Fintype.card_fin]
+
+/-- Helper (no book label, l04:thm:svd): a product over `Fin m` of a function that is `f` on the
+first `k` indices and `c` afterwards. -/
+theorem prod_dite_lt_eq_mul_pow {M : Type*} [CommMonoid M] {k m : ℕ} (hk : k ≤ m) (f : Fin k → M)
+    (c : M) :
+    ∏ i : Fin m, (if h : (i : ℕ) < k then f ⟨i, h⟩ else c) = (∏ i, f i) * c ^ (m - k) := by
+  let g : ℕ → M := fun j => if h : j < k then f ⟨j, h⟩ else c
+  have h1 : ∏ i : Fin m, (if h : (i : ℕ) < k then f ⟨i, h⟩ else c) =
+      ∏ j ∈ Finset.range m, g j :=
+    Fin.prod_univ_eq_prod_range g m
+  have h2 : ∏ i, f i = ∏ j ∈ Finset.range k, g j := by
+    rw [← Fin.prod_univ_eq_prod_range g k]
+    exact Finset.prod_congr rfl fun i _ => by simp [g]
+  rw [h1, h2, ← Finset.prod_range_mul_prod_Ico g hk]
+  congr 1
+  rw [Finset.prod_congr rfl (fun j hj => dite_eq_right (by simp at hj; omega)), Finset.prod_const,
+    Nat.card_Ico]
+
+/-- Helper (no book label, l04:thm:svd): `Σᵀ Σ` is diagonal with entries `σᵢ²` (then `0`). -/
+theorem transpose_rectDiag_mul_rectDiag {k : ℕ} (σ : Fin (min m k) → ℝ) :
+    (rectDiag σ)ᵀ * rectDiag σ =
+      diagonal fun j : Fin k => if h : (j : ℕ) < min m k then σ ⟨j, h⟩ ^ 2 else 0 := by
+  ext i j
+  rw [mul_rectDiag_apply]
+  by_cases h : (j : ℕ) < min m k
+  · rw [dite_eq_left h]
     by_cases hij : i = j
     · subst hij
-      have hσ : (σ i : 𝕜) ≠ 0 := by exact_mod_cast hi
-      rw [ite_eq_left rfl, ite_eq_left rfl, map_inv₀, RCLike.conj_ofReal, RCLike.ofReal_pow]
-      field_simp
-    · have hne : (⟨i, hi⟩ : s) ≠ ⟨j, hj⟩ := fun h ↦ hij (congrArg Subtype.val h)
-      simp [hne, Fin.ext_iff, Fin.val_inj, hij]
-  -- Extend them to an orthonormal basis `u` of `𝕜ᵐ`; `U`, `V` have columns `uᵢ`, `bⱼ`.
-  obtain ⟨u, hu⟩ := hw.exists_orthonormalBasis_extension_of_card_eq hm
-  let U := (EuclideanSpace.basisFun (Fin m) 𝕜).toBasis.toMatrix u.toBasis
-  let V := (EuclideanSpace.basisFun (Fin n) 𝕜).toBasis.toMatrix b.toBasis
-  have hU : U ∈ unitaryGroup (Fin m) 𝕜 :=
-    (EuclideanSpace.basisFun (Fin m) 𝕜).toMatrix_orthonormalBasis_mem_unitary u
-  have hV : V ∈ unitaryGroup (Fin n) 𝕜 :=
-    (EuclideanSpace.basisFun (Fin n) 𝕜).toMatrix_orthonormalBasis_mem_unitary b
-  refine ⟨U, hU, V, hV, ?_⟩
-  -- Column `j` of `A V` is `T bⱼ`; column `j` of `U Σ` is `σⱼ uⱼ`.
-  have hAV : ∀ k j, (A * V) k j = T (b j) k := by
-    intro k j
-    rw [Matrix.mul_apply]
-    simp [T, toLpLin_apply, mulVec, dotProduct, V, Module.Basis.toMatrix_apply]
-  have hUS : ∀ k j, (U * A.singularValueMatrix) k j =
-      ∑ i : Fin m, u i k * if (i : ℕ) = j then (σ i : 𝕜) else 0 := by
-    intro k j
-    rw [Matrix.mul_apply]
-    simp [U, singularValueMatrix, σ, T, Module.Basis.toMatrix_apply]
-  -- Hence `A V = U Σ`, column by column.
-  have hAV_eq : A * V = U * A.singularValueMatrix := by
-    ext k j
-    rw [hAV, hUS]
-    by_cases hj : σ j = 0
-    · -- `σⱼ = 0`: both columns vanish.
-      have hterm : ∀ i : Fin m, (u i k * if (i : ℕ) = j then (σ i : 𝕜) else 0) = 0 := by
-        intro i
-        split_ifs with h
-        · rw [h, hj, RCLike.ofReal_zero, mul_zero]
-        · exact mul_zero _
-      rw [hzero j hj, PiLp.zero_apply, Finset.sum_eq_zero fun i _ ↦ hterm i]
-    · -- `σⱼ ≠ 0`: `uⱼ = wⱼ = σⱼ⁻¹ T bⱼ`, so `σⱼ uⱼ = T bⱼ`.
-      have hjm := hlt_m j hj
-      have huj : u ⟨j, hjm⟩ = ((σ j)⁻¹ : 𝕜) • T (b j) := (hu _ hj).trans (dite_eq_left j.isLt)
-      have hσ : (σ j : 𝕜) ≠ 0 := by exact_mod_cast hj
-      rw [Finset.sum_eq_single_of_mem (⟨j, hjm⟩ : Fin m) (Finset.mem_univ _)
-        fun i _ hi ↦ by rw [ite_eq_right (fun h ↦ hi (Fin.ext h)), mul_zero]]
-      rw [ite_eq_left rfl, huj, PiLp.smul_apply, smul_eq_mul]
-      field_simp
-  -- Finally `A = A V Vᴴ = U Σ Vᴴ`.
-  have hVV : V * Vᴴ = 1 := mem_unitaryGroup_iff.mp hV
-  rw [← hAV_eq, Matrix.mul_assoc, hVV, Matrix.mul_one]
+      have hm : (i : ℕ) < m := (lt_min_iff.mp h).1
+      simp [rectDiag, sq, hm]
+    · have : (j : ℕ) ≠ i := fun h' => hij (Fin.ext h'.symm)
+      simp [rectDiag, hij, this]
+  · rw [dite_eq_right h]
+    by_cases hij : i = j
+    · subst hij
+      have hm : ¬ (i : ℕ) < m := fun hm => h (lt_min_iff.mpr ⟨hm, i.2⟩)
+      simp [hm]
+    · simp [hij]
 
-/-- **Singular value decomposition, real form.** Every real matrix `A ∈ ℝ^{m×n}` factors as
-`A = U Σ Vᵀ` with `U`, `V` orthogonal and `Σ` the rectangular diagonal matrix of the singular
-values `σ₀ ≥ σ₁ ≥ ⋯ ≥ 0` of `A` (the square roots of the eigenvalues of `Aᵀ A`, in decreasing
-order), `Σ = A.singularValueMatrix`. This is `Matrix.singular_value_decomposition` for
-`𝕜 = ℝ`, where unitary matrices are orthogonal.
+/-- Helper (no book label, l04:thm:svd): `x ⬝ᵥ x ≥ 0`. -/
+theorem dotProduct_self_nonneg_real {k : ℕ} (x : Fin k → ℝ) : 0 ≤ x ⬝ᵥ x :=
+  Finset.sum_nonneg fun i _ => mul_self_nonneg (x i)
+
+/-- Helper (no book label, l04:thm:svd): the characteristic polynomial of `AᵀA` from an SVD. -/
+theorem charpoly_transpose_mul_self_of_isSVD {k : ℕ} {A : Matrix (Fin m) (Fin k) ℝ}
+    {U : Matrix (Fin m) (Fin m) ℝ} {σ : Fin (min m k) → ℝ} {V : Matrix (Fin k) (Fin k) ℝ}
+    (h : IsSVD A U σ V) :
+    (Aᵀ * A).charpoly =
+      Polynomial.X ^ (k - min m k) * ∏ i, (Polynomial.X - Polynomial.C (σ i ^ 2)) := by
+  rw [(isSVD_matrix_identities h).2.2.2.2, charpoly_mul_comm, ← Matrix.mul_assoc, h.2.1,
+    Matrix.one_mul, transpose_rectDiag_mul_rectDiag, charpoly_diagonal]
+  have hf : ∀ j : Fin k,
+      (Polynomial.X - Polynomial.C (if h : (j : ℕ) < min m k then σ ⟨j, h⟩ ^ 2 else 0)) =
+        if h : (j : ℕ) < min m k then Polynomial.X - Polynomial.C (σ ⟨j, h⟩ ^ 2)
+        else Polynomial.X := by
+    intro j
+    split_ifs <;> simp
+  rw [Finset.prod_congr rfl (fun j _ => hf j), prod_dite_lt_eq_mul_pow (min_le_right m k)
+    (fun i => Polynomial.X - Polynomial.C (σ i ^ 2)) Polynomial.X, mul_comm]
+
+/-- Helper (no book label, l04:pro:svdrank): a nonnegative antitone sequence is nonzero exactly
+on an initial segment. -/
+theorem exists_lt_iff_ne_zero_of_antitone {k : ℕ} (σ : Fin k → ℝ) (hanti : Antitone σ)
+    (hnn : ∀ i, 0 ≤ σ i) : ∃ r ≤ k, ∀ i : Fin k, ((i : ℕ) < r ↔ σ i ≠ 0) := by
+  classical
+  have hP : ∃ j, j = k ∨ ∃ h : j < k, σ ⟨j, h⟩ = 0 := ⟨k, Or.inl rfl⟩
+  refine ⟨Nat.find hP, Nat.find_min' hP (Or.inl rfl), fun i => ⟨fun hi h0 => ?_, fun hi => ?_⟩⟩
+  · exact Nat.find_min hP hi (Or.inr ⟨i.2, h0⟩)
+  · by_contra hle
+    push Not at hle
+    rcases Nat.find_spec hP with heq | ⟨hlt, h0⟩
+    · have := i.2
+      omega
+    · apply hi
+      have := hanti (show (⟨Nat.find hP, hlt⟩ : Fin k) ≤ i from Fin.le_iff_val_le_val.mpr hle)
+      exact le_antisymm (h0 ▸ this) (hnn i)
+
+/-- Helper (no book label, l04:thm:svd): two nonnegative antitone sequences with the same
+`∏ (X - σᵢ²)` coincide. -/
+theorem eq_of_prod_X_sub_C_sq_eq_of_antitone {k : ℕ} (σ σ' : Fin k → ℝ) (ha : Antitone σ) (ha' :
+    Antitone σ')
+    (hn : ∀ i, 0 ≤ σ i) (hn' : ∀ i, 0 ≤ σ' i)
+    (h : ∏ i, (Polynomial.X - Polynomial.C (σ i ^ 2)) =
+      ∏ i, (Polynomial.X - Polynomial.C (σ' i ^ 2))) : σ = σ' := by
+  have hsq : ∀ s : Fin k → ℝ, Antitone s → (∀ i, 0 ≤ s i) → Antitone fun i => s i ^ 2 :=
+    fun s hs hs0 i j hij => pow_le_pow_left₀ (hs0 j) (hs hij) 2
+  have hr : ∀ s : Fin k → ℝ,
+      (∏ i, (Polynomial.X - Polynomial.C (s i))).roots = Multiset.map s Finset.univ.val := by
+    intro s
+    rw [Polynomial.roots_prod]
+    · simp
+    · simp [Finset.prod_ne_zero_iff, Polynomial.X_sub_C_ne_zero]
+  have h1 : (∏ i, (Polynomial.X - Polynomial.C (σ i ^ 2))).roots =
+      Multiset.map (fun i => σ i ^ 2) Finset.univ.val := hr _
+  have h2 : (∏ i, (Polynomial.X - Polynomial.C (σ' i ^ 2))).roots =
+      Multiset.map (fun i => σ' i ^ 2) Finset.univ.val := hr _
+  have hroots := congrArg Polynomial.roots h
+  rw [h1, h2, Fin.univ_val_map, Fin.univ_val_map, Multiset.coe_eq_coe] at hroots
+  have hl := hroots.eq_of_sortedGE (hsq σ ha hn).sortedGE_ofFn (hsq σ' ha' hn').sortedGE_ofFn
+  have hf := List.ofFn_injective hl
+  funext i
+  have := congrFun hf i
+  exact (pow_left_inj₀ (hn i) (hn' i) two_ne_zero).mp this
+
+/-- Helper (no book label, l04:thm:svd): `(Ax)ᵀ(Ay) = xᵀ(AᵀA)y`. -/
+theorem mulVec_dotProduct_mulVec {k : ℕ} (A : Matrix (Fin p) (Fin k) ℝ) (x y : Fin k → ℝ) :
+    (A *ᵥ x) ⬝ᵥ (A *ᵥ y) = x ⬝ᵥ ((Aᵀ * A) *ᵥ y) := by
+  rw [← mulVec_mulVec, dotProduct_mulVec x Aᵀ, vecMul_transpose]
+
+/-- Helper (no book label, l04:thm:svd): the columns of the matrix of an orthonormal basis of
+`ℝᵏ` are orthonormal (`MᵀM = I`). -/
+theorem transpose_mul_self_of_orthonormalBasis {k : ℕ}
+    (b : OrthonormalBasis (Fin k) ℝ (EuclideanSpace ℝ (Fin k))) :
+    (Matrix.of fun r j => (b j).ofLp r)ᵀ * (Matrix.of fun r j => (b j).ofLp r) = 1 := by
+  ext i j
+  have := orthonormal_iff_ite.mp b.orthonormal i j
+  rw [EuclideanSpace.inner_eq_star_dotProduct, star_trivial] at this
+  rw [Matrix.mul_apply, Matrix.one_apply, ← this]
+  simp only [transpose_apply, of_apply, dotProduct]
+  exact Finset.sum_congr rfl fun r _ => mul_comm _ _
+
+/-- Helper (no book label, l04:thm:svd): every real matrix has an SVD. -/
+theorem exists_isSVD {k : ℕ} (A : Matrix (Fin m) (Fin k) ℝ) :
+    ∃ (U : Matrix (Fin m) (Fin m) ℝ) (σ : Fin (min m k) → ℝ) (V : Matrix (Fin k) (Fin k) ℝ),
+      IsSVD A U σ V := by
+  have hH : (Aᵀ * A).IsHermitian := by
+    have := Matrix.isHermitian_conjTranspose_mul_self A
+    rwa [conjTranspose_eq_transpose_of_trivial] at this
+  have hT : (Aᵀ * A).toEuclideanLin.IsSymmetric := isSymmetric_toEuclideanLin_iff.mpr hH
+  have hn : Module.finrank ℝ (EuclideanSpace ℝ (Fin k)) = k := finrank_euclideanSpace_fin
+  set b := hT.eigenvectorBasis hn
+  set lam := hT.eigenvalues hn
+  have hanti : Antitone lam := hT.eigenvalues_antitone hn
+  let v : Fin k → Fin k → ℝ := fun j => (b j).ofLp
+  have hVV : (Matrix.of fun r j => v j r)ᵀ * (Matrix.of fun r j => v j r) = 1 :=
+    transpose_mul_self_of_orthonormalBasis b
+  have hv : ∀ i j, v i ⬝ᵥ v j = if i = j then 1 else 0 := by
+    intro i j
+    have := congrFun (congrFun hVV i) j
+    rw [Matrix.mul_apply, Matrix.one_apply] at this
+    rw [← this, dotProduct]
+    rfl
+  have heig : ∀ j, (Aᵀ * A) *ᵥ v j = lam j • v j := by
+    intro j
+    have := congrArg WithLp.ofLp (hT.apply_eigenvectorBasis hn j)
+    rw [WithLp.ofLp_smul] at this
+    exact this
+  have hAv : ∀ i j, (A *ᵥ v i) ⬝ᵥ (A *ᵥ v j) = if i = j then lam j else 0 := by
+    intro i j
+    rw [mulVec_dotProduct_mulVec, heig, dotProduct_smul, hv, smul_eq_mul]
+    split_ifs <;> simp
+  have hlam0 : ∀ j, 0 ≤ lam j := fun j => by
+    have := hAv j j
+    rw [ite_eq_left rfl] at this
+    rw [← this]
+    exact dotProduct_self_nonneg_real _
+  have hAv0 : ∀ j, lam j = 0 → A *ᵥ v j = 0 := fun j hj =>
+    dotProduct_self_eq_zero.mp (by rw [hAv, ite_eq_left rfl, hj])
+  have hlam_m : ∀ j : Fin k, 0 < lam j → (j : ℕ) < m := by
+    intro j hj
+    have hjk : (j : ℕ) + 1 ≤ k := j.2
+    let w : Fin ((j : ℕ) + 1) → (Fin m → ℝ) := fun i => A *ᵥ v (Fin.castLE hjk i)
+    have hw : LinearIndependent ℝ w := by
+      rw [Fintype.linearIndependent_iff]
+      intro g hg i
+      have h1 := congrArg (fun z => (A *ᵥ v (Fin.castLE hjk i)) ⬝ᵥ z) hg
+      simp only [dotProduct_sum, dotProduct_smul, w, hAv, dotProduct_zero, smul_eq_mul] at h1
+      rw [Finset.sum_eq_single i] at h1
+      · have hpos : 0 < lam (Fin.castLE hjk i) :=
+          lt_of_lt_of_le hj (hanti (Fin.le_iff_val_le_val.mpr (by simp; omega)))
+        simp only at h1
+        exact (mul_eq_zero.mp h1).resolve_right hpos.ne'
+      · intro x _ hx
+        have : Fin.castLE hjk i ≠ Fin.castLE hjk x := fun h' => hx (Fin.castLE_injective _ h').symm
+        simp [this]
+      · simp
+    have := hw.fintype_card_le_finrank
+    simp only [Fintype.card_fin, Module.finrank_fin_fun] at this
+    omega
+  have hkn : min m k ≤ k := min_le_right m k
+  let σ : Fin (min m k) → ℝ := fun i => Real.sqrt (lam (Fin.castLE hkn i))
+  let s : Set (Fin m) := {i | ∃ h : (i : ℕ) < k, 0 < lam ⟨i, h⟩}
+  let u : Fin m → EuclideanSpace ℝ (Fin m) := fun i =>
+    if h : (i : ℕ) < k then WithLp.toLp 2 ((Real.sqrt (lam ⟨i, h⟩))⁻¹ • (A *ᵥ v ⟨i, h⟩)) else 0
+  have hu : Orthonormal ℝ (s.domRestrict u) := by
+    rw [orthonormal_iff_ite]
+    rintro ⟨i, hi, hpi⟩ ⟨j, hj, hpj⟩
+    simp only [Set.domRestrict, u, dite_eq_left hi, dite_eq_left hj, EuclideanSpace.inner_toLp_toLp,
+      star_trivial, smul_dotProduct, dotProduct_smul, hAv, smul_eq_mul]
+    by_cases hij : i = j
+    · subst hij
+      have hs : 0 < Real.sqrt (lam ⟨i, hi⟩) := Real.sqrt_pos.mpr hpi
+      have e := Real.mul_self_sqrt hpi.le
+      simp only [↓reduceIte]
+      field_simp
+      linarith
+    · have h1 : (⟨j, hj⟩ : Fin k) ≠ ⟨i, hi⟩ := fun h' => hij (Fin.ext (by simpa using h'.symm))
+      have h2 : (⟨i, ⟨hi, hpi⟩⟩ : s) ≠ ⟨j, ⟨hj, hpj⟩⟩ := fun h' => hij (congrArg Subtype.val h')
+      simp [h1, h2]
+  obtain ⟨ub, hub⟩ := hu.exists_orthonormalBasis_extension_of_card_eq (by simp)
+  let U : Matrix (Fin m) (Fin m) ℝ := Matrix.of fun r i => (ub i).ofLp r
+  let V : Matrix (Fin k) (Fin k) ℝ := Matrix.of fun r j => v j r
+  have hUU : Uᵀ * U = 1 := transpose_mul_self_of_orthonormalBasis ub
+  refine ⟨U, σ, V, hUU, hVV, ?_, fun i => Real.sqrt_nonneg _, ?_⟩
+  · intro i j hij
+    exact Real.sqrt_le_sqrt (hanti (Fin.le_iff_val_le_val.mpr (Fin.le_iff_val_le_val.mp hij)))
+  have hAV : A * V = U * rectDiag σ := by
+    ext a j
+    rw [mul_rectDiag_apply]
+    have hL : (A * V) a j = (A *ᵥ v j) a := by
+      simp [Matrix.mul_apply, mulVec, dotProduct, V]
+    rw [hL]
+    rcases (hlam0 j).eq_or_lt with h0 | hpos
+    · rw [hAv0 j h0.symm]
+      split_ifs with hjk
+      · have : σ ⟨j, hjk⟩ = 0 := by
+          simp only [σ]
+          rw [show Fin.castLE hkn ⟨j, hjk⟩ = j from rfl, ← h0, Real.sqrt_zero]
+        rw [this, mul_zero]
+        rfl
+      · rfl
+    · have hjm := hlam_m j hpos
+      have hjk : (j : ℕ) < min m k := lt_min_iff.mpr ⟨hjm, j.2⟩
+      rw [dite_eq_left hjk]
+      have hmem : (⟨j, hjm⟩ : Fin m) ∈ s := ⟨j.2, hpos⟩
+      have hU : U a ⟨j, hjm⟩ = (Real.sqrt (lam j))⁻¹ * (A *ᵥ v j) a := by
+        simp only [U, of_apply, hub _ hmem, u, dite_eq_left j.2]
+        rfl
+      have hσ : σ ⟨j, hjk⟩ = Real.sqrt (lam j) := rfl
+      rw [hU, hσ]
+      have hs : 0 < Real.sqrt (lam j) := Real.sqrt_pos.mpr hpos
+      field_simp
+  have hVV' : V * Vᵀ = 1 := mul_eq_one_comm.mp hVV
+  calc A = A * V * Vᵀ := by rw [Matrix.mul_assoc, hVV', Matrix.mul_one]
+    _ = U * rectDiag σ * Vᵀ := by rw [hAV]
+
+/-- `l04:thm:svd` Every `A ∈ ℝ^{m×n}` of rank `r` has `A = UΣVᵀ` with `U`, `V` orthogonal,
+`Σ = [Σ_r 0; 0 0]`, `σ₁ ≥ ⋯ ≥ σ_r > 0` (and `σ_{r+1} = ⋯ = σ_{min(m,n)} = 0`). The singular
+values are uniquely determined by `A`: in every SVD, `σᵢ > 0` exactly for `i < r`, the
+`σᵢ²` with `n - r` zeros are the eigenvalues of `AᵀA`
+(`χ_{AᵀA} = X^{n - min(m,n)} ∏ᵢ (X - σᵢ²)`), and any two SVDs have the same `σ`.
+DECISION: an SVD is `IsSVD` (`Σ = rectDiag σ`, `σ : Fin (min m n) → ℝ` antitone,
+nonnegative); the `n - r` zeros are the `min(m,n) - r` zero `σᵢ` and the factor
+`X^{n - min(m,n)}`. -/
+private theorem svd {m : ℕ} (A : Matrix (Fin m) (Fin n) ℝ) :
+    (∃ (U : Matrix (Fin m) (Fin m) ℝ) (σ : Fin (min m n) → ℝ) (V : Matrix (Fin n) (Fin n) ℝ),
+      IsSVD A U σ V ∧ ∀ i : Fin (min m n), ((i : ℕ) < A.rank ↔ 0 < σ i)) ∧
+    ∀ (U : Matrix (Fin m) (Fin m) ℝ) (σ : Fin (min m n) → ℝ) (V : Matrix (Fin n) (Fin n) ℝ),
+      IsSVD A U σ V →
+      (∀ i : Fin (min m n), ((i : ℕ) < A.rank ↔ 0 < σ i)) ∧
+      (Aᵀ * A).charpoly =
+        Polynomial.X ^ (n - min m n) * ∏ i, (Polynomial.X - Polynomial.C (σ i ^ 2)) ∧
+      ∀ (U' : Matrix (Fin m) (Fin m) ℝ) (σ' : Fin (min m n) → ℝ)
+        (V' : Matrix (Fin n) (Fin n) ℝ), IsSVD A U' σ' V' → σ' = σ := by
+  have hgen : ∀ (U : Matrix (Fin m) (Fin m) ℝ) (σ : Fin (min m n) → ℝ)
+      (V : Matrix (Fin n) (Fin n) ℝ), IsSVD A U σ V →
+      ∀ i : Fin (min m n), ((i : ℕ) < A.rank ↔ 0 < σ i) := by
+    intro U σ V h
+    obtain ⟨r, hrle, hr⟩ := exists_lt_iff_ne_zero_of_antitone σ h.2.2.1 h.2.2.2.1
+    rw [(svd_rank A U σ V h r hrle hr).1]
+    intro i
+    rw [hr i]
+    exact ⟨fun h' => lt_of_le_of_ne (h.2.2.2.1 i) (Ne.symm h'), ne_of_gt⟩
+  obtain ⟨U, σ, V, h⟩ := exists_isSVD A
+  refine ⟨⟨U, σ, V, h, hgen U σ V h⟩, fun U σ V h =>
+    ⟨hgen U σ V h, charpoly_transpose_mul_self_of_isSVD h, fun U' σ' V' h' => ?_⟩⟩
+  have e := (charpoly_transpose_mul_self_of_isSVD h').symm.trans
+      (charpoly_transpose_mul_self_of_isSVD h)
+  have e2 := mul_left_cancel₀ (pow_ne_zero _ Polynomial.X_ne_zero) e
+  exact eq_of_prod_X_sub_C_sq_eq_of_antitone σ' σ h'.2.2.1 h.2.2.1 h'.2.2.2.1 h.2.2.2.1 e2
+
+/-- Helper (no book label, l04:thm:svd): a sum over `Fin m` of a function that is `f` on the
+first `k` indices and `0` afterwards. -/
+theorem sum_dite_lt_eq_sum {M : Type*} [AddCommMonoid M] {k m : ℕ} (hk : k ≤ m) (f : Fin k → M) :
+    ∑ i : Fin m, (if h : (i : ℕ) < k then f ⟨i, h⟩ else 0) = ∑ i, f i := by
+  let g : ℕ → M := fun j => if h : j < k then f ⟨j, h⟩ else 0
+  have h1 : ∑ i : Fin m, (if h : (i : ℕ) < k then f ⟨i, h⟩ else 0) =
+      ∑ j ∈ Finset.range m, g j :=
+    Fin.sum_univ_eq_sum_range g m
+  have h2 : ∑ i, f i = ∑ j ∈ Finset.range k, g j := by
+    rw [← Fin.sum_univ_eq_sum_range g k]
+    exact Finset.sum_congr rfl fun i _ => by simp [g]
+  rw [h1, h2, ← Finset.sum_range_add_sum_Ico g hk]
+  have h3 : ∑ j ∈ Finset.Ico k m, g j = 0 :=
+    Finset.sum_eq_zero fun j hj => dite_eq_right (by simp at hj; omega)
+  rw [h3, add_zero]
+
+/-- Helper (no book label, l04:pro:svdnorms): `‖Ax‖₂² ≤ σ₁² ‖x‖₂²` for an SVD. -/
+theorem mulVec_dotProduct_self_le_of_isSVD {k : ℕ} {A : Matrix (Fin m) (Fin k) ℝ}
+    {U : Matrix (Fin m) (Fin m) ℝ} {σ : Fin (min m k) → ℝ} {V : Matrix (Fin k) (Fin k) ℝ}
+    (h : IsSVD A U σ V) (h0 : 0 < min m k) (x : Fin k → ℝ) :
+    (A *ᵥ x) ⬝ᵥ (A *ᵥ x) ≤ σ ⟨0, h0⟩ ^ 2 * (x ⬝ᵥ x) := by
+  obtain ⟨-, hVV, -, -, -⟩ := isSVD_matrix_identities h
+  have hx : A *ᵥ x = U *ᵥ (rectDiag σ *ᵥ (Vᵀ *ᵥ x)) := by
+    rw [mulVec_mulVec, mulVec_mulVec, ← h.2.2.2.2]
+  have h1 : (A *ᵥ x) ⬝ᵥ (A *ᵥ x) =
+      (rectDiag σ *ᵥ (Vᵀ *ᵥ x)) ⬝ᵥ (rectDiag σ *ᵥ (Vᵀ *ᵥ x)) := by
+    rw [hx, mulVec_dotProduct_mulVec, h.1, one_mulVec]
+  have h2 : (Vᵀ *ᵥ x) ⬝ᵥ (Vᵀ *ᵥ x) = x ⬝ᵥ x := by
+    rw [mulVec_dotProduct_mulVec, transpose_transpose, hVV, one_mulVec]
+  let y := Vᵀ *ᵥ x
+  let f : Fin (min m k) → ℝ := fun l => y ⟨l, (lt_min_iff.mp l.2).2⟩ ^ 2
+  have h3 : (rectDiag σ *ᵥ y) ⬝ᵥ (rectDiag σ *ᵥ y) ≤ σ ⟨0, h0⟩ ^ 2 * ∑ l, f l := by
+    rw [← sum_dite_lt_eq_sum (m := m) (min_le_left m k) f, Finset.mul_sum, dotProduct]
+    refine Finset.sum_le_sum fun i _ => ?_
+    rw [rectDiag_mulVec_apply]
+    split_ifs with hi
+    · have hle : σ ⟨i, hi⟩ ≤ σ ⟨0, h0⟩ :=
+        h.2.2.1 (Fin.le_iff_val_le_val.mpr (Nat.zero_le _))
+      have hnn := h.2.2.2.1 ⟨i, hi⟩
+      have hsq : σ ⟨i, hi⟩ ^ 2 ≤ σ ⟨0, h0⟩ ^ 2 := pow_le_pow_left₀ hnn hle 2
+      simp only [f]
+      nlinarith [sq_nonneg (y ⟨i, (lt_min_iff.mp hi).2⟩)]
+    · simp
+  have h4 : ∑ l, f l ≤ y ⬝ᵥ y := by
+    rw [← sum_dite_lt_eq_sum (m := k) (min_le_right m k) f, dotProduct]
+    refine Finset.sum_le_sum fun j _ => ?_
+    split_ifs
+    · simp [f, sq]
+    · exact mul_self_nonneg _
+  rw [h1, ← h2]
+  exact h3.trans (mul_le_mul_of_nonneg_left h4 (sq_nonneg _))
+
+/-- `l04:pro:svdnorms` For every `A` with SVD `UΣVᵀ`: `‖A‖₂ = σ₁`, `‖A‖_F = (∑_{i ≤ r} σᵢ²)^{1/2}`,
+and the supremum defining `‖A‖₂` is attained at `x = v₁`.
+DECISION: stated for any SVD (the singular values do not depend on it, `svd`); `min(m,n) ≥ 1`
+so that `σ₁` and `v₁` exist (singular values `σ₁, …, σ_{min(m,n)}` per `l04:thm:svd`). -/
+private theorem svd_norms {m : ℕ} (A : Matrix (Fin m) (Fin n) ℝ) (U : Matrix (Fin m) (Fin m) ℝ)
+    (σ : Fin (min m n) → ℝ) (V : Matrix (Fin n) (Fin n) ℝ) (h : IsSVD A U σ V)
+    (h0 : 0 < min m n) :
+    matNorm2 A = σ ⟨0, h0⟩ ∧
+    frobNorm A = Real.sqrt (∑ i ∈ Finset.univ.filter (fun i : Fin (min m n) => (i : ℕ) < A.rank),
+      σ i ^ 2) ∧
+    (fun r => V r ⟨0, (lt_min_iff.mp h0).2⟩) ≠ 0 ∧
+    Real.sqrt ((A *ᵥ fun r => V r ⟨0, (lt_min_iff.mp h0).2⟩) ⬝ᵥ
+        (A *ᵥ fun r => V r ⟨0, (lt_min_iff.mp h0).2⟩)) /
+      Real.sqrt ((fun r => V r ⟨0, (lt_min_iff.mp h0).2⟩) ⬝ᵥ
+        (fun r => V r ⟨0, (lt_min_iff.mp h0).2⟩)) = matNorm2 A := by
+  have hmn := lt_min_iff.mp h0
+  have hnn0 := h.2.2.2.1 ⟨0, h0⟩
+  have hv0 : (fun r => V r ⟨0, hmn.2⟩) ⬝ᵥ (fun r => V r ⟨0, hmn.2⟩) = 1 := by
+    have := congrFun (congrFun h.2.1 ⟨0, hmn.2⟩) ⟨0, hmn.2⟩
+    rw [Matrix.mul_apply, one_apply_eq] at this
+    rw [← this, dotProduct]
+    rfl
+  have hu0 : (fun r => U r ⟨0, hmn.1⟩) ⬝ᵥ (fun r => U r ⟨0, hmn.1⟩) = 1 := by
+    have := congrFun (congrFun h.1 ⟨0, hmn.1⟩) ⟨0, hmn.1⟩
+    rw [Matrix.mul_apply, one_apply_eq] at this
+    rw [← this, dotProduct]
+    rfl
+  have hv0ne : (fun r => V r ⟨0, hmn.2⟩) ≠ 0 := by
+    intro h'
+    rw [h', zero_dotProduct] at hv0
+    exact zero_ne_one hv0
+  have hAv0 : A *ᵥ (fun r => V r ⟨0, hmn.2⟩) = σ ⟨0, h0⟩ • fun r => U r ⟨0, hmn.1⟩ := by
+    rw [mulVec_col_of_isSVD h]
+    funext a
+    simp [h0, mul_comm]
+  have hratio : Real.sqrt ((A *ᵥ fun r => V r ⟨0, hmn.2⟩) ⬝ᵥ (A *ᵥ fun r => V r ⟨0, hmn.2⟩)) /
+      Real.sqrt ((fun r => V r ⟨0, hmn.2⟩) ⬝ᵥ (fun r => V r ⟨0, hmn.2⟩)) = σ ⟨0, h0⟩ := by
+    rw [hAv0, hv0, smul_dotProduct, dotProduct_smul, hu0, Real.sqrt_one, div_one, smul_eq_mul,
+      smul_eq_mul, mul_one, Real.sqrt_mul_self hnn0]
+  have hnorm : matNorm2 A = σ ⟨0, h0⟩ := by
+    unfold matNorm2
+    have hle : ∀ x : {x : Fin n → ℝ // x ≠ 0},
+        Real.sqrt ((A *ᵥ x.1) ⬝ᵥ (A *ᵥ x.1)) / Real.sqrt (x.1 ⬝ᵥ x.1) ≤ σ ⟨0, h0⟩ := by
+      rintro ⟨x, hx⟩
+      have hpos : 0 < x ⬝ᵥ x :=
+        lt_of_le_of_ne (dotProduct_self_nonneg_real x) (Ne.symm (mt dotProduct_self_eq_zero.mp hx))
+      rw [div_le_iff₀ (Real.sqrt_pos.mpr hpos)]
+      calc Real.sqrt ((A *ᵥ x) ⬝ᵥ (A *ᵥ x)) ≤ Real.sqrt (σ ⟨0, h0⟩ ^ 2 * (x ⬝ᵥ x)) :=
+            Real.sqrt_le_sqrt (mulVec_dotProduct_self_le_of_isSVD h h0 x)
+        _ = σ ⟨0, h0⟩ * Real.sqrt (x ⬝ᵥ x) := by
+            rw [Real.sqrt_mul (sq_nonneg _), Real.sqrt_sq hnn0]
+    have : Nonempty {x : Fin n → ℝ // x ≠ 0} := ⟨⟨_, hv0ne⟩⟩
+    refine le_antisymm (ciSup_le hle) ?_
+    calc σ ⟨0, h0⟩ = _ := hratio.symm
+      _ ≤ _ := le_ciSup (f := fun x : {x : Fin n → ℝ // x ≠ 0} =>
+          Real.sqrt ((A *ᵥ x.1) ⬝ᵥ (A *ᵥ x.1)) / Real.sqrt (x.1 ⬝ᵥ x.1))
+          ⟨σ ⟨0, h0⟩, Set.forall_mem_range.mpr hle⟩ ⟨_, hv0ne⟩
+  refine ⟨hnorm, ?_, hv0ne, by rw [hratio, hnorm]⟩
+  have hfrob : ∑ i, ∑ j, A i j ^ 2 = ∑ i, σ i ^ 2 := by
+    have e1 : ∑ i, ∑ j, A i j ^ 2 = (Aᵀ * A).trace := by
+      rw [Matrix.trace, Finset.sum_comm]
+      refine Finset.sum_congr rfl fun j _ => ?_
+      simp [Matrix.mul_apply, sq]
+    rw [e1, (isSVD_matrix_identities h).2.2.2.2, trace_mul_comm, ← Matrix.mul_assoc, h.2.1,
+      Matrix.one_mul, transpose_rectDiag_mul_rectDiag, trace_diagonal,
+      sum_dite_lt_eq_sum (min_le_right m n) (fun l => σ l ^ 2)]
+  unfold frobNorm
+  rw [hfrob]
+  congr 1
+  symm
+  apply Finset.sum_filter_of_ne
+  intro i _ hne
+  exact ((svd A).2 U σ V h).1 i |>.mpr
+    (lt_of_le_of_ne (h.2.2.2.1 i) (Ne.symm fun h' => hne (by rw [h']; ring)))
+
+/-! ## The singular value decomposition results, one theorem per part -/
+
+-- Every real matrix has a singular value decomposition
+/-- Every `A ∈ ℝ^{m×n}` has an SVD `A = UΣVᵀ`, and its singular values are positive exactly in
+the first `rank A` positions.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 4.13. -/
-@[blueprint "thm:singular-value-decomposition-real"
-  (title := "Singular value decomposition of a real matrix")
-  (latexEnv := "lemma")
-  (statement := /-- Let $A \in \mathbb{R}^{m\times n}$ have singular values
-    $\sigma_0 \ge \sigma_1 \ge \dots \ge 0$ (\cref{def:matrix-singularValueMatrix}). Then there
-    exist orthogonal matrices $U \in \mathbb{R}^{m\times m}$ and $V \in \mathbb{R}^{n\times n}$
-    ($U^{\mathsf{T}} U = I$, $V^{\mathsf{T}} V = I$) such that
-    \[
-    A = U\Sigma V^{\mathsf{T}},
-    \qquad
-    \Sigma_{ij} = \begin{cases} \sigma_i & i = j, \\ 0 & i \ne j. \end{cases}
-    \]
+@[blueprint "thm:exists-svd"
+  (title := "Existence of the SVD")
+  (statement := /-- Every $A \in \mathbb{R}^{m \times n}$ has a singular value decomposition
+    $A = U \Sigma V^\top$ (\cref{def:isSVD}), and in it $\sigma_{i} > 0$ exactly for
+    $i \le \operatorname{rank} A$.
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Theorem 4.13.
+    Theorem~4.13.
   -/)
-  (proof := /-- This is \cref{thm:singular-value-decomposition} for $\mathbb{K} = \mathbb{R}$,
-    where $V^{*} = V^{\mathsf{T}}$ and unitary matrices are orthogonal. -/)]
-theorem singular_value_decomposition_real {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ) :
-    ∃ U ∈ orthogonalGroup (Fin m) ℝ, ∃ V ∈ orthogonalGroup (Fin n) ℝ,
-      A = U * A.singularValueMatrix * Vᵀ := by
-  simpa [conjTranspose_eq_transpose_of_trivial] using singular_value_decomposition A
+  (proof := /-- Diagonalize the symmetric matrix $A^\top A$ by an orthonormal
+    eigenbasis $v_{1}, \dots, v_{n}$ with eigenvalues $\lambda_{1} \ge \dots \ge \lambda_{n}$;
+    these are nonnegative because $\lambda_{j} = \|Av_{j}\|_2^2$, and the vectors $Av_{j}$ are
+    orthogonal, so at most $m$ of the $\lambda_{j}$ are positive. Put
+    $\sigma_{i} = \sqrt{\lambda_{i}}$, $u_{i} = Av_{i}/\sigma_{i}$ for $\sigma_{i} > 0$, extend
+    these orthonormal $u_{i}$ to an orthonormal basis of $\mathbb{R}^m$, and check
+    $AV = U\Sigma$. The positive singular values come first since they are nonincreasing, and
+    there are $\operatorname{rank} A$ of them by \cref{thm:svd-rank-eq}. -/)]
+theorem exists_svd {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ) :
+    ∃ (U : Matrix (Fin m) (Fin m) ℝ) (σ : Fin (min m n) → ℝ) (V : Matrix (Fin n) (Fin n) ℝ),
+      IsSVD A U σ V ∧ ∀ i : Fin (min m n), ((i : ℕ) < A.rank ↔ 0 < σ i) :=
+  (svd A).1
 
-end Matrix
+-- In every SVD the positive singular values come first, rank A of them
+/-- In every SVD `A = UΣVᵀ`, `σᵢ > 0` exactly for `i < rank A`.
 
-end svdmatrix
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Theorem 4.13. -/
+@[blueprint "thm:svd-lt-rank-iff"
+  (title := "Positive singular values and rank")
+  (statement := /-- If $A = U \Sigma V^\top$ is a singular value decomposition of
+    $A \in \mathbb{R}^{m \times n}$, then $\sigma_{i} > 0$ if and only if
+    $i \le \operatorname{rank} A$.
 
-section opnorm
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Theorem~4.13.
+  -/)
+  (proof := /-- The singular values are nonnegative and nonincreasing, so the
+    nonzero ones are $\sigma_{1}, \dots, \sigma_{r}$ for some $r \le \min(m, n)$, and they are
+    positive. By \cref{thm:svd-rank-eq}, $r = \operatorname{rank} A$. -/)]
+theorem svd_lt_rank_iff {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ) (U : Matrix (Fin m) (Fin m) ℝ)
+    (σ : Fin (min m n) → ℝ) (V : Matrix (Fin n) (Fin n) ℝ)
+    (h : IsSVD A U σ V) :
+    ∀ i : Fin (min m n), ((i : ℕ) < A.rank ↔ 0 < σ i) :=
+  ((svd A).2 U σ V h).1
 
-/-!
-## The induced 2-norm is the largest singular value
+-- The squared singular values are the eigenvalues of AᵀA
+/-- In every SVD `A = UΣVᵀ`, the characteristic polynomial of `AᵀA` is
+`X^{n - min(m,n)} ∏ᵢ (X - σᵢ²)`: the eigenvalues of `AᵀA` are the `σᵢ²` and `n - min(m,n)`
+zeros.
 
-Definition 4.7 of the book (the induced 2-norm `‖A‖₂ = sup_{‖x‖₂ = 1} ‖A x‖₂`) is Mathlib's:
-* `Matrix.l2_opNorm_def` — under `open scoped Matrix.Norms.L2Operator`, `‖A‖` is the operator
-  norm of `A` acting on Euclidean space;
-* `ContinuousLinearMap.sSup_sphere_eq_norm` — the operator norm is the supremum of `‖T x‖` over
-  the unit sphere.
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Theorem 4.13. -/
+@[blueprint "thm:svd-charpoly-transpose-mul-self"
+  (title := "The squared singular values are the eigenvalues of $A^\\top A$")
+  (statement := /-- If $A = U \Sigma V^\top$ is a singular value decomposition of
+    $A \in \mathbb{R}^{m \times n}$ and $p = \min(m, n)$, then
+    \[
+    \det(sI - A^\top A) = s^{\,n - p} \prod_{i=1}^{p} (s - \sigma_{i}^2),
+    \]
+    so the eigenvalues of $A^\top A$ are $\sigma_{1}^2, \dots, \sigma_{p}^2$ together with
+    $n - p$ zeros.
 
-The Frobenius-norm half of Definition 4.7 and Proposition 4.4 is not treated here.
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Theorem~4.13.
+  -/)
+  (proof := /-- From $U^\top U = I$ we get $A^\top A = V \Sigma^\top \Sigma V^\top$.
+    Since $MN$ and $NM$ have the same characteristic polynomial and $V^\top V = I$, the
+    characteristic polynomial of $A^\top A$ is that of $\Sigma^\top \Sigma$, the diagonal matrix
+    with entries $\sigma_{1}^2, \dots, \sigma_{p}^2$ followed by $n - p$ zeros. -/)]
+theorem svd_charpoly_transpose_mul_self {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ)
+    (U : Matrix (Fin m) (Fin m) ℝ) (σ : Fin (min m n) → ℝ) (V : Matrix (Fin n) (Fin n) ℝ)
+    (h : IsSVD A U σ V) :
+    (Aᵀ * A).charpoly =
+      Polynomial.X ^ (n - min m n) * ∏ i, (Polynomial.X - Polynomial.C (σ i ^ 2)) :=
+  ((svd A).2 U σ V h).2.1
 
-Proposition 4.4, the 2-norm part, is stated here:
-* `ContinuousLinearMap.opNorm_eq_singularValues_zero` — `‖T‖ = σ₁(T)`;
-* `ContinuousLinearMap.exists_norm_eq_one_norm_apply_eq_opNorm` — the supremum is attained;
-* `Matrix.l2_opNorm_eq_singularValues_zero` — `‖A‖₂ = σ₁(A)` for a matrix.
--/
+-- The singular values do not depend on the SVD
+/-- Any two SVDs of `A` have the same singular values.
 
-open Module
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Theorem 4.13. -/
+@[blueprint "thm:svd-unique"
+  (title := "Uniqueness of the singular values")
+  (statement := /-- If $A = U \Sigma V^\top$ and $A = U' \Sigma' V'^\top$ are two singular value
+    decompositions of $A \in \mathbb{R}^{m \times n}$, then they have the same singular values:
+    $\sigma'_{i} = \sigma_{i}$ for $i = 1, \dots, \min(m, n)$.
 
-namespace ContinuousLinearMap
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Theorem~4.13.
+  -/)
+  (proof := /-- By \cref{thm:svd-charpoly-transpose-mul-self} both decompositions express
+    the characteristic polynomial of $A^\top A$; cancelling the factor $s^{\,n-\min(m,n)}$ gives
+    $\prod_{i} (s - \sigma_{i}^2) = \prod_{i} (s - \sigma_{i}'^2)$, so the two lists of squares
+    agree as multisets. Both lists are nonincreasing, hence equal, and taking nonnegative square
+    roots gives $\sigma' = \sigma$. -/)]
+theorem svd_unique {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ) (U U' : Matrix (Fin m) (Fin m) ℝ)
+    (σ σ' : Fin (min m n) → ℝ) (V V' : Matrix (Fin n) (Fin n) ℝ)
+    (h : IsSVD A U σ V)
+    (h' : IsSVD A U' σ' V') :
+    σ' = σ :=
+  ((svd A).2 U σ V h).2.2 U' σ' V' h'
 
-/-- **The operator norm is the largest singular value.** For a linear map `T` between
-finite-dimensional inner product spaces, `‖T‖ = σ₁(T)`, the first singular value (index `0` in
-Mathlib's zero-indexed `LinearMap.singularValues`).
+-- The SVD gives the rank
+/-- If `A = UΣVᵀ` is an SVD with `r` nonzero singular values, then `rank A = r`.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Proposition 4.3. -/
+@[blueprint "thm:svd-rank-eq"
+  (title := "The SVD gives the rank")
+  (statement := /-- Let $A = U \Sigma V^\top$ be a singular value decomposition of
+    $A \in \mathbb{R}^{m \times n}$ with $r \le \min(m, n)$ nonzero singular values, that is,
+    $\sigma_{i} \ne 0$ exactly for $i \le r$. Then $\operatorname{rank} A = r$.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Proposition~4.3.
+  -/)
+  (proof := /-- The range of $A$ is spanned by the first $r$ columns
+    $u_{1}, \dots, u_{r}$ of $U$ (\cref{thm:svd-range-eq}). These are linearly independent
+    because $U$ is orthogonal, hence invertible, so the range has dimension $r$. -/)]
+theorem svd_rank_eq {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ) (U : Matrix (Fin m) (Fin m) ℝ)
+    (σ : Fin (min m n) → ℝ) (V : Matrix (Fin n) (Fin n) ℝ)
+    (h : IsSVD A U σ V)
+    (r : ℕ)
+    (hrle : r ≤ min m n)
+    (hr : ∀ i : Fin (min m n), ((i : ℕ) < r ↔ σ i ≠ 0)) :
+    A.rank = r :=
+  (svd_rank A U σ V h r hrle hr).1
+
+-- The SVD gives the range
+/-- If `A = UΣVᵀ` is an SVD with `r` nonzero singular values, the range of `A` is spanned by the
+first `r` columns of `U`.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Proposition 4.3. -/
+@[blueprint "thm:svd-range-eq"
+  (title := "The SVD gives the range")
+  (statement := /-- Let $A = U \Sigma V^\top$ be a singular value decomposition of
+    $A \in \mathbb{R}^{m \times n}$ with $r \le \min(m, n)$ nonzero singular values, that is,
+    $\sigma_{i} \ne 0$ exactly for $i \le r$. Then
+    $\mathcal{R}(A) = \operatorname{span}\{u_{1}, \dots, u_{r}\}$, where $u_{i}$ is the $i$-th
+    column of $U$.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Proposition~4.3.
+  -/)
+  (proof := /-- For any $x$, $Ax = U(\Sigma V^\top x)$ is a combination of the columns
+    of $U$, and the coefficient of $u_{i}$ vanishes for $i > r$ because $\sigma_{i} = 0$.
+    Conversely $AV = U\Sigma$ gives $Av_{i} = \sigma_{i} u_{i}$, so
+    $u_{i} = A(v_{i}/\sigma_{i})$ lies in the range for $i \le r$. -/)]
+theorem svd_range_eq {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ) (U : Matrix (Fin m) (Fin m) ℝ)
+    (σ : Fin (min m n) → ℝ) (V : Matrix (Fin n) (Fin n) ℝ)
+    (h : IsSVD A U σ V)
+    (r : ℕ)
+    (hrle : r ≤ min m n)
+    (hr : ∀ i : Fin (min m n), ((i : ℕ) < r ↔ σ i ≠ 0)) :
+    LinearMap.range A.mulVecLin =
+      Submodule.span ℝ ((fun i r' => U r' i) '' {i : Fin m | (i : ℕ) < r}) :=
+  (svd_rank A U σ V h r hrle hr).2.1
+
+-- The SVD gives the null space
+/-- If `A = UΣVᵀ` is an SVD with `r` nonzero singular values, the null space of `A` is spanned
+by the last `n - r` columns of `V`.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Proposition 4.3. -/
+@[blueprint "thm:svd-ker-eq"
+  (title := "The SVD gives the null space")
+  (statement := /-- Let $A = U \Sigma V^\top$ be a singular value decomposition of
+    $A \in \mathbb{R}^{m \times n}$ with $r \le \min(m, n)$ nonzero singular values, that is,
+    $\sigma_{i} \ne 0$ exactly for $i \le r$. Then
+    $\mathcal{N}(A) = \operatorname{span}\{v_{r+1}, \dots, v_{n}\}$, where $v_{j}$ is the $j$-th
+    column of $V$.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Proposition~4.3.
+  -/)
+  (proof := /-- If $Ax = 0$, put $y = V^\top x$; then $\Sigma y = U^\top A x = 0$, so
+    $y_{j} = 0$ for $j \le r$ since $\sigma_{j} \ne 0$, and $x = Vy$ is a combination of
+    $v_{r+1}, \dots, v_{n}$. Conversely, for $j > r$ column $j$ of $\Sigma$ is zero, so
+    $AV = U\Sigma$ gives $Av_{j} = 0$. -/)]
+theorem svd_ker_eq {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ) (U : Matrix (Fin m) (Fin m) ℝ)
+    (σ : Fin (min m n) → ℝ) (V : Matrix (Fin n) (Fin n) ℝ)
+    (h : IsSVD A U σ V)
+    (r : ℕ)
+    (hrle : r ≤ min m n)
+    (hr : ∀ i : Fin (min m n), ((i : ℕ) < r ↔ σ i ≠ 0)) :
+    LinearMap.ker A.mulVecLin =
+      Submodule.span ℝ ((fun j r' => V r' j) '' {j : Fin n | r ≤ (j : ℕ)}) :=
+  (svd_rank A U σ V h r hrle hr).2.2
+
+-- The 2-norm is the largest singular value
+/-- For every SVD `A = UΣVᵀ`, `‖A‖₂ = σ₁`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Proposition 4.4. -/
-@[blueprint "lem:opNorm-eq-singularValues-zero"
-  (title := "The operator norm is the largest singular value")
-  (latexEnv := "lemma")
-  (statement := /-- Let $T \colon E \to F$ be a linear map between finite-dimensional inner
-    product spaces over $\mathbb{K} = \mathbb{R}$ or $\mathbb{C}$, with singular values
-    $\sigma_1 \ge \sigma_2 \ge \dots \ge 0$. Then the operator norm of $T$ is its largest
-    singular value:
-    \[
-    \|T\| = \sigma_1 .
-    \]
-    (For $E \ne 0$, $\|T\| = \sup_{\|x\| = 1} \|Tx\|$; if $E = 0$, both sides are $0$.)
+@[blueprint "thm:svd-matNorm2-eq"
+  (title := "The 2-norm is the largest singular value")
+  (statement := /-- Let $A = U \Sigma V^\top$ be a singular value decomposition of
+    $A \in \mathbb{R}^{m \times n}$ with $\min(m, n) \ge 1$. Then $\|A\|_2 = \sigma_{1}$
+    (\cref{def:matNorm2}).
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Proposition 4.4.
+    Proposition~4.4.
   -/)
-  (proof := /-- Let $e_1, \dots, e_n$ be an orthonormal basis of eigenvectors of $T^{*}T$, with
-    $T^{*}T e_i = \sigma_i^2 e_i$. For every $x$,
-    \[
-    \|Tx\|^2 = \langle T^{*}Tx, x\rangle = \sum_i \sigma_i^2 |\langle e_i, x\rangle|^2
-    \le \sigma_1^2 \sum_i |\langle e_i, x\rangle|^2 = \sigma_1^2 \|x\|^2,
-    \]
-    so $\|T\| \le \sigma_1$; and $\|Te_1\|^2 = \sigma_1^2$ with $\|e_1\| = 1$, so
-    $\|T\| \ge \sigma_1$. -/)]
-theorem opNorm_eq_singularValues_zero {𝕜 : Type*} [RCLike 𝕜]
-    {E : Type*} [NormedAddCommGroup E] [InnerProductSpace 𝕜 E] [FiniteDimensional 𝕜 E]
-    {F : Type*} [NormedAddCommGroup F] [InnerProductSpace 𝕜 F] [FiniteDimensional 𝕜 F]
-    (T : E →L[𝕜] F) :
-    ‖T‖ = (T : E →ₗ[𝕜] F).singularValues 0 := by
-  set S : E →ₗ[𝕜] F := ↑T
-  set σ := S.singularValues
-  -- `b` is an orthonormal eigenvector basis of `T* T`, with `T* T (b i) = σ i ^ 2 • b i`.
-  set b := S.isSymmetric_adjoint_comp_self.eigenvectorBasis rfl
-  have hσ0 : 0 ≤ σ 0 := S.singularValues_nonneg 0
-  -- In the coordinates of `b`: `‖T x‖² = ∑ᵢ σᵢ² |xᵢ|²`.
-  have hsq (x : E) : ‖T x‖ ^ 2 = ∑ i : Fin (finrank 𝕜 E), σ i ^ 2 * ‖b.repr x i‖ ^ 2 :=
-    S.sq_norm_apply_eq_sum_singularValues x
-  refine le_antisymm (T.opNorm_le_bound hσ0 fun x ↦ ?_) ?_
-  · -- `‖T x‖ ≤ σ₀ ‖x‖`: compare squares, using `σᵢ ≤ σ₀` and `‖x‖² = ∑ᵢ |xᵢ|²`.
-    have hparseval : ‖x‖ ^ 2 = ∑ i, ‖b.repr x i‖ ^ 2 := by
-      rw [← b.repr.norm_map, EuclideanSpace.norm_sq_eq]
-    have hle : ‖T x‖ ^ 2 ≤ (σ 0 * ‖x‖) ^ 2 := by
-      rw [hsq, mul_pow, hparseval, Finset.mul_sum]
-      refine Finset.sum_le_sum fun i _ ↦ ?_
-      have hi : σ i ≤ σ 0 := S.singularValues_antitone (Nat.zero_le _)
-      have hi0 : 0 ≤ σ i := S.singularValues_nonneg _
-      gcongr
-    exact (pow_le_pow_iff_left₀ (norm_nonneg _) (by positivity) two_ne_zero).mp hle
-  · -- `σ₀ ≤ ‖T‖`: the first basis vector `b j` is a unit vector with `‖T (b j)‖ = σ₀`.
-    by_cases hE : finrank 𝕜 E = 0
-    · -- If `E = 0`, every singular value is `0`.
-      rw [S.singularValues_of_finrank_le (by omega)]
-      exact norm_nonneg _
-    set j : Fin (finrank 𝕜 E) := ⟨0, Nat.pos_of_ne_zero hE⟩
-    have hTb : ‖T (b j)‖ = σ 0 := by
-      refine (pow_left_inj₀ (norm_nonneg _) hσ0 two_ne_zero).mp ?_
-      rw [hsq, b.repr_self]
-      simp [apply_ite, j, σ]
-    calc σ 0 = ‖T (b j)‖ := hTb.symm
-      _ ≤ ‖T‖ * ‖b j‖ := T.le_opNorm _
-      _ = ‖T‖ := by rw [b.orthonormal.1 j, mul_one]
+  (proof := /-- For every $x$,
+    $\|Ax\|_2^2 = \|\Sigma V^\top x\|_2^2 \le \sigma_{1}^2 \|V^\top x\|_2^2
+    = \sigma_{1}^2 \|x\|_2^2$,
+    because $U$ and $V$ are orthogonal and every $\sigma_{i} \le \sigma_{1}$; so
+    $\|A\|_2 \le \sigma_{1}$. The bound is reached at the unit vector $v_{1}$, since
+    $Av_{1} = \sigma_{1} u_{1}$ with $\|u_{1}\|_2 = 1$. -/)]
+theorem svd_matNorm2_eq {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ) (U : Matrix (Fin m) (Fin m) ℝ)
+    (σ : Fin (min m n) → ℝ) (V : Matrix (Fin n) (Fin n) ℝ)
+    (h : IsSVD A U σ V)
+    (h0 : 0 < min m n) :
+    matNorm2 A = σ ⟨0, h0⟩ :=
+  (svd_norms A U σ V h h0).1
 
-/-- **The operator norm is attained.** On a nonzero finite-dimensional normed space, every
-linear map attains its operator norm at some unit vector: there is `x` with `‖x‖ = 1` and
-`‖T x‖ = ‖T‖`.
+-- The Frobenius norm from the singular values
+/-- For every SVD `A = UΣVᵀ`, `‖A‖_F = (∑_{i < rank A} σᵢ²)^{1/2}`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Proposition 4.4. -/
-@[blueprint "lem:exists-norm-eq-one-norm-apply-eq-opNorm"
-  (title := "The operator norm is attained")
-  (latexEnv := "lemma")
-  (statement := /-- Let $E \ne 0$ be a finite-dimensional normed space over
-    $\mathbb{K} = \mathbb{R}$ or $\mathbb{C}$, $F$ a seminormed space over $\mathbb{K}$, and
-    $T \colon E \to F$ a continuous linear map. Then the supremum
-    $\|T\| = \sup_{\|x\| = 1} \|Tx\|$ is attained: there is $x \in E$ with $\|x\| = 1$ and
-    $\|Tx\| = \|T\|$.
+@[blueprint "thm:svd-frobNorm-eq"
+  (title := "The Frobenius norm from the singular values")
+  (statement := /-- Let $A = U \Sigma V^\top$ be a singular value decomposition of
+    $A \in \mathbb{R}^{m \times n}$ with $\min(m, n) \ge 1$, and let $r = \operatorname{rank} A$.
+    Then
+    \[
+    \|A\|_F = \Bigl(\sum_{i=1}^{r} \sigma_{i}^2\Bigr)^{1/2}
+    \]
+    (\cref{def:frobNorm}).
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Proposition 4.4.
+    Proposition~4.4.
   -/)
-  (proof := /-- The unit sphere of $E$ is compact, since $E$ is finite-dimensional, and
-    nonempty, since $E \ne 0$. The continuous function $x \mapsto \|Tx\|$ attains its maximum
-    on it, and that maximum is the supremum $\|T\|$. (For inner product spaces one may take
-    for $x$ a unit eigenvector of $T^{*}T$ for the eigenvalue $\sigma_1^2$, as in the proof of
-    \cref{lem:opNorm-eq-singularValues-zero}.) -/)]
-theorem exists_norm_eq_one_norm_apply_eq_opNorm {𝕜 : Type*} [RCLike 𝕜]
-    {E : Type*} [NormedAddCommGroup E] [NormedSpace 𝕜 E] [FiniteDimensional 𝕜 E] [Nontrivial E]
-    {F : Type*} [SeminormedAddCommGroup F] [NormedSpace 𝕜 F]
-    (T : E →L[𝕜] F) :
-    ∃ x : E, ‖x‖ = 1 ∧ ‖T x‖ = ‖T‖ := by
-  have : ProperSpace E := FiniteDimensional.proper_rclike 𝕜 E
-  have hS : IsCompact (Metric.sphere (0 : E) 1) := isCompact_sphere _ _
-  have hne : (Metric.sphere (0 : E) 1).Nonempty :=
-    Set.nonempty_coe_sort.mp (NormedSpace.sphere_nonempty_rclike 𝕜 zero_le_one)
-  -- `x ↦ ‖T x‖` attains its maximum on the compact unit sphere, and that maximum is `‖T‖`.
-  obtain ⟨x, hx, hmax⟩ := hS.exists_isMaxOn hne (continuous_norm.comp T.continuous).continuousOn
-  refine ⟨x, mem_sphere_zero_iff_norm.mp hx, ?_⟩
-  rw [← T.sSup_sphere_eq_norm]
-  have hgr : IsGreatest ((fun y ↦ ‖T y‖) '' Metric.sphere 0 1) ‖T x‖ := by
-    refine ⟨⟨x, hx, rfl⟩, ?_⟩
-    rintro _ ⟨y, hy, rfl⟩
-    exact hmax hy
-  exact hgr.csSup_eq.symm
+  (proof := /-- The sum $\sum_{i,j} a_{ij}^2$ is the trace of $A^\top A = V \Sigma^\top
+    \Sigma V^\top$, which equals the trace of $\Sigma^\top \Sigma$, that is
+    $\sum_{i} \sigma_{i}^2$. The terms with $i > r$ vanish because $\sigma_{i} > 0$ exactly for
+    $i \le \operatorname{rank} A$ (\cref{thm:svd-lt-rank-iff}). -/)]
+theorem svd_frobNorm_eq {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ) (U : Matrix (Fin m) (Fin m) ℝ)
+    (σ : Fin (min m n) → ℝ) (V : Matrix (Fin n) (Fin n) ℝ)
+    (h : IsSVD A U σ V)
+    (h0 : 0 < min m n) :
+    frobNorm A = Real.sqrt (∑ i ∈ Finset.univ.filter (fun i : Fin (min m n) => (i : ℕ) < A.rank),
+      σ i ^ 2) :=
+  (svd_norms A U σ V h h0).2.1
 
-end ContinuousLinearMap
-
-namespace Matrix
-
-open scoped Matrix.Norms.L2Operator
-
-/-- **The induced 2-norm of a matrix is its largest singular value.** For `A ∈ 𝕜^{m × n}` with
-the induced Euclidean norm `‖A‖₂ = sup_{‖x‖₂ = 1} ‖A x‖₂` (Mathlib's `L2Operator` norm),
-`‖A‖₂ = σ₁(A)`, the first singular value of `A` acting on Euclidean space.
+-- The first right singular vector is nonzero
+/-- For every SVD `A = UΣVᵀ`, the first column `v₁` of `V` is nonzero.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Proposition 4.4. -/
-@[blueprint "lem:l2-opNorm-eq-singularValues-zero"
-  (title := "The induced 2-norm is the largest singular value")
-  (latexEnv := "lemma")
-  (statement := /-- For every $A \in \mathbb{K}^{m\times n}$, $\mathbb{K} = \mathbb{R}$ or
-    $\mathbb{C}$, with singular values $\sigma_1 \ge \sigma_2 \ge \dots \ge 0$,
-    \[
-    \|A\|_2 = \sigma_1(A),
-    \]
-    where $\|A\|_2$ is the norm induced by the Euclidean norms, equal to
-    $\sup_{\|x\|_2 = 1} \|Ax\|_2$ for $n \ne 0$. (If $n = 0$, both sides are $0$.)
+@[blueprint "thm:svd-first-col-ne-zero"
+  (title := "The first right singular vector is nonzero")
+  (statement := /-- Let $A = U \Sigma V^\top$ be a singular value decomposition of
+    $A \in \mathbb{R}^{m \times n}$ with $\min(m, n) \ge 1$. Then the first column $v_{1}$ of
+    $V$ is nonzero.
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Proposition 4.4.
+    Proposition~4.4.
   -/)
-  (proof := /-- $\|A\|_2$ is the operator norm of $x \mapsto Ax$ on Euclidean space; apply
-    \cref{lem:opNorm-eq-singularValues-zero}. -/)]
-theorem l2_opNorm_eq_singularValues_zero {𝕜 : Type*} [RCLike 𝕜]
-    {m n : Type*} [Fintype m] [Fintype n] [DecidableEq n]
-    (A : Matrix m n 𝕜) :
-    ‖A‖ = (toEuclideanLin A).singularValues 0 := by
-  rw [l2_opNorm_def, ContinuousLinearMap.opNorm_eq_singularValues_zero]
-  rfl
+  (proof := /-- Since $V^\top V = I$, $v_{1}^\top v_{1} = 1$, so $v_{1} \ne 0$. -/)]
+theorem svd_first_col_ne_zero {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ)
+    (U : Matrix (Fin m) (Fin m) ℝ) (σ : Fin (min m n) → ℝ) (V : Matrix (Fin n) (Fin n) ℝ)
+    (h : IsSVD A U σ V)
+    (h0 : 0 < min m n) :
+    (fun r => V r ⟨0, (lt_min_iff.mp h0).2⟩) ≠ 0 :=
+  (svd_norms A U σ V h h0).2.2.1
 
-end Matrix
-
-end opnorm
-
-section frobenius
-
-open Module
-
-namespace LinearMap
-
-/-- **Sum of squares from singular values**: for a linear map `T` between finite-dimensional
-inner product spaces and any orthonormal basis `v` of its domain,
-`∑ᵢ ‖T vᵢ‖² = σ₁² + ⋯ + σᵣ²`, where `r` is the rank of `T` and `σ₁ ≥ ⋯ ≥ σᵣ > 0` are its
-positive singular values (Mathlib indexes them from `0`). In particular the left side does not
-depend on the orthonormal basis.
+-- The 2-norm is attained at the first right singular vector
+/-- For every SVD `A = UΣVᵀ`, the supremum defining `‖A‖₂` is attained at `x = v₁`, the first
+column of `V`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Proposition 4.4. -/
-@[blueprint "lem:sum-sq-norm-apply-eq-sum-sq-singularValues"
-  (title := "Sum of squares from singular values")
-  (latexEnv := "lemma")
-  (statement := /-- Let $\mathbb{K}$ be $\mathbb{R}$ or $\mathbb{C}$, let $T : E \to F$ be a
-    linear map between finite-dimensional inner product spaces over $\mathbb{K}$, of rank $r$
-    and with singular values $\sigma_1 \ge \sigma_2 \ge \cdots$, and let
-    $v_1, \dots, v_k$ be an orthonormal basis of $E$. Then
+@[blueprint "thm:svd-matNorm2-attained"
+  (title := "The 2-norm is attained at the first right singular vector")
+  (statement := /-- Let $A = U \Sigma V^\top$ be a singular value decomposition of
+    $A \in \mathbb{R}^{m \times n}$ with $\min(m, n) \ge 1$, and let $v_{1}$ be the first column
+    of $V$. Then the supremum defining $\|A\|_2$ is attained at $x = v_{1}$:
     \[
-    \sum_{j=1}^k \left\lVert T v_j\right\rVert^2 = \sum_{i=1}^r \sigma_i^2 .
+    \frac{\|Av_{1}\|_2}{\|v_{1}\|_2} = \|A\|_2 .
     \]
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Proposition 4.4.
+    Proposition~4.4.
   -/)
-  (proof := /-- Since $\left\lVert T v_j\right\rVert^2 = \langle v_j, T^* T v_j\rangle$, the left
-    side is $\operatorname{tr}(T^* T)$ computed in the orthonormal basis $v_1, \dots, v_k$. The
-    trace of the self-adjoint map $T^* T$ is the sum of its eigenvalues, which are
-    $\sigma_1^2, \dots, \sigma_k^2$, and $\sigma_i = 0$ for $i > r$. -/)]
-theorem sum_sq_norm_apply_eq_sum_sq_singularValues {𝕜 E F ι : Type*} [RCLike 𝕜]
-    [NormedAddCommGroup E] [InnerProductSpace 𝕜 E] [FiniteDimensional 𝕜 E]
-    [NormedAddCommGroup F] [InnerProductSpace 𝕜 F] [FiniteDimensional 𝕜 F]
-    [Fintype ι]
-    (T : E →ₗ[𝕜] F)
-    (v : OrthonormalBasis ι 𝕜 E) :
-    ∑ j, ‖T (v j)‖ ^ 2 = ∑ i < finrank 𝕜 (range T), T.singularValues i ^ 2 := by
-  -- Step 1: the left side is `tr (T* T)`, computed in the orthonormal basis `v`.
-  have htrace : ∑ j, ‖T (v j)‖ ^ 2 = RCLike.re ((adjoint T ∘ₗ T).trace 𝕜 E) := by
-    rw [trace_eq_sum_inner _ v, map_sum]
-    refine Finset.sum_congr rfl fun j _ ↦ ?_
-    rw [comp_apply, adjoint_inner_right, inner_self_eq_norm_sq]
-  -- Step 2: the trace of the self-adjoint map `T* T` is the sum of its eigenvalues `σᵢ²`.
-  have heig : RCLike.re ((adjoint T ∘ₗ T).trace 𝕜 E) =
-      ∑ i ∈ Finset.range (finrank 𝕜 E), T.singularValues i ^ 2 := by
-    rw [T.isSymmetric_adjoint_comp_self.re_trace_eq_sum_eigenvalues rfl]
-    simp_rw [← T.sq_singularValues_fin rfl]
-    exact Fin.sum_univ_eq_sum_range (fun i ↦ T.singularValues i ^ 2) _
-  -- Step 3: the singular values with index at least the rank vanish.
-  have htail : ∑ i < finrank 𝕜 (range T), T.singularValues i ^ 2 =
-      ∑ i ∈ Finset.range (finrank 𝕜 E), T.singularValues i ^ 2 := by
-    rw [Nat.Iio_eq_range]
-    refine Finset.sum_subset (Finset.range_subset_range.mpr T.finrank_range_le) ?_
-    intro i _ hi
-    rw [Finset.mem_range, not_lt] at hi
-    rw [T.singularValues_eq_zero_iff_le_finrank_range.mpr hi, zero_pow two_ne_zero]
-  rw [htrace, heig, htail]
+  (proof := /-- From $AV = U\Sigma$, $Av_{1} = \sigma_{1} u_{1}$ with
+    $\|u_{1}\|_2 = \|v_{1}\|_2 = 1$, so the ratio equals $\sigma_{1}$, which is $\|A\|_2$ by
+    \cref{thm:svd-matNorm2-eq}. -/)]
+theorem svd_matNorm2_attained {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ)
+    (U : Matrix (Fin m) (Fin m) ℝ) (σ : Fin (min m n) → ℝ) (V : Matrix (Fin n) (Fin n) ℝ)
+    (h : IsSVD A U σ V)
+    (h0 : 0 < min m n) :
+    Real.sqrt ((A *ᵥ fun r => V r ⟨0, (lt_min_iff.mp h0).2⟩) ⬝ᵥ
+        (A *ᵥ fun r => V r ⟨0, (lt_min_iff.mp h0).2⟩)) /
+      Real.sqrt ((fun r => V r ⟨0, (lt_min_iff.mp h0).2⟩) ⬝ᵥ
+        (fun r => V r ⟨0, (lt_min_iff.mp h0).2⟩)) = matNorm2 A :=
+  (svd_norms A U σ V h h0).2.2.2
 
-end LinearMap
-
-namespace Matrix
-
-open scoped Matrix.Norms.Frobenius in
-/-- **Frobenius norm from singular values**: for `A ∈ 𝕜^{m×n}` of rank `r`, with singular values
-`σ₁ ≥ ⋯ ≥ σᵣ > 0` (those of `A` acting on Euclidean space; Mathlib indexes them from `0`),
-`‖A‖_F² = σ₁² + ⋯ + σᵣ²`.
-
-Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
-(1st ed.), Proposition 4.4. -/
-@[blueprint "lem:frobenius-norm-sq-eq-sum-sq-singularValues"
-  (title := "Frobenius norm from singular values")
-  (latexEnv := "lemma")
-  (statement := /-- Let $\mathbb{K}$ be $\mathbb{R}$ or $\mathbb{C}$ and let
-    $A \in \mathbb{K}^{m\times n}$ have rank $r$ and singular values
-    $\sigma_1 \ge \sigma_2 \ge \cdots$. Then
-    \[
-    \left\lVert A\right\rVert_{F}^2 = \sum_{i=1}^r \sigma_i^2 .
-    \]
-
-    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Proposition 4.4.
-  -/)
-  (proof := /-- Summing the squared entries of $A$ column by column gives
-    $\left\lVert A\right\rVert_{F}^2 = \sum_{j=1}^n \left\lVert A e_j\right\rVert_{2}^2$, where
-    $e_1, \dots, e_n$ is the standard (orthonormal) basis of $\mathbb{K}^n$. Apply
-    \cref{lem:sum-sq-norm-apply-eq-sum-sq-singularValues}. -/)]
-theorem frobenius_norm_sq_eq_sum_sq_singularValues {𝕜 m n : Type*} [RCLike 𝕜]
-    [Fintype m] [Fintype n] [DecidableEq n]
-    (A : Matrix m n 𝕜) :
-    ‖A‖ ^ 2 = ∑ i < A.rank, A.toEuclideanLin.singularValues i ^ 2 := by
-  -- The rank of `A` is the rank of the linear map `A` on Euclidean space.
-  have hrank : A.rank = finrank 𝕜 (LinearMap.range A.toEuclideanLin) := by
-    rw [Matrix.rank_eq_finrank_range_toLin A (EuclideanSpace.basisFun m 𝕜).toBasis
-      (EuclideanSpace.basisFun n 𝕜).toBasis, ← toEuclideanLin_eq_toLin_orthonormal]
-  -- Summing the squared entries column by column: `‖A‖_F² = ∑ⱼ ‖A eⱼ‖²`.
-  have hcols : ‖A‖ ^ 2 = ∑ j, ‖A.toEuclideanLin (EuclideanSpace.basisFun n 𝕜 j)‖ ^ 2 := by
-    rw [frobenius_norm_def, ← Real.sqrt_eq_rpow, Real.sq_sqrt (by positivity), Finset.sum_comm]
-    refine Finset.sum_congr rfl fun j _ ↦ ?_
-    rw [EuclideanSpace.norm_sq_eq]
-    simp
-  -- The standard basis is orthonormal, so the general statement applies.
-  rw [hcols, hrank, LinearMap.sum_sq_norm_apply_eq_sum_sq_singularValues]
-
-end Matrix
-
-end frobenius
-
-end
+end LinearSystems

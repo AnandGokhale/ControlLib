@@ -1794,76 +1794,65 @@ Used by the linear error bounds of affine maps.
 
 \subsection{Diagonalization and matrix decompositions}
 
-Diagonalizable maps and matrices, the diagonalizability criterion through geometric and
-algebraic multiplicities, invariant subspaces and block triangular forms, Jordan chains, Schur
-triangularization with a prescribed diagonal, and the symmetric part of a quadratic form
-(Pappas, Chapter 4).
+Invariant subspaces and block triangular and block diagonal forms, diagonalization and the
+diagonalizability criterion through geometric and algebraic multiplicities, Schur
+triangularization, Jordan chains, and the symmetric part of a quadratic form (Pappas,
+Chapter 4).
 
-\inputleannode{def:module-end-isDiagonalizable}
-
-\inputleannode{def:matrix-isDiagonalizable}
-
-\inputleannode{thm:inv-mul-mul-eq-diagonal-iff}
-
-\inputleannode{thm:isDiagonalizable-iff-exists-inv-mul-mul-eq-diagonal}
-
-\inputleannode{lem:module-end-isDiagonalizable-of-distinct-eigenvalues}
-
-\inputleannode{lem:matrix-isDiagonalizable-of-distinct-eigenvalues}
-
-\inputleannode{thm:module-end-isDiagonalizable-iff-sum-finrank-eigenspace-eq}
-
-\inputleannode{thm:module-end-isDiagonalizable-iff-forall-finrank-eigenspace-eq}
-
-\inputleannode{thm:isDiagonalizable-iff-forall-isSemisimpleEigenvalue}
-
-\inputleannode{thm:span-image-mem-invtSubmodule-iff}
-
-\inputleannode{thm:span-image-and-compl-mem-invtSubmodule-iff}
-
+\inputleannode{def:isInvariant}
+\inputleannode{def:algMult}
+\inputleannode{def:geoMult}
+\inputleannode{def:isDiagonalizable}
+\inputleannode{thm:eigenbasis-of-distinct}
+\inputleannode{thm:diagonalizable-iff}
 \inputleannode{def:isJordanChain}
-
-\inputleannode{lem:isJordanChain-linearIndependent}
-
-\inputleannode{lem:isJordanChain-span-mem-invtSubmodule}
-
-\inputleannode{lem:isJordanChain-mul-eq-mul-jordanBlock}
-
-\inputleannode{thm:schur-triangularization-of-charpoly-eq-prod}
-
-\inputleannode{lem:transpose-invOf-two-smul-sub-transpose}
-
-\inputleannode{lem:eq-add-iff-of-isSymm-of-transpose-eq-neg}
-
-\inputleannode{lem:dotProduct-invOf-two-smul-add-transpose-mulVec}
+\inputleannode{thm:block-triangular-isUnit}
+\inputleannode{thm:block-triangular-of-isInvariant}
+\inputleannode{thm:isInvariant-of-block-triangular}
+\inputleannode{thm:block-diagonal-lower-left}
+\inputleannode{thm:block-diagonal-upper-right}
+\inputleannode{thm:block-diagonal-restrict-first}
+\inputleannode{thm:block-diagonal-restrict-second}
+\inputleannode{thm:isCompl-of-block-diagonal}
+\inputleannode{thm:isInvariant-first-of-block-diagonal}
+\inputleannode{thm:isInvariant-second-of-block-diagonal}
+\inputleannode{thm:diagonalization-isUnit}
+\inputleannode{thm:eq-mul-diagonal-mul-inv}
+\inputleannode{thm:inv-mul-mul-eq-diagonal}
+\inputleannode{thm:linearIndependent-cols-of-eq-mul-diagonal-mul-inv}
+\inputleannode{thm:col-eigenvector-of-eq-mul-diagonal-mul-inv}
+\inputleannode{thm:schur-triangularization-of-charpoly}
+\inputleannode{thm:schur-triangularization-of-charpoly-real}
+\inputleannode{thm:eq-symmetric-part-of-eq-add}
+\inputleannode{thm:transpose-symmetric-part}
+\inputleannode{thm:transpose-antisymmetric-part}
+\inputleannode{thm:eq-symmetric-part-add-antisymmetric-part}
+\inputleannode{thm:quadratic-form-eq-symmetric-part}
+\inputleannode{thm:isJordanChain-linearIndependent}
+\inputleannode{thm:isJordanChain-isInvariant-span}
+\inputleannode{thm:isJordanChain-mul-eq-mul-jordanBlock}
 
 \subsection{The singular value decomposition}
 
-The singular value decomposition of a linear map and of a matrix, the range and kernel in terms
-of the singular vectors, and the induced 2-norm and Frobenius norm in terms of the singular
-values (Pappas, Chapter 4).
+The singular value decomposition of a real matrix, the uniqueness of its singular values, the rank,
+range and null space from the singular vectors, and the induced 2-norm and Frobenius norm from the
+singular values (Pappas, Chapter 4).
 
-\inputleannode{thm:linear-map-exists-orthonormalBasis-apply-eq-singularValues-smul}
-
-\inputleannode{lem:linear-map-range-eq-span-singularValues-ne-zero}
-
-\inputleannode{lem:linear-map-ker-eq-span-singularValues-eq-zero}
-
-\inputleannode{def:matrix-singularValueMatrix}
-
-\inputleannode{thm:singular-value-decomposition}
-
-\inputleannode{thm:singular-value-decomposition-real}
-
-\inputleannode{lem:opNorm-eq-singularValues-zero}
-
-\inputleannode{lem:exists-norm-eq-one-norm-apply-eq-opNorm}
-
-\inputleannode{lem:l2-opNorm-eq-singularValues-zero}
-
-\inputleannode{lem:sum-sq-norm-apply-eq-sum-sq-singularValues}
-
-\inputleannode{lem:frobenius-norm-sq-eq-sum-sq-singularValues}
+\inputleannode{def:rectDiag}
+\inputleannode{def:isSVD}
+\inputleannode{def:matNorm2}
+\inputleannode{def:frobNorm}
+\inputleannode{thm:exists-svd}
+\inputleannode{thm:svd-lt-rank-iff}
+\inputleannode{thm:svd-charpoly-transpose-mul-self}
+\inputleannode{thm:svd-unique}
+\inputleannode{thm:svd-rank-eq}
+\inputleannode{thm:svd-range-eq}
+\inputleannode{thm:svd-ker-eq}
+\inputleannode{thm:svd-matNorm2-eq}
+\inputleannode{thm:svd-frobNorm-eq}
+\inputleannode{thm:svd-first-col-ne-zero}
+\inputleannode{thm:svd-matNorm2-attained}
 
 \subsection{Block matrices and quadratic forms}
 
