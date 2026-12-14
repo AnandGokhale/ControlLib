@@ -135,7 +135,7 @@ or an equilibrium, and that `F` and `h` are differentiable there.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 5.2 and Definition 5.5. -/
-@[blueprint "def:continuousSystem-linearization"
+@[simps, blueprint "def:continuousSystem-linearization"
   (title := "Linearization along a reference")
   (statement := /-- Let $\dot x = F(t, x, u)$, $y = h(t, x, u)$ be a continuous-time system on
     normed spaces, and let $(\bar x(t), \bar u(t))$ be a reference. The \emph{linearization} of
@@ -199,7 +199,7 @@ are the Jacobians `A(k) = ∂F/∂x`, `B(k) = ∂F/∂u`, `C(k) = ∂h/∂x`, `D
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Definition 5.6. -/
-@[blueprint "def:discreteSystem-linearization"
+@[simps, blueprint "def:discreteSystem-linearization"
   (title := "Linearization of a discrete-time system")
   (statement := /-- Let $x(k+1) = F(k, x(k), u(k))$, $y(k) = h(k, x(k), u(k))$ be a discrete-time
     system on $\mathbb{R}^n$, $\mathbb{R}^m$, $\mathbb{R}^p$, and let
@@ -236,33 +236,12 @@ section timeinv
 /-!
 ## Linearization at a constant reference is time-invariant (N8, N10)
 
-The coefficients of `ContinuousSystem.linearization` and `DiscreteSystem.linearization`, and the
-book's statements that the linearization of a time-invariant system at an equilibrium (continuous
-time) or a fixed point (discrete time) is an LTI model. The equilibrium and fixed-point
-hypotheses are not needed for time invariance: any constant reference will do.
+The book's statements that the linearization of a time-invariant system at an equilibrium
+(continuous time) or a fixed point (discrete time) is an LTI model. The equilibrium and
+fixed-point hypotheses are not needed for time invariance: any constant reference will do.
 -/
 
 namespace ContinuousSystem
-
-@[simp] lemma linearization_A {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    [NormedAddCommGroup U] [NormedSpace ℝ U] [NormedAddCommGroup Y] [NormedSpace ℝ Y]
-    (s : ContinuousSystem E U Y) (xbar : ℝ → E) (ubar : ℝ → U) (t : ℝ) :
-    (s.linearization xbar ubar).A t = fderiv ℝ (fun x => s.F t x (ubar t)) (xbar t) := rfl
-
-@[simp] lemma linearization_B {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    [NormedAddCommGroup U] [NormedSpace ℝ U] [NormedAddCommGroup Y] [NormedSpace ℝ Y]
-    (s : ContinuousSystem E U Y) (xbar : ℝ → E) (ubar : ℝ → U) (t : ℝ) :
-    (s.linearization xbar ubar).B t = fderiv ℝ (fun u => s.F t (xbar t) u) (ubar t) := rfl
-
-@[simp] lemma linearization_C {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    [NormedAddCommGroup U] [NormedSpace ℝ U] [NormedAddCommGroup Y] [NormedSpace ℝ Y]
-    (s : ContinuousSystem E U Y) (xbar : ℝ → E) (ubar : ℝ → U) (t : ℝ) :
-    (s.linearization xbar ubar).C t = fderiv ℝ (fun x => s.h t x (ubar t)) (xbar t) := rfl
-
-@[simp] lemma linearization_D {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    [NormedAddCommGroup U] [NormedSpace ℝ U] [NormedAddCommGroup Y] [NormedSpace ℝ Y]
-    (s : ContinuousSystem E U Y) (xbar : ℝ → E) (ubar : ℝ → U) (t : ℝ) :
-    (s.linearization xbar ubar).D t = fderiv ℝ (fun u => s.h t (xbar t) u) (ubar t) := rfl
 
 /-- The linearization of a time-invariant system at a constant reference `(x̄, ū)` is
 time-invariant: its coefficients `A(t)`, `B(t)`, `C(t)`, `D(t)` do not depend on `t`, so it is an
@@ -341,30 +320,6 @@ theorem isTimeInvariant_linearization_timeInvariant {E U Y : Type*} [NormedAddCo
 end ContinuousSystem
 
 namespace DiscreteSystem
-
-@[simp] lemma linearization_A {X U Y : Type*} [Fintype X] [DecidableEq X] [Fintype U]
-    [DecidableEq U] (s : DiscreteSystem (X → ℝ) (U → ℝ) (Y → ℝ)) (xbar : ℕ → X → ℝ)
-    (ubar : ℕ → U → ℝ) (k : ℕ) :
-    (s.linearization xbar ubar).A k = LinearMap.toMatrix'
-      (fderiv ℝ (fun x => s.F k x (ubar k)) (xbar k)) := rfl
-
-@[simp] lemma linearization_B {X U Y : Type*} [Fintype X] [DecidableEq X] [Fintype U]
-    [DecidableEq U] (s : DiscreteSystem (X → ℝ) (U → ℝ) (Y → ℝ)) (xbar : ℕ → X → ℝ)
-    (ubar : ℕ → U → ℝ) (k : ℕ) :
-    (s.linearization xbar ubar).B k = LinearMap.toMatrix'
-      (fderiv ℝ (fun u => s.F k (xbar k) u) (ubar k)) := rfl
-
-@[simp] lemma linearization_C {X U Y : Type*} [Fintype X] [DecidableEq X] [Fintype U]
-    [DecidableEq U] (s : DiscreteSystem (X → ℝ) (U → ℝ) (Y → ℝ)) (xbar : ℕ → X → ℝ)
-    (ubar : ℕ → U → ℝ) (k : ℕ) :
-    (s.linearization xbar ubar).C k = LinearMap.toMatrix'
-      (fderiv ℝ (fun x => s.h k x (ubar k)) (xbar k)) := rfl
-
-@[simp] lemma linearization_D {X U Y : Type*} [Fintype X] [DecidableEq X] [Fintype U]
-    [DecidableEq U] (s : DiscreteSystem (X → ℝ) (U → ℝ) (Y → ℝ)) (xbar : ℕ → X → ℝ)
-    (ubar : ℕ → U → ℝ) (k : ℕ) :
-    (s.linearization xbar ubar).D k = LinearMap.toMatrix'
-      (fderiv ℝ (fun u => s.h k (xbar k) u) (ubar k)) := rfl
 
 /-- The linearization of a time-invariant discrete-time system at a constant reference `(x̄, ū)`
 is time-invariant: its Jacobian matrices `A(k)`, `B(k)`, `C(k)`, `D(k)` do not depend on `k`, so it
@@ -917,21 +872,7 @@ the entry `(i, j)` of the matrix of its derivative at `x` is the partial derivat
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 5.2. -/
-@[blueprint "thm:differentiableAt-toMatrix-fderiv-apply-eq-deriv"
-  (title := "Jacobian entries are partial derivatives")
-  (statement := /-- Let $\mathbb{K}$ be a nontrivially normed field, $\iota$, $\kappa$ finite
-    index sets, and let $g : \mathbb{K}^\iota \to \mathbb{K}^\kappa$ be differentiable at $x$.
-    Then the matrix $A$ of the derivative $Dg(x)$ has the entries
-    \[
-    A_{ij} = \frac{\partial g_i}{\partial x_j}(x)
-      = \frac{d}{ds}\Big|_{s = x_j} g_i(x_1, \dots, x_{j-1}, s, x_{j+1}, \dots),
-    \]
-    the derivative of $g_i$ along the $j$-th coordinate with the others held fixed.
-
-    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Theorem 5.2.
-  -/)]
-theorem DifferentiableAt.toMatrix'_fderiv_apply_eq_deriv {𝕜 ι κ : Type*}
+private theorem DifferentiableAt.toMatrix'_fderiv_apply_eq_deriv {𝕜 ι κ : Type*}
     [NontriviallyNormedField 𝕜] [Fintype ι] [DecidableEq ι] [Fintype κ]
     {g : (ι → 𝕜) → κ → 𝕜} {x : ι → 𝕜}
     (hg : DifferentiableAt 𝕜 g x) (i : κ) (j : ι) :
