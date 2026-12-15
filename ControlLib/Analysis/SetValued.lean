@@ -6,6 +6,7 @@ Authors: Francesco Bullo
 module
 
 public import Mathlib.Analysis.InnerProductSpace.Basic
+public import Mathlib.Analysis.InnerProductSpace.Projection.Minimal
 public import Mathlib.Topology.MetricSpace.HausdorffDistance
 public import Mathlib.Topology.MetricSpace.Thickening
 public import Mathlib.Topology.Semicontinuity.Hemicontinuity
@@ -30,6 +31,8 @@ of differential inclusions `ẋ ∈ F(x)` need:
 * `SetValuedOneSidedLipschitzOn L F C`: `⟪v - v', y - y'⟫ ≤ L ‖y - y'‖²` for all `y, y' ∈ C`,
   `v ∈ F y` and `v' ∈ F y'`, the condition that makes solutions of `ẋ ∈ F(x)` unique forward in
   time.
+* `leastNorm S`: the points of smallest norm in the closure of `S`.  A nonempty convex set in a
+  Hilbert space has exactly one (`exists_leastNorm_eq_singleton`).
 -/
 
 @[expose] public section
@@ -169,5 +172,82 @@ constant `L`** when `⟪v - v', y - y'⟫ ≤ L ‖y - y'‖²` for all `y, y' �
 def SetValuedOneSidedLipschitzOn {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     (L : ℝ) (F : E → Set E) (C : Set E) : Prop :=
   ∀ y ∈ C, ∀ y' ∈ C, ∀ v ∈ F y, ∀ v' ∈ F y', inner ℝ (v - v') (y - y') ≤ L * ‖y - y'‖ ^ 2
+
+
+section LeastNorm
+
+variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+
+/-- The **least-norm elements** of a set `S`: the points of the closure of `S` of smallest norm.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+least-norm elements. -/
+@[blueprint "def:leastNorm"
+  (title := "Least-norm elements")
+  (statement := /-- For $S \subseteq E$, $\mathrm{Ln}(S)$ is the set of $z \in \overline{S}$ with
+    $\|z\| \le \|w\|$ for every $w \in \overline{S}$.
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), least-norm elements. -/)]
+def leastNorm (S : Set E) : Set E :=
+  {z | z ∈ closure S ∧ ∀ w ∈ closure S, ‖z‖ ≤ ‖w‖}
+
+/-- A least-norm element `z` of a convex set satisfies `‖z‖ ^ 2 ≤ ⟪z, w⟫` for every `w` in the
+closure. -/
+@[blueprint "lem:norm-sq-le-inner-of-mem-leastNorm"
+  (title := "Variational inequality for the least-norm element")
+  (latexEnv := "lemma")
+  (statement := /-- Let $S$ be convex. If $z \in \mathrm{Ln}(S)$ (\cref{def:leastNorm}) and $w \in
+    \overline{S}$, then $\|z\|^2 \le \langle z, w \rangle$. -/)
+  (proof := /-- $z$ is the point of the closed convex set $\overline{S}$ nearest to $0$, so $\langle
+    0 - z, w - z \rangle \le 0$. -/)]
+lemma norm_sq_le_inner_of_mem_leastNorm {S : Set E} (hS : Convex ℝ S) {z w : E}
+    (hz : z ∈ leastNorm S) (hw : w ∈ closure S) : ‖z‖ ^ 2 ≤ inner ℝ z w := by
+  have hK : Convex ℝ (closure S) := hS.closure
+  have : Nonempty (closure S) := ⟨⟨z, hz.1⟩⟩
+  have hbdd : BddBelow (Set.range fun w : closure S => ‖(0 : E) - w‖) :=
+    ⟨0, by rintro _ ⟨w, rfl⟩; exact norm_nonneg _⟩
+  have hinf : ‖(0 : E) - z‖ = ⨅ w : closure S, ‖(0 : E) - w‖ :=
+    le_antisymm (le_ciInf fun w => by simpa using hz.2 w w.2) (ciInf_le hbdd ⟨z, hz.1⟩)
+  have := (norm_eq_iInf_iff_real_inner_le_zero hK hz.1).1 hinf w hw
+  rw [zero_sub, inner_neg_left, inner_sub_right, real_inner_self_eq_norm_sq] at this
+  linarith
+
+/-- A nonempty convex set in a Hilbert space has exactly one least-norm element.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+least-norm elements. -/
+@[blueprint "lem:exists-leastNorm-eq-singleton"
+  (title := "The least-norm element is unique")
+  (latexEnv := "lemma")
+  (statement := /-- Let $E$ be a real Hilbert space and $S$ nonempty and convex. Then
+    $\mathrm{Ln}(S)$ (\cref{def:leastNorm}) is a singleton, the orthogonal projection of $0$ onto
+    $\overline{S}$.
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), least-norm elements. -/)
+  (proof := /-- Existence is the projection onto the closed convex set $\overline{S}$. For two
+    least-norm elements $z, z'$, \cref{lem:norm-sq-le-inner-of-mem-leastNorm} gives $\|z - z'\|^2 =
+    \|z\|^2 + \|z'\|^2 - 2 \langle z, z' \rangle \le 0$. -/)]
+theorem exists_leastNorm_eq_singleton [CompleteSpace E] {S : Set E} (hne : S.Nonempty)
+    (hS : Convex ℝ S) : ∃ z, leastNorm S = {z} := by
+  obtain ⟨z, hz, hzinf⟩ := exists_norm_eq_iInf_of_complete_convex hne.closure
+    isClosed_closure.isComplete hS.closure 0
+  have hbdd : BddBelow (Set.range fun w : closure S => ‖(0 : E) - w‖) :=
+    ⟨0, by rintro _ ⟨w, rfl⟩; exact norm_nonneg _⟩
+  have hzl : z ∈ leastNorm S := ⟨hz, fun w hw => by
+    have := ciInf_le hbdd (⟨w, hw⟩ : closure S)
+    rw [← hzinf] at this
+    simpa using this⟩
+  refine ⟨z, Set.eq_singleton_iff_unique_mem.2 ⟨hzl, fun z' hz' => ?_⟩⟩
+  have h1 := norm_sq_le_inner_of_mem_leastNorm hS hz' hz
+  have h2 := norm_sq_le_inner_of_mem_leastNorm hS hzl hz'.1
+  have : ‖z' - z‖ ^ 2 ≤ 0 := by
+    rw [@norm_sub_sq_real]
+    have := real_inner_comm z z'
+    linarith
+  exact sub_eq_zero.1 (norm_eq_zero.1 (by nlinarith [norm_nonneg (z' - z)]))
+
+end LeastNorm
 
 end

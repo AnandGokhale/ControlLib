@@ -6,10 +6,15 @@ Authors: Francesco Bullo
 module
 
 public import ControlLib.Analysis.SetValued
+public import Mathlib.Analysis.Calculus.Deriv.Comp
+public import Mathlib.Analysis.Calculus.Deriv.Mul
+public import Mathlib.Analysis.Calculus.Deriv.Slope
 public import Mathlib.Analysis.Calculus.FDeriv.Basic
+public import Mathlib.Analysis.Calculus.Gradient.Basic
 public import Mathlib.Analysis.Convex.Cone.Extension
 public import Mathlib.Analysis.InnerProductSpace.Continuous
 public import Mathlib.Analysis.InnerProductSpace.Dual
+public import Mathlib.Analysis.LocallyConvex.Separation
 public import Mathlib.Analysis.Normed.Module.FiniteDimension
 public import Mathlib.Order.LiminfLimsup
 public import Mathlib.Topology.Algebra.Order.LiminfLimsup
@@ -37,6 +42,13 @@ Lipschitz functions that are not differentiable, such as `|x|` or a maximum of s
 * `clarkeDirDeriv_add_le`, `clarkeDirDeriv_smul`: the generalized directional derivative is
   sublinear in the direction.
 * `nonempty_clarkeGradient`: in finite dimensions the generalized gradient is nonempty.
+* Calculus rules: `clarkeGradient_neg`, the dilation rule `clarkeGradient_const_mul`, the sum rule
+  `clarkeGradient_add_subset`, and `clarkeGradient_iSup_subset`, `clarkeGradient_iInf_subset` for
+  finite maxima and minima.
+* `mem_clarkeGradient_of_tendsto_gradient`: limits of gradients at nearby points lie in the
+  generalized gradient.
+* `exists_forall_mem_Ioo_le_of_mem_leastNorm`: away from critical points, a step against the
+  least-norm element of the generalized gradient decreases `f`.
 
 ## Implementation notes
 
@@ -51,7 +63,7 @@ Lipschitz near `x`, the standing hypothesis of every result here.
 @[expose] public section
 
 open Set Filter Topology Metric
-open scoped NNReal
+open scoped NNReal Pointwise
 
 variable {E : Type*}
 
@@ -723,3 +735,646 @@ lemma isClosed_setOf_isClarkeCritical [FiniteDimensional ℝ E] (hf : LocallyLip
   exact hy h0 rfl
 
 end Gradient
+
+section Calculus
+
+variable [NormedAddCommGroup E] [NormedSpace ℝ E] {f g : E → ℝ} {x : E} {K K' : ℝ≥0}
+  {U U' : Set E}
+
+/-- Shifting the base point `y` by `h • w` keeps the pair `(y, h)` in the filter `𝓝 x ×ˢ 𝓝[>] 0` of
+the generalized directional derivative. -/
+@[blueprint "lem:tendsto-add-smul-prod"
+  (title := "Shifting the base point along a direction")
+  (latexEnv := "lemma")
+  (statement := /-- The map $(y, h) \mapsto (y + h w, h)$ sends the filter of pairs $(y, h)$ with $y
+    \to x$ and $h \to 0^+$ to itself. -/)
+  (proof := /-- Both coordinates are continuous and $y + h w \to x + 0 \cdot w = x$. -/)]
+lemma tendsto_add_smul_prod (w : E) : Tendsto (fun p : E × ℝ => (p.1 + p.2 • w, p.2))
+    (𝓝 x ×ˢ 𝓝[>] 0) (𝓝 x ×ˢ 𝓝[>] 0) := by
+  refine Tendsto.prodMk ?_ tendsto_snd
+  have : Tendsto (fun p : E × ℝ => p.1 + p.2 • w) (𝓝 x ×ˢ 𝓝 0) (𝓝 (x + (0 : ℝ) • w)) := by
+    rw [← nhds_prod_eq]
+    exact (continuous_fst.add (continuous_snd.smul continuous_const)).tendsto _
+  simpa using this.mono_left (prod_mono le_rfl nhdsWithin_le_nhds)
+
+/-- The generalized directional derivative of `-f` in the direction `v` is at most that of `f` in
+the direction `-v`. -/
+@[blueprint "lem:clarkeDirDeriv-neg-le"
+  (title := "Generalized directional derivative of the negative, upper bound")
+  (latexEnv := "lemma")
+  (statement := /-- If $f$ is Lipschitz on a neighborhood of $x$, then $(-f)^\circ(x; v) \le
+    f^\circ(x; -v)$ (\cref{def:clarkeDirDeriv}). -/)
+  (proof := /-- The quotient of $-f$ at $(y, h)$ in the direction $v$ is the quotient of $f$ at $(y
+    + h v, h)$ in the direction $-v$, and the shift keeps the pairs in the filter
+    (\cref{lem:tendsto-add-smul-prod}). Conclude with \cref{lem:eventually-lt-of-clarkeDirDeriv-lt}
+    and \cref{lem:clarkeDirDeriv-le-of-eventually-le}. -/)]
+lemma clarkeDirDeriv_neg_le (hU : U ∈ 𝓝 x) (hf : LipschitzOnWith K f U) (v : E) :
+    clarkeDirDeriv (fun y => -f y) x v ≤ clarkeDirDeriv f x (-v) := by
+  refine le_of_forall_gt fun c' hc' => ?_
+  obtain ⟨c, hc, hcc⟩ := exists_between hc'
+  have hfn : LipschitzOnWith K (fun y => -f y) U := hf.neg
+  refine (clarkeDirDeriv_le_of_eventually_le hU hfn ?_).trans_lt hcc
+  filter_upwards [(tendsto_add_smul_prod v).eventually
+    (eventually_lt_of_clarkeDirDeriv_lt hU hf hc)] with p hp
+  have e : p.1 + p.2 • v + p.2 • -v = p.1 := by rw [smul_neg, add_neg_cancel_right]
+  rw [e] at hp
+  have : (-f (p.1 + p.2 • v) - -f p.1) / p.2 = (f p.1 - f (p.1 + p.2 • v)) / p.2 := by ring
+  rw [this]
+  exact hp.le
+
+/-- **Generalized directional derivative of `-f`**: `(-f)°(x; v) = f°(x; -v)`. -/
+@[blueprint "lem:clarkeDirDeriv-neg"
+  (title := "Generalized directional derivative of the negative")
+  (latexEnv := "lemma")
+  (statement := /-- If $f$ is Lipschitz on a neighborhood of $x$, then $(-f)^\circ(x; v) =
+    f^\circ(x; -v)$ (\cref{def:clarkeDirDeriv}). -/)
+  (proof := /-- Apply \cref{lem:clarkeDirDeriv-neg-le} to $f$ and to $-f$. -/)]
+lemma clarkeDirDeriv_neg (hU : U ∈ 𝓝 x) (hf : LipschitzOnWith K f U) (v : E) :
+    clarkeDirDeriv (fun y => -f y) x v = clarkeDirDeriv f x (-v) := by
+  refine le_antisymm (clarkeDirDeriv_neg_le hU hf v) ?_
+  have hfn : LipschitzOnWith K (fun y => -f y) U := hf.neg
+  have := clarkeDirDeriv_neg_le (f := fun y => -f y) hU hfn (-v)
+  simpa only [neg_neg] using this
+
+omit [NormedSpace ℝ E] in
+/-- A multiple `s * f` of a `K`-Lipschitz function is `‖s‖₊ * K`-Lipschitz. -/
+@[blueprint "lem:lipschitzOnWith-const-mul"
+  (title := "Lipschitz bound for a multiple")
+  (latexEnv := "lemma")
+  (statement := /-- If $f$ is $K$-Lipschitz on $U$, then $s f$ is $|s| K$-Lipschitz on $U$. -/)
+  (proof := /-- Compose with the $|s|$-Lipschitz map $t \mapsto s t$. -/)]
+lemma lipschitzOnWith_const_mul (c : ℝ) (hf : LipschitzOnWith K f U) :
+    LipschitzOnWith (‖c‖₊ * K) (fun y => c * f y) U :=
+  (lipschitzWith_smul c).comp_lipschitzOnWith hf
+
+/-- For `c > 0`, the generalized directional derivative of `c * f` is at most `c` times that of `f`.
+-/
+@[blueprint "lem:clarkeDirDeriv-const-mul-le"
+  (title := "Generalized directional derivative of a positive multiple, upper bound")
+  (latexEnv := "lemma")
+  (statement := /-- If $f$ is Lipschitz on a neighborhood of $x$ and $c > 0$, then $(c f)^\circ(x;
+    v) \le c f^\circ(x; v)$ (\cref{def:clarkeDirDeriv}). -/)
+  (proof := /-- Each quotient of $c f$ is $c$ times the quotient of $f$. For $d > c f^\circ(x; v)$
+    the quotients of $f$ are eventually below $d / c$
+    (\cref{lem:eventually-lt-of-clarkeDirDeriv-lt}). -/)]
+lemma clarkeDirDeriv_const_mul_le {c : ℝ} (hc : 0 < c) (hU : U ∈ 𝓝 x)
+    (hf : LipschitzOnWith K f U) (v : E) :
+    clarkeDirDeriv (fun y => c * f y) x v ≤ c * clarkeDirDeriv f x v := by
+  refine le_of_forall_gt fun d' hd' => ?_
+  obtain ⟨d, hd, hdd⟩ := exists_between hd'
+  have hd' : clarkeDirDeriv f x v < d / c := by rwa [lt_div_iff₀' hc]
+  refine (clarkeDirDeriv_le_of_eventually_le hU (lipschitzOnWith_const_mul c hf) ?_).trans_lt hdd
+  filter_upwards [eventually_lt_of_clarkeDirDeriv_lt hU hf hd'] with p hp
+  have : (c * f (p.1 + p.2 • v) - c * f p.1) / p.2 = c * ((f (p.1 + p.2 • v) - f p.1) / p.2) := by
+    ring
+  rw [this]
+  exact (lt_div_iff₀' hc).1 hp |>.le
+
+/-- For `c > 0`, `(c * f)°(x; v) = c * f°(x; v)`. -/
+@[blueprint "lem:clarkeDirDeriv-const-mul"
+  (title := "Generalized directional derivative of a positive multiple")
+  (latexEnv := "lemma")
+  (statement := /-- If $f$ is Lipschitz on a neighborhood of $x$ and $c > 0$, then $(c f)^\circ(x;
+    v) = c f^\circ(x; v)$ (\cref{def:clarkeDirDeriv}). -/)
+  (proof := /-- Apply \cref{lem:clarkeDirDeriv-const-mul-le} to $c$ and $f$, and to $c^{-1}$ and $c
+    f$. -/)]
+lemma clarkeDirDeriv_const_mul {c : ℝ} (hc : 0 < c) (hU : U ∈ 𝓝 x)
+    (hf : LipschitzOnWith K f U) (v : E) :
+    clarkeDirDeriv (fun y => c * f y) x v = c * clarkeDirDeriv f x v := by
+  refine le_antisymm (clarkeDirDeriv_const_mul_le hc hU hf v) ?_
+  have := clarkeDirDeriv_const_mul_le (inv_pos.2 hc) hU (lipschitzOnWith_const_mul c hf) v
+  simp only [← mul_assoc, inv_mul_cancel₀ hc.ne', one_mul] at this
+  rwa [← le_div_iff₀' hc, div_eq_inv_mul]
+
+/-- The generalized directional derivative of `f + g` is at most the sum of those of `f` and `g`. -/
+@[blueprint "lem:clarkeDirDeriv-fun-add-le"
+  (title := "Generalized directional derivative of a sum")
+  (latexEnv := "lemma")
+  (statement := /-- If $f$ and $g$ are Lipschitz on neighborhoods of $x$, then $(f + g)^\circ(x; v)
+    \le f^\circ(x; v) + g^\circ(x; v)$ (\cref{def:clarkeDirDeriv}). -/)
+  (proof := /-- The quotient of $f + g$ is the sum of the quotients. For $a > f^\circ(x; v)$ and $b
+    > g^\circ(x; v)$ both are eventually below $a$ and $b$
+    (\cref{lem:eventually-lt-of-clarkeDirDeriv-lt}). -/)]
+lemma clarkeDirDeriv_fun_add_le (hU : U ∈ 𝓝 x) (hf : LipschitzOnWith K f U) (hU' : U' ∈ 𝓝 x)
+    (hg : LipschitzOnWith K' g U') (v : E) :
+    clarkeDirDeriv (fun y => f y + g y) x v ≤ clarkeDirDeriv f x v + clarkeDirDeriv g x v := by
+  refine le_of_forall_gt fun c hc => ?_
+  obtain ⟨a, ha, b, hb, hab⟩ : ∃ a, clarkeDirDeriv f x v < a ∧ ∃ b, clarkeDirDeriv g x v < b ∧
+      a + b < c :=
+    ⟨clarkeDirDeriv f x v + (c - (clarkeDirDeriv f x v + clarkeDirDeriv g x v)) / 3,
+      by linarith, clarkeDirDeriv g x v + (c - (clarkeDirDeriv f x v + clarkeDirDeriv g x v)) / 3,
+      by linarith, by linarith⟩
+  refine (clarkeDirDeriv_le_of_eventually_le (inter_mem hU hU')
+    ((hf.mono inter_subset_left).add (hg.mono inter_subset_right)) ?_).trans_lt hab
+  filter_upwards [eventually_lt_of_clarkeDirDeriv_lt hU hf ha,
+    eventually_lt_of_clarkeDirDeriv_lt hU' hg hb] with p h1 h2
+  have : (f (p.1 + p.2 • v) + g (p.1 + p.2 • v) - (f p.1 + g p.1)) / p.2 =
+      (f (p.1 + p.2 • v) - f p.1) / p.2 + (g (p.1 + p.2 • v) - g p.1) / p.2 := by ring
+  rw [this]
+  exact (add_lt_add h1 h2).le
+
+end Calculus
+
+section MaxMin
+
+variable [NormedAddCommGroup E] [NormedSpace ℝ E] {x : E} {K : ℝ≥0} {U : Set E}
+  {ι : Type*} [Finite ι] [Nonempty ι] {f : ι → E → ℝ}
+
+omit [NormedSpace ℝ E] in
+/-- The maximum of finitely many `K`-Lipschitz functions is `K`-Lipschitz.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+Proposition 7. -/
+@[blueprint "lem:lipschitzOnWith-iSup"
+  (title := "Lipschitz bound for a finite maximum")
+  (latexEnv := "lemma")
+  (statement := /-- If $f_1, \dots, f_m$ are $K$-Lipschitz on $U$, then so is $f_{\max} = \max_k
+    f_k$.
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), Proposition 7. -/)
+  (proof := /-- For $y, z \in U$ and every $i$, $f_i(y) \le f_i(z) + K \|y - z\| \le f_{\max}(z) + K
+    \|y - z\|$. -/)]
+lemma lipschitzOnWith_iSup (hf : ∀ i, LipschitzOnWith K (f i) U) :
+    LipschitzOnWith K (fun y => ⨆ i, f i y) U :=
+  LipschitzOnWith.of_le_add_mul K fun y hy z hz => ciSup_le fun i => by
+    have h1 := (hf i).dist_le_mul y hy z hz
+    rw [Real.dist_eq] at h1
+    have h2 : f i z ≤ ⨆ j, f j z := le_ciSup (Set.finite_range fun j => f j z).bddAbove i
+    linarith [le_abs_self (f i y - f i z)]
+
+omit [NormedSpace ℝ E] in
+/-- The minimum of finitely many `K`-Lipschitz functions is `K`-Lipschitz.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+Proposition 7. -/
+@[blueprint "lem:lipschitzOnWith-iInf"
+  (title := "Lipschitz bound for a finite minimum")
+  (latexEnv := "lemma")
+  (statement := /-- If $f_1, \dots, f_m$ are $K$-Lipschitz on $U$, then so is $f_{\min} = \min_k
+    f_k$.
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), Proposition 7. -/)
+  (proof := /-- For $y, z \in U$ pick $i$ with $f_i(z) = f_{\min}(z)$. Then $f_{\min}(y) \le f_i(y)
+    \le f_{\min}(z) + K \|y - z\|$. -/)]
+lemma lipschitzOnWith_iInf (hf : ∀ i, LipschitzOnWith K (f i) U) :
+    LipschitzOnWith K (fun y => ⨅ i, f i y) U :=
+  LipschitzOnWith.of_le_add_mul K fun y hy z hz => by
+    obtain ⟨i, hi⟩ := exists_eq_ciInf_of_finite (f := fun j => f j z)
+    have h1 := (hf i).dist_le_mul y hy z hz
+    rw [Real.dist_eq] at h1
+    have h2 : ⨅ j, f j y ≤ f i y := ciInf_le (Set.finite_range fun j => f j y).bddBelow i
+    rw [← hi]
+    linarith [le_abs_self (f i y - f i z)]
+
+/-- The generalized directional derivative of a finite maximum is bounded by any common bound for
+the functions active at `x`, those with `f i x = ⨆ j, f j x`. -/
+@[blueprint "lem:clarkeDirDeriv-iSup-le"
+  (title := "Generalized directional derivative of a finite maximum")
+  (latexEnv := "lemma")
+  (statement := /-- Let $f_1, \dots, f_m$ be $K$-Lipschitz on a neighborhood of $x$, and let $I(x)$
+    be the set of indices with $f_i(x) = f_{\max}(x)$. If $f_i^\circ(x; v) \le c$ for every $i \in
+    I(x)$, then $f_{\max}^\circ(x; v) \le c$ (\cref{def:clarkeDirDeriv}). -/)
+  (proof := /-- Inactive functions stay below the maximum near $x$, by continuity. So for $(y, h)$
+    near $(x, 0^+)$ the maximum at $y + h v$ is attained by some $j \in I(x)$, and the quotient of
+    $f_{\max}$ is at most that of $f_j$, which is eventually below any $d > c$
+    (\cref{lem:eventually-lt-of-clarkeDirDeriv-lt}). -/)]
+lemma clarkeDirDeriv_iSup_le (hU : U ∈ 𝓝 x) (hf : ∀ i, LipschitzOnWith K (f i) U) {v : E}
+    {c : ℝ} (hc : ∀ i, f i x = ⨆ j, f j x → clarkeDirDeriv (f i) x v ≤ c) :
+    clarkeDirDeriv (fun y => ⨆ i, f i y) x v ≤ c := by
+  refine le_of_forall_gt fun c' hc' => ?_
+  obtain ⟨d, hd, hdc⟩ := exists_between hc'
+  have hz : Tendsto (fun p : E × ℝ => p.1 + p.2 • v) (𝓝 x ×ˢ 𝓝[>] 0) (𝓝 x) :=
+    tendsto_fst.comp (tendsto_add_smul_prod v)
+  have hcont : ∀ i, ContinuousAt (f i) x := fun i => (hf i).continuousOn.continuousAt hU
+  have hmax : ContinuousAt (fun y => ⨆ i, f i y) x :=
+    (lipschitzOnWith_iSup hf).continuousOn.continuousAt hU
+  have hact : ∀ᶠ p : E × ℝ in 𝓝 x ×ˢ 𝓝[>] 0, ∀ i, f i x = ⨆ j, f j x →
+      (f i (p.1 + p.2 • v) - f i p.1) / p.2 < d := by
+    refine eventually_all.2 fun i => ?_
+    by_cases hi : f i x = ⨆ j, f j x
+    · exact (eventually_lt_of_clarkeDirDeriv_lt hU (hf i) ((hc i hi).trans_lt hd)).mono
+        fun p hp _ => hp
+    · exact Eventually.of_forall fun p h => absurd h hi
+  have hin : ∀ᶠ p : E × ℝ in 𝓝 x ×ˢ 𝓝[>] 0, ∀ i, f i x ≠ ⨆ j, f j x →
+      f i (p.1 + p.2 • v) < ⨆ j, f j (p.1 + p.2 • v) := by
+    refine eventually_all.2 fun i => ?_
+    by_cases hi : f i x = ⨆ j, f j x
+    · exact Eventually.of_forall fun p h => absurd hi h
+    · have hlt : f i x < ⨆ j, f j x :=
+        lt_of_le_of_ne (le_ciSup (Set.finite_range fun j => f j x).bddAbove i) hi
+      exact ((hcont i).tendsto.comp hz).eventually_lt (hmax.tendsto.comp hz) hlt |>.mono
+        fun p hp _ => hp
+  refine (clarkeDirDeriv_le_of_eventually_le hU (lipschitzOnWith_iSup hf) ?_).trans_lt hdc
+  filter_upwards [hact, hin, tendsto_snd.eventually (self_mem_nhdsWithin :
+    Ioi (0 : ℝ) ∈ 𝓝[>] 0)] with p hp1 hp2 hp3
+  obtain ⟨j, hj⟩ := exists_eq_ciSup_of_finite (f := fun j => f j (p.1 + p.2 • v))
+  have hja : f j x = ⨆ i, f i x := by
+    by_contra h
+    exact (hp2 j h).ne hj
+  have hle : (⨆ i, f i (p.1 + p.2 • v)) - ⨆ i, f i p.1 ≤ f j (p.1 + p.2 • v) - f j p.1 := by
+    have := le_ciSup (Set.finite_range fun i => f i p.1).bddAbove j
+    rw [hj]
+    linarith
+  exact (div_le_div_of_nonneg_right hle (le_of_lt hp3)).trans (hp1 j hja).le
+
+/-- The generalized directional derivative of a finite minimum is bounded by any common bound for
+the functions active at `x`, those with `f i x = ⨅ j, f j x`. -/
+@[blueprint "lem:clarkeDirDeriv-iInf-le"
+  (title := "Generalized directional derivative of a finite minimum")
+  (latexEnv := "lemma")
+  (statement := /-- Let $f_1, \dots, f_m$ be $K$-Lipschitz on a neighborhood of $x$, and let $I(x)$
+    be the set of indices with $f_i(x) = f_{\min}(x)$. If $f_i^\circ(x; v) \le c$ for every $i \in
+    I(x)$, then $f_{\min}^\circ(x; v) \le c$ (\cref{def:clarkeDirDeriv}). -/)
+  (proof := /-- For $(y, h)$ near $(x, 0^+)$ the minimum at $y$ is attained by some $j \in I(x)$,
+    and the quotient of $f_{\min}$ is at most that of $f_j$, which is eventually below any $d > c$
+    (\cref{lem:eventually-lt-of-clarkeDirDeriv-lt}). -/)]
+lemma clarkeDirDeriv_iInf_le (hU : U ∈ 𝓝 x) (hf : ∀ i, LipschitzOnWith K (f i) U) {v : E}
+    {c : ℝ} (hc : ∀ i, f i x = ⨅ j, f j x → clarkeDirDeriv (f i) x v ≤ c) :
+    clarkeDirDeriv (fun y => ⨅ i, f i y) x v ≤ c := by
+  refine le_of_forall_gt fun c' hc' => ?_
+  obtain ⟨d, hd, hdc⟩ := exists_between hc'
+  have hz : Tendsto (fun p : E × ℝ => p.1) (𝓝 x ×ˢ 𝓝[>] 0) (𝓝 x) := tendsto_fst
+  have hcont : ∀ i, ContinuousAt (f i) x := fun i => (hf i).continuousOn.continuousAt hU
+  have hmin : ContinuousAt (fun y => ⨅ i, f i y) x :=
+    (lipschitzOnWith_iInf hf).continuousOn.continuousAt hU
+  have hact : ∀ᶠ p : E × ℝ in 𝓝 x ×ˢ 𝓝[>] 0, ∀ i, f i x = ⨅ j, f j x →
+      (f i (p.1 + p.2 • v) - f i p.1) / p.2 < d := by
+    refine eventually_all.2 fun i => ?_
+    by_cases hi : f i x = ⨅ j, f j x
+    · exact (eventually_lt_of_clarkeDirDeriv_lt hU (hf i) ((hc i hi).trans_lt hd)).mono
+        fun p hp _ => hp
+    · exact Eventually.of_forall fun p h => absurd h hi
+  have hin : ∀ᶠ p : E × ℝ in 𝓝 x ×ˢ 𝓝[>] 0, ∀ i, f i x ≠ ⨅ j, f j x →
+      ⨅ j, f j p.1 < f i p.1 := by
+    refine eventually_all.2 fun i => ?_
+    by_cases hi : f i x = ⨅ j, f j x
+    · exact Eventually.of_forall fun p h => absurd hi h
+    · have hlt : ⨅ j, f j x < f i x :=
+        lt_of_le_of_ne (ciInf_le (Set.finite_range fun j => f j x).bddBelow i) (Ne.symm hi)
+      exact (hmin.tendsto.comp hz).eventually_lt ((hcont i).tendsto.comp hz) hlt |>.mono
+        fun p hp _ => hp
+  refine (clarkeDirDeriv_le_of_eventually_le hU (lipschitzOnWith_iInf hf) ?_).trans_lt hdc
+  filter_upwards [hact, hin, tendsto_snd.eventually (self_mem_nhdsWithin :
+    Ioi (0 : ℝ) ∈ 𝓝[>] 0)] with p hp1 hp2 hp3
+  obtain ⟨j, hj⟩ := exists_eq_ciInf_of_finite (f := fun j => f j p.1)
+  have hja : f j x = ⨅ i, f i x := by
+    by_contra h
+    exact (hp2 j h).ne' hj
+  have hle : (⨅ i, f i (p.1 + p.2 • v)) - ⨅ i, f i p.1 ≤ f j (p.1 + p.2 • v) - f j p.1 := by
+    have := ciInf_le (Set.finite_range fun i => f i (p.1 + p.2 • v)).bddBelow j
+    rw [hj]
+    linarith
+  exact (div_le_div_of_nonneg_right hle (le_of_lt hp3)).trans (hp1 j hja).le
+
+end MaxMin
+
+section CalculusGradient
+
+variable [NormedAddCommGroup E] [InnerProductSpace ℝ E] {f g : E → ℝ} {x : E} {K K' : ℝ≥0}
+  {U U' : Set E}
+
+/-- **The generalized directional derivative is the support function of the generalized gradient**:
+in every direction `v` some `ζ ∈ ∂f(x)` has `⟪ζ, v⟫ = f°(x; v)`. -/
+@[blueprint "thm:exists-mem-clarkeGradient-inner-eq"
+  (title := "The generalized directional derivative is a support function")
+  (statement := /-- Let $E$ be finite-dimensional. If $f$ is Lipschitz on a neighborhood of $x$,
+    then for every $v$ there is $\zeta \in \partial f(x)$ with $\langle \zeta, v \rangle =
+    f^\circ(x; v)$ (\cref{def:clarkeGradient}). Hence $f^\circ(x; v) = \max_{\zeta \in \partial
+    f(x)} \langle \zeta, v \rangle$. -/)
+  (proof := /-- The linear map $t v \mapsto t f^\circ(x; v)$ on the line through $v$ is dominated by
+    the sublinear map $f^\circ(x; \cdot)$ (\cref{lem:clarkeDirDeriv-smul},
+    \cref{lem:clarkeDirDeriv-add-le}). For $t < 0$ this uses $0 = f^\circ(x; 0) \le f^\circ(x; t v)
+    + f^\circ(x; -t v)$. A Hahn--Banach extension is represented by the required $\zeta$. -/)]
+theorem exists_mem_clarkeGradient_inner_eq [FiniteDimensional ℝ E] (hU : U ∈ 𝓝 x)
+    (hf : LipschitzOnWith K f U) (v : E) :
+    ∃ ζ ∈ clarkeGradient f x, inner ℝ ζ v = clarkeDirDeriv f x v := by
+  have H : ∀ c : ℝ, c • v = 0 → (RingHom.id ℝ) c • clarkeDirDeriv f x v = 0 := by
+    intro c hc
+    rcases smul_eq_zero.1 hc with h | h
+    · simp [h]
+    · simp [h, clarkeDirDeriv_zero]
+  obtain ⟨ℓ, hℓv, hℓ⟩ := exists_extension_of_le_sublinear
+    (LinearPMap.mkSpanSingleton' v (clarkeDirDeriv f x v) H) (clarkeDirDeriv f x)
+    (fun c hc w => clarkeDirDeriv_smul hc hU hf w) (clarkeDirDeriv_add_le hU hf)
+    (fun w => by
+      obtain ⟨w, hw⟩ := w
+      obtain ⟨c, rfl⟩ := Submodule.mem_span_singleton.1 hw
+      rw [LinearPMap.mkSpanSingleton'_apply, RingHom.id_apply, smul_eq_mul]
+      rcases lt_trichotomy c 0 with hc | rfl | hc
+      · have h0 := clarkeDirDeriv_add_le hU hf (c • v) ((-c) • v)
+        rw [← add_smul, add_neg_cancel, zero_smul, clarkeDirDeriv_zero,
+          clarkeDirDeriv_smul (neg_pos.2 hc) hU hf] at h0
+        linarith
+      · simp [clarkeDirDeriv_zero]
+      · rw [clarkeDirDeriv_smul hc hU hf])
+  refine ⟨(InnerProductSpace.toDual ℝ E).symm (LinearMap.toContinuousLinearMap ℓ),
+    fun w => ?_, ?_⟩
+  · rw [InnerProductSpace.toDual_symm_apply]
+    exact hℓ w
+  · rw [InnerProductSpace.toDual_symm_apply]
+    have := hℓv ⟨v, Submodule.mem_span_singleton_self v⟩
+    simp only at this
+    rw [LinearMap.coe_toContinuousLinearMap', this]
+    have e := LinearPMap.mkSpanSingleton'_apply v (clarkeDirDeriv f x v) H 1
+      (by simp)
+    simpa using e
+
+/-- If a closed convex set `C` meets, in every direction `v`, the half-space `{a | f°(x; v) ≤ ⟪a,
+v⟫}`, then `∂f(x) ⊆ C`. -/
+@[blueprint "lem:clarkeGradient-subset-of-forall-exists"
+  (title := "Bounding the generalized gradient by a closed convex set")
+  (latexEnv := "lemma")
+  (statement := /-- Let $E$ be finite-dimensional and $C \subseteq E$ closed and convex. If for
+    every $v$ some $a \in C$ has $f^\circ(x; v) \le \langle a, v \rangle$, then $\partial f(x)
+    \subseteq C$ (\cref{def:clarkeGradient}). -/)
+  (proof := /-- A point $\zeta \notin C$ is strictly separated from $C$ by some $v$: $\langle a, v
+    \rangle < \langle \zeta, v \rangle$ for all $a \in C$. For the $a$ given by the hypothesis,
+    $\langle \zeta, v \rangle > \langle a, v \rangle \ge f^\circ(x; v)$, so $\zeta \notin \partial
+    f(x)$. -/)]
+theorem clarkeGradient_subset_of_forall_exists [FiniteDimensional ℝ E] {C : Set E}
+    (hC : Convex ℝ C) (hCc : IsClosed C)
+    (h : ∀ v, ∃ a ∈ C, clarkeDirDeriv f x v ≤ inner ℝ a v) : clarkeGradient f x ⊆ C := by
+  intro ζ hζ
+  by_contra hζC
+  obtain ⟨φ, u, hφC, hφζ⟩ := geometric_hahn_banach_closed_point hC hCc hζC
+  set v := (InnerProductSpace.toDual ℝ E).symm φ
+  have hv : ∀ y, inner ℝ y v = φ y := fun y => by
+    rw [real_inner_comm, InnerProductSpace.toDual_symm_apply]
+  obtain ⟨a, ha, hav⟩ := h v
+  have := (hζ v).trans hav
+  rw [hv, hv] at this
+  linarith [hφC a ha]
+
+/-- The generalized gradient of `-f` is `-∂f(x)`. -/
+@[blueprint "lem:clarkeGradient-neg"
+  (title := "Generalized gradient of the negative")
+  (latexEnv := "lemma")
+  (statement := /-- If $f$ is Lipschitz on a neighborhood of $x$, then $\partial(-f)(x) = -\partial
+    f(x)$ (\cref{def:clarkeGradient}). -/)
+  (proof := /-- By \cref{lem:clarkeDirDeriv-neg}, $\langle \zeta, v \rangle \le f^\circ(x; -v)$ for
+    all $v$ if and only if $\langle -\zeta, w \rangle \le f^\circ(x; w)$ for all $w$. -/)]
+lemma clarkeGradient_neg (hU : U ∈ 𝓝 x) (hf : LipschitzOnWith K f U) :
+    clarkeGradient (fun y => -f y) x = -clarkeGradient f x := by
+  ext ζ
+  simp only [Set.mem_neg, mem_clarkeGradient_iff, clarkeDirDeriv_neg hU hf]
+  constructor
+  · intro h w
+    simpa [inner_neg_left, inner_neg_right] using h (-w)
+  · intro h w
+    simpa [inner_neg_left, inner_neg_right] using h (-w)
+
+/-- **Dilation rule**: `∂(s f)(x) = s • ∂f(x)` for every real `s`.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008), equation
+(38). -/
+@[blueprint "thm:clarkeGradient-const-mul"
+  (title := "Dilation rule")
+  (statement := /-- Let $E$ be finite-dimensional. If $f$ is Lipschitz on a neighborhood of $x$ and
+    $s \in \mathbb{R}$, then $\partial(s f)(x) = s\, \partial f(x)$ (\cref{def:clarkeGradient}).
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), equation (38). -/)
+  (proof := /-- For $s > 0$ use \cref{lem:clarkeDirDeriv-const-mul}. For $s < 0$ write $s f = -((-s)
+    f)$ and use \cref{lem:clarkeGradient-neg}. For $s = 0$ both sides are $\{0\}$, the right side
+    because $\partial f(x)$ is nonempty (\cref{thm:nonempty-clarkeGradient}). -/)]
+theorem clarkeGradient_const_mul [FiniteDimensional ℝ E] (hU : U ∈ 𝓝 x)
+    (hf : LipschitzOnWith K f U) (s : ℝ) :
+    clarkeGradient (fun y => s * f y) x = s • clarkeGradient f x := by
+  have hpos : ∀ {c : ℝ}, 0 < c → clarkeGradient (fun y => c * f y) x = c • clarkeGradient f x := by
+    intro c hc
+    ext ζ
+    rw [mem_smul_set_iff_inv_smul_mem₀ hc.ne']
+    simp only [mem_clarkeGradient_iff, clarkeDirDeriv_const_mul hc hU hf, inner_smul_left,
+      RCLike.conj_to_real]
+    refine forall_congr' fun w => ?_
+    rw [inv_mul_le_iff₀ hc]
+  rcases lt_trichotomy s 0 with hs | rfl | hs
+  · have e : (fun y => s * f y) = fun y => -((-s) * f y) := by funext y; ring
+    rw [e, clarkeGradient_neg hU (lipschitzOnWith_const_mul (-s) hf), hpos (neg_pos.2 hs),
+      neg_smul_set, neg_neg]
+  · rw [zero_smul_set (nonempty_clarkeGradient hU hf)]
+    ext ζ
+    simp only [zero_mul, mem_clarkeGradient_iff]
+    have h0 : ∀ w, clarkeDirDeriv (fun _ : E => (0 : ℝ)) x w = 0 := fun w => by
+      simp [clarkeDirDeriv]
+    simp only [h0]
+    constructor
+    · intro h
+      have := h ζ
+      rw [real_inner_self_eq_norm_sq] at this
+      exact norm_eq_zero.1 (by nlinarith [norm_nonneg ζ])
+    · rintro rfl w
+      simp
+  · exact hpos hs
+
+/-- **Sum rule**: `∂(f + g)(x) ⊆ ∂f(x) + ∂g(x)`.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008), equation
+(39). -/
+@[blueprint "thm:clarkeGradient-add-subset"
+  (title := "Sum rule")
+  (statement := /-- Let $E$ be finite-dimensional. If $f$ and $g$ are Lipschitz on neighborhoods of
+    $x$, then $\partial(f + g)(x) \subseteq \partial f(x) + \partial g(x)$
+    (\cref{def:clarkeGradient}).
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), equation (39). -/)
+  (proof := /-- The right side is compact and convex. In each direction $v$ pick $a \in \partial
+    f(x)$ and $b \in \partial g(x)$ attaining $f^\circ(x; v)$ and $g^\circ(x; v)$
+    (\cref{thm:exists-mem-clarkeGradient-inner-eq}). Then $(f + g)^\circ(x; v) \le \langle a + b, v
+    \rangle$ (\cref{lem:clarkeDirDeriv-fun-add-le}); conclude with
+    \cref{lem:clarkeGradient-subset-of-forall-exists}. -/)]
+theorem clarkeGradient_add_subset [FiniteDimensional ℝ E] (hU : U ∈ 𝓝 x)
+    (hf : LipschitzOnWith K f U) (hU' : U' ∈ 𝓝 x) (hg : LipschitzOnWith K' g U') :
+    clarkeGradient (fun y => f y + g y) x ⊆ clarkeGradient f x + clarkeGradient g x := by
+  refine clarkeGradient_subset_of_forall_exists (convex_clarkeGradient.add convex_clarkeGradient)
+    ((isCompact_clarkeGradient hU hf).add (isCompact_clarkeGradient hU' hg)).isClosed fun v => ?_
+  obtain ⟨a, ha, hav⟩ := exists_mem_clarkeGradient_inner_eq hU hf v
+  obtain ⟨b, hb, hbv⟩ := exists_mem_clarkeGradient_inner_eq hU' hg v
+  refine ⟨a + b, add_mem_add ha hb, ?_⟩
+  rw [inner_add_left, hav, hbv]
+  exact clarkeDirDeriv_fun_add_le hU hf hU' hg v
+
+/-- **Sum rule** with coefficients: `∂(s₁ f + s₂ g)(x) ⊆ s₁ • ∂f(x) + s₂ • ∂g(x)`.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008), equation
+(39). -/
+@[blueprint "thm:clarkeGradient-const-mul-add-const-mul-subset"
+  (title := "Sum rule with coefficients")
+  (statement := /-- Let $E$ be finite-dimensional. If $f$ and $g$ are Lipschitz on neighborhoods of
+    $x$ and $s_1, s_2 \in \mathbb{R}$, then $\partial(s_1 f + s_2 g)(x) \subseteq s_1 \partial f(x)
+    + s_2 \partial g(x)$ (\cref{def:clarkeGradient}).
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), equation (39). -/)
+  (proof := /-- Combine \cref{thm:clarkeGradient-add-subset} with the dilation rule
+    \cref{thm:clarkeGradient-const-mul}. -/)]
+theorem clarkeGradient_const_mul_add_const_mul_subset [FiniteDimensional ℝ E] (hU : U ∈ 𝓝 x)
+    (hf : LipschitzOnWith K f U) (hU' : U' ∈ 𝓝 x) (hg : LipschitzOnWith K' g U') (s₁ s₂ : ℝ) :
+    clarkeGradient (fun y => s₁ * f y + s₂ * g y) x ⊆
+      s₁ • clarkeGradient f x + s₂ • clarkeGradient g x := by
+  rw [← clarkeGradient_const_mul hU hf, ← clarkeGradient_const_mul hU' hg]
+  exact clarkeGradient_add_subset hU (lipschitzOnWith_const_mul s₁ hf) hU'
+    (lipschitzOnWith_const_mul s₂ hg)
+
+/-- **Limits of nearby gradients are generalized gradients**: if `f` has gradient `g i` at points `y
+i → x` and `g i → ζ`, then `ζ ∈ ∂f(x)`.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008), equation
+(37). -/
+@[blueprint "thm:mem-clarkeGradient-of-tendsto-gradient"
+  (title := "Limits of nearby gradients")
+  (statement := /-- Let $f$ be Lipschitz on a neighborhood of $x$. If $y_i \to x$, $f$ is
+    differentiable at $y_i$ with gradient $\nabla f(y_i)$, and $\nabla f(y_i) \to \zeta$, then
+    $\zeta \in \partial f(x)$ (\cref{def:clarkeGradient}). This is the inclusion $\mathrm{co}\{\lim
+    \nabla f(x_i)\} \subseteq \partial f(x)$ in the gradient formula.
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), equation (37). -/)
+  (proof := /-- Fix $v$ and $c < \langle \zeta, v \rangle$. Every neighborhood of $(x, 0^+)$
+    contains a pair $(y_i, h)$ with $\langle \nabla f(y_i), v \rangle > c$ and quotient $(f(y_i + h
+    v) - f(y_i)) / h > c$, since the quotients converge to $\langle \nabla f(y_i), v \rangle$ as $h
+    \to 0^+$. So the $\limsup$ is at least $c$. -/)]
+theorem mem_clarkeGradient_of_tendsto_gradient [CompleteSpace E] {α : Type*} {l : Filter α}
+    [l.NeBot] {y g : α → E} {ζ : E} (hU : U ∈ 𝓝 x) (hf : LipschitzOnWith K f U)
+    (hy : Tendsto y l (𝓝 x)) (hg : ∀ i, HasGradientAt f (g i) (y i)) (hζ : Tendsto g l (𝓝 ζ)) :
+    ζ ∈ clarkeGradient f x := by
+  intro v
+  refine le_of_forall_lt_imp_le_of_dense fun c hc => ?_
+  have hle : ∀ᶠ p : E × ℝ in 𝓝 x ×ˢ 𝓝[>] 0, (f (p.1 + p.2 • v) - f p.1) / p.2 ≤ K * ‖v‖ :=
+    (eventually_abs_sub_div_le_of_lipschitzOnWith hU hf v).mono fun _ hp =>
+      (le_abs_self _).trans hp
+  refine le_limsup_of_frequently_le (Filter.frequently_iff.2 fun {S} hS => ?_)
+    (isBoundedUnder_of_eventually_le hle)
+  obtain ⟨A, hA, B, hB, hAB⟩ := mem_prod_iff.1 hS
+  have hgv : Tendsto (fun i => inner ℝ (g i) v) l (𝓝 (inner ℝ ζ v)) :=
+    hζ.inner tendsto_const_nhds
+  obtain ⟨i, hiA, hic⟩ := ((hy.eventually hA).and (hgv.eventually (lt_mem_nhds hc))).exists
+  have hd : HasDerivAt (fun t : ℝ => f (y i + t • v)) (inner ℝ (g i) v) 0 := by
+    have hγ : HasDerivAt (fun t : ℝ => y i + t • v) v 0 := by
+      simpa using (HasDerivAt.smul_const (hasDerivAt_id (0 : ℝ)) v).const_add (y i)
+    have hF : HasFDerivAt f (InnerProductSpace.toDual ℝ E (g i)) (y i + (0 : ℝ) • v) := by
+      simpa using (hg i).hasFDerivAt
+    exact hF.comp_hasDerivAt (0 : ℝ) hγ
+  have hq := hd.tendsto_slope_zero_right
+  obtain ⟨t, htB, htc⟩ := ((hq.eventually (lt_mem_nhds hic)).and hB).exists
+  refine ⟨(y i, t), hAB ⟨hiA, htc⟩, ?_⟩
+  simp only [zero_add, zero_smul, add_zero, smul_eq_mul] at htB
+  rw [div_eq_inv_mul]
+  exact htB.le
+
+/-- **The least-norm element of the generalized gradient is a direction of descent**: at a
+noncritical point `x`, with `m` the least-norm element of `∂f(x)`, `f (x - t • m) ≤ f x - t / 2 *
+‖m‖ ^ 2` for all small `t > 0`.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008), equation
+(47). -/
+@[blueprint "thm:exists-forall-mem-Ioo-le-of-mem-leastNorm"
+  (title := "The least-norm element is a direction of descent")
+  (statement := /-- Let $E$ be finite-dimensional and $f$ Lipschitz on a neighborhood of $x$, with
+    $0 \notin \partial f(x)$. If $m$ is the least-norm element of $\partial f(x)$
+    (\cref{def:leastNorm}), there is $T > 0$ with \[ f(x - t m) \le f(x) - \tfrac{t}{2} \|m\|^2 <
+    f(x), \qquad 0 < t < T. \]
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), equation (47). -/)
+  (proof := /-- Every $\zeta \in \partial f(x)$ satisfies $\|m\|^2 \le \langle m, \zeta \rangle$
+    (\cref{lem:norm-sq-le-inner-of-mem-leastNorm}). By
+    \cref{thm:exists-mem-clarkeGradient-inner-eq}, $f^\circ(x; -m) \le -\|m\|^2 < -\|m\|^2 / 2$, as
+    $m \ne 0$. So the quotients $(f(x - t m) - f(x)) / t$ are eventually below $-\|m\|^2 / 2$
+    (\cref{lem:eventually-lt-of-clarkeDirDeriv-lt}). -/)]
+theorem exists_forall_mem_Ioo_le_of_mem_leastNorm [FiniteDimensional ℝ E] (hU : U ∈ 𝓝 x)
+    (hf : LipschitzOnWith K f U) {m : E} (hm : m ∈ leastNorm (clarkeGradient f x))
+    (h0 : ¬IsClarkeCritical f x) :
+    ∃ T > 0, ∀ t ∈ Ioo 0 T, f (x - t • m) ≤ f x - t / 2 * ‖m‖ ^ 2 := by
+  have hmC : m ∈ clarkeGradient f x := isClosed_clarkeGradient.closure_subset hm.1
+  have hm0 : m ≠ 0 := fun h => h0 (by rw [IsClarkeCritical, ← h]; exact hmC)
+  obtain ⟨ζ, hζ, hζv⟩ := exists_mem_clarkeGradient_inner_eq hU hf (-m)
+  have hlt : clarkeDirDeriv f x (-m) < -(‖m‖ ^ 2 / 2) := by
+    have h1 := norm_sq_le_inner_of_mem_leastNorm convex_clarkeGradient hm (subset_closure hζ)
+    have h2 : 0 < ‖m‖ ^ 2 := by positivity
+    rw [← hζv, inner_neg_right, real_inner_comm]
+    linarith
+  have hev := (tendsto_const_nhds.prodMk tendsto_id).eventually
+    (eventually_lt_of_clarkeDirDeriv_lt hU hf hlt)
+  obtain ⟨T, hT, hTsub⟩ := mem_nhdsGT_iff_exists_Ioo_subset.1 (hev.and self_mem_nhdsWithin)
+  refine ⟨T, hT, fun t ht => ?_⟩
+  obtain ⟨h1, h2⟩ := hTsub ht
+  have htpos : (0 : ℝ) < t := h2
+  simp only [id, smul_neg, ← sub_eq_add_neg] at h1
+  rw [div_lt_iff₀ htpos] at h1
+  nlinarith
+
+end CalculusGradient
+
+section MaxMinGradient
+
+variable [NormedAddCommGroup E] [InnerProductSpace ℝ E] {x : E} {K : ℝ≥0} {U : Set E}
+  {ι : Type*} [Finite ι] [Nonempty ι] {f : ι → E → ℝ}
+
+/-- **Generalized gradient of a finite maximum**: `∂f_max(x)` lies in the closed convex hull of the
+generalized gradients of the functions active at `x`.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+Proposition 7. -/
+@[blueprint "thm:clarkeGradient-iSup-subset"
+  (title := "Generalized gradient of a finite maximum")
+  (statement := /-- Let $E$ be finite-dimensional and $f_1, \dots, f_m$ be $K$-Lipschitz on a
+    neighborhood of $x$. With $I(x) = \{i : f_i(x) = f_{\max}(x)\}$, \[ \partial f_{\max}(x)
+    \subseteq \overline{\mathrm{co}} \bigcup_{i \in I(x)} \partial f_i(x) \]
+    (\cref{def:clarkeGradient}).
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), Proposition 7. -/)
+  (proof := /-- In each direction $v$ pick $i \in I(x)$ maximizing $f_i^\circ(x; v)$ over $I(x)$ and
+    $\zeta \in \partial f_i(x)$ with $\langle \zeta, v \rangle = f_i^\circ(x; v)$
+    (\cref{thm:exists-mem-clarkeGradient-inner-eq}). Then $f_{\max}^\circ(x; v) \le \langle \zeta, v
+    \rangle$ (\cref{lem:clarkeDirDeriv-iSup-le}); conclude with
+    \cref{lem:clarkeGradient-subset-of-forall-exists}. -/)]
+theorem clarkeGradient_iSup_subset [FiniteDimensional ℝ E] (hU : U ∈ 𝓝 x)
+    (hf : ∀ i, LipschitzOnWith K (f i) U) :
+    clarkeGradient (fun y => ⨆ i, f i y) x ⊆
+      closedConvexHull ℝ (⋃ i ∈ {i | f i x = ⨆ j, f j x}, clarkeGradient (f i) x) := by
+  refine clarkeGradient_subset_of_forall_exists convex_closedConvexHull isClosed_closedConvexHull
+    fun v => ?_
+  obtain ⟨i₀, hi₀⟩ := exists_eq_ciSup_of_finite (f := fun j => f j x)
+  obtain ⟨i, hi, himax⟩ := Set.exists_max_image {i | f i x = ⨆ j, f j x}
+    (fun i => clarkeDirDeriv (f i) x v) (Set.toFinite _) ⟨i₀, hi₀⟩
+  obtain ⟨ζ, hζ, hζv⟩ := exists_mem_clarkeGradient_inner_eq hU (hf i) v
+  refine ⟨ζ, subset_closedConvexHull (mem_biUnion hi hζ), ?_⟩
+  rw [hζv]
+  exact clarkeDirDeriv_iSup_le hU hf fun j hj => himax j hj
+
+/-- **Generalized gradient of a finite minimum**: `∂f_min(x)` lies in the closed convex hull of the
+generalized gradients of the functions active at `x`.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+Proposition 7. -/
+@[blueprint "thm:clarkeGradient-iInf-subset"
+  (title := "Generalized gradient of a finite minimum")
+  (statement := /-- Let $E$ be finite-dimensional and $f_1, \dots, f_m$ be $K$-Lipschitz on a
+    neighborhood of $x$. With $I(x) = \{i : f_i(x) = f_{\min}(x)\}$, \[ \partial f_{\min}(x)
+    \subseteq \overline{\mathrm{co}} \bigcup_{i \in I(x)} \partial f_i(x) \]
+    (\cref{def:clarkeGradient}).
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), Proposition 7. -/)
+  (proof := /-- As in \cref{thm:clarkeGradient-iSup-subset}, with \cref{lem:clarkeDirDeriv-iInf-le}.
+    -/)]
+theorem clarkeGradient_iInf_subset [FiniteDimensional ℝ E] (hU : U ∈ 𝓝 x)
+    (hf : ∀ i, LipschitzOnWith K (f i) U) :
+    clarkeGradient (fun y => ⨅ i, f i y) x ⊆
+      closedConvexHull ℝ (⋃ i ∈ {i | f i x = ⨅ j, f j x}, clarkeGradient (f i) x) := by
+  refine clarkeGradient_subset_of_forall_exists convex_closedConvexHull isClosed_closedConvexHull
+    fun v => ?_
+  obtain ⟨i₀, hi₀⟩ := exists_eq_ciInf_of_finite (f := fun j => f j x)
+  obtain ⟨i, hi, himax⟩ := Set.exists_max_image {i | f i x = ⨅ j, f j x}
+    (fun i => clarkeDirDeriv (f i) x v) (Set.toFinite _) ⟨i₀, hi₀⟩
+  obtain ⟨ζ, hζ, hζv⟩ := exists_mem_clarkeGradient_inner_eq hU (hf i) v
+  refine ⟨ζ, subset_closedConvexHull (mem_biUnion hi hζ), ?_⟩
+  rw [hζv]
+  exact clarkeDirDeriv_iInf_le hU hf fun j hj => himax j hj
+
+end MaxMinGradient

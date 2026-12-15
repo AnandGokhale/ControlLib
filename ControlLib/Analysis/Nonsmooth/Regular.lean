@@ -30,12 +30,16 @@ convex functions are regular, `-|x|` is not.
 * `ConvexOn.clarkeDirDeriv_le`, `ConvexOn.isClarkeRegularAt`: for a convex function on a
   finite-dimensional space, every difference quotient from `x` bounds the generalized directional
   derivative from above, and the function is regular.
+* `IsClarkeRegularAt.add`, `IsClarkeRegularAt.const_mul`, `isClarkeRegularAt_iSup`: sums,
+  nonnegative multiples and finite maxima of regular functions are regular.
+* `IsClarkeRegularAt.clarkeGradient_add`, `clarkeGradient_iSup_eq`, `clarkeGradient_iInf_eq`: for
+  regular functions the sum and max-min rules for the generalized gradient hold with equality.
 -/
 
 @[expose] public section
 
 open Set Filter Topology Metric
-open scoped NNReal
+open scoped NNReal Pointwise
 
 variable {E : Type*}
 
@@ -262,3 +266,331 @@ lemma IsClarkeRegularAt.inner_eq_of_hasDerivAt {γ : ℝ → E} {t d : ℝ} {w �
   linarith
 
 end Inner
+
+section Calculus
+
+variable [NormedAddCommGroup E] [NormedSpace ℝ E] {f g : E → ℝ} {x : E} {K K' : ℝ≥0}
+  {U U' : Set E}
+
+/-- A limit of the right difference quotients at `x` is at most the generalized directional
+derivative. -/
+@[blueprint "lem:le-clarkeDirDeriv-of-tendsto-right"
+  (title := "Right directional derivative below the generalized one")
+  (latexEnv := "lemma")
+  (statement := /-- If $f$ is Lipschitz on a neighborhood of $x$ and $(f(x + h v) - f(x)) / h \to d$
+    as $h \to 0^+$, then $d \le f^\circ(x; v)$ (\cref{def:clarkeDirDeriv}). -/)
+  (proof := /-- Take the base point $y = x$ in \cref{lem:le-clarkeDirDeriv-of-tendsto}. -/)]
+lemma le_clarkeDirDeriv_of_tendsto_right {v : E} {d : ℝ} (hU : U ∈ 𝓝 x)
+    (hf : LipschitzOnWith K f U)
+    (hd : Tendsto (fun h : ℝ => (f (x + h • v) - f x) / h) (𝓝[>] 0) (𝓝 d)) :
+    d ≤ clarkeDirDeriv f x v :=
+  le_of_forall_lt_imp_le_of_dense fun _ hc =>
+    le_clarkeDirDeriv_of_tendsto hU hf tendsto_const_nhds tendsto_id
+    ((hd.eventually (lt_mem_nhds hc)).mono fun _ h => h.le)
+
+/-- For regular functions the generalized directional derivative of a sum is the sum. -/
+@[blueprint "lem:isClarkeRegularAt-clarkeDirDeriv-fun-add"
+  (title := "Generalized directional derivative of a sum of regular functions")
+  (latexEnv := "lemma")
+  (statement := /-- If $f$ and $g$ are Lipschitz on neighborhoods of $x$ and regular at $x$
+    (\cref{def:isClarkeRegularAt}), then $(f + g)^\circ(x; v) = f^\circ(x; v) + g^\circ(x; v)$. -/)
+  (proof := /-- The upper bound is \cref{lem:clarkeDirDeriv-fun-add-le}. The right quotients of $f +
+    g$ converge to $f^\circ(x; v) + g^\circ(x; v)$, which gives the lower bound
+    (\cref{lem:le-clarkeDirDeriv-of-tendsto-right}). -/)]
+lemma IsClarkeRegularAt.clarkeDirDeriv_fun_add (hf' : IsClarkeRegularAt f x)
+    (hg' : IsClarkeRegularAt g x) (hU : U ∈ 𝓝 x) (hf : LipschitzOnWith K f U) (hU' : U' ∈ 𝓝 x)
+    (hg : LipschitzOnWith K' g U') (v : E) :
+    clarkeDirDeriv (fun y => f y + g y) x v = clarkeDirDeriv f x v + clarkeDirDeriv g x v := by
+  refine le_antisymm (clarkeDirDeriv_fun_add_le hU hf hU' hg v)
+    (le_clarkeDirDeriv_of_tendsto_right (inter_mem hU hU')
+      ((hf.mono inter_subset_left).add (hg.mono inter_subset_right)) ?_)
+  refine ((hf' v).add (hg' v)).congr fun h => ?_
+  ring
+
+/-- A sum of regular functions is regular.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008), equation
+(39). -/
+@[blueprint "lem:isClarkeRegularAt-add"
+  (title := "Sums of regular functions are regular")
+  (latexEnv := "lemma")
+  (statement := /-- If $f$ and $g$ are Lipschitz on neighborhoods of $x$ and regular at $x$, then $f
+    + g$ is regular at $x$ (\cref{def:isClarkeRegularAt}).
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), equation (39). -/)
+  (proof := /-- The right quotients of $f + g$ converge to $f^\circ(x; v) + g^\circ(x; v) = (f +
+    g)^\circ(x; v)$ (\cref{lem:isClarkeRegularAt-clarkeDirDeriv-fun-add}). -/)]
+lemma IsClarkeRegularAt.add (hf' : IsClarkeRegularAt f x) (hg' : IsClarkeRegularAt g x)
+    (hU : U ∈ 𝓝 x) (hf : LipschitzOnWith K f U) (hU' : U' ∈ 𝓝 x)
+    (hg : LipschitzOnWith K' g U') : IsClarkeRegularAt (fun y => f y + g y) x := fun v => by
+  rw [hf'.clarkeDirDeriv_fun_add hg' hU hf hU' hg]
+  refine ((hf' v).add (hg' v)).congr fun h => ?_
+  ring
+
+/-- A nonnegative multiple of a regular function is regular. -/
+@[blueprint "lem:isClarkeRegularAt-const-mul"
+  (title := "Nonnegative multiples of regular functions are regular")
+  (latexEnv := "lemma")
+  (statement := /-- If $f$ is Lipschitz on a neighborhood of $x$ and regular at $x$
+    (\cref{def:isClarkeRegularAt}), and $s \ge 0$, then $s f$ is regular at $x$. -/)
+  (proof := /-- For $s = 0$ every quotient vanishes. For $s > 0$ the quotients and the generalized
+    directional derivative scale by $s$ (\cref{lem:clarkeDirDeriv-const-mul}). -/)]
+lemma IsClarkeRegularAt.const_mul (hf' : IsClarkeRegularAt f x) {s : ℝ} (hs : 0 ≤ s)
+    (hU : U ∈ 𝓝 x) (hf : LipschitzOnWith K f U) : IsClarkeRegularAt (fun y => s * f y) x :=
+  fun v => by
+  rcases hs.eq_or_lt with rfl | hs
+  · simp [clarkeDirDeriv]
+  · rw [clarkeDirDeriv_const_mul hs hU hf]
+    refine ((hf' v).const_mul s).congr fun h => ?_
+    ring
+
+end Calculus
+
+section MaxMin
+
+variable [NormedAddCommGroup E] [NormedSpace ℝ E] {x : E} {K : ℝ≥0} {U : Set E}
+  {ι : Type*} [Finite ι] [Nonempty ι] {f : ι → E → ℝ}
+
+/-- If `f i` is active at `x` and regular there, its generalized directional derivative is at most
+that of the maximum. -/
+@[blueprint "lem:clarkeDirDeriv-le-clarkeDirDeriv-iSup"
+  (title := "Active regular functions below the maximum")
+  (latexEnv := "lemma")
+  (statement := /-- Let $f_1, \dots, f_m$ be $K$-Lipschitz on a neighborhood of $x$. If $f_i(x) =
+    f_{\max}(x)$ and $f_i$ is regular at $x$ (\cref{def:isClarkeRegularAt}), then $f_i^\circ(x; v)
+    \le f_{\max}^\circ(x; v)$. -/)
+  (proof := /-- Since $f_i(x) = f_{\max}(x)$ and $f_i \le f_{\max}$, the right quotient of
+    $f_{\max}$ at $x$ is at least that of $f_i$, which converges to $f_i^\circ(x; v)$. Use
+    \cref{lem:le-clarkeDirDeriv-of-tendsto}. -/)]
+lemma clarkeDirDeriv_le_clarkeDirDeriv_iSup (hU : U ∈ 𝓝 x)
+    (hf : ∀ i, LipschitzOnWith K (f i) U) {i : ι} (hi : f i x = ⨆ j, f j x)
+    (hreg : IsClarkeRegularAt (f i) x) (v : E) :
+    clarkeDirDeriv (f i) x v ≤ clarkeDirDeriv (fun y => ⨆ j, f j y) x v :=
+  le_of_forall_lt_imp_le_of_dense fun _ hc => le_clarkeDirDeriv_of_tendsto hU
+    (lipschitzOnWith_iSup hf) tendsto_const_nhds tendsto_id <| by
+    filter_upwards [(hreg v).eventually (lt_mem_nhds hc), self_mem_nhdsWithin] with h h1 h2
+    refine h1.le.trans (div_le_div_of_nonneg_right ?_ (le_of_lt h2))
+    have := le_ciSup (Set.finite_range fun j => f j (x + h • v)).bddAbove i
+    simp only [id] at this ⊢
+    linarith
+
+/-- If `f i` is active for the minimum at `x` and `-f i` is regular there, the generalized
+directional derivative of `f i` is at most that of the minimum. -/
+@[blueprint "lem:clarkeDirDeriv-le-clarkeDirDeriv-iInf"
+  (title := "Active functions below the minimum")
+  (latexEnv := "lemma")
+  (statement := /-- Let $f_1, \dots, f_m$ be $K$-Lipschitz on a neighborhood of $x$. If $f_i(x) =
+    f_{\min}(x)$ and $-f_i$ is regular at $x$ (\cref{def:isClarkeRegularAt}), then $f_i^\circ(x; v)
+    \le f_{\min}^\circ(x; v)$. -/)
+  (proof := /-- By \cref{lem:clarkeDirDeriv-neg}, $f_i^\circ(x; v) = (-f_i)^\circ(x; -v)$, the limit
+    of $(f_i(x) - f_i(x - h v)) / h$. With base points $x - h v$, the quotient of $f_{\min}$ is at
+    least this, since $f_{\min}(x) = f_i(x)$ and $f_{\min} \le f_i$
+    (\cref{lem:le-clarkeDirDeriv-of-tendsto}). -/)]
+lemma clarkeDirDeriv_le_clarkeDirDeriv_iInf (hU : U ∈ 𝓝 x)
+    (hf : ∀ i, LipschitzOnWith K (f i) U) {i : ι} (hi : f i x = ⨅ j, f j x)
+    (hreg : IsClarkeRegularAt (fun y => -f i y) x) (v : E) :
+    clarkeDirDeriv (f i) x v ≤ clarkeDirDeriv (fun y => ⨅ j, f j y) x v := by
+  have hfi : LipschitzOnWith K (fun y => -f i y) U := (hf i).neg
+  have e : clarkeDirDeriv (f i) x v = clarkeDirDeriv (fun y => -f i y) x (-v) := by
+    rw [clarkeDirDeriv_neg hU (hf i), neg_neg]
+  rw [e]
+  have hmove : Tendsto (fun h : ℝ => x - h • v) (𝓝[>] 0) (𝓝 x) := by
+    have h := ((tendsto_id (x := 𝓝[>] (0 : ℝ))).mono_right nhdsWithin_le_nhds).smul_const v
+    simpa using tendsto_const_nhds.sub h
+  refine le_of_forall_lt_imp_le_of_dense fun _ hc => le_clarkeDirDeriv_of_tendsto hU
+    (lipschitzOnWith_iInf hf) hmove tendsto_id ?_
+  filter_upwards [(hreg (-v)).eventually (lt_mem_nhds hc), self_mem_nhdsWithin] with h h1 h2
+  refine h1.le.trans (div_le_div_of_nonneg_right ?_ (le_of_lt h2))
+  have := ciInf_le (Set.finite_range fun j => f j (x - h • v)).bddBelow i
+  simp only [id, smul_neg, sub_add_cancel, ← sub_eq_add_neg] at this ⊢
+  linarith
+
+/-- **A finite maximum of regular functions is regular**, if the functions active at `x` are.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+Proposition 7. -/
+@[blueprint "thm:isClarkeRegularAt-iSup"
+  (title := "Maxima of regular functions are regular")
+  (statement := /-- Let $f_1, \dots, f_m$ be $K$-Lipschitz on a neighborhood of $x$. If $f_i$ is
+    regular at $x$ (\cref{def:isClarkeRegularAt}) for every $i$ with $f_i(x) = f_{\max}(x)$, then
+    $f_{\max}$ is regular at $x$.
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), Proposition 7. -/)
+  (proof := /-- Let $i$ maximize $f_i^\circ(x; v)$ over the active indices. Then $f_{\max}^\circ(x;
+    v) \le f_i^\circ(x; v)$ (\cref{lem:clarkeDirDeriv-iSup-le}). The right quotients of $f_{\max}$
+    at $x$ lie above those of $f_i$, which converge to $f_i^\circ(x; v)$, and are eventually below
+    any number above $f_{\max}^\circ(x; v)$ (\cref{lem:eventually-lt-of-clarkeDirDeriv-lt}). -/)]
+theorem isClarkeRegularAt_iSup (hU : U ∈ 𝓝 x) (hf : ∀ i, LipschitzOnWith K (f i) U)
+    (hreg : ∀ i, f i x = ⨆ j, f j x → IsClarkeRegularAt (f i) x) :
+    IsClarkeRegularAt (fun y => ⨆ i, f i y) x := fun v => by
+  obtain ⟨i₀, hi₀⟩ := exists_eq_ciSup_of_finite (f := fun j => f j x)
+  obtain ⟨i, hi, himax⟩ := Set.exists_max_image {i | f i x = ⨆ j, f j x}
+    (fun i => clarkeDirDeriv (f i) x v) (Set.toFinite _) ⟨i₀, hi₀⟩
+  have hle := clarkeDirDeriv_iSup_le hU hf (c := clarkeDirDeriv (f i) x v) fun j hj => himax j hj
+  refine tendsto_order.2 ⟨fun a ha => ?_, fun a ha => ?_⟩
+  · filter_upwards [((hreg i hi) v).eventually (lt_mem_nhds (ha.trans_le hle)),
+      self_mem_nhdsWithin] with h h1 h2
+    refine h1.trans_le (div_le_div_of_nonneg_right ?_ (le_of_lt h2))
+    have := le_ciSup (Set.finite_range fun j => f j (x + h • v)).bddAbove i
+    simp only [mem_ofPred_eq] at hi this ⊢
+    linarith
+  · exact (tendsto_const_nhds.prodMk tendsto_id).eventually
+      (eventually_lt_of_clarkeDirDeriv_lt hU (lipschitzOnWith_iSup hf) ha)
+
+/-- **Minus a finite minimum is regular** if `-f i` is regular for every function active at `x`.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+Proposition 7. -/
+@[blueprint "thm:isClarkeRegularAt-neg-iInf"
+  (title := "Minus a minimum of functions is regular")
+  (statement := /-- Let $f_1, \dots, f_m$ be $K$-Lipschitz on a neighborhood of $x$. If $-f_i$ is
+    regular at $x$ (\cref{def:isClarkeRegularAt}) for every $i$ with $f_i(x) = f_{\min}(x)$, then
+    $-f_{\min}$ is regular at $x$.
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), Proposition 7. -/)
+  (proof := /-- As in \cref{thm:isClarkeRegularAt-iSup}, using $(-f_{\min})^\circ(x; v) =
+    f_{\min}^\circ(x; -v)$ (\cref{lem:clarkeDirDeriv-neg}) and \cref{lem:clarkeDirDeriv-iInf-le}.
+    -/)]
+theorem isClarkeRegularAt_neg_iInf (hU : U ∈ 𝓝 x) (hf : ∀ i, LipschitzOnWith K (f i) U)
+    (hreg : ∀ i, f i x = ⨅ j, f j x → IsClarkeRegularAt (fun y => -f i y) x) :
+    IsClarkeRegularAt (fun y => -⨅ i, f i y) x := fun v => by
+  obtain ⟨i₀, hi₀⟩ := exists_eq_ciInf_of_finite (f := fun j => f j x)
+  obtain ⟨i, hi, himax⟩ := Set.exists_max_image {i | f i x = ⨅ j, f j x}
+    (fun i => clarkeDirDeriv (f i) x (-v)) (Set.toFinite _) ⟨i₀, hi₀⟩
+  have hle : clarkeDirDeriv (fun y => -⨅ i, f i y) x v ≤
+      clarkeDirDeriv (fun y => -f i y) x v := by
+    rw [clarkeDirDeriv_neg hU (lipschitzOnWith_iInf hf), clarkeDirDeriv_neg hU (hf i)]
+    exact clarkeDirDeriv_iInf_le hU hf fun j hj => himax j hj
+  have hmin : LipschitzOnWith K (fun y => -⨅ i, f i y) U := (lipschitzOnWith_iInf hf).neg
+  refine tendsto_order.2 ⟨fun a ha => ?_, fun a ha => ?_⟩
+  · filter_upwards [((hreg i hi) v).eventually (lt_mem_nhds (ha.trans_le hle)),
+      self_mem_nhdsWithin] with h h1 h2
+    refine h1.trans_le (div_le_div_of_nonneg_right ?_ (le_of_lt h2))
+    have := ciInf_le (Set.finite_range fun j => f j (x + h • v)).bddBelow i
+    simp only [mem_ofPred_eq] at hi this ⊢
+    linarith
+  · exact (tendsto_const_nhds.prodMk tendsto_id).eventually
+      (eventually_lt_of_clarkeDirDeriv_lt hU hmin ha)
+
+end MaxMin
+
+section CalculusGradient
+
+variable [NormedAddCommGroup E] [InnerProductSpace ℝ E] {f g : E → ℝ} {x : E} {K K' : ℝ≥0}
+  {U U' : Set E}
+
+/-- **Sum rule for regular functions**: `∂(f + g)(x) = ∂f(x) + ∂g(x)`.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008), equation
+(39). -/
+@[blueprint "thm:isClarkeRegularAt-clarkeGradient-add"
+  (title := "Sum rule for regular functions")
+  (statement := /-- Let $E$ be finite-dimensional. If $f$ and $g$ are Lipschitz on neighborhoods of
+    $x$ and regular at $x$ (\cref{def:isClarkeRegularAt}), then $\partial(f + g)(x) = \partial f(x)
+    + \partial g(x)$ (\cref{def:clarkeGradient}).
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), equation (39). -/)
+  (proof := /-- One inclusion is \cref{thm:clarkeGradient-add-subset}. For the other, $\langle a +
+    b, v \rangle \le f^\circ(x; v) + g^\circ(x; v) = (f + g)^\circ(x; v)$
+    (\cref{lem:isClarkeRegularAt-clarkeDirDeriv-fun-add}). -/)]
+theorem IsClarkeRegularAt.clarkeGradient_add [FiniteDimensional ℝ E]
+    (hf' : IsClarkeRegularAt f x) (hg' : IsClarkeRegularAt g x) (hU : U ∈ 𝓝 x)
+    (hf : LipschitzOnWith K f U) (hU' : U' ∈ 𝓝 x) (hg : LipschitzOnWith K' g U') :
+    clarkeGradient (fun y => f y + g y) x = clarkeGradient f x + clarkeGradient g x := by
+  refine (clarkeGradient_add_subset hU hf hU' hg).antisymm ?_
+  rintro _ ⟨a, ha, b, hb, rfl⟩ v
+  rw [inner_add_left, hf'.clarkeDirDeriv_fun_add hg' hU hf hU' hg]
+  exact add_le_add (ha v) (hb v)
+
+/-- **Sum rule with nonnegative coefficients** for regular functions: `∂(s₁ f + s₂ g)(x) = s₁ •
+∂f(x) + s₂ • ∂g(x)`.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008), equation
+(39). -/
+@[blueprint "thm:isClarkeRegularAt-clarkeGradient-const-mul-add-const-mul"
+  (title := "Sum rule with nonnegative coefficients")
+  (statement := /-- Let $E$ be finite-dimensional. If $f$ and $g$ are Lipschitz on neighborhoods of
+    $x$ and regular at $x$, and $s_1, s_2 \ge 0$, then $\partial(s_1 f + s_2 g)(x) = s_1 \partial
+    f(x) + s_2 \partial g(x)$ (\cref{def:clarkeGradient}).
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), equation (39). -/)
+  (proof := /-- Nonnegative multiples of regular functions are regular
+    (\cref{lem:isClarkeRegularAt-const-mul}). Combine
+    \cref{thm:isClarkeRegularAt-clarkeGradient-add} with the dilation rule
+    \cref{thm:clarkeGradient-const-mul}. -/)]
+theorem IsClarkeRegularAt.clarkeGradient_const_mul_add_const_mul [FiniteDimensional ℝ E]
+    (hf' : IsClarkeRegularAt f x) (hg' : IsClarkeRegularAt g x) (hU : U ∈ 𝓝 x)
+    (hf : LipschitzOnWith K f U) (hU' : U' ∈ 𝓝 x) (hg : LipschitzOnWith K' g U') {s₁ s₂ : ℝ}
+    (h₁ : 0 ≤ s₁) (h₂ : 0 ≤ s₂) :
+    clarkeGradient (fun y => s₁ * f y + s₂ * g y) x =
+      s₁ • clarkeGradient f x + s₂ • clarkeGradient g x := by
+  rw [← clarkeGradient_const_mul hU hf, ← clarkeGradient_const_mul hU' hg]
+  exact (hf'.const_mul h₁ hU hf).clarkeGradient_add (hg'.const_mul h₂ hU' hg) hU
+    (lipschitzOnWith_const_mul s₁ hf) hU' (lipschitzOnWith_const_mul s₂ hg)
+
+end CalculusGradient
+
+section MaxMinGradient
+
+variable [NormedAddCommGroup E] [InnerProductSpace ℝ E] {x : E} {K : ℝ≥0} {U : Set E}
+  {ι : Type*} [Finite ι] [Nonempty ι] {f : ι → E → ℝ}
+
+/-- **Generalized gradient of a finite maximum of regular functions**: if the functions active at
+`x` are regular, `∂f_max(x)` is the closed convex hull of their generalized gradients.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+Proposition 7. -/
+@[blueprint "thm:clarkeGradient-iSup-eq"
+  (title := "Generalized gradient of a maximum of regular functions")
+  (statement := /-- Let $E$ be finite-dimensional and $f_1, \dots, f_m$ be $K$-Lipschitz on a
+    neighborhood of $x$. If $f_i$ is regular at $x$ for every $i \in I(x) = \{i : f_i(x) =
+    f_{\max}(x)\}$, then \[ \partial f_{\max}(x) = \overline{\mathrm{co}} \bigcup_{i \in I(x)}
+    \partial f_i(x) \] (\cref{def:clarkeGradient}).
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), Proposition 7. -/)
+  (proof := /-- One inclusion is \cref{thm:clarkeGradient-iSup-subset}. For $i \in I(x)$, $\partial
+    f_i(x) \subseteq \partial f_{\max}(x)$ by \cref{lem:clarkeDirDeriv-le-clarkeDirDeriv-iSup}, and
+    $\partial f_{\max}(x)$ is closed and convex. -/)]
+theorem clarkeGradient_iSup_eq [FiniteDimensional ℝ E] (hU : U ∈ 𝓝 x)
+    (hf : ∀ i, LipschitzOnWith K (f i) U)
+    (hreg : ∀ i, f i x = ⨆ j, f j x → IsClarkeRegularAt (f i) x) :
+    clarkeGradient (fun y => ⨆ i, f i y) x =
+      closedConvexHull ℝ (⋃ i ∈ {i | f i x = ⨆ j, f j x}, clarkeGradient (f i) x) := by
+  refine (clarkeGradient_iSup_subset hU hf).antisymm (closedConvexHull_min ?_
+    convex_clarkeGradient isClosed_clarkeGradient)
+  refine iUnion₂_subset fun i hi ζ hζ v => (hζ v).trans ?_
+  exact clarkeDirDeriv_le_clarkeDirDeriv_iSup hU hf hi (hreg i hi) v
+
+/-- **Generalized gradient of a finite minimum**: if `-f i` is regular for the functions active at
+`x`, `∂f_min(x)` is the closed convex hull of their generalized gradients.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+Proposition 7. -/
+@[blueprint "thm:clarkeGradient-iInf-eq"
+  (title := "Generalized gradient of a minimum")
+  (statement := /-- Let $E$ be finite-dimensional and $f_1, \dots, f_m$ be $K$-Lipschitz on a
+    neighborhood of $x$. If $-f_i$ is regular at $x$ for every $i \in I(x) = \{i : f_i(x) =
+    f_{\min}(x)\}$, then \[ \partial f_{\min}(x) = \overline{\mathrm{co}} \bigcup_{i \in I(x)}
+    \partial f_i(x) \] (\cref{def:clarkeGradient}).
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), Proposition 7. -/)
+  (proof := /-- One inclusion is \cref{thm:clarkeGradient-iInf-subset}; the other follows from
+    \cref{lem:clarkeDirDeriv-le-clarkeDirDeriv-iInf}. -/)]
+theorem clarkeGradient_iInf_eq [FiniteDimensional ℝ E] (hU : U ∈ 𝓝 x)
+    (hf : ∀ i, LipschitzOnWith K (f i) U)
+    (hreg : ∀ i, f i x = ⨅ j, f j x → IsClarkeRegularAt (fun y => -f i y) x) :
+    clarkeGradient (fun y => ⨅ i, f i y) x =
+      closedConvexHull ℝ (⋃ i ∈ {i | f i x = ⨅ j, f j x}, clarkeGradient (f i) x) := by
+  refine (clarkeGradient_iInf_subset hU hf).antisymm (closedConvexHull_min ?_
+    convex_clarkeGradient isClosed_clarkeGradient)
+  refine iUnion₂_subset fun i hi ζ hζ v => (hζ v).trans ?_
+  exact clarkeDirDeriv_le_clarkeDirDeriv_iInf hU hf hi (hreg i hi) v
+
+end MaxMinGradient
