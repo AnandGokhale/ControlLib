@@ -149,6 +149,7 @@ public import ControlLib.LinearSystems.Observability.Gramian
 public import ControlLib.LinearSystems.Observability.Hautus
 public import ControlLib.LinearSystems.Observability.Observability
 public import ControlLib.LinearSystems.SingularValueDecomposition
+public import ControlLib.LinearSystems.StateFeedback
 public import ControlLib.LinearSystems.SystemModels
 public import ControlLib.LinearSystems.Solutions.CtsLTI
 public import ControlLib.LinearSystems.Solutions.CtsLTV
