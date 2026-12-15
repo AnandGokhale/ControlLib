@@ -140,6 +140,7 @@ public import ControlLib.LinearSystems.MatrixFunctions
 public import ControlLib.LinearSystems.LTISolutions
 public import ControlLib.LinearSystems.LTVSolutions
 public import ControlLib.LinearSystems.LyapunovStability
+public import ControlLib.LinearSystems.Realization
 public import ControlLib.LinearSystems.LTIStability
 public import ControlLib.LinearSystems.LTVStability
 public import ControlLib.LinearSystems.IOStability
