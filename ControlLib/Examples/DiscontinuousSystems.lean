@@ -6,6 +6,8 @@ Authors: Francesco Bullo
 module
 
 public import ControlLib.Systems.DifferentialInclusion
+public import ControlLib.ODEs.InclusionUniqueness
+import Mathlib.Analysis.Calculus.Deriv.Abs
 import Mathlib.Analysis.Calculus.Darboux
 
 /-!
@@ -25,6 +27,12 @@ read as differential inclusions `ẋ ∈ {X(x)}` (`DifferentialInclusion.ofVecto
 * The field equal to `1` at rational points and to `-1` elsewhere is discontinuous everywhere, yet
   its Filippov map is `{-1}` (`filippovMap`) and its Filippov solutions from `x₀` are exactly
   `t ↦ x₀ - t`.
+* A one-sided Lipschitz bound for almost every pair of points does not give uniqueness.  The
+  field equal to `0` at `0` and to `1` elsewhere has two Carathéodory solutions from `0` but one
+  Filippov solution, and `sign(x)` has three Filippov solutions from `0`.
+* A brick on a frictional ramp, `v̇ = a - b sign(v)`: its Filippov map, uniqueness of its Filippov
+  solutions, and, when `|a| < b`, the bound `|v(t)| ≤ max (|v(0)| - (b - |a|) t) 0`, so the brick
+  stops in finite time.
 * The generalized gradient of `|y|` at `0` is `[-1, 1]` (`clarkeGradient`), and `-|y|` is not
   regular at `0` (`IsClarkeRegularAt`).
 -/
@@ -226,6 +234,209 @@ example (x₀ : ℝ) {x : ℝ → ℝ} (hx0 : x 0 = x₀) :
     rw [h b (hI ⟨hab, le_rfl⟩), h a (hI ⟨le_rfl, hab⟩), intervalIntegral.integral_const,
       smul_eq_mul]
     ring
+
+/-! ## Uniqueness of Carathéodory and Filippov solutions -/
+
+-- A one-sided Lipschitz bound for almost every pair of points does not give uniqueness.  The
+-- set-valued map equal to `[0, 1]` at `0` and to `{1}` elsewhere satisfies the bound with `L = 0`
+-- for almost every pair, and has the two solutions `t ↦ t` and `t ↦ 0` from `0`.  Uniqueness needs
+-- the bound for every pair (`IsSolutionOn.eqOn_of_setValuedOneSidedLipschitzOn`).
+-- Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+-- Proposition S3.
+example : ∀ᵐ p : ℝ × ℝ, ∀ v ∈ (if p.1 = 0 then Icc (0 : ℝ) 1 else {1}),
+    ∀ v' ∈ (if p.2 = 0 then Icc (0 : ℝ) 1 else {1}),
+      (v - v') * (p.1 - p.2) ≤ 0 * (p.1 - p.2) ^ 2 := by
+  have h1 : ∀ᵐ p : ℝ × ℝ, p.1 ≠ 0 := by
+    rw [ae_iff]
+    have : {p : ℝ × ℝ | ¬ p.1 ≠ 0} = {0} ×ˢ univ := by ext; simp
+    rw [this, Measure.volume_eq_prod, Measure.prod_prod]; simp
+  have h2 : ∀ᵐ p : ℝ × ℝ, p.2 ≠ 0 := by
+    rw [ae_iff]
+    have : {p : ℝ × ℝ | ¬ p.2 ≠ 0} = univ ×ˢ {0} := by ext; simp
+    rw [this, Measure.volume_eq_prod, Measure.prod_prod]; simp
+  filter_upwards [h1, h2] with p hp1 hp2 v hv v' hv'
+  simp only [hp1, hp2, ite_false, mem_singleton_iff] at hv hv'
+  simp [hv, hv']
+
+example : (⟨fun y => if y = 0 then Icc (0 : ℝ) 1 else {1}⟩ : DifferentialInclusion ℝ).IsSolutionOn
+      (fun t => t) (Icc 0 1) ∧
+    (⟨fun y => if y = 0 then Icc (0 : ℝ) 1 else {1}⟩ : DifferentialInclusion ℝ).IsSolutionOn
+      (fun _ => 0) (Icc 0 1) := by
+  refine ⟨⟨fun _ => 1, Eventually.of_forall fun t _ => ?_, fun a b _ _ =>
+    ⟨intervalIntegrable_const, by simp⟩⟩, ⟨fun _ => 0, Eventually.of_forall fun _ _ => by simp,
+      fun a b _ _ => ⟨intervalIntegrable_const, by simp⟩⟩⟩
+  dsimp only
+  split_ifs <;> simp
+
+-- The field equal to `0` at `0` and to `1` elsewhere has the two Carathéodory solutions
+-- `t ↦ 0` and `t ↦ t` from `0`.  Its Filippov map is `{1}` at every point, so `t ↦ t` is its
+-- only Filippov solution from `0`.
+-- Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+-- Example 10.
+example : (ofVectorField fun y : ℝ => if y = 0 then 0 else 1).IsSolutionOn (fun _ => 0) (Ici 0) ∧
+    (ofVectorField fun y : ℝ => if y = 0 then 0 else 1).IsSolutionOn (fun t => t) (Ici 0) := by
+  refine ⟨⟨fun _ => 0, Eventually.of_forall fun _ _ => by simp, fun a b _ _ =>
+    ⟨intervalIntegrable_const, by simp⟩⟩, ⟨fun _ => 1, ?_, fun a b _ _ =>
+    ⟨intervalIntegrable_const, by simp⟩⟩⟩
+  filter_upwards [compl_mem_ae_iff.2 (measure_singleton (0 : ℝ))] with t ht _
+  simp [show t ≠ 0 from ht]
+
+example (x : ℝ) : filippovMap (fun y : ℝ => if y = 0 then (0 : ℝ) else 1) x = {1} := by
+  rw [filippovMap_congr_ae (Y := fun _ => (1 : ℝ)), filippovMap_const]
+  filter_upwards [compl_mem_ae_iff.2 (measure_singleton (0 : ℝ))] with y hy
+  simp [show y ≠ 0 from hy]
+
+example {x : ℝ → ℝ} (hx0 : x 0 = 0) :
+    (filippov fun y : ℝ => if y = 0 then (0 : ℝ) else 1).IsSolutionOn x (Ici 0) ↔
+      ∀ t, 0 ≤ t → x t = t := by
+  have hF : (filippov fun y : ℝ => if y = 0 then (0 : ℝ) else 1) = ofVectorField fun _ => 1 := by
+    refine DifferentialInclusion.ext (funext fun y => ?_)
+    simp only [filippov_F, ofVectorField_F]
+    rw [filippovMap_congr_ae (Y := fun _ => (1 : ℝ)), filippovMap_const]
+    filter_upwards [compl_mem_ae_iff.2 (measure_singleton (0 : ℝ))] with y hy
+    simp [show y ≠ 0 from hy]
+  rw [hF]
+  constructor
+  · rintro ⟨v, hv, hint⟩ t ht
+    have h := (hint 0 t ht Icc_subset_Ici_self).2
+    have hconst : ∫ s in (0 : ℝ)..t, v s = ∫ _ in (0 : ℝ)..t, (1 : ℝ) := by
+      refine intervalIntegral.integral_congr_ae ?_
+      filter_upwards [hv] with s hs hsI
+      rw [uIoc_of_le ht] at hsI
+      exact hs (mem_Ici.2 hsI.1.le)
+    rw [hconst, intervalIntegral.integral_const, smul_eq_mul, hx0] at h
+    linarith
+  · intro h
+    refine ⟨fun _ => 1, Eventually.of_forall fun _ _ => rfl,
+      fun a b hab hI => ⟨intervalIntegrable_const, ?_⟩⟩
+    rw [h b (hI ⟨hab, le_rfl⟩), h a (hI ⟨le_rfl, hab⟩), intervalIntegral.integral_const,
+      smul_eq_mul, mul_one]
+
+-- The field `sign(x)` has three Filippov solutions from `0`: `t ↦ -t`, `t ↦ 0` and `t ↦ t`.
+-- Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+-- Example 11.
+example : (filippov Real.sign).IsSolutionOn (fun t => -t) (Ici 0) ∧
+    (filippov Real.sign).IsSolutionOn (fun _ => 0) (Ici 0) ∧
+    (filippov Real.sign).IsSolutionOn (fun t => t) (Ici 0) := by
+  -- `F[sign] = -F[-sign]`, and `F[-sign]` is known
+  have hneg : ∀ x v, v ∈ filippovMap (fun y : ℝ => -Real.sign y) x →
+      -v ∈ filippovMap (fun y : ℝ => Real.sign y) x := fun x v hv => by
+    have h := image_filippovMap_subset (-ContinuousLinearMap.id ℝ ℝ)
+      (fun y : ℝ => -Real.sign y) x
+    simp only [neg_apply, ContinuousLinearMap.coe_id', id_eq, neg_neg] at h
+    exact h ⟨v, hv, rfl⟩
+  refine ⟨⟨fun _ => -1, ?_, fun a b _ _ => ⟨intervalIntegrable_const, by simp; ring⟩⟩,
+    ⟨fun _ => 0, Eventually.of_forall fun _ _ => ?_, fun a b _ _ =>
+      ⟨intervalIntegrable_const, by simp⟩⟩,
+    ⟨fun _ => 1, ?_, fun a b _ _ => ⟨intervalIntegrable_const, by simp⟩⟩⟩
+  · filter_upwards [compl_mem_ae_iff.2 (measure_singleton (0 : ℝ))] with t ht htI
+    have hpos : 0 < t := lt_of_le_of_ne htI (Ne.symm ht)
+    have := hneg (-t) 1 (by
+      rw [filippovMap_neg_sign_of_ne_zero (by linarith)]
+      simp [Real.sign_of_neg (by linarith : -t < 0)])
+    simpa using this
+  · simpa using hneg 0 0 (by rw [filippovMap_neg_sign_zero]; simp)
+  · filter_upwards [compl_mem_ae_iff.2 (measure_singleton (0 : ℝ))] with t ht htI
+    have hpos : 0 < t := lt_of_le_of_ne htI (Ne.symm ht)
+    have := hneg t (-1) (by
+      rw [filippovMap_neg_sign_of_ne_zero hpos.ne']; simp [Real.sign_of_pos hpos])
+    simpa using this
+
+/-! ## A brick on a frictional ramp -/
+
+-- The velocity of a brick on a ramp of inclination `θ` with Coulomb friction coefficient `ν`
+-- obeys `v̇ = a - b sign(v)` with `a = g sin θ` and `b = ν g cos θ`.  The Filippov map is the
+-- segment `[a - b, a + b]` at `v = 0` and `{a - b sign(v)}` elsewhere.  Since `sign` is
+-- nondecreasing, the field is one-sided Lipschitz with constant `0`, so Filippov solutions are
+-- unique.  When `ν > tan θ`, that is `|a| < b`, the speed decreases at rate at least `b - |a|`
+-- and the brick stops in finite time and stays stopped.
+-- Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+-- Example 2.
+example {a b : ℝ} (hb : 0 ≤ b) :
+    filippovMap (fun v : ℝ => a - b * Real.sign v) 0 = Icc (a - b) (a + b) := by
+  have hs : ∀ y : ℝ, |Real.sign y| ≤ 1 := fun y => by
+    rcases Real.sign_apply_eq y with h | h | h <;> simp [h]
+  have h1 : (fun v : ℝ => a - b * Real.sign v) =
+      fun v => a + (b • ContinuousLinearMap.id ℝ ℝ) (-Real.sign v) := by
+    funext v; simp; ring
+  rw [h1, filippovMap_const_add, filippovMap_clm_comp (M := 1) _
+    (Eventually.of_forall fun y => by rw [norm_neg, Real.norm_eq_abs]; exact hs y),
+    filippovMap_neg_sign_zero]
+  ext v
+  simp only [mem_vadd_set, mem_image, mem_Icc, FunLike.coe_smul, Pi.smul_apply,
+    ContinuousLinearMap.coe_id', id_eq, smul_eq_mul, vadd_eq_add]
+  constructor
+  · rintro ⟨_, ⟨d, ⟨hd1, hd2⟩, rfl⟩, rfl⟩
+    constructor <;> nlinarith
+  · rintro ⟨h1, h2⟩
+    rcases eq_or_lt_of_le hb with rfl | hbpos
+    · exact ⟨0, ⟨0, ⟨by norm_num, by norm_num⟩, by simp⟩, by linarith⟩
+    · refine ⟨v - a, ⟨(v - a) / b, ⟨?_, ?_⟩, by field_simp⟩, by ring⟩
+      · rw [le_div_iff₀ hbpos]; linarith
+      · rw [div_le_iff₀ hbpos]; linarith
+
+example {a b v : ℝ} (hv : v ≠ 0) :
+    filippovMap (fun v : ℝ => a - b * Real.sign v) v = {a - b * Real.sign v} := by
+  refine filippovMap_eq_singleton_of_continuousAt ?_
+  refine (continuousAt_const (y := a - b * Real.sign v)).congr ?_
+  rcases hv.lt_or_gt with h | h
+  · filter_upwards [Iio_mem_nhds h] with y hy
+    rw [Real.sign_of_neg h, Real.sign_of_neg hy]
+  · filter_upwards [Ioi_mem_nhds h] with y hy
+    rw [Real.sign_of_pos h, Real.sign_of_pos hy]
+
+example {a b t₀ t₁ : ℝ} (hb : 0 ≤ b) {x y : ℝ → ℝ}
+    (hx : (filippov fun v : ℝ => a - b * Real.sign v).IsSolutionOn x (Icc t₀ t₁))
+    (hy : (filippov fun v : ℝ => a - b * Real.sign v).IsSolutionOn y (Icc t₀ t₁))
+    (h₀ : x t₀ = y t₀) : EqOn x y (Icc t₀ t₁) := by
+  have hs : ∀ y : ℝ, |Real.sign y| ≤ 1 := fun y => by
+    rcases Real.sign_apply_eq y with h | h | h <;> simp [h]
+  refine hx.eqOn_filippov_of_essOneSidedLipschitzOn (fun z => ⟨|a| + b, Eventually.of_forall
+    fun w => ?_⟩) (fun z => ⟨univ, univ_mem, 0, ae_of_all _ fun q _ _ => ?_⟩) hy h₀
+  · rw [Real.norm_eq_abs]
+    refine (abs_sub _ _).trans ?_
+    rw [abs_mul, abs_of_nonneg hb]
+    nlinarith [hs w, abs_nonneg (Real.sign w)]
+  · rw [Real.inner_apply, zero_mul]
+    have hmono : 0 ≤ (Real.sign q.1 - Real.sign q.2) * (q.1 - q.2) := by
+      rcases lt_trichotomy q.1 0 with h1 | h1 | h1 <;>
+      rcases lt_trichotomy q.2 0 with h2 | h2 | h2 <;>
+      simp [Real.sign_of_neg, Real.sign_of_pos, h1, h2] <;> nlinarith
+    nlinarith
+
+example {a b T : ℝ} (hab : |a| < b) {x : ℝ → ℝ}
+    (hx : (filippov fun v : ℝ => a - b * Real.sign v).IsSolutionOn x (Icc 0 T)) :
+    ∀ t ∈ Icc 0 T, |x t| ≤ max (|x 0| - (b - |a|) * t) 0 := by
+  intro t ht
+  obtain ⟨hac, hd⟩ := (isSolutionOn_iff_ae_hasDerivAt ordConnected_Icc).1 hx
+  have hT : 0 ≤ T := ht.1.trans ht.2
+  have hu : AbsolutelyContinuousOnInterval (fun s => |x s|) 0 T := by
+    simpa [Real.norm_eq_abs] using (hac 0 T hT le_rfl).norm
+  have key := hu.le_max_sub_of_deriv_le_neg (c := b - |a|) (by linarith) ?_ t ht
+  · simpa using key
+  filter_upwards [hd] with s hs hsI hpos
+  obtain ⟨w, hwF, hw⟩ := hs (Ioo_subset_Icc_self hsI)
+  have hne : x s ≠ 0 := abs_pos.1 hpos
+  have hF : filippovMap (fun v : ℝ => a - b * Real.sign v) (x s) = {a - b * Real.sign (x s)} := by
+    refine filippovMap_eq_singleton_of_continuousAt ?_
+    refine (continuousAt_const (y := a - b * Real.sign (x s))).congr ?_
+    rcases hne.lt_or_gt with h | h
+    · filter_upwards [Iio_mem_nhds h] with y hy
+      rw [Real.sign_of_neg h, Real.sign_of_neg hy]
+    · filter_upwards [Ioi_mem_nhds h] with y hy
+      rw [Real.sign_of_pos h, Real.sign_of_pos hy]
+  have hw' : w = a - b * Real.sign (x s) := by
+    have : w ∈ filippovMap (fun v : ℝ => a - b * Real.sign v) (x s) := hwF
+    rwa [hF, mem_singleton_iff] at this
+  have ha := neg_abs_le a
+  have ha' := le_abs_self a
+  rcases hne.lt_or_gt with h | h
+  · have hdx : HasDerivAt (fun s => |x s|) (-1 * w) s := (hasDerivAt_abs_neg h).comp s hw
+    rw [hdx.deriv, hw', Real.sign_of_neg h]
+    linarith
+  · have hdx : HasDerivAt (fun s => |x s|) (1 * w) s := (hasDerivAt_abs_pos h).comp s hw
+    rw [hdx.deriv, hw', Real.sign_of_pos h]
+    linarith
 
 /-! ## Generalized gradients and regularity -/
 

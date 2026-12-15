@@ -520,6 +520,44 @@ theorem le_max_of_deriv_nonpos {v : ℝ → ℝ} {η : ℝ} (hv : AbsolutelyCont
   · exact (IsLocalMin.deriv_eq_zero (f := fun r => max (v r) m) (Eventually.of_forall fun r =>
       (max_eq_right hle).trans_le (le_max_right (v r) m))).le
 
+/-- **Finite-time decay.**  If an absolutely continuous real function decreases with speed at least
+`c ≥ 0` almost everywhere where it is positive, then `v t ≤ max (v a - c (t - a)) 0`. -/
+@[blueprint "lem:absolutelyContinuousOnInterval-le-max-sub-of-deriv-le-neg"
+  (latexEnv := "lemma")
+  (title := "Finite-time decay")
+  (statement := /-- Let $v : \mathbb{R} \to \mathbb{R}$ be absolutely continuous on $[a, b]$ and
+    $c \ge 0$.  If $v'(t) \le -c$ for almost every $t \in (a, b)$ with $v(t) > 0$, then
+    \[ v(t) \le \max\{v(a) - c\,(t - a),\ 0\} \qquad (t \in [a, b]). \] -/)
+  (proof := /-- Fix $t$ and apply the level form
+    (\cref{lem:absolutelyContinuousOnInterval-le-max-of-deriv-nonpos}) with level $0$ to
+    $w(\tau) = v(\tau) + c(\tau - t)$ on $[a, t]$: where $w > 0$, $v > c(t - \tau) \ge 0$, so
+    $w' = v' + c \le 0$. -/)]
+theorem le_max_sub_of_deriv_le_neg {v : ℝ → ℝ} {c : ℝ} (hc : 0 ≤ c)
+    (hv : AbsolutelyContinuousOnInterval v a b)
+    (h : ∀ᵐ t, t ∈ Ioo a b → 0 < v t → deriv v t ≤ -c) :
+    ∀ t ∈ Icc a b, v t ≤ max (v a - c * (t - a)) 0 := by
+  intro t ht
+  have hlin : AbsolutelyContinuousOnInterval (fun τ => c * (τ - t)) a t :=
+    (contDiff_const.mul (contDiff_id.sub contDiff_const)).contDiffOn
+      |>.absolutelyContinuousOnInterval
+  have hw : AbsolutelyContinuousOnInterval (fun τ => v τ + c * (τ - t)) a t :=
+    (hv.mono (uIcc_subset_uIcc left_mem_uIcc (Icc_subset_uIcc ht))).add hlin
+  have key := hw.le_max_of_deriv_nonpos (η := 0) ?_ t ⟨ht.1, le_rfl⟩
+  · have : v a + c * (a - t) = v a - c * (t - a) := by ring
+    simpa [this] using key
+  filter_upwards [h] with τ hτ hmem hpos
+  have hvpos : 0 < v τ := by nlinarith [hmem.2]
+  by_cases hd : DifferentiableAt ℝ v τ
+  · have hdw : HasDerivAt (fun τ => v τ + c * (τ - t)) (deriv v τ + c * 1) τ :=
+      hd.hasDerivAt.add (((hasDerivAt_id τ).sub_const t).const_mul c)
+    rw [hdw.deriv]
+    linarith [hτ ⟨hmem.1, hmem.2.trans_le ht.2⟩ hvpos]
+  · have hnd : ¬DifferentiableAt ℝ (fun τ => v τ + c * (τ - t)) τ := fun hdw => hd <| by
+      convert hdw.sub ((differentiableAt_id.sub_const t).const_mul c) using 1
+      funext y
+      simp
+    rw [deriv_zero_of_not_differentiableAt hnd]
+
 /-- **Grönwall's inequality**, almost-everywhere differential form: if
 `deriv v t ≤ β t * v t` almost everywhere, then `v t ≤ v a * exp (∫ τ in a..t, β τ)`. -/
 @[blueprint "lem:absolutelyContinuousOnInterval-le-mul-exp-integral-of-deriv-le"

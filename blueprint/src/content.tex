@@ -213,6 +213,8 @@ In finite dimensions, an absolutely continuous curve is the integral of its deri
 
 \inputleannode{lem:absolutelyContinuousOnInterval-le-max-of-deriv-nonpos}
 
+\inputleannode{lem:absolutelyContinuousOnInterval-le-max-sub-of-deriv-le-neg}
+
 \inputleannode{lem:absolutelyContinuousOnInterval-le-mul-exp-integral-of-deriv-le}
 
 \inputleannode{lem:absolutelyContinuousOnInterval-le-mul-exp-of-deriv-le}
@@ -623,6 +625,12 @@ the point.
 \inputleannode{lem:filippovMap-neg-sign-zero}
 
 \inputleannode{lem:filippovMap-neg-sign-of-ne-zero}
+
+\inputleannode{lem:inner-sub-le-of-mem-filippovMap}
+
+\inputleannode{def:essOneSidedLipschitzOn}
+
+\inputleannode{thm:essOneSidedLipschitzOn-setValuedOneSidedLipschitzOn-filippovMap}
 
 \subsection{Nonsmooth analysis}
 
@@ -2621,6 +2629,35 @@ semicontinuous with closed convex values along the limit: the averages
 $h^{-1}(x(t + h) - x(t))$ stay close to the closed convex set $F(x(t))$.
 
 \inputleannode{thm:differentialInclusion-isSolutionOn-of-tendstoUniformlyOn}
+
+\inputleannode{thm:differentialInclusion-isSolutionOn-of-tendstoUniformlyOn-of-forall-subset}
+
+\subsection{Existence of solutions}
+
+Euler polygons with velocities chosen in $F$ at their vertices are equi-Lipschitz, and a uniformly
+convergent subsequence has a solution as its limit.
+
+\inputleannode{thm:differentialInclusion-exists-isSolutionOn-Icc}
+
+\inputleannode{thm:differentialInclusion-exists-isSolutionOn-filippov}
+
+\subsection{Uniqueness of solutions}
+
+On an inner product space, a one-sided Lipschitz bound on $F$ for every pair of points makes
+solutions of $\dot x \in F(x)$ unique forward in time.  A bound for almost every pair is not
+enough.
+
+\inputleannode{thm:differentialInclusion-isSolutionOn-norm-sub-le-exp-of-setValuedOneSidedLipschitzOn}
+
+\inputleannode{thm:differentialInclusion-isSolutionOn-eqOn-of-setValuedOneSidedLipschitzOn}
+
+\inputleannode{thm:differentialInclusion-isSolutionOn-eqOn-of-locally-oneSidedLipschitz}
+
+\inputleannode{thm:differentialInclusion-isSolutionOn-eqOn-ofVectorField-of-oneSidedLipschitz}
+
+\inputleannode{cor:differentialInclusion-isSolutionOn-eqOn-ofVectorField-of-locallyLipschitz}
+
+\inputleannode{thm:differentialInclusion-isSolutionOn-eqOn-filippov-of-essOneSidedLipschitzOn}
 
 \section{Discrete time}
 

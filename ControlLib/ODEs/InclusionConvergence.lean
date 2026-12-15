@@ -21,6 +21,9 @@ property behind the existence theory of differential inclusions and behind the w
 
 * `DifferentialInclusion.isSolutionOn_of_tendstoUniformlyOn`: the convergence theorem, along an
   arbitrary nontrivial filter.
+* `DifferentialInclusion.isSolutionOn_of_tendstoUniformlyOn_of_forall_subset`: the same for
+  solutions of approximating inclusions `ẋ ∈ Fᵢ(x)` whose values lie in `F` evaluated at nearby
+  points; Euler polygons are such approximate solutions.
 
 ## Implementation notes
 
@@ -41,38 +44,37 @@ namespace DifferentialInclusion
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
   [FiniteDimensional ℝ E] {S : DifferentialInclusion E}
 
-/-- **Convergence theorem.**  Let solutions `xs i` of `ẋ ∈ F(x)` on `[a, b]`, with velocities
-bounded by `M`, converge uniformly on `[a, b]` to `x` along a nontrivial filter.  If `F` is upper
-semicontinuous with closed convex values at every point `x t`, then `x` is a solution on
-`[a, b]`.
-
-Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
-convergence theorem. -/
-@[blueprint "thm:differentialInclusion-isSolutionOn-of-tendstoUniformlyOn"
-  (title := "Convergence theorem")
-  (statement := /-- Let $E$ be finite-dimensional and let $x_i$ be solutions of
-    $\dot x \in F(x)$ on $[a, b]$ (\cref{def:differentialInclusion-isSolutionOn}) whose admissible
-    velocities have norm at most $M$, converging uniformly on $[a, b]$ to $x$ along a nontrivial
-    filter.  If, for every $t \in [a, b]$, $F$ is upper hemicontinuous at $x(t)$ and $F(x(t))$ is
-    closed and convex, then $x$ is a solution on $[a, b]$.
-
-    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
-    2008), convergence theorem. -/)
+/-- **Convergence theorem for approximate solutions.**  Let `xs i` be solutions on `[a, b]` of
+inclusions `ẋ ∈ Fᵢ(x)`, with velocities bounded by `M`, converging uniformly on `[a, b]` to `x`
+along a nontrivial filter.  Assume that for every `δ > 0`, eventually every value `Fᵢ(y)` lies in
+the union of the values `F(z)` over `z` within `δ` of `y`.  If `F` is upper semicontinuous with
+closed convex values at every point `x t`, then `x` is a solution of `ẋ ∈ F(x)` on `[a, b]`. -/
+@[blueprint "thm:differentialInclusion-isSolutionOn-of-tendstoUniformlyOn-of-forall-subset"
+  (title := "Convergence theorem for approximate solutions")
+  (statement := /-- Let $E$ be finite-dimensional, and let $x_i$ be solutions of
+    $\dot x \in F_i(x)$ on $[a, b]$ (\cref{def:differentialInclusion-isSolutionOn}) whose
+    admissible velocities have norm at most $M$, converging uniformly on $[a, b]$ to $x$ along a
+    nontrivial filter.  Assume that for every $\delta > 0$, eventually
+    $F_i(y) \subseteq \bigcup_{\|z - y\| < \delta} F(z)$ for every $y$.  If, for every
+    $t \in [a, b]$, $F$ is upper hemicontinuous at $x(t)$ and $F(x(t))$ is closed and convex,
+    then $x$ is a solution of $\dot x \in F(x)$ on $[a, b]$. -/)
   (proof := /-- The $x_i$ are $M$-Lipschitz on $[a, b]$
     (\cref{lem:differentialInclusion-isSolutionOn-lipschitzOnWith}), so $x$ is $M$-Lipschitz,
     absolutely continuous, and differentiable at almost every interior time $t$.  Fix such $t$
-    and $\eta > 0$, and choose $\rho > 0$ with $F(y) \subseteq C$ for $\|y - x(t)\| < \rho$, where
-    $C$ is the closure of the $\eta$-thickening of $F(x(t))$, a closed convex set.  For
-    $0 < h$ with $M h < \rho / 2$ and $x_i$ within $\rho / 2$ of $x$, the velocity of $x_i$ lies in
-    $C$ almost everywhere on $[t, t + h]$, so
+    and $\eta > 0$, and choose $\rho > 0$ with $F(y) \subseteq C$ for $\|y - x(t)\| < \rho$,
+    where $C$ is the closure of the $\eta$-thickening of $F(x(t))$, a closed convex set.  For
+    $0 < h$ with $M h < \rho / 4$, $x_i$ within $\rho / 4$ of $x$ and
+    $F_i(y) \subseteq \bigcup_{\|z - y\| < \rho / 4} F(z)$, every velocity of $x_i$ on
+    $[t, t + h]$ lies in some $F(z)$ with $\|z - x(t)\| < \rho$, hence in $C$, so
     $(x_i(t + h) - x_i(t)) / h \in C$ (\cref{lem:inv-smul-intervalIntegral-mem-of-ae-mem}).
     Letting $x_i \to x$ and then $h \to 0^+$ gives $\dot x(t) \in C$, and intersecting over
     $\eta > 0$ gives $\dot x(t) \in F(x(t))$
     (\cref{thm:differentialInclusion-isSolutionOn-iff-ae-hasDerivAt}). -/)]
-theorem isSolutionOn_of_tendstoUniformlyOn {ι : Type*} {l : Filter ι} [l.NeBot]
-    {xs : ι → ℝ → E} {x : ℝ → E} {a b : ℝ} {M : ℝ≥0}
-    (hsol : ∀ᶠ i in l, S.IsSolutionOn (xs i) (Icc a b))
-    (hM : ∀ᶠ i in l, ∀ t ∈ Icc a b, ∀ w ∈ S.F (xs i t), ‖w‖ ≤ M)
+theorem isSolutionOn_of_tendstoUniformlyOn_of_forall_subset {ι : Type*} {l : Filter ι} [l.NeBot]
+    {Ss : ι → DifferentialInclusion E} {xs : ι → ℝ → E} {x : ℝ → E} {a b : ℝ} {M : ℝ≥0}
+    (hsol : ∀ᶠ i in l, (Ss i).IsSolutionOn (xs i) (Icc a b))
+    (hM : ∀ᶠ i in l, ∀ t ∈ Icc a b, ∀ w ∈ (Ss i).F (xs i t), ‖w‖ ≤ M)
+    (hF : ∀ δ > 0, ∀ᶠ i in l, ∀ y, (Ss i).F y ⊆ ⋃ z ∈ ball y δ, S.F z)
     (hlim : TendstoUniformlyOn xs x l (Icc a b))
     (husc : ∀ t ∈ Icc a b, UpperHemicontinuousAt S.F (x t))
     (hconv : ∀ t ∈ Icc a b, Convex ℝ (S.F (x t)))
@@ -103,45 +105,79 @@ theorem isSolutionOn_of_tendstoUniformlyOn {ι : Type*} {l : Filter ι} [l.NeBot
   have hCconv : Convex ℝ C := ((hconv t ht).thickening η).closure
   have hCc : IsClosed C := isClosed_closure
   refine closure_thickening_subset_cthickening η _ ?_
-  -- short times `h`: `t + h ∈ [a, b]` and `M h < ρ / 2`
+  -- short times `h`: `t + h ∈ [a, b]` and `M h < ρ / 4`
   have h1 : ∀ᶠ h in 𝓝[>] (0 : ℝ), t + h ∈ Icc a b := by
     have hmove : Tendsto (fun h : ℝ => t + h) (𝓝[>] 0) (𝓝 t) := by
       simpa using (tendsto_const_nhds (x := t)).add
         ((tendsto_id (x := 𝓝[>] (0 : ℝ))).mono_right nhdsWithin_le_nhds)
     exact hmove htn
-  have h2 : ∀ᶠ h in 𝓝[>] (0 : ℝ), (M : ℝ) * h < ρ / 2 := by
+  have h2 : ∀ᶠ h in 𝓝[>] (0 : ℝ), (M : ℝ) * h < ρ / 4 := by
     have hlin : Tendsto (fun h : ℝ => (M : ℝ) * h) (𝓝[>] 0) (𝓝 0) := by
       simpa using ((continuous_const_mul (M : ℝ)).tendsto 0).mono_left nhdsWithin_le_nhds
-    exact hlin (Iio_mem_nhds (half_pos hρ))
+    exact hlin (Iio_mem_nhds (by positivity))
   have hslope : ∀ᶠ h in 𝓝[>] (0 : ℝ), h⁻¹ • (x (t + h) - x t) ∈ C := by
     filter_upwards [h1, h2, self_mem_nhdsWithin] with h hth hMh hh
     have hh : 0 < h := hh
     have hseg : Icc t (t + h) ⊆ Icc a b := Icc_subset_Icc ht.1 hth.2
     -- the slopes of the approximating solutions lie in `C`
     have hev : ∀ᶠ i in l, h⁻¹ • (xs i (t + h) - xs i t) ∈ C := by
-      filter_upwards [hsol, Metric.tendstoUniformlyOn_iff.1 hlim (ρ / 2) (half_pos hρ)]
-        with i hi hclose
+      filter_upwards [hsol, Metric.tendstoUniformlyOn_iff.1 hlim (ρ / 4) (by positivity),
+        hF (ρ / 4) (by positivity)] with i hi hclose hFi
       obtain ⟨v, hvF, hv⟩ := hi
       obtain ⟨hint, heq⟩ := hv t (t + h) (by linarith) hseg
       rw [heq]
       refine inv_smul_intervalIntegral_mem_of_ae_mem hCconv hCc hh hint ?_
       filter_upwards [hvF] with s hs hsI
       have hsab : s ∈ Icc a b := hseg (Ioc_subset_Icc_self hsI)
-      refine subset_closure (hρF _ ?_ (hs hsab))
-      have hxs : dist (x s) (x t) ≤ ρ / 2 :=
+      obtain ⟨z, hz, hvz⟩ := mem_iUnion₂.1 (hFi _ (hs hsab))
+      refine subset_closure (hρF z ?_ hvz)
+      have hxs : dist (x s) (x t) ≤ ρ / 4 :=
         calc dist (x s) (x t) ≤ M * dist s t := hxL.dist_le_mul s hsab t ht
           _ ≤ M * h := by
             gcongr
             rw [Real.dist_eq, abs_of_nonneg (by linarith [hsI.1])]
             linarith [hsI.2]
-          _ ≤ ρ / 2 := hMh.le
-      calc dist (xs i s) (x t) ≤ dist (xs i s) (x s) + dist (x s) (x t) := dist_triangle _ _ _
-        _ < ρ / 2 + ρ / 2 := by
-            rw [dist_comm]
-            exact add_lt_add_of_lt_of_le (hclose s hsab) hxs
-        _ = ρ := add_halves ρ
+          _ ≤ ρ / 4 := hMh.le
+      have hz' : dist z (xs i s) < ρ / 4 := hz
+      have hcl : dist (xs i s) (x s) < ρ / 4 := by rw [dist_comm]; exact hclose s hsab
+      calc dist z (x t) ≤ dist z (xs i s) + dist (xs i s) (x s) + dist (x s) (x t) :=
+            dist_triangle4 _ _ _ _
+        _ < ρ := by linarith
     exact hCc.mem_of_tendsto
       (((hlim.tendsto_at hth).sub (hlim.tendsto_at ht)).const_smul h⁻¹) hev
   exact hCc.mem_of_tendsto hd.tendsto_slope_zero_right hslope
+
+/-- **Convergence theorem.**  Let solutions `xs i` of `ẋ ∈ F(x)` on `[a, b]`, with velocities
+bounded by `M`, converge uniformly on `[a, b]` to `x` along a nontrivial filter.  If `F` is upper
+semicontinuous with closed convex values at every point `x t`, then `x` is a solution on
+`[a, b]`.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+convergence theorem. -/
+@[blueprint "thm:differentialInclusion-isSolutionOn-of-tendstoUniformlyOn"
+  (title := "Convergence theorem")
+  (statement := /-- Let $E$ be finite-dimensional and let $x_i$ be solutions of
+    $\dot x \in F(x)$ on $[a, b]$ (\cref{def:differentialInclusion-isSolutionOn}) whose admissible
+    velocities have norm at most $M$, converging uniformly on $[a, b]$ to $x$ along a nontrivial
+    filter.  If, for every $t \in [a, b]$, $F$ is upper hemicontinuous at $x(t)$ and $F(x(t))$ is
+    closed and convex, then $x$ is a solution on $[a, b]$.
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), convergence theorem. -/)
+  (proof := /-- Apply the convergence theorem for approximate solutions
+    (\cref{thm:differentialInclusion-isSolutionOn-of-tendstoUniformlyOn-of-forall-subset}) with
+    $F_i = F$. -/)]
+theorem isSolutionOn_of_tendstoUniformlyOn {ι : Type*} {l : Filter ι} [l.NeBot]
+    {xs : ι → ℝ → E} {x : ℝ → E} {a b : ℝ} {M : ℝ≥0}
+    (hsol : ∀ᶠ i in l, S.IsSolutionOn (xs i) (Icc a b))
+    (hM : ∀ᶠ i in l, ∀ t ∈ Icc a b, ∀ w ∈ S.F (xs i t), ‖w‖ ≤ M)
+    (hlim : TendstoUniformlyOn xs x l (Icc a b))
+    (husc : ∀ t ∈ Icc a b, UpperHemicontinuousAt S.F (x t))
+    (hconv : ∀ t ∈ Icc a b, Convex ℝ (S.F (x t)))
+    (hclosed : ∀ t ∈ Icc a b, IsClosed (S.F (x t))) :
+    S.IsSolutionOn x (Icc a b) :=
+  isSolutionOn_of_tendstoUniformlyOn_of_forall_subset (Ss := fun _ => S) hsol hM
+    (fun _ hδ => Eventually.of_forall fun _ y _ hv => mem_iUnion₂.2 ⟨y, mem_ball_self hδ, hv⟩)
+    hlim husc hconv hclosed
 
 end DifferentialInclusion

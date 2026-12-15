@@ -183,6 +183,8 @@ public import ControlLib.ODEs.ComparisonLemma
 public import ControlLib.ODEs.DefsPeanoBaker
 public import ControlLib.ODEs.GronwallBellman
 public import ControlLib.ODEs.InclusionConvergence
+public import ControlLib.ODEs.InclusionExistence
+public import ControlLib.ODEs.InclusionUniqueness
 public import ControlLib.ODEs.ODE_properties
 public import ControlLib.ODEs.PeanoBaker
 public import ControlLib.ODEs.PicardLindelof

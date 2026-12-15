@@ -7,10 +7,12 @@ module
 
 public import ControlLib.Analysis.SetValued
 public import Mathlib.Analysis.Convex.Topology
+public import Mathlib.Analysis.InnerProductSpace.Basic
 public import Mathlib.Analysis.Normed.Operator.Basic
 public import Mathlib.Basic.Real.Sign
 public import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
 public import Mathlib.MeasureTheory.Measure.OpenPos
+public import Mathlib.MeasureTheory.Measure.Prod
 public import Architect
 
 /-!
@@ -41,6 +43,10 @@ null set `S`.  In a metric space this is the classical formula with balls
   (`filippovMap_prod_subset`), the sum rule (`filippovMap_add_subset`,
   `filippovMap_add_eq_of_continuousAt`) and the matrix transformation rule
   (`filippovMap_clm_apply`).
+* One-sided Lipschitz bounds: a bound that holds near `y` off a null set holds for every element
+  of `filippovMap X y` (`inner_sub_le_of_mem_filippovMap`), and a field that is one-sided
+  Lipschitz for almost every pair of points of an open set has a Filippov map that is one-sided
+  Lipschitz for every pair (`EssOneSidedLipschitzOn.setValuedOneSidedLipschitzOn_filippovMap`).
 * The field `-sign` on `ℝ`: its Filippov map is `[-1, 1]` at `0` (`filippovMap_neg_sign_zero`)
   and `{-sign x}` elsewhere (`filippovMap_neg_sign_of_ne_zero`).
 
@@ -642,6 +648,153 @@ theorem filippovMap_clm_apply [ProperSpace F] {Z : E → F →L[ℝ] G} (hZ : Co
   rw [hfun, filippovMap_add_of_tendsto_zero hlim, filippovMap_clm_comp (Z x) hX]
 
 end Calculus
+
+/-! ## One-sided Lipschitz bounds -/
+
+section OneSidedLipschitz
+
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℝ H] [MeasureSpace H]
+  {X : H → H} {y p u : H} {L M : ℝ}
+
+/-- **A one-sided bound passes to the Filippov map**: if `X` is essentially bounded near `y` and
+`⟪X z - u, z - p⟫ ≤ L ‖z - p‖²` for `z` near `y` off a null set, then every `v ∈ 𝓕[X](y)`
+satisfies `⟪v - u, y - p⟫ ≤ L ‖y - p‖²`. -/
+@[blueprint "lem:inner-sub-le-of-mem-filippovMap"
+  (title := "A one-sided bound passes to the Filippov map")
+  (latexEnv := "lemma")
+  (statement := /-- Let $H$ be a real inner product space with a measure, $X : H \to H$ with
+    $\|X\| \le M$ almost everywhere near $y$, and $u, p \in H$ with
+    $\langle X(z) - u, z - p \rangle \le L \|z - p\|^2$ for almost every $z$ near $y$.  Then
+    every $v \in \mathcal F[X](y)$ (\cref{def:filippovMap}) satisfies
+    $\langle v - u, y - p \rangle \le L \|y - p\|^2$. -/)
+  (proof := /-- Let $r = \|y - p\|$ and $\delta > 0$.  For $z$ with $\|z - y\| < \delta$ in the
+    good set, write
+    $\langle X(z) - u, y - p \rangle = \langle X(z) - u, z - p \rangle
+    - \langle X(z) - u, z - y \rangle$.  The first term is at most
+    $L \|z - p\|^2 \le L r^2 + |L| \delta (2 r + \delta)$ and the second at most
+    $(M + \|u\|) \delta$ in absolute value.  So $X(z)$ lies in a closed half-space, which
+    contains the closed convex hull of these values and hence $v$.  Let $\delta \to 0$. -/)]
+theorem inner_sub_le_of_mem_filippovMap (hM : ∀ᶠ z in 𝓝 y ⊓ ae volume, ‖X z‖ ≤ M)
+    (h : ∀ᶠ z in 𝓝 y ⊓ ae volume, inner ℝ (X z - u) (z - p) ≤ L * ‖z - p‖ ^ 2)
+    {v : H} (hv : v ∈ filippovMap X y) :
+    inner ℝ (v - u) (y - p) ≤ L * ‖y - p‖ ^ 2 := by
+  set r := ‖y - p‖
+  -- the bound on `⟪v, y - p⟫` at scale `δ`
+  set c : ℝ → ℝ := fun δ => inner ℝ u (y - p) + L * r ^ 2 + |L| * (δ * (2 * r + δ)) +
+    (M + ‖u‖) * δ
+  have hδ : ∀ δ > 0, inner ℝ v (y - p) ≤ c δ := by
+    intro δ hδ
+    have hA : (ball y δ ∩ {z | ‖X z‖ ≤ M ∧ inner ℝ (X z - u) (z - p) ≤ L * ‖z - p‖ ^ 2}) ∈
+        𝓝 y ⊓ ae volume :=
+      inter_mem (mem_inf_of_left (ball_mem_nhds y hδ)) (hM.and h)
+    have hvA := filippovMap_subset_closedConvexHull hA hv
+    have hhalf : closedConvexHull ℝ (X '' (ball y δ ∩
+        {z | ‖X z‖ ≤ M ∧ inner ℝ (X z - u) (z - p) ≤ L * ‖z - p‖ ^ 2})) ⊆
+        {w | inner ℝ w (y - p) ≤ c δ} := by
+      refine closedConvexHull_min ?_ (convex_halfSpace_le (innerₛₗ ℝ |>.flip (y - p)).isLinear _)
+        (isClosed_le (continuous_id.inner continuous_const) continuous_const)
+      rintro _ ⟨z, ⟨hzb, hzM, hz⟩, rfl⟩
+      have hzy : ‖z - y‖ < δ := by rwa [← dist_eq_norm]
+      -- `⟪X z - u, y - p⟫ = ⟪X z - u, z - p⟫ - ⟪X z - u, z - y⟫`
+      have hsplit : inner ℝ (X z - u) (y - p) =
+          inner ℝ (X z - u) (z - p) - inner ℝ (X z - u) (z - y) := by
+        rw [← inner_sub_right]; congr 1; abel
+      have h1 : -inner ℝ (X z - u) (z - y) ≤ (M + ‖u‖) * δ := by
+        refine (neg_le_abs _).trans ((abs_real_inner_le_norm _ _).trans ?_)
+        exact mul_le_mul ((norm_sub_le _ _).trans (by linarith)) hzy.le (norm_nonneg _)
+          (by linarith [norm_nonneg (X z), norm_nonneg u])
+      have hzp1 : ‖z - p‖ ≤ r + δ := by
+        calc ‖z - p‖ = ‖(z - y) + (y - p)‖ := by rw [sub_add_sub_cancel]
+          _ ≤ ‖z - y‖ + r := norm_add_le _ _
+          _ ≤ r + δ := by linarith
+      have hzp2 : r ≤ ‖z - p‖ + δ := by
+        calc r = ‖(y - z) + (z - p)‖ := by rw [sub_add_sub_cancel]
+          _ ≤ ‖y - z‖ + ‖z - p‖ := norm_add_le _ _
+          _ ≤ ‖z - p‖ + δ := by rw [norm_sub_rev]; linarith
+      have hsq : |‖z - p‖ ^ 2 - r ^ 2| ≤ δ * (2 * r + δ) := by
+        rw [abs_le]
+        have := norm_nonneg (z - p)
+        have hr : 0 ≤ r := norm_nonneg _
+        constructor <;> nlinarith
+      have h2 : L * ‖z - p‖ ^ 2 ≤ L * r ^ 2 + |L| * (δ * (2 * r + δ)) := by
+        have : L * (‖z - p‖ ^ 2 - r ^ 2) ≤ |L| * (δ * (2 * r + δ)) :=
+          (le_abs_self _).trans (by
+            rw [abs_mul]; exact mul_le_mul_of_nonneg_left hsq (abs_nonneg L))
+        linarith
+      change inner ℝ (X z) (y - p) ≤ c δ
+      simp only [c]
+      have : inner ℝ (X z) (y - p) = inner ℝ (X z - u) (y - p) + inner ℝ u (y - p) := by
+        rw [inner_sub_left]; ring
+      linarith
+    exact hhalf hvA
+  have hc : Tendsto c (𝓝[>] 0) (𝓝 (c 0)) :=
+    ((by fun_prop : Continuous c).tendsto 0).mono_left nhdsWithin_le_nhds
+  have hle : inner ℝ v (y - p) ≤ c 0 :=
+    ge_of_tendsto hc (eventually_nhdsWithin_of_forall fun δ hδ' => hδ δ hδ')
+  simp only [c, mul_zero, zero_mul, add_zero] at hle
+  rw [inner_sub_left]; linarith
+
+/-- A map `X` is **essentially one-sided Lipschitz** on `U` with constant `L` when
+`⟪X y - X y', y - y'⟫ ≤ L ‖y - y'‖²` for almost every pair `(y, y') ∈ U × U`.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+equation (32). -/
+@[blueprint "def:essOneSidedLipschitzOn"
+  (title := "Essentially one-sided Lipschitz map")
+  (statement := /-- Let $H$ be a real inner product space with a measure.  A map
+    $X : H \to H$ is \emph{essentially one-sided Lipschitz} on $U \subseteq H$ with constant $L$
+    if
+    \[ \langle X(y) - X(y'), y - y' \rangle \le L \|y - y'\|^2 \]
+    for almost every $(y, y') \in U \times U$, for the product measure.
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), equation (32). -/)]
+def EssOneSidedLipschitzOn (L : ℝ) (X : H → H) (U : Set H) : Prop :=
+  ∀ᵐ q : H × H, q.1 ∈ U → q.2 ∈ U →
+    inner ℝ (X q.1 - X q.2) (q.1 - q.2) ≤ L * ‖q.1 - q.2‖ ^ 2
+
+/-- **The Filippov map of an essentially one-sided Lipschitz field is one-sided Lipschitz**: if
+`X` is locally essentially bounded and essentially one-sided Lipschitz on an open set `U`, then
+`𝓕[X]` is one-sided Lipschitz on `U` with the same constant, for every pair of points. -/
+@[blueprint "thm:essOneSidedLipschitzOn-setValuedOneSidedLipschitzOn-filippovMap"
+  (title := "Filippov map of an essentially one-sided Lipschitz field")
+  (statement := /-- Let $H$ be a real inner product space with an s-finite measure, $U \subseteq H$
+    open, and $X : H \to H$ locally essentially bounded (\cref{def:isLocallyEssBounded}) and
+    essentially one-sided Lipschitz on $U$ with constant $L$
+    (\cref{def:essOneSidedLipschitzOn}).  Then $\mathcal F[X]$ (\cref{def:filippovMap}) is
+    one-sided Lipschitz on $U$ with constant $L$ (\cref{def:setValuedOneSidedLipschitzOn}). -/)
+  (proof := /-- Let $y, y' \in U$, $v \in \mathcal F[X](y)$ and $v' \in \mathcal F[X](y')$.  By
+    Fubini's theorem, for almost every $z' \in U$ the bound
+    $\langle X(z) - X(z'), z - z' \rangle \le L \|z - z'\|^2$ holds for almost every $z \in U$;
+    \cref{lem:inner-sub-le-of-mem-filippovMap} at $y$ with $u = X(z')$, $p = z'$ gives
+    $\langle X(z') - v, z' - y \rangle \le L \|z' - y\|^2$.  This holds for almost every $z'$ near
+    $y'$, and \cref{lem:inner-sub-le-of-mem-filippovMap} at $y'$ with $u = v$, $p = y$ gives
+    $\langle v' - v, y' - y \rangle \le L \|y' - y\|^2$. -/)]
+theorem EssOneSidedLipschitzOn.setValuedOneSidedLipschitzOn_filippovMap
+    [SFinite (volume : Measure H)] {U : Set H} (hU : IsOpen U) (hX : IsLocallyEssBounded X)
+    (h : EssOneSidedLipschitzOn L X U) : SetValuedOneSidedLipschitzOn L (filippovMap X) U := by
+  intro y hy y' hy' v hv v' hv'
+  have hae : ∀ᵐ z', ∀ᵐ z, z' ∈ U → z ∈ U →
+      inner ℝ (X z' - X z) (z' - z) ≤ L * ‖z' - z‖ ^ 2 :=
+    Measure.ae_ae_of_ae_prod (p := fun q : H × H => q.1 ∈ U → q.2 ∈ U →
+      inner ℝ (X q.1 - X q.2) (q.1 - q.2) ≤ L * ‖q.1 - q.2‖ ^ 2) h
+  have sym : ∀ a b c d : H, inner ℝ (a - b) (c - d) = inner ℝ (b - a) (d - c) := fun a b c d => by
+    rw [← neg_sub b a, ← neg_sub d c, inner_neg_neg]
+  -- step 1: for almost every `z' ∈ U`, the bound holds between `v` and `X z'`
+  have hstep : ∀ᵐ z', z' ∈ U → inner ℝ (X z' - v) (z' - y) ≤ L * ‖z' - y‖ ^ 2 := by
+    filter_upwards [hae] with z' hz' hz'U
+    obtain ⟨M, hM⟩ := hX y
+    have := inner_sub_le_of_mem_filippovMap (u := X z') (p := z') hM (by
+      filter_upwards [mem_inf_of_left (hU.mem_nhds hy), mem_inf_of_right hz'] with z hzU hz
+      rw [sym, norm_sub_rev]; exact hz hz'U hzU) hv
+    rwa [sym, norm_sub_rev] at this
+  -- step 2: the same argument at `y'`
+  obtain ⟨M', hM'⟩ := hX y'
+  have := inner_sub_le_of_mem_filippovMap (u := v) (p := y) hM' (by
+    filter_upwards [mem_inf_of_left (hU.mem_nhds hy'), mem_inf_of_right hstep] with z hzU hz
+    exact hz hzU) hv'
+  rwa [sym, norm_sub_rev] at this
+end OneSidedLipschitz
 
 /-! ## Metric form and the sign function -/
 
