@@ -138,6 +138,7 @@ public import ControlLib.LinearSystems.KalmanDecomposition.DecompositionExamples
 public import ControlLib.LinearSystems.KalmanDecomposition.Defs
 public import ControlLib.LinearSystems.KalmanDecomposition.Stabilizability
 public import ControlLib.LinearSystems.KalmanFilter
+public import ControlLib.LinearSystems.LQG
 public import ControlLib.LinearSystems.LinearEstimation
 public import ControlLib.LinearSystems.MatrixDecompositions
 public import ControlLib.LinearSystems.MatrixFunctions
