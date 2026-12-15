@@ -6,7 +6,10 @@ Authors: George J. Pappas, Anand Gokhale
 module
 
 public import ControlLib.LinearSystems.LyapunovStability
+public import ControlLib.LinearSystems.Stability.Continuous.Hurwitz
+public import ControlLib.LinearSystems.Stability.Continuous.LyapunovEquation
 public import ControlLib.LinearSystems.Stability.DefsStability
+public import ControlLib.LinearSystems.Stability.Discrete.LyapunovEquation
 public import ControlLib.MatrixAlgebra.Jordan
 public import ControlLib.MatrixAlgebra.Spectrum
 public import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
@@ -153,243 +156,12 @@ theorem isSchur_iff_forall_mem_spectrum (A : Matrix (Fin n) (Fin n) ℝ) :
   simp only [IsSchur, Matrix.mem_spectrum_iff_exists_eigenpair]
   exact ⟨fun h μ ⟨v, hv, hAv⟩ => h μ v hv hAv, fun h μ v hv hAv => h μ ⟨v, hv, hAv⟩⟩
 
-/-- Helper: `f` decays exponentially on `[0, ∞)`. -/
-def ExpDecay (f : ℝ → ℝ) : Prop :=
-  ∃ C β : ℝ, 0 < β ∧ ∀ t, 0 ≤ t → f t ≤ C * Real.exp (-β * t)
-
-/-- Helper. -/
-lemma complexify_pow (A : Matrix (Fin n) (Fin n) ℝ) (k : ℕ) : complexify (A ^ k) = complexify A ^ k
-    := by
-  induction k with
-  | zero => ext i j; simp [complexify, Matrix.one_apply]; split_ifs <;> simp
-  | succ k ih => rw [pow_succ, complexify_mul, ih, pow_succ]
-
-/-- Helper (expDecay_mono). -/
-lemma expDecay_mono {f g : ℝ → ℝ} (hf : ExpDecay f) (h : ∀ t, 0 ≤ t → g t ≤ f t) :
-    ExpDecay g := by
-  obtain ⟨C, β, hβ, hf⟩ := hf
-  exact ⟨C, β, hβ, fun t ht => (h t ht).trans (hf t ht)⟩
-
-/-- Helper (expDecay_zero). -/
-lemma expDecay_zero : ExpDecay (fun _ => 0) := ⟨0, 1, one_pos, fun t _ => by simp⟩
-
-/-- Helper (expDecay_add). -/
-lemma expDecay_add {f g : ℝ → ℝ} (hf : ExpDecay f) (hg : ExpDecay g) :
-    ExpDecay (fun t => f t + g t) := by
-  obtain ⟨C₁, β₁, h₁, hf⟩ := hf
-  obtain ⟨C₂, β₂, h₂, hg⟩ := hg
-  refine ⟨max C₁ 0 + max C₂ 0, min β₁ β₂, lt_min h₁ h₂, fun t ht => ?_⟩
-  have e1 : Real.exp (-β₁ * t) ≤ Real.exp (-min β₁ β₂ * t) :=
-    Real.exp_le_exp.mpr (by nlinarith [min_le_left β₁ β₂])
-  have e2 : Real.exp (-β₂ * t) ≤ Real.exp (-min β₁ β₂ * t) :=
-    Real.exp_le_exp.mpr (by nlinarith [min_le_right β₁ β₂])
-  have p1 : C₁ * Real.exp (-β₁ * t) ≤ max C₁ 0 * Real.exp (-min β₁ β₂ * t) :=
-    (mul_le_mul_of_nonneg_right (le_max_left _ _) (Real.exp_pos _).le).trans
-      (mul_le_mul_of_nonneg_left e1 (le_max_right _ _))
-  have p2 : C₂ * Real.exp (-β₂ * t) ≤ max C₂ 0 * Real.exp (-min β₁ β₂ * t) :=
-    (mul_le_mul_of_nonneg_right (le_max_left _ _) (Real.exp_pos _).le).trans
-      (mul_le_mul_of_nonneg_left e2 (le_max_right _ _))
-  linarith [hf t ht, hg t ht]
-
-/-- Helper (expDecay_sum). -/
-lemma expDecay_sum {ι : Type*} (s : Finset ι) {f : ι → ℝ → ℝ} (h : ∀ i ∈ s, ExpDecay (f i)) :
-    ExpDecay (fun t => ∑ i ∈ s, f i t) := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simpa using expDecay_zero
-  | insert a s ha ih =>
-    simp only [Finset.sum_insert ha]
-    exact expDecay_add (h a (Finset.mem_insert_self a s))
-      (ih fun i hi => h i (Finset.mem_insert_of_mem hi))
-
-/-- Helper: Decay along a generalized eigenvector with eigenvalue in the open left half plane. -/
-lemma expDecay_genEigen (M : Matrix (Fin n) (Fin n) ℂ) (μ : ℂ) (hμ : μ.re < 0) (k : ℕ)
-    (v : Fin n → ℂ) (hv : (M - μ • 1) ^ k *ᵥ v = 0) :
-    ExpDecay (fun t => ‖NormedSpace.exp ((t : ℂ) • M) *ᵥ v‖) := by
-  set N := M - μ • (1 : Matrix (Fin n) (Fin n) ℂ) with hN
-  set β := -μ.re / 2 with hβ
-  have hβpos : 0 < β := by rw [hβ]; linarith
-  let L : Matrix (Fin n) (Fin n) ℂ →L[ℂ] (Fin n → ℂ) := LinearMap.toContinuousLinearMap
-    { toFun := fun X => X *ᵥ v
-      map_add' := fun X Y => add_mulVec X Y v
-      map_smul' := fun c X => smul_mulVec c X v }
-  -- the exponential series of `tN` applied to `v` is a finite sum
-  have hfin : ∀ t : ℝ, NormedSpace.exp ((t : ℂ) • N) *ᵥ v =
-      ∑ i ∈ Finset.range k, ((i.factorial : ℂ)⁻¹ * (t : ℂ) ^ i) • (N ^ i *ᵥ v) := by
-    intro t
-    have hs := L.hasSum (NormedSpace.exp_series_hasSum_exp' (𝕂 := ℂ) ((t : ℂ) • N))
-    have hz : ∀ i ∉ Finset.range k,
-        L (((i.factorial : ℂ)⁻¹) • ((t : ℂ) • N) ^ i) = 0 := by
-      intro i hi
-      simp only [Finset.mem_range, not_lt] at hi
-      obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le hi
-      change (((k + j).factorial : ℂ)⁻¹ • ((t : ℂ) • N) ^ (k + j)) *ᵥ v = 0
-      rw [smul_pow, smul_smul, smul_mulVec, pow_add, add_comm k j, pow_add, ← mulVec_mulVec, hv,
-        mulVec_zero, smul_zero]
-    have := hs.unique (hasSum_sum_of_ne_finset_zero hz)
-    change L _ = _
-    erw [this]
-    refine Finset.sum_congr rfl fun i _ => ?_
-    change (((i.factorial : ℂ)⁻¹) • ((t : ℂ) • N) ^ i) *ᵥ v = _
-    rw [smul_pow, smul_smul, smul_mulVec]
-  have hsplit : ∀ t : ℝ, NormedSpace.exp ((t : ℂ) • M) =
-      Complex.exp ((t : ℂ) * μ) • NormedSpace.exp ((t : ℂ) • N) := by
-    intro t
-    have h1 : (t : ℂ) • M = ((t : ℂ) * μ) • (1 : Matrix (Fin n) (Fin n) ℂ) + (t : ℂ) • N := by
-      rw [hN, smul_sub, mul_smul]; abel
-    have hc : Commute (((t : ℂ) * μ) • (1 : Matrix (Fin n) (Fin n) ℂ)) ((t : ℂ) • N) :=
-      ((Commute.one_left N).smul_left _).smul_right _
-    have he : NormedSpace.exp (((t : ℂ) * μ) • (1 : Matrix (Fin n) (Fin n) ℂ)) =
-        Complex.exp ((t : ℂ) * μ) • (1 : Matrix (Fin n) (Fin n) ℂ) := by
-      rw [← Algebra.algebraMap_eq_smul_one, ← Algebra.algebraMap_eq_smul_one,
-        Complex.exp_eq_exp_ℂ]
-      exact (NormedSpace.algebraMap_exp_comm _).symm
-    calc NormedSpace.exp ((t : ℂ) • M)
-        = NormedSpace.exp (((t : ℂ) * μ) • (1 : Matrix (Fin n) (Fin n) ℂ) + (t : ℂ) • N) := by
-          rw [h1]
-      _ = NormedSpace.exp (((t : ℂ) * μ) • (1 : Matrix (Fin n) (Fin n) ℂ)) *
-            NormedSpace.exp ((t : ℂ) • N) := NormedSpace.exp_add_of_commute hc
-      _ = _ := by erw [he]; rw [smul_mul_assoc, one_mul]
-  refine ⟨∑ i ∈ Finset.range k, ‖N ^ i *ᵥ v‖ / β ^ i, β, hβpos, fun t ht => ?_⟩
-  dsimp only
-  rw [hsplit, smul_mulVec, hfin, norm_smul, Complex.norm_exp]
-  have hre : ((t : ℂ) * μ).re = t * μ.re := by simp
-  rw [hre]
-  have hterm : ∀ i ∈ Finset.range k,
-      ‖((i.factorial : ℂ)⁻¹ * (t : ℂ) ^ i) • (N ^ i *ᵥ v)‖ ≤
-        Real.exp (β * t) * (‖N ^ i *ᵥ v‖ / β ^ i) := by
-    intro i _
-    rw [norm_smul, norm_mul, norm_inv, norm_pow, Complex.norm_real, Complex.norm_natCast,
-      Real.norm_of_nonneg ht]
-    have hfac := Real.pow_div_factorial_le_exp _ (mul_nonneg hβpos.le ht) i
-    have hpos : 0 < β ^ i := pow_pos hβpos i
-    have : (i.factorial : ℝ)⁻¹ * t ^ i = (β * t) ^ i / i.factorial / β ^ i := by
-      rw [mul_pow]; field_simp
-    rw [this]
-    calc (β * t) ^ i / i.factorial / β ^ i * ‖N ^ i *ᵥ v‖
-        ≤ Real.exp (β * t) / β ^ i * ‖N ^ i *ᵥ v‖ :=
-          mul_le_mul_of_nonneg_right (div_le_div_of_nonneg_right hfac hpos.le) (norm_nonneg _)
-      _ = _ := by ring
-  calc Real.exp (t * μ.re) * ‖∑ i ∈ Finset.range k,
-        ((i.factorial : ℂ)⁻¹ * (t : ℂ) ^ i) • (N ^ i *ᵥ v)‖
-      ≤ Real.exp (t * μ.re) * ∑ i ∈ Finset.range k, Real.exp (β * t) * (‖N ^ i *ᵥ v‖ / β ^ i) :=
-        mul_le_mul_of_nonneg_left ((norm_sum_le _ _).trans (Finset.sum_le_sum hterm))
-          (Real.exp_pos _).le
-    _ = (∑ i ∈ Finset.range k, ‖N ^ i *ᵥ v‖ / β ^ i) * Real.exp (-β * t) := by
-        rw [← Finset.mul_sum, ← mul_assoc, ← Real.exp_add, mul_comm]
-        congr 2
-        rw [hβ]; ring
-
-/-- Helper (pow_sub_smul_apply). -/
-lemma pow_sub_smul_apply (M : Matrix (Fin n) (Fin n) ℂ) (μ : ℂ) (k : ℕ) (w : Fin n → ℂ) :
-    ((M.mulVecLin - μ • (1 : Module.End ℂ (Fin n → ℂ))) ^ k) w = (M - μ • 1) ^ k *ᵥ w := by
-  induction k generalizing w with
-  | zero => simp
-  | succ k ih =>
-    rw [pow_succ, mul_apply_eq_comp, ih, pow_succ, ← mulVec_mulVec]
-    simp [sub_mulVec, smul_mulVec]
-
-/-- Helper (no book label, l10:lem:growth): along a generalized eigenvector,
-`(M - μI)^k v = 0`, the exponential is a finite sum,
-`e^{tM}v = e^{tμ} ∑_{i<k} tⁱ/i! (M - μI)ⁱ v`. -/
-lemma exp_smul_mulVec_of_pow_mulVec_eq_zero (M : Matrix (Fin n) (Fin n) ℂ) (μ : ℂ) (k : ℕ)
-    (v : Fin n → ℂ) (hv : (M - μ • 1) ^ k *ᵥ v = 0) (t : ℝ) :
-    NormedSpace.exp ((t : ℂ) • M) *ᵥ v = Complex.exp ((t : ℂ) * μ) •
-      ∑ i ∈ Finset.range k, ((i.factorial : ℂ)⁻¹ * (t : ℂ) ^ i) • ((M - μ • 1) ^ i *ᵥ v) := by
-  set N := M - μ • (1 : Matrix (Fin n) (Fin n) ℂ) with hN
-  let L : Matrix (Fin n) (Fin n) ℂ →L[ℂ] (Fin n → ℂ) := LinearMap.toContinuousLinearMap
-    { toFun := fun X => X *ᵥ v
-      map_add' := fun X Y => add_mulVec X Y v
-      map_smul' := fun c X => smul_mulVec c X v }
-  have hfin : NormedSpace.exp ((t : ℂ) • N) *ᵥ v =
-      ∑ i ∈ Finset.range k, ((i.factorial : ℂ)⁻¹ * (t : ℂ) ^ i) • (N ^ i *ᵥ v) := by
-    have hs := L.hasSum (NormedSpace.exp_series_hasSum_exp' (𝕂 := ℂ) ((t : ℂ) • N))
-    have hz : ∀ i ∉ Finset.range k,
-        L (((i.factorial : ℂ)⁻¹) • ((t : ℂ) • N) ^ i) = 0 := by
-      intro i hi
-      simp only [Finset.mem_range, not_lt] at hi
-      obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le hi
-      change (((k + j).factorial : ℂ)⁻¹ • ((t : ℂ) • N) ^ (k + j)) *ᵥ v = 0
-      rw [smul_pow, smul_smul, smul_mulVec, pow_add, add_comm k j, pow_add, ← mulVec_mulVec, hv,
-        mulVec_zero, smul_zero]
-    have := hs.unique (hasSum_sum_of_ne_finset_zero hz)
-    change L _ = _
-    erw [this]
-    refine Finset.sum_congr rfl fun i _ => ?_
-    change (((i.factorial : ℂ)⁻¹) • ((t : ℂ) • N) ^ i) *ᵥ v = _
-    rw [smul_pow, smul_smul, smul_mulVec]
-  have h1 : (t : ℂ) • M = ((t : ℂ) * μ) • (1 : Matrix (Fin n) (Fin n) ℂ) + (t : ℂ) • N := by
-    rw [hN, smul_sub, mul_smul]; abel
-  have hc : Commute (((t : ℂ) * μ) • (1 : Matrix (Fin n) (Fin n) ℂ)) ((t : ℂ) • N) :=
-    ((Commute.one_left N).smul_left _).smul_right _
-  have he : NormedSpace.exp (((t : ℂ) * μ) • (1 : Matrix (Fin n) (Fin n) ℂ)) =
-      Complex.exp ((t : ℂ) * μ) • (1 : Matrix (Fin n) (Fin n) ℂ) := by
-    rw [← Algebra.algebraMap_eq_smul_one, ← Algebra.algebraMap_eq_smul_one,
-      Complex.exp_eq_exp_ℂ]
-    exact (NormedSpace.algebraMap_exp_comm _).symm
-  have hsplit : NormedSpace.exp ((t : ℂ) • M) =
-      Complex.exp ((t : ℂ) * μ) • NormedSpace.exp ((t : ℂ) • N) :=
-    calc NormedSpace.exp ((t : ℂ) • M)
-        = NormedSpace.exp (((t : ℂ) * μ) • (1 : Matrix (Fin n) (Fin n) ℂ) + (t : ℂ) • N) := by
-          rw [h1]
-      _ = NormedSpace.exp (((t : ℂ) * μ) • (1 : Matrix (Fin n) (Fin n) ℂ)) *
-            NormedSpace.exp ((t : ℂ) • N) := NormedSpace.exp_add_of_commute hc
-      _ = _ := by erw [he]; rw [smul_mul_assoc, one_mul]
-  rw [hsplit, smul_mulVec, hfin]
-
-/-- Helper: For Hurwitz `A`, `‖e^{At} v‖` decays exponentially for every complex vector `v`. -/
-lemma expDecay_complex (A : Matrix (Fin n) (Fin n) ℝ) (hA : IsHurwitz A) (v : Fin n → ℂ) :
-    ExpDecay (fun t => ‖NormedSpace.exp ((t : ℂ) • complexify A) *ᵥ v‖) := by
-  rw [isHurwitz_iff_forall_mem_spectrum] at hA
-  set M := complexify A
-  have htop := Module.End.iSup_maxGenEigenspace_eq_top M.mulVecLin
-  have hv : v ∈ ⨆ μ, Module.End.maxGenEigenspace M.mulVecLin μ := by rw [htop]; trivial
-  refine Submodule.iSup_induction _
-    (motive := fun v => ExpDecay (fun t => ‖NormedSpace.exp ((t : ℂ) • M) *ᵥ v‖)) hv ?_ ?_ ?_
-  · intro μ w hw
-    obtain ⟨k, hk⟩ := (Module.End.mem_maxGenEigenspace _ μ w).mp hw
-    rw [pow_sub_smul_apply] at hk
-    by_cases hw0 : w = 0
-    · simpa [hw0] using expDecay_zero
-    have hspec : μ ∈ spectrum ℂ M := by
-      by_contra hμ
-      rw [spectrum.notMem_iff, Algebra.algebraMap_eq_smul_one] at hμ
-      have hu : IsUnit ((M - μ • 1) ^ k) := by
-        have : M - μ • 1 = -(μ • 1 - M) := by abel
-        rw [this]; exact hμ.neg.pow k
-      obtain ⟨u, hu⟩ := hu
-      apply hw0
-      calc w = (↑u⁻¹ * ↑u : Matrix (Fin n) (Fin n) ℂ) *ᵥ w := by rw [Units.inv_mul, one_mulVec]
-        _ = 0 := by rw [← mulVec_mulVec, hu, hk, mulVec_zero]
-    exact expDecay_genEigen M μ (hA μ hspec) k w hk
-  · simpa using expDecay_zero
-  · intro x y hx hy
-    refine expDecay_mono (expDecay_add hx hy) fun t _ => ?_
-    rw [mulVec_add]
-    exact norm_add_le _ _
-
-/-- Helper (expm_entry_decay). -/
-lemma expm_entry_decay (A : Matrix (Fin n) (Fin n) ℝ) (hA : IsHurwitz A) (i j : Fin n) :
-    ExpDecay (fun t => |NormedSpace.exp ((t : ℝ) • A) i j|) := by
-  refine expDecay_mono (expDecay_complex A hA (Pi.single j 1)) fun t _ => ?_
-  have : |NormedSpace.exp ((t : ℝ) • A) i j| = ‖(NormedSpace.exp ((t : ℂ) • complexify A) *ᵥ
-      Pi.single j 1) i‖ := by
-    rw [← complexify_expm]
-    simp [complexify, mulVec, dotProduct, Pi.single_apply]
-  rw [this]
-  exact norm_le_pi_norm _ i
-
 /-- Helper: For Hurwitz `A`, the entries of `e^{At}` decay exponentially, uniformly. -/
 lemma expm_decay (A : Matrix (Fin n) (Fin n) ℝ) (hA : IsHurwitz A) :
     ∃ C β : ℝ, 0 < β ∧ ∀ t, 0 ≤ t → ∀ i j, |NormedSpace.exp ((t : ℝ) • A) i j| ≤ C * Real.exp (-β *
         t) := by
-  obtain ⟨C, β, hβ, h⟩ := expDecay_sum (Finset.univ ×ˢ Finset.univ)
-    (f := fun p t => |NormedSpace.exp ((t : ℝ) • A) p.1 p.2|) fun p _ => expm_entry_decay A hA p.1
-        p.2
-  refine ⟨C, β, hβ, fun t ht i j => le_trans ?_ (h t ht)⟩
-  exact Finset.single_le_sum (f := fun p : Fin n × Fin n => |NormedSpace.exp ((t : ℝ) • A) p.1 p.2|)
-    (fun p _ => abs_nonneg _)
-    (by simp : (i, j) ∈ (Finset.univ ×ˢ Finset.univ : Finset (Fin n × Fin n)))
+  obtain ⟨C, -, β, hβ, h⟩ := hA.exists_norm_toEuclideanCLM_exp_le
+  exact ⟨C, β, hβ, fun t ht i j => (norm_apply_le_opNorm_toEuclideanCLM _ i j).trans (h t ht)⟩
 
 /-- Helper: Entries of `e^{At} Y e^{Aᵀt}` decay exponentially when `A` is Hurwitz. -/
 lemma conj_decay (A : Matrix (Fin n) (Fin n) ℝ) (hA : IsHurwitz A) (Y : Matrix (Fin n) (Fin n) ℝ) :
@@ -408,12 +180,6 @@ lemma conj_decay (A : Matrix (Fin n) (Fin n) ℝ) (hA : IsHurwitz A) (Y : Matrix
   calc _ ≤ _ := h2
     _ = n * (n * (C * cY) * C) * (Real.exp (-β * t) * Real.exp (-β * t)) := by ring
     _ = _ := by rw [← Real.exp_add]; ring_nf
-
-/-- Helper (no book label): `toℂ (Mᵀ) = (complexify M)ᵀ`. -/
-lemma complexify_transpose {k l : ℕ} (M : Matrix (Fin k) (Fin l) ℝ) : complexify Mᵀ = (complexify
-    M)ᵀ := by
-  ext i j
-  rfl
 
 /-- Helper (no book label): `σ(Aᵀ) = σ(A)` (over `ℂ`). -/
 lemma spectrum_complexify_transpose (A : Matrix (Fin n) (Fin n) ℝ) :
@@ -722,43 +488,6 @@ private theorem isSemisimpleEigenvalue_iff (A : Matrix (Fin n) (Fin n) ℂ) (lam
     rw [Matrix.IsSemisimpleEigenvalue, geoMult, ker_sub_smul_one_eq_eigenspace]; rfl
   exact ⟨e, not_congr e⟩
 
-/-- Helper (no book label, l10:thm:marginal): a defective eigenvalue `μ` has a vector `w` with
-`(M - μI)²w = 0` and `(M - μI)w ≠ 0`. -/
-lemma exists_defective_vec (M : Matrix (Fin n) (Fin n) ℂ) (μ : ℂ)
-    (h : ¬ IsSemisimpleEigenvalue M μ) :
-    ∃ w : Fin n → ℂ, (M - μ • 1) ^ 2 *ᵥ w = 0 ∧ (M - μ • 1) *ᵥ w ≠ 0 := by
-  classical
-  rw [isSemisimpleEigenvalue_iff_maxGenEigenspace] at h
-  have hlt : Module.End.eigenspace M.mulVecLin μ < Module.End.maxGenEigenspace M.mulVecLin μ :=
-    lt_of_le_of_ne Module.End.eigenspace_le_maxGenEigenspace (Ne.symm h)
-  obtain ⟨v, hv, hve⟩ := IsConcreteLE.exists_of_lt hlt
-  rw [Module.End.mem_maxGenEigenspace] at hv
-  have hex : ∃ k, (M - μ • 1) ^ k *ᵥ v = 0 := by
-    obtain ⟨k, hk⟩ := hv; exact ⟨k, by rwa [pow_sub_smul_apply] at hk⟩
-  set m := Nat.find hex
-  have hm : (M - μ • 1) ^ m *ᵥ v = 0 := Nat.find_spec hex
-  have hmin : ∀ j < m, (M - μ • 1) ^ j *ᵥ v ≠ 0 := fun j hj => Nat.find_min hex hj
-  have hv1 : (M - μ • 1) ^ 1 *ᵥ v ≠ 0 := by
-    rw [pow_one]; intro h0; apply hve
-    rw [Module.End.mem_eigenspace_iff, Matrix.mulVecLin_apply]
-    rwa [sub_mulVec, sub_eq_zero, smul_mulVec, one_mulVec] at h0
-  have hm2 : 2 ≤ m := by
-    by_contra hlt2
-    apply hv1
-    rw [show 1 = (1 - m) + m by omega, pow_add, ← mulVec_mulVec, hm, mulVec_zero]
-  refine ⟨(M - μ • 1) ^ (m - 2) *ᵥ v, ?_, ?_⟩
-  · rw [mulVec_mulVec, ← pow_add, show 2 + (m - 2) = m by omega, hm]
-  · rw [mulVec_mulVec, ← pow_succ', show m - 2 + 1 = m - 1 by omega]
-    exact hmin _ (by omega)
-
-/-- Helper (no book label, l10:thm:marginal): along an eigenvector, `e^{tM}w = e^{tμ}w`. -/
-lemma exp_smul_mulVec_of_eigen (M : Matrix (Fin n) (Fin n) ℂ) (μ : ℂ) (w : Fin n → ℂ)
-    (hw : M *ᵥ w = μ • w) (t : ℝ) :
-    NormedSpace.exp ((t : ℂ) • M) *ᵥ w = Complex.exp (t * μ) • w := by
-  rw [exp_smul_mulVec_of_pow_mulVec_eq_zero M μ 1 w
-    (by rw [pow_one, sub_mulVec, hw, smul_mulVec, one_mulVec, sub_self]) t]
-  simp
-
 end S2
 
 /-! ## From `Foundations/SVD.lean` -/
@@ -777,27 +506,17 @@ lemma norm_exp_smul_mulVec_le_poly (M : Matrix (Fin n) (Fin n) ℂ) (α : ℝ)
     (hα : ∀ μ ∈ spectrum ℂ M, μ.re ≤ α) (v : Fin n → ℂ) :
     ∃ p : Polynomial ℝ, (∀ k, 0 ≤ p.coeff k) ∧ p.degree < n ∧
       ∀ t : ℝ, 0 ≤ t → ‖NormedSpace.exp ((t : ℂ) • M) *ᵥ v‖ ≤ p.eval t * Real.exp (α * t) := by
-  have htop := Module.End.iSup_maxGenEigenspace_eq_top M.mulVecLin
-  have hv : v ∈ ⨆ μ, Module.End.maxGenEigenspace M.mulVecLin μ := by rw [htop]; trivial
-  refine Submodule.iSup_induction _ (motive := fun v => ∃ p : Polynomial ℝ,
+  refine Matrix.forall_of_genEigenvector M (fun v => ∃ p : Polynomial ℝ,
     (∀ k, 0 ≤ p.coeff k) ∧ p.degree < n ∧
       ∀ t : ℝ, 0 ≤ t → ‖NormedSpace.exp ((t : ℂ) • M) *ᵥ v‖ ≤ p.eval t * Real.exp (α * t))
-    hv ?_ ?_ ?_
-  · intro μ w hw
-    rw [Module.End.maxGenEigenspace_eq_genEigenspace_finrank, Module.finrank_fin_fun,
-      Module.End.mem_genEigenspace_nat, LinearMap.mem_ker, pow_sub_smul_apply] at hw
-    by_cases hw0 : w = 0
-    · exact ⟨0, fun k => by simp, by simp, fun t _ => by simp [hw0]⟩
-    have hspec : μ ∈ spectrum ℂ M := by
-      by_contra hμ
-      rw [spectrum.notMem_iff, Algebra.algebraMap_eq_smul_one] at hμ
-      have hu : IsUnit ((M - μ • 1) ^ n) := by
-        have : M - μ • 1 = -(μ • 1 - M) := by abel
-        rw [this]; exact hμ.neg.pow n
-      obtain ⟨u, hu⟩ := hu
-      apply hw0
-      calc w = (↑u⁻¹ * ↑u : Matrix (Fin n) (Fin n) ℂ) *ᵥ w := by rw [Units.inv_mul, one_mulVec]
-        _ = 0 := by rw [← mulVec_mulVec, hu, hw, mulVec_zero]
+    ⟨0, fun k => by simp, by simp, fun t _ => by simp⟩ ?_ ?_ v
+  · rintro x y ⟨p, hp0, hpd, hp⟩ ⟨q, hq0, hqd, hq⟩
+    refine ⟨p + q, fun k => by rw [Polynomial.coeff_add]; exact add_nonneg (hp0 k) (hq0 k),
+      (Polynomial.degree_add_le _ _).trans_lt (max_lt hpd hqd), fun t ht => ?_⟩
+    rw [mulVec_add, Polynomial.eval_add, add_mul]
+    exact (norm_add_le _ _).trans (add_le_add (hp t ht) (hq t ht))
+  · intro μ hspec w hw
+    rw [Fintype.card_fin] at hw
     set N := M - μ • (1 : Matrix (Fin n) (Fin n) ℂ)
     refine ⟨∑ i ∈ Finset.range n, Polynomial.C (‖N ^ i *ᵥ w‖ / i.factorial) * Polynomial.X ^ i,
       fun k => ?_, ?_, fun t ht => ?_⟩
@@ -813,7 +532,8 @@ lemma norm_exp_smul_mulVec_le_poly (M : Matrix (Fin n) (Fin n) ℂ) (α : ℝ)
       split_ifs with h
       · subst h; simp only [Finset.mem_range] at hi; omega
       · rfl
-    · rw [exp_smul_mulVec_of_pow_mulVec_eq_zero M μ n w hw, norm_smul, Complex.norm_exp]
+    · rw [Matrix.exp_smul_mulVec_of_pow_mulVec_eq_zero M μ n w hw, ← Complex.exp_eq_exp_ℂ,
+        norm_smul, Complex.norm_exp]
       have hre : ((t : ℂ) * μ).re = t * μ.re := by simp
       rw [hre, Polynomial.eval_finsetSum, mul_comm _ (Real.exp (α * t))]
       refine mul_le_mul (Real.exp_le_exp.2 (by nlinarith [hα μ hspec]))
@@ -823,12 +543,6 @@ lemma norm_exp_smul_mulVec_le_poly (M : Matrix (Fin n) (Fin n) ℂ) (α : ℝ)
         Real.norm_of_nonneg ht]
       simp only [Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_pow, Polynomial.eval_X]
       apply le_of_eq; ring
-  · exact ⟨0, fun k => by simp, by simp, fun t _ => by simp⟩
-  · rintro x y ⟨p, hp0, hpd, hp⟩ ⟨q, hq0, hqd, hq⟩
-    refine ⟨p + q, fun k => by rw [Polynomial.coeff_add]; exact add_nonneg (hp0 k) (hq0 k),
-      (Polynomial.degree_add_le _ _).trans_lt (max_lt hpd hqd), fun t ht => ?_⟩
-    rw [mulVec_add, Polynomial.eval_add, add_mul]
-    exact (norm_add_le _ _).trans (add_le_add (hp t ht) (hq t ht))
 
 /-- Helper (no book label, l10:lem:growth): a polynomial with nonnegative coefficients is
 nonnegative on `[0, ∞)`. -/
@@ -926,7 +640,7 @@ private theorem matNorm2_expm_le_poly_mul_exp (A : Matrix (Fin n) (Fin n) ℝ) (
       intro i j
       have h1 : |NormedSpace.exp ((t : ℝ) • A) i j| = ‖(NormedSpace.exp ((t : ℂ) • complexify A) *ᵥ
           Pi.single j 1) i‖ := by
-        rw [← complexify_expm]
+        rw [← Matrix.complexify_smul, ← Matrix.complexification_exp]
         simp [complexify, mulVec, dotProduct, Pi.single_apply]
       rw [h1]
       refine (norm_le_pi_norm _ i).trans ((hp j t ht).trans ?_)
@@ -1148,8 +862,8 @@ private theorem lieDeriv_quadForm_linear (A P : Matrix (Fin n) (Fin n) ℝ) (hP 
       dotProduct_mulVec x Aᵀ, vecMul_transpose]
   · rw [transpose_add, transpose_mul, transpose_mul, transpose_transpose, hP, add_comm]
 
-/-- Helper (no book label, l10:thm:quadratic): `t ↦ e^{At}x₀` solves `ẋ = Ax` on `[0, ∞)`. -/
-lemma isODESolutionOn_linear_expm (A : Matrix (Fin n) (Fin n) ℝ) (x₀ : Fin n → ℝ) :
+/-- Helper: `t ↦ e^{At}x₀` solves `ẋ = Ax` on `[0, ∞)`. -/
+lemma isODESolutionOn_expm_mulVec (A : Matrix (Fin n) (Fin n) ℝ) (x₀ : Fin n → ℝ) :
     IsODESolutionOn (fun y => A *ᵥ y) Set.univ (Set.Ici 0) (fun t => NormedSpace.exp ((t : ℝ) • A)
         *ᵥ x₀) :=
   fun t _ => ⟨Set.mem_univ _, (((expm_deriv A).2.2.2.2 x₀).1 t).hasDerivWithinAt⟩
@@ -1171,7 +885,7 @@ lemma isLyapunovStable_linear_of_sol_bound (A : Matrix (Fin n) (Fin n) ℝ) (K :
     IsLyapunovStable (fun y => A *ᵥ y) Set.univ := by
   intro ε hε
   have hK1 : 0 < K + 1 := by linarith
-  refine ⟨ε / (K + 1), div_pos hε hK1, fun x₀ hx₀ => ⟨⟨_, isODESolutionOn_linear_expm A x₀,
+  refine ⟨ε / (K + 1), div_pos hε hK1, fun x₀ hx₀ => ⟨⟨_, isODESolutionOn_expm_mulVec A x₀,
     by simp⟩, fun x hx h0 t ht => ?_⟩⟩
   rw [← h0] at hx₀
   calc Real.sqrt (x t ⬝ᵥ x t) ≤ K * Real.sqrt (x 0 ⬝ᵥ x 0) := h x hx t ht
@@ -1306,14 +1020,14 @@ private theorem isGloballyExponentiallyStable_linear_of_lyapunov_eq (A P Q : Mat
     exact Real.sqrt_le_sqrt key
   refine ⟨?_, hbound⟩
   rcases Nat.eq_zero_or_pos n with rfl | hn
-  · refine ⟨1, 1, le_rfl, one_pos, fun x₀ => ⟨⟨_, isODESolutionOn_linear_expm A x₀,
+  · refine ⟨1, 1, le_rfl, one_pos, fun x₀ => ⟨⟨_, isODESolutionOn_expm_mulVec A x₀,
       by simp⟩, fun x _ _ t _ => ?_⟩⟩
     rw [sqrt_dotProduct_fin_zero, sqrt_dotProduct_fin_zero, mul_zero]
   have hmin := ciInf_pos_of_forall_pos hn lamP hlpos
   have hmax : 0 < ⨆ i, lamP i := hmin.trans_le (ciInf_le_ciSup_fin hn lamP)
   have hqmin := ciInf_pos_of_forall_pos hn lamQ hlqpos
   refine ⟨Real.sqrt ((⨆ i, lamP i) / (⨅ i, lamP i)), (⨅ i, lamQ i) / (2 * ⨆ i, lamP i), ?_,
-    by positivity, fun x₀ => ⟨⟨_, isODESolutionOn_linear_expm A x₀, by simp⟩,
+    by positivity, fun x₀ => ⟨⟨_, isODESolutionOn_expm_mulVec A x₀, by simp⟩,
     fun x hx h0 t ht => ?_⟩⟩
   · rw [Real.one_le_sqrt, one_le_div hmin]
     exact ciInf_le_ciSup_fin hn lamP
@@ -1331,7 +1045,7 @@ lemma tendsto_expm_apply_of_isAsymptoticallyStable (A : Matrix (Fin n) (Fin n) �
   have hx₀ : Real.sqrt (x₀ ⬝ᵥ x₀) < δ := by
     have : x₀ ⬝ᵥ x₀ = c * c := by simp [x₀]
     rw [this, Real.sqrt_mul_self hc.le]; simp only [c]; linarith
-  have hb := (h x₀ hx₀).2 _ (isODESolutionOn_linear_expm A x₀) (by simp)
+  have hb := (h x₀ hx₀).2 _ (isODESolutionOn_expm_mulVec A x₀) (by simp)
   refine squeeze_zero_norm' ?_ (by simpa using hb.div_const c)
   refine Eventually.of_forall fun t => ?_
   have he : (NormedSpace.exp ((t : ℝ) • A) *ᵥ x₀) i = c * NormedSpace.exp ((t : ℝ) • A) i j := by
@@ -1347,37 +1061,9 @@ lemma tendsto_expm_apply_of_isAsymptoticallyStable (A : Matrix (Fin n) (Fin n) �
 /-- Helper (no book label, l10:thm:lyapunov): if the origin of `ẋ = Ax` is asymptotically stable,
 `A` is Hurwitz. -/
 lemma isHurwitz_of_isAsymptoticallyStable (A : Matrix (Fin n) (Fin n) ℝ)
-    (h : IsAsymptoticallyStable (fun y => A *ᵥ y) Set.univ) : IsHurwitz A := by
-  rw [isHurwitz_iff_forall_mem_spectrum]
-  intro μ hμ
-  by_contra hre
-  replace hre := not_lt.1 hre
-  obtain ⟨w, hw0, hw⟩ :=
-    (exists_mulVec_eq_smul_iff_det (complexify A) μ).2 ((mem_spectrum_iff_det (complexify A) μ).1
-        hμ)
-  have hexp : ∀ t : ℝ, complexify (NormedSpace.exp ((t : ℝ) • A)) *ᵥ w = Complex.exp (t * μ) • w :=
-      by
-    intro t
-    rw [complexify_expm, exp_smul_mulVec_of_pow_mulVec_eq_zero (complexify A) μ 1 w
-      (by rw [pow_one, sub_mulVec, hw, smul_mulVec, one_mulVec, sub_self]) t]
-    simp
-  obtain ⟨i, hi⟩ := Function.ne_iff.1 hw0
-  have htend : Tendsto (fun t => (complexify (NormedSpace.exp ((t : ℝ) • A)) *ᵥ w) i) atTop (𝓝 0)
-      := by
-    have : Tendsto (fun t => ∑ j, ((NormedSpace.exp ((t : ℝ) • A) i j : ℝ) : ℂ) * w j) atTop
-        (𝓝 (∑ j : Fin n, ((0 : ℝ) : ℂ) * w j)) :=
-      tendsto_finsetSum _ fun j _ => ((Complex.continuous_ofReal.tendsto 0).comp
-        (tendsto_expm_apply_of_isAsymptoticallyStable A h i j)).mul_const _
-    simpa [mulVec, dotProduct, complexify] using this
-  have hpos : 0 < ‖w i‖ := norm_pos_iff.2 hi
-  have hn : Tendsto (fun t => ‖(complexify (NormedSpace.exp ((t : ℝ) • A)) *ᵥ w) i‖) atTop (𝓝 0) :=
-      by
-    simpa using htend.norm
-  obtain ⟨t, ht⟩ := ((hn.eventually (gt_mem_nhds hpos)).and
-    (eventually_ge_atTop 0)).exists
-  rw [hexp, Pi.smul_apply, smul_eq_mul, norm_mul, Complex.norm_exp] at ht
-  have : 1 ≤ Real.exp ((t * μ).re) := Real.one_le_exp (by simp; nlinarith [ht.2])
-  nlinarith [ht.1]
+    (h : IsAsymptoticallyStable (fun y => A *ᵥ y) Set.univ) : IsHurwitz A :=
+  isHurwitz_of_tendsto_exp A <| tendsto_pi_nhds.2 fun i => tendsto_pi_nhds.2 fun j =>
+    tendsto_expm_apply_of_isAsymptoticallyStable A h i j
 
 /-- Helper (no book label, l10:thm:lyapunov): `d/dt e^{Aᵀt}Ye^{At} = e^{Aᵀt}(AᵀY + YA)e^{At}`. -/
 lemma hasDerivAt_expm_transpose_conj (A Y : Matrix (Fin n) (Fin n) ℝ) (t : ℝ) :
@@ -1493,23 +1179,6 @@ lemma mul_of_integral_mul (B C : Matrix (Fin n) (Fin n) ℝ) (M : ℝ → Matrix
   · rw [integral_finsetSum _ fun k _ => (hM i k).mul_const _]
     exact Finset.sum_congr rfl fun k _ => (MeasureTheory.integral_mul_const _ _).symm
 
-/-- Helper (no book label, l10:thm:lyapunov): two symmetric matrices with the same quadratic
-form are equal. -/
-lemma eq_of_quadForm_eq {P R : Matrix (Fin n) (Fin n) ℝ} (hP : Pᵀ = P) (hR : Rᵀ = R)
-    (h : ∀ x, x ⬝ᵥ (P *ᵥ x) = x ⬝ᵥ (R *ᵥ x)) : P = R := by
-  have hq : ∀ (M : Matrix (Fin n) (Fin n) ℝ) (a b : Fin n),
-      (Pi.single a 1 : Fin n → ℝ) ⬝ᵥ (M *ᵥ Pi.single b 1) = M a b := fun M a b => by simp
-  ext i j
-  have h1 := h (Pi.single i 1 + Pi.single j 1)
-  have h2 := h (Pi.single i 1)
-  have h3 := h (Pi.single j 1)
-  have hPs : P j i = P i j := by rw [← Matrix.transpose_apply P i j, hP]
-  have hRs : R j i = R i j := by rw [← Matrix.transpose_apply R i j, hR]
-  rw [mulVec_add, mulVec_add, dotProduct_add, dotProduct_add, add_dotProduct, add_dotProduct,
-    add_dotProduct, add_dotProduct, hq, hq, hq, hq, hq, hq, hq, hq] at h1
-  rw [hq, hq] at h2 h3
-  linarith
-
 /-- Helper (no book label, l10:thm:lyapunov): for Hurwitz `A` and `Q = Qᵀ`,
 `P = ∫_0^∞ e^{Aᵀt}Qe^{At} dt` (entrywise) exists and is a symmetric solution of
 `AᵀP + PA = -Q`. -/
@@ -1605,57 +1274,25 @@ lemma quadForm_integral_aux (A P Q : Matrix (Fin n) (Fin n) ℝ) (hA : IsHurwitz
   simp only [quadForm_expm_mulVec]
   exact ⟨h1, by rw [h2, hP, hSP]⟩
 
-/-- Helper (no book label, l10:thm:lyapunov): for Hurwitz `A` and `Q = Qᵀ`, the equation
-`AᵀP + PA = -Q` has at most one symmetric solution. -/
-lemma lyapunov_unique_aux (A Q P P' : Matrix (Fin n) (Fin n) ℝ) (hA : IsHurwitz A)
-    (hQ : Qᵀ = Q) (hP : Pᵀ = P) (hP' : P'ᵀ = P') (h : Aᵀ * P + P * A = -Q)
-    (h' : Aᵀ * P' + P' * A = -Q) : P' = P :=
-  eq_of_quadForm_eq hP' hP fun x => by
-    rw [← (quadForm_integral_aux A P' Q hA hQ h' x).2, (quadForm_integral_aux A P Q hA hQ h x).2]
-
-/-- Helper (no book label, l10:thm:lyapunov): for Hurwitz `A` and `Q > 0`, a symmetric solution
-of `AᵀP + PA = -Q` is positive definite. -/
-lemma posDef_of_lyapunov_aux (A P Q : Matrix (Fin n) (Fin n) ℝ) (hA : IsHurwitz A)
-    (hP : Pᵀ = P) (hQ : Q.PosDef) (h : Aᵀ * P + P * A = -Q) : P.PosDef := by
-  have hQs := transpose_eq_of_posSemidef hQ.posSemidef
-  have hQx : ∀ y : Fin n → ℝ, 0 ≤ y ⬝ᵥ (Q *ᵥ y) := fun y => by
-    simpa using (posSemidef_iff_dotProduct_mulVec.1 hQ.posSemidef).2 y
-  have hnn : ∀ x, 0 ≤ x ⬝ᵥ (P *ᵥ x) := fun x => by
-    rw [← (quadForm_integral_aux A P Q hA hQs h x).2]
-    exact setIntegral_nonneg measurableSet_Ioi fun t _ => hQx _
-  have hherm : P.IsHermitian := by rw [IsHermitian, conjTranspose_eq_transpose_of_trivial, hP]
-  have hpsd : P.PosSemidef :=
-    posSemidef_iff_dotProduct_mulVec.2 ⟨hherm, fun x => by simpa using hnn x⟩
-  refine posDef_iff_dotProduct_mulVec.2 ⟨hherm, fun x hx => ?_⟩
-  rw [star_trivial]
-  refine lt_of_le_of_ne (hnn x) fun h0 => ?_
-  have hPx : P *ᵥ x = 0 := hpsd.dotProduct_mulVec_zero_iff.1 (by rw [star_trivial, ← h0])
-  have hq := (posDef_iff_dotProduct_mulVec.1 hQ).2 hx
-  rw [star_trivial] at hq
-  have h1 : x ⬝ᵥ ((Aᵀ * P + P * A) *ᵥ x) = 0 := by
-    rw [add_mulVec, dotProduct_add, ← mulVec_mulVec, ← mulVec_mulVec, hPx, mulVec_zero,
-      dotProduct_zero, zero_add, dotProduct_mulVec, ← mulVec_transpose, hP, hPx,
-      zero_dotProduct]
-  rw [h, neg_mulVec, dotProduct_neg] at h1
-  linarith
+/-- Helper (no book label, l10:pro:instability): a symmetric real matrix has an eigenvalue
+list `χ_P = ∏ᵢ (X - eᵢ)`. -/
+lemma exists_charpoly_eq_prod_of_symm (P : Matrix (Fin n) (Fin n) ℝ) (hP : Pᵀ = P) :
+    ∃ e : Fin n → ℝ, P.charpoly = ∏ i, (Polynomial.X - Polynomial.C (e i)) := by
+  obtain ⟨q, e, hqo, heig⟩ := exists_orthonormal_eigenvectors_of_symm P hP
+  set M : Matrix (Fin n) (Fin n) ℝ := Matrix.of fun r j => q j r with hM
+  have hMM : Mᵀ * M = 1 := (cols_transpose_mul_self_eq_one_iff q).mpr hqo
+  have hPM : P = M * diagonal e * Mᵀ := eq_cols_mul_diagonal_mul_transpose P q e hqo heig
+  refine ⟨e, ?_⟩
+  rw [hPM, charpoly_mul_comm, ← Matrix.mul_assoc, hMM, Matrix.one_mul, charpoly_diagonal]
 
 /-- Helper (no book label, l10:thm:lyapunov): if `AᵀP + PA = -I` with `P > 0`, the origin of
 `ẋ = Ax` is asymptotically stable. -/
 lemma isAsymptoticallyStable_linear_of_lyapunov_aux (A P : Matrix (Fin n) (Fin n) ℝ)
     (hP : P.PosDef) (hPQ : Aᵀ * P + P * A = -1) :
     IsAsymptoticallyStable (fun y => A *ᵥ y) Set.univ := by
-  have hPs := transpose_eq_of_posSemidef hP.posSemidef
-  have hex : ∀ R : Matrix (Fin n) (Fin n) ℝ, Rᵀ = R →
-      ∃ e : Fin n → ℝ, R.charpoly = ∏ i, (Polynomial.X - Polynomial.C (e i)) := by
-    intro R hR
-    obtain ⟨q, e, hqo, heig⟩ := exists_orthonormal_eigenvectors_of_symm R hR
-    set M : Matrix (Fin n) (Fin n) ℝ := Matrix.of fun r j => q j r
-    have hMM : Mᵀ * M = 1 := (cols_transpose_mul_self_eq_one_iff q).mpr hqo
-    have hRM : R = M * diagonal e * Mᵀ := eq_cols_mul_diagonal_mul_transpose R q e hqo heig
-    refine ⟨e, ?_⟩
-    rw [hRM, charpoly_mul_comm, ← Matrix.mul_assoc, hMM, Matrix.one_mul, charpoly_diagonal]
-  obtain ⟨eP, heP⟩ := hex P hPs
-  obtain ⟨e1, he1⟩ := hex 1 transpose_one
+  obtain ⟨eP, heP⟩ :=
+    exists_charpoly_eq_prod_of_symm P (transpose_eq_of_posSemidef hP.posSemidef)
+  obtain ⟨e1, he1⟩ := exists_charpoly_eq_prod_of_symm (1 : Matrix (Fin n) (Fin n) ℝ) transpose_one
   obtain ⟨⟨M, μ, hM, hμ, hb⟩, -⟩ :=
     isGloballyExponentiallyStable_linear_of_lyapunov_eq A P 1 hP hPQ eP e1 heP he1 Matrix.PosDef.one
   have hb' : ∀ x : ℝ → Fin n → ℝ, IsODESolutionOn (fun y => A *ᵥ y) Set.univ (Set.Ici 0) x →
@@ -1684,9 +1321,9 @@ lemma isAsymptoticallyStable_linear_of_lyapunov_aux (A P : Matrix (Fin n) (Fin n
 asymptotically stable. -/
 lemma isAsymptoticallyStable_linear_of_isHurwitz (A : Matrix (Fin n) (Fin n) ℝ)
     (hA : IsHurwitz A) : IsAsymptoticallyStable (fun y => A *ᵥ y) Set.univ := by
-  obtain ⟨-, hsym, heq⟩ := lyapunov_integral_aux A 1 hA transpose_one
-  exact isAsymptoticallyStable_linear_of_lyapunov_aux A _
-    (posDef_of_lyapunov_aux A _ 1 hA hsym Matrix.PosDef.one heq) heq
+  obtain ⟨P, hP, hPQ, -⟩ :=
+    hA.exists_posDef_unique_solution_continuous_lyapunov 1 Matrix.PosDef.one
+  exact isAsymptoticallyStable_linear_of_lyapunov_aux A P hP ((add_comm _ _).trans hPQ)
 
 /-- `l10:thm:lyapunov` (part: equivalence) The origin of `ẋ = Ax` is asymptotically stable iff
 for every `Q = Qᵀ > 0` there is a unique `P = Pᵀ` with `AᵀP + PA = -Q`, and this `P` is positive
@@ -1699,11 +1336,10 @@ private theorem isAsymptoticallyStable_linear_iff_lyapunov_eq (A : Matrix (Fin n
           ∀ P' : Matrix (Fin n) (Fin n) ℝ, P'ᵀ = P' → Aᵀ * P' + P' * A = -Q → P' = P := by
   constructor
   · intro h Q hQ
-    have hA := isHurwitz_of_isAsymptoticallyStable A h
-    have hQs : Qᵀ = Q := transpose_eq_of_posSemidef hQ.posSemidef
-    obtain ⟨-, hsym, heq⟩ := lyapunov_integral_aux A Q hA hQs
-    exact ⟨_, ⟨hsym, heq⟩, posDef_of_lyapunov_aux A _ Q hA hsym hQ heq,
-      fun P' hP' hP'eq => lyapunov_unique_aux A Q _ P' hA hQs hsym hP' heq hP'eq⟩
+    obtain ⟨P, hP, hPQ, huniq⟩ := (isHurwitz_of_isAsymptoticallyStable A
+      h).exists_posDef_unique_solution_continuous_lyapunov Q hQ
+    exact ⟨P, ⟨transpose_eq_of_posSemidef hP.posSemidef, (add_comm _ _).trans hPQ⟩, hP,
+      fun P' _ h' => huniq P' ((add_comm _ _).trans h')⟩
   · intro h
     obtain ⟨P, ⟨-, hPQ⟩, hP, -⟩ := h 1 Matrix.PosDef.one
     exact isAsymptoticallyStable_linear_of_lyapunov_aux A P hP hPQ
@@ -1718,17 +1354,6 @@ lemma exists_eigvec_of_ofReal_mem_spectrum (P : Matrix (Fin n) (Fin n) ℝ) (μ 
   have h0 : P.charpoly.eval μ = 0 := by simpa using h
   exact (exists_mulVec_eq_smul_iff_det P μ).2
     ((mem_spectrum_iff_det P μ).1 ((mem_spectrum_iff_charpoly_eval P μ).2 h0))
-
-/-- Helper (no book label, l10:pro:instability): a symmetric real matrix has an eigenvalue
-list `χ_P = ∏ᵢ (X - eᵢ)`. -/
-lemma exists_charpoly_eq_prod_of_symm (P : Matrix (Fin n) (Fin n) ℝ) (hP : Pᵀ = P) :
-    ∃ e : Fin n → ℝ, P.charpoly = ∏ i, (Polynomial.X - Polynomial.C (e i)) := by
-  obtain ⟨q, e, hqo, heig⟩ := exists_orthonormal_eigenvectors_of_symm P hP
-  set M : Matrix (Fin n) (Fin n) ℝ := Matrix.of fun r j => q j r with hM
-  have hMM : Mᵀ * M = 1 := (cols_transpose_mul_self_eq_one_iff q).mpr hqo
-  have hPM : P = M * diagonal e * Mᵀ := eq_cols_mul_diagonal_mul_transpose P q e hqo heig
-  refine ⟨e, ?_⟩
-  rw [hPM, charpoly_mul_comm, ← Matrix.mul_assoc, hMM, Matrix.one_mul, charpoly_diagonal]
 
 /-- `l10:pro:instability` Suppose `P = Pᵀ` satisfies `AᵀP + PA = -Q` with `Q > 0`, and `P` has a
 negative eigenvalue. Then the origin of `ẋ = Ax` is unstable; in fact there are initial states
@@ -1802,7 +1427,7 @@ private theorem not_isLyapunovStable_linear_of_lyapunov_eq (A P Q : Matrix (Fin 
     have hr := Real.sqrt_pos.2 hvv
     set s := δ / (2 * Real.sqrt (v ⬝ᵥ v))
     have hs : 0 < s := by positivity
-    refine ⟨s • v, ?_, ⟨_, isODESolutionOn_linear_expm A (s • v), by simp⟩,
+    refine ⟨s • v, ?_, ⟨_, isODESolutionOn_expm_mulVec A (s • v), by simp⟩,
       fun x hx h0 => hgrow x hx ?_⟩
     · rw [smul_dotProduct, dotProduct_smul, smul_eq_mul, smul_eq_mul, ← mul_assoc,
         Real.sqrt_mul (mul_self_nonneg s), Real.sqrt_mul_self hs.le]
@@ -2300,28 +1925,6 @@ theorem isAsymptoticallyStable_linear_iff_lasalle (A P Q : Matrix (Fin n) (Fin n
 
 end S7
 
-/-! ## From `Structure/BalancedTruncation.lean` -/
-
-section S8
-
-open Matrix MeasureTheory intervalIntegral Filter Topology
-open scoped Matrix
-variable {n m p : ℕ}
-variable {ι κ : Type*} [Fintype ι] [Fintype κ]
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-end S8
-
-/-! ## From `Stability/Inertia.lean` -/
-
-section S9
-
-open Matrix Polynomial
-open scoped Matrix ComplexConjugate
-variable {n : ℕ}
-
-end S9
-
 /-! ## From `Stability/LTI.lean` -/
 
 section S11
@@ -2330,12 +1933,6 @@ open Matrix MeasureTheory intervalIntegral Filter Topology
 open scoped Matrix
 variable {n m p : ℕ}
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- Helper: `t ↦ e^{At}x₀` solves `ẋ = Ax` on `[0, ∞)`. -/
-lemma isODESolutionOn_expm_mulVec (A : Matrix (Fin n) (Fin n) ℝ) (x₀ : Fin n → ℝ) :
-    IsODESolutionOn (fun y => A *ᵥ y) Set.univ (Set.Ici 0) (fun t => NormedSpace.exp ((t : ℝ) • A)
-        *ᵥ x₀) :=
-  fun t _ => ⟨Set.mem_univ _, (((expm_deriv A).2.2.2.2 x₀).1 t).hasDerivWithinAt⟩
 
 /-- Helper: every solution of `ẋ = Ax` on `[0, ∞)` is `x(t) = e^{At}x(0)` for `t ≥ 0`. -/
 lemma eq_expm_mulVec_of_isODESolutionOn {A : Matrix (Fin n) (Fin n) ℝ} {x : ℝ → Fin n → ℝ}
@@ -2507,20 +2104,6 @@ lemma matNorm2_mul_le (M N : Matrix (Fin n) (Fin n) ℝ) :
     exact (sqrt_mulVec_le_matNorm2 M _).trans
       (mul_le_mul_of_nonneg_left (sqrt_mulVec_le_matNorm2 N v) (matNorm2_nonneg M))
 
-/-- Helper (no book label, l10:pro:exponential): `‖I‖₂ ≤ 1`. -/
-lemma matNorm2_one_le : matNorm2 (1 : Matrix (Fin n) (Fin n) ℝ) ≤ 1 :=
-  matNorm2_le_of_bound _ _ zero_le_one fun v => by simp
-
-/-- Helper (no book label, l10:pro:exponential): `‖M^k‖₂ ≤ ‖M‖₂^k`. -/
-lemma matNorm2_pow_le (M : Matrix (Fin n) (Fin n) ℝ) (k : ℕ) :
-    matNorm2 (M ^ k) ≤ matNorm2 M ^ k := by
-  induction k with
-  | zero => simpa using matNorm2_one_le
-  | succ k ih =>
-    rw [pow_succ, pow_succ]
-    exact (matNorm2_mul_le _ _).trans
-      (mul_le_mul_of_nonneg_right ih (matNorm2_nonneg M))
-
 /-- Helper (no book label, l10:pro:exponential): `|mᵢⱼ| ≤ ‖M‖₂`. -/
 lemma abs_apply_le_matNorm2 (M : Matrix (Fin n) (Fin n) ℝ) (i j : Fin n) :
     |M i j| ≤ matNorm2 M := by
@@ -2534,13 +2117,6 @@ lemma abs_apply_le_matNorm2 (M : Matrix (Fin n) (Fin n) ℝ) (i j : Fin n) :
   rw [← this, sq, dotProduct]
   exact Finset.single_le_sum (f := fun k => (M *ᵥ Pi.single j 1) k * (M *ᵥ Pi.single j 1) k)
     (fun _ _ => mul_self_nonneg _) (Finset.mem_univ i)
-
-/-- Helper (no book label, l10:pro:exponential): `e^{A(kT)} = (e^{AT})^k`. -/
-lemma expm_nat_mul (A : Matrix (Fin n) (Fin n) ℝ) (T : ℝ) (k : ℕ) :
-    NormedSpace.exp (((k * T) : ℝ) • A) = NormedSpace.exp ((T : ℝ) • A) ^ k := by
-  induction k with
-  | zero => simp
-  | succ k ih => rw [Nat.cast_succ, add_mul, one_mul, expm_add, ih, pow_succ]
 
 /-- Helper (no book label, l10:pro:exponential): `‖e^{As}‖₂` is bounded on `[0, T]`. -/
 lemma matNorm2_expm_bddOn (A : Matrix (Fin n) (Fin n) ℝ) (T : ℝ) :
@@ -2558,40 +2134,15 @@ lemma matNorm2_expm_exp_bound_of_tendsto (A : Matrix (Fin n) (Fin n) ℝ)
     (h : Tendsto (fun t => matNorm2 (NormedSpace.exp ((t : ℝ) • A))) atTop (𝓝 0)) :
     ∃ M μ : ℝ, 1 ≤ M ∧ 0 < μ ∧ ∀ t, 0 ≤ t → matNorm2 (NormedSpace.exp ((t : ℝ) • A)) ≤ M * Real.exp
         (-μ * t) := by
-  obtain ⟨T, hT⟩ := (eventually_ge_atTop 1).and (h.eventually (eventually_le_nhds
-    (by norm_num : (0 : ℝ) < 1 / 2))) |>.exists
-  have hT0 : 0 < T := by linarith [hT.1]
-  obtain ⟨B, hB1, hB⟩ := matNorm2_expm_bddOn A T
-  refine ⟨2 * B, Real.log 2 / T, by linarith, div_pos (Real.log_pos one_lt_two) hT0,
-    fun t ht => ?_⟩
-  set k := ⌊t / T⌋₊
-  have hk1 : (k : ℝ) * T ≤ t := by
-    have := Nat.floor_le (div_nonneg ht hT0.le)
-    rwa [le_div_iff₀ hT0] at this
-  have hk2 : t < (k + 1) * T := by
-    have := Nat.lt_floor_add_one (t / T)
-    rwa [div_lt_iff₀ hT0] at this
-  have hsplit : NormedSpace.exp ((t : ℝ) • A) = NormedSpace.exp (((t - k * T) : ℝ) • A) *
-      NormedSpace.exp ((T : ℝ) • A) ^ k := by
-    rw [← expm_nat_mul, ← expm_add]; ring_nf
-  have h1 : matNorm2 (NormedSpace.exp ((t : ℝ) • A)) ≤ B * (1 / 2) ^ k := by
-    rw [hsplit]
-    refine (matNorm2_mul_le _ _).trans (mul_le_mul (hB _ ⟨by linarith, by linarith⟩)
-      ((matNorm2_pow_le _ k).trans (pow_le_pow_left₀ (matNorm2_nonneg _) hT.2 k))
-      (matNorm2_nonneg _) (by linarith))
-  refine h1.trans ?_
-  have h2 : ((1 : ℝ) / 2) ^ k = 2 * Real.exp (-(Real.log 2) * (k + 1)) := by
-    rw [neg_mul, Real.exp_neg, mul_comm, Real.exp_mul, Real.exp_log two_pos]
-    rw [Real.rpow_add two_pos, Real.rpow_one, Real.rpow_natCast]
-    field_simp
-    rw [← mul_pow]; norm_num
-  rw [h2]
-  have h3 : Real.exp (-(Real.log 2) * (k + 1)) ≤ Real.exp (-(Real.log 2 / T) * t) := by
-    refine Real.exp_le_exp.2 ?_
-    have hl := Real.log_pos one_lt_two
-    rw [neg_mul, neg_mul, neg_le_neg_iff, div_mul_eq_mul_div, div_le_iff₀ hT0]
-    nlinarith
-  nlinarith [Real.exp_pos (-(Real.log 2) * (k + 1))]
+  have hA : IsHurwitz A := isHurwitz_of_tendsto_exp A <| tendsto_pi_nhds.2 fun i =>
+    tendsto_pi_nhds.2 fun j => squeeze_zero_norm (fun t => abs_apply_le_matNorm2 _ i j) h
+  obtain ⟨C, β, hβ, hC⟩ := expm_decay A hA
+  refine ⟨max 1 (n * |C|), β, le_max_left _ _, hβ, fun t ht => ?_⟩
+  have hent : ∀ i j, |NormedSpace.exp ((t : ℝ) • A) i j| ≤ |C| * Real.exp (-β * t) := fun i j =>
+    (hC t ht i j).trans (mul_le_mul_of_nonneg_right (le_abs_self C) (Real.exp_pos _).le)
+  refine (matNorm2_le_of_abs_apply_le _ _ (by positivity) hent).trans ?_
+  rw [← mul_assoc]
+  exact mul_le_mul_of_nonneg_right (le_max_right _ _) (Real.exp_pos _).le
 
 /-- Helper (no book label, l10:pro:exponential): `|yᵢ| ≤ ‖y‖₂`. -/
 lemma abs_le_sqrt_dotProduct_self (y : Fin n → ℝ) (i : Fin n) : |y i| ≤ Real.sqrt (y ⬝ᵥ y) := by
@@ -2615,33 +2166,12 @@ lemma sqrt_mulVec_expm_le (A : Matrix (Fin n) (Fin n) ℝ) (g : ℝ → ℝ)
 lemma tendsto_matNorm2_expm_of_isAsymptoticallyStable (A : Matrix (Fin n) (Fin n) ℝ)
     (h : IsAsymptoticallyStable (fun y => A *ᵥ y) Set.univ) :
     Tendsto (fun t => matNorm2 (NormedSpace.exp ((t : ℝ) • A))) atTop (𝓝 0) := by
-  obtain ⟨_, δ, hδ, h⟩ := h
-  set c := δ / 2
-  have hc : 0 < c := by positivity
-  have hcol : ∀ j : Fin n, Tendsto (fun t => Real.sqrt ((NormedSpace.exp ((t : ℝ) • A) *ᵥ Pi.single
-      j 1) ⬝ᵥ
-      (NormedSpace.exp ((t : ℝ) • A) *ᵥ Pi.single j 1))) atTop (𝓝 0) := fun j => by
-    have hx₀ : Real.sqrt ((c • (Pi.single j 1 : Fin n → ℝ)) ⬝ᵥ (c • Pi.single j 1)) < δ := by
-      rw [sqrt_dotProduct_smul, abs_of_pos hc]; simp [c]; linarith
-    have hb := (h _ hx₀).2 _ (isODESolutionOn_expm_mulVec A (c • Pi.single j 1))
-      (by simp)
-    simp only [mulVec_smul, sqrt_dotProduct_smul, abs_of_pos hc] at hb
-    have := hb.const_mul c⁻¹
-    simp only [mul_zero, ← mul_assoc, inv_mul_cancel₀ hc.ne', one_mul] at this
-    exact this
-  have hent : ∀ i j : Fin n, Tendsto (fun t => NormedSpace.exp ((t : ℝ) • A) i j) atTop (𝓝 0) :=
-      fun i j => by
-    refine squeeze_zero_norm (fun t => ?_) (hcol j)
-    have : (NormedSpace.exp ((t : ℝ) • A) *ᵥ Pi.single j 1) i = NormedSpace.exp ((t : ℝ) • A) i j
-        := by simp
-    rw [Real.norm_eq_abs, ← this]
-    exact abs_le_sqrt_dotProduct_self _ i
   have hfrob : Tendsto (fun t => Real.sqrt (∑ i, ∑ j, NormedSpace.exp ((t : ℝ) • A) i j ^ 2)) atTop
       (𝓝 0) := by
     have : Tendsto (fun t => Real.sqrt (∑ i, ∑ j, NormedSpace.exp ((t : ℝ) • A) i j ^ 2)) atTop
         (𝓝 (Real.sqrt (∑ i : Fin n, ∑ j : Fin n, (0 : ℝ) ^ 2))) :=
       (tendsto_finsetSum _ fun i _ => tendsto_finsetSum _ fun j _ =>
-        (hent i j).pow 2).sqrt
+        (tendsto_expm_apply_of_isAsymptoticallyStable A h i j).pow 2).sqrt
     simpa using this
   exact squeeze_zero (fun t => matNorm2_nonneg _) (fun t => matNorm2_le_frob _) hfrob
 
@@ -2730,29 +2260,6 @@ private theorem isAsymptoticallyStable_linear_iff_re_neg (A : Matrix (Fin n) (Fi
   rw [eq_expm_mulVec_of_isODESolutionOn hx t ht]
   exact sqrt_mulVec_expm_le A (fun t => M * Real.exp (-μ * t)) hM (x 0) t ht
 
-/-- Helper (no book label, l10:thm:marginal): `|(e^{At})ᵢⱼ| = |(e^{t A}eⱼ)ᵢ|` over `ℂ`. -/
-lemma abs_expm_apply_eq_norm (A : Matrix (Fin n) (Fin n) ℝ) (t : ℝ) (i j : Fin n) :
-    |NormedSpace.exp ((t : ℝ) • A) i j| = ‖(NormedSpace.exp ((t : ℂ) • complexify A) *ᵥ Pi.single j
-        1) i‖ := by
-  rw [← complexify_expm]
-  simp [complexify, mulVec, dotProduct, Pi.single_apply]
-
-/-- Helper (no book label, l10:thm:marginal): a bound `‖e^{At}‖₂ ≤ B` bounds every component of
-`e^{tA}w` over `ℂ` by `B ∑ⱼ |wⱼ|`. -/
-lemma norm_exp_mulVec_apply_le (A : Matrix (Fin n) (Fin n) ℝ) (B : ℝ)
-    (hB : ∀ t, 0 ≤ t → matNorm2 (NormedSpace.exp ((t : ℝ) • A)) ≤ B) (w : Fin n → ℂ) (i : Fin n) (t
-        : ℝ)
-    (ht : 0 ≤ t) :
-    ‖(NormedSpace.exp ((t : ℂ) • complexify A) *ᵥ w) i‖ ≤ B * ∑ j, ‖w j‖ := by
-  rw [← complexify_expm]
-  simp only [mulVec, dotProduct, complexify, map_apply]
-  refine (norm_sum_le _ _).trans ?_
-  rw [Finset.mul_sum]
-  refine Finset.sum_le_sum fun j _ => ?_
-  simp only [norm_mul, Complex.coe_algebraMap, Complex.norm_real, Real.norm_eq_abs]
-  exact mul_le_mul_of_nonneg_right ((abs_apply_le_matNorm2 _ i j).trans (hB t ht))
-    (norm_nonneg _)
-
 /-- `l10:thm:marginal` For `A ∈ ℝⁿˣⁿ` the origin of `ẋ = Ax` is (i) asymptotically stable iff
 `Re λ < 0` for every eigenvalue; (ii) stable iff `Re λ ≤ 0` for every eigenvalue and every
 eigenvalue with `Re λ = 0` is semisimple; (iii) unstable iff some eigenvalue has `Re λ > 0` or
@@ -2769,107 +2276,10 @@ private theorem linear_stability_classification (A : Matrix (Fin n) (Fin n) ℝ)
   have hii : IsLyapunovStable f Set.univ ↔ (∀ lam ∈ spectrum ℂ (complexify A), lam.re ≤ 0) ∧
       ∀ lam ∈ spectrum ℂ (complexify A), lam.re = 0 → IsSemisimpleEigenvalue (complexify A) lam :=
           by
-    rw [(isLyapunovStable_linear_iff_expm_bounded A).1]
-    constructor
-    · rintro ⟨B, hB⟩
-      have hbd := norm_exp_mulVec_apply_le A B hB
-      refine ⟨fun lam hlam => ?_, fun lam hlam hre => ?_⟩
-      · by_contra hpos
-        replace hpos := not_le.1 hpos
-        obtain ⟨w, hw0, hw⟩ :=
-          (exists_mulVec_eq_smul_iff_det (complexify A) lam).2 ((mem_spectrum_iff_det (complexify
-              A) lam).1 hlam)
-        obtain ⟨i, hi⟩ := Function.ne_iff.1 hw0
-        have htend : Tendsto (fun t : ℝ => Real.exp (t * lam.re) * ‖w i‖) atTop atTop :=
-          (Real.tendsto_exp_atTop.comp (tendsto_id.atTop_mul_const hpos)).atTop_mul_const
-            (norm_pos_iff.2 hi)
-        obtain ⟨t, ht⟩ := ((htend.eventually_gt_atTop (B * ∑ j, ‖w j‖)).and
-          (eventually_ge_atTop 0)).exists
-        have := hbd w i t ht.2
-        rw [exp_smul_mulVec_of_eigen _ lam w hw t, Pi.smul_apply, smul_eq_mul, norm_mul,
-          Complex.norm_exp] at this
-        have hre : ((t : ℂ) * lam).re = t * lam.re := by simp
-        rw [hre] at this
-        linarith [ht.1]
-      · by_contra hss
-        obtain ⟨w, hw2, hw1⟩ := exists_defective_vec (complexify A) lam hss
-        obtain ⟨i, hi⟩ := Function.ne_iff.1 hw1
-        set u := (complexify A - lam • 1) *ᵥ w
-        have hexp : ∀ t : ℝ, NormedSpace.exp ((t : ℂ) • complexify A) *ᵥ w =
-            Complex.exp (t * lam) • (w + (t : ℂ) • u) := by
-          intro t
-          rw [exp_smul_mulVec_of_pow_mulVec_eq_zero _ lam 2 w hw2 t]
-          simp [Finset.sum_range_succ, u]
-        have hlow : ∀ t : ℝ, 0 ≤ t → t * ‖u i‖ - ‖w i‖ ≤ B * ∑ j, ‖w j‖ := by
-          intro t ht
-          have := hbd w i t ht
-          rw [hexp, Pi.smul_apply, smul_eq_mul, norm_mul, Complex.norm_exp] at this
-          have hre' : ((t : ℂ) * lam).re = 0 := by simp [hre]
-          rw [hre', Real.exp_zero, one_mul] at this
-          have h2 : ‖(t : ℂ) • u i‖ ≤ ‖(w + (t : ℂ) • u) i‖ + ‖w i‖ := by
-            calc ‖(t : ℂ) • u i‖ = ‖(w + (t : ℂ) • u) i - w i‖ := by simp
-              _ ≤ _ := norm_sub_le _ _
-          rw [norm_smul, Complex.norm_real, Real.norm_of_nonneg ht] at h2
-          linarith
-        have hu : 0 < ‖u i‖ := norm_pos_iff.2 hi
-        set c := |B * ∑ j, ‖w j‖| + ‖w i‖ + 1
-        have hc : 0 ≤ c / ‖u i‖ := by positivity
-        have := hlow _ hc
-        rw [div_mul_cancel₀ _ hu.ne'] at this
-        linarith [le_abs_self (B * ∑ j, ‖w j‖)]
-    · rintro ⟨hle, hss⟩
-      have hbv : ∀ v : Fin n → ℂ, ∃ C : ℝ, ∀ t : ℝ, 0 ≤ t →
-          ‖NormedSpace.exp ((t : ℂ) • complexify A) *ᵥ v‖ ≤ C := by
-        intro v
-        have htop := Module.End.iSup_maxGenEigenspace_eq_top (complexify A).mulVecLin
-        have hv : v ∈ ⨆ μ, Module.End.maxGenEigenspace (complexify A).mulVecLin μ := by
-          rw [htop]; trivial
-        refine Submodule.iSup_induction _ (motive := fun v => ∃ C : ℝ, ∀ t : ℝ, 0 ≤ t →
-          ‖NormedSpace.exp ((t : ℂ) • complexify A) *ᵥ v‖ ≤ C) hv ?_ ⟨0, fun t _ => by simp⟩ ?_
-        · intro μ w hw
-          by_cases hw0 : w = 0
-          · exact ⟨0, fun t _ => by simp [hw0]⟩
-          have hw' := hw
-          rw [Module.End.mem_maxGenEigenspace] at hw'
-          obtain ⟨k, hk⟩ := hw'
-          rw [pow_sub_smul_apply] at hk
-          have hspec : μ ∈ spectrum ℂ (complexify A) := by
-            by_contra hμ
-            rw [spectrum.notMem_iff, Algebra.algebraMap_eq_smul_one] at hμ
-            have hu : IsUnit ((complexify A - μ • 1) ^ k) := by
-              have : complexify A - μ • 1 = -(μ • 1 - complexify A) := by abel
-              rw [this]; exact hμ.neg.pow k
-            obtain ⟨u, hu⟩ := hu
-            apply hw0
-            calc w = (↑u⁻¹ * ↑u : Matrix (Fin n) (Fin n) ℂ) *ᵥ w := by
-                  rw [Units.inv_mul, one_mulVec]
-              _ = 0 := by rw [← mulVec_mulVec, hu, hk, mulVec_zero]
-          rcases (hle μ hspec).lt_or_eq with hneg | hzero
-          · obtain ⟨C, β, hβ, hC⟩ := expDecay_genEigen _ μ hneg k w hk
-            refine ⟨|C|, fun t ht => (hC t ht).trans ?_⟩
-            calc C * Real.exp (-β * t) ≤ |C| * Real.exp (-β * t) :=
-                  mul_le_mul_of_nonneg_right (le_abs_self C) (Real.exp_pos _).le
-              _ ≤ |C| * 1 := mul_le_mul_of_nonneg_left
-                  (Real.exp_le_one_iff.2 (by nlinarith)) (abs_nonneg C)
-              _ = |C| := mul_one _
-          · have he : w ∈ Module.End.eigenspace (complexify A).mulVecLin μ := by
-              rw [← (isSemisimpleEigenvalue_iff_maxGenEigenspace _ μ).1 (hss μ hspec hzero)]
-              exact hw
-            rw [Module.End.mem_eigenspace_iff, Matrix.mulVecLin_apply] at he
-            refine ⟨‖w‖, fun t _ => ?_⟩
-            rw [exp_smul_mulVec_of_eigen _ μ w he t, norm_smul, Complex.norm_exp]
-            have : ((t : ℂ) * μ).re = 0 := by simp [hzero]
-            rw [this, Real.exp_zero, one_mul]
-        · rintro x y ⟨C₁, h₁⟩ ⟨C₂, h₂⟩
-          exact ⟨C₁ + C₂, fun t ht => by
-            rw [mulVec_add]; exact (norm_add_le _ _).trans (add_le_add (h₁ t ht) (h₂ t ht))⟩
-      choose C hC using fun j : Fin n => hbv (Pi.single j 1)
-      refine ⟨n * ∑ j, |C j|, fun t ht => matNorm2_le_of_abs_apply_le _ _
-        (Finset.sum_nonneg fun j _ => abs_nonneg _) fun i j => ?_⟩
-      rw [abs_expm_apply_eq_norm]
-      exact (norm_le_pi_norm _ i).trans ((hC j t ht).trans ((le_abs_self _).trans
-        (Finset.single_le_sum (f := fun j => |C j|) (fun _ _ => abs_nonneg _)
-          (Finset.mem_univ j))))
+    rw [(isLyapunovStable_linear_iff_expm_bounded A).1, ← Matrix.exists_bound_exp_smul_iff]
+    exact ⟨fun ⟨M, hM⟩ => ⟨M, fun t ht i j => (abs_apply_le_matNorm2 _ i j).trans (hM t ht)⟩,
+      fun ⟨B, hB⟩ => ⟨n * |B|, fun t ht => matNorm2_le_of_abs_apply_le _ _ (abs_nonneg B)
+        fun i j => (hB t ht i j).trans (le_abs_self B)⟩⟩
   refine ⟨(isAsymptoticallyStable_linear_iff_re_neg A).1, hii, ?_⟩
   rw [hii]
   simp only [not_and_or, not_forall, not_le, exists_prop]
@@ -2917,208 +2327,31 @@ lemma isLyapunovStableDT_linear_iff_pow_bounded (A : Matrix (Fin n) (Fin n) ℝ)
       _ < K * (ε / K) := mul_lt_mul_of_pos_left hx₀ hK
       _ = ε := by field_simp
 
-/-- Helper (no book label, l10:thm:dtmain): an entrywise bound `|(Aᵗ)ᵢⱼ| ≤ B` bounds every
-component of `Aᵗw` over `ℂ` by `B ∑ⱼ |wⱼ|`. -/
-lemma norm_complexify_pow_mulVec_apply_le (A : Matrix (Fin n) (Fin n) ℝ) (t : ℕ) (B : ℝ)
-    (hB : ∀ i j, |(A ^ t) i j| ≤ B) (w : Fin n → ℂ) (i : Fin n) :
-    ‖((complexify A) ^ t *ᵥ w) i‖ ≤ B * ∑ j, ‖w j‖ := by
-  rw [← complexify_pow]
-  simp only [mulVec, dotProduct, complexify, map_apply]
-  refine (norm_sum_le _ _).trans ?_
-  rw [Finset.mul_sum]
-  refine Finset.sum_le_sum fun j _ => ?_
-  simp only [norm_mul, Complex.coe_algebraMap, Complex.norm_real, Real.norm_eq_abs]
-  exact mul_le_mul_of_nonneg_right (hB i j) (norm_nonneg _)
-
-/-- Helper (no book label, l10:thm:dtmain): along an eigenvector, `Mᵗw = μᵗw`. -/
-lemma pow_mulVec_of_mulVec_eq_smul (M : Matrix (Fin n) (Fin n) ℂ) (μ : ℂ) (w : Fin n → ℂ)
-    (hw : M *ᵥ w = μ • w) (t : ℕ) : M ^ t *ᵥ w = μ ^ t • w := by
-  induction t with
-  | zero => simp
-  | succ t ih => rw [pow_succ', ← mulVec_mulVec, ih, mulVec_smul, hw, smul_smul, pow_succ]
-
-/-- Helper (no book label, l10:thm:dtmain): along `w` with `(M - μI)²w = 0`,
-`M^{t+1}w = μ^{t+1}w + (t+1)μᵗ(M - μI)w`. -/
-lemma pow_succ_mulVec_of_sq_mulVec_eq_zero (M : Matrix (Fin n) (Fin n) ℂ) (μ : ℂ)
-    (w : Fin n → ℂ) (hw2 : (M - μ • 1) ^ 2 *ᵥ w = 0) (t : ℕ) :
-    M ^ (t + 1) *ᵥ w = μ ^ (t + 1) • w + (((t + 1 : ℕ) : ℂ) * μ ^ t) • ((M - μ • 1) *ᵥ w) := by
-  set u := (M - μ • 1) *ᵥ w with hu
-  have hMw : M *ᵥ w = μ • w + u := by
-    rw [hu, sub_mulVec, smul_mulVec, one_mulVec]; abel
-  have hMu : M *ᵥ u = μ • u := by
-    have h0 : (M - μ • 1) *ᵥ u = 0 := by rw [hu, mulVec_mulVec, ← pow_two, hw2]
-    rwa [sub_mulVec, smul_mulVec, one_mulVec, sub_eq_zero] at h0
-  induction t with
-  | zero => simp [hMw]
-  | succ t ih =>
-    rw [pow_succ', ← mulVec_mulVec, ih, mulVec_add, mulVec_smul, mulVec_smul, hMw, hMu]
-    ext j
-    simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul]
-    push_cast
-    ring
-
-/-- Helper (no book label, l10:thm:dtmain): a nonzero generalized eigenvector,
-`(M - μI)ᵏw = 0`, `w ≠ 0`, has `μ ∈ σ(M)`. -/
-lemma mem_spectrum_of_pow_sub_smul_mulVec_eq_zero (M : Matrix (Fin n) (Fin n) ℂ) (μ : ℂ) (k : ℕ)
-    (w : Fin n → ℂ) (hw0 : w ≠ 0) (hk : (M - μ • 1) ^ k *ᵥ w = 0) : μ ∈ spectrum ℂ M := by
-  by_contra hμ
-  rw [spectrum.notMem_iff, Algebra.algebraMap_eq_smul_one] at hμ
-  have hu : IsUnit ((M - μ • 1) ^ k) := by
-    have : M - μ • 1 = -(μ • 1 - M) := by abel
-    rw [this]; exact hμ.neg.pow k
-  obtain ⟨u, hu⟩ := hu
-  apply hw0
-  calc w = (↑u⁻¹ * ↑u : Matrix (Fin n) (Fin n) ℂ) *ᵥ w := by
-        rw [Units.inv_mul, one_mulVec]
-    _ = 0 := by rw [← mulVec_mulVec, hu, hk, mulVec_zero]
-
-/-- Helper (no book label, l10:thm:dtmain): a property of vectors that holds at `0`, is closed
-under addition and holds on every generalized eigenvector `(M - μI)ᵏw = 0`, `μ ∈ σ(M)`, holds
-for every vector. -/
-lemma forall_of_genEigenvector (M : Matrix (Fin n) (Fin n) ℂ) (p : (Fin n → ℂ) → Prop)
-    (h0 : p 0) (hadd : ∀ x y, p x → p y → p (x + y))
-    (hgen : ∀ μ ∈ spectrum ℂ M, ∀ (k : ℕ) (w : Fin n → ℂ), (M - μ • 1) ^ k *ᵥ w = 0 → p w)
-    (v : Fin n → ℂ) : p v := by
-  have htop := Module.End.iSup_maxGenEigenspace_eq_top M.mulVecLin
-  have hv : v ∈ ⨆ μ, Module.End.maxGenEigenspace M.mulVecLin μ := by
-    rw [htop]; trivial
-  refine Submodule.iSup_induction _ (motive := p) hv ?_ h0 hadd
-  intro μ w hw
-  by_cases hw0 : w = 0
-  · rw [hw0]; exact h0
-  rw [Module.End.mem_maxGenEigenspace] at hw
-  obtain ⟨k, hk⟩ := hw
-  rw [pow_sub_smul_apply] at hk
-  exact hgen μ (mem_spectrum_of_pow_sub_smul_mulVec_eq_zero M μ k w hw0 hk) k w hk
-
-/-- Helper (no book label, l10:thm:dtmain): along a generalized eigenvector with `|μ| < 1`, the
-orbit `Mᵗw` is bounded. -/
-lemma exists_bound_pow_mulVec_of_genEigen (M : Matrix (Fin n) (Fin n) ℂ) (μ : ℂ) (hμ : ‖μ‖ < 1)
-    (k : ℕ) (w : Fin n → ℂ) (hk : (M - μ • 1) ^ k *ᵥ w = 0) :
-    ∃ C : ℝ, ∀ t : ℕ, ‖M ^ t *ᵥ w‖ ≤ C := by
-  induction k generalizing w with
-  | zero => exact ⟨0, fun t => by simp_all⟩
-  | succ k ih =>
-    set u := (M - μ • 1) *ᵥ w with hu
-    obtain ⟨B, hB⟩ := ih u (by rw [hu, mulVec_mulVec, ← pow_succ]; exact hk)
-    have hMw : M *ᵥ w = μ • w + u := by
-      rw [hu, sub_mulVec, smul_mulVec, one_mulVec]; abel
-    have h1 : 0 < 1 - ‖μ‖ := by linarith
-    refine ⟨max ‖w‖ (B / (1 - ‖μ‖)), fun t => ?_⟩
-    induction t with
-    | zero => simp
-    | succ t iht =>
-      have hstep : M ^ (t + 1) *ᵥ w = μ • (M ^ t *ᵥ w) + M ^ t *ᵥ u := by
-        rw [pow_succ, ← mulVec_mulVec, hMw, mulVec_add, mulVec_smul]
-      rw [hstep]
-      have hC0 : 0 ≤ max ‖w‖ (B / (1 - ‖μ‖)) := (norm_nonneg w).trans (le_max_left _ _)
-      have hCB : B ≤ (1 - ‖μ‖) * max ‖w‖ (B / (1 - ‖μ‖)) := by
-        have := le_max_right ‖w‖ (B / (1 - ‖μ‖))
-        rw [div_le_iff₀ h1] at this; linarith
-      calc ‖μ • (M ^ t *ᵥ w) + M ^ t *ᵥ u‖ ≤ ‖μ‖ * ‖M ^ t *ᵥ w‖ + B :=
-            (norm_add_le _ _).trans (add_le_add (norm_smul_le _ _) (hB t))
-        _ ≤ ‖μ‖ * max ‖w‖ (B / (1 - ‖μ‖)) + B :=
-            by gcongr
-        _ ≤ max ‖w‖ (B / (1 - ‖μ‖)) := by linarith
-
-/-- Helper (no book label, l10:thm:dtmain): if every eigenvalue has `|μ| < 1`, or `|μ| ≤ 1` and is
-semisimple, every orbit `Mᵗv` is bounded. -/
-lemma exists_bound_pow_mulVec (M : Matrix (Fin n) (Fin n) ℂ)
-    (h : ∀ μ ∈ spectrum ℂ M, ‖μ‖ < 1 ∨ (‖μ‖ ≤ 1 ∧ IsSemisimpleEigenvalue M μ))
-    (v : Fin n → ℂ) : ∃ C : ℝ, ∀ t : ℕ, ‖M ^ t *ᵥ v‖ ≤ C := by
-  refine forall_of_genEigenvector M (fun v => ∃ C : ℝ, ∀ t : ℕ, ‖M ^ t *ᵥ v‖ ≤ C)
-    ⟨0, fun t => by simp⟩ ?_ ?_ v
-  · rintro x y ⟨C₁, h₁⟩ ⟨C₂, h₂⟩
-    exact ⟨C₁ + C₂, fun t => by
-      rw [mulVec_add]; exact (norm_add_le _ _).trans (add_le_add (h₁ t) (h₂ t))⟩
-  · intro μ hμ k w hk
-    rcases h μ hμ with hlt | ⟨hle, hss⟩
-    · exact exists_bound_pow_mulVec_of_genEigen M μ hlt k w hk
-    · have hw : w ∈ Module.End.maxGenEigenspace M.mulVecLin μ := by
-        rw [Module.End.mem_maxGenEigenspace]; exact ⟨k, by rw [pow_sub_smul_apply]; exact hk⟩
-      have he : w ∈ Module.End.eigenspace M.mulVecLin μ := by
-        rw [← (isSemisimpleEigenvalue_iff_maxGenEigenspace _ μ).1 hss]; exact hw
-      rw [Module.End.mem_eigenspace_iff, Matrix.mulVecLin_apply] at he
-      refine ⟨‖w‖, fun t => ?_⟩
-      rw [pow_mulVec_of_mulVec_eq_smul M μ w he t, norm_smul, norm_pow]
-      exact mul_le_of_le_one_left (norm_nonneg _) (pow_le_one₀ (norm_nonneg _) hle)
-
-/-- Helper (no book label, l10:thm:dtmain): `|(Aᵗ)ᵢⱼ| = |((complexify A)ᵗeⱼ)ᵢ|`. -/
-lemma abs_pow_apply_eq_norm_toℂ (A : Matrix (Fin n) (Fin n) ℝ) (t : ℕ) (i j : Fin n) :
-    |(A ^ t) i j| = ‖((complexify A) ^ t *ᵥ Pi.single j 1) i‖ := by
-  rw [← complexify_pow]
-  simp [complexify, mulVec, dotProduct, Pi.single_apply]
-
 /-- Helper (no book label, l10:thm:dtmain): if every eigenvalue has `|λ| < 1`, then
 `‖Aᵗ‖₂ ≤ Mρᵗ` for some `M ≥ 1`, `ρ ∈ (0, 1)`. -/
 lemma matNorm2_pow_le_of_spectrum_lt_one (A : Matrix (Fin n) (Fin n) ℝ)
     (h : ∀ lam ∈ spectrum ℂ (complexify A), ‖lam‖ < 1) :
     ∃ M ρ : ℝ, 1 ≤ M ∧ 0 < ρ ∧ ρ < 1 ∧ ∀ t : ℕ, matNorm2 (A ^ t) ≤ M * ρ ^ t := by
-  obtain ⟨r, hr0, hr1, hr⟩ : ∃ r : ℝ, 0 ≤ r ∧ r < 1 ∧ ∀ lam ∈ spectrum ℂ (complexify A), ‖lam‖ ≤ r
-      := by
-    by_cases hne : (spectrum ℂ (complexify A)).Nonempty
-    · obtain ⟨x, hx, hmax⟩ :=
-        Set.exists_max_image _ (fun z : ℂ => ‖z‖) (Matrix.finite_spectrum (complexify A)) hne
-      exact ⟨‖x‖, norm_nonneg _, h x hx, hmax⟩
-    · exact ⟨0, le_rfl, one_pos, fun lam hlam => (hne ⟨lam, hlam⟩).elim⟩
-  set ρ : ℝ := (1 + r) / 2 with hρ
-  have hρ0 : 0 < ρ := by positivity
-  have hρ1 : ρ < 1 := by rw [hρ]; linarith
-  set s : ℂ := ((ρ⁻¹ : ℝ) : ℂ) with hs
-  have hs0 : s ≠ 0 := by rw [hs]; exact_mod_cast (inv_pos.2 hρ0).ne'
-  have hsn : ‖s‖ = ρ⁻¹ := by rw [hs, Complex.norm_real, Real.norm_of_nonneg (by positivity)]
-  have hspec : ∀ μ ∈ spectrum ℂ (s • complexify A), ‖μ‖ < 1 ∨
-      (‖μ‖ ≤ 1 ∧ IsSemisimpleEigenvalue (s • complexify A) μ) := by
-    intro μ hμ
-    left
-    have := spectrum.unit_smul_eq_smul (complexify A) (Units.mk0 s hs0)
-    rw [Units.smul_mk0] at this
-    rw [this] at hμ
-    obtain ⟨ν, hν, rfl⟩ := hμ
-    change ‖s * ν‖ < 1
-    rw [norm_mul, hsn]
-    have := hr ν hν
-    rw [inv_mul_lt_iff₀ hρ0, mul_one]
-    rw [hρ]; linarith
-  choose C hC using fun j : Fin n => exists_bound_pow_mulVec _ hspec (Pi.single j 1)
-  set K := ∑ j, |C j|
-  have hK : 0 ≤ K := Finset.sum_nonneg fun j _ => abs_nonneg _
-  refine ⟨max 1 (n * K), ρ, le_max_left _ _, hρ0, hρ1, fun t => ?_⟩
-  have hent : ∀ i j, |(A ^ t) i j| ≤ K * ρ ^ t := by
-    intro i j
-    have h1 := (norm_le_pi_norm _ i).trans ((hC j t).trans ((le_abs_self _).trans
-      (Finset.single_le_sum (f := fun j => |C j|) (fun _ _ => abs_nonneg _)
-        (Finset.mem_univ j))))
-    rw [smul_pow, smul_mulVec, Pi.smul_apply, smul_eq_mul, norm_mul, norm_pow, hsn,
-      ← abs_pow_apply_eq_norm_toℂ, inv_pow] at h1
-    rwa [inv_mul_le_iff₀ (pow_pos hρ0 t), mul_comm] at h1
+  obtain ⟨C, hC, ρ, hρ0, hρ1, hb⟩ :=
+    ((isSchur_iff_forall_mem_spectrum A).2 h).exists_norm_pow_mulVec_le
+  refine ⟨max 1 (n * C), max ρ (1 / 2), le_max_left _ _, by positivity,
+    max_lt hρ1 (by norm_num), fun t => ?_⟩
+  have hent : ∀ i j, |(A ^ t) i j| ≤ C * max ρ (1 / 2) ^ t := fun i j => by
+    have h1 : |(A ^ t) i j| ≤ C * ρ ^ t := by
+      simpa [Pi.norm_single] using (norm_le_pi_norm _ i).trans (hb t (Pi.single j 1))
+    exact h1.trans (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ hρ0 (le_max_left _ _) t) hC.le)
   refine (matNorm2_le_of_abs_apply_le _ _ (by positivity) hent).trans ?_
   rw [← mul_assoc]
-  exact mul_le_mul_of_nonneg_right (le_max_right _ _) (pow_nonneg hρ0.le t)
+  exact mul_le_mul_of_nonneg_right (le_max_right _ _) (by positivity)
 
 /-- Helper (no book label, l10:thm:dtmain): `‖Aᵗ‖₂ → 0` forces every eigenvalue to have
 `|λ| < 1`. -/
 lemma spectrum_lt_one_of_tendsto_matNorm2_pow (A : Matrix (Fin n) (Fin n) ℝ)
     (h : Tendsto (fun t : ℕ => matNorm2 (A ^ t)) atTop (𝓝 0)) :
     ∀ lam ∈ spectrum ℂ (complexify A), ‖lam‖ < 1 := by
-  intro lam hlam
-  by_contra hge
-  replace hge := not_lt.1 hge
-  obtain ⟨w, hw0, hw⟩ :=
-    (exists_mulVec_eq_smul_iff_det (complexify A) lam).2 ((mem_spectrum_iff_det (complexify A)
-        lam).1 hlam)
-  obtain ⟨i, hi⟩ := Function.ne_iff.1 hw0
-  have hpos : 0 < ‖w i‖ := norm_pos_iff.2 hi
-  have hS : 0 < ∑ j, ‖w j‖ + 1 := by positivity
-  obtain ⟨t, ht⟩ := (h.eventually (gt_mem_nhds (div_pos hpos hS))).exists
-  have := norm_complexify_pow_mulVec_apply_le A t _ (fun i j => abs_apply_le_matNorm2 _ i j) w i
-  rw [pow_mulVec_of_mulVec_eq_smul _ lam w hw t, Pi.smul_apply, smul_eq_mul, norm_mul,
-    norm_pow] at this
-  have h1 : 1 ≤ ‖lam‖ ^ t := one_le_pow₀ hge
-  rw [lt_div_iff₀ hS] at ht
-  have h2 := matNorm2_nonneg (A ^ t)
-  have h3 : 0 ≤ ∑ j, ‖w j‖ := Finset.sum_nonneg fun j _ => norm_nonneg _
-  nlinarith
+  rw [← isSchur_iff_forall_mem_spectrum, isSchur_iff_tendsto_pow]
+  exact tendsto_pi_nhds.2 fun i => tendsto_pi_nhds.2 fun j =>
+    squeeze_zero_norm (fun t => abs_apply_le_matNorm2 _ i j) h
 
 /-- Helper (no book label, l10:thm:dtmain): the origin of `x(t+1) = Ax(t)` is asymptotically
 stable iff `‖Aᵗ‖₂ → 0`. -/
@@ -3158,186 +2391,6 @@ lemma isAsymptoticallyStableDT_linear_iff_tendsto (A : Matrix (Fin n) (Fin n) �
       simpa using h.mul_const (Real.sqrt (x₀ ⬝ᵥ x₀))
     exact squeeze_zero (fun t => Real.sqrt_nonneg _) (fun t => sqrt_mulVec_le_matNorm2 _ _) h1
 
-/-- Helper (no book label, l10:thm:dtmain): entrywise bounds `|xᵢⱼ| ≤ a`, `|yᵢⱼ| ≤ b` give
-`|(XY)ᵢⱼ| ≤ n(ab)`. -/
-lemma abs_mul_apply_le_of_abs_le (X Y : Matrix (Fin n) (Fin n) ℝ) (a b : ℝ)
-    (hX : ∀ i j, |X i j| ≤ a) (hY : ∀ i j, |Y i j| ≤ b) (i j : Fin n) :
-    |(X * Y) i j| ≤ n * (a * b) := by
-  rw [Matrix.mul_apply]
-  refine (Finset.abs_sum_le_sum_abs _ _).trans ?_
-  have : ∀ l ∈ (Finset.univ : Finset (Fin n)), |X i l * Y l j| ≤ a * b := fun l _ => by
-    rw [abs_mul]
-    exact mul_le_mul (hX i l) (hY l j) (abs_nonneg _) ((abs_nonneg _).trans (hX i l))
-  refine (Finset.sum_le_sum this).trans ?_
-  simp
-
-/-- Helper (no book label, l10:thm:dtmain): with `|(Aᵏ)ᵢⱼ| ≤ e` and `|yᵢⱼ| ≤ q`,
-`|((Aᵀ)ᵏYAᵏ)ᵢⱼ| ≤ n(n(eq)e)`. -/
-lemma abs_transpose_pow_mul_mul_pow_apply_le (A Y : Matrix (Fin n) (Fin n) ℝ) (k : ℕ) (e q : ℝ)
-    (hA : ∀ i j, |(A ^ k) i j| ≤ e) (hY : ∀ i j, |Y i j| ≤ q) (i j : Fin n) :
-    |(Aᵀ ^ k * Y * A ^ k) i j| ≤ n * (n * (e * q) * e) := by
-  refine abs_mul_apply_le_of_abs_le _ _ _ _ (abs_mul_apply_le_of_abs_le _ _ _ _ (fun a b => ?_) hY)
-    hA i j
-  rw [← transpose_pow, transpose_apply]; exact hA b a
-
-/-- Helper (no book label, l10:thm:dtmain): if `‖Aᵗ‖₂ ≤ Mρᵗ` with `ρ ∈ (0, 1)`, then for every
-`Q > 0` the Stein equation `AᵀPA - P = -Q` has the unique solution `P = ∑ (Aᵀ)ᵏQAᵏ`, and
-`P = Pᵀ > 0`. -/
-lemma stein_solution_of_pow_bound (A : Matrix (Fin n) (Fin n) ℝ) (M ρ : ℝ) (hρ0 : 0 < ρ)
-    (hρ1 : ρ < 1) (hM : ∀ t : ℕ, matNorm2 (A ^ t) ≤ M * ρ ^ t) (Q : Matrix (Fin n) (Fin n) ℝ)
-    (hQ : Q.PosDef) :
-    ∃ P : Matrix (Fin n) (Fin n) ℝ, (Pᵀ = P ∧ Aᵀ * P * A - P = -Q) ∧ P.PosDef ∧
-      HasSum (fun k : ℕ => Aᵀ ^ k * Q * A ^ k) P ∧
-      ∀ P' : Matrix (Fin n) (Fin n) ℝ, P'ᵀ = P' → Aᵀ * P' * A - P' = -Q → P' = P := by
-  have hQs : Qᵀ = Q := transpose_eq_of_posSemidef hQ.posSemidef
-  set f : ℕ → Matrix (Fin n) (Fin n) ℝ := fun k => Aᵀ ^ k * Q * A ^ k with hf
-  have hent : ∀ k i j, |(A ^ k) i j| ≤ M * ρ ^ k := fun k i j =>
-    (abs_apply_le_matNorm2 _ i j).trans (hM k)
-  -- entries of `(Aᵀ)ᵏYAᵏ` decay like `(ρ²)ᵏ`
-  have hdecay : ∀ (Y : Matrix (Fin n) (Fin n) ℝ) (k : ℕ) (i j : Fin n),
-      |(Aᵀ ^ k * Y * A ^ k) i j| ≤ n * (n * (M ^ 2 * matNorm2 Y)) * (ρ ^ 2) ^ k := by
-    intro Y k i j
-    refine (abs_transpose_pow_mul_mul_pow_apply_le A Y k _ _ (hent k)
-      (fun a b => abs_apply_le_matNorm2 Y a b) i j).trans (le_of_eq ?_)
-    ring
-  have hgeom : Summable fun k : ℕ => (n * (n * (M ^ 2 * matNorm2 Q))) * (ρ ^ 2) ^ k :=
-    (summable_geometric_of_lt_one (by positivity) (by nlinarith)).mul_left _
-  have hsum : Summable f := by
-    refine Pi.summable.2 fun i => Pi.summable.2 fun j => ?_
-    exact Summable.of_norm_bounded hgeom fun k => by
-      rw [Real.norm_eq_abs]; exact hdecay Q k i j
-  set P := ∑' k, f k
-  have hP : HasSum f P := hsum.hasSum
-  have hPs : Pᵀ = P := by
-    refine (hP.matrix_transpose.unique ?_).symm ▸ rfl
-    convert hP using 1
-    funext k
-    simp only [hf, transpose_mul, transpose_pow, transpose_transpose, hQs, mul_assoc]
-  have hshift : HasSum (fun k => f (k + 1)) (P - Q) := by
-    have := (hasSum_nat_add_iff' 1).2 hP
-    simpa [hf] using this
-  have hAPA : Aᵀ * P * A = P - Q := by
-    refine ((hP.mul_left Aᵀ).mul_right A).unique ?_
-    convert hshift using 1
-    funext k
-    simp only [hf]
-    rw [pow_succ' Aᵀ, pow_succ A]
-    simp only [mul_assoc]
-  refine ⟨P, ⟨hPs, by rw [hAPA]; abel⟩, ?_, hP, fun P' _ hP' => ?_⟩
-  · rw [posDef_iff_dotProduct_mulVec]
-    refine ⟨by simpa [IsHermitian] using hPs, fun x hx => ?_⟩
-    let L : Matrix (Fin n) (Fin n) ℝ →ₗ[ℝ] ℝ :=
-      { toFun := fun Y => x ⬝ᵥ (Y *ᵥ x)
-        map_add' := fun Y Z => by rw [add_mulVec, dotProduct_add]
-        map_smul' := fun c Y => by rw [smul_mulVec, dotProduct_smul]; rfl }
-    have hL := hP.map L L.continuous_of_finiteDimensional
-    have hterm : ∀ k, (L ∘ f) k = (A ^ k *ᵥ x) ⬝ᵥ (Q *ᵥ (A ^ k *ᵥ x)) := fun k => by
-      simp only [Function.comp, L, LinearMap.coe_mk, AddHom.coe_mk, hf]
-      rw [← mulVec_mulVec, ← mulVec_mulVec, dotProduct_mulVec x, ← transpose_pow,
-        vecMul_transpose]
-    have hQx := (posDef_iff_dotProduct_mulVec.1 hQ).2
-    have h0 := le_hasSum hL 0 fun k _ => by
-      rw [hterm]
-      exact (posSemidef_iff_dotProduct_mulVec.1 hQ.posSemidef).2 _
-    rw [hterm, pow_zero, one_mulVec] at h0
-    have h1 : 0 < x ⬝ᵥ (Q *ᵥ x) := by simpa using hQx hx
-    exact lt_of_lt_of_le h1 h0
-  · set D := P' - P
-    have hD : Aᵀ * D * A = D := by
-      simp only [D, Matrix.mul_sub, Matrix.sub_mul, hAPA]
-      rw [sub_eq_iff_eq_add] at hP'
-      rw [hP']; abel
-    have hDk : ∀ k, Aᵀ ^ k * D * A ^ k = D := by
-      intro k
-      induction k with
-      | zero => simp
-      | succ k ih =>
-        rw [pow_succ', pow_succ, show Aᵀ * Aᵀ ^ k * D * (A ^ k * A) =
-          Aᵀ * (Aᵀ ^ k * D * A ^ k) * A by simp only [mul_assoc], ih, hD]
-    have hD0 : ∀ i j, D i j = 0 := by
-      intro i j
-      have hlim : Tendsto (fun k : ℕ => n * (n * (M ^ 2 * matNorm2 D)) * (ρ ^ 2) ^ k) atTop
-          (𝓝 0) := by
-        simpa using (tendsto_pow_atTop_nhds_zero_of_lt_one (by positivity)
-          (by nlinarith : ρ ^ 2 < 1)).const_mul (n * (n * (M ^ 2 * matNorm2 D)))
-      have : |D i j| ≤ 0 := ge_of_tendsto' hlim fun k => by
-        calc |D i j| = |(Aᵀ ^ k * D * A ^ k) i j| := by rw [hDk k]
-          _ ≤ _ := hdecay D k i j
-      exact abs_nonpos_iff.1 this
-    have : D = 0 := by ext i j; exact hD0 i j
-    exact sub_eq_zero.1 this
-
-/-- Helper (no book label, l10:thm:dtmain): if `P > 0`, `Q > 0` solve `AᵀPA - P = -Q`, then
-`‖Aᵗ‖₂ → 0`. -/
-lemma tendsto_matNorm2_pow_of_stein (A P Q : Matrix (Fin n) (Fin n) ℝ) (hP : P.PosDef)
-    (hQ : Q.PosDef) (hPQ : Aᵀ * P * A - P = -Q) :
-    Tendsto (fun t : ℕ => matNorm2 (A ^ t)) atTop (𝓝 0) := by
-  rcases Nat.eq_zero_or_pos n with rfl | hn
-  · refine tendsto_const_nhds.congr fun t => le_antisymm ?_ (matNorm2_nonneg _) |>.symm
-    exact matNorm2_le_of_bound _ 0 le_rfl fun v => by simp
-  have hPs : Pᵀ = P := transpose_eq_of_posSemidef hP.posSemidef
-  have hQs : Qᵀ = Q := transpose_eq_of_posSemidef hQ.posSemidef
-  obtain ⟨eP, heP⟩ := exists_charpoly_eq_prod_of_symm P hPs
-  obtain ⟨eQ, heQ⟩ := exists_charpoly_eq_prod_of_symm Q hQs
-  have hb := quadForm_bounds_of_charpoly_eq_prod P hPs eP heP
-  have hbQ := quadForm_bounds_of_charpoly_eq_prod Q hQs eQ heQ
-  have hmin := ciInf_pos_of_forall_pos hn eP ((definite_eigenvalue_test P hPs eP heP).1.1 hP)
-  have hmax : 0 < ⨆ i, eP i := hmin.trans_le (ciInf_le_ciSup_fin hn eP)
-  have hqmin := ciInf_pos_of_forall_pos hn eQ ((definite_eigenvalue_test Q hQs eQ heQ).1.1 hQ)
-  set pmin := ⨅ i, eP i
-  set pmax := ⨆ i, eP i
-  set qmin := ⨅ i, eQ i
-  set r := max 0 (1 - qmin / pmax) with hr
-  have hr0 : 0 ≤ r := le_max_left _ _
-  have hr1 : r < 1 := max_lt one_pos (by have := div_pos hqmin hmax; linarith)
-  have hxx : ∀ x : Fin n → ℝ, 0 ≤ x ⬝ᵥ x := fun x =>
-    Finset.sum_nonneg fun i _ => mul_self_nonneg (x i)
-  have hAPA : Aᵀ * P * A = P - Q := by rw [sub_eq_iff_eq_add] at hPQ; rw [hPQ]; abel
-  have hstep : ∀ x : Fin n → ℝ, (A *ᵥ x) ⬝ᵥ (P *ᵥ (A *ᵥ x)) ≤ r * (x ⬝ᵥ (P *ᵥ x)) := by
-    intro x
-    have he : (A *ᵥ x) ⬝ᵥ (P *ᵥ (A *ᵥ x)) = x ⬝ᵥ (P *ᵥ x) - x ⬝ᵥ (Q *ᵥ x) := by
-      rw [← dotProduct_sub, ← sub_mulVec, ← hAPA, ← mulVec_mulVec,
-        ← mulVec_mulVec, dotProduct_mulVec x Aᵀ, vecMul_transpose]
-    rw [he]
-    have h1 := (hbQ x).1
-    have h2 := (hb x).2
-    have h3 : qmin / pmax * (x ⬝ᵥ (P *ᵥ x)) ≤ qmin * (x ⬝ᵥ x) := by
-      rw [div_mul_eq_mul_div, div_le_iff₀ hmax]; nlinarith
-    have h4 : 0 ≤ x ⬝ᵥ (P *ᵥ x) := by nlinarith [(hb x).1, hxx x]
-    have h5 : (1 - qmin / pmax) * (x ⬝ᵥ (P *ᵥ x)) ≤ r * (x ⬝ᵥ (P *ᵥ x)) :=
-      mul_le_mul_of_nonneg_right (le_max_right _ _) h4
-    nlinarith
-  have hpow : ∀ (t : ℕ) (x : Fin n → ℝ),
-      (A ^ t *ᵥ x) ⬝ᵥ (P *ᵥ (A ^ t *ᵥ x)) ≤ r ^ t * (x ⬝ᵥ (P *ᵥ x)) := by
-    intro t
-    induction t with
-    | zero => intro x; simp
-    | succ t ih =>
-      intro x
-      rw [pow_succ', ← mulVec_mulVec, pow_succ']
-      refine (hstep _).trans ?_
-      rw [mul_assoc]
-      exact mul_le_mul_of_nonneg_left (ih x) hr0
-  have hbd : ∀ t : ℕ, matNorm2 (A ^ t) ≤ Real.sqrt (r ^ t * (pmax / pmin)) := by
-    intro t
-    refine matNorm2_le_of_bound _ _ (Real.sqrt_nonneg _) fun x => ?_
-    rw [← Real.sqrt_mul (by positivity)]
-    refine Real.sqrt_le_sqrt ?_
-    have h1 := (hb (A ^ t *ᵥ x)).1
-    have h2 := (hb x).2
-    have h3 := hpow t x
-    have hx := hxx x
-    have h4 : pmin * ((A ^ t *ᵥ x) ⬝ᵥ (A ^ t *ᵥ x)) ≤ r ^ t * pmax * (x ⬝ᵥ x) := by
-      have := mul_le_mul_of_nonneg_left h2 (pow_nonneg hr0 t)
-      nlinarith
-    rw [show r ^ t * (pmax / pmin) * (x ⬝ᵥ x) = r ^ t * pmax * (x ⬝ᵥ x) / pmin by ring,
-      le_div_iff₀ hmin]
-    linarith
-  have hlim : Tendsto (fun t : ℕ => Real.sqrt (r ^ t * (pmax / pmin))) atTop (𝓝 0) := by
-    have := ((tendsto_pow_atTop_nhds_zero_of_lt_one hr0 hr1).mul_const (pmax / pmin)).sqrt
-    simpa using this
-  exact squeeze_zero (fun t => matNorm2_nonneg _) hbd hlim
-
 /-- Marginal stability in discrete time: the origin of `x(t+1) = Ax(t)` is stable iff every
 eigenvalue of `A` has `|λ| ≤ 1` and every eigenvalue with `|λ| = 1` is semisimple. The spectral
 condition is equivalent to bounded powers `Aᵗ` by ControlLib's `Matrix.exists_bound_pow_iff`;
@@ -3366,58 +2419,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 theorem isLyapunovStableDT_linear_iff (A : Matrix (Fin n) (Fin n) ℝ) :
     IsLyapunovStableDT (fun y => A *ᵥ y) Set.univ ↔
       (∀ lam ∈ spectrum ℂ (complexify A), ‖lam‖ ≤ 1) ∧
-      ∀ lam ∈ spectrum ℂ (complexify A), ‖lam‖ = 1 → IsSemisimpleEigenvalue (complexify A) lam := by
-  rw [isLyapunovStableDT_linear_iff_pow_bounded]
-  constructor
-  · rintro ⟨B, hB⟩
-    have hbd := fun t => norm_complexify_pow_mulVec_apply_le A t B (hB t)
-    refine ⟨fun lam hlam => ?_, fun lam hlam hre => ?_⟩
-    · by_contra hgt
-      replace hgt := not_le.1 hgt
-      obtain ⟨w, hw0, hw⟩ :=
-        (exists_mulVec_eq_smul_iff_det (complexify A) lam).2 ((mem_spectrum_iff_det (complexify A)
-            lam).1 hlam)
-      obtain ⟨i, hi⟩ := Function.ne_iff.1 hw0
-      have htend : Tendsto (fun t : ℕ => ‖lam‖ ^ t * ‖w i‖) atTop atTop :=
-        (tendsto_pow_atTop_atTop_of_one_lt hgt).atTop_mul_const (norm_pos_iff.2 hi)
-      obtain ⟨t, ht⟩ := (htend.eventually_gt_atTop (B * ∑ j, ‖w j‖)).exists
-      have := hbd t w i
-      rw [pow_mulVec_of_mulVec_eq_smul _ lam w hw t, Pi.smul_apply, smul_eq_mul, norm_mul,
-        norm_pow] at this
-      linarith
-    · by_contra hss
-      obtain ⟨w, hw2, hw1⟩ := exists_defective_vec (complexify A) lam hss
-      obtain ⟨i, hi⟩ := Function.ne_iff.1 hw1
-      set u := (complexify A - lam • 1) *ᵥ w
-      have hlow : ∀ t : ℕ, ((t : ℝ) + 1) * ‖u i‖ - ‖w i‖ ≤ B * ∑ j, ‖w j‖ := by
-        intro t
-        have := hbd (t + 1) w i
-        rw [pow_succ_mulVec_of_sq_mulVec_eq_zero _ lam w hw2 t] at this
-        set v := lam ^ (t + 1) • w + (((t + 1 : ℕ) : ℂ) * lam ^ t) • u with hv
-        have h2 : ‖(((t + 1 : ℕ) : ℂ) * lam ^ t) • u i‖ ≤ ‖v i‖ + ‖lam ^ (t + 1) • w i‖ := by
-          calc ‖(((t + 1 : ℕ) : ℂ) * lam ^ t) • u i‖ = ‖v i - lam ^ (t + 1) • w i‖ := by
-                simp [hv]
-            _ ≤ _ := norm_sub_le _ _
-        rw [norm_smul, norm_mul, norm_pow, hre, one_pow, mul_one, norm_smul, norm_pow, hre,
-          one_pow, one_mul, Complex.norm_natCast] at h2
-        push_cast at h2 this
-        exact (sub_le_iff_le_add.2 h2).trans (by simpa [u] using this)
-      have hu : 0 < ‖u i‖ := norm_pos_iff.2 hi
-      obtain ⟨t, ht⟩ := exists_nat_gt ((|B * ∑ j, ‖w j‖| + ‖w i‖ + 1) / ‖u i‖)
-      have := hlow t
-      rw [div_lt_iff₀ hu] at ht
-      nlinarith [le_abs_self (B * ∑ j, ‖w j‖)]
-  · rintro ⟨hle, hss⟩
-    have hb := exists_bound_pow_mulVec (complexify A) fun μ hμ => by
-      rcases (hle μ hμ).lt_or_eq with h | h
-      · exact Or.inl h
-      · exact Or.inr ⟨h.le, hss μ hμ h⟩
-    choose C hC using fun j : Fin n => hb (Pi.single j 1)
-    refine ⟨∑ j, |C j|, fun t i j => ?_⟩
-    rw [abs_pow_apply_eq_norm_toℂ]
-    exact (norm_le_pi_norm _ i).trans ((hC j t).trans ((le_abs_self _).trans
-      (Finset.single_le_sum (f := fun j => |C j|) (fun _ _ => abs_nonneg _)
-        (Finset.mem_univ j))))
+      ∀ lam ∈ spectrum ℂ (complexify A), ‖lam‖ = 1 → IsSemisimpleEigenvalue (complexify A) lam :=
+  (isLyapunovStableDT_linear_iff_pow_bounded A).trans (Matrix.exists_bound_pow_iff A)
 
 end S11
 
@@ -3431,6 +2434,25 @@ variable {n : ℕ}
 
 Each theorem below is one part of one of George's results above, stated as he states it and
 proved from it. -/
+
+-- Decay of the exponential gives asymptotic stability
+/-- If `‖e^{At}‖₂ → 0` as `t → ∞`, the origin of `ẋ = Ax` is asymptotically stable. The converse
+is `tendsto_matNorm2_expm_of_isAsymptoticallyStable`. -/
+@[blueprint "lem:isAsymptoticallyStable-linear-of-tendsto-matNorm2-expm"
+  (title := "Decay of the matrix exponential gives asymptotic stability")
+  (latexEnv := "lemma")
+  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$. If $\lVert e^{At}\rVert_2 \to 0$
+    (\cref{def:matNorm2}) as $t \to \infty$, then the origin of $\dot x = Ax$ on $\mathbb{R}^n$ is
+    asymptotically stable (\cref{def:isAsymptoticallyStable}). -/)
+  (proof := /-- Pick $T > 0$ with $\lVert e^{AT}\rVert_2 \le \tfrac12$. Writing $t = kT + s$ with
+    $0 \le s < T$ gives $\lVert e^{At}\rVert_2 \le Me^{-\mu t}$ for some $M \ge 1$ and $\mu > 0$.
+    Every solution is $x(t) = e^{At}x(0)$, so
+    $\lVert x(t)\rVert_2 \le Me^{-\mu t}\lVert x(0)\rVert_2$, which gives both stability and
+    convergence to the origin. -/)]
+theorem isAsymptoticallyStable_linear_of_tendsto_matNorm2_expm (A : Matrix (Fin n) (Fin n) ℝ)
+    (h : Tendsto (fun t => matNorm2 (NormedSpace.exp ((t : ℝ) • A))) atTop (𝓝 0)) :
+    IsAsymptoticallyStable (fun y => A *ᵥ y) Set.univ :=
+  (isAsymptoticallyStable_linear_iff_expm_tendsto A).1.2 h
 
 -- Asymptotic stability of ẋ = Ax is global
 /-- If the origin of `ẋ = Ax` is asymptotically stable, it is globally asymptotically stable:
@@ -3713,10 +2735,9 @@ variable {n : ℕ}
 /-! ## The chapter 10 results, one theorem per part
 
 Each theorem below is one part of one of George's results above, proved from it. The four parts
-of the integral formula (Theorem 10.2) are stated in the generality of George's helpers
-`lyapunov_integral_aux` and `lyapunov_unique_aux`: `A` Hurwitz instead of the origin of `ẋ = Ax`
-asymptotically stable (equivalent, Theorem 10.3), and `Q` symmetric instead of positive
-definite. -/
+of the integral formula (Theorem 10.2) are stated in the generality of the helper
+`lyapunov_integral_aux`: `A` Hurwitz instead of the origin of `ẋ = Ax` asymptotically stable
+(equivalent, Theorem 10.3), and `Q` symmetric instead of positive definite. -/
 
 -- The Lyapunov integral converges
 /-- For a Hurwitz `A` and a symmetric `Q`, every entry of `t ↦ e^{Aᵀt} Q e^{At}` is integrable on
@@ -3823,19 +2844,18 @@ theorem integral_exp_transpose_mul_mul_exp_solves_lyapunov (A Q : Matrix (Fin n)
         (NormedSpace.exp ((t : ℝ) • Aᵀ) * Q * NormedSpace.exp ((t : ℝ) • A)) i j) * A = -Q :=
   (lyapunov_integral_aux A Q hA hQ).2.2
 
--- Every symmetric solution of the Lyapunov equation is the Lyapunov integral
-/-- For a Hurwitz `A` and a symmetric `Q`, every symmetric solution `P` of `AᵀP + PA = -Q` equals
-the Lyapunov integral `∫_0^∞ e^{Aᵀt} Q e^{At} dt` (entrywise over `(0, ∞)`). For `Q > 0`,
-ControlLib's `IsHurwitz.exists_posDef_unique_solution_continuous_lyapunov` gives uniqueness among
-all matrices, but not this formula.
+-- Every solution of the Lyapunov equation is the Lyapunov integral
+/-- For a Hurwitz `A` and a symmetric `Q`, every solution `P` of `AᵀP + PA = -Q` equals the
+Lyapunov integral `∫_0^∞ e^{Aᵀt} Q e^{At} dt` (entrywise over `(0, ∞)`). No symmetry of `P` is
+assumed.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 10.2. -/
 @[blueprint "thm:eq-integral-exp-transpose-mul-mul-exp-of-lyapunov-eq"
   (title := "The Lyapunov integral formula")
   (statement := /-- Let $A \in \mathbb{R}^{n\times n}$ be Hurwitz (\cref{def:stability-isHurwitz})
-    and let $Q = Q^{\mathsf{T}} \in \mathbb{R}^{n\times n}$. If $P = P^{\mathsf{T}}$ satisfies
-    $A^{\mathsf{T}} P + PA = -Q$, then
+    and let $Q = Q^{\mathsf{T}} \in \mathbb{R}^{n\times n}$. If
+    $P \in \mathbb{R}^{n\times n}$ satisfies $A^{\mathsf{T}} P + PA = -Q$, then
     \[
     P = \int_0^\infty e^{A^{\mathsf{T}} t}\,Q\,e^{At}\,dt ,
     \]
@@ -3844,19 +2864,16 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Theorem~10.2.
   -/)
-  (proof := /-- The integral $P_0$ is a symmetric solution
-    (\cref{thm:transpose-integral-exp-transpose-mul-mul-exp},
-    \cref{thm:integral-exp-transpose-mul-mul-exp-solves-lyapunov}). By
-    \cref{thm:integral-quadForm-exp-smul-mulVec-eq}, every solution $P'$ has
-    $x_0^{\mathsf{T}} P'x_0 = \int_0^\infty x(t)^{\mathsf{T}} Qx(t)\,dt$ with $x(t) = e^{At}x_0$,
-    so $P$ and $P_0$ have the same quadratic form. Two symmetric matrices with the same quadratic
-    form are equal (polarization). -/)]
+  (proof := /-- The integral is a solution
+    (\cref{thm:integral-exp-transpose-mul-mul-exp-solves-lyapunov}), and for a Hurwitz $A$ the
+    equation has exactly one solution
+    (\cref{lem:isHurwitz-existsUnique-continuousLyapunovEquation}). -/)]
 theorem eq_integral_exp_transpose_mul_mul_exp_of_lyapunov_eq (A Q P : Matrix (Fin n) (Fin n) ℝ)
-    (hA : IsHurwitz A) (hQ : Qᵀ = Q) (hP : Pᵀ = P) (hPQ : Aᵀ * P + P * A = -Q) :
+    (hA : IsHurwitz A) (hQ : Qᵀ = Q) (hPQ : Aᵀ * P + P * A = -Q) :
     P = Matrix.of fun i j => ∫ t in Set.Ioi 0,
       (NormedSpace.exp ((t : ℝ) • Aᵀ) * Q * NormedSpace.exp ((t : ℝ) • A)) i j :=
-  lyapunov_unique_aux A Q _ P hA hQ (lyapunov_integral_aux A Q hA hQ).2.1 hP
-    (lyapunov_integral_aux A Q hA hQ).2.2 hPQ
+  (hA.existsUnique_continuousLyapunovEquation Q).unique ((add_comm _ _).trans hPQ)
+    ((add_comm _ _).trans (lyapunov_integral_aux A Q hA hQ).2.2)
 
 -- The eigenvalues of the Lyapunov operator
 open Polynomial (X C) in
@@ -4006,7 +3023,7 @@ theorem not_isLyapunovStable_of_lyapunov_eq_of_neg_eigenvalue (A P Q : Matrix (F
 /-- Let `P = Pᵀ` solve `AᵀP + PA = -Q` with `Q > 0`, and let `P` have a negative eigenvalue
 `μ`. Then in every ball `‖x₀‖₂ < δ` there is an initial state from which every solution of
 `ẋ = Ax` on `[0, ∞)` has `‖x(t)‖₂ → ∞`. A solution from every `x₀` exists, `x(t) = e^{At}x₀`
-(`isODESolutionOn_linear_expm`).
+(`isODESolutionOn_expm_mulVec`).
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Proposition 10.4. -/
@@ -4180,18 +3197,17 @@ open Matrix Filter Topology
 variable {n : ℕ}
 
 -- The discrete Lyapunov solution as a series
-/-- If `A` is Schur and `Q > 0`, the symmetric solution `P` of the discrete Lyapunov equation
-`AᵀPA - P = -Q` is the sum of the series `∑_{k ≥ 0} (Aᵀ)ᵏ Q Aᵏ`. The existence, uniqueness and
-positive definiteness of `P` are ControlLib's `isSchur_iff_forall_posDef_exists_discrete_solution`;
-only the series formula is new.
+/-- If `A` is Schur, every solution `P` of the discrete Lyapunov equation `AᵀPA - P = -Q` is the
+sum of the series `∑_{k ≥ 0} (Aᵀ)ᵏ Q Aᵏ`; neither `Q` nor `P` need be symmetric. For `Q > 0` the
+existence, uniqueness and positive definiteness of `P` are ControlLib's
+`isSchur_iff_forall_posDef_exists_discrete_solution`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 10.7. -/
 @[blueprint "thm:hasSum-transpose-pow-mul-mul-pow-of-isSchur"
   (title := "The discrete Lyapunov solution as a series")
   (statement := /-- Let $A \in \mathbb{R}^{n\times n}$ be Schur (\cref{def:stability-isSchur}) and
-    let $Q = Q^{\mathsf{T}} > 0$. If $P = P^{\mathsf{T}}$ satisfies $A^{\mathsf{T}} P A - P = -Q$,
-    then
+    let $P, Q \in \mathbb{R}^{n\times n}$ satisfy $A^{\mathsf{T}} P A - P = -Q$. Then
     \[
     P = \sum_{k=0}^\infty (A^{\mathsf{T}})^k Q A^k ,
     \]
@@ -4206,14 +3222,9 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     telescoping. If $D = P - S$ then $A^{\mathsf{T}} D A = D$, so
     $D = (A^{\mathsf{T}})^t D A^t \to 0$ and $P = S$. -/)]
 theorem hasSum_transpose_pow_mul_mul_pow_of_isSchur (A : Matrix (Fin n) (Fin n) ℝ)
-    (hA : IsSchur A) (Q P : Matrix (Fin n) (Fin n) ℝ) (hQ : Q.PosDef) (hPsymm : Pᵀ = P)
-    (hP : Aᵀ * P * A - P = -Q) :
-    HasSum (fun k : ℕ => Aᵀ ^ k * Q * A ^ k) P := by
-  obtain ⟨M, ρ, -, hρ0, hρ1, hM⟩ :=
-    matNorm2_pow_le_of_spectrum_lt_one A ((isSchur_iff_forall_mem_spectrum A).1 hA)
-  obtain ⟨P₀, -, -, hsum, huniq⟩ := stein_solution_of_pow_bound A M ρ hρ0 hρ1 hM Q hQ
-  rw [huniq P hPsymm hP]
-  exact hsum
+    (hA : IsSchur A) (Q P : Matrix (Fin n) (Fin n) ℝ) (hP : Aᵀ * P * A - P = -Q) :
+    HasSum (fun k : ℕ => Aᵀ ^ k * Q * A ^ k) P :=
+  hA.transpose.hasSum_stein hA (by rw [sub_eq_iff_eq_add.1 hP]; abel)
 
 -- Lyapunov's indirect method
 /-- Lyapunov's indirect method: if `f` is `C¹` on an open `D ∋ 0` with `f(0) = 0` and its Jacobian

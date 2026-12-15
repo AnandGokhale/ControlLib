@@ -34,18 +34,6 @@ the book-port technical-debt notes.
 
 namespace LinearSystems
 
-/-! ## From `Foundations/Integrals.lean` -/
-
-section S1
-
-open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
-open scoped Matrix
-variable {n m p : ℕ}
-variable {ι κ : Type*} [Fintype ι] [Fintype κ]
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-end S1
-
 /-! ## From `Foundations/MatrixExp.lean` -/
 
 section S3
@@ -92,20 +80,6 @@ private theorem isNorm_vectorNorm {X : Type*} [AddCommGroup X] [Module ℝ X] (N
     IsNorm (N : X → ℝ) :=
   ⟨fun x => apply_nonneg N x, fun _ => map_eq_zero_iff_eq_zero N, fun a x => by
     rw [map_smul_eq_mul, Real.norm_eq_abs], fun x y => map_add_le_add N x y⟩
-
-/-- A norm in George's sense (`IsNorm`) as a ControlLib `VectorNorm`. -/
-private noncomputable def IsNorm.toVectorNorm {X : Type*} [AddCommGroup X] [Module ℝ X] {N : X → ℝ}
-    (hN : IsNorm N) : VectorNorm ℝ X where
-  toFun := N
-  map_zero' := (hN.2.1 0).2 rfl
-  add_le' := hN.2.2.2
-  neg' x := by rw [← neg_one_smul ℝ x, hN.2.2.1]; simp
-  smul' a x := by rw [hN.2.2.1, Real.norm_eq_abs]
-  eq_zero_of_map_eq_zero' x h := (hN.2.1 x).1 h
-
-@[simp] private theorem IsNorm.coe_toVectorNorm {X : Type*} [AddCommGroup X] [Module ℝ X] {N : X →
-    ℝ}
-    (hN : IsNorm N) : ((IsNorm.toVectorNorm hN) : X → ℝ) = N := rfl
 
 /-- The matrix `∞`-norm `‖M‖_∞ = max_i ∑_j |M i j|` (largest absolute row sum) of a real matrix
 with finitely many rows and columns, written out; `0` for a matrix with no rows. It is the norm
@@ -160,219 +134,6 @@ theorem bddAbove_matNorm2_ratio {m k : ℕ} (A : Matrix (Fin m) (Fin k) ℝ) :
 
 end S6
 
-/-! ## From `Model/LTV.lean` -/
-
-section S7
-
-open Matrix MeasureTheory intervalIntegral Filter Topology
-open scoped Matrix
-open Set
-variable {n m p : ℕ}
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l08:thm:forced` The unique solution of `ẋ = A(t)x + B(t)u`, `x(t₀) = x₀`, is
-`x(t) = Φ(t, t₀)x₀ + ∫_{t₀}^t Φ(t, τ)B(τ)u(τ) dτ`, `t ≥ t₀`.
-DECISION: `A`, `B`, `u` piecewise continuous on an interval `I ∋ t₀` (§8.5 standing assumption,
-so the integrand is integrable); solutions are `IsLTVForcedSolutionOn` on `I ∩ [t₀, ∞)`; "unique"
-is: the formula is a solution with value `x₀` at `t₀`, and every solution equals it for `t ≥ t₀`
-in `I`. -/
-private theorem ltv_variation_of_constants (I : Set ℝ) (hI : I.OrdConnected)
-    (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (B : ℝ → Matrix (Fin n) (Fin m) ℝ)
-    (u : ℝ → Fin m → ℝ) (hA : IsPiecewiseContinuousOn I A) (hB : IsPiecewiseContinuousOn I B)
-    (hu : IsPiecewiseContinuousOn I u) (t₀ : ℝ) (ht₀ : t₀ ∈ I) (x₀ : Fin n → ℝ) :
-    let xf : ℝ → Fin n → ℝ := fun t =>
-      stm A t t₀ *ᵥ x₀ + ∫ τ in t₀..t, stm A t τ *ᵥ (B τ *ᵥ u τ)
-    (IsLTVForcedSolutionOn (I ∩ Set.Ici t₀) A B u xf ∧ xf t₀ = x₀) ∧
-    ∀ x : ℝ → Fin n → ℝ, IsLTVForcedSolutionOn (I ∩ Set.Ici t₀) A B u x → x t₀ = x₀ →
-      ∀ t ∈ I, t₀ ≤ t → x t = xf t := by
-  intro xf
-  have hsub : ∀ {t}, t ∈ I → Set.uIcc t₀ t ⊆ I := fun ht => hI.uIcc_subset ht₀ ht
-  -- integrands
-  have hFc : ∀ {t}, t ∈ I → ContinuousOn (fun τ => stm A t τ) I := fun ht => (stm_snd hI hA ht).1
-  have hFi : ∀ {t}, t ∈ I → ∀ i, IntervalIntegrable (fun τ => (stm A t τ *ᵥ (B τ *ᵥ u τ)) i)
-      volume t₀ t := fun ht i => (pwc_mulVec_mulVec (hFc ht) hB hu i).intervalIntegrable (hsub ht)
-  set h : ℝ → Fin n → ℝ := fun τ => stm A t₀ τ *ᵥ (B τ *ᵥ u τ) with hh
-  have hhp : ∀ j, IsPiecewiseContinuousOn I (fun τ => h τ j) := fun j =>
-    pwc_mulVec_mulVec (hFc ht₀) hB hu j
-  -- representation on `I`
-  have hrep : ∀ t ∈ I, ∀ i, xf t i = ∑ j, stm A t t₀ i j * (x₀ j + ∫ τ in t₀..t, h τ j) := by
-    intro t ht i
-    simp only [xf, Pi.add_apply]
-    rw [intervalIntegral_eval (f := fun τ => stm A t τ *ᵥ (B τ *ᵥ u τ)) (hFi ht)]
-    rw [intervalIntegral.integral_congr (g := fun τ => ∑ j, stm A t t₀ i j * h τ j)
-        (fun τ hτ => ?_),
-      intervalIntegral.integral_finsetSum fun j _ =>
-        ((hhp j).intervalIntegrable (hsub ht)).const_mul _]
-    · simp only [intervalIntegral.integral_const_mul, Matrix.mulVec, dotProduct, mul_add,
-        Finset.sum_add_distrib]
-    · simp only [hh]
-      rw [← stm_mul_stm hI hA ht ht₀ (hsub ht hτ), ← Matrix.mulVec_mulVec]
-      simp [Matrix.mulVec, dotProduct]
-  -- exceptional set
-  set S : Set ℝ := {t | t ∈ I ∧ ¬ContinuousWithinAt A I t} ∪
-    {t | t ∈ I ∧ ¬ContinuousWithinAt B I t} ∪ {t | t ∈ I ∧ ¬ContinuousWithinAt u I t} with hS
-  have hSf : ∀ a b, (S ∩ Set.Icc a b).Finite := fun a b => by
-    simp only [hS, Set.union_inter_distrib_right]
-    exact ((hA.discont_finite a b).union (hB.discont_finite a b)).union (hu.discont_finite a b)
-  obtain ⟨-, hΦc, hΦd⟩ := stm_global hI hA ht₀
-  have hW := fun j => integral_pwc_local hI (hhp j) ht₀
-  -- `xf` solves on `I`
-  have hcont : ContinuousOn xf I := by
-    refine ContinuousOn.congr (f := fun t i => ∑ j, stm A t t₀ i j * (x₀ j + ∫ τ in t₀..t, h τ j))
-      (continuousOn_pi.2 fun i => continuousOn_finsetSum _ fun j _ =>
-        (hΦc i j).mul (continuousOn_const.add (hW j).1)) fun t ht => funext (hrep t ht)
-  have hderiv : ∀ t ∈ I, t ∉ S →
-      HasDerivWithinAt xf (A t *ᵥ xf t + B t *ᵥ u t) I t := by
-    intro t ht htS
-    simp only [hS, Set.mem_union, Set.mem_ofPred_eq, not_or] at htS
-    have hAt : ContinuousWithinAt A I t := by by_contra hc; exact htS.1.1 ⟨ht, hc⟩
-    have hBt : ContinuousWithinAt B I t := by by_contra hc; exact htS.1.2 ⟨ht, hc⟩
-    have hut : ContinuousWithinAt u I t := by by_contra hc; exact htS.2 ⟨ht, hc⟩
-    refine HasDerivWithinAt.congr_of_mem (f := fun t i => ∑ j, stm A t t₀ i j *
-      (x₀ j + ∫ τ in t₀..t, h τ j)) (hasDerivWithinAt_pi.2 fun i => ?_)
-      (fun s hs => funext (hrep s hs)) ht
-    have := HasDerivWithinAt.sum (u := Finset.univ) fun j _ =>
-      (hΦd t ht hAt i j).mul (((hW j).2 t ht (continuousWithinAt_mulVec_mulVec
-        ((hFc ht₀) t ht) hBt hut j)).const_add (x₀ j))
-    convert this using 1
-    · funext s; simp
-    · have hinv : stm A t t₀ * stm A t₀ t = 1 := by rw [stm_mul_stm hI hA ht ht₀ ht, stm_self]
-      have e2 : ∑ j, stm A t t₀ i j * h t j = (B t *ᵥ u t) i := by
-        simp only [hh]
-        rw [show (∑ j, stm A t t₀ i j * (stm A t₀ t *ᵥ (B t *ᵥ u t)) j) =
-          (stm A t t₀ *ᵥ (stm A t₀ t *ᵥ (B t *ᵥ u t))) i by simp [Matrix.mulVec, dotProduct],
-          Matrix.mulVec_mulVec, hinv, Matrix.one_mulVec]
-      simp only [Pi.add_apply, ← e2, mul_add, Finset.sum_add_distrib]
-      simp only [Matrix.mulVec, dotProduct, hrep t ht, Finset.mul_sum, Finset.sum_mul, mul_assoc]
-      rw [Finset.sum_comm (f := fun j l => A t i l * (stm A t t₀ l j * x₀ j)),
-        Finset.sum_comm (f := fun j l => A t i l * (stm A t t₀ l j * ∫ τ in t₀..t, h τ j))]
-      have e3 : ∀ x : Fin n, ∑ k, A t i x * (stm A t t₀ x k * (x₀ k + ∫ τ in t₀..t, h τ k)) =
-          ∑ k, A t i x * (stm A t t₀ x k * x₀ k) +
-            ∑ k, A t i x * (stm A t t₀ x k * ∫ τ in t₀..t, h τ k) := fun x => by
-        rw [← Finset.sum_add_distrib]; exact Finset.sum_congr rfl fun _ _ => by ring
-      simp_rw [e3]
-      rw [Finset.sum_add_distrib]
-  set J := I ∩ Set.Ici t₀ with hJ
-  have hJI : J ⊆ I := Set.inter_subset_left
-  have hsol : IsLTVForcedSolutionOn J A B u xf :=
-    ⟨hcont.mono hJI, S, hSf, fun t ht htS => (hderiv t ht.1 htS).mono hJI⟩
-  have hx0 : xf t₀ = x₀ := by simp [xf, stm_self]
-  refine ⟨⟨hsol, hx0⟩, fun x hx hxt₀ t ht htt => ?_⟩
-  -- uniqueness: `x - xf` solves the homogeneous equation on `J`
-  have hJc : J.OrdConnected := hI.inter Set.ordConnected_Ici
-  have ht₀J : t₀ ∈ J := ⟨ht₀, Set.mem_Ici.2 le_rfl⟩
-  obtain ⟨hxc, Sx, hSx, hxd⟩ := hx
-  obtain ⟨hfc, Sf, hSf', hfd⟩ := hsol
-  have he : IsLTVSolutionOn J A (fun s => x s - xf s) := by
-    refine ⟨hxc.sub hfc, Sx ∪ Sf, fun a b => by
-      rw [Set.union_inter_distrib_right]; exact (hSx a b).union (hSf' a b), fun s hs hsS => ?_⟩
-    rw [Set.mem_union, not_or] at hsS
-    have := (hxd s hs hsS.1).sub (hfd s hs hsS.2)
-    convert this using 1
-    rw [Matrix.mulVec_sub]; abel
-  have := ltvSolution_eq_stm_mulVec hJc (hA.mono hJI) ht₀J he ⟨ht, htt⟩
-  rw [hxt₀, hx0, sub_self, Matrix.mulVec_zero] at this
-  exact sub_eq_zero.1 this
-
-end S7
-
-/-! ## From `Stability/Lyapunov.lean` -/
-
-section S9
-
-open Matrix MeasureTheory intervalIntegral Filter Topology
-open scoped Matrix
-variable {n m p : ℕ}
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l10:pro:qderivative` For `P = Pᵀ` and `V(x) = xᵀPx`, the derivative of `V` along the
-trajectories of `ẋ = Ax` is `V̇(x) = xᵀ(AᵀP + PA)x`, and `AᵀP + PA` is symmetric. -/
-private theorem lieDeriv_quadForm_linear (A P : Matrix (Fin n) (Fin n) ℝ) (hP : Pᵀ = P) :
-    (∀ x : Fin n → ℝ, lieDeriv (fun y => y ⬝ᵥ (P *ᵥ y)) (fun y => A *ᵥ y) x =
-      x ⬝ᵥ ((Aᵀ * P + P * A) *ᵥ x)) ∧
-    (Aᵀ * P + P * A)ᵀ = Aᵀ * P + P * A := by
-  refine ⟨fun x => ?_, ?_⟩
-  · rw [lieDeriv_quadForm, add_mulVec, dotProduct_add, ← mulVec_mulVec, ← mulVec_mulVec,
-      dotProduct_mulVec x Aᵀ, vecMul_transpose]
-  · rw [transpose_add, transpose_mul, transpose_mul, transpose_transpose, hP, add_comm]
-
-open Polynomial (X C) in
-/-- `l10:thm:quadratic` (part: (ii)) If moreover `Q > 0` the origin is globally exponentially
-stable, with `‖x(t)‖₂ ≤ √(λ_max(P)/λ_min(P)) e^{-μt} ‖x₀‖₂`, `μ = λ_min(Q)/(2λ_max(P))`, for all
-`t ≥ 0` and all `x₀`.
-DECISION: as part (i); `λ_min(Q)` through an eigenvalue list of `Q`. -/
-private theorem isGloballyExponentiallyStable_linear_of_lyapunov_eq (A P Q : Matrix (Fin n) (Fin n)
-    ℝ)
-    (hP : P.PosDef)
-    (hPQ : Aᵀ * P + P * A = -Q) (lamP lamQ : Fin n → ℝ)
-    (hlamP : P.charpoly = ∏ i, (X - C (lamP i)))
-    (hlamQ : Q.charpoly = ∏ i, (X - C (lamQ i))) (hQ : Q.PosDef) :
-    IsGloballyExponentiallyStable (fun y => A *ᵥ y) Set.univ ∧
-    ∀ x : ℝ → Fin n → ℝ, IsODESolutionOn (fun y => A *ᵥ y) Set.univ (Set.Ici 0) x →
-      ∀ t, 0 ≤ t → Real.sqrt (x t ⬝ᵥ x t) ≤
-        Real.sqrt ((⨆ i, lamP i) / (⨅ i, lamP i)) *
-          Real.exp (-((⨅ i, lamQ i) / (2 * ⨆ i, lamP i)) * t) * Real.sqrt (x 0 ⬝ᵥ x 0) := by
-  have hPs : Pᵀ = P := transpose_eq_of_posSemidef hP.posSemidef
-  have hQs : Qᵀ = Q := transpose_eq_of_posSemidef hQ.posSemidef
-  have hb := quadForm_bounds_of_charpoly_eq_prod P hPs lamP hlamP
-  have hbQ := quadForm_bounds_of_charpoly_eq_prod Q hQs lamQ hlamQ
-  have hlpos := (definite_eigenvalue_test P hPs lamP hlamP).1.1 hP
-  have hlqpos := (definite_eigenvalue_test Q hQs lamQ hlamQ).1.1 hQ
-  have hbound : ∀ x : ℝ → Fin n → ℝ, IsODESolutionOn (fun y => A *ᵥ y) Set.univ (Set.Ici 0) x →
-      ∀ t, 0 ≤ t → Real.sqrt (x t ⬝ᵥ x t) ≤
-        Real.sqrt ((⨆ i, lamP i) / (⨅ i, lamP i)) *
-          Real.exp (-((⨅ i, lamQ i) / (2 * ⨆ i, lamP i)) * t) * Real.sqrt (x 0 ⬝ᵥ x 0) := by
-    intro x hx t ht
-    rcases Nat.eq_zero_or_pos n with rfl | hn
-    · rw [sqrt_dotProduct_fin_zero, sqrt_dotProduct_fin_zero, mul_zero]
-    have hmin := ciInf_pos_of_forall_pos hn lamP hlpos
-    have hmax : 0 < ⨆ i, lamP i := hmin.trans_le (ciInf_le_ciSup_fin hn lamP)
-    have hqmin := ciInf_pos_of_forall_pos hn lamQ hlqpos
-    set k := (⨅ i, lamQ i) / (⨆ i, lamP i)
-    have hV : x t ⬝ᵥ (P *ᵥ x t) ≤ Real.exp (-k * t) * (x 0 ⬝ᵥ (P *ᵥ x 0)) := by
-      refine le_exp_mul_of_deriv_le_neg_mul (fun s => x s ⬝ᵥ (P *ᵥ x s))
-        (fun s => x s ⬝ᵥ ((Aᵀ * P + P * A) *ᵥ x s)) k
-        (fun s hs => hasDerivWithinAt_quadForm_linear A P hPs (hx s hs).2)
-        (fun s _ => ?_) t ht
-      simp only [hPQ, neg_mulVec, dotProduct_neg]
-      have hq := (hbQ (x s)).1
-      have hp := (hb (x s)).2
-      have : k * (x s ⬝ᵥ (P *ᵥ x s)) ≤ (⨅ i, lamQ i) * (x s ⬝ᵥ x s) := by
-        simp only [k]
-        rw [div_mul_eq_mul_div, div_le_iff₀ hmax]
-        nlinarith
-      nlinarith
-    have h1 := (hb (x t)).1
-    have h2 := (hb (x 0)).2
-    have hE := Real.exp_pos (-k * t)
-    set E := Real.exp (-((⨅ i, lamQ i) / (2 * ⨆ i, lamP i)) * t)
-    have hE2 : E ^ 2 = Real.exp (-k * t) := by
-      simp only [E, k, ← Real.exp_nat_mul]; congr 1; field_simp; ring
-    have key : x t ⬝ᵥ x t ≤ (⨆ i, lamP i) / (⨅ i, lamP i) * E ^ 2 * (x 0 ⬝ᵥ x 0) := by
-      rw [hE2, div_mul_eq_mul_div, div_mul_eq_mul_div, le_div_iff₀ hmin]
-      have := mul_le_mul_of_nonneg_left h2 hE.le
-      nlinarith
-    have hE0 : 0 ≤ E := (Real.exp_pos _).le
-    rw [← Real.sqrt_sq hE0, ← Real.sqrt_mul (div_pos hmax hmin).le,
-      ← Real.sqrt_mul (by positivity)]
-    exact Real.sqrt_le_sqrt key
-  refine ⟨?_, hbound⟩
-  rcases Nat.eq_zero_or_pos n with rfl | hn
-  · refine ⟨1, 1, le_rfl, one_pos, fun x₀ => ⟨⟨_, isODESolutionOn_linear_expm A x₀,
-      by simp⟩, fun x _ _ t _ => ?_⟩⟩
-    rw [sqrt_dotProduct_fin_zero, sqrt_dotProduct_fin_zero, mul_zero]
-  have hmin := ciInf_pos_of_forall_pos hn lamP hlpos
-  have hmax : 0 < ⨆ i, lamP i := hmin.trans_le (ciInf_le_ciSup_fin hn lamP)
-  have hqmin := ciInf_pos_of_forall_pos hn lamQ hlqpos
-  refine ⟨Real.sqrt ((⨆ i, lamP i) / (⨅ i, lamP i)), (⨅ i, lamQ i) / (2 * ⨆ i, lamP i), ?_,
-    by positivity, fun x₀ => ⟨⟨_, isODESolutionOn_linear_expm A x₀, by simp⟩,
-    fun x hx h0 t ht => ?_⟩⟩
-  · rw [Real.one_le_sqrt, one_le_div hmin]
-    exact ciInf_le_ciSup_fin hn lamP
-  · rw [← h0]; exact hbound x hx t ht
-
-end S9
-
 /-! ## From `Stability/LTI.lean` -/
 
 section S10
@@ -394,35 +155,6 @@ lemma isGloballyExponentiallyStable_linear_of_bound (A : Matrix (Fin n) (Fin n) 
     fun x hx h0 t ht => ?_⟩⟩
   rw [eq_expm_mulVec_of_isODESolutionOn hx t ht, h0]
   exact hM x₀ t ht
-
-/-- `l10:pro:exponential` (part: (ii)) The origin is asymptotically stable iff
-`‖e^{At}‖₂ → 0`; in that case every trajectory converges to the origin, so asymptotic stability
-is global.
-DECISION: "global" is `IsGloballyAsymptoticallyStable` on `D = ℝⁿ`. -/
-private theorem isAsymptoticallyStable_linear_iff_expm_tendsto (A : Matrix (Fin n) (Fin n) ℝ) :
-    let f : (Fin n → ℝ) → Fin n → ℝ := fun y => A *ᵥ y
-    (IsAsymptoticallyStable f Set.univ ↔
-      Tendsto (fun t => matNorm2 (NormedSpace.exp ((t : ℝ) • A))) atTop (𝓝 0)) ∧
-    (IsAsymptoticallyStable f Set.univ →
-      (∀ x : ℝ → Fin n → ℝ, IsODESolutionOn f Set.univ (Set.Ici 0) x →
-        Tendsto x atTop (𝓝 0)) ∧
-      IsGloballyAsymptoticallyStable f Set.univ) := by
-  intro f
-  have hback : Tendsto (fun t => matNorm2 (NormedSpace.exp ((t : ℝ) • A))) atTop (𝓝 0) →
-      IsAsymptoticallyStable f Set.univ ∧ (∀ x : ℝ → Fin n → ℝ,
-        IsODESolutionOn f Set.univ (Set.Ici 0) x → Tendsto x atTop (𝓝 0)) ∧
-      IsGloballyAsymptoticallyStable f Set.univ := by
-    intro h
-    obtain ⟨M, μ, -, hμ, hb⟩ := matNorm2_expm_exp_bound_of_tendsto A h
-    have hb := sqrt_mulVec_expm_le A _ hb
-    have has := isAsymptoticallyStable_linear_of_bound A M μ hμ fun x₀ t ht => hb x₀ t ht
-    have htend : ∀ x : ℝ → Fin n → ℝ, IsODESolutionOn f Set.univ (Set.Ici 0) x →
-        Tendsto x atTop (𝓝 0) := fun x hx =>
-      tendsto_zero_of_isODESolutionOn_of_bound A M μ hμ (fun x₀ t ht => hb x₀ t ht) hx
-    exact ⟨has, htend, has, Set.eq_univ_of_forall fun x₀ =>
-      ⟨⟨_, isODESolutionOn_expm_mulVec A x₀, by simp⟩, fun x hx _ => htend x hx⟩⟩
-  exact ⟨⟨tendsto_matNorm2_expm_of_isAsymptoticallyStable A, fun h => (hback h).1⟩,
-    fun h => (hback (tendsto_matNorm2_expm_of_isAsymptoticallyStable A h)).2⟩
 
 /-- `l10:pro:exponential` (part: (iii)) If the origin is asymptotically stable it is globally
 exponentially stable: there are `M ≥ 1`, `μ > 0` with `‖e^{At}‖₂ ≤ Me^{-μt}` for all `t ≥ 0`. -/
@@ -1023,10 +755,8 @@ theorem ltvZeroStateOutput_eq (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (B : ℝ 
   have _ := hC
   have _ := hD
   refine ⟨fun t τ => rfl, fun t ht => ?_⟩
-  have hvc := ltv_variation_of_constants (Set.Ici t₀) Set.ordConnected_Ici A B u hA hB hu t₀
-    Set.self_mem_Ici 0
-  dsimp only at hvc
-  rw [hvc.2 x (by rwa [Set.inter_self]) hx₀ t ht ht, mulVec_zero, zero_add]
+  rw [eq_stm_mulVec_add_integral_of_isLTVForcedSolutionOn (Set.Ici t₀) Set.ordConnected_Ici A B u
+    hA hB hu t₀ Set.self_mem_Ici 0 x (by rwa [Set.inter_self]) hx₀ t ht ht, mulVec_zero, zero_add]
   congr 1
   have hP : IsPiecewiseContinuousOn (Set.Icc t₀ t) (fun τ => (stm A t τ, B τ, u τ)) :=
     ((isPiecewiseContinuousOn_of_continuousOn
@@ -1530,28 +1260,26 @@ theorem continuous_impulse (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) 
     (C : Matrix (Fin p) (Fin n) ℝ) : Continuous fun t => C * NormedSpace.exp ((t : ℝ) • A) * B :=
   (continuous_const.matrix_mul (continuous_expm A)).matrix_mul continuous_const
 
-/-- Helper (l12:thm:bibo): a continuous matrix function times a bounded admissible input is
-interval integrable on `[0, t]`. -/
-theorem intervalIntegrable_mulVec_of_admissible {k : ℕ} {F : ℝ → Matrix (Fin k) (Fin m) ℝ}
-    (hF : Continuous F) {u : ℝ → Fin m → ℝ} (hu : ∀ T, Admissible T u) {M : ℝ}
-    (hM : ∀ t, 0 ≤ t → ‖u t‖ ≤ M) {t : ℝ} (ht : 0 ≤ t) :
-    IntervalIntegrable (fun τ => F τ *ᵥ u τ) volume 0 t := by
-  rw [intervalIntegrable_iff_integrableOn_Ioc_of_le ht]
+/-- Helper (l12:thm:bibo): a continuous matrix function times an integrable signal is
+interval integrable. -/
+theorem intervalIntegrable_mulVec_of_integrableOn {k l : ℕ} {F : ℝ → Matrix (Fin k) (Fin l) ℝ}
+    (hF : Continuous F) {w : ℝ → Fin l → ℝ} {a b : ℝ} (hab : a ≤ b)
+    (hw : IntegrableOn w (Set.Ioc a b)) :
+    IntervalIntegrable (fun τ => F τ *ᵥ w τ) volume a b := by
+  rw [intervalIntegrable_iff_integrableOn_Ioc_of_le hab]
   obtain ⟨K, hK⟩ := isCompact_Icc.exists_bound_of_continuousOn
-    ((continuous_matNormInf.comp hF).continuousOn (s := Set.Icc 0 t))
-  have hmeas : AEStronglyMeasurable (fun τ => F τ *ᵥ u τ) (volume.restrict (Set.Ioc 0 t)) := by
+    ((continuous_matNormInf.comp hF).continuousOn (s := Set.Icc a b))
+  have hmeas : AEStronglyMeasurable (fun τ => F τ *ᵥ w τ) (volume.restrict (Set.Ioc a b)) := by
     have hF' : Continuous fun τ => Matrix.of.symm (F τ) := hF
-    have hg : Continuous fun q : (Fin k → Fin m → ℝ) × (Fin m → ℝ) => Matrix.of q.1 *ᵥ q.2 :=
+    have hg : Continuous fun q : (Fin k → Fin l → ℝ) × (Fin l → ℝ) => Matrix.of q.1 *ᵥ q.2 :=
       continuous_fst.matrix_mulVec continuous_snd
-    exact hg.comp_aestronglyMeasurable
-      (hF'.aestronglyMeasurable.prodMk (hu t).aestronglyMeasurable)
-  refine IntegrableOn.of_bound measure_Ioc_lt_top hmeas (K * M)
+    exact hg.comp_aestronglyMeasurable (hF'.aestronglyMeasurable.prodMk hw.aestronglyMeasurable)
+  refine Integrable.mono' (hw.norm.const_mul K) hmeas
     (ae_restrict_of_forall_mem measurableSet_Ioc fun τ hτ => ?_)
   have h1 := hK τ (Set.Ioc_subset_Icc_self hτ)
   rw [Function.comp_apply, Real.norm_eq_abs] at h1
-  calc ‖F τ *ᵥ u τ‖ ≤ matNormInf (F τ) * ‖u τ‖ := norm_mulVec_le_matNormInf _ _
-    _ ≤ K * M := mul_le_mul ((le_abs_self _).trans h1) (hM τ hτ.1.le) (norm_nonneg _)
-        ((abs_nonneg _).trans h1)
+  calc ‖F τ *ᵥ w τ‖ ≤ matNormInf (F τ) * ‖w τ‖ := norm_mulVec_le_matNormInf _ _
+    _ ≤ K * ‖w τ‖ := mul_le_mul_of_nonneg_right ((le_abs_self _).trans h1) (norm_nonneg _)
 
 /-- Helper (l12:thm:bibo): the zero-state output as a convolution with the impulse response. -/
 theorem forcedOutput_zero_eq (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
@@ -1603,7 +1331,8 @@ theorem isBIBOGainBound_of_integrableOn (A : Matrix (Fin n) (Fin n) ℝ)
   have hM0 : 0 ≤ M := (norm_nonneg _).trans (hM 0 le_rfl)
   have hgc : Continuous fun s => matNormInf (C * NormedSpace.exp ((s : ℝ) • A) * B) :=
     continuous_matNormInf.comp (continuous_impulse A B C)
-  have hint := intervalIntegrable_mulVec_of_admissible (continuous_expm_shift_mul A B t) hu hM ht
+  have hint := intervalIntegrable_mulVec_of_integrableOn (continuous_expm_shift_mul A B t) ht
+    (admissible_integrableOn (hu t))
   rw [forcedOutput_zero_eq A B C D u t hint]
   have h1 : ‖∫ τ in (0)..t, (C * NormedSpace.exp (((t - τ) : ℝ) • A) * B) *ᵥ u τ‖ ≤
       ∫ τ in (0)..t, matNormInf (C * NormedSpace.exp (((t - τ) : ℝ) • A) * B) * M :=
@@ -1657,12 +1386,12 @@ theorem integral_rowSum_add_le_of_isBIBOGainBound (A : Matrix (Fin n) (Fin n) �
       isFiniteMeasure_restrict.2 measure_Ioc_lt_top.ne
     exact MemLp.of_bound hmeas.aestronglyMeasurable 1 (ae_of_all _ hb)
   have hy := hη u hadm 1 (fun τ _ => hb τ) t ht
-  have hint := intervalIntegrable_mulVec_of_admissible (continuous_expm_shift_mul A B t) hadm
-    (fun τ _ => hb τ) ht
-  have hint2 := intervalIntegrable_mulVec_of_admissible
+  have hint := intervalIntegrable_mulVec_of_integrableOn (continuous_expm_shift_mul A B t) ht
+    (admissible_integrableOn (hadm t))
+  have hint2 := intervalIntegrable_mulVec_of_integrableOn
     (F := fun τ => C * NormedSpace.exp (((t - τ) : ℝ) • A) * B)
-    ((continuous_impulse A B C).comp (continuous_const.sub continuous_id)) hadm
-    (fun τ _ => hb τ) ht
+    ((continuous_impulse A B C).comp (continuous_const.sub continuous_id)) ht
+    (admissible_integrableOn (hadm t))
   rw [forcedOutput_zero_eq A B C D u t hint, mul_one] at hy
   set y := (∫ τ in (0)..t, (C * NormedSpace.exp (((t - τ) : ℝ) • A) * B) *ᵥ u τ) + D *ᵥ u t with
       hy_def
@@ -1935,13 +1664,13 @@ private theorem isLeast_bibo_gain_siso (A : Matrix (Fin n) (Fin n) ℝ) (B : Mat
     change (∫ x in (0)..t, h x) = _
     have hu : ∀ T, Admissible T (fun _ : ℝ => (![1] : Fin 1 → ℝ)) :=
       fun T => admissible_of_continuous continuous_const T
-    have hM : ∀ s : ℝ, 0 ≤ s → ‖(fun _ : ℝ => (![1] : Fin 1 → ℝ)) s‖ ≤ ‖(![1] : Fin 1 → ℝ)‖ :=
-      fun _ _ => le_rfl
-    have hint2 := intervalIntegrable_mulVec_of_admissible
+    have hint2 := intervalIntegrable_mulVec_of_integrableOn
       (F := fun τ => C * NormedSpace.exp (((t - τ) : ℝ) • A) * B)
-      ((continuous_impulse A B C).comp (continuous_const.sub continuous_id)) hu hM ht
+      ((continuous_impulse A B C).comp (continuous_const.sub continuous_id)) ht
+      (admissible_integrableOn (hu t))
     rw [forcedOutput_zero_eq A B C 0 _ t
-      (intervalIntegrable_mulVec_of_admissible (continuous_expm_shift_mul A B t) hu hM ht),
+      (intervalIntegrable_mulVec_of_integrableOn (continuous_expm_shift_mul A B t) ht
+        (admissible_integrableOn (hu t))),
       Pi.add_apply, intervalIntegral_eval
       (fun k => ⟨integrable_pi_iff.1 hint2.1 k, integrable_pi_iff.1 hint2.2 k⟩) 0,
       zero_mulVec, Pi.zero_apply, add_zero]
@@ -1996,9 +1725,9 @@ theorem isHurwitz_of_integrableOn_matNormInf_expm (A : Matrix (Fin n) (Fin n) �
   have hexp : ∀ t : ℝ, complexify (NormedSpace.exp ((t : ℝ) • A)) *ᵥ w = Complex.exp (t * μ) • w :=
       by
     intro t
-    rw [complexify_expm, exp_smul_mulVec_of_pow_mulVec_eq_zero (complexify A) μ 1 w
-      (by rw [pow_one, sub_mulVec, hw, smul_mulVec, one_mulVec, sub_self]) t]
-    simp
+    rw [Matrix.complexification_exp, Matrix.complexify_smul,
+      Matrix.exp_mulVec_of_mulVec_eq_smul _ ((t : ℂ) * μ) w
+        (by rw [smul_mulVec, hw, smul_smul]), Complex.exp_eq_exp_ℂ]
   obtain ⟨i, hi⟩ := Function.ne_iff.1 hw0
   set W := ∑ j, ‖w j‖ with hW
   have hpos : 0 < ‖w i‖ := norm_pos_iff.2 hi
@@ -2230,8 +1959,8 @@ lemma modal_impulse_entry (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (
     rw [← hAV, Matrix.mul_assoc, Matrix.mul_nonsing_inv _ hV, Matrix.mul_one]
   have h1 : (((C * NormedSpace.exp ((t : ℝ) • A) * B) a b : ℝ) : ℂ) = (complexify (C *
       NormedSpace.exp ((t : ℝ) • A) * B)) a b := rfl
-  rw [h1, complexify_mul, complexify_mul, complexify_expm, show NormedSpace.exp ((t : ℂ) •
-      complexify A) =
+  rw [h1, Matrix.complexify_mul, Matrix.complexify_mul, Matrix.complexification_exp,
+    Matrix.complexify_smul, show NormedSpace.exp ((t : ℂ) • complexify A) =
     V * diagonal (fun i => NormedSpace.exp ((t : ℂ) * lam i)) * V⁻¹ from
     exp_diag (complexify A) V lam hV hA t]
   have h2 : V * diagonal (fun i => NormedSpace.exp ((t : ℂ) * lam i)) * V⁻¹ =
@@ -2580,10 +2309,9 @@ private theorem isISSWith_of_stm_exp_bound (A : ℝ → Matrix (Fin n) (Fin n) �
       exact (matNorm2_nonneg _).trans this
     intro t₀ ht₀ u hu U hU x hx t ht
     have hU0 : 0 ≤ U := (Real.sqrt_nonneg _).trans (hU t₀ le_rfl)
-    have hvc := ltv_variation_of_constants (Set.Ici t₀) Set.ordConnected_Ici A B u
-      (hA.mono (hsub ht₀)) (hB.mono (hsub ht₀)) hu t₀ Set.self_mem_Ici (x t₀)
-    dsimp only at hvc
-    rw [hvc.2 x (by rwa [Set.inter_self]) rfl t ht ht]
+    rw [eq_stm_mulVec_add_integral_of_isLTVForcedSolutionOn (Set.Ici t₀) Set.ordConnected_Ici A B u
+      (hA.mono (hsub ht₀)) (hB.mono (hsub ht₀)) hu t₀ Set.self_mem_Ici (x t₀) x
+      (by rwa [Set.inter_self]) rfl t ht ht]
     refine (sqrt_dotProduct_add_le _ _).trans (add_le_add ?_ ?_)
     · exact (sqrt_mulVec_le_matNorm2 _ _).trans
         (mul_le_mul_of_nonneg_right (hΦ t t₀ ht₀ ht) (Real.sqrt_nonneg _))
@@ -2625,13 +2353,11 @@ private theorem isISSWith_of_stm_exp_bound (A : ℝ → Matrix (Fin n) (Fin n) �
     have hgain : IsUniformBIBOGainBound A B C D (fun v => √(v ⬝ᵥ v)) (fun v => √(v ⬝ᵥ v))
         (c * γ + d) := by
       intro t₀ ht₀ u hu U hU t ht
-      have hvc := ltv_variation_of_constants (Set.Ici t₀) Set.ordConnected_Ici A B u
-        (hA.mono (hsub ht₀)) (hB.mono (hsub ht₀)) hu t₀ Set.self_mem_Ici 0
-      dsimp only at hvc
-      obtain ⟨⟨hxf, hxf0⟩, -⟩ := hvc
-      set xf : ℝ → Fin n → ℝ := fun t => stm A t t₀ *ᵥ 0 + ∫ τ in t₀..t, stm A t τ *ᵥ (B τ *ᵥ u τ)
+      have hxf := isLTVForcedSolutionOn_stm_mulVec_add_integral (Set.Ici t₀) Set.ordConnected_Ici
+        A B u (hA.mono (hsub ht₀)) (hB.mono (hsub ht₀)) hu t₀ Set.self_mem_Ici 0
       rw [Set.inter_self] at hxf
-      have hxf0' : xf t₀ = 0 := hxf0
+      set xf : ℝ → Fin n → ℝ := fun t => stm A t t₀ *ᵥ 0 + ∫ τ in t₀..t, stm A t τ *ᵥ (B τ *ᵥ u τ)
+      have hxf0' : xf t₀ = 0 := by simp [xf]
       have key := (ltvZeroStateOutput_eq A B C D t₀ (hA.mono (hsub ht₀)) (hB.mono (hsub ht₀))
         (hC.mono (hsub ht₀)) (hD.mono (hsub ht₀)) u hu xf hxf hxf0').2 t ht
       have hx := hiss t₀ ht₀ u hu U hU xf hxf t ht
@@ -2690,9 +2416,8 @@ private theorem isISSWith_const_of_expm_bound (A : Matrix (Fin n) (Fin n) ℝ)
       filter_upwards [eventually_ge_atTop 0] with t ht
       have := hb t 0 le_rfl ht
       rwa [stm_const_eq_expm, sub_zero] at this
-    have he := isAsymptoticallyStable_linear_iff_expm_tendsto A
-    dsimp only at he
-    exact isHurwitz_of_isAsymptoticallyStable A (he.1.2 ht)
+    exact isHurwitz_of_isAsymptoticallyStable A
+      (isAsymptoticallyStable_linear_of_tendsto_matNorm2_expm A ht)
   · obtain ⟨M, μ, -, -, h⟩ := hH hA
     refine ⟨M * matNorm2 B / μ, fun t₀ ht₀ u hu U hU x hx hx0 t ht => ?_⟩
     have := h t₀ ht₀ u hu U hU x hx t ht
@@ -3068,20 +2793,8 @@ theorem exists_isLeast_l2GainBound (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
 symmetric `P` is `2 x(t)ᵀ P x'(t)`. -/
 theorem hasDerivAt_dotProduct_mulVec_self {x : ℝ → Fin n → ℝ} {x' : Fin n → ℝ} {t : ℝ}
     (P : Matrix (Fin n) (Fin n) ℝ) (hPt : Pᵀ = P) (hx : HasDerivAt x x' t) :
-    HasDerivAt (fun s => x s ⬝ᵥ (P *ᵥ x s)) (2 * (x t ⬝ᵥ (P *ᵥ x'))) t := by
-  have hPx : HasDerivAt (fun s => P *ᵥ x s) (P *ᵥ x') t := by
-    refine hasDerivAt_pi.2 fun i => ?_
-    simp only [mulVec, dotProduct]
-    exact HasDerivAt.fun_sum fun j _ => (hasDerivAt_pi.1 hx j).const_mul (P i j)
-  have h : HasDerivAt (fun s => ∑ i, x s i * (P *ᵥ x s) i)
-      (∑ i, (x' i * (P *ᵥ x t) i + x t i * (P *ᵥ x') i)) t :=
-    HasDerivAt.fun_sum fun i _ => (hasDerivAt_pi.1 hx i).mul (hasDerivAt_pi.1 hPx i)
-  have hsym : x' ⬝ᵥ (P *ᵥ x t) = x t ⬝ᵥ (P *ᵥ x') := by
-    rw [dotProduct_mulVec, ← mulVec_transpose, hPt, dotProduct_comm]
-  have hd : x' ⬝ᵥ (P *ᵥ x t) + x t ⬝ᵥ (P *ᵥ x') = 2 * (x t ⬝ᵥ (P *ᵥ x')) := by
-    rw [hsym]; ring
-  rw [← hd]
-  simpa only [dotProduct, Finset.sum_add_distrib] using h
+    HasDerivAt (fun s => x s ⬝ᵥ (P *ᵥ x s)) (2 * (x t ⬝ᵥ (P *ᵥ x'))) t :=
+  hasDerivWithinAt_univ.1 (hasDerivWithinAt_dotProduct_mulVec_self P hPt hx.hasDerivWithinAt)
 
 /-- Helper (l12:thm:boundedreal): the pointwise dissipation inequality
 `2 xᵀP(Ax + Bu) ≤ -|Cx|² + γ²|u|²` implied by the bounded-real matrix inequality. -/
@@ -3208,12 +2921,11 @@ private theorem isL2GainBound_of_boundedReal (A : Matrix (Fin n) (Fin n) ℝ) (B
     isPiecewiseContinuousOn_of_continuousOn continuousOn_const
   have hcD : IsPiecewiseContinuousOn (Set.Ici t₀) (fun _ : ℝ => (0 : Matrix (Fin p) (Fin m) ℝ)) :=
     isPiecewiseContinuousOn_of_continuousOn continuousOn_const
-  have hvc := ltv_variation_of_constants (Set.Ici t₀) Set.ordConnected_Ici (fun _ => A)
-    (fun _ => B) u hcA hcB hu t₀ Set.self_mem_Ici 0
-  dsimp only at hvc
+  have hxf := isLTVForcedSolutionOn_stm_mulVec_add_integral (Set.Ici t₀) Set.ordConnected_Ici
+    (fun _ => A) (fun _ => B) u hcA hcB hu t₀ Set.self_mem_Ici 0
   obtain ⟨x, hxs, hx0⟩ : ∃ x : ℝ → Fin n → ℝ,
       IsLTVForcedSolutionOn (Set.Ici t₀) (fun _ => A) (fun _ => B) u x ∧ x t₀ = 0 :=
-    ⟨_, by simpa only [Set.inter_self] using hvc.1.1, hvc.1.2⟩
+    ⟨_, by simpa only [Set.inter_self] using hxf, by simp⟩
   set y := ltvZeroStateOutput (fun _ => A) (fun _ => B) (fun _ => C) (fun _ => 0) t₀ u with hydef
   have hy : ∀ t, t₀ ≤ t → y t = C *ᵥ x t := by
     intro t ht
@@ -3428,16 +3140,15 @@ private theorem isBIBOStable_feedback_of_small_gain (A F : ℝ → Matrix (Fin n
     have hsub : Set.Ici t₀ ⊆ Set.Ici (0 : ℝ) := Set.Ici_subset_Ici.2 ht₀
     have hR0 : 0 ≤ R := (Real.sqrt_nonneg _).trans (hR t₀ le_rfl)
     -- the closed-loop zero-state solution
-    have hvc := ltv_variation_of_constants (Set.Ici t₀) Set.ordConnected_Ici (fun t => A t + F t)
-      (fun _ => (1 : Matrix (Fin n) (Fin n) ℝ)) r (hAF.mono hsub) (hI.mono hsub) hr t₀
-      Set.self_mem_Ici 0
-    dsimp only at hvc
-    obtain ⟨⟨hxs, hx0⟩, -⟩ := hvc
+    have hxs := isLTVForcedSolutionOn_stm_mulVec_add_integral (Set.Ici t₀) Set.ordConnected_Ici
+      (fun t => A t + F t) (fun _ => (1 : Matrix (Fin n) (Fin n) ℝ)) r (hAF.mono hsub)
+      (hI.mono hsub) hr t₀ Set.self_mem_Ici 0
     rw [Set.inter_self] at hxs
     set x : ℝ → Fin n → ℝ := fun t =>
       stm (fun t => A t + F t) t t₀ *ᵥ 0 +
         ∫ τ in t₀..t, stm (fun t => A t + F t) t τ *ᵥ ((1 : Matrix (Fin n) (Fin n) ℝ) *ᵥ r τ)
       with hxdef
+    have hx0 : x t₀ = 0 := by simp [hxdef]
     have hy : ∀ s, ltvZeroStateOutput (fun t => A t + F t) (fun _ => 1) (fun _ => 1) (fun _ => 0)
         t₀ r s = x s := fun s => by
       simp only [ltvZeroStateOutput, ltvImpulseResponse, hxdef, mulVec_zero, zero_add,
@@ -3456,11 +3167,9 @@ private theorem isBIBOStable_feedback_of_small_gain (A F : ℝ → Matrix (Fin n
       refine ⟨hc, S, hS, fun s hs hsS => (hd s hs hsS).congr_deriv ?_⟩
       simp only [hwdef, Matrix.add_mulVec, Matrix.one_mulVec]
       abel
-    have hvcA := ltv_variation_of_constants (Set.Ici t₀) Set.ordConnected_Ici A
-      (fun _ => (1 : Matrix (Fin n) (Fin n) ℝ)) w (hA.mono hsub) (hI.mono hsub) hw t₀
-      Set.self_mem_Ici 0
-    dsimp only at hvcA
-    have hxeq := fun s (hs : t₀ ≤ s) => hvcA.2 x hxA hx0 s hs hs
+    have hxeq := fun s (hs : t₀ ≤ s) => eq_stm_mulVec_add_integral_of_isLTVForcedSolutionOn
+      (Set.Ici t₀) Set.ordConnected_Ici A (fun _ => (1 : Matrix (Fin n) (Fin n) ℝ)) w
+      (hA.mono hsub) (hI.mono hsub) hw t₀ Set.self_mem_Ici 0 x hxA hx0 s hs hs
     -- maximum of ‖x‖ on [t₀, t]
     have hcont : ContinuousOn (fun s => √(x s ⬝ᵥ x s)) (Set.Icc t₀ t) :=
       (by fun_prop : Continuous fun v : Fin n → ℝ => √(v ⬝ᵥ v)).comp_continuousOn

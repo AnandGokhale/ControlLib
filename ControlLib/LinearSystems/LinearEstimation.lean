@@ -160,23 +160,15 @@ lemma HasFiniteSecondMoments.integrable_apply [IsProbabilityMeasure (volume : Me
 `Fx + c` has finite second moments when `x` does. -/
 lemma HasFiniteSecondMoments.affine [IsProbabilityMeasure (volume : Measure Ω)]
     {x : Ω → Fin n → ℝ} (hx : HasFiniteSecondMoments x) (F : Matrix (Fin p) (Fin n) ℝ)
-    (c : Fin p → ℝ) : HasFiniteSecondMoments (fun ω => F *ᵥ x ω + c) := by
-  intro i
-  simp only [Pi.add_apply, mulVec, dotProduct]
-  have h1 : MemLp (fun ω => ∑ k, F i k * x ω k) 2 :=
-    memLp_finsetSum _ fun k _ => (hx k).const_mul (F i k)
-  exact h1.add (memLp_const (c i))
+    (c : Fin p → ℝ) : HasFiniteSecondMoments (fun ω => F *ᵥ x ω + c) :=
+  hasFiniteSecondMoments_mulVec_add x hx F c
 
 /-- Helper (no book label, l23:pro:affine, l23:pro:sum, Ch. 24):
 `E[Fx + c] = FE[x] + c`. -/
 lemma meanVec_affine [IsProbabilityMeasure (volume : Measure Ω)]
     {x : Ω → Fin n → ℝ} (hx : HasFiniteSecondMoments x) (F : Matrix (Fin p) (Fin n) ℝ)
-    (c : Fin p → ℝ) : meanVec (fun ω => F *ᵥ x ω + c) = F *ᵥ meanVec x + c := by
-  funext i
-  simp only [meanVec, Pi.add_apply, mulVec, dotProduct]
-  rw [integral_add (integrable_finsetSum _ fun k _ => (hx.integrable_apply k).const_mul _)
-    (integrable_const _), integral_finsetSum _ fun k _ => (hx.integrable_apply k).const_mul _]
-  simp [MeasureTheory.integral_const_mul]
+    (c : Fin p → ℝ) : meanVec (fun ω => F *ᵥ x ω + c) = F *ᵥ meanVec x + c :=
+  meanVec_mulVec_add x hx F c
 
 /-- Helper (no book label, l23:pro:affine, l23:pro:sum, Ch. 24):
 `Cov(Fx + c, Gy + d) = F Cov(x, y) Gᵀ`. -/
@@ -187,25 +179,11 @@ lemma crossCovMat_affine [IsProbabilityMeasure (volume : Measure Ω)]
     crossCovMat (fun ω => F *ᵥ x ω + c) (fun ω => G *ᵥ y ω + d) =
       F * crossCovMat x y * Gᵀ := by
   ext i j
-  rw [Matrix.mul_apply]
-  simp_rw [Matrix.mul_apply]
-  simp only [crossCovMat, meanVec_affine hx, meanVec_affine hy, of_apply, transpose_apply]
-  have e : ∀ ω, ((F *ᵥ x ω + c) i - (F *ᵥ meanVec x + c) i) *
-      ((G *ᵥ y ω + d) j - (G *ᵥ meanVec y + d) j) =
-      ∑ k, ∑ l, F i k * G j l * ((x ω k - meanVec x k) * (y ω l - meanVec y l)) := by
-    intro ω
-    simp only [Pi.add_apply, add_sub_add_right_eq_sub, mulVec, dotProduct,
-      ← Finset.sum_sub_distrib,
-      ← mul_sub, Finset.sum_mul_sum]
-    refine Finset.sum_congr rfl fun k _ => Finset.sum_congr rfl fun l _ => by ring
-  simp_rw [e]
-  have hint : ∀ k l, Integrable (fun ω => (x ω k - meanVec x k) * (y ω l - meanVec y l)) :=
-    fun k l => ((hx k).sub (memLp_const _)).integrable_mul ((hy l).sub (memLp_const _))
-  rw [integral_finsetSum _ fun k _ => integrable_finsetSum _ fun l _ => (hint k l).const_mul _]
-  simp_rw [integral_finsetSum _ fun l _ => (hint _ l).const_mul _, MeasureTheory.integral_const_mul,
-    Finset.sum_mul]
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun l _ => Finset.sum_congr rfl fun k _ => by ring
+  simp only [crossCovMat, meanVec_affine hx, meanVec_affine hy, of_apply]
+  simp only [Pi.add_apply, add_sub_add_right_eq_sub, mulVec, dotProduct,
+    ← Finset.sum_sub_distrib, ← mul_sub]
+  rw [integral_dot_centered_mul hx hy, Matrix.mul_assoc]
+  rfl
 
 /-- Helper (no book label, l23:pro:affine, l23:pro:sum, Ch. 24):
 the cross-covariance is additive in its first argument. -/
@@ -213,12 +191,9 @@ lemma crossCovMat_add_left [IsProbabilityMeasure (volume : Measure Ω)]
     {x x' : Ω → Fin n → ℝ} {y : Ω → Fin m → ℝ} (hx : HasFiniteSecondMoments x)
     (hx' : HasFiniteSecondMoments x') (hy : HasFiniteSecondMoments y) :
     crossCovMat (x + x') y = crossCovMat x y + crossCovMat x' y := by
-  have hm : meanVec (x + x') = meanVec x + meanVec x' := by
-    funext i; simp only [meanVec, Pi.add_apply]
-    exact integral_add (hx.integrable_apply i) (hx'.integrable_apply i)
   ext i j
   rw [Matrix.add_apply]
-  simp only [crossCovMat, hm, of_apply, Pi.add_apply]
+  simp only [crossCovMat, meanVec_add x x' hx hx', of_apply, Pi.add_apply]
   have hint : ∀ (z : Ω → Fin n → ℝ), HasFiniteSecondMoments z →
       Integrable (fun ω => (z ω i - meanVec z i) * (y ω j - meanVec y j)) :=
     fun z hz => ((hz i).sub (memLp_const _)).integrable_mul ((hy j).sub (memLp_const _))
@@ -245,9 +220,8 @@ lemma HasFiniteSecondMoments.add' {x y : Ω → Fin n → ℝ} (hx : HasFiniteSe
 `E[x + y] = E[x] + E[y]`. -/
 lemma meanVec_add' [IsProbabilityMeasure (volume : Measure Ω)] {x y : Ω → Fin n → ℝ}
     (hx : HasFiniteSecondMoments x) (hy : HasFiniteSecondMoments y) :
-    meanVec (fun ω => x ω + y ω) = meanVec x + meanVec y := by
-  funext i; simp only [meanVec, Pi.add_apply]
-  exact integral_add (hx.integrable_apply i) (hy.integrable_apply i)
+    meanVec (fun ω => x ω + y ω) = meanVec x + meanVec y :=
+  meanVec_add x y hx hy
 
 /-- Helper (no book label, Ch. 24 moment algebra):
 `Cov(Fx + c, y) = F Cov(x, y)`. -/
@@ -298,87 +272,20 @@ lemma covMat_add' [IsProbabilityMeasure (volume : Measure Ω)] {x y : Ω → Fin
 /-- Helper (no book label, Ch. 24 moment algebra):
 `Σ_xᵀ = Σ_x`. -/
 lemma covMat_transpose (x : Ω → Fin n → ℝ) : (covMat x)ᵀ = covMat x :=
-  (crossCovMat_comm x x).symm
+  transpose_covMat x
 
 /-- Helper (no book label, Ch. 24 moment algebra):
 a covariance matrix is positive semidefinite. -/
 lemma covMat_posSemidef [IsProbabilityMeasure (volume : Measure Ω)] {x : Ω → Fin n → ℝ}
-    (hx : HasFiniteSecondMoments x) : (covMat x).PosSemidef := by
-  refine PosSemidef.of_dotProduct_mulVec_nonneg ?_ fun v => ?_
-  · simpa [IsHermitian, conjTranspose_eq_transpose_of_trivial] using covMat_transpose x
-  · simp only [star_trivial]
-    have h := crossCovMat_affine hx hx (Matrix.of fun (_ : Fin 1) j => v j) 0
-      (Matrix.of fun (_ : Fin 1) j => v j) 0
-    have h00 := congrFun (congrFun h 0) 0
-    have hl : (Matrix.of fun (_ : Fin 1) j => v j) * crossCovMat x x *
-        (Matrix.of fun (_ : Fin 1) j => v j)ᵀ = Matrix.of fun _ _ => v ⬝ᵥ (covMat x *ᵥ v) := by
-      ext a b
-      rw [Matrix.mul_apply]
-      simp_rw [Matrix.mul_apply]
-      simp only [of_apply, transpose_apply, dotProduct, mulVec, covMat_eq_crossCovMat,
-        Finset.sum_mul, Finset.mul_sum]
-      rw [Finset.sum_comm]
-      exact Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ => by ring
-    rw [hl] at h00
-    simp only [of_apply] at h00
-    rw [← h00]
-    simp only [crossCovMat, of_apply]
-    exact integral_nonneg fun ω => mul_self_nonneg _
+    (hx : HasFiniteSecondMoments x) : (covMat x).PosSemidef :=
+  posSemidef_covMat x hx
 
 /-- Helper (no book label, Ch. 23 moment results):
 `vᵀΣ_xv = E[(vᵀx - E[vᵀx])²]`. -/
 lemma dotProduct_covMat_mulVec [IsProbabilityMeasure (volume : Measure Ω)]
     {x : Ω → Fin n → ℝ} (hx : HasFiniteSecondMoments x) (v : Fin n → ℝ) :
-    v ⬝ᵥ (covMat x *ᵥ v) = ∫ ω, (v ⬝ᵥ x ω - ∫ ω', v ⬝ᵥ x ω') ^ 2 := by
-  have h := crossCovMat_affine hx hx (Matrix.of fun (_ : Fin 1) j => v j) 0
-    (Matrix.of fun (_ : Fin 1) j => v j) 0
-  have h00 := congrFun (congrFun h 0) 0
-  have hl : (Matrix.of fun (_ : Fin 1) j => v j) * crossCovMat x x *
-      (Matrix.of fun (_ : Fin 1) j => v j)ᵀ = Matrix.of fun _ _ => v ⬝ᵥ (covMat x *ᵥ v) := by
-    ext a b
-    rw [Matrix.mul_apply]
-    simp_rw [Matrix.mul_apply]
-    simp only [of_apply, transpose_apply, dotProduct, mulVec, covMat_eq_crossCovMat,
-      Finset.sum_mul, Finset.mul_sum]
-    rw [Finset.sum_comm]
-    exact Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ => by ring
-  rw [hl] at h00
-  simp only [of_apply] at h00
-  rw [← h00]
-  simp only [crossCovMat, of_apply, pow_two, meanVec, add_zero]
-  rfl
-
-/-- `l23:def:randomvector` A random vector in `ℝⁿ` has finite second moments if
-`E[‖x‖₂²] = ∑ᵢ E[xᵢ²] < ∞`; then its mean, covariance and second-moment matrix are
-`μ = E[x]`, `Σ = E[(x - μ)(x - μ)ᵀ]`, `M = E[xxᵀ]`, entry by entry.
-DECISION: a random vector is a measurable `x : Ω → ℝⁿ`; "finite second moments" is the
-`HasFiniteSecondMoments` (each component in `L²`), stated equivalent to integrability of `‖x‖₂²`
-with `E‖x‖₂² = ∑ᵢ E[xᵢ²]`; `μ`, `Σ`, `M` are the `meanVec`, `covMat`, `secondMomentMat`,
-stated as their entrywise unfoldings. -/
-private theorem hasFiniteSecondMoments_spec (x : Ω →
-    Fin n → ℝ)
-    (_hx : Measurable x) :
-    (HasFiniteSecondMoments x ↔ Integrable (fun ω => x ω ⬝ᵥ x ω)) ∧
-    (HasFiniteSecondMoments x → ∫ ω, x ω ⬝ᵥ x ω = ∑ i, ∫ ω, x ω i ^ 2) ∧
-    (∀ i, meanVec x i = ∫ ω, x ω i) ∧
-    (∀ i j, covMat x i j = ∫ ω, (x ω i - meanVec x i) * (x ω j - meanVec x j)) ∧
-    (∀ i j, secondMomentMat x i j = ∫ ω, x ω i * x ω j) := by
-  have hdot : ∀ ω, x ω ⬝ᵥ x ω = ∑ i, x ω i ^ 2 := fun ω => by
-    simp [dotProduct, sq]
-  have hmi : ∀ i, Measurable fun ω => x ω i := fun i => (measurable_pi_apply i).comp _hx
-  refine ⟨⟨fun h => ?_, fun h i => ?_⟩, fun h => ?_, fun _ => rfl, fun _ _ => rfl,
-    fun _ _ => rfl⟩
-  · simp_rw [hdot]
-    exact integrable_finsetSum _ fun i _ => (memLp_two_iff_integrable_sq
-      (hmi i).aestronglyMeasurable).1 (h i)
-  · rw [memLp_two_iff_integrable_sq (hmi i).aestronglyMeasurable]
-    refine h.mono' ((hmi i).pow_const 2).aestronglyMeasurable (Eventually.of_forall fun ω => ?_)
-    rw [Real.norm_eq_abs, abs_of_nonneg (sq_nonneg _), hdot]
-    exact Finset.single_le_sum (f := fun j => x ω j ^ 2) (fun j _ => sq_nonneg _)
-      (Finset.mem_univ i)
-  · simp_rw [hdot]
-    exact MeasureTheory.integral_finsetSum _ fun i _ => (memLp_two_iff_integrable_sq
-      (hmi i).aestronglyMeasurable).1 (h i)
+    v ⬝ᵥ (covMat x *ᵥ v) = ∫ ω, (v ⬝ᵥ x ω - ∫ ω', v ⬝ᵥ x ω') ^ 2 :=
+  (dotProduct_covMat_mulVec_eq_variance x hx v).trans (variance_eq_integral (hx.dot v).aemeasurable)
 
 /-- `gaussianPdf μ Σ v`: the Gaussian density
 `(2π)^{-n/2} (det Σ)^{-1/2} exp(-½ (v - μ)ᵀ Σ⁻¹ (v - μ))` on `ι → ℝ`, `n = |ι|`. It is the density
@@ -514,20 +421,6 @@ def IsGaussianVecPSD {ι : Type*} (x : Ω → ι → ℝ) (μ : ι → ℝ)
   Sᵀ = S ∧ S.PosSemidef ∧ ∃ (k : ℕ) (G : Matrix ι (Fin k) ℝ) (w : Ω → Fin k → ℝ),
     G * Gᵀ = S ∧ IsGaussianVec w 0 1 ∧ ∀ ω, x ω = μ + G *ᵥ w ω
 
-/-- `l24:def:gaussian` For `μ ∈ ℝⁿ` and `Σ = Σᵀ > 0`, `x ~ 𝒩(μ, Σ)` if it has the density
-`p_x(v) = (2π)^{-n/2}(det Σ)^{-1/2} exp(-½(v - μ)ᵀΣ⁻¹(v - μ))`; `w ~ 𝒩(0, I)` is standard.
-DECISION: the `IsGaussianVec x μ Σ` (`x` measurable with law `gaussianMeasure μ Σ`, Lebesgue
-measure with density `gaussianPdf μ Σ`), stated as its unfolding; standard is
-`IsGaussianVec w 0 1`. -/
-private theorem isGaussianVec_spec (x : Ω → Fin n → ℝ) (μ : Fin n → ℝ) (S : Matrix (Fin n) (Fin n)
-    ℝ) :
-    (IsGaussianVec x μ S ↔ Sᵀ = S ∧ S.PosDef ∧ Measurable x ∧
-      volume.map x = volume.withDensity fun v => ENNReal.ofReal (gaussianPdf μ S v)) ∧
-    ∀ v, gaussianPdf μ S v = (2 * Real.pi) ^ (-(n : ℝ) / 2) * S.det ^ (-(1 : ℝ) / 2) *
-      Real.exp (-(1 / 2) * ((v - μ) ⬝ᵥ (S⁻¹ *ᵥ (v - μ)))) := by
-  refine ⟨Iff.rfl, fun v => ?_⟩
-  simp only [gaussianPdf, Fintype.card_fin]
-
 set_option backward.isDefEq.respectTransparency false in
 /-- Helper (no book label, l24:lem:standard, l24:pro:moments):
 Fubini–Tonelli for a product of functions of separate coordinates. -/
@@ -613,12 +506,10 @@ lemma gaussianPdf_affine {n : ℕ} (G : Matrix (Fin n) (Fin n) ℝ) (hG : IsUnit
     hq]
   ring
 
-/-- Helper (no book label, l24:lem:standard, l24:pro:moments):
-the Gaussian density is measurable. -/
-lemma measurable_ofReal_gaussianPdf {ι : Type*} [Fintype ι] [DecidableEq ι] (μ : ι → ℝ)
-    (S : Matrix ι ι ℝ) :
-    Measurable fun u : ι → ℝ => ENNReal.ofReal (gaussianPdf μ S u) := by
-  refine ENNReal.measurable_ofReal.comp (Continuous.measurable ?_)
+/-- Helper (no book label, l24:thm:condgauss): the Gaussian density is measurable. -/
+lemma measurable_gaussianPdf {ι : Type*} [Fintype ι] [DecidableEq ι] (μ : ι → ℝ)
+    (S : Matrix ι ι ℝ) : Measurable (gaussianPdf μ S) := by
+  refine Continuous.measurable ?_
   have h1 : Continuous fun u : ι → ℝ => S⁻¹ *ᵥ (u - μ) :=
     (Matrix.toLin' S⁻¹).continuous_of_finiteDimensional.comp (continuous_id.sub continuous_const)
   have h2 : Continuous fun u : ι → ℝ => (u - μ) ⬝ᵥ (S⁻¹ *ᵥ (u - μ)) :=
@@ -656,7 +547,7 @@ lemma map_affine_gaussianMeasure_zero_one {n : ℕ} (G : Matrix (Fin n) (Fin n) 
       (continuous_id.sub continuous_const)).measurable
   have hinv : ∀ w, G⁻¹ *ᵥ ((G *ᵥ w + μ) - μ) = w := fun w => by
     rw [add_sub_cancel_right, mulVec_mulVec, nonsing_inv_mul _ hG, one_mulVec]
-  have hp0m := measurable_ofReal_gaussianPdf (0 : Fin n → ℝ) 1
+  have hp0m := (measurable_gaussianPdf (0 : Fin n → ℝ) 1).ennreal_ofReal
   have hm2 : Measurable fun v => ENNReal.ofReal (gaussianPdf 0 1 (G⁻¹ *ᵥ (v - μ))) :=
     hp0m.comp heinvm
   ext s hs
@@ -1167,7 +1058,7 @@ lemma map_piCongrLeft_gaussianMeasure {ι κ : Type*} [Fintype ι] [DecidableEq 
     withDensity_apply _ (E.measurable hs), withDensity_apply _ hs,
     ← (volume_measurePreserving_piCongrLeft (fun _ => ℝ) e).setLIntegral_comp_preimage hs]
   · exact setLIntegral_congr_fun (E.measurable hs) fun v _ => by rw [← hpdf v]
-  · exact measurable_ofReal_gaussianPdf _ _
+  · exact (measurable_gaussianPdf _ _).ennreal_ofReal
 
 /-- Helper (no book label, l24:ex:condplane): relabeling the coordinates of `x ~ 𝒩(μ, Σ)` by
 `e : ι ≃ κ` gives `𝒩(μ ∘ e⁻¹, Σ` reindexed`)`. -/
@@ -1207,27 +1098,48 @@ lemma isGaussian_gaussianMeasure {ι : Type*} [Fintype ι] [DecidableEq ι] (μ 
   rw [hL]
   infer_instance
 
-/-- `l24:pro:uncorr` If `(x, y)` is jointly Gaussian with positive definite joint covariance and
-`x`, `y` are uncorrelated (`Σ_xy = 0`), they are independent.
-DECISION: jointly Gaussian is `IsGaussianVec` of `Sum.elim (x ω) (y ω)` (which includes the
-positive definite covariance). -/
-private theorem indepFun_of_gaussian_uncorrelated
-    (x : Ω → Fin n → ℝ)
-    (y : Ω → Fin m → ℝ) (μ : Fin n ⊕ Fin m → ℝ) (S : Matrix (Fin n ⊕ Fin m) (Fin n ⊕ Fin m) ℝ)
-    (_hxy : IsGaussianVec (fun ω => Sum.elim (x ω) (y ω)) μ S) (_hc : crossCovMat x y = 0) :
-    IndepFun x y := by
-  obtain ⟨-, hS, hzm, hlaw⟩ := _hxy
-  have : IsGaussian (volume.map fun ω => Sum.elim (x ω) (y ω)) :=
-    hlaw ▸ isGaussian_gaussianMeasure μ S hS
-  have hz : HasGaussianLaw (fun ω => Sum.elim (x ω) (y ω)) volume :=
-    IsGaussian.hasGaussianLaw hzm.aemeasurable
-  let P : (Fin n ⊕ Fin m → ℝ) →L[ℝ] (Fin n → ℝ) × (Fin m → ℝ) :=
-    (ContinuousLinearMap.pi fun i => ContinuousLinearMap.proj (Sum.inl i)).prod
-      (ContinuousLinearMap.pi fun j => ContinuousLinearMap.proj (Sum.inr j))
-  have hpair : HasGaussianLaw (fun ω => (fun i => x ω i, fun j => y ω j)) volume :=
-    hz.map_fun P
-  exact hpair.indepFun_of_covariance_eval (X := fun i ω => x ω i) (Y := fun j ω => y ω j)
-    fun i j => congrFun (congrFun _hc i) j
+/-- Conditioning on an independent variable: if `e` and `r` are independent and `F` is measurable,
+then for almost every `c` (law of `e`) the conditional distribution of `F(e, r)` given `e = c` is
+the law of `F(c, r)`. -/
+@[blueprint "lem:condDistrib-comp-prodMk-of-indepFun"
+  (title := "Conditioning a function of two independent variables on one of them")
+  (latexEnv := "lemma")
+  (statement := /-- Let $\mu$ be a finite measure on $\Omega$, let $e : \Omega \to \mathcal{B}$
+    and $r : \Omega \to \mathcal{C}$ be $\mu$-almost everywhere measurable and independent, and
+    let $F : \mathcal{B} \times \mathcal{C} \to \mathcal{E}$ be measurable, with $\mathcal{E}$ a
+    nonempty standard Borel space. Then for almost every $c$ (with respect to the law of $e$) the
+    conditional distribution of $F(e, r)$ given $e = c$ is the law of $F(c, r)$.
+  -/)
+  (proof := /-- By independence the joint law of $(e, r)$ is the product of the two laws, so the
+    joint law of $(e, F(e, r))$ is the law of $e$ composed with the kernel
+    $c \mapsto$ (law of $F(c, r)$). The conditional distribution is the almost everywhere unique
+    such kernel. -/)]
+theorem condDistrib_comp_prodMk_of_indepFun {Ω β γ E : Type*} [MeasurableSpace Ω]
+    [MeasurableSpace β] [MeasurableSpace γ] [MeasurableSpace E] [StandardBorelSpace E] [Nonempty E]
+    {μ : Measure Ω} [IsFiniteMeasure μ] {e : Ω → β} {r : Ω → γ} (he : AEMeasurable e μ)
+    (hr : AEMeasurable r μ) (hind : IndepFun e r μ) {F : β × γ → E} (hF : Measurable F) :
+    condDistrib (fun ω => F (e ω, r ω)) e μ =ᵐ[μ.map e]
+      fun c => (μ.map r).map fun u => F (c, u) := by
+  let κ : ProbabilityTheory.Kernel β E :=
+    Kernel.map (Kernel.id ×ₖ Kernel.const β (μ.map r)) F
+  have hκ : ∀ c, κ c = (μ.map r).map fun u => F (c, u) := fun c => by
+    rw [Kernel.map_apply _ hF, Kernel.prod_apply, Kernel.id_apply, Kernel.const_apply,
+      Measure.dirac_prod, Measure.map_map hF measurable_prodMk_left]
+    rfl
+  have hh : Measurable fun p : β × γ => (p.1, F p) := measurable_fst.prodMk hF
+  have hjoint : μ.map (fun ω => (e ω, F (e ω, r ω))) = μ.map e ⊗ₘ κ := by
+    rw [show (fun ω => (e ω, F (e ω, r ω))) = (fun p : β × γ => (p.1, F p)) ∘ fun ω => (e ω, r ω)
+        from rfl, ← AEMeasurable.map_map_of_aemeasurable hh.aemeasurable (he.prodMk hr),
+      (indepFun_iff_map_prod_eq_prod_map_map he hr).mp hind]
+    ext s hs
+    rw [Measure.map_apply hh hs, Measure.prod_apply (hh hs), Measure.compProd_apply hs]
+    refine lintegral_congr fun c => ?_
+    rw [hκ, Measure.map_apply (by fun_prop) (measurable_prodMk_left hs)]
+    rfl
+  have hcd := condDistrib_ae_eq_of_measure_eq_compProd he
+    (hF.comp_aemeasurable (he.prodMk hr)) hjoint
+  filter_upwards [hcd] with c hc
+  exact hc.trans (hκ c)
 
 /-- Conditioning on an independent error: if `y ∈ ℝᵐ` and `ẽ ∈ ℝⁿ` are measurable, independent
 and have densities `p_y`, `p_ẽ` (measurable, nonnegative, with laws `p_y dη` and `p_ẽ dv`),
@@ -1271,33 +1183,11 @@ theorem condDistrib_add_indep_density [IsProbabilityMeasure (volume : Measure Ω
     ∀ᵐ η ∂(volume.map y),
       condDistrib x y volume η = volume.withDensity fun v => ENNReal.ofReal (pe (v - g η)) := by
   intro x
-  set νe : Measure (Fin n → ℝ) := volume.map e with hνe
-  let κ : ProbabilityTheory.Kernel (Fin m → ℝ) (Fin n → ℝ) :=
-    Kernel.map (Kernel.deterministic g _hg ×ₖ Kernel.const _ νe) (fun p => p.1 + p.2)
-  have hκ : ∀ η, κ η = νe.map (fun u => g η + u) := by
-    intro η
-    rw [Kernel.map_apply _ measurable_add, Kernel.prod_apply, Kernel.deterministic_apply,
-      Kernel.const_apply, Measure.dirac_prod, Measure.map_map measurable_add measurable_prodMk_left]
-    rfl
-  have : IsProbabilityMeasure νe :=
-    (Measure.isProbabilityMeasure_map_iff _he.aemeasurable).mpr inferInstance
-  have hxm : Measurable x := (_hg.comp _hy).add _he
-  have hjoint : volume.map (fun ω => (y ω, x ω)) = volume.map y ⊗ₘ κ := by
-    have hh : Measurable fun p : (Fin m → ℝ) × (Fin n → ℝ) => (p.1, g p.1 + p.2) :=
-      measurable_fst.prodMk ((_hg.comp measurable_fst).add measurable_snd)
-    have e1 : (fun ω => (y ω, x ω)) =
-        (fun p : (Fin m → ℝ) × (Fin n → ℝ) => (p.1, g p.1 + p.2)) ∘ fun ω => (y ω, e ω) := rfl
-    rw [e1, ← Measure.map_map hh (_hy.prodMk _he),
-      (indepFun_iff_map_prod_eq_prod_map_map _hy.aemeasurable _he.aemeasurable).mp _hind]
-    ext s hs
-    rw [Measure.map_apply hh hs, Measure.prod_apply (hh hs), Measure.compProd_apply hs]
-    refine lintegral_congr fun η => ?_
-    rw [hκ, Measure.map_apply (measurable_const_add _) (measurable_prodMk_left hs)]
-    rfl
-  have hcd :=
-    condDistrib_ae_eq_of_measure_eq_compProd _hy.aemeasurable hxm.aemeasurable hjoint
+  have hcd : condDistrib x y volume =ᵐ[volume.map y] fun η => (volume.map e).map fun u => g η + u :=
+    condDistrib_comp_prodMk_of_indepFun _hy.aemeasurable _he.aemeasurable _hind
+      (F := fun q => g q.1 + q.2) (by fun_prop)
   filter_upwards [hcd] with η hη
-  rw [hη, hκ, _hlawe]
+  rw [hη, _hlawe]
   ext t ht
   rw [Measure.map_apply (measurable_const_add _) ht,
     withDensity_apply _ ((measurable_const_add _) ht), withDensity_apply _ ht]
@@ -1418,16 +1308,6 @@ lemma fromBlocks_schur_posDef {n m : ℕ} (Sx : Matrix (Fin n) (Fin n) ℝ)
     have h0 : (fromBlocks Sx Sxy Sxyᵀ Sy).det ≠ 0 := hS.det_pos.ne'
     rw [hd] at h0
     exact isUnit_iff_ne_zero.mpr (right_ne_zero_of_mul h0)
-
-/-- Helper (no book label, l24:thm:condgauss): the Gaussian density is measurable. -/
-lemma measurable_gaussianPdf {ι : Type*} [Fintype ι] [DecidableEq ι] (μ : ι → ℝ)
-    (S : Matrix ι ι ℝ) : Measurable (gaussianPdf μ S) := by
-  refine Continuous.measurable ?_
-  have h1 : Continuous fun u : ι → ℝ => S⁻¹ *ᵥ (u - μ) :=
-    (Matrix.toLin' S⁻¹).continuous_of_finiteDimensional.comp (continuous_id.sub continuous_const)
-  have h2 : Continuous fun u : ι → ℝ => (u - μ) ⬝ᵥ (S⁻¹ *ᵥ (u - μ)) :=
-    (continuous_id.sub continuous_const).dotProduct h1
-  exact continuous_const.mul (Real.continuous_exp.comp (continuous_const.mul h2))
 
 /-- Helper (no book label, l24:thm:condgauss): the Gaussian density is nonnegative. -/
 lemma gaussianPdf_nonneg {ι : Type*} [Fintype ι] [DecidableEq ι] (μ : ι → ℝ)
@@ -1639,27 +1519,6 @@ private theorem gaussian_conditioning [IsProbabilityMeasure (volume : Measure Ω
   exact ⟨h1, h2, h3⟩
 
 end S7
-
-/-! ## From `Foundations/Spectrum.lean` -/
-
-section S11
-
-open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
-open scoped Matrix
-variable {n m p : ℕ}
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l04:thm:schur` If `λ₁, …, λₙ` are the eigenvalues of `A`, with repetition, in any order,
-there is a unitary `U` (`UᴴU = I`) with `UᴴAU` upper triangular with diagonal `λ₁, …, λₙ` in that
-order.
-DECISION: "the eigenvalues listed with repetition" is `χ_A = ∏ᵢ (X - λᵢ)`. -/
-private theorem schur (A : Matrix (Fin n) (Fin n) ℂ) (lam : Fin n → ℂ)
-    (hlam : A.charpoly = ∏ i, (Polynomial.X - Polynomial.C (lam i))) :
-    ∃ U : Matrix (Fin n) (Fin n) ℂ, Uᴴ * U = 1 ∧
-      (∀ i j, j < i → (Uᴴ * A * U) i j = 0) ∧ ∀ i, (Uᴴ * A * U) i i = lam i :=
-  schur_triangularization_rclike n A lam hlam
-
-end S11
 
 /-! ## From `Estimation/LinearEstimation.lean` -/
 
@@ -1973,20 +1832,8 @@ private theorem affineEstimator_errorCov [IsProbabilityMeasure (volume : Measure
 lemma integral_dotProduct_self_eq [IsProbabilityMeasure (volume : Measure Ω)]
     {e : Ω → Fin n → ℝ} (he : HasFiniteSecondMoments e) :
     ∫ ω, e ω ⬝ᵥ e ω = trace (covMat e) + meanVec e ⬝ᵥ meanVec e := by
-  simp only [dotProduct, trace, diag]
-  have hint : ∀ i ∈ (Finset.univ : Finset (Fin n)),
-      Integrable (fun ω => e ω i * e ω i) := fun i _ => (he i).integrable_mul (he i)
-  rw [integral_finsetSum _ hint, ← Finset.sum_add_distrib]
-  refine Finset.sum_congr rfl fun i _ => ?_
-  have hv := variance_eq_sub (he i)
-  rw [variance_eq_integral (he i).aemeasurable] at hv
-  have hc : covMat e i i = ∫ ω, (e ω i - meanVec e i) ^ 2 := by
-    simp only [covMat, of_apply, pow_two]
-  rw [hc]
-  change ∫ a, e a i * e a i = (∫ ω, (e ω i - ∫ x, e x i) ^ 2) + (∫ x, e x i) * ∫ x, e x i
-  rw [hv]
-  simp only [Pi.pow_apply, pow_two]
-  ring
+  simpa using (integral_dotProduct_mulVec_eq_trace_mul_secondMomentMat e he 1).trans
+    (trace_mul_secondMomentMat e he 1 transpose_one)
 
 /-- Helper (no book label, l24:thm:mvle, l24:pro:orthogonality):
 `Tr(MSMᵀ) ≥ 0` for `S ≥ 0`. -/
@@ -2223,16 +2070,6 @@ private theorem linearMeasurement_estimator [IsProbabilityMeasure (volume : Meas
     rw [this]
     simpa [conjTranspose_eq_transpose_of_trivial] using
       _hpos.inv.posSemidef.conjTranspose_mul_mul_same (C * covMat x)
-
-/-- `l24:thm:linmeas` (part: `Σ_v > 0` suffices) `CΣ_xCᵀ + Σ_v > 0` holds whenever `Σ_v > 0`. -/
-private theorem linearMeasurement_estimator_posDef [IsProbabilityMeasure (volume : Measure Ω)]
-    (x : Ω → Fin n → ℝ)
-    (v : Ω → Fin m → ℝ) (_hx : HasFiniteSecondMoments x) (_hv : HasFiniteSecondMoments v)
-    (C : Matrix (Fin m) (Fin n) ℝ) (_hSv : (covMat v).PosDef) :
-    (C * covMat x * Cᵀ + covMat v).PosDef := by
-  have h := (covMat_posSemidef _hx).mul_mul_conjTranspose_same C
-  rw [conjTranspose_eq_transpose_of_trivial] at h
-  exact PosDef.posSemidef_add h _hSv
 
 /-- `l24:pro:information` For `Σ_x > 0`, `Σ_v > 0`, the gain and error covariance of
 `l24:thm:linmeas` are `L = (CᵀΣ_v⁻¹C + Σ_x⁻¹)⁻¹CᵀΣ_v⁻¹` and `Λ = (CᵀΣ_v⁻¹C + Σ_x⁻¹)⁻¹`, so
@@ -2633,20 +2470,6 @@ private theorem linearMeasurement_limit_noiseFree (C : Matrix (Fin m) (Fin n) �
   · rintro rfl rfl
     simp [zs]
 
-/-- `l24:def:mmse` For `x`, `y` with finite second moments, an MMSE estimator of `x` from `y` is a
-function `φ⋆ : ℝᵐ → ℝⁿ` minimizing `J(φ) = E[‖φ(y) - x‖₂²]` over all `φ` for which the expectation
-is finite.
-DECISION: the `IsMMSEEstimator`: `φ` ranges over Borel measurable functions with integrable
-squared error (so that `φ(y)` is a random vector and `J(φ)` is finite), and `φ⋆` is one of them. -/
-private theorem isMMSEEstimator_spec (x : Ω → Fin n → ℝ)
-    (y : Ω → Fin m → ℝ) (_hx : HasFiniteSecondMoments x) (_hy : HasFiniteSecondMoments y)
-    (φs : (Fin m → ℝ) → Fin n → ℝ) :
-    IsMMSEEstimator φs x y ↔ Measurable φs ∧
-      Integrable (fun ω => (φs (y ω) - x ω) ⬝ᵥ (φs (y ω) - x ω)) ∧
-      ∀ φ : (Fin m → ℝ) → Fin n → ℝ, Measurable φ →
-        Integrable (fun ω => (φ (y ω) - x ω) ⬝ᵥ (φ (y ω) - x ω)) → mse φs x y ≤ mse φ x y := by
-  exact Iff.rfl
-
 /-- Helper (no book label, l24:thm:condmean): `∫ f (g - E[g | m]) = 0` for `m`-measurable
 `f ∈ L²` and `g ∈ L²`. -/
 lemma integral_mul_sub_condExp_eq_zero [IsProbabilityMeasure (volume : Measure Ω)]
@@ -2712,7 +2535,7 @@ private theorem condExp_isMMSEEstimator [IsProbabilityMeasure (volume : Measure 
     intro φ hφ hint
     have hφym : Measurable fun ω => φ (y ω) - x ω := (hφ.comp _hym).sub _hxm
     have he2 : HasFiniteSecondMoments fun ω => φ (y ω) - x ω :=
-      ((hasFiniteSecondMoments_spec _ hφym).1).mpr hint
+      (hasFiniteSecondMoments_iff_integrable_dotProduct_self _ hφym).mpr hint
     have ha2 : HasFiniteSecondMoments fun ω => φ (y ω) - ce ω := fun i => by
       convert (he2 i).sub (hb2 i) using 1; funext ω; simp
     have haa : Integrable (fun ω => (φ (y ω) - ce ω) ⬝ᵥ (φ (y ω) - ce ω)) :=
@@ -3209,452 +3032,6 @@ private theorem sequential_estimator_general (N : ℕ) (mi : Fin N → ℕ) (Sx 
 end S33
 
 /-! ## From `LinearSystemsBook/Ch24.lean` (the chapter file's own proofs) -/
-
-section SChap
-
-open Matrix MeasureTheory intervalIntegral Filter Topology Polynomial Asymptotics ProbabilityTheory
-open scoped Matrix
-variable {n m p : ℕ}
-variable {Ω : Type*} [MeasureSpace Ω]
-attribute [-simp] Matrix.transpose_of
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l24:pro:linmeas` If `x ∈ ℝⁿ` (mean `μ_x`, covariance `Σ_x`) and `v ∈ ℝᵐ` (mean `v̄`, covariance
-`Σ_v`) are uncorrelated and `y = Cx + v`, then `μ_y = Cμ_x + v̄`, `Σ_xy = Σ_xCᵀ`,
-`Σ_y = CΣ_xCᵀ + Σ_v`.
-DECISION: `x`, `v` have finite second moments (so that the moments exist). -/
-private theorem linmeas_moments [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω → Fin n → ℝ)
-    (v : Ω → Fin m → ℝ) (_hx : HasFiniteSecondMoments x) (_hv : HasFiniteSecondMoments v)
-    (_hxv : crossCovMat x v = 0) (C : Matrix (Fin m) (Fin n) ℝ) :
-    let y : Ω → Fin m → ℝ := fun ω => C *ᵥ x ω + v ω
-    meanVec y = C *ᵥ meanVec x + meanVec v ∧ crossCovMat x y = covMat x * Cᵀ ∧
-      covMat y = C * covMat x * Cᵀ + covMat v :=
-  LinearSystems.linearMeasurement_moments x v _hx _hv _hxv C
-
-/-- `l24:lem:errorcov` With `Σ_y > 0` and `L⋆ = Σ_xyΣ_y⁻¹`, the error `e = Ly + m - x` of a linear
-estimator has mean `Lμ_y + m - μ_x` and covariance
-`(L - L⋆)Σ_y(L - L⋆)ᵀ + Σ_x - Σ_xyΣ_y⁻¹Σ_yx`. -/
-private theorem errorcov [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω → Fin n → ℝ)
-    (y : Ω → Fin m → ℝ) (_hx : HasFiniteSecondMoments x) (_hy : HasFiniteSecondMoments y)
-    (_hSy : (covMat y).PosDef) (L : Matrix (Fin n) (Fin m) ℝ) (d : Fin n → ℝ) :
-    let Ls := crossCovMat x y * (covMat y)⁻¹
-    let e : Ω → Fin n → ℝ := fun ω => L *ᵥ y ω + d - x ω
-    meanVec e = L *ᵥ meanVec y + d - meanVec x ∧
-      covMat e = (L - Ls) * covMat y * (L - Ls)ᵀ +
-        (covMat x - crossCovMat x y * (covMat y)⁻¹ * (crossCovMat x y)ᵀ) :=
-  LinearSystems.affineEstimator_errorCov x y _hx _hy _hSy L d
-
-/-- `l24:thm:mvle` For `x`, `y` with finite second moments and `Σ_y > 0`, put `L⋆ = Σ_xyΣ_y⁻¹`,
-`x̂ = μ_x + L⋆(y - μ_y)`, `Λ = Σ_x - Σ_xyΣ_y⁻¹Σ_yx`. (i) `x̂` is unbiased with error covariance `Λ`,
-`0 ≤ Λ ≤ Σ_x`; (ii) every linear estimator `Ly + m` has error covariance `≥ Λ`, with equality iff
-`L = L⋆`; (iii) `x̂` is the unique minimizer of the mean-square error among linear estimators, and
-its mean-square error is `Tr Λ`.
-DECISION: `x̂` is the linear estimator `φ⋆(η) = μ_x + L⋆(η - μ_y)`; "unique minimizer among linear
-estimators": a linear estimator `η ↦ Lη + d` with the same mean-square error is `φ⋆` (as a
-function). -/
-private theorem mvle [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω → Fin n → ℝ)
-    (y : Ω → Fin m → ℝ) (_hx : HasFiniteSecondMoments x) (_hy : HasFiniteSecondMoments y)
-    (_hSy : (covMat y).PosDef) :
-    let Ls := crossCovMat x y * (covMat y)⁻¹
-    let Λ := covMat x - crossCovMat x y * (covMat y)⁻¹ * (crossCovMat x y)ᵀ
-    let φs : (Fin m → ℝ) → Fin n → ℝ := fun η => meanVec x + Ls *ᵥ (η - meanVec y)
-    let e : Ω → Fin n → ℝ := fun ω => φs (y ω) - x ω
-    -- (i)
-    (meanVec e = 0 ∧ covMat e = Λ ∧ Λ.PosSemidef ∧ (covMat x - Λ).PosSemidef) ∧
-    -- (ii)
-    (∀ (L : Matrix (Fin n) (Fin m) ℝ) (d : Fin n → ℝ),
-      (covMat (fun ω => L *ᵥ y ω + d - x ω) - Λ).PosSemidef ∧
-      (covMat (fun ω => L *ᵥ y ω + d - x ω) = Λ ↔ L = Ls)) ∧
-    -- (iii)
-    (∀ (L : Matrix (Fin n) (Fin m) ℝ) (d : Fin n → ℝ),
-      mse φs x y ≤ mse (fun η => L *ᵥ η + d) x y ∧
-      (mse (fun η => L *ᵥ η + d) x y = mse φs x y → (fun η => L *ᵥ η + d) = φs)) ∧
-    mse φs x y = trace Λ :=
-  LinearSystems.minVarianceLinearEstimator_spec x y _hx _hy _hSy
-
-/-- `l24:pro:orthogonality` The estimator `x̂` of `l24:thm:mvle` is the unique unbiased linear
-estimator whose error is uncorrelated with the measurement: `E[(x̂ - x)(y - μ_y)ᵀ] = 0`.
-DECISION: hypotheses of `l24:thm:mvle`; uniqueness: an unbiased linear estimator `η ↦ Lη + d` with
-`E[(Ly + d - x)(y - μ_y)ᵀ] = 0` is `φ⋆` (as a function). -/
-private theorem orthogonality [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω → Fin n → ℝ)
-    (y : Ω → Fin m → ℝ) (_hx : HasFiniteSecondMoments x) (_hy : HasFiniteSecondMoments y)
-    (_hSy : (covMat y).PosDef) :
-    let Ls := crossCovMat x y * (covMat y)⁻¹
-    let φs : (Fin m → ℝ) → Fin n → ℝ := fun η => meanVec x + Ls *ᵥ (η - meanVec y)
-    meanVec (fun ω => φs (y ω) - x ω) = 0 ∧
-    Matrix.of (fun i j => ∫ ω, (φs (y ω) - x ω) i * (y ω j - meanVec y j)) = 0 ∧
-    ∀ (L : Matrix (Fin n) (Fin m) ℝ) (d : Fin n → ℝ),
-      meanVec (fun ω => L *ᵥ y ω + d - x ω) = 0 →
-      Matrix.of (fun i j => ∫ ω, (L *ᵥ y ω + d - x ω) i * (y ω j - meanVec y j)) = 0 →
-      (fun η => L *ᵥ η + d) = φs :=
-  LinearSystems.linearEstimator_orthogonality x y _hx _hy _hSy
-
-/-- `l24:thm:linmeas` For `x`, `v`, `y = Cx + v` as in `l24:pro:linmeas` with `CΣ_xCᵀ + Σ_v > 0`,
-the minimum-variance linear estimator of `x` from `y` is `x̂ = μ_x + L(y - Cμ_x - v̄)`,
-`L = Σ_xCᵀ(CΣ_xCᵀ + Σ_v)⁻¹`, with error covariance
-`Λ = Σ_x - Σ_xCᵀ(CΣ_xCᵀ + Σ_v)⁻¹CΣ_x ≤ Σ_x`.
-DECISION: "is the minimum-variance linear estimator" is: `L` and `Λ` are the `L⋆` and `Λ` of
-`l24:thm:mvle` for this pair, and `x̂(y)` is its estimate; the error covariance is stated directly.
-"Which holds whenever `Σ_v > 0`" is `linmeas_posDef`. -/
-private theorem linmeas [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω → Fin n → ℝ)
-    (v : Ω → Fin m → ℝ) (_hx : HasFiniteSecondMoments x) (_hv : HasFiniteSecondMoments v)
-    (_hxv : crossCovMat x v = 0) (C : Matrix (Fin m) (Fin n) ℝ)
-    (_hpos : (C * covMat x * Cᵀ + covMat v).PosDef) :
-    let y : Ω → Fin m → ℝ := fun ω => C *ᵥ x ω + v ω
-    let L := covMat x * Cᵀ * (C * covMat x * Cᵀ + covMat v)⁻¹
-    let Λ := covMat x - covMat x * Cᵀ * (C * covMat x * Cᵀ + covMat v)⁻¹ * C * covMat x
-    let xh : Ω → Fin n → ℝ := fun ω => meanVec x + L *ᵥ (y ω - C *ᵥ meanVec x - meanVec v)
-    crossCovMat x y * (covMat y)⁻¹ = L ∧
-    covMat x - crossCovMat x y * (covMat y)⁻¹ * (crossCovMat x y)ᵀ = Λ ∧
-    (∀ ω, meanVec x + (crossCovMat x y * (covMat y)⁻¹) *ᵥ (y ω - meanVec y) = xh ω) ∧
-    covMat (fun ω => xh ω - x ω) = Λ ∧ (covMat x - Λ).PosSemidef :=
-  LinearSystems.linearMeasurement_estimator x v _hx _hv _hxv C _hpos
-
-/-- `l24:thm:linmeas` (part: `Σ_v > 0` suffices) `CΣ_xCᵀ + Σ_v > 0` holds whenever `Σ_v > 0`. -/
-private theorem linmeas_posDef [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω → Fin n → ℝ)
-    (v : Ω → Fin m → ℝ) (_hx : HasFiniteSecondMoments x) (_hv : HasFiniteSecondMoments v)
-    (C : Matrix (Fin m) (Fin n) ℝ) (_hSv : (covMat v).PosDef) :
-    (C * covMat x * Cᵀ + covMat v).PosDef :=
-  LinearSystems.linearMeasurement_estimator_posDef x v _hx _hv C _hSv
-
-/-- `l24:pro:information` For `Σ_x > 0`, `Σ_v > 0`, the gain and error covariance of
-`l24:thm:linmeas` are `L = (CᵀΣ_v⁻¹C + Σ_x⁻¹)⁻¹CᵀΣ_v⁻¹` and `Λ = (CᵀΣ_v⁻¹C + Σ_x⁻¹)⁻¹`, so
-`Λ⁻¹ = Σ_x⁻¹ + CᵀΣ_v⁻¹C` and `L = ΛCᵀΣ_v⁻¹`.
-DECISION: a matrix identity, for any `Σ_x = Σ_xᵀ > 0`, `Σ_v = Σ_vᵀ > 0` (the random vectors only
-supply these matrices). -/
-private theorem information (Sx : Matrix (Fin n) (Fin n) ℝ) (Sv : Matrix (Fin m) (Fin m) ℝ)
-    (C : Matrix (Fin m) (Fin n) ℝ) (_hSx : Sx.PosDef) (_hSv : Sv.PosDef) :
-    let L := Sx * Cᵀ * (C * Sx * Cᵀ + Sv)⁻¹
-    let Λ := Sx - Sx * Cᵀ * (C * Sx * Cᵀ + Sv)⁻¹ * C * Sx
-    L = (Cᵀ * Sv⁻¹ * C + Sx⁻¹)⁻¹ * Cᵀ * Sv⁻¹ ∧ Λ = (Cᵀ * Sv⁻¹ * C + Sx⁻¹)⁻¹ ∧
-      Λ⁻¹ = Sx⁻¹ + Cᵀ * Sv⁻¹ * C ∧ L = Λ * Cᵀ * Sv⁻¹ :=
-  LinearSystems.linearMeasurement_information_form Sx Sv C _hSx _hSv
-
-/-- `l24:thm:regls` For `Σ_x > 0`, `Σ_v > 0`, the estimate `x̂` of `l24:thm:linmeas` is the unique
-minimizer over `z ∈ ℝⁿ` of `J(z) = (y - v̄ - Cz)ᵀΣ_v⁻¹(y - v̄ - Cz) + (z - μ_x)ᵀΣ_x⁻¹(z - μ_x)`, and
-the Hessian of `J` is `2Λ⁻¹`.
-DECISION: stated for every measured value `η` of `y` and any `μ_x`, `v̄`, `Σ_x`, `Σ_v > 0`; the
-Hessian `H` of the quadratic `J` is given by `J(z + h) + J(z - h) - 2J(z) = hᵀHh` for all `z`,
-`h`. -/
-private theorem regls (Sx : Matrix (Fin n) (Fin n) ℝ) (Sv : Matrix (Fin m) (Fin m) ℝ)
-    (C : Matrix (Fin m) (Fin n) ℝ) (_hSx : Sx.PosDef) (_hSv : Sv.PosDef) (μx : Fin n → ℝ)
-    (vbar η : Fin m → ℝ) :
-    let L := Sx * Cᵀ * (C * Sx * Cᵀ + Sv)⁻¹
-    let Λ := Sx - Sx * Cᵀ * (C * Sx * Cᵀ + Sv)⁻¹ * C * Sx
-    let xh := μx + L *ᵥ (η - C *ᵥ μx - vbar)
-    let J : (Fin n → ℝ) → ℝ := fun z =>
-      (η - vbar - C *ᵥ z) ⬝ᵥ (Sv⁻¹ *ᵥ (η - vbar - C *ᵥ z)) + (z - μx) ⬝ᵥ (Sx⁻¹ *ᵥ (z - μx))
-    (∀ z, J xh ≤ J z) ∧ (∀ z, J z = J xh → z = xh) ∧
-      ∀ z h, J (z + h) + J (z - h) - 2 * J z = h ⬝ᵥ ((2 • Λ⁻¹) *ᵥ h) :=
-  LinearSystems.regularizedLeastSquares_estimator Sx Sv C _hSx _hSv μx vbar η
-
-/-- `l24:cor:ridge` If `μ_x = 0`, `v̄ = 0`, `Σ_x = α²I`, `Σ_v = β²I`, then
-`x̂ = (CᵀC + (β/α)²I)⁻¹Cᵀy`, the minimizer of `‖y - Cz‖₂² + (β/α)²‖z‖₂²`.
-DECISION: `α, β > 0` (so that the covariances are positive definite); `x̂` is the formula of
-`l24:thm:linmeas` at a measured value `η`; "the minimizer" includes uniqueness. -/
-private theorem ridge (C : Matrix (Fin m) (Fin n) ℝ) (α β : ℝ) (_hα : 0 < α) (_hβ : 0 < β)
-    (η : Fin m → ℝ) :
-    let Sx : Matrix (Fin n) (Fin n) ℝ := α ^ 2 • 1
-    let Sv : Matrix (Fin m) (Fin m) ℝ := β ^ 2 • 1
-    let xh := (0 : Fin n → ℝ) + (Sx * Cᵀ * (C * Sx * Cᵀ + Sv)⁻¹) *ᵥ (η - C *ᵥ 0 - 0)
-    let K : (Fin n → ℝ) → ℝ := fun z => (η - C *ᵥ z) ⬝ᵥ (η - C *ᵥ z) + (β / α) ^ 2 * (z ⬝ᵥ z)
-    xh = (Cᵀ * C + (β / α) ^ 2 • (1 : Matrix (Fin n) (Fin n) ℝ))⁻¹ *ᵥ (Cᵀ *ᵥ η) ∧
-      (∀ z, K xh ≤ K z) ∧ ∀ z, K z = K xh → z = xh :=
-  LinearSystems.ridge_estimator C α β _hα _hβ η
-
-/-- `l24:pro:limits` (part: i, uninformative prior) With `v̄ = 0`, `Σ_v > 0`, `C` of full column
-rank and `Σ_x = α²Σ₀`, `Σ₀ > 0`: as `α → ∞`, `x̂ → (CᵀΣ_v⁻¹C)⁻¹CᵀΣ_v⁻¹y` and `Λ → (CᵀΣ_v⁻¹C)⁻¹`; the
-limit is the weighted least-squares solution (minimizer of `(y - Cz)ᵀΣ_v⁻¹(y - Cz)`), and for
-`Σ_v = β²I` it is the least-squares solution `(CᵀC)⁻¹Cᵀy`.
-DECISION: `x̂`, `Λ` are the formulas of `l24:thm:linmeas` at a measured value `η`, for any prior
-mean `μ_x`; "the weighted least-squares solution of Exercise l03:prob:wls" is stated as the
-minimizer of the weighted residual; `β ≠ 0`. -/
-private theorem limits_prior (C : Matrix (Fin m) (Fin n) ℝ) (_hC : C.rank = n)
-    (Sv : Matrix (Fin m) (Fin m) ℝ) (S0 : Matrix (Fin n) (Fin n) ℝ) (_hSv : Sv.PosDef)
-    (_hS0 : S0.PosDef) (μx : Fin n → ℝ) (η : Fin m → ℝ) :
-    let xh : ℝ → Fin n → ℝ := fun α =>
-      μx + ((α ^ 2 • S0) * Cᵀ * (C * (α ^ 2 • S0) * Cᵀ + Sv)⁻¹) *ᵥ (η - C *ᵥ μx)
-    let Λ : ℝ → Matrix (Fin n) (Fin n) ℝ := fun α =>
-      α ^ 2 • S0 - (α ^ 2 • S0) * Cᵀ * (C * (α ^ 2 • S0) * Cᵀ + Sv)⁻¹ * C * (α ^ 2 • S0)
-    let zwls := ((Cᵀ * Sv⁻¹ * C)⁻¹ * Cᵀ * Sv⁻¹) *ᵥ η
-    Tendsto xh atTop (𝓝 zwls) ∧ Tendsto Λ atTop (𝓝 (Cᵀ * Sv⁻¹ * C)⁻¹) ∧
-    (∀ z, (η - C *ᵥ zwls) ⬝ᵥ (Sv⁻¹ *ᵥ (η - C *ᵥ zwls)) ≤ (η - C *ᵥ z) ⬝ᵥ (Sv⁻¹ *ᵥ (η - C *ᵥ z))) ∧
-    ∀ β : ℝ, β ≠ 0 → Sv = β ^ 2 • 1 → zwls = ((Cᵀ * C)⁻¹ * Cᵀ) *ᵥ η :=
-  LinearSystems.linearMeasurement_limit_uninformative C _hC Sv S0 _hSv _hS0 μx η
-
-/-- `l24:pro:limits` (part: ii, noise-free measurement) With `v̄ = 0`, `C` of full row rank,
-`Σ_x > 0`, `Σ_v = β²I`: as `β → 0`, `x̂ → μ_x + Σ_xCᵀ(CΣ_xCᵀ)⁻¹(y - Cμ_x)` and
-`Λ → Σ_x - Σ_xCᵀ(CΣ_xCᵀ)⁻¹CΣ_x`; the limit satisfies `Cx̂ = y` and minimizes
-`(z - μ_x)ᵀΣ_x⁻¹(z - μ_x)` among the solutions of `Cz = y`; for `μ_x = 0`, `Σ_x = I` it is the
-minimum-norm solution `Cᵀ(CCᵀ)⁻¹y`.
-DECISION: `β → 0` from above (`𝓝[>] 0`); formulas of `l24:thm:linmeas` at a measured value `η`; the
-minimum-norm solution of `l03:thm:minnorm` is `Cᵀ(CCᵀ)⁻¹η`. -/
-private theorem limits_noisefree (C : Matrix (Fin m) (Fin n) ℝ) (_hC : C.rank = m)
-    (Sx : Matrix (Fin n) (Fin n) ℝ) (_hSx : Sx.PosDef) (μx : Fin n → ℝ) (η : Fin m → ℝ) :
-    let xh : ℝ → Fin n → ℝ := fun β =>
-      μx + (Sx * Cᵀ * (C * Sx * Cᵀ + β ^ 2 • (1 : Matrix (Fin m) (Fin m) ℝ))⁻¹) *ᵥ (η - C *ᵥ μx)
-    let Λ : ℝ → Matrix (Fin n) (Fin n) ℝ := fun β =>
-      Sx - Sx * Cᵀ * (C * Sx * Cᵀ + β ^ 2 • (1 : Matrix (Fin m) (Fin m) ℝ))⁻¹ * C * Sx
-    let zs := μx + (Sx * Cᵀ * (C * Sx * Cᵀ)⁻¹) *ᵥ (η - C *ᵥ μx)
-    Tendsto xh (𝓝[>] 0) (𝓝 zs) ∧
-    Tendsto Λ (𝓝[>] 0) (𝓝 (Sx - Sx * Cᵀ * (C * Sx * Cᵀ)⁻¹ * C * Sx)) ∧
-    C *ᵥ zs = η ∧
-    (∀ z, C *ᵥ z = η → (zs - μx) ⬝ᵥ (Sx⁻¹ *ᵥ (zs - μx)) ≤ (z - μx) ⬝ᵥ (Sx⁻¹ *ᵥ (z - μx))) ∧
-    (μx = 0 → Sx = 1 → zs = (Cᵀ * (C * Cᵀ)⁻¹) *ᵥ η) :=
-  LinearSystems.linearMeasurement_limit_noiseFree C _hC Sx _hSx μx η
-
-/-- `l24:def:gaussian` For `μ ∈ ℝⁿ` and `Σ = Σᵀ > 0`, `x ~ 𝒩(μ, Σ)` if it has the density
-`p_x(v) = (2π)^{-n/2}(det Σ)^{-1/2} exp(-½(v - μ)ᵀΣ⁻¹(v - μ))`; `w ~ 𝒩(0, I)` is standard.
-DECISION: the `IsGaussianVec x μ Σ` (`x` measurable with law `gaussianMeasure μ Σ`, Lebesgue
-measure with density `gaussianPdf μ Σ`), stated as its unfolding; standard is
-`IsGaussianVec w 0 1`. -/
-private theorem gaussian_spec (x : Ω → Fin n → ℝ) (μ : Fin n → ℝ) (S : Matrix (Fin n) (Fin n) ℝ) :
-    (IsGaussianVec x μ S ↔ Sᵀ = S ∧ S.PosDef ∧ Measurable x ∧
-      volume.map x = volume.withDensity fun v => ENNReal.ofReal (gaussianPdf μ S v)) ∧
-    ∀ v, gaussianPdf μ S v = (2 * Real.pi) ^ (-(n : ℝ) / 2) * S.det ^ (-(1 : ℝ) / 2) *
-      Real.exp (-(1 / 2) * ((v - μ) ⬝ᵥ (S⁻¹ *ᵥ (v - μ)))) :=
-  LinearSystems.isGaussianVec_spec x μ S
-
-/-- `l24:lem:standard` (i) `w ~ 𝒩(0, Iₙ)` iff its components are independent `𝒩(0, 1)`; (ii) for
-invertible `G` and `μ`, `x ~ 𝒩(μ, GGᵀ)` iff `w = G⁻¹(x - μ) ~ 𝒩(0, I)`; in particular
-`x ~ 𝒩(μ, Σ)` iff `Σ^{-1/2}(x - μ)` is standard.
-DECISION: `w`, `x` measurable; `𝒩(0, 1)` is Mathlib's `gaussianReal 0 1`; `Σ^{-1/2}` is `R⁻¹` for
-the symmetric positive definite square root `R` of `Σ` (`R * R = Σ`), quantified over such `R`. -/
-private theorem standard [IsProbabilityMeasure (volume : Measure Ω)] :
-    (∀ w : Ω → Fin n → ℝ, Measurable w →
-      (IsGaussianVec w 0 1 ↔ iIndepFun (fun i ω => w ω i) ∧
-        ∀ i, volume.map (fun ω => w ω i) = gaussianReal 0 1)) ∧
-    (∀ (G : Matrix (Fin n) (Fin n) ℝ) (μ : Fin n → ℝ) (x : Ω → Fin n → ℝ), IsUnit G.det →
-      Measurable x →
-      (IsGaussianVec x μ (G * Gᵀ) ↔ IsGaussianVec (fun ω => G⁻¹ *ᵥ (x ω - μ)) 0 1)) ∧
-    ∀ (S R : Matrix (Fin n) (Fin n) ℝ) (μ : Fin n → ℝ) (x : Ω → Fin n → ℝ), Rᵀ = R → R.PosDef →
-      R * R = S → Measurable x →
-      (IsGaussianVec x μ S ↔ IsGaussianVec (fun ω => R⁻¹ *ᵥ (x ω - μ)) 0 1) :=
-  LinearSystems.isGaussianVec_standard
-
-/-- `l24:pro:moments` If `x ~ 𝒩(μ, Σ)` then `x` has finite second moments, mean `μ` and
-covariance `Σ`. -/
-private theorem moments [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω → Fin n → ℝ) (μ : Fin n
-    → ℝ)
-    (S : Matrix (Fin n) (Fin n) ℝ) (_hx : IsGaussianVec x μ S) :
-    HasFiniteSecondMoments x ∧ meanVec x = μ ∧ covMat x = S :=
-  LinearSystems.isGaussianVec_moments x μ S _hx
-
-/-- `l24:pro:ellipsoid` For `x ~ 𝒩(μ, Σ)` with spectral decomposition `Σ = ∑ λᵢuᵢuᵢᵀ` (orthonormal
-`uᵢ`, `λᵢ > 0`) and `E_α = {v : (v - μ)ᵀΣ⁻¹(v - μ) ≤ α}`: (i) `E_α` is the ellipsoid with center
-`μ` and semi-axes `√(αλᵢ)` along `uᵢ`; for a unit `c`, `cᵀx` has variance `cᵀΣc`, smallest
-(`= λ_min`) along its eigenvector and largest (`= λ_max`) along its eigenvector;
-(ii) `Pr(x ∈ E_α) = Pr(‖w‖₂² ≤ α)` for a standard `w`, the chi-square distribution function with
-`n` degrees of freedom at `α`, independent of `μ` and `Σ`.
-DECISION: `α > 0`; "the ellipsoid with center `μ` and semi-axes `√(αλᵢ)` along `uᵢ`" is
-`{μ + ∑ sᵢuᵢ : ∑ (sᵢ/√(αλᵢ))² ≤ 1}`; `λ_min`/`λ_max` are any `λᵢ` below/above all others, attained
-at `uᵢ`; `Pr(‖w‖₂² ≤ α)` is the `𝒩(0, I)` measure of `{v : vᵀv ≤ α}`, the chi-square distribution
-function by definition (no chi-square object), and the same for every standard `w` on `Ω`. -/
-private theorem ellipsoid [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω → Fin n → ℝ)
-    (μ : Fin n → ℝ) (S : Matrix (Fin n) (Fin n) ℝ) (_hx : IsGaussianVec x μ S) (lam : Fin n → ℝ)
-    (u : Fin n → Fin n → ℝ) (_hu : ∀ i j, u i ⬝ᵥ u j = if i = j then 1 else 0)
-    (_hS : S = ∑ i, lam i • vecMulVec (u i) (u i)) (_hlam : ∀ i, 0 < lam i) (α : ℝ)
-    (_hα : 0 < α) :
-    let E : Set (Fin n → ℝ) := {v | (v - μ) ⬝ᵥ (S⁻¹ *ᵥ (v - μ)) ≤ α}
-    -- (i)
-    E = {v | ∃ s : Fin n → ℝ, v = μ + ∑ i, s i • u i ∧
-      ∑ i, (s i / Real.sqrt (α * lam i)) ^ 2 ≤ 1} ∧
-    (∀ c : Fin n → ℝ, c ⬝ᵥ c = 1 → variance (fun ω => c ⬝ᵥ x ω) volume = c ⬝ᵥ (S *ᵥ c)) ∧
-    (∀ i, (∀ j, lam i ≤ lam j) →
-      (∀ c : Fin n → ℝ, c ⬝ᵥ c = 1 → lam i ≤ c ⬝ᵥ (S *ᵥ c)) ∧ u i ⬝ᵥ (S *ᵥ u i) = lam i) ∧
-    (∀ i, (∀ j, lam j ≤ lam i) →
-      (∀ c : Fin n → ℝ, c ⬝ᵥ c = 1 → c ⬝ᵥ (S *ᵥ c) ≤ lam i) ∧ u i ⬝ᵥ (S *ᵥ u i) = lam i) ∧
-    -- (ii)
-    volume (x ⁻¹' E) = gaussianMeasure (0 : Fin n → ℝ) 1 {v | v ⬝ᵥ v ≤ α} ∧
-    ∀ w : Ω → Fin n → ℝ, IsGaussianVec w 0 1 → volume (x ⁻¹' E) = volume {ω | w ω ⬝ᵥ w ω ≤ α} :=
-  LinearSystems.gaussian_confidence_ellipsoid x μ S _hx lam u _hu _hS _hlam α _hα
-
-/-- `l24:thm:affine` If `x ~ 𝒩(μ, Σ)` in `ℝⁿ`, `F ∈ ℝ^{p×n}` has full row rank `p` and `b ∈ ℝᵖ`,
-then `Fx + b ~ 𝒩(Fμ + b, FΣFᵀ)`. -/
-private theorem affine_gaussian {p : ℕ} (x : Ω → Fin n → ℝ) (μ : Fin n → ℝ) (S : Matrix (Fin n)
-    (Fin n) ℝ)
-    (_hx : IsGaussianVec x μ S) (F : Matrix (Fin p) (Fin n) ℝ) (_hF : F.rank = p)
-    (b : Fin p → ℝ) :
-    IsGaussianVec (fun ω => F *ᵥ x ω + b) (F *ᵥ μ + b) (F * S * Fᵀ) :=
-  LinearSystems.isGaussianVec_affine x μ S _hx F _hF b
-
-/-- `l24:def:gaussian` (part: degenerate extension, the remark after `l24:thm:affine`) For
-`Σ = Σᵀ > 0` the extended convention agrees with the definition:
-`x = μ + Gw` for some `G` with `GGᵀ = Σ` and some standard `w` iff `x ~ 𝒩(μ, Σ)`.
-DECISION: the book's remark extends `𝒩(μ, Σ)` to `Σ ≥ 0` (`IsGaussianVecPSD`); Ch. 25–26 use this
-sense. This lemma states that the two senses agree when `Σ > 0` (with `w` on the same probability
-space as `x`). -/
-private theorem gaussianPSD_iff (x : Ω → Fin n → ℝ)
-    (μ : Fin n → ℝ) (S : Matrix (Fin n) (Fin n) ℝ) (_hS : S.PosDef) (_hSt : Sᵀ = S) :
-    IsGaussianVecPSD x μ S ↔ IsGaussianVec x μ S :=
-  LinearSystems.isGaussianVecPSD_iff_isGaussianVec x μ S _hS _hSt
-
-/-- `l24:def:gaussian` (part: degenerate law, the remark after `l24:thm:affine`) The convention is
-well posed: if `x = μ + Gw` with `GGᵀ = Σ ≥ 0` and `w` standard, the
-law of `x` is `𝒩(μ, Σ)` (`gaussianMeasurePSD μ Σ`), whatever `G`; for `Σ > 0` this law is the one
-of Definition `l24:def:gaussian` (density `p_x`).
-DECISION: the possibly degenerate law is Mathlib's `multivariateGaussian` (`gaussianMeasurePSD`);
-"depends on `G` only through `Σ`" is stated as: the law is `gaussianMeasurePSD μ Σ` for every
-admissible `G`, `w`. -/
-private theorem gaussianPSD_law (x : Ω → Fin n → ℝ)
-    (μ : Fin n → ℝ) (S : Matrix (Fin n) (Fin n) ℝ) :
-    (IsGaussianVecPSD x μ S → Measurable x ∧ volume.map x = gaussianMeasurePSD μ S) ∧
-    (S.PosDef → gaussianMeasurePSD μ S = gaussianMeasure μ S) :=
-  LinearSystems.isGaussianVecPSD_law x μ S
-
-/-- `l24:pro:uncorr` If `(x, y)` is jointly Gaussian with positive definite joint covariance and
-`x`, `y` are uncorrelated (`Σ_xy = 0`), they are independent.
-DECISION: jointly Gaussian is `IsGaussianVec` of `Sum.elim (x ω) (y ω)` (which includes the
-positive definite covariance). -/
-private theorem uncorr (x : Ω → Fin n → ℝ)
-    (y : Ω → Fin m → ℝ) (μ : Fin n ⊕ Fin m → ℝ) (S : Matrix (Fin n ⊕ Fin m) (Fin n ⊕ Fin m) ℝ)
-    (_hxy : IsGaussianVec (fun ω => Sum.elim (x ω) (y ω)) μ S) (_hc : crossCovMat x y = 0) :
-    IndepFun x y :=
-  LinearSystems.indepFun_of_gaussian_uncorrelated x y μ S _hxy _hc
-
-/-- `l24:def:mmse` For `x`, `y` with finite second moments, an MMSE estimator of `x` from `y` is a
-function `φ⋆ : ℝᵐ → ℝⁿ` minimizing `J(φ) = E[‖φ(y) - x‖₂²]` over all `φ` for which the expectation
-is finite.
-DECISION: the `IsMMSEEstimator`: `φ` ranges over Borel measurable functions with integrable
-squared error (so that `φ(y)` is a random vector and `J(φ)` is finite), and `φ⋆` is one of them. -/
-private theorem mmse_spec (x : Ω → Fin n → ℝ)
-    (y : Ω → Fin m → ℝ) (_hx : HasFiniteSecondMoments x) (_hy : HasFiniteSecondMoments y)
-    (φs : (Fin m → ℝ) → Fin n → ℝ) :
-    IsMMSEEstimator φs x y ↔ Measurable φs ∧
-      Integrable (fun ω => (φs (y ω) - x ω) ⬝ᵥ (φs (y ω) - x ω)) ∧
-      ∀ φ : (Fin m → ℝ) → Fin n → ℝ, Measurable φ →
-        Integrable (fun ω => (φ (y ω) - x ω) ⬝ᵥ (φ (y ω) - x ω)) → mse φs x y ≤ mse φ x y :=
-  LinearSystems.isMMSEEstimator_spec x y _hx _hy φs
-
-/-- `l24:thm:condmean` The MMSE estimator is `φ⋆(y) = E[x | y]`: for every estimator `φ`,
-`J(φ) = E[‖φ(y) - E[x | y]‖₂²] + E[‖E[x | y] - x‖₂²] ≥ J(φ⋆)`, with equality iff
-`φ(y) = E[x | y]` with probability one.
-DECISION: `x`, `y` measurable with finite second moments; `E[x | y]` is `condExp` given `σ(y)`;
-`φ⋆` is a Borel function with `φ⋆(y) = E[x | y]` a.s. (Doob–Dynkin), asserted to exist and to be an
-MMSE estimator; "every estimator" ranges over Borel `φ` with finite `J(φ)`. -/
-private theorem condmean [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω → Fin n → ℝ)
-    (y : Ω → Fin m → ℝ) (_hx : HasFiniteSecondMoments x) (_hy : HasFiniteSecondMoments y)
-    (_hxm : Measurable x) (_hym : Measurable y) :
-    let ce := condExp (MeasurableSpace.comap y inferInstance) volume x
-    ∃ φs : (Fin m → ℝ) → Fin n → ℝ, Measurable φs ∧ (fun ω => φs (y ω)) =ᵐ[volume] ce ∧
-      IsMMSEEstimator φs x y ∧
-      ∀ φ : (Fin m → ℝ) → Fin n → ℝ, Measurable φ →
-        Integrable (fun ω => (φ (y ω) - x ω) ⬝ᵥ (φ (y ω) - x ω)) →
-        mse φ x y = (∫ ω, (φ (y ω) - ce ω) ⬝ᵥ (φ (y ω) - ce ω)) +
-          (∫ ω, (ce ω - x ω) ⬝ᵥ (ce ω - x ω)) ∧
-        mse φs x y ≤ mse φ x y ∧
-        (mse φ x y = mse φs x y ↔ (fun ω => φ (y ω)) =ᵐ[volume] ce) :=
-  LinearSystems.condExp_isMMSEEstimator x y _hx _hy _hxm _hym
-
-/-- `l24:lem:conddens` If `y ∈ ℝᵐ`, `ẽ ∈ ℝⁿ` are independent with densities `p_y`, `p_ẽ`, `g` is
-measurable and `x = g(y) + ẽ`, then the conditional density of `x` given `y = η` is
-`p_{x|y}(v | η) = p_ẽ(v - g(η))`.
-DECISION: `y`, `ẽ` measurable; a density is a measurable `p ≥ 0` with law `= volume.withDensity p`;
-the conditional density is the density of the regular conditional distribution
-`condDistrib x y volume η`, for almost every `η` (law of `y`). -/
-private theorem conddens [IsProbabilityMeasure (volume : Measure Ω)] (y : Ω → Fin m → ℝ)
-    (e : Ω → Fin n → ℝ) (_hy : Measurable y) (_he : Measurable e) (_hind : IndepFun y e)
-    (py : (Fin m → ℝ) → ℝ) (pe : (Fin n → ℝ) → ℝ) (_hpy : Measurable py) (_hpe : Measurable pe)
-    (_hpy0 : ∀ v, 0 ≤ py v) (_hpe0 : ∀ v, 0 ≤ pe v)
-    (_hlawy : volume.map y = volume.withDensity fun v => ENNReal.ofReal (py v))
-    (_hlawe : volume.map e = volume.withDensity fun v => ENNReal.ofReal (pe v))
-    (g : (Fin m → ℝ) → Fin n → ℝ) (_hg : Measurable g) :
-    let x : Ω → Fin n → ℝ := fun ω => g (y ω) + e ω
-    ∀ᵐ η ∂(volume.map y),
-      condDistrib x y volume η = volume.withDensity fun v => ENNReal.ofReal (pe (v - g η)) :=
-  LinearSystems.condDistrib_add_indep_density y e _hy _he _hind py pe _hpy _hpe _hpy0 _hpe0 _hlawy
-    _hlawe g _hg
-
-/-- `l24:thm:conditioning` If `(x, y)` is jointly Gaussian with mean `(μ_x, μ_y)` and positive
-definite covariance `[Σ_x, Σ_xy; Σ_yx, Σ_y]`, then given `y = η`, `x` is Gaussian,
-`x | (y = η) ~ 𝒩(μ_x + Σ_xyΣ_y⁻¹(η - μ_y), Σ_x - Σ_xyΣ_y⁻¹Σ_yx)`.
-DECISION: jointly Gaussian as in `uncorr`, covariance `fromBlocks Σ_x Σ_xy Σ_xyᵀ Σ_y`; the
-conditional distribution is `condDistrib x y volume η` for almost every `η` (law of `y`);
-"is Gaussian" includes `Λ = Λᵀ > 0`. -/
-private theorem conditioning [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω → Fin n → ℝ)
-    (y : Ω → Fin m → ℝ) (μx : Fin n → ℝ) (μy : Fin m → ℝ) (Sx : Matrix (Fin n) (Fin n) ℝ)
-    (Sxy : Matrix (Fin n) (Fin m) ℝ) (Sy : Matrix (Fin m) (Fin m) ℝ)
-    (_hxy : IsGaussianVec (fun ω => Sum.elim (x ω) (y ω)) (Sum.elim μx μy)
-      (fromBlocks Sx Sxy Sxyᵀ Sy)) :
-    let Λ := Sx - Sxy * Sy⁻¹ * Sxyᵀ
-    Λᵀ = Λ ∧ Λ.PosDef ∧
-      ∀ᵐ η ∂(volume.map y),
-        condDistrib x y volume η = gaussianMeasure (μx + (Sxy * Sy⁻¹) *ᵥ (η - μy)) Λ :=
-  LinearSystems.gaussian_conditioning x y μx μy Sx Sxy Sy _hxy
-
-/-- `l24:cor:gaussmmse` Under the hypotheses of `l24:thm:conditioning`, the MMSE estimator is the
-minimum-variance linear estimator, `E[x | y] = x̂ = μ_x + Σ_xyΣ_y⁻¹(y - μ_y)`; no estimator has
-smaller mean-square error than `Tr Λ`; the error `x - x̂` is `𝒩(0, Λ)` and independent of `y`; the
-conditional covariance of `x` given `y` is `Λ` whatever the value of `y`.
-DECISION: `E[x | y]` is `condExp` given `σ(y)`, equal a.s.; "no estimator of any kind" ranges over
-Borel `φ` with finite `J(φ)`; the conditional mean and covariance are those of
-`condDistrib x y volume η`, for almost every `η`. -/
-private theorem gaussmmse [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω → Fin n → ℝ)
-    (y : Ω → Fin m → ℝ) (μx : Fin n → ℝ) (μy : Fin m → ℝ) (Sx : Matrix (Fin n) (Fin n) ℝ)
-    (Sxy : Matrix (Fin n) (Fin m) ℝ) (Sy : Matrix (Fin m) (Fin m) ℝ)
-    (_hxy : IsGaussianVec (fun ω => Sum.elim (x ω) (y ω)) (Sum.elim μx μy)
-      (fromBlocks Sx Sxy Sxyᵀ Sy)) :
-    let Λ := Sx - Sxy * Sy⁻¹ * Sxyᵀ
-    let φs : (Fin m → ℝ) → Fin n → ℝ := fun η => μx + (Sxy * Sy⁻¹) *ᵥ (η - μy)
-    let xh : Ω → Fin n → ℝ := fun ω => φs (y ω)
-    condExp (MeasurableSpace.comap y inferInstance) volume x =ᵐ[volume] xh ∧
-    IsMMSEEstimator φs x y ∧ mse φs x y = trace Λ ∧
-    (∀ φ : (Fin m → ℝ) → Fin n → ℝ, Measurable φ →
-      Integrable (fun ω => (φ (y ω) - x ω) ⬝ᵥ (φ (y ω) - x ω)) → trace Λ ≤ mse φ x y) ∧
-    IsGaussianVec (fun ω => x ω - xh ω) 0 Λ ∧ IndepFun (fun ω => x ω - xh ω) y ∧
-    ∀ᵐ η ∂(volume.map y),
-      (∀ i, ∫ v, v i ∂(condDistrib x y volume η) = φs η i) ∧
-      ∀ i j, ∫ v, (v i - φs η i) * (v j - φs η j) ∂(condDistrib x y volume η) = Λ i j :=
-  LinearSystems.gaussian_mmse_affine x y μx μy Sx Sxy Sy _hxy
-
-/-- `l24:thm:sequential` (part: two measurements) For `y₁ = C₁x + v₁`, `y₂ = C₂x + v₂` (`x`, `v₁`,
-`v₂` pairwise uncorrelated, `vᵢ` of mean zero and covariance `Vᵢ > 0`, prior `(μ_x, Σ_x)`,
-`Σ_x > 0`), the recursion `x̂₀ = μ_x`, `Λ₀ = Σ_x`, `Lᵢ = Λᵢ₋₁Cᵢᵀ(CᵢΛᵢ₋₁Cᵢᵀ + Vᵢ)⁻¹`,
-`x̂ᵢ = x̂ᵢ₋₁ + Lᵢ(yᵢ - Cᵢx̂ᵢ₋₁)`, `Λᵢ = Λᵢ₋₁ - LᵢCᵢΛᵢ₋₁ = (Λᵢ₋₁⁻¹ + CᵢᵀVᵢ⁻¹Cᵢ)⁻¹` gives the
-minimum-variance linear estimate `x̂₂` of `x` from `y = (y₁, y₂)` and its error covariance `Λ₂`.
-DECISION: stated for measured values `η₁`, `η₂` and the matrices only: the batch estimate and
-covariance are the formulas of `l24:thm:linmeas` with `C = [C₁; C₂]` and `Σ_v = diag(V₁, V₂)` (the
-covariance of the stacked noise; `v̄ = 0`); `Σ_x`, `Vᵢ` symmetric positive definite. -/
-private theorem sequential {m₁ m₂ : ℕ} (Sx : Matrix (Fin n) (Fin n) ℝ) (_hSx : Sx.PosDef) (μx : Fin
-    n → ℝ)
-    (C₁ : Matrix (Fin m₁) (Fin n) ℝ) (C₂ : Matrix (Fin m₂) (Fin n) ℝ)
-    (V₁ : Matrix (Fin m₁) (Fin m₁) ℝ) (V₂ : Matrix (Fin m₂) (Fin m₂) ℝ) (_hV₁ : V₁.PosDef)
-    (_hV₂ : V₂.PosDef) (η₁ : Fin m₁ → ℝ) (η₂ : Fin m₂ → ℝ) :
-    let L₁ := Sx * C₁ᵀ * (C₁ * Sx * C₁ᵀ + V₁)⁻¹
-    let x₁ := μx + L₁ *ᵥ (η₁ - C₁ *ᵥ μx)
-    let Λ₁ := Sx - L₁ * C₁ * Sx
-    let L₂ := Λ₁ * C₂ᵀ * (C₂ * Λ₁ * C₂ᵀ + V₂)⁻¹
-    let x₂ := x₁ + L₂ *ᵥ (η₂ - C₂ *ᵥ x₁)
-    let Λ₂ := Λ₁ - L₂ * C₂ * Λ₁
-    let C : Matrix (Fin m₁ ⊕ Fin m₂) (Fin n) ℝ := Matrix.fromRows C₁ C₂
-    let Sv : Matrix (Fin m₁ ⊕ Fin m₂) (Fin m₁ ⊕ Fin m₂) ℝ := fromBlocks V₁ 0 0 V₂
-    Λ₁ = (Sx⁻¹ + C₁ᵀ * V₁⁻¹ * C₁)⁻¹ ∧ Λ₂ = (Λ₁⁻¹ + C₂ᵀ * V₂⁻¹ * C₂)⁻¹ ∧
-    x₂ = μx + (Sx * Cᵀ * (C * Sx * Cᵀ + Sv)⁻¹) *ᵥ (Sum.elim η₁ η₂ - C *ᵥ μx) ∧
-    Λ₂ = Sx - Sx * Cᵀ * (C * Sx * Cᵀ + Sv)⁻¹ * C * Sx :=
-  LinearSystems.sequential_estimator Sx _hSx μx C₁ C₂ V₁ V₂ _hV₁ _hV₂ η₁ η₂
-
-/-- `l24:thm:sequential` (part: any number, any order) The same holds for any number `N` of
-measurements `yᵢ = Cᵢx + vᵢ` (dimensions `mᵢ`) processed in any order `σ`.
-DECISION: the stacked measurement is indexed by `Σ i, Fin (mᵢ)`, with block-diagonal noise
-covariance `blockDiagonal' V`; the recursion is any sequence `(x̂ₖ, Λₖ)` satisfying the update of
-`l24:thm:sequential` with the measurement `σ(k)` at step `k + 1`. -/
-private theorem sequential_general (N : ℕ) (mi : Fin N → ℕ) (Sx : Matrix (Fin n) (Fin n) ℝ)
-    (_hSx : Sx.PosDef) (μx : Fin n → ℝ) (Ci : ∀ i, Matrix (Fin (mi i)) (Fin n) ℝ)
-    (Vi : ∀ i, Matrix (Fin (mi i)) (Fin (mi i)) ℝ) (_hV : ∀ i, (Vi i).PosDef)
-    (ηi : ∀ i, Fin (mi i) → ℝ) (σ : Equiv.Perm (Fin N)) (xh : ℕ → Fin n → ℝ)
-    (Λ : ℕ → Matrix (Fin n) (Fin n) ℝ) (_h0 : xh 0 = μx) (_hΛ0 : Λ 0 = Sx)
-    (_hstep : ∀ (k : ℕ) (hk : k < N),
-      let i := σ ⟨k, hk⟩
-      let Lk := Λ k * (Ci i)ᵀ * (Ci i * Λ k * (Ci i)ᵀ + Vi i)⁻¹
-      xh (k + 1) = xh k + Lk *ᵥ (ηi i - Ci i *ᵥ xh k) ∧ Λ (k + 1) = Λ k - Lk * Ci i * Λ k) :
-    let C : Matrix (Σ i, Fin (mi i)) (Fin n) ℝ := Matrix.of fun p j => Ci p.1 p.2 j
-    let Sv : Matrix (Σ i, Fin (mi i)) (Σ i, Fin (mi i)) ℝ := blockDiagonal' Vi
-    let η : (Σ i, Fin (mi i)) → ℝ := fun p => ηi p.1 p.2
-    xh N = μx + (Sx * Cᵀ * (C * Sx * Cᵀ + Sv)⁻¹) *ᵥ (η - C *ᵥ μx) ∧
-      Λ N = Sx - Sx * Cᵀ * (C * Sx * Cᵀ + Sv)⁻¹ * C * Sx :=
-  LinearSystems.sequential_estimator_general N mi Sx _hSx μx Ci Vi _hV ηi σ xh Λ _h0 _hΛ0 _hstep
-
-end SChap
 
 section PartsA
 
@@ -5231,7 +4608,8 @@ here:
   hypothesis (tagged in `attrs_C.lean`);
 - Proposition 24.5 (`isGaussianVec_moments`) is Mathlib's, for the law and for every `Σ ≥ 0`:
   `ProbabilityTheory.IsGaussian.memLp_two_id`, `ProbabilityTheory.integral_id_multivariateGaussian`,
-  `ProbabilityTheory.covariance_eval_multivariateGaussian`;
+  `ProbabilityTheory.covariance_eval_multivariateGaussian`; its three parts for `IsGaussianVec` are
+  `IsGaussianVec.hasFiniteSecondMoments`, `IsGaussianVec.meanVec_eq`, `IsGaussianVec.covMat_eq`;
 - Proposition 24.7 (`indepFun_of_gaussian_uncorrelated`) is Mathlib's
   `ProbabilityTheory.HasGaussianLaw.indepFun_of_covariance_eval`, with no `Σ > 0`.
 
@@ -5348,6 +4726,77 @@ theorem gaussian_confidence_set_eq_ellipsoid [IsProbabilityMeasure (volume : Mea
     E = {v | ∃ s : Fin n → ℝ, v = μ + ∑ i, s i • u i ∧
       ∑ i, (s i / Real.sqrt (α * lam i)) ^ 2 ≤ 1} :=
   (gaussian_confidence_ellipsoid x μ S hx lam u hu hS hlam α hα).1
+
+-- A Gaussian vector has finite second moments
+/-- If `x ~ 𝒩(μ, Σ)`, then `x` has finite second moments.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Proposition 24.5. -/
+@[blueprint "lem:isGaussianVec-hasFiniteSecondMoments"
+  (title := "A Gaussian vector has finite second moments")
+  (latexEnv := "lemma")
+  (statement := /-- Let $(\Omega, P)$ be a probability space and
+    $x \sim \mathcal{N}(\mu, \Sigma)$ in $\mathbb{R}^n$ (\cref{def:isGaussianVec}). Then $x$ has
+    finite second moments (\cref{def:hasFiniteSecondMoments}).
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Proposition~24.5.
+  -/)
+  (proof := /-- Let $R = \Sigma^{1/2}$. By \cref{thm:isGaussianVec-iff-inv-sqrt-standard},
+    $x = \mu + Rw$ with $w$ standard, and the components of $w$ are $\mathcal{N}(0, 1)$
+    (\cref{thm:isGaussianVec-zero-one-iff-iIndepFun}), which have finite second moments. -/)]
+theorem IsGaussianVec.hasFiniteSecondMoments [IsProbabilityMeasure (volume : Measure Ω)]
+    {x : Ω → Fin n → ℝ} {μ : Fin n → ℝ} {S : Matrix (Fin n) (Fin n) ℝ}
+    (h : IsGaussianVec x μ S) : HasFiniteSecondMoments x :=
+  (isGaussianVec_moments x μ S h).1
+
+-- The mean of a Gaussian vector
+/-- If `x ~ 𝒩(μ, Σ)`, then the mean of `x` is `μ`.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Proposition 24.5. -/
+@[blueprint "lem:isGaussianVec-meanVec-eq"
+  (title := "The mean of a Gaussian vector")
+  (latexEnv := "lemma")
+  (statement := /-- Let $(\Omega, P)$ be a probability space and
+    $x \sim \mathcal{N}(\mu, \Sigma)$ in $\mathbb{R}^n$ (\cref{def:isGaussianVec}). Then the mean
+    of $x$ (\cref{def:meanVec}) is $\mathbb{E}x = \mu$.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Proposition~24.5.
+  -/)
+  (proof := /-- Let $R = \Sigma^{1/2}$. By \cref{thm:isGaussianVec-iff-inv-sqrt-standard},
+    $x = \mu + Rw$ with $w$ standard, so $\mathbb{E}w = 0$
+    (\cref{thm:isGaussianVec-zero-one-iff-iIndepFun}) and
+    $\mathbb{E}x = \mu + R\,\mathbb{E}w = \mu$. -/)]
+theorem IsGaussianVec.meanVec_eq [IsProbabilityMeasure (volume : Measure Ω)]
+    {x : Ω → Fin n → ℝ} {μ : Fin n → ℝ} {S : Matrix (Fin n) (Fin n) ℝ}
+    (h : IsGaussianVec x μ S) : meanVec x = μ :=
+  (isGaussianVec_moments x μ S h).2.1
+
+-- The covariance of a Gaussian vector
+/-- If `x ~ 𝒩(μ, Σ)`, then the covariance matrix of `x` is `Σ`.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Proposition 24.5. -/
+@[blueprint "lem:isGaussianVec-covMat-eq"
+  (title := "The covariance of a Gaussian vector")
+  (latexEnv := "lemma")
+  (statement := /-- Let $(\Omega, P)$ be a probability space and
+    $x \sim \mathcal{N}(\mu, \Sigma)$ in $\mathbb{R}^n$ (\cref{def:isGaussianVec}). Then the
+    covariance matrix of $x$ (\cref{def:covMat}) is $\Sigma_x = \Sigma$.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Proposition~24.5.
+  -/)
+  (proof := /-- Let $R = \Sigma^{1/2}$. By \cref{thm:isGaussianVec-iff-inv-sqrt-standard},
+    $x = \mu + Rw$ with $w$ standard. The components of $w$ are independent with variance $1$
+    (\cref{thm:isGaussianVec-zero-one-iff-iIndepFun}), so $\Sigma_w = I$ and
+    $\Sigma_x = R\Sigma_wR^{\mathsf{T}} = RR^{\mathsf{T}} = \Sigma$. -/)]
+theorem IsGaussianVec.covMat_eq [IsProbabilityMeasure (volume : Measure Ω)]
+    {x : Ω → Fin n → ℝ} {μ : Fin n → ℝ} {S : Matrix (Fin n) (Fin n) ℝ}
+    (h : IsGaussianVec x μ S) : covMat x = S :=
+  (isGaussianVec_moments x μ S h).2.2
 
 -- The variance of a linear functional of a Gaussian vector
 /-- If `x ~ 𝒩(μ, Σ)`, then for every `c ∈ ℝⁿ` the scalar `cᵀx` has variance `cᵀΣc`.

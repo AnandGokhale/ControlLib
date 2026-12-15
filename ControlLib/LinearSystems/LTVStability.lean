@@ -6,6 +6,7 @@ Authors: George J. Pappas, Anand Gokhale
 module
 
 public import ControlLib.LinearSystems.LTIStability
+public import ControlLib.LinearSystems.Stability.Continuous.DifferentialLyapunovEquation
 public import Mathlib.MeasureTheory.Integral.ExpDecay
 public import Architect
 
@@ -1450,18 +1451,6 @@ theorem integral_mul_mul_entries {H : ℝ → Matrix (Fin n) (Fin n) ℝ} {s : S
   refine Finset.sum_congr rfl fun k _ => ?_
   rw [MeasureTheory.integral_const_mul]
 
-/-- Helper (l11:thm:converse): `∫_t^∞ e^{-k(τ - t)} dτ = 1/k` for `k > 0`, with integrability. -/
-theorem integral_exp_neg_mul_sub_Ioi {k : ℝ} (hk : 0 < k) (t : ℝ) :
-    IntegrableOn (fun τ => Real.exp (-k * (τ - t))) (Set.Ioi t) ∧
-      (∫ τ in Set.Ioi t, Real.exp (-k * (τ - t))) = 1 / k := by
-  have e : (fun τ => Real.exp (-k * (τ - t))) = fun τ => Real.exp (-k * τ) * Real.exp (k * t) := by
-    funext τ; rw [← Real.exp_add]; ring_nf
-  rw [e]
-  refine ⟨(integrableOn_exp_mul_Ioi (by linarith) t).mul_const _, ?_⟩
-  have h1 : Real.exp (-k * t) * Real.exp (k * t) = 1 := by rw [← Real.exp_add]; simp
-  rw [MeasureTheory.integral_mul_const, integral_exp_mul_Ioi (by linarith), div_neg, neg_div,
-    neg_neg, div_mul_eq_mul_div, h1]
-
 /-- Helper (l11:thm:converse): `|zᵀAz| ≤ ‖A‖₂‖z‖₂²`. -/
 theorem abs_dotProduct_mulVec_le_matNorm2 (A : Matrix (Fin n) (Fin n) ℝ) (z : Fin n → ℝ) :
     |z ⬝ᵥ (A *ᵥ z)| ≤ matNorm2 A * (z ⬝ᵥ z) := by
@@ -1613,7 +1602,7 @@ theorem integrableOn_converse_integrand {A Q : ℝ → Matrix (Fin n) (Fin n) �
     {t : ℝ} (ht : 0 ≤ t) (i j : Fin n) :
     IntegrableOn (fun τ => ((stm A τ t)ᵀ * Q τ * stm A τ t) i j) (Set.Ioi t) := by
   have hcij := continuousOn_converse_integrand hA hQ ht i j
-  refine Integrable.mono' (((integral_exp_neg_mul_sub_Ioi (k := 2 * μ) (by positivity)
+  refine Integrable.mono' (((integral_exp_neg_mul_sub_Ioi (c := 2 * μ) (by positivity)
     t).1).const_mul (q₂ * M ^ 2)) ?_ ?_
   · exact (hcij.mono fun s hs => ht.trans (le_of_lt hs)).aestronglyMeasurable measurableSet_Ioi
   · refine (ae_restrict_iff' measurableSet_Ioi).2 (Filter.Eventually.of_forall fun τ hτ => ?_)
@@ -1684,7 +1673,7 @@ private theorem lyapunovLTV_converse (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (h
   have hup : ∀ t, 0 ≤ t → ∀ x : Fin n → ℝ,
       x ⬝ᵥ (P t *ᵥ x) ≤ q₂ * M ^ 2 / (2 * μ) * (x ⬝ᵥ x) := by
     intro t ht x
-    obtain ⟨hEi, hE⟩ := integral_exp_neg_mul_sub_Ioi (k := 2 * μ) (by positivity) t
+    obtain ⟨hEi, hE⟩ := integral_exp_neg_mul_sub_Ioi (c := 2 * μ) (by positivity) t
     have hpt : ∀ τ ∈ Set.Ioi t, (stm A τ t *ᵥ x) ⬝ᵥ (Q τ *ᵥ (stm A τ t *ᵥ x)) ≤
         q₂ * M ^ 2 * (x ⬝ᵥ x) * Real.exp (-(2 * μ) * (τ - t)) := by
       intro τ hτ
@@ -1708,7 +1697,7 @@ private theorem lyapunovLTV_converse (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (h
   have hlow : ∀ a, 0 < a → (∀ s, 0 ≤ s → matNorm2 (A s) ≤ a) → ∀ t, 0 ≤ t →
       ∀ x : Fin n → ℝ, q₁ / (2 * a) * (x ⬝ᵥ x) ≤ x ⬝ᵥ (P t *ᵥ x) := by
     intro a ha haA t ht x
-    obtain ⟨hEi, hE⟩ := integral_exp_neg_mul_sub_Ioi (k := 2 * a) (by positivity) t
+    obtain ⟨hEi, hE⟩ := integral_exp_neg_mul_sub_Ioi (c := 2 * a) (by positivity) t
     have hpt : ∀ τ ∈ Set.Ioi t, q₁ * (x ⬝ᵥ x) * Real.exp (-(2 * a) * (τ - t)) ≤
         (stm A τ t *ᵥ x) ⬝ᵥ (Q τ *ᵥ (stm A τ t *ᵥ x)) := by
       intro τ hτ
@@ -2206,45 +2195,13 @@ lemma periodic_decomp (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (T : ℝ) (hA : I
           (mul_nonneg hC10 (matNorm2_nonneg _))
     _ = C1 * C * matNorm2 (monodromy A T ^ j) := by ring
 
-/-- Helper (l11:thm:periodic): the iterates of `x ↦ Mx` are `Mᵏx`. -/
-lemma iterate_mulVec (M : Matrix (Fin n) (Fin n) ℝ) (k : ℕ) (x : Fin n → ℝ) :
-    (fun y => M *ᵥ y)^[k] x = (M ^ k) *ᵥ x := by
-  induction k with
-  | zero => simp
-  | succ k ih => rw [Function.iterate_succ_apply', ih, pow_succ', ← Matrix.mulVec_mulVec]
-
 /-- Helper (l11:thm:periodic): `x(t + 1) = Mx(t)` is stable iff the powers `Mᵏ` are bounded. -/
 lemma lyapunovStableDT_iff_bounded (M : Matrix (Fin n) (Fin n) ℝ) :
-    IsLyapunovStableDT (fun y => M *ᵥ y) Set.univ ↔ ∃ B, ∀ k : ℕ, matNorm2 (M ^ k) ≤ B := by
-  constructor
-  · intro h
-    obtain ⟨δ, hδ, hδ'⟩ := h 1 one_pos
-    refine ⟨2 / δ, fun k => matNorm2_le_of_bound _ _ (by positivity) fun v => ?_⟩
-    by_cases hv : v = 0
-    · subst hv; simp
-    have hs := sqrt_dotProduct_self_pos hv
-    have hc : 0 < δ / (2 * √(v ⬝ᵥ v)) := by positivity
-    have hin : √((δ / (2 * √(v ⬝ᵥ v))) • v ⬝ᵥ (δ / (2 * √(v ⬝ᵥ v))) • v) < δ := by
-      rw [sqrt_dotProduct_smul, abs_of_pos hc, div_mul_eq_mul_div, div_lt_iff₀ (by positivity)]
-      nlinarith
-    have hx := (hδ' _ hin k).2
-    rw [iterate_mulVec, Matrix.mulVec_smul, sqrt_dotProduct_smul, abs_of_pos hc] at hx
-    calc √((M ^ k *ᵥ v) ⬝ᵥ (M ^ k *ᵥ v))
-        = δ / (2 * √(v ⬝ᵥ v)) * √((M ^ k *ᵥ v) ⬝ᵥ (M ^ k *ᵥ v)) *
-            (2 * √(v ⬝ᵥ v) / δ) := by field_simp
-      _ ≤ 1 * (2 * √(v ⬝ᵥ v) / δ) := mul_le_mul_of_nonneg_right hx.le (by positivity)
-      _ = 2 / δ * √(v ⬝ᵥ v) := by ring
-  · rintro ⟨B, hB⟩
-    have hB0 : 0 ≤ B := (matNorm2_nonneg _).trans (hB 0)
-    intro ε hε
-    refine ⟨ε / (B + 1), by positivity, fun x hx k => ⟨Set.mem_univ _, ?_⟩⟩
-    rw [iterate_mulVec]
-    calc _ ≤ matNorm2 (M ^ k) * √(x ⬝ᵥ x) := sqrt_mulVec_le_matNorm2 _ _
-      _ ≤ B * √(x ⬝ᵥ x) := mul_le_mul_of_nonneg_right (hB k) (Real.sqrt_nonneg _)
-      _ ≤ B * (ε / (B + 1)) := mul_le_mul_of_nonneg_left hx.le hB0
-      _ < ε := by
-        rw [mul_div_assoc', div_lt_iff₀ (by positivity)]
-        nlinarith
+    IsLyapunovStableDT (fun y => M *ᵥ y) Set.univ ↔ ∃ B, ∀ k : ℕ, matNorm2 (M ^ k) ≤ B :=
+  (isLyapunovStableDT_linear_iff_pow_bounded M).trans
+    ⟨fun ⟨B, hB⟩ => ⟨n * |B|, fun k => matNorm2_le_of_abs_apply_le _ _ (abs_nonneg B)
+      fun i j => (hB k i j).trans (le_abs_self B)⟩,
+    fun ⟨B, hB⟩ => ⟨B, fun k i j => (abs_apply_le_matNorm2 _ i j).trans (hB k)⟩⟩
 
 /-- `l11:thm:periodic` Let `ẋ = A(t)x` be `T`-periodic with monodromy `M = Φ(T, 0)` and Floquet
 multipliers `μ₁, …, μₙ`. (i) The origin is uniformly exponentially stable iff `|μᵢ| < 1` for every

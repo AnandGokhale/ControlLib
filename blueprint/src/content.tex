@@ -1249,6 +1249,7 @@ definiteness: a real positive-definite matrix remains positive definite against 
 vectors, which is what lets a Lyapunov certificate be evaluated against an eigenvector.
 
 \inputleannode{def:matrix-complexify}
+\inputleannode{lem:complexify-mulVec-ofReal}
 
 \subsection{Positive definite matrices}
 
@@ -1294,16 +1295,23 @@ weighted Euclidean constructions of the norms chapter.
 \inputleannode{def:jordanBlock}
 
 \inputleannode{def:jordanMatrix}
+\inputleannode{lem:jordanBlock-eq-smul-one-add}
+\inputleannode{lem:jordanBlock-zero-pow-eq-zero}
+\inputleannode{lem:sum-smul-jordanBlock-zero-pow-apply}
+\inputleannode{lem:jordanBlock-pow-eq-sum}
 
 \inputleannode{lem:pow-jordanBlock-apply}
 
 \inputleannode{lem:exp-jordanBlock}
+\inputleannode{lem:charpoly-jordanMatrix}
+\inputleannode{lem:mul-eq-mul-jordanBlock-of-chain}
 
 \inputleannode{def:isSemisimpleEigenvalue}
 
 \inputleannode{lem:isSemisimpleEigenvalue-iff-maxGenEigenspace}
 
 \inputleannode{lem:isSemisimpleEigenvalue-smul-add-smul-one-iff}
+\inputleannode{lem:linearIndependent-of-chain}
 
 \inputleannode{thm:nilpotent-chain-basis}
 
@@ -1321,6 +1329,8 @@ weighted Euclidean constructions of the norms chapter.
 
 \inputleannode{lem:size-le-one-of-eq-realJordanMatrix}
 
+\inputleannode{lem:forall-of-genEigenvector}
+\inputleannode{lem:exp-smul-mulVec-of-pow-mulVec-eq-zero}
 \inputleannode{thm:exists-bound-exp-smul-iff}
 
 \inputleannode{thm:exists-bound-pow-iff}
@@ -1331,7 +1341,9 @@ Schur's theorem: a complex matrix is unitarily similar to an upper triangular on
 supplies the triangularizing weights of the
 $\varepsilon$-optimal norm construction.
 
+\inputleannode{lem:exists-charpoly-eq-prod-X-sub-C}
 \inputleannode{thm:schur-triangularization}
+\inputleannode{thm:schur-triangularization-of-charpoly-eq-prod}
 
 The scaled diagonal matrix shrinks the strictly upper triangular part of a triangular form.
 
@@ -3582,6 +3594,7 @@ decomposition, and the response of a discrete-time LTI model.
 
 \inputleannode{def:isTimeInvariantResponse}
 
+\inputleannode{lem:dtState-eq-pow-mulVec-add-sum}
 \inputleannode{thm:discreteLTI-eq-pow-mulVec-add-sum-of-isTrajectory}
 
 \inputleannode{thm:discreteLTI-C-mulVec-eq-pow-mulVec-add-sum-of-isTrajectory}
@@ -4285,6 +4298,7 @@ Stability of $\dot x = Ax$ and $x(t+1) = Ax(t)$, the Lyapunov equation, LaSalle'
 The spectrum form of Hurwitz and Schur matrices; asymptotic stability of a linear system is global; the growth bound $\lVert e^{At}\rVert_2 \le p(t)e^{\alpha t}$; semisimple eigenvalues; stability exactly when every eigenvalue has $\operatorname{Re}\lambda \le 0$ and those on the imaginary axis are semisimple.
 
 \inputleannode{thm:isHurwitz-iff-forall-mem-spectrum}
+\inputleannode{lem:isAsymptoticallyStable-linear-of-tendsto-matNorm2-expm}
 
 \inputleannode{thm:isSchur-iff-forall-mem-spectrum}
 
@@ -4925,6 +4939,7 @@ The quiet ellipsoid, the infinite-horizon observability Gramian, the Kalman rank
 \inputleannode{thm:obsGramian-tendsto-obsGramianInf}
 
 \inputleannode{thm:obsGramianInf-posSemidef}
+\inputleannode{lem:lyap-obsGramianInf}
 
 \inputleannode{thm:eq-obsGramianInf-of-lyapunov}
 
@@ -5251,6 +5266,8 @@ The reachable and unobservable subspaces over $\mathbb{R}$, the controllability 
 \inputleannode{thm:isStabilizableDT-iff-rank-fromCols}
 
 \inputleannode{thm:isDetectableDT-iff-rank-fromRows}
+\inputleannode{lem:isHurwitz-of-lyapunov-of-isDetectable}
+\inputleannode{lem:isSchur-of-lyapunov-of-isDetectableDT}
 
 \section{Realization and model reduction}
 
@@ -5575,6 +5592,7 @@ State observers and the Luenberger observer, eigenvalue placement for observers 
 \inputleannode{thm:obsl-W-symm}
 
 \inputleannode{thm:obsl-hasDerivAt}
+\inputleannode{lem:weightedObsSlidingGramian-eq}
 
 \inputleannode{thm:weightedObsSlidingGramian-observer-gain}
 
@@ -5795,6 +5813,7 @@ The discrete-time finite-horizon LQR problem and its value function, dynamic pro
 \inputleannode{def:lqrValue}
 
 \inputleannode{def:lqrGain}
+\inputleannode{lem:transpose-lqrGain-mul-mul-lqrGain}
 
 \inputleannode{thm:riccatiSeq-posSemidef}
 
@@ -6241,6 +6260,7 @@ Chapter 24 of the book: the mean-square error, linear measurements and the minim
 \inputleannode{thm:gaussianMeasurePSD-eq-gaussianMeasure}
 
 \inputleannode{thm:isGaussianVecPSD-iff-isGaussianVec}
+\inputleannode{lem:condDistrib-comp-prodMk-of-indepFun}
 
 \inputleannode{thm:condDistrib-add-indep-density}
 
@@ -6339,6 +6359,9 @@ Chapter 24 of the book: the mean-square error, linear measurements and the minim
 \inputleannode{thm:isGaussianVec-iff-inv-sqrt-standard}
 
 \inputleannode{thm:gaussian-confidence-set-eq-ellipsoid}
+\inputleannode{lem:isGaussianVec-hasFiniteSecondMoments}
+\inputleannode{lem:isGaussianVec-meanVec-eq}
+\inputleannode{lem:isGaussianVec-covMat-eq}
 
 \inputleannode{thm:variance-dotProduct-of-isGaussianVec}
 
@@ -7070,6 +7093,8 @@ $\|e^{Am}\| < 1$. A Hurwitz matrix supplies that contraction, which is
 \inputleannode{thm:exists-posDef-unique-lyapunov-solution-of-contraction}
 
 \inputleannode{thm:hurwitz-lyapunov-equation}
+\inputleannode{lem:isHurwitz-existsUnique-continuousLyapunovEquation}
+\inputleannode{lem:isHurwitz-posSemidef-of-continuousLyapunovEquation}
 
 \inputleannode{lem:exists-posDef-neg-lyapunovResidual-of-forall-posDef}
 
@@ -7235,6 +7260,10 @@ $\sum_{k} (A^{\mathsf T})^{k}QA^{k}$.
 \inputleannode{lem:discreteLyapunovEquation-dotProduct-mulVec-sub}
 
 \inputleannode{lem:isSchur-transpose}
+\inputleannode{lem:isSchur-tendsto-stein-recursion}
+\inputleannode{lem:isSchur-existsUnique-stein}
+\inputleannode{lem:isSchur-hasSum-stein}
+\inputleannode{lem:isSchur-posSemidef-stein}
 
 \inputleannode{thm:isSchur-exists-posDef-unique-discrete-lyapunov}
 

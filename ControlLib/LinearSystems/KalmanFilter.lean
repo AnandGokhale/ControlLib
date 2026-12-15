@@ -37,1270 +37,13 @@ variable {n m p : ℕ} {Ω : Type*} [MeasureSpace Ω]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- Helper (no book label, Ch. 23 moment results):
-`Cov(x, y)ᵢⱼ = E[xᵢyⱼ] - μ_{x,i}μ_{y,j}`. -/
-lemma crossCovMat_apply_eq_sub [IsProbabilityMeasure (volume : Measure Ω)]
-    {x : Ω → Fin n → ℝ} {y : Ω → Fin p → ℝ} (hx : HasFiniteSecondMoments x)
-    (hy : HasFiniteSecondMoments y) (i : Fin n) (j : Fin p) :
-    crossCovMat x y i j = (∫ ω, x ω i * y ω j) - meanVec x i * meanVec y j :=
-  covariance_eq_sub (hx i) (hy j)
-
-/-- Helper (no book label, Ch. 23 moment results):
 `E[xxᵀ] = Σ_x + μμᵀ`. -/
 lemma secondMomentMat_eq_covMat_add [IsProbabilityMeasure (volume : Measure Ω)]
     {x : Ω → Fin n → ℝ} (hx : HasFiniteSecondMoments x) :
-    secondMomentMat x = covMat x + vecMulVec (meanVec x) (meanVec x) := by
-  ext i j
-  rw [Matrix.add_apply, covMat_eq_crossCovMat, crossCovMat_apply_eq_sub hx hx]
-  simp [secondMomentMat, vecMulVec_apply]
-
-/-- `l23:def:randomvector` A random vector in `ℝⁿ` has finite second moments if
-`E[‖x‖₂²] = ∑ᵢ E[xᵢ²] < ∞`; then its mean, covariance and second-moment matrix are
-`μ = E[x]`, `Σ = E[(x - μ)(x - μ)ᵀ]`, `M = E[xxᵀ]`, entry by entry.
-DECISION: a random vector is a measurable `x : Ω → ℝⁿ`; "finite second moments" is the
-`HasFiniteSecondMoments` (each component in `L²`), stated equivalent to integrability of `‖x‖₂²`
-with `E‖x‖₂² = ∑ᵢ E[xᵢ²]`; `μ`, `Σ`, `M` are the `meanVec`, `covMat`, `secondMomentMat`,
-stated as their entrywise unfoldings. -/
-private theorem hasFiniteSecondMoments_spec (x : Ω →
-    Fin n → ℝ)
-    (_hx : Measurable x) :
-    (HasFiniteSecondMoments x ↔ Integrable (fun ω => x ω ⬝ᵥ x ω)) ∧
-    (HasFiniteSecondMoments x → ∫ ω, x ω ⬝ᵥ x ω = ∑ i, ∫ ω, x ω i ^ 2) ∧
-    (∀ i, meanVec x i = ∫ ω, x ω i) ∧
-    (∀ i j, covMat x i j = ∫ ω, (x ω i - meanVec x i) * (x ω j - meanVec x j)) ∧
-    (∀ i j, secondMomentMat x i j = ∫ ω, x ω i * x ω j) := by
-  have hdot : ∀ ω, x ω ⬝ᵥ x ω = ∑ i, x ω i ^ 2 := fun ω => by
-    simp [dotProduct, sq]
-  have hmi : ∀ i, Measurable fun ω => x ω i := fun i => (measurable_pi_apply i).comp _hx
-  refine ⟨⟨fun h => ?_, fun h i => ?_⟩, fun h => ?_, fun _ => rfl, fun _ _ => rfl,
-    fun _ _ => rfl⟩
-  · simp_rw [hdot]
-    exact integrable_finsetSum _ fun i _ => (memLp_two_iff_integrable_sq
-      (hmi i).aestronglyMeasurable).1 (h i)
-  · rw [memLp_two_iff_integrable_sq (hmi i).aestronglyMeasurable]
-    refine h.mono' ((hmi i).pow_const 2).aestronglyMeasurable (Eventually.of_forall fun ω => ?_)
-    rw [Real.norm_eq_abs, abs_of_nonneg (sq_nonneg _), hdot]
-    exact Finset.single_le_sum (f := fun j => x ω j ^ 2) (fun j _ => sq_nonneg _)
-      (Finset.mem_univ i)
-  · simp_rw [hdot]
-    exact MeasureTheory.integral_finsetSum _ fun i _ => (memLp_two_iff_integrable_sq
-      (hmi i).aestronglyMeasurable).1 (h i)
-
-/-- `l23:pro:covariance` For a random vector with finite second moments, mean `μ`, covariance `Σ`
-and second-moment matrix `M`: (i) `M = Σ + μμᵀ`, so `M = Σ` when `μ = 0`; (ii) `Σ`, `M` are
-symmetric and positive semidefinite, and `vᵀΣv = var(vᵀx)` for every `v`; (iii) `Σ = 0` iff
-`x = μ` with probability one. -/
-private theorem covMat_eq_secondMoment_sub [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω → Fin
-    n → ℝ)
-    (_hx : HasFiniteSecondMoments x) :
-    let μ := meanVec x
-    let S := covMat x
-    let M := secondMomentMat x
-    M = S + vecMulVec μ μ ∧ (μ = 0 → M = S) ∧
-    Sᵀ = S ∧ Mᵀ = M ∧ S.PosSemidef ∧ M.PosSemidef ∧
-    (∀ v : Fin n → ℝ, v ⬝ᵥ (S *ᵥ v) = variance (fun ω => v ⬝ᵥ x ω) volume) ∧
-    (S = 0 ↔ ∀ᵐ ω, x ω = μ) := by
-  intro μ S M
-  have hMS : M = S + vecMulVec μ μ := by
-    ext i j
-    change ∫ ω, x ω i * x ω j = (∫ ω, (x ω i - meanVec x i) * (x ω j - meanVec x j)) +
-      meanVec x i * meanVec x j
-    rw [integral_centered_mul (_hx i) (_hx j)]
-    simp only [meanVec]; ring
-  have hSt : Sᵀ = S := by
-    ext i j; simp only [S, covMat, transpose_apply, of_apply]; simp_rw [mul_comm]
-  have hSpsd : S.PosSemidef := by
-    refine PosSemidef.of_dotProduct_mulVec_nonneg (by simpa [IsHermitian] using hSt) fun v => ?_
-    simp only [star_trivial]
-    rw [dot_covMat_mulVec _hx]; exact MeasureTheory.integral_nonneg fun ω => sq_nonneg _
-  have hvar : ∀ v : Fin n → ℝ, v ⬝ᵥ (S *ᵥ v) = variance (fun ω => v ⬝ᵥ x ω) volume := by
-    intro v
-    have hmeas : AEMeasurable (fun ω => v ⬝ᵥ x ω) := by
-      simp only [dotProduct]
-      exact Finset.aemeasurable_fun_sum _ fun i _ =>
-        ((_hx i).aestronglyMeasurable.aemeasurable.const_mul (v i))
-    rw [variance_eq_integral hmeas, meanVec_dot _hx, dot_covMat_mulVec _hx]
-    congr 1; funext ω
-    simp only [dotProduct, ← Finset.sum_sub_distrib, mul_sub]
-  refine ⟨hMS, fun h => by rw [hMS, h]; simp, hSt, ?_, hSpsd, ?_, hvar, ?_⟩
-  · rw [hMS, transpose_add, hSt]; congr 1; ext i j; simp [vecMulVec_apply, mul_comm]
-  · rw [hMS]; exact hSpsd.add (by simpa using posSemidef_vecMulVec_self_star μ)
-  · constructor
-    · intro h0
-      have hi : ∀ i, ∀ᵐ ω, x ω i = μ i := by
-        intro i
-        have hz : ∫ ω, (x ω i - μ i) ^ 2 = 0 := by
-          have := congrFun (congrFun h0 i) i
-          simpa [S, covMat, sq] using this
-        have := (integral_eq_zero_iff_of_nonneg (fun ω => sq_nonneg (x ω i - μ i))
-          ((memLp_two_iff_integrable_sq (_hx.centered i _).aestronglyMeasurable).1
-            (_hx.centered i _))).1 hz
-        filter_upwards [this] with ω hω
-        simpa [sub_eq_zero] using hω
-      filter_upwards [ae_all_iff.2 hi] with ω hω
-      funext i; exact hω i
-    · intro h
-      ext i j
-      change ∫ ω, (x ω i - meanVec x i) * (x ω j - meanVec x j) = 0
-      rw [integral_eq_zero_of_ae]
-      filter_upwards [h] with ω hω
-      simp [hω, μ]
-
-/-- `l23:pro:affine` If `x` has finite second moments, mean `μ` and covariance `Σ`, and
-`y = Fx + c` with deterministic `F ∈ ℝ^{p×n}`, `c ∈ ℝᵖ`, then `y` has finite second moments, mean
-`Fμ + c` and covariance `FΣFᵀ`. -/
-private theorem meanVec_covMat_affine [IsProbabilityMeasure (volume : Measure Ω)] {p : ℕ}
-    (x : Ω → Fin n → ℝ)
-    (_hx : HasFiniteSecondMoments x) (F : Matrix (Fin p) (Fin n) ℝ) (c : Fin p → ℝ) :
-    let y : Ω → Fin p → ℝ := fun ω => F *ᵥ x ω + c
-    HasFiniteSecondMoments y ∧ meanVec y = F *ᵥ meanVec x + c ∧
-      covMat y = F * covMat x * Fᵀ := by
-  intro y
-  have hyi : ∀ ω i, y ω i = (∑ k, F i k * x ω k) + c i := fun ω i => by
-    simp [y, mulVec, dotProduct]
-  have hy : HasFiniteSecondMoments y := fun i => by
-    simp_rw [hyi]; exact (_hx.dot (F i)).add (memLp_const _)
-  have hmean : meanVec y = F *ᵥ meanVec x + c := by
-    funext i
-    simp only [meanVec, hyi]
-    rw [MeasureTheory.integral_add ((_hx.dot (F i)).integrable one_le_two) (integrable_const _),
-      MeasureTheory.integral_finsetSum _ fun k _ => (_hx.integrable k).const_mul _]
-    simp [mulVec, dotProduct, MeasureTheory.integral_const_mul, meanVec]
-  refine ⟨hy, hmean, ?_⟩
-  ext i j
-  have hc : ∀ ω i, y ω i - meanVec y i = ∑ k, F i k * (x ω k - meanVec x k) := fun ω i => by
-    rw [hyi, hmean]; simp [mulVec, dotProduct, mul_sub, Finset.sum_sub_distrib]
-  change ∫ ω, (y ω i - meanVec y i) * (y ω j - meanVec y j) = _
-  simp_rw [hc]
-  rw [integral_dot_centered_mul _hx _hx]
-  simp only [dotProduct, mulVec, crossCovMat, of_apply, mul_comm, Finset.mul_sum, covMat,
-    Matrix.mul_apply, transpose_apply, mul_left_comm]
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun _ _ => Finset.sum_congr rfl fun _ _ => ?_
-  congr 3; funext ω; ring
-
-/-- `l23:pro:trace` For `x` with finite second moments, mean `μ`, covariance `Σ`, second-moment
-matrix `M`, and `P = Pᵀ`: `E[xᵀPx] = Tr(PM) = Tr(PΣ) + μᵀPμ`; in particular `E[xᵀPx] = Tr(PΣ)` when
-`μ = 0`. -/
-private theorem expectation_quadratic_trace [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω →
-    Fin n → ℝ)
-    (_hx : HasFiniteSecondMoments x) (P : Matrix (Fin n) (Fin n) ℝ) (_hP : Pᵀ = P) :
-    ∫ ω, x ω ⬝ᵥ (P *ᵥ x ω) = trace (P * secondMomentMat x) ∧
-    trace (P * secondMomentMat x) = trace (P * covMat x) + meanVec x ⬝ᵥ (P *ᵥ meanVec x) ∧
-    (meanVec x = 0 → ∫ ω, x ω ⬝ᵥ (P *ᵥ x ω) = trace (P * covMat x)) := by
-  have hI : ∀ i j, Integrable fun ω => x ω i * (P i j * x ω j) := fun i j =>
-    by simpa [mul_left_comm] using ((_hx i).integrable_mul (_hx j)).const_mul (P i j)
-  have h1 : ∫ ω, x ω ⬝ᵥ (P *ᵥ x ω) = trace (P * secondMomentMat x) := by
-    simp only [dotProduct, mulVec, Finset.mul_sum]
-    rw [MeasureTheory.integral_finsetSum _ fun i _ => integrable_finsetSum _ fun j _ => hI i j]
-    simp only [trace, diag, Matrix.mul_apply, secondMomentMat, of_apply]
-    refine Finset.sum_congr rfl fun i _ => ?_
-    rw [MeasureTheory.integral_finsetSum _ fun j _ => hI i j]
-    refine Finset.sum_congr rfl fun j _ => ?_
-    rw [← MeasureTheory.integral_const_mul]; congr 1; funext ω; ring
-  have h2 : trace (P * secondMomentMat x) =
-      trace (P * covMat x) + meanVec x ⬝ᵥ (P *ᵥ meanVec x) := by
-    rw [(covMat_eq_secondMoment_sub x _hx).1, Matrix.mul_add, trace_add]
-    congr 1
-    simp only [trace, diag_apply, Matrix.mul_apply, vecMulVec_apply, dotProduct, mulVec,
-      Finset.mul_sum]
-    rw [Finset.sum_comm]
-    refine Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ => ?_
-    have := congrFun (congrFun _hP j) i
-    simp only [transpose_apply] at this
-    rw [← this]; ring
-  exact ⟨h1, h2, fun h => by rw [h1, h2, h]; simp⟩
-
-/-- `l24:lem:standard` (i) `w ~ 𝒩(0, Iₙ)` iff its components are independent `𝒩(0, 1)`; (ii) for
-invertible `G` and `μ`, `x ~ 𝒩(μ, GGᵀ)` iff `w = G⁻¹(x - μ) ~ 𝒩(0, I)`; in particular
-`x ~ 𝒩(μ, Σ)` iff `Σ^{-1/2}(x - μ)` is standard.
-DECISION: `w`, `x` measurable; `𝒩(0, 1)` is Mathlib's `gaussianReal 0 1`; `Σ^{-1/2}` is `R⁻¹` for
-the symmetric positive definite square root `R` of `Σ` (`R * R = Σ`), quantified over such `R`. -/
-private theorem isGaussianVec_standard [IsProbabilityMeasure (volume : Measure Ω)] :
-    (∀ w : Ω → Fin n → ℝ, Measurable w →
-      (IsGaussianVec w 0 1 ↔ iIndepFun (fun i ω => w ω i) ∧
-        ∀ i, volume.map (fun ω => w ω i) = gaussianReal 0 1)) ∧
-    (∀ (G : Matrix (Fin n) (Fin n) ℝ) (μ : Fin n → ℝ) (x : Ω → Fin n → ℝ), IsUnit G.det →
-      Measurable x →
-      (IsGaussianVec x μ (G * Gᵀ) ↔ IsGaussianVec (fun ω => G⁻¹ *ᵥ (x ω - μ)) 0 1)) ∧
-    ∀ (S R : Matrix (Fin n) (Fin n) ℝ) (μ : Fin n → ℝ) (x : Ω → Fin n → ℝ), Rᵀ = R → R.PosDef →
-      R * R = S → Measurable x →
-      (IsGaussianVec x μ S ↔ IsGaussianVec (fun ω => R⁻¹ *ᵥ (x ω - μ)) 0 1) := by
-  refine ⟨fun w hw => ?_, fun G μ x hG hx => isGaussianVec_affine_iff G hG μ x hx,
-    fun S R μ x hRt hR hRS hx => ?_⟩
-  · have hwi : ∀ i, Measurable fun ω => w ω i := fun i => (measurable_pi_apply i).comp hw
-    have hev : ∀ i, (Measure.pi fun _ : Fin n => gaussianReal 0 1).map (Function.eval i) =
-        gaussianReal 0 1 := by
-      intro i; rw [Measure.pi_map_eval]; simp
-    simp only [IsGaussianVec, transpose_one, PosDef.one, hw, true_and, gaussianMeasure_zero_one]
-    rw [iIndepFun_iff_map_fun_eq_pi_map fun i => (hwi i).aemeasurable]
-    have hmw : ∀ i, volume.map (fun ω => w ω i) = (volume.map w).map (Function.eval i) := by
-      intro i; rw [Measure.map_map (measurable_pi_apply i) hw]; rfl
-    constructor
-    · intro h
-      have hm : ∀ i, volume.map (fun ω => w ω i) = gaussianReal 0 1 := fun i => by
-        rw [hmw, h, hev]
-      refine ⟨?_, hm⟩
-      simp only [hm]; exact h
-    · rintro ⟨h, hm⟩
-      simp only [hm] at h; exact h
-  · have hu : IsUnit R.det := (isUnit_iff_isUnit_det R).mp hR.isUnit
-    have : S = R * Rᵀ := by rw [hRt, hRS]
-    rw [this]; exact isGaussianVec_affine_iff R hu μ x hx
-
-/-- `l24:pro:moments` If `x ~ 𝒩(μ, Σ)` then `x` has finite second moments, mean `μ` and
-covariance `Σ`. -/
-private theorem isGaussianVec_moments [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω → Fin n →
-    ℝ)
-    (μ : Fin n → ℝ)
-    (S : Matrix (Fin n) (Fin n) ℝ) (_hx : IsGaussianVec x μ S) :
-    HasFiniteSecondMoments x ∧ meanVec x = μ ∧ covMat x = S := by
-  have hS := _hx.2.1
-  have hxm := _hx.2.2.1
-  obtain ⟨R, hRt, hu, hRS⟩ := exists_sqrt_of_posDef hS
-  set w : Ω → Fin n → ℝ := fun ω => R⁻¹ *ᵥ (x ω - μ) with hw
-  have hstd : IsGaussianVec w 0 1 := by
-    have := (isGaussianVec_affine_iff R hu μ x hxm).mp (by rw [hRS]; exact _hx)
-    exact this
-  have hwm : Measurable w := hstd.2.2.1
-  obtain ⟨hind, hlaw⟩ := (isGaussianVec_standard.1 w hwm).mp hstd
-  have hwi : ∀ i, Measurable fun ω => w ω i := fun i => (measurable_pi_apply i).comp hwm
-  have hw2 : HasFiniteSecondMoments w := fun i => by
-    have h := memLp_id_gaussianReal (μ := 0) (v := 1) 2
-    rw [← hlaw i] at h
-    exact (memLp_map_measure_iff aestronglyMeasurable_id (hwi i).aemeasurable).mp h
-  have hmw : meanVec w = 0 := by
-    funext i
-    simp only [meanVec, Pi.zero_apply]
-    have := integral_map (hwi i).aemeasurable (aestronglyMeasurable_id (μ := volume.map _))
-    rw [hlaw i] at this
-    simp only [id] at this
-    rw [integral_id_gaussianReal] at this
-    exact this.symm
-  have hcw : covMat w = 1 := by
-    ext i j
-    rw [covMat_eq_crossCovMat]
-    change covariance (fun ω => w ω i) (fun ω => w ω j) volume = _
-    by_cases hij : i = j
-    · subst hij
-      rw [covariance_self (hwi i).aemeasurable, one_apply_eq]
-      have := variance_map (X := id) (μ := volume) aemeasurable_id (hwi i).aemeasurable
-      rw [hlaw i, variance_id_gaussianReal] at this
-      exact_mod_cast this.symm
-    · rw [one_apply_ne hij]
-      exact (hind.indepFun hij).covariance_eq_zero (hw2 i) (hw2 j)
-  have hxw : x = fun ω => R *ᵥ w ω + μ := by
-    funext ω; simp [w, mulVec_mulVec, mul_nonsing_inv _ hu]
-  rw [hxw]
-  refine ⟨hw2.affine R μ, by rw [meanVec_affine hw2, hmw, mulVec_zero, zero_add], ?_⟩
-  rw [covMat_eq_crossCovMat, crossCovMat_affine hw2 hw2, ← covMat_eq_crossCovMat, hcw,
-    Matrix.mul_one, hRS]
-
-/-- `l24:def:gaussian` (part: degenerate law, the remark after `l24:thm:affine`) The convention is
-well posed: if `x = μ + Gw` with `GGᵀ = Σ ≥ 0` and `w` standard, the
-law of `x` is `𝒩(μ, Σ)` (`gaussianMeasurePSD μ Σ`), whatever `G`; for `Σ > 0` this law is the one
-of Definition `l24:def:gaussian` (density `p_x`).
-DECISION: the possibly degenerate law is Mathlib's `multivariateGaussian` (`gaussianMeasurePSD`);
-"depends on `G` only through `Σ`" is stated as: the law is `gaussianMeasurePSD μ Σ` for every
-admissible `G`, `w`. -/
-private theorem isGaussianVecPSD_law (x : Ω → Fin n → ℝ)
-    (μ : Fin n → ℝ) (S : Matrix (Fin n) (Fin n) ℝ) :
-    (IsGaussianVecPSD x μ S → Measurable x ∧ volume.map x = gaussianMeasurePSD μ S) ∧
-    (S.PosDef → gaussianMeasurePSD μ S = gaussianMeasure μ S) := by
-  refine ⟨?_, gaussianMeasurePSD_eq_gaussianMeasure μ S⟩
-  rintro ⟨-, -, k, G, w, hGG, hw, hx⟩
-  have hxe : x = fun ω => μ + G *ᵥ w ω := funext hx
-  have hlin : Measurable fun v : Fin k → ℝ => μ + G *ᵥ v :=
-    measurable_const.add (LinearMap.continuous_of_finiteDimensional (Matrix.mulVecLin G)).measurable
-  have hwm := hw.2.2.1
-  refine ⟨hxe ▸ hlin.comp hwm, ?_⟩
-  rw [hxe, show (fun ω => μ + G *ᵥ w ω) = (fun v => μ + G *ᵥ v) ∘ w from rfl,
-    ← Measure.map_map hlin hwm, hw.2.2.2,
-    ← gaussianMeasurePSD_eq_gaussianMeasure 0 1 PosDef.one, gaussianMeasurePSD, gaussianMeasurePSD,
-    ← hGG, ← map_affine_multivariateGaussian_zero_one,
-    Measure.map_map hlin (WithLp.measurable_ofLp _ _),
-    Measure.map_map (WithLp.measurable_ofLp _ _) (by fun_prop)]
-  congr 1
+    secondMomentMat x = covMat x + vecMulVec (meanVec x) (meanVec x) :=
+  secondMomentMat_eq_covMat_add_vecMulVec x hx
 
 end S7
-
-/-! ## From `Structure/Controllability.lean` -/
-
-section S20
-
-open Matrix MeasureTheory intervalIntegral Filter Topology
-open scoped Matrix
-variable {n m p : ℕ}
-variable {ι κ : Type*} [Fintype ι] [Fintype κ]
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l13:thm:pbheig` — NOT controllable iff some nonzero left
-eigenvector `η` of `A` (over `ℂ`) satisfies `ηᵀB = 0`. -/
-private theorem not_controllableOn_iff_exists_left_eigvec (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) {T : ℝ} (hT : 0 < T) :
-    ¬ ControllableOn A B T ↔
-      ∃ (η : Fin n → ℂ) (μ : ℂ), η ≠ 0 ∧ η ᵥ* complexify A = μ • η ∧ η ᵥ* complexify B = 0 :=
-  -- assembled from the public parts of an earlier chapter (the bundle is private there)
-  (not_controllableOn_iff_exists_left_eigenvector A B hT).trans
-    ⟨fun ⟨η, h0, μ, hA, hB⟩ => ⟨η, μ, h0, hA, hB⟩, fun ⟨η, μ, h0, hA, hB⟩ => ⟨η, h0, μ, hA, hB⟩⟩
-
-/-- `l13:thm:dt` (part: rank 𝒞 = n, and then n steps suffice) — if every state
-is reachable in some number of steps,
-then `n` steps suffice, and this happens iff `rank 𝒞(A,B) = n`. -/
-private theorem dt_reachable_iff_rank_ctrb (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) :
-    ((∃ N, ∀ x₀ x₁ : Fin n → ℝ, ∃ u, dtState A B x₀ u N = x₁) ↔ (controllabilityMatrix A B).rank =
-        n) ∧
-      ((controllabilityMatrix A B).rank = n → ∀ x₀ x₁ : Fin n → ℝ, ∃ u, dtState A B x₀ u n = x₁) :=
-  -- assembled from the public parts of an earlier chapter (the bundle is private there)
-  ⟨dt_controllable_exists_iff_rank_controllabilityMatrix A B,
-    dt_controllable_of_rank_controllabilityMatrix A B⟩
-
-/-- `l13:thm:gramian` (part: invertible, reachable set, orthogonal complement) The approved
-`controllableOn_iff_gramian_posDef` states "controllable iff `W_c(0, T) > 0`". The theorem
-also says: controllable iff `W_c(0, T)` is invertible; "the set of states reachable from the
-origin at time $T$ is $\RR(\mathcal L_r) = \RR(W_c(0, T))$, and its orthogonal complement is
-$\nullspace(W_c(0, T)) = \{z : z^\T e^{At}B = 0 \text{ for all } t \in [0, T]\}$".
-DECISION: invertible = `IsUnit det`; `𝓡(𝓛_r)` is the image of the admissible inputs under
-`reachOp`; `⊥` is with respect to the dot product. -/
-private theorem gramian_test_parts (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (T : ℝ) (hT : 0 < T) :
-    (ControllableOn A B T ↔ IsUnit (gramian A B T).det) ∧
-    {x : Fin n → ℝ | ∃ u, Admissible T u ∧ reachOp A B T u = x} =
-      (LinearMap.range (gramian A B T).mulVecLin : Set (Fin n → ℝ)) ∧
-    {z : Fin n → ℝ | ∀ x ∈ {x : Fin n → ℝ | ∃ u, Admissible T u ∧ reachOp A B T u = x},
-      x ⬝ᵥ z = 0} = (LinearMap.ker (gramian A B T).mulVecLin : Set (Fin n → ℝ)) ∧
-    (LinearMap.ker (gramian A B T).mulVecLin : Set (Fin n → ℝ)) =
-      {z | ∀ t ∈ Set.Icc 0 T, z ᵥ* (NormedSpace.exp ((t : ℝ) • A) * B) = 0} :=
-  -- assembled from the public parts of an earlier chapter (the bundle is private there)
-  ⟨controllableOn_iff_isUnit_det A B hT, reachOp_image_eq A B hT,
-    orthogonal_reachOp_image_eq_ker_gramian A B T hT,
-    Set.ext fun z => gramian_mulVec_eq_zero_iff A B hT z⟩
-
-end S20
-
-/-! ## From `Structure/Observability.lean` -/
-
-section S21
-
-open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
-open scoped Matrix
-variable {n m p : ℕ}
-variable {ι κ : Type*} [Fintype ι] [Fintype κ]
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l14:thm:pbhrank` Observable iff `rank [sI - A; C] = n` for every `s ∈ ℂ`; it suffices to
-check the eigenvalues `s ∈ σ(A)`.
-DECISION: on a fixed `[0, T]`, `T > 0` (as the approved `controllableOn_iff_pbh_rank`);
-`[sI - A; C]` is `fromRows`. -/
-private theorem pbh_rank_obs (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
-    (T : ℝ) (hT : 0 < T) :
-    (ObservableOn A C T ↔
-      ∀ s : ℂ, (fromRows (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify C)).rank =
-          n) ∧
-    (ObservableOn A C T ↔ ∀ μ ∈ spectrum ℂ (complexify A),
-      (fromRows (μ • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify C)).rank = n) :=
-  -- assembled from the public parts of an earlier chapter (the bundle is private there)
-  ⟨observableOn_iff_pbh_rank_all A C T hT, observableOn_iff_pbh_rank A C T hT⟩
-
-end S21
-
-/-! ## From `Structure/Kalman.lean` -/
-
-section S24
-
-open Matrix MeasureTheory intervalIntegral Filter Topology
-open scoped Matrix
-variable {n m p : ℕ}
-variable {ι κ : Type*} [Fintype ι] [Fintype κ]
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l15:pro:extremal` (part: i) `ℛ(𝒞)` is the smallest `A`-invariant subspace containing
-`ℛ(B)`: it is `A`-invariant, it contains the columns of `B`, and every `A`-invariant subspace
-containing `ℛ(B)` contains it. -/
-private theorem reachSub_extremal (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) :
-    (∀ x ∈ reachableSubspace A B, A *ᵥ x ∈ reachableSubspace A B) ∧
-    (∀ j : Fin m, (fun i => B i j) ∈ reachableSubspace A B) ∧
-    ∀ V : Submodule ℝ (Fin n → ℝ), (∀ x ∈ V, A *ᵥ x ∈ V) →
-      LinearMap.range B.mulVecLin ≤ V → reachableSubspace A B ≤ V := by
-  refine ⟨?_, ?_, ?_⟩
-  · rintro x ⟨v, rfl⟩
-    change A *ᵥ (controllabilityMatrix A B *ᵥ v) ∈ LinearMap.range (controllabilityMatrix A
-        B).mulVecLin
-    rw [ctrbMatrix_mulVec_eq_sum, mulVec_sum]
-    refine Submodule.sum_mem _ fun k _ => ?_
-    rw [mulVec_mulVec, ← Matrix.mul_assoc, ← pow_succ']
-    exact pow_mul_mulVec_mem_range A B _ _
-  · intro j
-    have h := pow_mul_mulVec_mem_range A B 0 (Pi.single j 1)
-    rw [pow_zero, Matrix.one_mul, mulVec_single_one] at h
-    exact h
-  · intro V hV hB
-    rintro x ⟨v, rfl⟩
-    change controllabilityMatrix A B *ᵥ v ∈ V
-    rw [ctrbMatrix_mulVec_eq_sum]
-    refine Submodule.sum_mem _ fun k _ => ?_
-    have key : ∀ (l : ℕ) (w : Fin m → ℝ), (A ^ l * B) *ᵥ w ∈ V := by
-      intro l
-      induction l with
-      | zero => intro w; rw [pow_zero, Matrix.one_mul]; exact hB ⟨w, rfl⟩
-      | succ l ih =>
-        intro w; rw [pow_succ', Matrix.mul_assoc, ← mulVec_mulVec]; exact hV _ (ih w)
-    exact key _ _
-
-/-- `l15:thm:ctrb` Controllability decomposition. Let `dim ℛ(𝒞) = k`, `0 < k < n`, and let `P`
-be the matrix of a basis of `ℝⁿ` whose first `k` vectors form a basis of `ℛ(𝒞)`. Then
-`z = P⁻¹x` turns `ẋ = Ax + Bu` into `ż = Âz + B̂u`, `Â = P⁻¹AP`, `B̂ = P⁻¹B`; the blocks
-`z₁ ∈ ℝᵏ`, `z₂ ∈ ℝ^{n-k}` have sizes `k`, `n - k`; `A₂₁ = 0` and `B₂ = 0`; and `(A₁₁, B₁)` is
-controllable: `rank [B₁  A₁₁B₁  ⋯  A₁₁^{k-1}B₁] = k`.
-DECISION: "the system becomes" is stated on the variation-of-constants solution: for every
-`t ≥ 0`, initial state and admissible input, `P⁻¹x(t)` is the state of the new system from
-`P⁻¹x(0)`. DECISION: the zero blocks are stated entrywise (`i ≥ k`, `j < k`). -/
-private theorem ctrb_decomposition (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (k : ℕ) (hk : Module.finrank ℝ (reachableSubspace A B) = k) (hk0 : 0 < k) (hkn : k < n)
-    (P : Matrix (Fin n) (Fin n) ℝ) (hP : IsCtrbBasis A B P) :
-    let Ahat := P⁻¹ * A * P
-    let Bhat := P⁻¹ * B
-    let A₁₁ := blk (idxSet 0 k) (idxSet 0 k) Ahat
-    let B₁ := rowsOf (idxSet 0 k) Bhat
-    (idxSet 0 k : Finset (Fin n)).card = k ∧ (idxSet k n : Finset (Fin n)).card = n - k ∧
-    (∀ (t : ℝ) (x₀ : Fin n → ℝ) (u : ℝ → Fin m → ℝ), 0 ≤ t → Admissible t u →
-      P⁻¹ *ᵥ finalState A B t x₀ u = finalState Ahat Bhat t (P⁻¹ *ᵥ x₀) u) ∧
-    (∀ i j : Fin n, k ≤ (i : ℕ) → (j : ℕ) < k → Ahat i j = 0) ∧
-    (∀ (i : Fin n) (l : Fin m), k ≤ (i : ℕ) → Bhat i l = 0) ∧
-    (controllabilityMatrix A₁₁ B₁).rank = k ∧
-    ∀ T : ℝ, 0 < T → ControllableOn A₁₁ B₁ T := by
-  have _ := hk0 -- `0 < k` is not needed: the argument works for every `k ≤ n`
-  exact ctrb_decomposition_of_le A B k hk hkn.le P hP
-
-/-- `l15:cor:ctrbmodes` Uncontrollable modes. In the setting of `l15:thm:ctrb`, for every
-`s ∈ ℂ`: `rank [sI - A, B] = k + rank (sI - A₂₂)`; hence `rank [sI - A, B] < n` iff
-`s ∈ σ(A₂₂)`, with rank deficiency the geometric multiplicity `dim 𝓝(sI - A₂₂)`; `σ(A₂₂)` does
-not depend on the choice of `P`; and `det(sI - A) = det(sI - A₁₁) det(sI - A₂₂)`.
-DECISION: ranks over `ℂ` (pbh-matrix); the determinant identity is the factorization of
-characteristic polynomials. -/
-private theorem ctrb_modes (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (k : ℕ) (hk : Module.finrank ℝ (reachableSubspace A B) = k) (hk0 : 0 < k) (hkn : k < n)
-    (P : Matrix (Fin n) (Fin n) ℝ) (hP : IsCtrbBasis A B P) :
-    let Ahat := P⁻¹ * A * P
-    let A₁₁ := blk (idxSet 0 k) (idxSet 0 k) Ahat
-    let A₂₂ := blk (idxSet k n) (idxSet k n) Ahat
-    (∀ s : ℂ, (fromCols (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify B)).rank =
-      k + (s • 1 - complexify A₂₂).rank) ∧
-    (∀ s : ℂ, (fromCols (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify B)).rank <
-        n ↔
-      s ∈ spectrum ℂ (complexify A₂₂)) ∧
-    (∀ s : ℂ, n - (fromCols (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify
-        B)).rank =
-      Module.finrank ℂ (LinearMap.ker (s • 1 - complexify A₂₂).mulVecLin)) ∧
-    (∀ P' : Matrix (Fin n) (Fin n) ℝ, IsCtrbBasis A B P' →
-      spectrum ℂ (complexify (blk (idxSet k n) (idxSet k n) (P'⁻¹ * A * P'))) =
-        spectrum ℂ (complexify A₂₂)) ∧
-    A.charpoly = A₁₁.charpoly * A₂₂.charpoly := by
-  dsimp only
-  obtain ⟨_, hc2, -, hA21, -, -, -⟩ := ctrb_decomposition A B k hk hk0 hkn P hP
-  have key : ∀ P' : Matrix (Fin n) (Fin n) ℝ, IsCtrbBasis A B P' → ∀ s : ℂ,
-      (fromCols (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify B)).rank =
-        k + (s • 1 - complexify (blk (idxSet k n) (idxSet k n) (P'⁻¹ * A * P'))).rank := by
-    intro P' hP' s
-    obtain ⟨_, hc2', -, hA21', hB2', -, hctrl'⟩ :=
-      ctrb_decomposition A B k hk hk0 hkn P' hP'
-    rw [← rank_pbh_similarity A B P' hP'.1 s]
-    have hpbh : ∀ x, x ᵥ* blk (idxSet 0 k) (idxSet 0 k) (complexify (P'⁻¹ * A * P')) = s • x →
-        x ᵥ* rowsOf (idxSet 0 k) (complexify (P'⁻¹ * B)) = 0 → x = 0 := by
-      intro x h1 h2
-      by_contra hx
-      exact (not_controllableOn_iff_exists_left_eigvec _ _ one_pos).mpr ⟨x, s, hx, h1, h2⟩
-        (hctrl' 1 one_pos)
-    have hL := finrank_ker_pbh_transpose_eq_blk k hkn.le (complexify (P'⁻¹ * A * P')) (complexify
-        (P'⁻¹ * B)) s
-      (fun i j hi hj => by simp [complexify, hA21' i j hi hj])
-      (fun i l hi => by simp [complexify, hB2' i l hi]) hpbh
-    have h1 := rank_add_finrank_ker_transpose_mulVecLin
-      (fromCols (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify (P'⁻¹ * A * P')) (complexify (P'⁻¹
-          * B)))
-    have h2 := (rank_add_finrank_ker_transpose_mulVecLin
-      (s • (1 : Matrix _ _ ℂ) - blk (idxSet k n) (idxSet k n) (complexify (P'⁻¹ * A * P')))).trans
-          hc2'
-    change _ = k + (s • 1 - blk (idxSet k n) (idxSet k n) (complexify (P'⁻¹ * A * P'))).rank
-    omega
-  have hnull : ∀ s : ℂ, (s • (1 : Matrix _ _ ℂ) -
-      complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))).rank +
-      Module.finrank ℂ (LinearMap.ker (s • (1 : Matrix _ _ ℂ) -
-        complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))).mulVecLin) = n - k := by
-    intro s
-    have h := LinearMap.finrank_range_add_finrank_ker
-      (s • (1 : Matrix _ _ ℂ) - complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))).mulVecLin
-    rw [Module.finrank_fin_fun] at h
-    exact h.trans hc2
-  have hle : ∀ s : ℂ, (s • (1 : Matrix _ _ ℂ) -
-      complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))).rank ≤ n - k := fun s => by
-    have := hnull s; omega
-  refine ⟨key P hP, fun s => ?_, fun s => ?_, fun P' hP' => ?_, ?_⟩
-  · rw [key P hP s, mem_spectrum_iff_rank_lt]
-    have := hle s
-    omega
-  · rw [key P hP s]
-    have := hnull s
-    omega
-  · ext s
-    rw [mem_spectrum_iff_rank_lt, mem_spectrum_iff_rank_lt]
-    have := (key P' hP' s).symm.trans (key P hP s)
-    omega
-  · have hu := (Matrix.isUnit_iff_isUnit_det P).mpr hP.1
-    have hconj := charpoly_units_conj' hu.unit A
-    simp only [IsUnit.unit_spec] at hconj
-    rw [← hconj]
-    exact charpoly_eq_mul_blk_of_blockTriangular k _ hA21
-
-/-- `l15:cor:obsvmodes` Unobservable modes. In the setting of `l15:thm:obsv`, for every
-`s ∈ ℂ`: `rank [sI - A; C] = k + rank (sI - A₂₂)`; the PBH test fails exactly at
-`s ∈ σ(A₂₂)`, with rank deficiency the geometric multiplicity; `σ(A₂₂)` does not depend on `P`;
-`det(sI - A) = det(sI - A₁₁) det(sI - A₂₂)`. -/
-private theorem obsv_modes (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
-    (k : ℕ) (hk : (observabilityMatrix A C).rank = k) (hk0 : 0 < k) (hkn : k < n)
-    (P : Matrix (Fin n) (Fin n) ℝ) (hP : IsObsvBasis A C P) :
-    let Ahat := P⁻¹ * A * P
-    let A₁₁ := blk (idxSet 0 k) (idxSet 0 k) Ahat
-    let A₂₂ := blk (idxSet k n) (idxSet k n) Ahat
-    (∀ s : ℂ, (fromRows (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify C)).rank =
-      k + (s • 1 - complexify A₂₂).rank) ∧
-    (∀ s : ℂ, (fromRows (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify C)).rank <
-        n ↔
-      s ∈ spectrum ℂ (complexify A₂₂)) ∧
-    (∀ s : ℂ, n - (fromRows (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify
-        C)).rank =
-      Module.finrank ℂ (LinearMap.ker (s • 1 - complexify A₂₂).mulVecLin)) ∧
-    (∀ P' : Matrix (Fin n) (Fin n) ℝ, IsObsvBasis A C P' →
-      spectrum ℂ (complexify (blk (idxSet k n) (idxSet k n) (P'⁻¹ * A * P'))) =
-        spectrum ℂ (complexify A₂₂)) ∧
-    A.charpoly = A₁₁.charpoly * A₂₂.charpoly := by
-  dsimp only
-  obtain ⟨hfin, hQ⟩ := isCtrbBasis_transpose_of_isObsvBasis A C P hP
-  obtain ⟨hQA, -⟩ := similarity_transpose_inv A C P hP.1
-  obtain ⟨h1, h2, -, h4, h5⟩ := ctrb_modes Aᵀ Cᵀ k (hfin.trans hk) hk0 hkn (P⁻¹)ᵀ hQ
-  have hT : ∀ (lo hi : ℕ) (M : Matrix (Fin n) (Fin n) ℝ),
-      blk (idxSet lo hi) (idxSet lo hi) Mᵀ = (blk (idxSet lo hi) (idxSet lo hi) M)ᵀ :=
-    fun _ _ _ => rfl
-  have hrkT : ∀ {r : ℕ} (N : Matrix (Fin r) (Fin r) ℝ) (s : ℂ),
-      (s • (1 : Matrix (Fin r) (Fin r) ℂ) - complexify Nᵀ).rank =
-        (s • (1 : Matrix (Fin r) (Fin r) ℂ) - complexify N).rank := by
-    intro r N s
-    rw [complexify_transpose, ← rank_transpose, transpose_sub, transpose_smul, transpose_one,
-      transpose_transpose]
-  rw [hQA, hT] at h1 h2
-  rw [hQA, hT, hT] at h5
-  rw [charpoly_transpose, charpoly_transpose, charpoly_transpose] at h5
-  have hc2 : (idxSet k n : Finset (Fin n)).card = n - k := idxSet_card k n le_rfl
-  have hR : ∀ s : ℂ,
-      (fromRows (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify C)).rank =
-        k + (s • 1 - complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))).rank := by
-    intro s
-    rw [rank_fromRows_eq, h1 s, hrkT]
-  have hnull : ∀ s : ℂ, (s • (1 : Matrix _ _ ℂ) -
-      complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))).rank +
-      Module.finrank ℂ (LinearMap.ker (s • (1 : Matrix _ _ ℂ) -
-        complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))).mulVecLin) = n - k := by
-    intro s
-    have h := LinearMap.finrank_range_add_finrank_ker
-      (s • (1 : Matrix _ _ ℂ) - complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))).mulVecLin
-    rw [Module.finrank_fin_fun] at h
-    exact h.trans hc2
-  refine ⟨hR, fun s => ?_, fun s => ?_, fun P' hP' => ?_, h5⟩
-  · rw [rank_fromRows_eq, h2 s, spectrum_complexify_transpose]
-  · rw [hR s]
-    have := hnull s
-    omega
-  · obtain ⟨-, hQ'⟩ := isCtrbBasis_transpose_of_isObsvBasis A C P' hP'
-    obtain ⟨hQA', -⟩ := similarity_transpose_inv A C P' hP'.1
-    have := h4 _ hQ'
-    rw [hQA', hQA, hT, hT, spectrum_complexify_transpose, spectrum_complexify_transpose] at this
-    exact this
-
-end S24
-
-/-! ## From `Structure/Stabilizability.lean` -/
-
-section S26
-
-open Matrix MeasureTheory intervalIntegral Filter Topology
-open scoped Matrix
-variable {n m p : ℕ}
-variable {ι κ : Type*} [Fintype ι] [Fintype κ]
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l15:thm:pbhstab` (part: i) `(A, B)` is stabilizable iff `rank [sI - A, B] = n` for every
-`s ∈ ℂ` with `Re s ≥ 0`, iff no left eigenvector `ηᵀA = ληᵀ` with `Re λ ≥ 0` has `ηᵀB = 0`. -/
-private theorem pbh_stabilizable (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) :
-    (IsStabilizable A B ↔ ∀ s : ℂ, 0 ≤ s.re →
-      (fromCols (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify B)).rank = n) ∧
-    (IsStabilizable A B ↔ ¬ ∃ (η : Fin n → ℂ) (μ : ℂ),
-      η ≠ 0 ∧ η ᵥ* complexify A = μ • η ∧ 0 ≤ μ.re ∧ η ᵥ* complexify B = 0) := by
-  have hmodes : ∀ k : ℕ, Module.finrank ℝ (reachableSubspace A B) = k → 0 < k → k < n →
-      ∀ P : Matrix (Fin n) (Fin n) ℝ, IsCtrbBasis A B P → ∀ s : ℂ,
-        (fromCols (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify B)).rank < n ↔
-          s ∈ spectrum ℂ (complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))) :=
-    fun k hk hk0 hkn P hP s => (ctrb_modes A B k hk hk0 hkn P hP).2.1 s
-  have e1 : IsStabilizable A B ↔ ∀ s : ℂ, 0 ≤ s.re →
-      (fromCols (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify B)).rank = n :=
-    (uncontrollable_modes_iff_pbh_rank A B (fun μ => μ.re < 0) hmodes).trans
-      (forall_congr' fun s => by simp only [not_lt])
-  refine ⟨e1, e1.trans ?_⟩
-  simp only [rank_pbh_iff]
-  constructor
-  · rintro H ⟨η, μ, hη, hA, hre, hB⟩
-    exact hη (H μ hre η hA hB)
-  · intro H s hs η hA hB
-    by_contra hη
-    exact H ⟨η, s, hη, hA, hs, hB⟩
-
-/-- `l15:thm:dt` (part: iii) Discrete-time stabilizability (every uncontrollable mode has
-`|λ| < 1`) holds iff `rank [λI - A, B] = n` for every `λ ∈ ℂ` with `|λ| ≥ 1`; detectability
-iff `rank [λI - A; C] = n` for every such `λ` (`IsStabilizableDT`, `IsDetectableDT`). -/
-private theorem dt_pbh (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) :
-    (IsStabilizableDT A B ↔ ∀ μ : ℂ, 1 ≤ ‖μ‖ →
-      (fromCols (μ • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify B)).rank = n) ∧
-    (IsDetectableDT A C ↔ ∀ μ : ℂ, 1 ≤ ‖μ‖ →
-      (fromRows (μ • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify C)).rank = n) := by
-  have hm1 : ∀ k : ℕ, Module.finrank ℝ (reachableSubspace A B) = k → 0 < k → k < n →
-      ∀ P : Matrix (Fin n) (Fin n) ℝ, IsCtrbBasis A B P → ∀ s : ℂ,
-        (fromCols (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify B)).rank < n ↔
-          s ∈ spectrum ℂ (complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))) :=
-    fun k hk hk0 hkn P hP s => (ctrb_modes A B k hk hk0 hkn P hP).2.1 s
-  have hm2 : ∀ k : ℕ, (observabilityMatrix A C).rank = k → 0 < k → k < n →
-      ∀ P : Matrix (Fin n) (Fin n) ℝ, IsObsvBasis A C P → ∀ s : ℂ,
-        (fromRows (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify C)).rank < n ↔
-          s ∈ spectrum ℂ (complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))) :=
-    fun k hk hk0 hkn P hP s => (obsv_modes A C k hk hk0 hkn P hP).2.1 s
-  exact ⟨(uncontrollable_modes_iff_pbh_rank A B (fun μ => ‖μ‖ < 1) hm1).trans
-      (forall_congr' fun s => by simp only [not_lt]),
-    (unobservable_modes_iff_pbh_rank A C (fun μ => ‖μ‖ < 1) hm2).trans
-      (forall_congr' fun s => by simp only [not_lt])⟩
-
-end S26
-
-/-! ## From `Feedback/StateFeedback.lean` -/
-
-section S29
-
-open Matrix MeasureTheory intervalIntegral Filter Topology Polynomial
-open scoped Matrix
-variable {n m p : ℕ}
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l17:pro:ccfplacement` For `(A_c, b_c)` in controllable canonical form with coefficients
-`α₀, …, α_{n-1}` and `u = kᵀx`, `A_c + b_ckᵀ` is again in controllable canonical form, with last
-row `(k₁ - α₀, …, kₙ - α_{n-1})`, and
-`det(λI - A_c - b_ckᵀ) = λⁿ + (α_{n-1} - kₙ)λ^{n-1} + ⋯ + (α₀ - k₁)`. Consequently for every monic
-real `χ_d(λ) = λⁿ + β_{n-1}λ^{n-1} + ⋯ + β₀` exactly one gain achieves
-`det(λI - A_c - b_ckᵀ) = χ_d(λ)`, namely `kᵢ = α_{i-1} - β_{i-1}`.
-DECISION: indices from `0` (the book's `kᵢ`, `α_{i-1}` are `k i`, `α i`); "exactly one gain,
-namely" is: a gain achieves `χ_d` iff it equals the formula. -/
-private theorem ccf_placement (α : Fin n → ℝ) :
-    (∀ k : Fin n → ℝ, Matrix.companion α + ccfB 1 * Matrix.replicateRow (Fin 1) k =
-        Matrix.companion (fun i => α i - k i) ∧
-      (Matrix.companion α + ccfB 1 * Matrix.replicateRow (Fin 1) k).charpoly =
-        X ^ n + ∑ i : Fin n, Polynomial.C (α i - k i) * X ^ (i : ℕ)) ∧
-    ∀ χd : ℝ[X], χd.Monic → χd.natDegree = n → ∀ k : Fin n → ℝ,
-      (Matrix.companion α + ccfB 1 * Matrix.replicateRow (Fin 1) k).charpoly = χd ↔
-        k = fun i => α i - χd.coeff i := by
-  have hfeed : ∀ k : Fin n → ℝ,
-      Matrix.companion α + ccfB 1 * Matrix.replicateRow (Fin 1) k = Matrix.companion (fun i => α i
-          - k i) := by
-    intro k
-    ext i j
-    simp only [Matrix.companion, ccfB, Matrix.add_apply, Matrix.mul_apply, Matrix.of_apply,
-      Matrix.replicateRow_apply, Finset.univ_unique, Finset.sum_singleton]
-    split_ifs <;> ring
-  refine ⟨fun k => ⟨hfeed k, by rw [hfeed, charpoly_ccfA]⟩, fun χd hm hd k => ?_⟩
-  rw [hfeed, charpoly_ccfA]
-  constructor
-  · intro h
-    funext i
-    have := coeff_X_pow_add_sum_fin (fun i => α i - k i) i
-    rw [h] at this
-    linarith
-  · intro hk
-    rw [eq_X_pow_add_sum_fin_of_monic hm hd]
-    congr 1
-    refine Finset.sum_congr rfl fun i _ => ?_
-    rw [hk]
-    ring_nf
-
-/-- `l17:thm:convert` Let `(A, b)` be controllable, `p` the last row of `𝒞⁻¹`, and `P` the matrix
-with rows `p, pA, …, pA^{n-1}`. Then `P` is invertible, and in the coordinates `z = Px` the system
-`ẋ = Ax + bu` is in controllable canonical form: `PAP⁻¹ = A_c` with last row `(-α₀, …, -α_{n-1})`,
-`α₀, …, α_{n-1}` the coefficients of `χ_A(λ) = λⁿ + α_{n-1}λ^{n-1} + ⋯ + α₀`, and `Pb = e_n`.
-DECISION: "in the coordinates `z = Px` the system is in controllable canonical form" is stated both
-as the two matrix identities and on solutions (`x` solves `ẋ = Ax + bu` iff `Px` solves
-`ż = A_cz + b_cu`, approved `IsCTSolution`). -/
-private theorem ccf_conversion (A : Matrix (Fin n) (Fin n) ℝ) (b : Matrix (Fin n) (Fin 1) ℝ)
-    (hc : ∀ T, 0 < T → ControllableOn A b T) :
-    let 𝒞 := (controllabilityMatrix A b).submatrix id (fun j : Fin n => (j, (0 : Fin 1)))
-    let p : Matrix (Fin 1) (Fin n) ℝ := (ccfB 1).transpose * 𝒞⁻¹
-    let P : Matrix (Fin n) (Fin n) ℝ := Matrix.of fun i j => (p * A ^ (i : ℕ)) 0 j
-    IsUnit P.det ∧ P * A * P⁻¹ = Matrix.companion (fun i => A.charpoly.coeff i) ∧ P * b = ccfB 1 ∧
-    ∀ (u : ℝ → Fin 1 → ℝ) (x : ℝ → Fin n → ℝ),
-      IsCTSolution (fun _ => A) (fun _ => b) u x ↔
-        IsCTSolution (fun _ => Matrix.companion (fun i => A.charpoly.coeff i)) (fun _ => ccfB 1) u
-          (fun t => P *ᵥ x t) := by
-  intro 𝒞 p P
-  set α : Fin n → ℝ := fun i => A.charpoly.coeff i
-  have hlr : ∀ j : ℕ, j < n → (p * A ^ j * b) 0 0 = if j + 1 = n then 1 else 0 :=
-    ctrb_lastRow_spec A b hc
-  have hdet𝒞 : IsUnit 𝒞.det :=
-    isUnit_iff_ne_zero.2 ((controllableOn_iff_det_ctrb A b one_pos).1 (hc 1 one_pos))
-  -- `P b = e_n`
-  have hPb : P * b = ccfB 1 := by
-    ext i j
-    obtain rfl : j = 0 := Subsingleton.elim _ _
-    have := hlr i i.2
-    rw [Matrix.mul_apply] at this
-    rw [Matrix.mul_apply]
-    simp only [P, Matrix.of_apply]
-    rw [this]
-    simp [ccfB]
-  -- Cayley–Hamilton: `Aⁿ = -∑ αₗ Aˡ`
-  have hCH : A ^ n = -∑ l : Fin n, α l • A ^ (l : ℕ) := by
-    have h := Matrix.aeval_self_charpoly A
-    rw [eq_X_pow_add_sum_fin_of_monic (Matrix.charpoly_monic A)
-      (by rw [Matrix.charpoly_natDegree_eq_dim, Fintype.card_fin])] at h
-    simp only [map_add, map_pow, aeval_X, map_sum, map_mul, aeval_C,
-      Algebra.algebraMap_eq_smul_one, smul_mul_assoc, one_mul] at h
-    exact eq_neg_of_add_eq_zero_left h
-  -- the rows of `P A` are `p A^{i+1}`
-  have hrow : ∀ (i : Fin n) (j : Fin n), (P * A) i j = (p * A ^ ((i : ℕ) + 1)) 0 j := by
-    intro i j
-    rw [pow_succ, ← Matrix.mul_assoc, Matrix.mul_apply, Matrix.mul_apply]
-    rfl
-  have hPA : P * A = Matrix.companion α * P := by
-    ext i j
-    rw [hrow]
-    by_cases hi : (i : ℕ) + 1 = n
-    · rw [hi, hCH, Matrix.mul_neg, Matrix.neg_apply, Matrix.mul_sum, Matrix.sum_apply,
-        Matrix.mul_apply]
-      simp only [Matrix.companion, Matrix.of_apply, hi, ↓reduceIte, P]
-      rw [← Finset.sum_neg_distrib]
-      refine Finset.sum_congr rfl fun l _ => ?_
-      rw [Matrix.mul_smul, Matrix.smul_apply, smul_eq_mul]
-      ring
-    · conv_rhs => rw [Matrix.mul_apply]
-      simp only [Matrix.companion, Matrix.of_apply, hi, ↓reduceIte, P]
-      rw [Finset.sum_eq_single ⟨(i : ℕ) + 1, by have := i.2; omega⟩]
-      · simp
-      · intro l _ hl
-        rw [ite_eq_right_iff.2 (fun h => absurd (Fin.ext h) hl), zero_mul]
-      · simp
-  -- `P` is invertible: `P 𝒞` with reversed columns is unit lower triangular
-  have hPdet : IsUnit P.det := by
-    set N := P * 𝒞.submatrix id Fin.rev
-    have hN : ∀ i j : Fin n, N i j = (p * A ^ ((i : ℕ) + (n - ((j : ℕ) + 1))) * b) 0 0 := by
-      intro i j
-      have : N i j = (p * A ^ (i : ℕ) * (A ^ (n - ((j : ℕ) + 1)) * b)) 0 0 := by
-        simp only [N, P, 𝒞, Matrix.mul_apply, Matrix.submatrix_apply, id, controllabilityMatrix,
-          Matrix.of_apply, Fin.val_rev]
-      rw [this, ← Matrix.mul_assoc, Matrix.mul_assoc p, ← pow_add]
-    have hlow : N.IsLowerTriangular := by
-      intro i j hij
-      have h1 : (i : ℕ) < j := OrderDual.toDual_lt_toDual.mp hij
-      have h2 := j.2
-      rw [hN, hlr _ (by omega), ite_eq_right_iff.2 (fun h => by omega)]
-    have hdiag : ∀ i : Fin n, N i i = 1 := fun i => by
-      have h2 := i.2
-      rw [hN, hlr _ (by omega), ite_eq_left_iff.2 (fun h => by omega)]
-    have hNdet : N.det = 1 := by
-      rw [Matrix.det_of_isLowerTriangular N hlow]
-      simp [hdiag]
-    have h𝒞r : IsUnit (𝒞.submatrix id Fin.rev).det := by
-      rw [show (𝒞.submatrix id Fin.rev) = 𝒞.submatrix id (Fin.revPerm : Equiv.Perm (Fin n)) from
-        rfl, Matrix.det_permute']
-      exact (isUnit_iff_ne_zero.2 (by simp)).mul hdet𝒞
-    have : IsUnit (P.det * (𝒞.submatrix id Fin.rev).det) := by
-      rw [← Matrix.det_mul]
-      exact hNdet ▸ isUnit_one
-    exact isUnit_of_mul_isUnit_left this
-  have hPinv : P * P⁻¹ = 1 := Matrix.mul_nonsing_inv P hPdet
-  have hPAP : P * A * P⁻¹ = Matrix.companion α := by
-    rw [hPA, Matrix.mul_assoc, hPinv, Matrix.mul_one]
-  refine ⟨hPdet, hPAP, hPb, fun u x => ⟨fun hx => ?_, fun hz => ?_⟩⟩
-  · have := (change_of_state A b (0 : Matrix (Fin 0) (Fin n) ℝ) 0 P hPdet u x hx).1
-    rwa [hPAP, hPb] at this
-  · intro t
-    have h := hasDerivAt_const_mulVec P⁻¹ (hz t)
-    have hx : (fun s => P⁻¹ *ᵥ (P *ᵥ x s)) = x := funext fun s => by
-      rw [Matrix.mulVec_mulVec, Matrix.nonsing_inv_mul P hPdet, Matrix.one_mulVec]
-    rw [hx] at h
-    convert h using 1
-    simp only [Matrix.mulVec_add, Matrix.mulVec_mulVec]
-    rw [← hPA, ← hPb, Matrix.nonsing_inv_mul_cancel_left P A hPdet,
-      Matrix.nonsing_inv_mul_cancel_left P b hPdet]
-
-/-- `l17:cor:ackermann` Let `(A, b)` be controllable, `χ_d` a monic real polynomial of degree `n`,
-and `p = e_nᵀ𝒞⁻¹`. Then the unique gain with `det(λI - A - bkᵀ) = χ_d(λ)` is
-`kᵀ = -pχ_d(A) = -e_nᵀ𝒞⁻¹χ_d(A)`, where `χ_d(A) = Aⁿ + β_{n-1}A^{n-1} + ⋯ + β₀I`.
-DECISION: "the unique gain" is: this gain achieves `χ_d`, and every gain achieving `χ_d` equals
-it. -/
-private theorem ackermann (A : Matrix (Fin n) (Fin n) ℝ) (b : Matrix (Fin n) (Fin 1) ℝ)
-    (hc : ∀ T, 0 < T → ControllableOn A b T) (χd : ℝ[X]) (hm : χd.Monic)
-    (hd : χd.natDegree = n) :
-    let 𝒞 := (controllabilityMatrix A b).submatrix id (fun j : Fin n => (j, (0 : Fin 1)))
-    let p : Matrix (Fin 1) (Fin n) ℝ := (ccfB 1).transpose * 𝒞⁻¹
-    let k : Matrix (Fin 1) (Fin n) ℝ := -(p * Polynomial.aeval A χd)
-    Polynomial.aeval A χd = A ^ n + ∑ i : Fin n, χd.coeff i • A ^ (i : ℕ) ∧
-    (A + b * k).charpoly = χd ∧
-    ∀ k' : Matrix (Fin 1) (Fin n) ℝ, (A + b * k').charpoly = χd → k' = k := by
-  intro 𝒞 p k
-  obtain ⟨hPdet, hPAP, hPb, -⟩ := ccf_conversion A b hc
-  set P : Matrix (Fin n) (Fin n) ℝ := Matrix.of fun i j => (p * A ^ (i : ℕ)) 0 j with hPdef
-  set α : Fin n → ℝ := fun i => A.charpoly.coeff i
-  set β : Fin n → ℝ := fun i => χd.coeff i
-  have hχA : Polynomial.aeval A χd = A ^ n + ∑ i : Fin n, χd.coeff i • A ^ (i : ℕ) :=
-    aeval_eq_pow_add_sum_of_monic A hm hd
-  have hCH : A ^ n = -∑ i : Fin n, α i • A ^ (i : ℕ) := by
-    have h := aeval_eq_pow_add_sum_of_monic A (Matrix.charpoly_monic A)
-      (by rw [Matrix.charpoly_natDegree_eq_dim, Fintype.card_fin])
-    rw [Matrix.aeval_self_charpoly] at h
-    exact eq_neg_of_add_eq_zero_left h.symm
-  have hrowP : ∀ c : Fin n → ℝ,
-      Matrix.replicateRow (Fin 1) c * P = ∑ i : Fin n, c i • (p * A ^ (i : ℕ)) := by
-    intro c
-    ext a j
-    obtain rfl : a = 0 := Subsingleton.elim _ _
-    simp [Matrix.mul_apply, P, Matrix.sum_apply]
-  have hk : k = Matrix.replicateRow (Fin 1) (fun i => α i - β i) * P := by
-    rw [hrowP]
-    simp only [k, hχA, hCH, Matrix.mul_add, Matrix.mul_neg, Matrix.mul_sum, Matrix.mul_smul,
-      sub_smul, Finset.sum_sub_distrib, β]
-    abel
-  have hPinv : P * P⁻¹ = 1 := Matrix.mul_nonsing_inv P hPdet
-  have hrow : ∀ r : Matrix (Fin 1) (Fin n) ℝ, r = Matrix.replicateRow (Fin 1) (r 0) := by
-    intro r
-    ext a j
-    obtain rfl : a = 0 := Subsingleton.elim _ _
-    rfl
-  have hconj : ∀ k' : Matrix (Fin 1) (Fin n) ℝ, (A + b * k').charpoly =
-      (Matrix.companion α + ccfB 1 * Matrix.replicateRow (Fin 1) ((k' * P⁻¹) 0)).charpoly := by
-    intro k'
-    rw [← hrow, charpoly_feedback_conj hPdet hPAP hPb]
-  have hplace := (ccf_placement α).2 χd hm hd
-  refine ⟨hχA, ?_, fun k' hk' => ?_⟩
-  · rw [hconj, hplace, hk, Matrix.mul_assoc, hPinv, Matrix.mul_one]
-    rfl
-  · rw [hconj, hplace] at hk'
-    rw [hrow k', hk]
-    have : k' = k' * P⁻¹ * P := by
-      rw [Matrix.mul_assoc, Matrix.nonsing_inv_mul P hPdet, Matrix.mul_one]
-    rw [this, hrow (k' * P⁻¹), hk']
-    rfl
-
-/-- `l17:thm:mimo` Let `(A, B)` be controllable with `B ≠ 0`. For every monic real `χ_d` of degree
-`n` there is a real gain `K ∈ ℝ^{m×n}` with `det(λI - A - BK) = χ_d(λ)`. One such gain is
-`K = K₀ + vkᵀ`, where `Bv ≠ 0`, `K₀` is a gain of l17:lem:heymann for `b = Bv` (`(A + BK₀, b)`
-controllable) and `kᵀ = -pχ_d(A + BK₀)` is Ackermann's gain for `(A + BK₀, b)`
-(`p = e_nᵀ𝒞(A + BK₀, b)⁻¹`).
-DECISION: "`K₀` is the gain of Lemma l17:lem:heymann" is any `K₀` with `(A + BK₀, b)`
-controllable (the lemma's conclusion; the book's construction is one of them); "one such gain" is
-stated for every such `v` and `K₀`. -/
-private theorem mimo_placement (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (hc : ∀ T, 0 < T → ControllableOn A B T) (hB : B ≠ 0) (χd : ℝ[X]) (hm : χd.Monic)
-    (hd : χd.natDegree = n) :
-    (∃ K : Matrix (Fin m) (Fin n) ℝ, (A + B * K).charpoly = χd) ∧
-    ∀ v : Fin m → ℝ, B *ᵥ v ≠ 0 → ∀ K₀ : Matrix (Fin m) (Fin n) ℝ,
-      (∀ T, 0 < T → ControllableOn (A + B * K₀) (Matrix.replicateCol (Fin 1) (B *ᵥ v)) T) →
-      let A₀ := A + B * K₀
-      let 𝒞 := (controllabilityMatrix A₀ (Matrix.replicateCol (Fin 1) (B *ᵥ v))).submatrix id
-        (fun j : Fin n => (j, (0 : Fin 1)))
-      let p : Matrix (Fin 1) (Fin n) ℝ := (ccfB 1).transpose * 𝒞⁻¹
-      let k : Matrix (Fin 1) (Fin n) ℝ := -(p * Polynomial.aeval A₀ χd)
-      (A + B * (K₀ + Matrix.replicateCol (Fin 1) v * k)).charpoly = χd := by
-  have h2 : ∀ v : Fin m → ℝ, B *ᵥ v ≠ 0 → ∀ K₀ : Matrix (Fin m) (Fin n) ℝ,
-      (∀ T, 0 < T → ControllableOn (A + B * K₀) (Matrix.replicateCol (Fin 1) (B *ᵥ v)) T) →
-      let A₀ := A + B * K₀
-      let 𝒞 := (controllabilityMatrix A₀ (Matrix.replicateCol (Fin 1) (B *ᵥ v))).submatrix id
-        (fun j : Fin n => (j, (0 : Fin 1)))
-      let p : Matrix (Fin 1) (Fin n) ℝ := (ccfB 1).transpose * 𝒞⁻¹
-      let k : Matrix (Fin 1) (Fin n) ℝ := -(p * Polynomial.aeval A₀ χd)
-      (A + B * (K₀ + Matrix.replicateCol (Fin 1) v * k)).charpoly = χd := by
-    intro v _ K₀ hc₀ A₀ 𝒞 p k
-    have hBv : B * Matrix.replicateCol (Fin 1) v = Matrix.replicateCol (Fin 1) (B *ᵥ v) := by
-      ext i j
-      simp [Matrix.mul_apply, Matrix.mulVec, dotProduct]
-    have : A + B * (K₀ + Matrix.replicateCol (Fin 1) v * k) =
-        A₀ + Matrix.replicateCol (Fin 1) (B *ᵥ v) * k := by
-      rw [Matrix.mul_add, ← add_assoc, ← Matrix.mul_assoc, hBv]
-    rw [this]
-    exact (ackermann A₀ _ hc₀ χd hm hd).2.1
-  refine ⟨?_, h2⟩
-  obtain ⟨v, hv⟩ : ∃ v, B *ᵥ v ≠ 0 := by
-    by_contra! h
-    refine hB (Matrix.ext fun i j => ?_)
-    have := congrFun (h (Pi.single j 1)) i
-    rwa [mulVec_single_one] at this
-  obtain ⟨K₀, hK₀⟩ := heymann A B hc v hv
-  exact ⟨_, h2 v hv K₀ hK₀⟩
-
-/-- `l17:thm:placement` For real `A`, `B` the following are equivalent: (i) `(A, B)` is
-controllable; (ii) for every conjugate-closed multiset `{μ₁, …, μₙ}` of complex numbers there is a
-real gain `K ∈ ℝ^{m×n}` such that the eigenvalues of `A + BK`, counted with multiplicity, are
-`μ₁, …, μₙ`; (iii) for every monic real polynomial `χ_d` of degree `n` there is a real gain `K` with
-`det(λI - A - BK) = χ_d(λ)`.
-DECISION: TFAE as (i) ↔ (ii) and (i) ↔ (iii); the multiset is a list `μ : Fin n → ℂ` with the
-`IsConjClosed`, "eigenvalues counted with multiplicity" is the factorization of the
-complexified characteristic polynomial.
-The book proves (i) ⇒ (iii) in §17.3–17.5 and completes it with l17:thm:mimo; the converses use
-an uncontrollable mode (PBH left eigenvector), which no feedback moves. -/
-private theorem eigenvalue_placement (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) :
-    ((∀ T, 0 < T → ControllableOn A B T) ↔
-      ∀ μ : Fin n → ℂ, IsConjClosed μ → ∃ K : Matrix (Fin m) (Fin n) ℝ,
-        (complexify (A + B * K)).charpoly = ∏ i, (X - Polynomial.C (μ i))) ∧
-    ((∀ T, 0 < T → ControllableOn A B T) ↔
-      ∀ χd : ℝ[X], χd.Monic → χd.natDegree = n →
-        ∃ K : Matrix (Fin m) (Fin n) ℝ, (A + B * K).charpoly = χd) := by
-  have fwd : (∀ T, 0 < T → ControllableOn A B T) →
-      ∀ χd : ℝ[X], χd.Monic → χd.natDegree = n →
-        ∃ K : Matrix (Fin m) (Fin n) ℝ, (A + B * K).charpoly = χd := by
-    intro hc χd hm hd
-    by_cases hB : B = 0
-    · subst hB
-      have hn : Module.finrank ℝ (reachableSubspace A (0 : Matrix (Fin n) (Fin m) ℝ)) = n :=
-        (controllableOn_iff_rank_ctrb A 0 one_pos).1 (hc 1 one_pos)
-      have h0 : controllabilityMatrix A (0 : Matrix (Fin n) (Fin m) ℝ) = 0 := by
-        ext i q
-        simp [controllabilityMatrix]
-      have h0' : Module.finrank ℝ (reachableSubspace A (0 : Matrix (Fin n) (Fin m) ℝ)) = 0 := by
-        rw [reachableSubspace, h0]
-        simp
-      obtain rfl : n = 0 := hn.symm.trans h0'
-      refine ⟨0, ?_⟩
-      rw [hm.natDegree_eq_zero.1 hd]
-      exact Matrix.charpoly_isEmpty
-    · exact (mimo_placement A B hc hB χd hm hd).1
-  -- a real `c` that differs from the fixed mode `μ`
-  have bwd : ∀ (μ : ℂ), (∃ K : Matrix (Fin m) (Fin n) ℝ, (A + B * K).charpoly =
-      (X - Polynomial.C (μ.re + 1)) ^ n) →
-      (∀ K : Matrix (Fin m) (Fin n) ℝ, ((A + B * K).charpoly.map (algebraMap ℝ ℂ)).eval μ = 0) →
-      False := by
-    rintro μ ⟨K, hK⟩ hμ
-    have h := hμ K
-    rw [hK] at h
-    simp only [Polynomial.map_pow, Polynomial.map_sub, map_X, Polynomial.map_C, eval_pow,
-      eval_sub, eval_X, eval_C, pow_eq_zero_iff', sub_eq_zero] at h
-    have := congrArg Complex.re h.1
-    simp at this
-  have hpow : ∀ c : ℝ, ((X - Polynomial.C c) ^ n : ℝ[X]).Monic ∧
-      ((X - Polynomial.C c) ^ n : ℝ[X]).natDegree = n :=
-    fun c => ⟨(monic_X_sub_C c).pow n, by rw [natDegree_pow, natDegree_X_sub_C, mul_one]⟩
-  refine ⟨⟨fun hc μ hμ => ?_, fun h => ?_⟩, ⟨fwd, fun h => ?_⟩⟩
-  · obtain ⟨χ, hχm, hχd, hmap⟩ := exists_real_of_isConjClosed μ hμ
-    obtain ⟨K, hK⟩ := fwd hc χ hχm hχd
-    exact ⟨K, by rw [charpoly_complexify_eq_map, hK, hmap]⟩
-  · by_contra hnc
-    obtain ⟨μ, hμ⟩ := exists_fixed_mode_of_not_controllable A B hnc
-    refine bwd μ ?_ hμ
-    obtain ⟨K, hK⟩ := h (fun _ => ((μ.re + 1 : ℝ) : ℂ)) (by
-      simp [IsConjClosed, Complex.conj_ofReal])
-    refine ⟨K, (Polynomial.map_injective _ (algebraMap ℝ ℂ).injective) ?_⟩
-    rw [← charpoly_complexify_eq_map, hK, Finset.prod_const, Finset.card_univ, Fintype.card_fin,
-      Polynomial.map_pow, Polynomial.map_sub, map_X, Polynomial.map_C]
-    rfl
-  · by_contra hnc
-    obtain ⟨μ, hμ⟩ := exists_fixed_mode_of_not_controllable A B hnc
-    exact bwd μ (h _ (hpow _).1 (hpow _).2) hμ
-
-/-- `l17:thm:stab` `(A, B)` is stabilizable iff some gain `K ∈ ℝ^{m×n}` makes `A + BK` Hurwitz.
-More precisely, with `P`, `r = dim ℛ(𝒞)`, `A₁₁`, `A₂₂`, `B₁` as in the controllability
-decomposition (l15:thm:ctrb; `x = Pz`), for every `K₁ ∈ ℝ^{m×r}` the gain `K = [K₁ 0]P⁻¹` gives
-`σ(A + BK) = σ(A₁₁ + B₁K₁) ∪ σ(A₂₂)`; the first set can be made any conjugate-closed multiset of
-size `r` by choosing `K₁`; and `A + BK` is Hurwitz whenever `A₂₂` is Hurwitz and `K₁` places
-`σ(A₁₁ + B₁K₁)` in the open left half-plane.
-DECISION: stabilizable is the `IsStabilizable`; `P` is any basis matrix of the
-decomposition (`IsCtrbBasis`; it includes the book's `P = I` when `r = n` and when
-`B = 0`, `r = 0`, where `A₂₂ = P⁻¹AP`); `[K₁ 0]` is a gain `K̂ ∈ ℝ^{m×n}` whose columns `j ≥ r`
-vanish, with `K₁ = colsOf (idxSet 0 r) K̂`; "any conjugate-closed multiset of size `r`" is a list
-`μ` of length `r` with the `IsConjClosed`, placed with multiplicity. -/
-private theorem isStabilizable_iff_exists_hurwitz_feedback (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) :
-    (IsStabilizable A B ↔ ∃ K : Matrix (Fin m) (Fin n) ℝ, IsHurwitz (A + B * K)) ∧
-    ∀ P : Matrix (Fin n) (Fin n) ℝ, IsCtrbBasis A B P →
-      let r := Module.finrank ℝ (reachableSubspace A B)
-      let A₁₁ := blk (idxSet 0 r) (idxSet 0 r) (P⁻¹ * A * P)
-      let A₂₂ := blk (idxSet r n) (idxSet r n) (P⁻¹ * A * P)
-      let B₁ := rowsOf (idxSet 0 r) (P⁻¹ * B)
-      (∀ Kh : Matrix (Fin m) (Fin n) ℝ, (∀ i (j : Fin n), r ≤ (j : ℕ) → Kh i j = 0) →
-        spectrum ℂ (complexify (A + B * (Kh * P⁻¹))) =
-          spectrum ℂ (complexify (A₁₁ + B₁ * colsOf (idxSet 0 r) Kh)) ∪ spectrum ℂ (complexify
-              A₂₂)) ∧
-      (∀ μ : Fin (idxSet (n := n) 0 r).card → ℂ, IsConjClosed μ →
-        ∃ Kh : Matrix (Fin m) (Fin n) ℝ, (∀ i (j : Fin n), r ≤ (j : ℕ) → Kh i j = 0) ∧
-          (complexify (A₁₁ + B₁ * colsOf (idxSet 0 r) Kh)).charpoly =
-            ∏ i, (X - Polynomial.C (μ i))) ∧
-      ∀ Kh : Matrix (Fin m) (Fin n) ℝ, (∀ i (j : Fin n), r ≤ (j : ℕ) → Kh i j = 0) →
-        IsHurwitz A₂₂ → IsHurwitz (A₁₁ + B₁ * colsOf (idxSet 0 r) Kh) →
-          IsHurwitz (A + B * (Kh * P⁻¹)) := by
-  have hblock : ∀ P : Matrix (Fin n) (Fin n) ℝ, IsCtrbBasis A B P →
-      let r := Module.finrank ℝ (reachableSubspace A B)
-      let A₁₁ := blk (idxSet 0 r) (idxSet 0 r) (P⁻¹ * A * P)
-      let A₂₂ := blk (idxSet r n) (idxSet r n) (P⁻¹ * A * P)
-      let B₁ := rowsOf (idxSet 0 r) (P⁻¹ * B)
-      (∀ Kh : Matrix (Fin m) (Fin n) ℝ, (∀ i (j : Fin n), r ≤ (j : ℕ) → Kh i j = 0) →
-        spectrum ℂ (complexify (A + B * (Kh * P⁻¹))) =
-          spectrum ℂ (complexify (A₁₁ + B₁ * colsOf (idxSet 0 r) Kh)) ∪ spectrum ℂ (complexify
-              A₂₂)) ∧
-      (∀ μ : Fin (idxSet (n := n) 0 r).card → ℂ, IsConjClosed μ →
-        ∃ Kh : Matrix (Fin m) (Fin n) ℝ, (∀ i (j : Fin n), r ≤ (j : ℕ) → Kh i j = 0) ∧
-          (complexify (A₁₁ + B₁ * colsOf (idxSet 0 r) Kh)).charpoly =
-            ∏ i, (X - Polynomial.C (μ i))) ∧
-      ∀ Kh : Matrix (Fin m) (Fin n) ℝ, (∀ i (j : Fin n), r ≤ (j : ℕ) → Kh i j = 0) →
-        IsHurwitz A₂₂ → IsHurwitz (A₁₁ + B₁ * colsOf (idxSet 0 r) Kh) →
-          IsHurwitz (A + B * (Kh * P⁻¹)) := by
-    intro P hP r A₁₁ A₂₂ B₁
-    have hrn : r ≤ n := (Submodule.finrank_le _).trans (by simp)
-    obtain ⟨-, -, -, -, -, -, hctrl⟩ := ctrb_decomposition_of_le A B r rfl hrn P hP
-    have hspec : ∀ Kh : Matrix (Fin m) (Fin n) ℝ,
-        spectrum ℂ (complexify (A + B * (Kh * P⁻¹))) =
-          spectrum ℂ (complexify (A₁₁ + B₁ * colsOf (idxSet 0 r) Kh)) ∪ spectrum ℂ (complexify A₂₂)
-              :=
-      spectrum_feedback_ctrbBasis A B P hP rfl
-    refine ⟨fun Kh _ => hspec Kh, fun μ hμ => ?_, fun Kh _ h2 h1 =>
-        (isHurwitz_iff_forall_mem_spectrum _).2 fun μ hμ => ?_⟩
-    · obtain ⟨K₁, hK₁⟩ := ((eigenvalue_placement A₁₁ B₁).1.1 hctrl) μ hμ
-      have her : ∀ a, (((idxSet (n := n) 0 r).orderEmbOfFin rfl a : Fin n) : ℕ) < r := fun a =>
-        (mem_idxSet.1 (Finset.orderEmbOfFin_mem _ _ a)).2
-      set E : Matrix (Fin (idxSet (n := n) 0 r).card) (Fin n) ℝ :=
-        (1 : Matrix (Fin n) (Fin n) ℝ).submatrix ((idxSet (n := n) 0 r).orderEmbOfFin rfl) id
-      refine ⟨K₁ * E, fun i j hj => ?_, ?_⟩
-      · rw [Matrix.mul_apply]
-        refine Finset.sum_eq_zero fun a _ => ?_
-        have : (idxSet (n := n) 0 r).orderEmbOfFin rfl a ≠ j := fun h => by
-          have := her a
-          rw [h] at this
-          omega
-        simp [E, this]
-      · have hE : colsOf (idxSet 0 r) (K₁ * E) = K₁ := by
-          ext i b
-          simp [colsOf, E, Matrix.mul_apply, Matrix.one_apply]
-        rw [hE, hK₁]
-    · rw [hspec Kh] at hμ
-      rcases hμ with hμ | hμ
-      · exact (isHurwitz_iff_forall_mem_spectrum _).1 h1 μ hμ
-      · exact (isHurwitz_iff_forall_mem_spectrum _).1 h2 μ hμ
-  refine ⟨⟨fun hst => ?_, fun ⟨K, hK⟩ => ?_⟩, hblock⟩
-  · obtain ⟨P, hP⟩ := exists_isCtrbBasis A B
-    obtain ⟨-, hplace, hhur⟩ := hblock P hP
-    obtain ⟨Kh, hKh, hcp⟩ := hplace (fun _ => (-1 : ℂ)) (by simp [IsConjClosed])
-    refine ⟨Kh * P⁻¹, hhur Kh hKh ((isHurwitz_iff_forall_mem_spectrum _).2 (hst P hP))
-        ((isHurwitz_iff_forall_mem_spectrum _).2 fun μ hμ => ?_)⟩
-    rw [Matrix.mem_spectrum_iff_isRoot_charpoly, hcp, Finset.prod_const, IsRoot,
-      eval_pow, eval_sub, eval_X, eval_C, pow_eq_zero_iff', sub_eq_zero] at hμ
-    rw [hμ.1]
-    norm_num
-  · rw [(pbh_stabilizable A B).2]
-    rintro ⟨η, μ, hη, hηA, hre, hηB⟩
-    have hsplit : complexify (A + B * K) = complexify A + complexify B * complexify K := by
-      ext i j
-      simp [complexify, Matrix.mul_apply]
-    have hmem : μ ∈ spectrum ℂ (complexify (A + B * K)) := by
-      refine mem_spectrum_of_left_eigvec hη ?_
-      rw [hsplit, Matrix.vecMul_add, ← Matrix.vecMul_vecMul, hηA, hηB, Matrix.zero_vecMul,
-        add_zero]
-    exact absurd ((isHurwitz_iff_forall_mem_spectrum _).1 hK μ hmem) (not_lt.2 hre)
-
-/-- `l17:thm:dt` (part: general) `(A, B)` is reachable, `rank 𝒞(A, B) = n`, iff for every monic
-real `χ_d` of degree `n` there is `K ∈ ℝ^{m×n}` with `det(λI - A - BK) = χ_d(λ)`. If `(A, B)` is
-not reachable, the eigenvalues of the unreachable block are eigenvalues of `A + BK` for every `K`,
-and `A + BK` can be made Schur iff those eigenvalues lie in the open unit disk.
-DECISION: "the unreachable block" is `A₂₂` of the controllability decomposition for any admissible
-basis `P` (approved `IsCtrbBasis`, discrete-time decomposition l15:thm:dt). -/
-private theorem dt_placement (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) :
-    ((controllabilityMatrix A B).rank = n ↔ ∀ χd : ℝ[X], χd.Monic → χd.natDegree = n →
-      ∃ K : Matrix (Fin m) (Fin n) ℝ, (A + B * K).charpoly = χd) ∧
-    ((controllabilityMatrix A B).rank ≠ n → ∀ P : Matrix (Fin n) (Fin n) ℝ, IsCtrbBasis A B P →
-      let r := Module.finrank ℝ (reachableSubspace A B)
-      let A₂₂ := blk (idxSet r n) (idxSet r n) (P⁻¹ * A * P)
-      (∀ K : Matrix (Fin m) (Fin n) ℝ, spectrum ℂ (complexify A₂₂) ⊆ spectrum ℂ (complexify (A + B
-          * K))) ∧
-      ((∃ K : Matrix (Fin m) (Fin n) ℝ, IsSchur (A + B * K)) ↔
-        ∀ μ ∈ spectrum ℂ (complexify A₂₂), ‖μ‖ < 1)) := by
-  refine ⟨(rank_ctrb_eq_iff_controllable A B).trans (eigenvalue_placement A B).2,
-    fun _ P hP => ?_⟩
-  intro r A₂₂
-  have hPu := hP.1
-  have hsub : ∀ K : Matrix (Fin m) (Fin n) ℝ,
-      spectrum ℂ (complexify A₂₂) ⊆ spectrum ℂ (complexify (A + B * K)) := by
-    intro K μ hμ
-    have h := spectrum_feedback_ctrbBasis A B P hP rfl (K * P)
-    rw [Matrix.mul_assoc, Matrix.mul_nonsing_inv P hPu, Matrix.mul_one] at h
-    rw [h]
-    exact Or.inr hμ
-  refine ⟨hsub, ⟨fun ⟨K, hK⟩ μ hμ => (isSchur_iff_forall_mem_spectrum _).1 hK μ (hsub K hμ), fun h
-      => ?_⟩⟩
-  obtain ⟨-, hplace, -⟩ := (isStabilizable_iff_exists_hurwitz_feedback A B).2 P hP
-  obtain ⟨Kh, -, hcp⟩ := hplace (fun _ => 0) (by simp [IsConjClosed])
-  refine ⟨Kh * P⁻¹, (isSchur_iff_forall_mem_spectrum _).2 fun μ hμ => ?_⟩
-  rw [spectrum_feedback_ctrbBasis A B P hP rfl Kh] at hμ
-  rcases hμ with hμ | hμ
-  · rw [Matrix.mem_spectrum_iff_isRoot_charpoly, hcp] at hμ
-    simp only [map_zero, sub_zero, Finset.prod_const, IsRoot, eval_pow, eval_X,
-      pow_eq_zero_iff'] at hμ
-    rw [hμ.1, norm_zero]
-    exact one_pos
-  · exact h μ hμ
-
-/-- `l17:pro:deadbeat` If `u = Kx` is deadbeat then `(A + BK)ⁿ = 0`, so the closed-loop state
-satisfies `x(k) = 0` for every `k ≥ n` and every `x(0)`. If `(A, B)` is reachable, a deadbeat gain
-exists.
-DECISION: the closed-loop state is any sequence with `x(k + 1) = Ax(k) + B(Kx(k))`; reachable is
-`rank 𝒞(A, B) = n` (l17:thm:dt). -/
-private theorem deadbeat (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) :
-    (∀ K : Matrix (Fin m) (Fin n) ℝ, IsNilpotent (A + B * K) →
-      (A + B * K) ^ n = 0 ∧
-      ∀ x : ℕ → Fin n → ℝ, (∀ k, x (k + 1) = A *ᵥ x k + B *ᵥ (K *ᵥ x k)) →
-        ∀ k, n ≤ k → x k = 0) ∧
-    ((controllabilityMatrix A B).rank = n → ∃ K : Matrix (Fin m) (Fin n) ℝ, IsNilpotent (A + B *
-        K)) := by
-  refine ⟨fun K hK => ?_, fun hr => ?_⟩
-  · have hn : (A + B * K) ^ n = 0 := by
-      have := Matrix.aeval_self_charpoly (A + B * K)
-      rwa [(isNilpotent_iff_charpoly_eq_X_pow _).1 hK, map_pow, aeval_X] at this
-    refine ⟨hn, fun x hx k hk => ?_⟩
-    have hpow : ∀ j, x j = (A + B * K) ^ j *ᵥ x 0 := by
-      intro j
-      induction j with
-      | zero => rw [pow_zero, one_mulVec]
-      | succ j ih =>
-        rw [hx, ih, pow_succ', ← mulVec_mulVec, Matrix.add_mulVec, ← mulVec_mulVec]
-    rw [hpow, ← Nat.add_sub_cancel' hk, pow_add, hn, Matrix.zero_mul, zero_mulVec]
-  · obtain ⟨K, hK⟩ := (dt_placement A B).1.1 hr (X ^ n) (monic_X_pow n) (natDegree_X_pow n)
-    exact ⟨K, (isNilpotent_iff_charpoly_eq_X_pow _).2 hK⟩
-
-end S29
-
-/-! ## From `Estimation/LinearEstimation.lean` -/
-
-section S33
-
-open Matrix MeasureTheory intervalIntegral Filter Topology
-open scoped Matrix
-open ProbabilityTheory
-variable {n m p : ℕ} {Ω : Type*} [MeasureSpace Ω]
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l24:thm:condmean` The MMSE estimator is `φ⋆(y) = E[x | y]`: for every estimator `φ`,
-`J(φ) = E[‖φ(y) - E[x | y]‖₂²] + E[‖E[x | y] - x‖₂²] ≥ J(φ⋆)`, with equality iff
-`φ(y) = E[x | y]` with probability one.
-DECISION: `x`, `y` measurable with finite second moments; `E[x | y]` is `condExp` given `σ(y)`;
-`φ⋆` is a Borel function with `φ⋆(y) = E[x | y]` a.s. (Doob–Dynkin), asserted to exist and to be an
-MMSE estimator; "every estimator" ranges over Borel `φ` with finite `J(φ)`. -/
-private theorem condExp_isMMSEEstimator [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω → Fin n
-    → ℝ)
-    (y : Ω → Fin m → ℝ) (_hx : HasFiniteSecondMoments x) (_hy : HasFiniteSecondMoments y)
-    (_hxm : Measurable x) (_hym : Measurable y) :
-    let ce := condExp (MeasurableSpace.comap y inferInstance) volume x
-    ∃ φs : (Fin m → ℝ) → Fin n → ℝ, Measurable φs ∧ (fun ω => φs (y ω)) =ᵐ[volume] ce ∧
-      IsMMSEEstimator φs x y ∧
-      ∀ φ : (Fin m → ℝ) → Fin n → ℝ, Measurable φ →
-        Integrable (fun ω => (φ (y ω) - x ω) ⬝ᵥ (φ (y ω) - x ω)) →
-        mse φ x y = (∫ ω, (φ (y ω) - ce ω) ⬝ᵥ (φ (y ω) - ce ω)) +
-          (∫ ω, (ce ω - x ω) ⬝ᵥ (ce ω - x ω)) ∧
-        mse φs x y ≤ mse φ x y ∧
-        (mse φ x y = mse φs x y ↔ (fun ω => φ (y ω)) =ᵐ[volume] ce) := by
-  intro ce
-  have hm : MeasurableSpace.comap y inferInstance ≤ ‹MeasureSpace Ω›.toMeasurableSpace :=
-    _hym.comap_le
-  have hxi : Integrable x := integrable_pi_iff.mpr fun i => (_hx i).integrable one_le_two
-  have hx2 : MemLp x 2 := memLp_pi_iff.mpr _hx
-  -- components of `ce`
-  have hcomp : ∀ i, (fun ω => ce ω i) =ᵐ[volume]
-      condExp (MeasurableSpace.comap y inferInstance) volume (fun ω => x ω i) := fun i =>
-    (ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin n => ℝ) i).comp_condExp_comm hxi
-  have hce2 : HasFiniteSecondMoments ce := memLp_pi_iff.mp (hx2.condExp one_le_two)
-  have hcesm : StronglyMeasurable[MeasurableSpace.comap y inferInstance] ce :=
-    stronglyMeasurable_condExp
-  obtain ⟨φs, hφsm, hceφ⟩ := hcesm.exists_eq_measurable_comp
-  have hφs : Measurable φs := hφsm.measurable
-  -- `b = ce - x`
-  have hb2 : HasFiniteSecondMoments (fun ω => ce ω - x ω) := fun i => (hce2 i).sub (_hx i)
-  have hbb : Integrable (fun ω => (ce ω - x ω) ⬝ᵥ (ce ω - x ω)) :=
-    integrable_finsetSum _ fun i _ => (hb2 i).integrable_mul (hb2 i)
-  -- Pythagoras
-  have hpyth : ∀ φ : (Fin m → ℝ) → Fin n → ℝ, Measurable φ →
-      Integrable (fun ω => (φ (y ω) - x ω) ⬝ᵥ (φ (y ω) - x ω)) →
-      Integrable (fun ω => (φ (y ω) - ce ω) ⬝ᵥ (φ (y ω) - ce ω)) ∧
-      mse φ x y = (∫ ω, (φ (y ω) - ce ω) ⬝ᵥ (φ (y ω) - ce ω)) +
-        (∫ ω, (ce ω - x ω) ⬝ᵥ (ce ω - x ω)) := by
-    intro φ hφ hint
-    have hφym : Measurable fun ω => φ (y ω) - x ω := (hφ.comp _hym).sub _hxm
-    have he2 : HasFiniteSecondMoments fun ω => φ (y ω) - x ω :=
-      ((hasFiniteSecondMoments_spec _ hφym).1).mpr hint
-    have ha2 : HasFiniteSecondMoments fun ω => φ (y ω) - ce ω := fun i => by
-      convert (he2 i).sub (hb2 i) using 1; funext ω; simp
-    have haa : Integrable (fun ω => (φ (y ω) - ce ω) ⬝ᵥ (φ (y ω) - ce ω)) :=
-      integrable_finsetSum _ fun i _ => (ha2 i).integrable_mul (ha2 i)
-    have hab : Integrable (fun ω => (φ (y ω) - ce ω) ⬝ᵥ (ce ω - x ω)) :=
-      integrable_finsetSum _ fun i _ => (ha2 i).integrable_mul (hb2 i)
-    have hab0 : ∫ ω, (φ (y ω) - ce ω) ⬝ᵥ (ce ω - x ω) = 0 := by
-      have hint' : ∀ i ∈ (Finset.univ : Finset (Fin n)),
-          Integrable (fun ω => (φ (y ω) - ce ω) i * (ce ω - x ω) i) :=
-        fun i _ => (ha2 i).integrable_mul (hb2 i)
-      simp only [dotProduct]
-      rw [integral_finsetSum _ hint']
-      refine Finset.sum_eq_zero fun i _ => ?_
-      have hsm : StronglyMeasurable[MeasurableSpace.comap y inferInstance]
-          (fun ω => (φ (y ω) - ce ω) i) := by
-        have h1 : Measurable[MeasurableSpace.comap y inferInstance] (fun ω => φ (y ω) i) :=
-          (measurable_pi_apply i).comp (hφ.comp (comap_measurable y))
-        exact h1.stronglyMeasurable.sub
-          ((continuous_apply i).comp_stronglyMeasurable hcesm)
-      have hz := integral_mul_sub_condExp_eq_zero hm hsm (ha2 i) (_hx i)
-      calc ∫ ω, (φ (y ω) - ce ω) i * (ce ω - x ω) i
-          = ∫ ω, -((φ (y ω) - ce ω) i * (x ω i -
-              condExp (MeasurableSpace.comap y inferInstance) volume (fun ω => x ω i) ω)) := by
-            refine integral_congr_ae ?_
-            filter_upwards [hcomp i] with ω hω
-            simp only [Pi.sub_apply] at hω ⊢
-            rw [hω]; ring
-        _ = 0 := by rw [MeasureTheory.integral_neg, hz, neg_zero]
-    have hexp : (fun ω => (φ (y ω) - x ω) ⬝ᵥ (φ (y ω) - x ω)) = fun ω =>
-        (φ (y ω) - ce ω) ⬝ᵥ (φ (y ω) - ce ω) +
-          (2 * ((φ (y ω) - ce ω) ⬝ᵥ (ce ω - x ω)) + (ce ω - x ω) ⬝ᵥ (ce ω - x ω)) := by
-      funext ω
-      have e : φ (y ω) - x ω = (φ (y ω) - ce ω) + (ce ω - x ω) := by abel
-      rw [e, add_dotProduct, dotProduct_add, dotProduct_add, dotProduct_comm (ce ω - x ω)]
-      ring
-    refine ⟨haa, ?_⟩
-    change ∫ ω, (φ (y ω) - x ω) ⬝ᵥ (φ (y ω) - x ω) = _
-    have h2 : Integrable (fun ω => 2 * ((φ (y ω) - ce ω) ⬝ᵥ (ce ω - x ω))) := hab.const_mul 2
-    have h2b : Integrable (fun ω => 2 * ((φ (y ω) - ce ω) ⬝ᵥ (ce ω - x ω)) +
-        (ce ω - x ω) ⬝ᵥ (ce ω - x ω)) := h2.add hbb
-    rw [hexp, integral_add haa h2b, integral_add h2 hbb,
-      MeasureTheory.integral_const_mul, hab0]
-    ring
-  have hφce : ∀ ω, φs (y ω) = ce ω := fun ω => (congrFun hceφ ω).symm
-  have hmseφs : mse φs x y = ∫ ω, (ce ω - x ω) ⬝ᵥ (ce ω - x ω) := by
-    simp only [mse, hφce]
-  have hle : ∀ φ : (Fin m → ℝ) → Fin n → ℝ, Measurable φ →
-      Integrable (fun ω => (φ (y ω) - x ω) ⬝ᵥ (φ (y ω) - x ω)) → mse φs x y ≤ mse φ x y := by
-    intro φ hφ hint
-    rw [(hpyth φ hφ hint).2, hmseφs]
-    have : 0 ≤ ∫ ω, (φ (y ω) - ce ω) ⬝ᵥ (φ (y ω) - ce ω) :=
-      integral_nonneg fun ω => dotProduct_self_nonneg' _
-    linarith
-  refine ⟨φs, hφs, Filter.Eventually.of_forall hφce, ⟨hφs, ?_, hle⟩,
-    fun φ hφ hint => ⟨(hpyth φ hφ hint).2, hle φ hφ hint, ?_⟩⟩
-  · simp only [hφce]; exact hbb
-  · rw [(hpyth φ hφ hint).2, hmseφs, add_eq_right,
-      integral_eq_zero_iff_of_nonneg
-        (f := fun ω => (φ (y ω) - ce ω) ⬝ᵥ (φ (y ω) - ce ω))
-        (fun ω => dotProduct_self_nonneg' _) (hpyth φ hφ hint).1]
-    constructor
-    · intro h
-      filter_upwards [h] with ω hω
-      exact sub_eq_zero.mp (dotProduct_self_eq_zero.mp hω)
-    · intro h
-      filter_upwards [h] with ω hω
-      simp [hω]
-
-end S33
 
 /-! ## From `OptimalControl/ScalarMatrix.lean` -/
 
@@ -1343,348 +86,8 @@ attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebr
 (discrete time). -/
 lemma isDetectableDT_iff_transpose {p : ℕ} (A : Matrix (Fin n) (Fin n) ℝ)
     (C : Matrix (Fin p) (Fin n) ℝ) : IsDetectableDT A C ↔ IsStabilizableDT Aᵀ Cᵀ := by
-  rw [(dt_pbh A (0 : Matrix (Fin n) (Fin 1) ℝ) C).2,
-      (dt_pbh Aᵀ Cᵀ (0 : Matrix (Fin 1) (Fin n) ℝ)).1]
+  rw [isDetectableDT_iff_rank_fromRows A C, isStabilizableDT_iff_rank_fromCols Aᵀ Cᵀ]
   exact forall_congr' fun s => imp_congr_right fun _ => by rw [rank_fromRows_eq]
-
-/-- `l21:thm:dare` Let `(A, B)` be stabilizable, `P^{(0)} = 0`, `P^{(N+1)}` the Riccati step of
-`P^{(N)}`, so that `zᵀP^{(N)}z` is the minimum `N`-step cost from `z` with no terminal cost.
-(i) `0 = P^{(0)} ≤ P^{(1)} ≤ ⋯ ≤ P_K̃` for every `K̃` with `A + BK̃` Schur, and `P^{(N)}` converges
-to `P = Pᵀ ≥ 0`; (ii) `P` solves the DARE; (iii) `V(z) = zᵀPz` for every `z`; `u(t) = Kx(t)`,
-`K = -(R + BᵀPB)⁻¹BᵀPA`, is an optimal input from every initial state, and the unique one.
-DECISION: `P^{(N)} = (riccatiStep A B Q R)^[N] 0`; "the minimum `N`-step cost with no terminal
-cost" is the approved `lqrValue` with `Q_f = 0` (a stated conjunct); `P_K̃` is any solution of the
-Stein equation of l21:pro:feedbackcost; the limit is in the matrix topology; "unique optimal
-input" is the standing reading. -/
-private theorem riccatiSeq_tendsto_dare (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m)
-    ℝ)
-    (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ)
-    (_hQ : Q.PosSemidef) (_hR : R.PosDef) (_hAB : IsStabilizableDT A B) :
-    let Pit : ℕ → Matrix (Fin n) (Fin n) ℝ := fun N => (riccatiStep A B Q R)^[N] 0
-    (∀ N z, lqrValue (fun _ => A) (fun _ => B) (fun _ => Q) (fun _ => R) 0 N 0 z =
-      z ⬝ᵥ (Pit N *ᵥ z)) ∧
-    Pit 0 = 0 ∧ (∀ N, (Pit (N + 1) - Pit N).PosSemidef) ∧
-    (∀ (Kt : Matrix (Fin m) (Fin n) ℝ) (PKt : Matrix (Fin n) (Fin n) ℝ), IsSchur (A + B * Kt) →
-      PKt = (A + B * Kt)ᵀ * PKt * (A + B * Kt) + Q + Ktᵀ * R * Kt →
-      ∀ N, (PKt - Pit N).PosSemidef) ∧
-    ∃ P : Matrix (Fin n) (Fin n) ℝ, Tendsto Pit atTop (𝓝 P) ∧ P.PosSemidef ∧
-      IsDARESolution A B Q R P ∧
-      (∀ z, ihlqrValue A B Q R z = ((z ⬝ᵥ (P *ᵥ z) : ℝ) : EReal)) ∧
-      lqrGain A B R P = -((R + Bᵀ * P * B)⁻¹ * Bᵀ * P * A) ∧
-      ∀ z : Fin n → ℝ,
-        (∀ x : ℕ → Fin n → ℝ, x 0 = z → (∀ t, x (t + 1) = (A + B * lqrGain A B R P) *ᵥ x t) →
-          ihlqrCost Q R x (fun t => lqrGain A B R P *ᵥ x t) = ihlqrValue A B Q R z) ∧
-        ∀ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ), x 0 = z →
-          (∀ t, x (t + 1) = A *ᵥ x t + B *ᵥ u t) →
-          ihlqrCost Q R x u = ihlqrValue A B Q R z → ∀ t, u t = lqrGain A B R P *ᵥ x t := by
-  intro Pit
-  have hPit_psd : ∀ N, (Pit N).PosSemidef := fun N =>
-    iterate_riccatiStep_posSemidef _hQ _hR PosSemidef.zero N
-  have hPit_symm : ∀ N, (Pit N)ᵀ = Pit N := fun N => lqr_transpose_of_psd (hPit_psd N)
-  have hval : ∀ N z, lqrValue (fun _ => A) (fun _ => B) (fun _ => Q) (fun _ => R) 0 N 0 z =
-      z ⬝ᵥ (Pit N *ᵥ z) := by
-    intro N z
-    rw [lqrValue_eq_riccati (fun _ => _hQ) (fun _ => _hR) PosSemidef.zero (Nat.zero_le N),
-      riccatiSeq_const_eq_iterate A B Q 0 R N N 0 (by omega)]
-  have hle : ∀ N (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ),
-      (∀ t, x (t + 1) = A *ᵥ x t + B *ᵥ u t) →
-      x 0 ⬝ᵥ (Pit N *ᵥ x 0) ≤ ∑ t ∈ Finset.range N, (x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t)) := by
-    intro N x u hx
-    simpa using iterate_quad_le _hQ _hR PosSemidef.zero N x u hx
-  have hmono : ∀ z N, z ⬝ᵥ (Pit N *ᵥ z) ≤ z ⬝ᵥ (Pit (N + 1) *ᵥ z) := by
-    intro z N
-    obtain ⟨x, u, hx0, hx, he⟩ :=
-      iterate_quad_attained (A := A) (B := B) _hQ _hR PosSemidef.zero (N + 1) z
-    simp only [zero_mulVec, dotProduct_zero, add_zero] at he
-    have h1 := hle N x u hx
-    rw [hx0] at h1
-    change z ⬝ᵥ (Pit N *ᵥ z) ≤ z ⬝ᵥ ((riccatiStep A B Q R)^[N + 1] 0 *ᵥ z)
-    rw [← he, Finset.sum_range_succ]
-    linarith [ihlqr_stage_nonneg _hQ _hR (x N) (u N)]
-  have hdiff_psd : ∀ N, (Pit (N + 1) - Pit N).PosSemidef := fun N =>
-    psd_of_quad (by rw [transpose_sub, hPit_symm, hPit_symm]) fun z => by
-      rw [sub_mulVec, dotProduct_sub]; linarith [hmono z N]
-  have hub : ∀ (Kt : Matrix (Fin m) (Fin n) ℝ) (PKt : Matrix (Fin n) (Fin n) ℝ),
-      IsSchur (A + B * Kt) → PKt = (A + B * Kt)ᵀ * PKt * (A + B * Kt) + Q + Ktᵀ * R * Kt →
-      ∀ N z, z ⬝ᵥ (Pit N *ᵥ z) ≤ z ⬝ᵥ (PKt *ᵥ z) := by
-    intro Kt PKt hKt hPKt N z
-    obtain ⟨x, hx0, hx⟩ := lqr_traj_exists (fun _ v => (A + B * Kt) *ᵥ v) 0 z
-    have hx' : ∀ t, x (t + 1) = (A + B * Kt) *ᵥ x t := fun t => hx t (Nat.zero_le t)
-    have hdyn : ∀ t, x (t + 1) = A *ᵥ x t + B *ᵥ (Kt *ᵥ x t) := fun t => by
-      rw [hx', add_mulVec, mulVec_mulVec]
-    have h1 := hle N x _ hdyn
-    have h2 := (ihlqr_partial_mono _hQ _hR x (fun t => Kt *ᵥ x t)).ge_of_tendsto
-      (feedback_partial_tendsto hKt hPKt x hx') N
-    rw [hx0] at h1 h2
-    exact h1.trans h2
-  obtain ⟨K0, hK0⟩ := exists_isSchur_of_isStabilizableDT _hAB
-  obtain ⟨P0, -, hP0⟩ := exists_stein_solution hK0 (_hQ.add (lqr_psd_conj _hR.posSemidef K0))
-  rw [← add_assoc] at hP0
-  have hconv : ∀ z, ∃ c, Tendsto (fun N => z ⬝ᵥ (Pit N *ᵥ z)) atTop (𝓝 c) := fun z =>
-    ⟨_, tendsto_atTop_ciSup (monotone_nat_of_le_succ (hmono z))
-      ⟨z ⬝ᵥ (P0 *ᵥ z), by rintro _ ⟨N, rfl⟩; exact hub K0 P0 hK0 hP0 N z⟩⟩
-  obtain ⟨P, hP⟩ := exists_tendsto_of_quad hPit_symm hconv
-  have hPs : Pᵀ = P := by
-    have h1 : Tendsto (fun N => (Pit N)ᵀ) atTop (𝓝 Pᵀ) :=
-      ((continuous_id.matrix_transpose).tendsto P).comp hP
-    simp only [hPit_symm] at h1
-    exact tendsto_nhds_unique h1 hP
-  have hPpsd : P.PosSemidef := psd_of_quad hPs fun z =>
-    ge_of_tendsto' (tendsto_quad hP z) fun N => quad_nonneg (hPit_psd N) z
-  have hS : (R + Bᵀ * P * B).PosDef := _hR.add_posSemidef (lqr_psd_conj hPpsd B)
-  have hdare : IsDARESolution A B Q R P := by
-    refine ⟨hPs, hS, ?_⟩
-    have h1 : Tendsto (fun N => riccatiStep A B Q R (Pit N)) atTop (𝓝 (riccatiStep A B Q R P)) :=
-      (riccatiStep_continuousAt A B Q R P hS.det_pos.ne').tendsto.comp hP
-    have h2 : Tendsto (fun N => riccatiStep A B Q R (Pit N)) atTop (𝓝 P) := by
-      refine (hP.comp (tendsto_add_atTop_nat 1)).congr fun N => ?_
-      simp only [Function.comp_apply, Pit, Function.iterate_succ_apply']
-    exact tendsto_nhds_unique h2 h1
-  set K := lqrGain A B R P with hK
-  have hlow : ∀ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ),
-      (∀ t, x (t + 1) = A *ᵥ x t + B *ᵥ u t) →
-      ((x 0 ⬝ᵥ (P *ᵥ x 0) : ℝ) : EReal) ≤ ihlqrCost Q R x u := by
-    intro x u hx
-    have hlim : Tendsto (fun N => ((x 0 ⬝ᵥ (Pit N *ᵥ x 0) : ℝ) : EReal)) atTop
-        (𝓝 ((x 0 ⬝ᵥ (P *ᵥ x 0) : ℝ) : EReal)) :=
-      (continuous_coe_real_ereal.tendsto _).comp (tendsto_quad hP (x 0))
-    exact le_of_tendsto' hlim fun N =>
-      (EReal.coe_le_coe_iff.2 (hle N x u hx)).trans (partial_le_ihlqrCost Q R x u N)
-  have hopt : ∀ x : ℕ → Fin n → ℝ, (∀ t, x (t + 1) = (A + B * K) *ᵥ x t) →
-      ihlqrCost Q R x (fun t => K *ᵥ x t) ≤ ((x 0 ⬝ᵥ (P *ᵥ x 0) : ℝ) : EReal) := by
-    intro x hx
-    have hdyn : ∀ t, x (t + 1) = A *ᵥ x t + B *ᵥ (K *ᵥ x t) := fun t => by
-      rw [hx, add_mulVec, mulVec_mulVec]
-    rw [ihlqrCost_eq_iSup]
-    refine iSup_le fun N => EReal.coe_le_coe_iff.2 ?_
-    rw [dare_telescope _hR hdare x _ hdyn N]
-    simp only [← hK, sub_self, zero_dotProduct, Finset.sum_const_zero, add_zero]
-    linarith [quad_nonneg hPpsd (x N)]
-  have hdyn_of : ∀ x : ℕ → Fin n → ℝ, (∀ t, x (t + 1) = (A + B * K) *ᵥ x t) →
-      ∀ t, x (t + 1) = A *ᵥ x t + B *ᵥ (K *ᵥ x t) := fun x hx t => by
-    rw [hx, add_mulVec, mulVec_mulVec]
-  have hV : ∀ z, ihlqrValue A B Q R z = ((z ⬝ᵥ (P *ᵥ z) : ℝ) : EReal) := by
-    intro z
-    obtain ⟨x, hx0, hx⟩ := lqr_traj_exists (fun _ v => (A + B * K) *ᵥ v) 0 z
-    have hx' : ∀ t, x (t + 1) = (A + B * K) *ᵥ x t := fun t => hx t (Nat.zero_le t)
-    refine le_antisymm ?_ ?_
-    · calc ihlqrValue A B Q R z ≤ ihlqrCost Q R x (fun t => K *ᵥ x t) := by
-            rw [← hx0]; exact ihlqrValue_le_cost A B Q R x _ (hdyn_of x hx')
-        _ ≤ _ := by rw [← hx0]; exact hopt x hx'
-    · exact le_ihlqrValue A B Q R z _ fun x u hx0 hx => by rw [← hx0]; exact hlow x u hx
-  have huniq : ∀ (z : Fin n → ℝ) (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ), x 0 = z →
-      (∀ t, x (t + 1) = A *ᵥ x t + B *ᵥ u t) →
-      ihlqrCost Q R x u = ihlqrValue A B Q R z → ∀ t, u t = K *ᵥ x t := by
-    intro z x u hx0 hx hc t
-    rw [hV, ← hx0] at hc
-    have hb : ∀ M, (∑ s ∈ Finset.range (t + 1), (x s ⬝ᵥ (Q *ᵥ x s) + u s ⬝ᵥ (R *ᵥ u s))) +
-        x (t + 1) ⬝ᵥ (Pit M *ᵥ x (t + 1)) ≤ x 0 ⬝ᵥ (P *ᵥ x 0) := by
-      intro M
-      have h1 := hle M (fun k => x (t + 1 + k)) (fun k => u (t + 1 + k)) (fun k => by
-        show x (t + 1 + (k + 1)) = _
-        rw [← add_assoc]; exact hx _)
-      have h2 := partial_le_ihlqrCost Q R x u (t + 1 + M)
-      rw [hc, Finset.sum_range_add] at h2
-      simp only [add_zero] at h1
-      have h2' := EReal.coe_le_coe_iff.1 h2
-      linarith
-    have hb' := le_of_tendsto' ((tendsto_quad hP (x (t + 1))).const_add _) hb
-    have htel := dare_telescope _hR hdare x u hx (t + 1)
-    have hnn : ∀ s ∈ Finset.range (t + 1), 0 ≤ (u s - K *ᵥ x s) ⬝ᵥ
-        ((R + Bᵀ * P * B) *ᵥ (u s - K *ᵥ x s)) := fun s _ => lqr_res_nonneg hS _
-    have hres : ∑ s ∈ Finset.range (t + 1), (u s - K *ᵥ x s) ⬝ᵥ
-        ((R + Bᵀ * P * B) *ᵥ (u s - K *ᵥ x s)) ≤ 0 := by linarith
-    have h0 := (Finset.sum_eq_zero_iff_of_nonneg hnn).1
-      (le_antisymm hres (Finset.sum_nonneg hnn)) t (Finset.mem_range.2 (Nat.lt_succ_self t))
-    exact sub_eq_zero.1 ((lqr_res_eq_zero hS _).1 h0)
-  refine ⟨hval, rfl, hdiff_psd, fun Kt PKt hKt hPKt N => ?_, P, hP, hPpsd, hdare, hV, rfl,
-    fun z => ⟨fun x hx0 hx => ?_, fun x u hx0 hx hc => huniq z x u hx0 hx hc⟩⟩
-  · have hPKt := (feedbackcost_aux A B Q R _hQ _hR Kt hKt PKt hPKt).2.1
-    refine psd_of_quad (by rw [transpose_sub, lqr_transpose_of_psd hPKt, hPit_symm]) fun z => ?_
-    rw [sub_mulVec, dotProduct_sub]
-    linarith [hub Kt PKt hKt (by assumption) N z]
-  · refine le_antisymm ?_ ?_
-    · rw [hV, ← hx0]; exact hopt x hx
-    · rw [← hx0]; exact ihlqrValue_le_cost A B Q R x _ (hdyn_of x hx)
-
-/-- `l21:thm:stability` Let `(A, B)` be stabilizable and `(A, C)` detectable, `Q = CᵀC`, and `P`
-the limit of l21:thm:dare. (i) `P` is stabilizing: the closed loop `x(t + 1) = (A + BK)x(t)` is
-exponentially stable; (ii) `P` is the only positive semidefinite solution of the DARE, and the only
-stabilizing solution; (iii) `P > 0` iff `(A, C)` is observable.
-DECISION: "the limit of l21:thm:dare" is the hypothesis `P^{(N)} → P`; "exponentially stable" is
-the approved `IsExponentiallyStableDT` of `y ↦ (A + BK)y` on `ℝⁿ`; "observable" is
-`rank 𝒪(A, C) = n`. -/
-private theorem ihlqr_stabilizing_solution {p : ℕ} (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
-    (_hR : R.PosDef) (_hQC : Q = Cᵀ * C) (_hAB : IsStabilizableDT A B)
-    (_hAC : IsDetectableDT A C) (P : Matrix (Fin n) (Fin n) ℝ)
-    (_hP : Tendsto (fun N => (riccatiStep A B Q R)^[N] 0) atTop (𝓝 P)) :
-    (IsStabilizingDARESolution A B Q R P ∧
-      IsExponentiallyStableDT (fun y => (A + B * lqrGain A B R P) *ᵥ y) Set.univ) ∧
-    (∀ P' : Matrix (Fin n) (Fin n) ℝ, IsDARESolution A B Q R P' → P'.PosSemidef → P' = P) ∧
-    (∀ P' : Matrix (Fin n) (Fin n) ℝ, IsStabilizingDARESolution A B Q R P' → P' = P) ∧
-    (P.PosDef ↔ (observabilityMatrix A C).rank = n) := by
-  have hQ : Q.PosSemidef := by
-    rw [_hQC]; simpa [Matrix.mul_one] using lqr_psd_conj PosSemidef.one C
-  obtain ⟨-, -, -, -, P0, hP0, hP0psd, hdare, hV, -,
-      hopt⟩ := riccatiSeq_tendsto_dare A B Q R hQ _hR _hAB
-  obtain rfl : P = P0 := tendsto_nhds_unique _hP hP0
-  set K := lqrGain A B R P with hK
-  have hS : IsSchur (A + B * K) :=
-    isSchur_of_dare_detectable _hR _hQC _hAC hdare (quad_nonneg hP0psd)
-  have hloop : ∀ (G : Matrix (Fin m) (Fin n) ℝ) (z : Fin n → ℝ), ∃ x : ℕ → Fin n → ℝ,
-      x 0 = z ∧ ∀ t, x (t + 1) = (A + B * G) *ᵥ x t := fun G z => by
-    obtain ⟨x, hx0, hx⟩ := lqr_traj_exists (fun _ v => (A + B * G) *ᵥ v) 0 z
-    exact ⟨x, hx0, fun t => hx t (Nat.zero_le t)⟩
-  have hdyn : ∀ (G : Matrix (Fin m) (Fin n) ℝ) (x : ℕ → Fin n → ℝ),
-      (∀ t, x (t + 1) = (A + B * G) *ᵥ x t) → ∀ t, x (t + 1) = A *ᵥ x t + B *ᵥ (G *ᵥ x t) :=
-    fun G x hx t => by rw [hx, add_mulVec, mulVec_mulVec]
-  -- every DARE solution is below `P`
-  have hle_P : ∀ P' : Matrix (Fin n) (Fin n) ℝ, IsDARESolution A B Q R P' →
-      ∀ z, z ⬝ᵥ (P' *ᵥ z) ≤ z ⬝ᵥ (P *ᵥ z) := by
-    intro P' hP' z
-    obtain ⟨x, hx0, hx⟩ := hloop K z
-    have hx0' : Tendsto x atTop (𝓝 0) := (tendsto_of_rec_iff_isSchur _).2 hS x hx
-    have hlim1 := ((tendsto_bilin_zero hx0' hx0' P').const_sub (x 0 ⬝ᵥ (P' *ᵥ x 0)))
-    rw [sub_zero] at hlim1
-    have hlim2 := feedback_partial_tendsto hS (dare_joseph hdare) x hx
-    rw [← hx0]
-    exact le_of_tendsto_of_tendsto' hlim1 hlim2
-      (dare_quad_sub_le _hR hP' x _ (hdyn K x hx))
-  -- `P` is below every DARE solution with bounded closed-loop partial costs
-  have hge_P : ∀ P' : Matrix (Fin n) (Fin n) ℝ, IsDARESolution A B Q R P' →
-      (∀ x : ℕ → Fin n → ℝ, (∀ t, x (t + 1) = (A + B * lqrGain A B R P') *ᵥ x t) →
-        ∀ N, ∑ t ∈ Finset.range N, (x t ⬝ᵥ (Q *ᵥ x t) +
-          (lqrGain A B R P' *ᵥ x t) ⬝ᵥ (R *ᵥ (lqrGain A B R P' *ᵥ x t))) ≤
-            x 0 ⬝ᵥ (P' *ᵥ x 0)) →
-      ∀ z, z ⬝ᵥ (P *ᵥ z) ≤ z ⬝ᵥ (P' *ᵥ z) := by
-    intro P' hP' hb z
-    obtain ⟨x, hx0, hx⟩ := hloop (lqrGain A B R P') z
-    refine le_of_tendsto' (tendsto_quad _hP z) fun N => ?_
-    have h1 := iterate_quad_le (Qf := 0) hQ _hR PosSemidef.zero N x _
-      (hdyn (lqrGain A B R P') x hx)
-    simp only [zero_mulVec, dotProduct_zero, add_zero] at h1
-    rw [← hx0]
-    exact h1.trans (hb x hx N)
-  have hPs : Pᵀ = P := hdare.1
-  refine ⟨⟨⟨hdare, hS⟩, isExponentiallyStableDT_of_isSchur hS⟩, fun P' hP' hP'psd => ?_,
-    fun P' hP' => ?_, ?_⟩
-  · refine eq_of_quad_eq hP'.1 hPs fun z => le_antisymm (hle_P P' hP' z) (hge_P P' hP' ?_ z)
-    intro x hx N
-    rw [dare_loop_partial _hR hP' x hx N]
-    linarith [quad_nonneg hP'psd (x N)]
-  · refine eq_of_quad_eq hP'.1.1 hPs fun z => le_antisymm (hle_P P' hP'.1 z)
-      (hge_P P' hP'.1 ?_ z)
-    intro x hx N
-    have hx0' : Tendsto x atTop (𝓝 0) := (tendsto_of_rec_iff_isSchur _).2 hP'.2 x hx
-    have hlim := ((tendsto_bilin_zero hx0' hx0' P').const_sub (x 0 ⬝ᵥ (P' *ᵥ x 0)))
-    rw [sub_zero] at hlim
-    refine (ihlqr_partial_mono hQ _hR x (fun t => lqrGain A B R P' *ᵥ x t)).ge_of_tendsto
-      (hlim.congr fun M => (dare_loop_partial _hR hP'.1 x hx M).symm) N
-  · constructor
-    · intro hPd
-      rw [rank_eq_iff_mulVec]
-      intro z hz
-      by_contra hz0
-      have hCz : ∀ k : ℕ, C *ᵥ (A ^ k *ᵥ z) = 0 := (obsMatrix_mulVec_eq_zero_iff A C z).1 hz
-      set x : ℕ → Fin n → ℝ := fun t => A ^ t *ᵥ z with hxdef
-      have hx : ∀ t, x (t + 1) = A *ᵥ x t + B *ᵥ (0 : ℕ → Fin m → ℝ) t := fun t => by
-        simp only [hxdef, Pi.zero_apply, mulVec_zero, add_zero, mulVec_mulVec, pow_succ']
-      have hc : ihlqrCost Q R x 0 = ((0 : ℝ) : EReal) := by
-        refine ihlqrCost_eq_of_tendsto hQ _hR x 0 (tendsto_const_nhds.congr fun N => ?_)
-        refine (Finset.sum_eq_zero fun t _ => ?_).symm
-        simp only [Pi.zero_apply, mulVec_zero, dotProduct_zero, add_zero, _hQC]
-        rw [obsg_quad_gram, hxdef]
-        simp only [hCz t, dotProduct_zero]
-      have h1 := ihlqrValue_le_cost A B Q R x 0 hx
-      rw [hc, show x 0 = z by simp [hxdef], hV] at h1
-      have h2 := hPd.dotProduct_mulVec_pos hz0
-      simp only [star_trivial] at h2
-      have := EReal.coe_le_coe_iff.1 h1
-      linarith
-    · intro hobs
-      refine PosDef.of_dotProduct_mulVec_pos
-        (by rw [IsHermitian, conjTranspose_eq_transpose_of_trivial, hPs]) fun z hz0 => ?_
-      simp only [star_trivial]
-      by_contra hle
-      have hz : z ⬝ᵥ (P *ᵥ z) = 0 := le_antisymm (not_lt.1 hle) (quad_nonneg hP0psd z)
-      obtain ⟨x, hx0, hx⟩ := hloop K z
-      have hpart : ∀ N, ∑ t ∈ Finset.range N, (x t ⬝ᵥ (Q *ᵥ x t) +
-          (K *ᵥ x t) ⬝ᵥ (R *ᵥ (K *ᵥ x t))) = 0 := fun N => by
-        have h1 := dare_loop_partial _hR hdare x hx N
-        rw [← hK, hx0, hz] at h1
-        have h2 := Finset.sum_nonneg fun t (_ : t ∈ Finset.range N) =>
-          ihlqr_stage_nonneg hQ _hR (x t) (K *ᵥ x t)
-        linarith [quad_nonneg hP0psd (x N)]
-      have hstage : ∀ t, x t ⬝ᵥ (Q *ᵥ x t) + (K *ᵥ x t) ⬝ᵥ (R *ᵥ (K *ᵥ x t)) = 0 := fun t =>
-        (Finset.sum_eq_zero_iff_of_nonneg (fun s _ => ihlqr_stage_nonneg hQ _hR (x s) _)).1
-          (hpart (t + 1)) t (Finset.mem_range.2 (Nat.lt_succ_self t))
-      have hCx : ∀ t, C *ᵥ x t = 0 := fun t => by
-        have h := hstage t
-        rw [_hQC, obsg_quad_gram] at h
-        have h1 := dotProduct_self_nonneg' (C *ᵥ x t)
-        have h2 := lqr_res_nonneg _hR (K *ᵥ x t)
-        exact dotProduct_self_eq_zero.1 (by linarith)
-      have hKx : ∀ t, K *ᵥ x t = 0 := fun t => by
-        have h := hstage t
-        rw [_hQC, obsg_quad_gram] at h
-        have h1 := dotProduct_self_nonneg' (C *ᵥ x t)
-        have h2 := lqr_res_nonneg _hR (K *ᵥ x t)
-        exact (lqr_res_eq_zero _hR _).1 (by linarith)
-      have hxA : ∀ t, x (t + 1) = A *ᵥ x t := fun t => by
-        rw [hdyn K x hx t, hKx, mulVec_zero, add_zero]
-      have hpow := eq_pow_mulVec_of_rec hxA
-      have hz0' : observabilityMatrix A C *ᵥ z = 0 := (obsMatrix_mulVec_eq_zero_iff A C z).2 fun k
-          => by
-        rw [← hx0, ← hpow k]; exact hCx k
-      exact hz0 ((rank_eq_iff_mulVec _).1 hobs z hz0')
-
-/-- `l21:cor:anyterminal` Under the hypotheses of l21:thm:stability, let `Q_f = Q_fᵀ ≥ 0` and
-`P_{Q_f}^{(N)}` the Riccati iterates started from `Q_f`. Then `P_{Q_f}^{(N)} → P`, the
-stabilizing solution.
-DECISION: `P_{Q_f}^{(N)} = (riccatiStep A B Q R)^[N] Q_f`; "the stabilizing solution" is stated
-as `IsStabilizingDARESolution A B Q R P`. -/
-private theorem riccatiSeq_tendsto_of_terminal {p : ℕ} (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
-    (_hR : R.PosDef) (_hQC : Q = Cᵀ * C) (_hAB : IsStabilizableDT A B)
-    (_hAC : IsDetectableDT A C) (P : Matrix (Fin n) (Fin n) ℝ)
-    (_hP : Tendsto (fun N => (riccatiStep A B Q R)^[N] 0) atTop (𝓝 P))
-    (Qf : Matrix (Fin n) (Fin n) ℝ) (_hQf : Qf.PosSemidef) :
-    Tendsto (fun N => (riccatiStep A B Q R)^[N] Qf) atTop (𝓝 P) ∧
-      IsStabilizingDARESolution A B Q R P := by
-  have hQ : Q.PosSemidef := by
-    rw [_hQC]; simpa [Matrix.mul_one] using lqr_psd_conj PosSemidef.one C
-  have hstab := (ihlqr_stabilizing_solution A B Q R C _hR _hQC _hAB _hAC P _hP).1.1
-  obtain ⟨-, -, -, -, P0, hP0, hP0psd, hdare, -, -,
-      -⟩ := riccatiSeq_tendsto_dare A B Q R hQ _hR _hAB
-  obtain rfl : P = P0 := tendsto_nhds_unique _hP hP0
-  refine ⟨tendsto_of_quad_tendsto
-    (fun N => lqr_transpose_of_psd (iterate_riccatiStep_posSemidef hQ _hR _hQf N)) hdare.1
-    fun z => ?_, hstab⟩
-  set K := lqrGain A B R P
-  obtain ⟨x, hx0, hx⟩ := lqr_traj_exists (fun _ v => (A + B * K) *ᵥ v) 0 z
-  have hx' : ∀ t, x (t + 1) = (A + B * K) *ᵥ x t := fun t => hx t (Nat.zero_le t)
-  have hdyn : ∀ t, x (t + 1) = A *ᵥ x t + B *ᵥ (K *ᵥ x t) := fun t => by
-    rw [hx', add_mulVec, mulVec_mulVec]
-  have hx0' : Tendsto x atTop (𝓝 0) := (tendsto_of_rec_iff_isSchur _).2 hstab.2 x hx'
-  have hup := (tendsto_bilin_zero hx0' hx0' Qf).const_add (z ⬝ᵥ (P *ᵥ z))
-  rw [add_zero] at hup
-  refine tendsto_of_tendsto_of_tendsto_of_le_of_le (tendsto_quad _hP z) hup (fun N => ?_)
-    (fun N => ?_)
-  · obtain ⟨y, v, hy0, hy, he⟩ :=
-      iterate_quad_attained (A := A) (B := B) hQ _hR _hQf N z
-    have h1 := iterate_quad_le (Qf := 0) hQ _hR PosSemidef.zero N y v hy
-    simp only [zero_mulVec, dotProduct_zero, add_zero, hy0] at h1
-    change z ⬝ᵥ ((riccatiStep A B Q R)^[N] 0 *ᵥ z) ≤ z ⬝ᵥ ((riccatiStep A B Q R)^[N] Qf *ᵥ z)
-    rw [← he]
-    linarith [quad_nonneg _hQf (y N)]
-  · have h1 := iterate_quad_le hQ _hR _hQf N x _ hdyn
-    have h2 := dare_loop_partial _hR hdare x hx' N
-    rw [hx0] at h1 h2
-    change z ⬝ᵥ ((riccatiStep A B Q R)^[N] Qf *ᵥ z) ≤ z ⬝ᵥ (P *ᵥ z) + x N ⬝ᵥ (Qf *ᵥ x N)
-    linarith [quad_nonneg hP0psd (x N)]
 
 end S37
 
@@ -2150,10 +553,6 @@ lemma kfRic_eq_riccatiStep (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin p) 
   simp only [kfRic, riccatiStep, transpose_transpose, add_comm V]
   abel
 
-/-- Helper (no book label, l25:thm:steady): `Mᵀ` Schur implies `M` Schur. -/
-lemma isSchur_of_transpose {M : Matrix (Fin n) (Fin n) ℝ} (h : IsSchur Mᵀ) : IsSchur M := by
-  rw [isSchur_iff_forall_mem_spectrum] at h ⊢; rwa [spectrum_complexify_transpose] at h
-
 /-- Helper (no book label, l25:pro:random): states of `x(t+1) = Ax(t) + Bu(t)` have finite second
 moments. -/
 lemma stochSystem_random_input_hasFiniteSecondMoments [IsProbabilityMeasure (volume : Measure Ω)]
@@ -2231,27 +630,8 @@ private theorem stochSystem_uncorrelated_input_moments [IsProbabilityMeasure (vo
       crossCovMat_comm (x t) (u t), _hxu]
     simp
   refine ⟨h1, fun Su hSu hA => ?_⟩
-  have hpsd : (B * Su * Bᵀ).PosSemidef := by
-    rw [← hSu 0]
-    simpa [conjTranspose_eq_transpose_of_trivial] using
-      (covMat_posSemidef (_hu 0)).mul_mul_conjTranspose_same B
-  obtain ⟨-, hS, huniq, -⟩ := stein_series hA hpsd
-  refine ⟨⟨_, hS, fun S hS' => huniq S hS'⟩, fun S hS' => ?_⟩
-  have hD : ∀ t, covMat (x t) - S = A ^ t * (covMat (x 0) - S) * Aᵀ ^ t := by
-    intro t
-    induction t with
-    | zero => simp
-    | succ t ih =>
-      calc covMat (x (t + 1)) - S = A * (covMat (x t) - S) * Aᵀ := by
-            rw [h1, hSu]
-            conv_lhs => rw [hS']
-            simp only [Matrix.mul_sub, Matrix.sub_mul]
-            abel
-        _ = A ^ (t + 1) * (covMat (x 0) - S) * Aᵀ ^ (t + 1) := by
-            rw [ih, pow_succ', pow_succ]; simp only [Matrix.mul_assoc]
-  have := (tendsto_pow_conj_zero hA (covMat (x 0) - S)).add_const S
-  simp only [zero_add, ← hD, sub_add_cancel] at this
-  exact this
+  exact ⟨hA.existsUnique_stein hA.transpose _,
+    fun S hS => hA.tendsto_stein_recursion hA.transpose hS fun t => by rw [h1, hSu]⟩
 
 /-- `l25:def:model` A linear Gauss–Markov model: `x(t+1) = Ax(t) + Bu(t) + w(t)`,
 `y(t) = Cx(t) + v(t)`, `t ≥ 0`, with (i) the deterministic known input `u`; (ii) `w(t) ~ 𝒩(0, W)`,
@@ -2302,12 +682,11 @@ lemma IsGaussianVecPSD.moments [IsProbabilityMeasure (volume : Measure Ω)] {x :
     {μ : Fin n → ℝ} {S : Matrix (Fin n) (Fin n) ℝ} (hx : IsGaussianVecPSD x μ S) :
     HasFiniteSecondMoments x ∧ meanVec x = μ ∧ covMat x = S := by
   obtain ⟨-, -, k, G, w, hG, hw, hxw⟩ := hx
-  obtain ⟨hwF, hwm, hwc⟩ := isGaussianVec_moments w 0 1 hw
+  have hwF := hw.hasFiniteSecondMoments
   have hx' : x = fun ω => G *ᵥ w ω + μ := funext fun ω => by rw [hxw, add_comm]
   subst hx'
-  refine ⟨hwF.affine G μ, by rw [meanVec_affine hwF, hwm, mulVec_zero, zero_add], ?_⟩
-  rw [covMat_eq_crossCovMat, crossCovMat_affine hwF hwF, ← covMat_eq_crossCovMat, hwc,
-    Matrix.mul_one, hG]
+  refine ⟨hwF.affine G μ, by rw [meanVec_affine hwF, hw.meanVec_eq, mulVec_zero, zero_add], ?_⟩
+  rw [covMat_mulVec_add w hwF, hw.covMat_eq, Matrix.mul_one, hG]
 
 /-- Helper (no book label, l25:pro:properties): the `n × r` factor `diag(√λ)` restricted to the
 columns with `λᵢ ≠ 0`. -/
@@ -2422,8 +801,8 @@ theorem IsGaussianVecPSD.exists_std [IsProbabilityMeasure (volume : Measure Ω)]
     funext ω; rw [hxi, mulVec_mulVec]
   refine ⟨r, G, M, hGG, ?_, fun ω => ?_⟩
   · rw [hξ]
-    obtain ⟨hfm, hmw, hcw⟩ := isGaussianVec_moments w 0 1 hw
-    obtain ⟨-, hm, hc⟩ := meanVec_covMat_affine w hfm (M * G₀) 0
+    have hm := meanVec_mulVec_add w hw.hasFiniteSecondMoments (M * G₀) 0
+    have hc := covMat_mulVec_add w hw.hasFiniteSecondMoments (M * G₀) 0
     simp only [add_zero] at hm hc
     let L : (Fin k → ℝ) →L[ℝ] (Fin r → ℝ) :=
       LinearMap.toContinuousLinearMap (Matrix.mulVecLin (M * G₀))
@@ -2432,8 +811,8 @@ theorem IsGaussianVecPSD.exists_std [IsProbabilityMeasure (volume : Measure Ω)]
       hw.hasGaussianLaw_std.map_fun L
     refine ⟨transpose_one, PosDef.one, hmeas,
       map_eq_gaussianMeasure_of_hasGaussianLaw hgl hmeas 0 1 PosDef.one ?_ ?_⟩
-    · rw [hm, hmw, mulVec_zero]
-    · rw [hc, hcw, Matrix.mul_one, transpose_mul, Matrix.mul_assoc, ← Matrix.mul_assoc G₀,
+    · rw [hm, hw.meanVec_eq, mulVec_zero]
+    · rw [hc, hw.covMat_eq, Matrix.mul_one, transpose_mul, Matrix.mul_assoc, ← Matrix.mul_assoc G₀,
         hGG0, ← hGG, ← Matrix.mul_assoc, ← Matrix.mul_assoc, hMG, Matrix.one_mul,
         ← transpose_mul, hMG, transpose_one]
   · rw [hxi ω, mulVec_mulVec, mulVec_mulVec,
@@ -2458,7 +837,6 @@ theorem isGaussianVec_sigma_std [IsProbabilityMeasure (volume : Measure Ω)] {N 
   have hgl : HasGaussianLaw z volume := hjoint.map_fun L
   have hmeas : Measurable z :=
     Measurable.of_eval fun j => (measurable_pi_apply _).comp (hξ (e.symm j).1).2.2.1
-  have hmom := fun i => isGaussianVec_moments (ξ i) 0 1 (hξ i)
   have hzi : ∀ ω i k, z ω (e ⟨i, k⟩) = ξ i ω k := by
     intro ω i k
     change ξ (e.symm (e ⟨i, k⟩)).1 ω (e.symm (e ⟨i, k⟩)).2 = ξ i ω k
@@ -2466,7 +844,7 @@ theorem isGaussianVec_sigma_std [IsProbabilityMeasure (volume : Measure Ω)] {N 
   have hmean : meanVec z = 0 := by
     funext j
     obtain ⟨⟨i, k⟩, rfl⟩ := e.surjective j
-    have := congrFun (hmom i).2.1 k
+    have := congrFun (hξ i).meanVec_eq k
     simp only [meanVec, hzi, Pi.zero_apply] at this ⊢
     exact this
   have hcov : covMat z = 1 := by
@@ -2479,12 +857,12 @@ theorem isGaussianVec_sigma_std [IsProbabilityMeasure (volume : Measure Ω)] {N 
     simp only [Matrix.one_apply, e.injective.eq_iff]
     by_cases h : i = i'
     · subst h
-      have := congrFun (congrFun (hmom i).2.2 k) k'
+      have := congrFun (congrFun (hξ i).covMat_eq k) k'
       simp only [covMat, of_apply] at this
       rw [this, Matrix.one_apply]
       simp
-    · have := congrFun (congrFun (crossCovMat_eq_zero_of_indepFun (hmom i).1 (hmom i').1
-        (hind.indepFun h)) k) k'
+    · have := congrFun (congrFun (crossCovMat_eq_zero_of_indepFun (hξ i).hasFiniteSecondMoments
+        (hξ i').hasFiniteSecondMoments (hind.indepFun h)) k) k'
       simp only [crossCovMat, of_apply, Matrix.zero_apply] at this
       rw [this]; simp [h]
   exact ⟨transpose_one, PosDef.one, hmeas,
@@ -2895,33 +1273,9 @@ lemma condDistrib_comp_add_indep [IsProbabilityMeasure (volume : Measure Ω)] {a
     (e : Ω → β) (r : Ω → Fin a → ℝ) (he : Measurable e) (hr : Measurable r)
     (hind : IndepFun e r) (g : β → Fin a → ℝ) (hg : Measurable g) :
     condDistrib (fun ω => g (e ω) + r ω) e volume =ᵐ[volume.map e]
-      fun c => (volume.map r).map (fun u => g c + u) := by
-  set νr : Measure (Fin a → ℝ) := volume.map r with hνr
-  let κ : ProbabilityTheory.Kernel β (Fin a → ℝ) :=
-    Kernel.map (Kernel.deterministic g hg ×ₖ Kernel.const _ νr) (fun p => p.1 + p.2)
-  have hκ : ∀ η, κ η = νr.map (fun u => g η + u) := by
-    intro η
-    rw [Kernel.map_apply _ measurable_add, Kernel.prod_apply, Kernel.deterministic_apply,
-      Kernel.const_apply, Measure.dirac_prod, Measure.map_map measurable_add measurable_prodMk_left]
-    rfl
-  have : IsProbabilityMeasure νr :=
-    (Measure.isProbabilityMeasure_map_iff hr.aemeasurable).mpr inferInstance
-  have hxm : Measurable fun ω => g (e ω) + r ω := (hg.comp he).add hr
-  have hjoint : volume.map (fun ω => (e ω, g (e ω) + r ω)) = volume.map e ⊗ₘ κ := by
-    have hh : Measurable fun p : β × (Fin a → ℝ) => (p.1, g p.1 + p.2) :=
-      measurable_fst.prodMk ((hg.comp measurable_fst).add measurable_snd)
-    have e1 : (fun ω => (e ω, g (e ω) + r ω)) =
-        (fun p : β × (Fin a → ℝ) => (p.1, g p.1 + p.2)) ∘ fun ω => (e ω, r ω) := rfl
-    rw [e1, ← Measure.map_map hh (he.prodMk hr),
-      (indepFun_iff_map_prod_eq_prod_map_map he.aemeasurable hr.aemeasurable).mp hind]
-    ext s hs
-    rw [Measure.map_apply hh hs, Measure.prod_apply (hh hs), Measure.compProd_apply hs]
-    refine lintegral_congr fun η => ?_
-    rw [hκ, Measure.map_apply (measurable_const_add _) (measurable_prodMk_left hs)]
-    rfl
-  have hcd := condDistrib_ae_eq_of_measure_eq_compProd he.aemeasurable hxm.aemeasurable hjoint
-  filter_upwards [hcd] with η hη
-  rw [hη, hκ]
+      fun c => (volume.map r).map (fun u => g c + u) :=
+  condDistrib_comp_prodMk_of_indepFun he.aemeasurable hr.aemeasurable hind
+    (F := fun q => g q.1 + q.2) (by fun_prop)
 
 /-- Helper (no book label, l25:pro:properties): if `r` is integrable and independent of `e`,
 `E[g(e) + r | e] = g(e) + E[r]`. -/
@@ -3150,7 +1504,7 @@ lemma gm_markov [IsProbabilityMeasure (volume : Measure Ω)]
   have hindX : IndepFun (fun ω (i : Fin (t + 1)) => x i ω) (w t) :=
     (indepFun_of_measurable_indep (hgm.indep_w_past t 0) (comap_measurable (w t)) hXm).symm
   have hlaw : volume.map (w t) = gaussianMeasurePSD 0 W :=
-    ((isGaussianVecPSD_law (w t) 0 W).1 (hgm.2.1 t)).2
+    (hgm.2.1 t).map_eq_gaussianMeasurePSD
   have hwmom := (hgm.2.1 t).moments
   have hwint : Integrable (w t) := integrable_pi_iff.2 fun i => hwmom.1.integrable_apply i
   have hw0 : ∫ ω, w t ω = 0 := by
@@ -3278,7 +1632,7 @@ private theorem gaussMarkov_state_moments [IsProbabilityMeasure (volume : Measur
   have hgm := _hgm
   have hfm := gmState_hasFiniteSecondMoments A B W V μ₀ S₀ u x₀ w v hgm
   have hwmom := fun t => (hgm.2.1 t).moments
-  have hvmom := fun t => isGaussianVec_moments (v t) 0 V (hgm.2.2.1 t)
+  have hvf := fun t => (hgm.2.2.1 t).hasFiniteSecondMoments
   have hx0 := hgm.2.2.2.1.moments
   have hxw : ∀ t, IndepFun (x t) (w t) := fun t =>
     (indepFun_of_measurable_indep (hgm.indep_w_past t 0) (comap_measurable (w t))
@@ -3301,7 +1655,7 @@ private theorem gaussMarkov_state_moments [IsProbabilityMeasure (volume : Measur
     rw [hsucc, covMat_add' ((hfm t).affine A _) (hwmom t).1,
       crossCovMat_eq_zero_of_indepFun ((hfm t).affine A _) (hwmom t).1 hind,
       crossCovMat_eq_zero_of_indepFun (hwmom t).1 ((hfm t).affine A _) hind.symm,
-      (meanVec_covMat_affine (x t) (hfm t) A _).2.2, (hwmom t).2.2, add_zero, add_zero]
+      covMat_mulVec_add (x t) (hfm t) A _, (hwmom t).2.2, add_zero, add_zero]
   refine ⟨fun t => ?_, hmean, hcov, hx0.2.1, hx0.2.2, fun t => ?_, fun hA => ?_⟩
   · obtain ⟨K, Ξ, hΞ, hx, -⟩ := gm_affine_stack A B C W V μ₀ S₀ u x₀ w v hgm t
     exact (hx t le_rfl).isGaussianVecPSD_moments hΞ
@@ -3310,13 +1664,13 @@ private theorem gaussMarkov_state_moments [IsProbabilityMeasure (volume : Measur
     have hind : IndepFun (fun ω => C *ᵥ x t ω + 0) (v t) :=
       (hxv t).comp ((hlin C).add_const _) measurable_id
     have hm : meanVec (y t) = C *ᵥ meanVec (x t) := by
-      rw [hy, meanVec_add' ((hfm t).affine C _) (hvmom t).1, meanVec_affine (hfm t),
-        (hvmom t).2.1, add_zero, add_zero]
+      rw [hy, meanVec_add' ((hfm t).affine C _) (hvf t), meanVec_affine (hfm t),
+        (hgm.2.2.1 t).meanVec_eq, add_zero, add_zero]
     have hc : covMat (y t) = C * covMat (x t) * Cᵀ + V := by
-      rw [hy, covMat_add' ((hfm t).affine C _) (hvmom t).1,
-        crossCovMat_eq_zero_of_indepFun ((hfm t).affine C _) (hvmom t).1 hind,
-        crossCovMat_eq_zero_of_indepFun (hvmom t).1 ((hfm t).affine C _) hind.symm,
-        (meanVec_covMat_affine (x t) (hfm t) C _).2.2, (hvmom t).2.2, add_zero, add_zero]
+      rw [hy, covMat_add' ((hfm t).affine C _) (hvf t),
+        crossCovMat_eq_zero_of_indepFun ((hfm t).affine C _) (hvf t) hind,
+        crossCovMat_eq_zero_of_indepFun (hvf t) ((hfm t).affine C _) hind.symm,
+        covMat_mulVec_add (x t) (hfm t) C _, (hgm.2.2.1 t).covMat_eq, add_zero, add_zero]
     obtain ⟨K, Ξ, hΞ, -, hya, -⟩ := gm_affine_stack A B C W V μ₀ S₀ u x₀ w v hgm t
     have hpsd := (hya t le_rfl).isGaussianVecPSD_moments hΞ
     have hPSD : (C * covMat (x t) * Cᵀ).PosSemidef := by
@@ -3328,17 +1682,8 @@ private theorem gaussMarkov_state_moments [IsProbabilityMeasure (volume : Measur
     change IsGaussianVecPSD (y t) _ _ at hpsd
     rw [hm, hc] at hpsd
     exact (isGaussianVecPSD_iff_isGaussianVec _ _ _ hS hSt).1 hpsd
-  · have hW : W.PosSemidef := ((isGaussMarkov_spec A B C W V μ₀ S₀ u x₀ w v).2.2.2.2 hgm).1
-    obtain ⟨hsum, hfix, huniq, -⟩ := stein_series hA hW
-    refine ⟨⟨_, hfix, fun S hS => huniq S hS⟩, fun S hS => ?_⟩
-    rw [huniq S hS]
-    have hform : ∀ t, covMat (x t) =
-        A ^ t * covMat (x 0) * Aᵀ ^ t + ∑ j ∈ Finset.range t, A ^ j * W * Aᵀ ^ j :=
-      fun t => stein_recursion_closed (X := fun t => covMat (x t)) (T := t)
-        (fun s _ => hcov s) t le_rfl
-    have := (tendsto_pow_conj_zero hA (covMat (x 0))).add hsum.tendsto_sum_nat
-    rw [zero_add] at this
-    exact this.congr fun t => (hform t).symm
+  · exact ⟨hA.existsUnique_stein hA.transpose W,
+      fun S hS => hA.tendsto_stein_recursion hA.transpose hS hcov⟩
 
 /-- `l25:def:hat` For `t ≥ 0`, `s ≥ -1`: `x̂(t | s) = E[x(t) | Y_s]` and
 `Σ(t | s) = E[(x(t) - x̂(t | s))(x(t) - x̂(t | s))ᵀ]`, with `x̂(t | -1) = μ_x(t)` and
@@ -3376,39 +1721,30 @@ private theorem condEst_spec [IsProbabilityMeasure (volume : Measure Ω)] (A : M
   simp only [condErrCov, h0]
   rfl
 
-/-- Helper (no book label, l25:lem:conditioning): if `r` is independent of `e` and
-`z = g(e) + r`, then the conditional distribution of `z` given `e = c` is the law of `g(c) + r`. -/
-lemma condDistrib_add_indep [IsProbabilityMeasure (volume : Measure Ω)] {a b : ℕ}
-    (e : Ω → Fin b → ℝ) (r : Ω → Fin a → ℝ) (he : Measurable e) (hr : Measurable r)
-    (hind : IndepFun e r) (g : (Fin b → ℝ) → Fin a → ℝ) (hg : Measurable g) :
-    condDistrib (fun ω => g (e ω) + r ω) e volume =ᵐ[volume.map e]
-      fun c => (volume.map r).map (fun u => g c + u) := by
-  set νr : Measure (Fin a → ℝ) := volume.map r with hνr
-  let κ : ProbabilityTheory.Kernel (Fin b → ℝ) (Fin a → ℝ) :=
-    Kernel.map (Kernel.deterministic g hg ×ₖ Kernel.const _ νr) (fun p => p.1 + p.2)
-  have hκ : ∀ η, κ η = νr.map (fun u => g η + u) := by
-    intro η
-    rw [Kernel.map_apply _ measurable_add, Kernel.prod_apply, Kernel.deterministic_apply,
-      Kernel.const_apply, Measure.dirac_prod, Measure.map_map measurable_add measurable_prodMk_left]
-    rfl
-  have : IsProbabilityMeasure νr :=
-    (Measure.isProbabilityMeasure_map_iff hr.aemeasurable).mpr inferInstance
-  have hxm : Measurable fun ω => g (e ω) + r ω := (hg.comp he).add hr
-  have hjoint : volume.map (fun ω => (e ω, g (e ω) + r ω)) = volume.map e ⊗ₘ κ := by
-    have hh : Measurable fun p : (Fin b → ℝ) × (Fin a → ℝ) => (p.1, g p.1 + p.2) :=
-      measurable_fst.prodMk ((hg.comp measurable_fst).add measurable_snd)
-    have e1 : (fun ω => (e ω, g (e ω) + r ω)) =
-        (fun p : (Fin b → ℝ) × (Fin a → ℝ) => (p.1, g p.1 + p.2)) ∘ fun ω => (e ω, r ω) := rfl
-    rw [e1, ← Measure.map_map hh (he.prodMk hr),
-      (indepFun_iff_map_prod_eq_prod_map_map he.aemeasurable hr.aemeasurable).mp hind]
-    ext s hs
-    rw [Measure.map_apply hh hs, Measure.prod_apply (hh hs), Measure.compProd_apply hs]
-    refine lintegral_congr fun η => ?_
-    rw [hκ, Measure.map_apply (measurable_const_add _) (measurable_prodMk_left hs)]
-    rfl
-  have hcd := condDistrib_ae_eq_of_measure_eq_compProd he.aemeasurable hxm.aemeasurable hjoint
-  filter_upwards [hcd] with η hη
-  rw [hη, hκ]
+/-- Helper (no book label, l25:pro:innovations): two vectors affine in one standard Gaussian
+stack are independent once they are uncorrelated. -/
+lemma IsAffineIn.indepFun_of_crossCovMat [IsProbabilityMeasure (volume : Measure Ω)]
+    {K a b : ℕ} {Ξ : Ω → Fin K → ℝ} (hΞ : IsGaussianVec Ξ 0 1) {f : Ω → Fin a → ℝ}
+    {g : Ω → Fin b → ℝ} (hf : IsAffineIn Ξ f) (hg : IsAffineIn Ξ g) (h : crossCovMat f g = 0) :
+    IndepFun f g volume := by
+  obtain ⟨c, L, hL⟩ := hf
+  obtain ⟨d, M, hM⟩ := hg
+  have hfm : HasFiniteSecondMoments Ξ := hΞ.hasFiniteSecondMoments
+  let Q : (Fin K → ℝ) →L[ℝ] (Fin a → ℝ) × (Fin b → ℝ) :=
+    (LinearMap.toContinuousLinearMap (Matrix.mulVecLin L)).prod
+      (LinearMap.toContinuousLinearMap (Matrix.mulVecLin M))
+  have hpair : HasGaussianLaw (fun ω => (fun i => (L *ᵥ Ξ ω) i, fun j => (M *ᵥ Ξ ω) j))
+      volume := hΞ.hasGaussianLaw_std.map_fun Q
+  have hfe : f = fun ω => L *ᵥ Ξ ω + c := funext fun ω => by rw [hL ω, add_comm]
+  have hge : g = fun ω => M *ᵥ Ξ ω + d := funext fun ω => by rw [hM ω, add_comm]
+  have h1 := crossCovMat_affine hfm hfm L c M d
+  have h0 := crossCovMat_affine hfm hfm L 0 M 0
+  simp only [add_zero] at h0
+  rw [hfe, hge, h1, ← h0] at h
+  have hind := hpair.indepFun_of_covariance_eval (X := fun i ω => (L *ᵥ Ξ ω) i)
+    (Y := fun j ω => (M *ᵥ Ξ ω) j) fun i j => congrFun (congrFun h i) j
+  rw [hfe, hge]
+  exact hind.comp (measurable_add_const c) (measurable_add_const d)
 
 /-- `l25:lem:conditioning` Let `(z, e)` be jointly Gaussian, possibly degenerate, with mean
 `(μ_z, μ_e)` and covariance blocks `Σ_z, Σ_{ze}, Σ_e`, `Σ_e > 0`. With
@@ -3430,8 +1766,8 @@ private theorem gaussian_conditioning_psd [IsProbabilityMeasure (volume : Measur
     condDistrib z e volume =ᵐ[volume.map e] fun c => gaussianMeasurePSD (zhat c) Λ := by
   intro zhat Λ
   obtain ⟨μ, S, -, -, k, G, w, -, hw, hrep⟩ := _hze
-  obtain ⟨hwf, hwm0, hwc⟩ := isGaussianVec_moments w 0 1 hw
-  have hwm : Measurable w := hw.2.2.1
+  have hwf := hw.hasFiniteSecondMoments
+  have hwm0 := hw.meanVec_eq
   set Gz : Matrix (Fin a) (Fin k) ℝ := Matrix.of fun i j => G (Sum.inl i) j with hGz
   set Ge : Matrix (Fin b) (Fin k) ℝ := Matrix.of fun i j => G (Sum.inr i) j with hGe
   set μz : Fin a → ℝ := fun i => μ (Sum.inl i) with hμz
@@ -3452,7 +1788,7 @@ private theorem gaussian_conditioning_psd [IsProbabilityMeasure (volume : Measur
       (f : Fin c → ℝ) (h : Fin d → ℝ),
       crossCovMat (fun ω => F *ᵥ w ω + f) (fun ω => H *ᵥ w ω + h) = F * Hᵀ := by
     intro c d F H f h
-    rw [crossCovMat_affine hwf hwf, ← covMat_eq_crossCovMat, hwc, Matrix.mul_one]
+    rw [crossCovMat_affine hwf hwf, ← covMat_eq_crossCovMat, hw.covMat_eq, Matrix.mul_one]
   have hcz : covMat z = Gz * Gzᵀ := by rw [covMat_eq_crossCovMat, hz, hcc]
   have hce : covMat e = Ge * Geᵀ := by rw [covMat_eq_crossCovMat, he, hcc]
   have hcze : crossCovMat z e = Gz * Geᵀ := by rw [hz, he, hcc]
@@ -3489,25 +1825,11 @@ private theorem gaussian_conditioning_psd [IsProbabilityMeasure (volume : Measur
       fun ω => by change z ω - zhat (e ω) = _; rw [hr, zero_add]⟩
     rw [hΛ]; simpa [conjTranspose_eq_transpose_of_trivial] using posSemidef_self_mul_conjTranspose H
   -- (ii) independence
-  have hwG : HasGaussianLaw w volume := by
-    have : IsGaussian (volume.map w) :=
-      hw.2.2.2 ▸ isGaussian_gaussianMeasure 0 1 PosDef.one
-    exact IsGaussian.hasGaussianLaw hwm.aemeasurable
-  let Q : (Fin k → ℝ) →L[ℝ] (Fin a → ℝ) × (Fin b → ℝ) :=
-    (LinearMap.toContinuousLinearMap (Matrix.mulVecLin H)).prod
-      (LinearMap.toContinuousLinearMap (Matrix.mulVecLin Ge))
-  have hpair : HasGaussianLaw (fun ω => (fun i => (H *ᵥ w ω) i, fun j => (Ge *ᵥ w ω) j)) volume :=
-    hwG.map_fun Q
-  have hcov0 : crossCovMat (fun ω => H *ᵥ w ω) (fun ω => Ge *ᵥ w ω) = 0 := by
-    have := hcc H Ge 0 0
-    simp only [add_zero] at this
-    rw [this, hHGe]
-  have hind0 : IndepFun (fun ω => H *ᵥ w ω) (fun ω => Ge *ᵥ w ω) :=
-    hpair.indepFun_of_covariance_eval (X := fun i ω => (H *ᵥ w ω) i)
-      (Y := fun j ω => (Ge *ᵥ w ω) j) fun i j => congrFun (congrFun hcov0 i) j
   have hind : IndepFun (fun ω => z ω - zhat (e ω)) e := by
     rw [hrfun, he]
-    exact hind0.comp measurable_id (measurable_add_const μe)
+    refine IsAffineIn.indepFun_of_crossCovMat hw ⟨0, H, fun ω => by rw [zero_add]⟩
+      ⟨μe, Ge, fun ω => by rw [add_comm]⟩ ?_
+    simpa only [add_zero, hHGe] using hcc H Ge 0 μe
   -- (iii) the conditional expectation
   have hzhatm : Measurable zhat := by
     change Measurable fun c => meanVec z + (crossCovMat z e * (covMat e)⁻¹) *ᵥ (c - meanVec e)
@@ -3525,17 +1847,6 @@ private theorem gaussian_conditioning_psd [IsProbabilityMeasure (volume : Measur
   have hint_g : Integrable (fun ω => zhat (e ω)) := by
     have : (fun ω => zhat (e ω)) = fun ω => z ω - (z ω - zhat (e ω)) := by funext ω; abel
     rw [this]; exact (by rw [hz]; exact hint_w a Gz μz : Integrable z).sub hint_r
-  have hle : MeasurableSpace.comap e inferInstance ≤ (inferInstance : MeasurableSpace Ω) :=
-    _he.comap_le
-  have hrle : MeasurableSpace.comap (fun ω => z ω - zhat (e ω)) inferInstance ≤
-      (inferInstance : MeasurableSpace Ω) := hrm.comap_le
-  have hce1 : volume[fun ω => zhat (e ω) | MeasurableSpace.comap e inferInstance] =
-      fun ω => zhat (e ω) :=
-    condExp_of_stronglyMeasurable hle
-      ((hzhatm.comp (comap_measurable e)).stronglyMeasurable) hint_g
-  have hce2 : volume[fun ω => z ω - zhat (e ω) | MeasurableSpace.comap e inferInstance]
-      =ᵐ[volume] fun _ => ∫ ω, (z ω - zhat (e ω)) :=
-    condExp_indep_eq hrle hle (comap_measurable _).stronglyMeasurable hind
   have hmean0 : ∫ ω, (z ω - zhat (e ω)) = 0 := by
     funext i
     rw [eval_integral (fun j => (integrable_pi_iff.1 hint_r) j)]
@@ -3544,17 +1855,13 @@ private theorem gaussian_conditioning_psd [IsProbabilityMeasure (volume : Measur
     simp only [hr, Pi.zero_apply]
     simpa using this
   refine ⟨hgauss, hind, ?_, ?_⟩
-  · conv_lhs => rw [hzdec]
-    have hadd := condExp_add hint_g hint_r (MeasurableSpace.comap e inferInstance) (μ := volume)
-    filter_upwards [hadd, hce2] with ω h1 h2
-    rw [show (fun ω => zhat (e ω) + (z ω - zhat (e ω))) =
-      (fun ω => zhat (e ω)) + fun ω => z ω - zhat (e ω) from rfl, h1, Pi.add_apply, h2, hce1,
-      hmean0, add_zero]
-  · have hcd := condDistrib_add_indep e _ _he hrm hind.symm zhat hzhatm
+  · have hce := condExp_comp_add_indep e _ _he hrm hind zhat hzhatm hint_g hint_r
+    rw [← hzdec, hmean0] at hce
+    simpa only [add_zero] using hce
+  · have hcd := condDistrib_comp_add_indep e _ _he hrm hind.symm zhat hzhatm
     rw [← hzdec] at hcd
-    have hlaw := ((isGaussianVecPSD_law _ 0 Λ).1 hgauss).2
     filter_upwards [hcd] with c hc
-    rw [hc, hlaw, gaussianMeasurePSD_map_add]
+    rw [hc, hgauss.map_eq_gaussianMeasurePSD, gaussianMeasurePSD_map_add]
 
 /-- Helper (no book label, l25:pro:batch): the block-diagonal matrix `diag(V, …, V)` on
 `Fin k × Fin p` is positive definite when `V` is. -/
@@ -3625,14 +1932,13 @@ theorem gm_covMat_outStack_posDef [IsProbabilityMeasure (volume : Measure Ω)]
   set Z : Ω → Fin (k * p) → ℝ := outStack (fun t ω => C *ᵥ x t ω) k with hZdef
   set N : Ω → Fin (k * p) → ℝ := outStack v k with hNdef
   have hY : outStack (gmOutput C x v) k = fun ω => Z ω + N ω := rfl
-  have hvm : ∀ t, HasFiniteSecondMoments (v t) ∧ meanVec (v t) = 0 ∧ covMat (v t) = V :=
-    fun t => isGaussianVec_moments _ _ _ (hgm.2.2.1 t)
+  have hvf := fun t => (hgm.2.2.1 t).hasFiniteSecondMoments
   have hZ : HasFiniteSecondMoments Z := fun j => by
     have := ((gmState_hasFiniteSecondMoments A B W V μ₀ S₀ u x₀ w v hgm
       (finProdFinEquiv.symm j).1).affine C 0) (finProdFinEquiv.symm j).2
     simp only [Pi.add_apply, Pi.zero_apply, add_zero] at this
     exact this
-  have hN : HasFiniteSecondMoments N := fun j => (hvm _).1 _
+  have hN : HasFiniteSecondMoments N := fun j => hvf _ _
   have hl : Measurable fun z : Fin n → ℝ => C *ᵥ z :=
     (LinearMap.continuous_of_finiteDimensional (Matrix.mulVecLin C)).measurable
   have hind : IndepFun Z N := by
@@ -3650,13 +1956,13 @@ theorem gm_covMat_outStack_posDef [IsProbabilityMeasure (volume : Measure Ω)]
     change crossCovMat (v (finProdFinEquiv.symm j).1) (v (finProdFinEquiv.symm j').1)
       (finProdFinEquiv.symm j).2 (finProdFinEquiv.symm j').2 = _
     split_ifs with h
-    · rw [h, ← covMat_eq_crossCovMat, (hvm _).2.2]
+    · rw [h, ← covMat_eq_crossCovMat, (hgm.2.2.1 _).covMat_eq]
     · have hi := hgm.iIndep_gmSigma.indep
         (i := some (Sum.inr (finProdFinEquiv.symm j).1))
         (j := some (Sum.inr (finProdFinEquiv.symm j').1))
         (fun he => h (Fin.val_injective (Sum.inr_injective (Option.some_injective _ he))))
       have hf := indepFun_of_measurable_indep hi (comap_measurable _) (comap_measurable _)
-      rw [crossCovMat_eq_zero_of_indepFun (hvm _).1 (hvm _).1 hf]; rfl
+      rw [crossCovMat_eq_zero_of_indepFun (hvf _) (hvf _) hf]; rfl
   rw [hY, covMat_add' hZ hN, crossCovMat_eq_zero_of_indepFun hZ hN hind,
     crossCovMat_eq_zero_of_indepFun hN hZ hind.symm, add_zero, add_zero, hcov]
   exact PosDef.posSemidef_add (covMat_posSemidef hZ)
@@ -3686,6 +1992,13 @@ lemma outSigma_eq_comap_outStack (y : ℕ → Ω → Fin p → ℝ) (k : ℕ) :
     rw [heq, ← MeasurableSpace.comap_comp]
     exact MeasurableSpace.comap_mono hg.comap_le
 
+/-- Helper (no book label, l25:thm:measurement): the second-moment matrix is unchanged by a.e.
+equality. -/
+lemma secondMomentMat_congr_ae {a : ℕ} {f f' : Ω → Fin a → ℝ} (h : f =ᵐ[volume] f') :
+    secondMomentMat f = secondMomentMat f' := by
+  ext i j; simp only [secondMomentMat, of_apply]
+  exact integral_congr_ae (by filter_upwards [h] with ω hω; rw [hω])
+
 /-- Helper (no book label, l25:pro:batch): conditioning a vector `z` on the first `k` outputs
 when `(z, Y)` is jointly Gaussian and `Cov(Y) > 0` (l25:lem:conditioning in terms of `outSigma`):
 the estimate, its error second moment, the error law, independence and the conditional law. -/
@@ -3711,62 +2024,10 @@ lemma condExp_outSigma_spec [IsProbabilityMeasure (volume : Measure Ω)] {a k : 
       fun ω => z ω - zhat (Y ω) := by
     filter_upwards [hce] with ω h; rw [h]
   have hmom := h1.moments
-  have hlaw := (isGaussianVecPSD_law _ 0 Λ).1 h1
-  refine ⟨hce, ?_, (HasLaw.mk hlaw.1.aemeasurable hlaw.2).congr herr,
+  refine ⟨hce, ?_, (HasLaw.mk h1.measurable.aemeasurable h1.map_eq_gaussianMeasurePSD).congr herr,
     h2.congr herr.symm (ae_eq_refl _), h4⟩
-  have : secondMomentMat (fun ω => z ω - volume[z | outSigma y k] ω) =
-      secondMomentMat (fun ω => z ω - zhat (Y ω)) := by
-    ext i j; simp only [secondMomentMat, of_apply]
-    exact integral_congr_ae (by filter_upwards [herr] with ω h; rw [h])
-  rw [this, secondMomentMat_eq_covMat_add hmom.1, hmom.2.1, hmom.2.2]; simp [Λ]
-
-/-- `l25:pro:batch` In the linear Gauss–Markov model, for every `t ≥ 0`, `s ≥ 0`: `Cov(Y_s) > 0`,
-`x̂(t | s) = μ_x(t) + Σ_{x(t)Y_s}Σ_{Y_s}⁻¹(Y_s - E[Y_s])`,
-`Σ(t | s) = Σ_x(t) - Σ_{x(t)Y_s}Σ_{Y_s}⁻¹Σ_{Y_s x(t)}`; the error `x̃(t | s) ~ 𝒩(0, Σ(t | s))` is
-independent of `Y_s`, and the conditional distribution of `x(t)` given `Y_s` is
-`𝒩(x̂(t | s), Σ(t | s))`.
-DECISION: `Y_s` is the stacked vector `outStack y (s + 1)` (for the covariances, the formula, the
-independence and the conditional distribution); the estimate holds a.e. -/
-private theorem gaussMarkov_batch_estimate [IsProbabilityMeasure (volume : Measure Ω)]
-    (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) (W : Matrix (Fin n) (Fin n) ℝ)
-    (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ) (S₀ : Matrix (Fin n) (Fin n) ℝ)
-    (u : ℕ → Fin m → ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ) (v : ℕ → Ω → Fin p → ℝ)
-    (_hgm : IsGaussMarkov W V μ₀ S₀ x₀ w v) :
-    let x := gmState A B u x₀ w
-    let y := gmOutput C x v
-    ∀ t s : ℕ,
-      let Y := outStack y (s + 1)
-      let G := crossCovMat (x t) Y * (covMat Y)⁻¹
-      (covMat Y).PosDef ∧
-      condEst x y t (s + 1) =ᵐ[volume] (fun ω => meanVec (x t) + G *ᵥ (Y ω - meanVec Y)) ∧
-      condErrCov x y t (s + 1) = covMat (x t) - G * crossCovMat Y (x t) ∧
-      HasLaw (fun ω => x t ω - condEst x y t (s + 1) ω)
-        (gaussianMeasurePSD 0 (condErrCov x y t (s + 1))) volume ∧
-      IndepFun (fun ω => x t ω - condEst x y t (s + 1) ω) Y ∧
-      condDistrib (x t) Y volume =ᵐ[volume.map Y]
-        fun c => gaussianMeasurePSD (meanVec (x t) + G *ᵥ (c - meanVec Y))
-          (condErrCov x y t (s + 1)) := by
-  intro x y t s Y G
-  have hgm := _hgm
-  obtain ⟨K, Ξ, hΞ, hxa, hya, -, -⟩ := gm_affine_stack A B C W V μ₀ S₀ u x₀ w v hgm (t + s)
-  have hYa : IsAffineIn Ξ Y :=
-    isAffineIn_select y (T := s + 1) (fun r hr => hya r (by omega))
-      (fun j => (finProdFinEquiv.symm j).1) (fun j => (finProdFinEquiv.symm j).1.2)
-      (fun j => (finProdFinEquiv.symm j).2)
-  have hjoint := ((hxa t (by omega)).sumElim hYa).isGaussianVecPSD hΞ
-  have hxm : Measurable (x t) :=
-    (gmState_measurable_past A B u x₀ w v 0 le_rfl).mono (hgm.gmPast_le t 0) le_rfl
-  have hym : ∀ r, Measurable (y r) := fun r =>
-    (gmOutput_measurable_past A B C u x₀ w v (le_refl r) (Nat.lt_succ_self r)).mono
-      (hgm.gmPast_le _ _) le_rfl
-  have hYm : Measurable Y := Measurable.of_eval fun j => (measurable_pi_apply _).comp (hym _)
-  have hPD := gm_covMat_outStack_posDef A B C W V μ₀ S₀ u x₀ w v hgm (s + 1)
-  obtain ⟨h1, h2, h3, h4, h5⟩ := condExp_outSigma_spec (x t) y hxm hYm hjoint hPD
-  have hΛ : condErrCov x y t (s + 1) = covMat (x t) - G * crossCovMat Y (x t) := h2
-  refine ⟨hPD, h1, hΛ, ?_, h4, ?_⟩
-  · rw [hΛ]; exact h3
-  · rw [hΛ]; exact h5
+  rw [secondMomentMat_congr_ae herr, secondMomentMat_eq_covMat_add hmom.1, hmom.2.1, hmom.2.2]
+  simp [Λ]
 
 /-- Helper (no book label, l25:thm:measurement): an affine function `c + LY` of `Y` whose error
 `z - (c + LY)` has mean zero and is uncorrelated with `Y` is the linear-Gaussian estimate
@@ -3793,13 +2054,6 @@ lemma affine_eq_of_orth [IsProbabilityMeasure (volume : Measure Ω)] {a K : ℕ}
     rw [neg_zero] at h
     rw [eq_sub_iff_add_eq, ← sub_eq_zero, ← h]; abel
   rw [hc, ← hL, mulVec_sub]; abel
-
-/-- Helper (no book label, l25:thm:measurement): the second-moment matrix is unchanged by a.e.
-equality. -/
-lemma secondMomentMat_congr_ae {a : ℕ} {f f' : Ω → Fin a → ℝ} (h : f =ᵐ[volume] f') :
-    secondMomentMat f = secondMomentMat f' := by
-  ext i j; simp only [secondMomentMat, of_apply]
-  exact integral_congr_ae (by filter_upwards [h] with ω hω; rw [hω])
 
 /-- Helper (no book label, l25:pro:batch): a vector affine in a standard Gaussian stack has finite
 second moments. -/
@@ -4001,8 +2255,7 @@ private theorem kalman_measurement_update [IsProbabilityMeasure (volume : Measur
   have hx := (hxa t (by omega)).hasFiniteSecondMoments hΞ
   have hYt := (IsAffineIn.outStack hya (k := t) (by omega)).hasFiniteSecondMoments hΞ
   have hY1 := (IsAffineIn.outStack hya (k := t + 1) (by omega)).hasFiniteSecondMoments hΞ
-  have hvm := isGaussianVec_moments (v t) 0 V (hgm.2.2.1 t)
-  have hfv := hvm.1
+  have hfv := (hgm.2.2.1 t).hasFiniteSecondMoments
   set Yt := outStack y t with hYtdef
   set Y1 := outStack y (t + 1) with hY1def
   set ε : Ω → Fin n → ℝ := fun ω => x t ω - (c₁ + L₁ *ᵥ Yt ω) with hεdef
@@ -4036,8 +2289,8 @@ private theorem kalman_measurement_update [IsProbabilityMeasure (volume : Measur
     simp
   have hcovn : covMat nn = C * S * Cᵀ + V := by
     rw [covMat_add' hfCε hfv, crossCovMat_affine_left hfmε hfv, hεv,
-      crossCovMat_affine_right hfv hfmε, hvε', (meanVec_covMat_affine ε hfmε C 0).2.2, hcovε,
-      hvm.2.2]
+      crossCovMat_affine_right hfv hfmε, hvε', covMat_mulVec_add ε hfmε C 0, hcovε,
+      (hgm.2.2.1 t).covMat_eq]
     simp
   have hεn : crossCovMat ε nn = S * Cᵀ := by
     rw [crossCovMat_add_right' hfmε hfCε hfv, crossCovMat_affine_right hfmε hfmε,
@@ -4069,7 +2322,7 @@ private theorem kalman_measurement_update [IsProbabilityMeasure (volume : Measur
   have heY1 : crossCovMat e Y1 = 0 := crossCovMat_outStack_succ e y t heY hey
   have hme : meanVec e = 0 := by
     rw [meanVec_add' hfmε hfMn, meanVec_affine hfn, meanVec_add' hfCε hfv, meanVec_affine hfmε,
-      hmε, hvm.2.1]
+      hmε, (hgm.2.2.1 t).meanVec_eq]
     simp
   obtain ⟨P, Q, hPQ⟩ := outStack_succ_split y t
   set c := c₁ - M *ᵥ (C *ᵥ c₁)
@@ -4196,7 +2449,7 @@ private theorem kalman_measurement_update_optimal [IsProbabilityMeasure (volume 
         filter_upwards [hce] with ω h; rw [h]
       have hfe : HasFiniteSecondMoments (fun ω => x t ω - condEst x y t (t + 1) ω) :=
         fun i => (hfmε i).ae_eq (by filter_upwards [herr] with ω h; rw [h])
-      have hq := (expectation_quadratic_trace _ hfe 1 transpose_one).1
+      have hq := integral_dotProduct_mulVec_eq_trace_mul_secondMomentMat _ hfe 1
       simp only [one_mulVec, Matrix.one_mul] at hq
       rw [hq]
       rfl
@@ -4289,7 +2542,7 @@ private theorem kalman_time_update [IsProbabilityMeasure (volume : Measure Ω)]
     simp only [zero_vecMulVec, add_zero] at hsm
     rw [condErrCov, secondMomentMat_congr_ae herr, hsm, covMat_add' hfAε hfw,
       crossCovMat_affine_left hfmε hfw, hεw, crossCovMat_affine_right hfw hfmε, hwε',
-      (meanVec_covMat_affine ε hfmε A 0).2.2, hcovε, hwm.2.2]
+      covMat_mulVec_add ε hfmε A 0, hcovε, hwm.2.2]
     simp
     rfl
   · filter_upwards [herr, hce₂] with ω ha hb
@@ -4427,8 +2680,8 @@ theorem condEst_mmse [IsProbabilityMeasure (volume : Measure Ω)] (A : Matrix (F
   have hx := (hxa s (by omega)).hasFiniteSecondMoments hΞ
   have hY := (IsAffineIn.outStack hya (k := k) (by omega)).hasFiniteSecondMoments hΞ
   obtain ⟨hxm, -, hYm⟩ := gm_measurable hgm A B C u
-  obtain ⟨φs, -, hφce, hφ, -⟩ :=
-    condExp_isMMSEEstimator (x s) (outStack y k) hx hY (hxm s) (hYm k)
+  obtain ⟨φs, hφce, hφ⟩ :=
+    exists_isMMSEEstimator_ae_eq_condExp (x s) (outStack y k) hx hY (hxm s) (hYm k)
   obtain ⟨hYf, hunm⟩ := outFun_eq_comp_outStack y k
   have hsym : ∀ a b : Fin n → ℝ, (a - b) ⬝ᵥ (a - b) = (b - a) ⬝ᵥ (b - a) := by
     intro a b; rw [← neg_sub, neg_dotProduct, dotProduct_neg, neg_neg]
@@ -4714,17 +2967,6 @@ private theorem kfRic_joseph_form (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (
     rw [this]
     exact hm.add (by rw [hk L', add_sub_cancel_left]; exact hpsd L')
 
-/-- Helper (no book label, l25:thm:filter): the covariances of the filter recursion do not depend
-on the data. -/
-lemma kfPred_snd_indep (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ)
-    (u : ℕ → Fin m → ℝ) (μ₀ : Fin n → ℝ) (S₀ : Matrix (Fin n) (Fin n) ℝ)
-    (yv yv' : ℕ → Fin p → ℝ) (t : ℕ) :
-    (kfPred A B C W V u μ₀ S₀ yv t).2 = (kfPred A B C W V u μ₀ S₀ yv' t).2 := by
-  induction t with
-  | zero => rfl
-  | succ t ih => simp only [kfPred, ih]
-
 /-- Helper (no book label, l25:thm:filter): the filter covariances stay positive semidefinite. -/
 lemma kfPred_snd_posSemidef (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
     (C : Matrix (Fin p) (Fin n) ℝ) (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ)
@@ -4771,7 +3013,7 @@ private theorem kalman_filter_observer_form
       A *ᵥ (kp yv t).1 + B *ᵥ u t + Lt *ᵥ (yv t - C *ᵥ (kp yv t).1) := by
     intro yv
     change A *ᵥ ((kp yv t).1 + kfGain C V (kp yv t).2 *ᵥ (yv t - C *ᵥ (kp yv t).1)) + B *ᵥ u t = _
-    rw [kfPred_snd_indep A B C W V u μ₀ S₀ yv 0 t, mulVec_add, ← mulVec_mulVec]
+    rw [kfPred_snd_eq A B C W V u μ₀ S₀ yv 0 t, mulVec_add, ← mulVec_mulVec]
     abel
   refine ⟨by simp only [Lt, kfGain, Matrix.mul_assoc], hpred, fun ω => ?_, ?_⟩
   · change gmState A B u x₀ w (t + 1) ω - _ = _
@@ -4794,7 +3036,7 @@ lemma IsAffineIn.iIndepFun_of_crossCovMat [IsProbabilityMeasure (volume : Measur
     iIndepFun f volume := by
   have := Fintype.ofFinite ι
   choose c L hL using hf
-  have hfm : HasFiniteSecondMoments Ξ := (isGaussianVec_moments Ξ 0 1 hΞ).1
+  have hfm : HasFiniteSecondMoments Ξ := hΞ.hasFiniteSecondMoments
   let Q : (Fin K → ℝ) →L[ℝ] (ι → Fin a → ℝ) :=
     LinearMap.toContinuousLinearMap (LinearMap.pi fun i => Matrix.mulVecLin (L i))
   have hgl : HasGaussianLaw (fun ω i j => (L i *ᵥ Ξ ω) j) volume :=
@@ -4814,31 +3056,6 @@ lemma IsAffineIn.iIndepFun_of_crossCovMat [IsProbabilityMeasure (volume : Measur
   funext i ω
   simp only [Function.comp_apply]
   rw [hL i ω, add_comm]
-
-/-- Helper (no book label, l25:pro:innovations): two vectors affine in one standard Gaussian
-stack are independent once they are uncorrelated. -/
-lemma IsAffineIn.indepFun_of_crossCovMat [IsProbabilityMeasure (volume : Measure Ω)]
-    {K a b : ℕ} {Ξ : Ω → Fin K → ℝ} (hΞ : IsGaussianVec Ξ 0 1) {f : Ω → Fin a → ℝ}
-    {g : Ω → Fin b → ℝ} (hf : IsAffineIn Ξ f) (hg : IsAffineIn Ξ g) (h : crossCovMat f g = 0) :
-    IndepFun f g volume := by
-  obtain ⟨c, L, hL⟩ := hf
-  obtain ⟨d, M, hM⟩ := hg
-  have hfm : HasFiniteSecondMoments Ξ := (isGaussianVec_moments Ξ 0 1 hΞ).1
-  let Q : (Fin K → ℝ) →L[ℝ] (Fin a → ℝ) × (Fin b → ℝ) :=
-    (LinearMap.toContinuousLinearMap (Matrix.mulVecLin L)).prod
-      (LinearMap.toContinuousLinearMap (Matrix.mulVecLin M))
-  have hpair : HasGaussianLaw (fun ω => (fun i => (L *ᵥ Ξ ω) i, fun j => (M *ᵥ Ξ ω) j))
-      volume := hΞ.hasGaussianLaw_std.map_fun Q
-  have hfe : f = fun ω => L *ᵥ Ξ ω + c := funext fun ω => by rw [hL ω, add_comm]
-  have hge : g = fun ω => M *ᵥ Ξ ω + d := funext fun ω => by rw [hM ω, add_comm]
-  have h1 := crossCovMat_affine hfm hfm L c M d
-  have h0 := crossCovMat_affine hfm hfm L 0 M 0
-  simp only [add_zero] at h0
-  rw [hfe, hge, h1, ← h0] at h
-  have hind := hpair.indepFun_of_covariance_eval (X := fun i ω => (L *ᵥ Ξ ω) i)
-    (Y := fun j ω => (M *ᵥ Ξ ω) j) fun i j => congrFun (congrFun h i) j
-  rw [hfe, hge]
-  exact hind.comp (measurable_add_const c) (measurable_add_const d)
 
 /-- Helper (no book label, l25:pro:innovations): a vector uncorrelated with the first `k` outputs
 is uncorrelated with each `y(i)`, `i < k`, and with the first `j ≤ k` outputs. -/
@@ -5029,7 +3246,7 @@ private theorem kalman_innovations [IsProbabilityMeasure (volume : Measure Ω)]
     funext ω
     simp only [et, y, gmOutput, mulVec_sub, mulVec_add, ← mulVec_mulVec, neg_mulVec, add_zero]
     abel
-  have hvfm := fun s => (isGaussianVec_moments (v s) 0 V (hgm.2.2.1 s))
+  have hvfm := fun s => (hgm.2.2.1 s).hasFiniteSecondMoments
   have hYpast : ∀ s, Measurable[gmPast x₀ w v s s] (outStack y s) := fun s =>
     measurable_pi_of_eval (m := _) fun j =>
       (measurable_pi_apply (finProdFinEquiv.symm j).2).comp
@@ -5043,9 +3260,9 @@ private theorem kalman_innovations [IsProbabilityMeasure (volume : Measure Ω)]
         (((hlin (L s)).comp (hYpast s)).const_add _))
   have hetY : ∀ s, s ≤ t → crossCovMat (et s) (outStack y s) = 0 := by
     intro s hs
-    rw [hsplit, crossCovMat_add_left' ((hfmε s).affine C 0) (hvfm s).1 (hYfm s (by omega)),
+    rw [hsplit, crossCovMat_add_left' ((hfmε s).affine C 0) (hvfm s) (hYfm s (by omega)),
       crossCovMat_affine_left (hfmε s) (hYfm s (by omega)), hcrε s,
-      crossCovMat_eq_zero_of_indepFun (hvfm s).1 (hYfm s (by omega)) (hvY s)]
+      crossCovMat_eq_zero_of_indepFun (hvfm s) (hYfm s (by omega)) (hvY s)]
     simp
   have hlt : ∀ r s, r < s → s ≤ t → crossCovMat (et s) (et r) = 0 := by
     intro r s hrs hs
@@ -5065,16 +3282,17 @@ private theorem kalman_innovations [IsProbabilityMeasure (volume : Measure Ω)]
     have hpsd := (hetA t le_rfl).isGaussianVecPSD_moments hΞ
     have hfCε := (hfmε t).affine C 0
     have hεv : crossCovMat (fun ω => x t ω - (c t + L t *ᵥ outStack y t ω)) (v t) = 0 :=
-      crossCovMat_eq_zero_of_indepFun (hfmε t) (hvfm t).1 (hvε t).symm
+      crossCovMat_eq_zero_of_indepFun (hfmε t) (hvfm t) (hvε t).symm
     have hvε' : crossCovMat (v t) (fun ω => x t ω - (c t + L t *ᵥ outStack y t ω)) = 0 :=
-      crossCovMat_eq_zero_of_indepFun (hvfm t).1 (hfmε t) (hvε t)
+      crossCovMat_eq_zero_of_indepFun (hvfm t) (hfmε t) (hvε t)
     have hm : meanVec (et t) = 0 := by
-      rw [hsplit, meanVec_add' hfCε (hvfm t).1, meanVec_affine (hfmε t), hmε t, (hvfm t).2.1]
+      rw [hsplit, meanVec_add' hfCε (hvfm t), meanVec_affine (hfmε t), hmε t,
+        (hgm.2.2.1 t).meanVec_eq]
       simp
     have hc : covMat (et t) = C * (kp 0 t).2 * Cᵀ + V := by
-      rw [hsplit, covMat_add' hfCε (hvfm t).1, crossCovMat_affine_left (hfmε t) (hvfm t).1, hεv,
-        crossCovMat_affine_right (hvfm t).1 (hfmε t), hvε',
-        (meanVec_covMat_affine _ (hfmε t) C 0).2.2, hSc, (hvfm t).2.2]
+      rw [hsplit, covMat_add' hfCε (hvfm t), crossCovMat_affine_left (hfmε t) (hvfm t), hεv,
+        crossCovMat_affine_right (hvfm t) (hfmε t), hvε',
+        covMat_mulVec_add _ (hfmε t) C 0, hSc, (hgm.2.2.1 t).covMat_eq]
       simp
     have hSpsd : (kp 0 t).2.PosSemidef := hSc ▸ covMat_posSemidef (hfmε t)
     have hPD : (C * (kp 0 t).2 * Cᵀ + V).PosDef := by
@@ -5156,15 +3374,16 @@ private theorem kalman_steady_state {r : ℕ} (A : Matrix (Fin n) (Fin n) ℝ) (
   have hAB : IsStabilizableDT Aᵀ Cᵀ := (isDetectableDT_iff_transpose A C).1 _hdet
   have hAC : IsDetectableDT Aᵀ Gᵀ :=
     (isDetectableDT_iff_transpose Aᵀ Gᵀ).2 (by simpa only [transpose_transpose] using _hstab)
-  obtain ⟨-, -, hmono, -, P, hP, hPpsd, hdare, -⟩ := riccatiSeq_tendsto_dare Aᵀ Cᵀ W V hW _hV hAB
-  obtain ⟨⟨hstabsol, -⟩, huniq, -, hpd⟩ :=
-    ihlqr_stabilizing_solution Aᵀ Cᵀ W V Gᵀ _hV hQC hAB hAC P hP
+  obtain ⟨P, hP⟩ := exists_tendsto_iterate_riccatiStep Aᵀ Cᵀ W V hW _hV hAB
+  have hPpsd := posSemidef_of_tendsto_iterate_riccatiStep Aᵀ Cᵀ W V hW _hV hAB P hP
+  have hdare := isDARESolution_of_tendsto_iterate_riccatiStep Aᵀ Cᵀ W V hW _hV hAB P hP
+  have hstabsol :=
+    isStabilizingDARESolution_of_tendsto_riccati Aᵀ Cᵀ W V Gᵀ _hV hQC hAB hAC P hP
   have hARE : IsFilterARESolution A C W V P :=
     ⟨hPpsd, by rw [kfRic_eq_riccatiStep]; exact hdare.2.2⟩
   have hPt : Pᵀ = P := by simpa [conjTranspose_eq_transpose_of_trivial] using hPpsd.1.eq
   have hVt : Vᵀ = V := by simpa [conjTranspose_eq_transpose_of_trivial] using _hV.1.eq
   have hschur : IsSchur (A - A * P * Cᵀ * (C * P * Cᵀ + V)⁻¹ * C) := by
-    apply isSchur_of_transpose
     have hSeT : (V + C * P * Cᵀ)ᵀ = V + C * P * Cᵀ := by
       rw [transpose_add, transpose_mul, transpose_mul, transpose_transpose, hPt, hVt,
         Matrix.mul_assoc]
@@ -5176,19 +3395,24 @@ private theorem kalman_steady_state {r : ℕ} (A : Matrix (Fin n) (Fin n) ℝ) (
       rw [transpose_sub]
       simp only [lqrGain, transpose_transpose, transpose_mul, hPt, hinv, Matrix.mul_neg,
         Matrix.mul_assoc, sub_eq_add_neg]
-    rw [this]; exact hstabsol.2
+    have h := hstabsol.2.transpose
+    rwa [← this, transpose_transpose] at h
   have huniq' : ∀ S, IsFilterARESolution A C W V S → S = P := by
     intro S hS
-    refine huniq S ⟨by simpa [conjTranspose_eq_transpose_of_trivial] using hS.1.1.eq, ?_,
-      by rw [← kfRic_eq_riccatiStep]; exact hS.2⟩ hS.1
+    refine eq_of_isDARESolution_of_posSemidef_of_tendsto_riccati Aᵀ Cᵀ W V Gᵀ _hV hQC hAB hAC P hP
+      S ⟨by simpa [conjTranspose_eq_transpose_of_trivial] using hS.1.1.eq, ?_,
+        by rw [← kfRic_eq_riccatiStep]; exact hS.2⟩ hS.1
     simpa only [transpose_transpose] using _hV.add_posSemidef (lqr_psd_conj hS.1 Cᵀ)
-  refine ⟨fun t => by rw [hRic]; exact hmono t, P, by rw [hRic]; exact hP, hARE, hschur,
+  refine ⟨fun t => by
+      rw [hRic]; exact iterate_riccatiStep_succ_sub_posSemidef Aᵀ Cᵀ W V hW _hV hAB t,
+    P, by rw [hRic]; exact hP, hARE, hschur,
     (isFilterARESolution_spec A C W V P).2.2 ⟨hARE, hschur⟩, huniq',
     fun S hS => huniq' S hS.1, ?_, fun S₀ hS₀ => ?_⟩
-  · rw [hpd, ← rank_transpose, obsMatrix_transpose, transpose_transpose, transpose_transpose]
-    exact (dt_reachable_iff_rank_ctrb A G).1.symm
+  · rw [posDef_iff_rank_observabilityMatrix_of_tendsto_riccati Aᵀ Cᵀ W V Gᵀ _hV hQC hAB hAC P hP,
+      ← rank_transpose, obsMatrix_transpose, transpose_transpose, transpose_transpose]
+    exact (dt_controllable_exists_iff_rank_controllabilityMatrix A G).symm
   · rw [hRic]
-    exact (riccatiSeq_tendsto_of_terminal Aᵀ Cᵀ W V Gᵀ _hV hQC hAB hAC P hP S₀ hS₀).1
+    exact tendsto_iterate_riccatiStep_of_posSemidef Aᵀ Cᵀ W V Gᵀ _hV hQC hAB hAC P hP S₀ hS₀
 
 /-- `l25:pro:ssfilter` Under the hypotheses of l25:thm:steady, the steady-state Kalman filter is
 the time-invariant observer `x̂(t+1 | t) = Ax̂(t | t-1) + Bu(t) + L(y(t) - Cx̂(t | t-1))` with
@@ -5233,27 +3457,17 @@ private theorem steadyState_filter_error [IsProbabilityMeasure (volume : Measure
   have hShe : Sh = Sh' := huniq' Sh ⟨hShpsd, hShare⟩
   subst hShe
   set F := A - L * C with hF
-  have hW : W.PosSemidef := by
-    simpa [conjTranspose_eq_transpose_of_trivial] using posSemidef_self_mul_conjTranspose G
-  have hQ : (W + L * V * Lᵀ).PosSemidef :=
-    hW.add (by simpa using hgm.1.posSemidef.mul_mul_conjTranspose_same L)
   have hfix : Sh = F * Sh * Fᵀ + W + L * V * Lᵀ := by
     have hj := (kfRic_joseph_form A C W V hgm.1 Sh hShpsd).2.1
     rw [← hShare] at hj
     exact hj
   have hschur : IsSchur F := hschur'
-  obtain ⟨hsum, hfix', huniq, -⟩ := stein_series hschur hQ
-  have hun : ∀ S, S = F * S * Fᵀ + W + L * V * Lᵀ → S = Sh := fun S hS => by
-    rw [huniq S (by rw [← add_assoc]; exact hS), ← huniq Sh (by rw [← add_assoc]; exact hfix)]
+  have hun : ∀ S, S = F * S * Fᵀ + W + L * V * Lᵀ → S = Sh := fun S hS =>
+    (hschur.existsUnique_stein hschur.transpose (W + L * V * Lᵀ)).unique
+      (by rw [← add_assoc]; exact hS) (by rw [← add_assoc]; exact hfix)
   -- the Riccati iterates
-  have hiter : ∀ yv t, (kfPred A B C W V u μ₀ S₀ yv t).2 = (kfRic A C W V)^[t] S₀ := by
-    intro yv t
-    induction t with
-    | zero => rfl
-    | succ t ih =>
-      rw [Function.iterate_succ_apply', ← ih]
-      simp only [kfPred, kfRic, kfGain, Matrix.mul_sub, Matrix.sub_mul, Matrix.mul_assoc]
-      abel
+  have hiter : ∀ yv t, (kfPred A B C W V u μ₀ S₀ yv t).2 = (kfRic A C W V)^[t] S₀ := fun yv =>
+    (kalman_riccati_recursion A B C W V u μ₀ S₀ yv).2.2.2.1
   have hkf := kalman_filter A B C W V μ₀ S₀ u x₀ w v hgm
   have hcond : ∀ t, condErrCov x y t t = (kfRic A C W V)^[t] S₀ := fun t => by
     rw [← (hkf.2 t).2.1 0, hiter]
@@ -5272,17 +3486,17 @@ private theorem steadyState_filter_error [IsProbabilityMeasure (volume : Measure
   have hnc : ∀ t, covMat (fun ω => w t ω - L *ᵥ v t ω) = W + L * V * Lᵀ := by
     intro t
     have hw := (hgm.2.1 t).moments
-    have hv := isGaussianVec_moments (v t) 0 V (hgm.2.2.1 t)
+    have hv := (hgm.2.2.1 t).hasFiniteSecondMoments
     have hind : IndepFun (w t) (v t) :=
       (IndepFun_iff_Indep _ _ _).2 (hgm.iIndep_gmSigma.indep
         (i := some (Sum.inl t)) (j := some (Sum.inr t)) (by simp))
-    have hfv := hv.1.affine (-L) 0
+    have hfv := hv.affine (-L) 0
     have he : (fun ω => w t ω - L *ᵥ v t ω) = fun ω => w t ω + ((-L) *ᵥ v t ω + 0) := by
       funext ω; rw [neg_mulVec, add_zero, sub_eq_add_neg]
-    rw [he, covMat_add' hw.1 hfv, crossCovMat_affine_right hw.1 hv.1,
-      crossCovMat_eq_zero_of_indepFun hw.1 hv.1 hind, crossCovMat_affine_left hv.1 hw.1,
-      crossCovMat_eq_zero_of_indepFun hv.1 hw.1 hind.symm,
-      (meanVec_covMat_affine _ hv.1 (-L) 0).2.2, hw.2.2, hv.2.2]
+    rw [he, covMat_add' hw.1 hfv, crossCovMat_affine_right hw.1 hv,
+      crossCovMat_eq_zero_of_indepFun hw.1 hv hind, crossCovMat_affine_left hv hw.1,
+      crossCovMat_eq_zero_of_indepFun hv hw.1 hind.symm,
+      covMat_mulVec_add _ hv (-L) 0, hw.2.2, (hgm.2.2.1 t).covMat_eq]
     simp
     rfl
   have hsm : Tendsto (fun t => secondMomentMat (err t)) atTop (𝓝 Sh) := by
@@ -5293,12 +3507,12 @@ private theorem steadyState_filter_error [IsProbabilityMeasure (volume : Measure
     have hηe : ∀ t, (fun ω => w t ω - L *ᵥ v t ω) = η t := fun t => by
       funext ω; simp only [η]; rw [neg_mulVec, add_zero, sub_eq_add_neg]
     have hwm := fun t => (hgm.2.1 t).moments
-    have hvm := fun t => isGaussianVec_moments (v t) 0 V (hgm.2.2.1 t)
+    have hvf := fun t => (hgm.2.2.1 t).hasFiniteSecondMoments
     have hfη : ∀ t, HasFiniteSecondMoments (η t) := fun t =>
-      (hwm t).1.add' ((hvm t).1.affine (-L) 0)
+      (hwm t).1.add' ((hvf t).affine (-L) 0)
     have hmη : ∀ t, meanVec (η t) = 0 := fun t => by
-      rw [meanVec_add' (hwm t).1 ((hvm t).1.affine (-L) 0), meanVec_affine (hvm t).1,
-        (hwm t).2.1, (hvm t).2.1]
+      rw [meanVec_add' (hwm t).1 ((hvf t).affine (-L) 0), meanVec_affine (hvf t),
+        (hwm t).2.1, (hgm.2.2.1 t).meanVec_eq]
       simp
     have hcη : ∀ t, covMat (η t) = W + L * V * Lᵀ := fun t => by rw [← hηe]; exact hnc t
     -- the error is a function of the past
@@ -5357,18 +3571,12 @@ private theorem steadyState_filter_error [IsProbabilityMeasure (volume : Measure
         rw [crossCovMat_comm, hcr, transpose_zero]
       rw [hstep, secondMomentMat_eq_covMat_add (hfa.add' (hfη t)), covMat_add' hfa (hfη t), hcr,
         hcr', meanVec_add' hfa (hfη t), meanVec_affine (hfe t), hmη, hcη,
-        (meanVec_covMat_affine _ (hfe t) F 0).2.2, secondMomentMat_eq_covMat_add (hfe t),
+        covMat_mulVec_add _ (hfe t) F 0, secondMomentMat_eq_covMat_add (hfe t),
         Matrix.mul_add, Matrix.add_mul, Matrix.mul_assoc F, mul_vecMulVec, vecMulVec_mul,
         vecMul_transpose]
       simp only [add_zero, add_assoc]
       abel
-    have hform : ∀ t, secondMomentMat (err t) = F ^ t * secondMomentMat (err 0) * Fᵀ ^ t +
-        ∑ j ∈ Finset.range t, F ^ j * (W + L * V * Lᵀ) * Fᵀ ^ j := fun t =>
-      stein_recursion_closed (X := fun t => secondMomentMat (err t)) (T := t)
-        (fun s _ => hP s) t le_rfl
-    have hlim := (tendsto_pow_conj_zero hschur (secondMomentMat (err 0))).add hsum.tendsto_sum_nat
-    rw [zero_add, ← huniq Sh (by rw [← add_assoc]; exact hfix)] at hlim
-    exact hlim.congr fun t => (hform t).symm
+    exact hschur.tendsto_stein_recursion hschur.transpose (by rw [← add_assoc]; exact hfix) hP
   refine ⟨hrec, hschur, hnc, ?_, hsm, hfix, hun, hopt, ?_⟩
   · rw [iIndepFun_iff_finset]
     intro s
@@ -5376,20 +3584,20 @@ private theorem steadyState_filter_error [IsProbabilityMeasure (volume : Measure
       gm_affine_stack A B C W V μ₀ S₀ u x₀ w v hgm (s.sup id)
     have hle : ∀ i : s, (i : ℕ) ≤ s.sup id := fun i => Finset.le_sup (f := id) i.2
     have hwm := fun t => (hgm.2.1 t).moments
-    have hvm := fun t => isGaussianVec_moments (v t) 0 V (hgm.2.2.1 t)
+    have hvf := fun t => (hgm.2.2.1 t).hasFiniteSecondMoments
     have hI : ∀ a b : Option (ℕ ⊕ ℕ), a ≠ b → Indep (gmSigma x₀ w v a) (gmSigma x₀ w v b) volume :=
       fun a b h => hgm.iIndep_gmSigma.indep h
     have hww : ∀ i j : ℕ, i ≠ j → crossCovMat (w i) (w j) = 0 := fun i j h =>
       crossCovMat_eq_zero_of_indepFun (hwm i).1 (hwm j).1 ((IndepFun_iff_Indep _ _ _).2
         (hI (some (Sum.inl i)) (some (Sum.inl j)) (by simpa using h)))
     have hwv : ∀ i j : ℕ, crossCovMat (w i) (v j) = 0 := fun i j =>
-      crossCovMat_eq_zero_of_indepFun (hwm i).1 (hvm j).1 ((IndepFun_iff_Indep _ _ _).2
+      crossCovMat_eq_zero_of_indepFun (hwm i).1 (hvf j) ((IndepFun_iff_Indep _ _ _).2
         (hI (some (Sum.inl i)) (some (Sum.inr j)) (by simp)))
     have hvw : ∀ i j : ℕ, crossCovMat (v i) (w j) = 0 := fun i j =>
-      crossCovMat_eq_zero_of_indepFun (hvm i).1 (hwm j).1 ((IndepFun_iff_Indep _ _ _).2
+      crossCovMat_eq_zero_of_indepFun (hvf i) (hwm j).1 ((IndepFun_iff_Indep _ _ _).2
         (hI (some (Sum.inr i)) (some (Sum.inl j)) (by simp)))
     have hvv : ∀ i j : ℕ, i ≠ j → crossCovMat (v i) (v j) = 0 := fun i j h =>
-      crossCovMat_eq_zero_of_indepFun (hvm i).1 (hvm j).1 ((IndepFun_iff_Indep _ _ _).2
+      crossCovMat_eq_zero_of_indepFun (hvf i) (hvf j) ((IndepFun_iff_Indep _ _ _).2
         (hI (some (Sum.inr i)) (some (Sum.inr j)) (by simpa using h)))
     have hηe : ∀ t, (fun ω => w t ω - L *ᵥ v t ω) = fun ω => w t ω + ((-L) *ᵥ v t ω + 0) :=
       fun t => by funext ω; rw [neg_mulVec, add_zero, sub_eq_add_neg]
@@ -5399,13 +3607,13 @@ private theorem steadyState_filter_error [IsProbabilityMeasure (volume : Measure
       exact (hwa i (hle i)).add ((hva i (hle i)).mulVec_add (-L) 0)
     · have hij' : (i : ℕ) ≠ j := fun h => hij (Subtype.ext h)
       change crossCovMat (fun ω => w i ω - L *ᵥ v i ω) (fun ω => w j ω - L *ᵥ v j ω) = 0
-      have hfl := fun t => (hvm t).1.affine (-L) 0
+      have hfl := fun t => (hvf t).affine (-L) 0
       have hfη := fun t => (hwm t).1.add' (hfl t)
       rw [hηe, hηe, crossCovMat_add_left' (hwm i).1 (hfl i) (hfη j),
         crossCovMat_add_right' (hwm i).1 (hwm j).1 (hfl j),
-        crossCovMat_affine_right (hwm i).1 (hvm j).1, crossCovMat_affine_left (hvm i).1 (hfη j),
-        crossCovMat_add_right' (hvm i).1 (hwm j).1 (hfl j),
-        crossCovMat_affine_right (hvm i).1 (hvm j).1, hww i j hij', hwv, hvw, hvv i j hij']
+        crossCovMat_affine_right (hwm i).1 (hvf j), crossCovMat_affine_left (hvf i) (hfη j),
+        crossCovMat_add_right' (hvf i) (hwm j).1 (hfl j),
+        crossCovMat_affine_right (hvf i) (hvf j), hww i j hij', hwv, hvw, hvv i j hij']
       simp
   · simpa using hsm.sub hopt
 
@@ -5425,15 +3633,8 @@ attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebr
 covariance `Σ`. -/
 lemma isGaussianVecPSD_moments [IsProbabilityMeasure (volume : Measure Ω)] {x : Ω → Fin n → ℝ}
     {μ : Fin n → ℝ} {S : Matrix (Fin n) (Fin n) ℝ} (hx : IsGaussianVecPSD x μ S) :
-    HasFiniteSecondMoments x ∧ meanVec x = μ ∧ covMat x = S := by
-  obtain ⟨-, -, k, G, w, hGG, hw, hxw⟩ := hx
-  obtain ⟨hw2, hwm, hwc⟩ := isGaussianVec_moments w 0 1 hw
-  have hx' : x = fun ω => G *ᵥ w ω + μ := funext fun ω => by rw [hxw, add_comm]
-  obtain ⟨h1, h2, h3⟩ := meanVec_covMat_affine w hw2 G μ
-  subst hx'
-  refine ⟨h1, ?_, ?_⟩
-  · rw [h2, hwm, mulVec_zero, zero_add]
-  · rw [h3, hwc, Matrix.mul_one, hGG]
+    HasFiniteSecondMoments x ∧ meanVec x = μ ∧ covMat x = S :=
+  hx.moments
 
 end S41
 
@@ -5447,41 +3648,6 @@ variable {n m p : ℕ}
 variable {Ω : Type*} [MeasureSpace Ω]
 attribute [-simp] Matrix.transpose_of
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l25:pro:random` For `x(t+1) = Ax(t) + Bu(t)` with random `x(0)` and inputs `u(t)`, the means
-satisfy `μ_x(t+1) = Aμ_x(t) + Bμ_u(t)` and the covariances
-`Σ_x(t+1) = AΣ_x(t)Aᵀ + BΣ_u(t)Bᵀ + AΣ_{xu}(t)Bᵀ + BΣ_{ux}(t)Aᵀ`.
-DECISION: `x(0)` and every `u(t)` have finite second moments (so that the means and covariances
-exist); the states are any sequence of random vectors satisfying the recursion for every outcome;
-`Σ_{xu}(t)` is the cross-covariance `crossCovMat (x t) (u t)`. -/
-private theorem random [IsProbabilityMeasure (volume : Measure Ω)] (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (x : ℕ → Ω → Fin n → ℝ) (u : ℕ → Ω → Fin m → ℝ)
-    (_hx : ∀ t ω, x (t + 1) ω = A *ᵥ x t ω + B *ᵥ u t ω)
-    (_hx₀ : HasFiniteSecondMoments (x 0)) (_hu : ∀ t, HasFiniteSecondMoments (u t)) (t : ℕ) :
-    meanVec (x (t + 1)) = A *ᵥ meanVec (x t) + B *ᵥ meanVec (u t) ∧
-    covMat (x (t + 1)) = A * covMat (x t) * Aᵀ + B * covMat (u t) * Bᵀ +
-      A * crossCovMat (x t) (u t) * Bᵀ + B * crossCovMat (u t) (x t) * Aᵀ :=
-  LinearSystems.stochSystem_random_input_moments A B x u _hx _hx₀ _hu t
-
-/-- `l25:cor:uncorrelated` If `Σ_{xu}(t) = 0` for every `t`, then
-`Σ_x(t+1) = AΣ_x(t)Aᵀ + BΣ_u(t)Bᵀ`. If moreover `Σ_u(t) = Σ_u` is constant and `A` is Schur, then
-`Σ_x(t)` converges, for every `Σ_x(0)`, to the unique solution `Σ_x` of the Stein equation
-`Σ_x = AΣ_xAᵀ + BΣ_uBᵀ`.
-DECISION: the setting of `random`; "for every `Σ_x(0)`" is the quantification over every system
-(every `x(0)`); "the unique solution" is: exactly one solution exists, and the covariances converge
-to it. -/
-private theorem uncorrelated [IsProbabilityMeasure (volume : Measure Ω)] (A : Matrix (Fin n) (Fin
-    n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (x : ℕ → Ω → Fin n → ℝ) (u : ℕ → Ω → Fin m → ℝ)
-    (_hx : ∀ t ω, x (t + 1) ω = A *ᵥ x t ω + B *ᵥ u t ω)
-    (_hx₀ : HasFiniteSecondMoments (x 0)) (_hu : ∀ t, HasFiniteSecondMoments (u t))
-    (_hxu : ∀ t, crossCovMat (x t) (u t) = 0) :
-    (∀ t, covMat (x (t + 1)) = A * covMat (x t) * Aᵀ + B * covMat (u t) * Bᵀ) ∧
-    ∀ Su : Matrix (Fin m) (Fin m) ℝ, (∀ t, covMat (u t) = Su) → IsSchur A →
-      (∃! S : Matrix (Fin n) (Fin n) ℝ, S = A * S * Aᵀ + B * Su * Bᵀ) ∧
-      ∀ S : Matrix (Fin n) (Fin n) ℝ, S = A * S * Aᵀ + B * Su * Bᵀ →
-        Tendsto (fun t => covMat (x t)) atTop (𝓝 S) :=
-  LinearSystems.stochSystem_uncorrelated_input_moments A B x u _hx _hx₀ _hu _hxu
 
 /-- Helper (no book label, Ch. 25 examples): a symmetric `2 × 2` matrix with `a > 0` and
 `b² ≤ ac` is positive semidefinite. -/
@@ -5506,293 +3672,6 @@ lemma two_two_eq_iff {a b c d a' b' c' d' : ℝ} :
       by simpa using congrFun (congrFun h 1) 0, by simpa using congrFun (congrFun h 1) 1⟩
   · rintro ⟨rfl, rfl, rfl, rfl⟩; rfl
 
-/-- `l25:def:model` A linear Gauss–Markov model: `x(t+1) = Ax(t) + Bu(t) + w(t)`,
-`y(t) = Cx(t) + v(t)`, `t ≥ 0`, with (i) the deterministic known input `u`; (ii) `w(t) ~ 𝒩(0, W)`,
-`W = Wᵀ ≥ 0`; (iii) `v(t) ~ 𝒩(0, V)`, `V = Vᵀ > 0`; (iv) `x(0) ~ 𝒩(μ₀, Σ₀)`, `Σ₀ ≥ 0`;
-(v) `x(0), w(0), w(1), …, v(0), v(1), …` independent.
-DECISION: the `IsGaussMarkov` (`w(t)`, `x(0)` possibly degenerate: Ch. 24's
-`IsGaussianVecPSD`; `v(t)` with `V > 0`: `IsGaussianVec`; all noises measurable; independence of
-the generated σ-algebras),
-`gmState` (Ch. 23 `stochTraj` from time 0) and `gmOutput`; state and output are stated by their
-recursion. -/
-private theorem model_spec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ)
-    (μ₀ : Fin n → ℝ) (S₀ : Matrix (Fin n) (Fin n) ℝ) (u : ℕ → Fin m → ℝ) (x₀ : Ω → Fin n → ℝ)
-    (w : ℕ → Ω → Fin n → ℝ) (v : ℕ → Ω → Fin p → ℝ) :
-    (IsGaussMarkov W V μ₀ S₀ x₀ w v ↔
-      V.PosDef ∧ (∀ t, IsGaussianVecPSD (w t) 0 W) ∧ (∀ t, IsGaussianVec (v t) 0 V) ∧
-      IsGaussianVecPSD x₀ μ₀ S₀ ∧ Measurable x₀ ∧ (∀ t, Measurable (w t)) ∧
-      (∀ t, Measurable (v t)) ∧
-      iIndep (fun i : Option (ℕ ⊕ ℕ) => i.elim (MeasurableSpace.comap x₀ inferInstance)
-        (Sum.elim (fun t => MeasurableSpace.comap (w t) inferInstance)
-          (fun t => MeasurableSpace.comap (v t) inferInstance))) volume) ∧
-    gmState A B u x₀ w 0 = x₀ ∧
-    (∀ t ω, gmState A B u x₀ w (t + 1) ω =
-      A *ᵥ gmState A B u x₀ w t ω + B *ᵥ u t + w t ω) ∧
-    (∀ t ω, gmOutput C (gmState A B u x₀ w) v t ω = C *ᵥ gmState A B u x₀ w t ω + v t ω) ∧
-    (IsGaussMarkov W V μ₀ S₀ x₀ w v → W.PosSemidef ∧ S₀.PosSemidef) :=
-  LinearSystems.isGaussMarkov_spec A B C W V μ₀ S₀ u x₀ w v
-
-/-- `l25:pro:properties` In the linear Gauss–Markov model, for every `t ≥ 0`: (i) `x(t)` is a
-function of `x(0)`, `W_{t-1} = (w(0), …, w(t-1))` (and the known inputs), and every finite
-collection of states, outputs and noises is jointly Gaussian; (ii) the measurement noise sequence
-is independent of the state sequence; (iii) `w(t)` is independent of `(X_t, Y_t)` and `v(t)` of
-`(X_t, Y_{t-1})`; (iv) (Markov) conditionally on `x(t)`, `x(t+1) ~ 𝒩(Ax(t) + Bu(t), W)` whatever
-`x(0), …, x(t-1)`, and `E[x(t+1) | x(0), …, x(t)] = E[x(t+1) | x(t)] = Ax(t) + Bu(t)`.
-DECISION: "a function of" is a measurable function of `(x(0), W_{t-1})` (the known inputs enter
-the function); a finite collection is any finite lists of times of states, outputs, process and
-measurement noises (repetitions allowed), stacked; `X_t = (x(0), …, x(t))`; the conditional
-distributions are Mathlib's `condDistrib`, equal `volume.map`-a.e. to the Gaussian kernel, and the
-conditional expectations hold a.e. -/
-private theorem properties [IsProbabilityMeasure (volume : Measure Ω)] (A : Matrix (Fin n) (Fin n)
-    ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) (W : Matrix (Fin n) (Fin n) ℝ)
-    (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ) (S₀ : Matrix (Fin n) (Fin n) ℝ)
-    (u : ℕ → Fin m → ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ) (v : ℕ → Ω → Fin p → ℝ)
-    (_hgm : IsGaussMarkov W V μ₀ S₀ x₀ w v) :
-    let x := gmState A B u x₀ w
-    let y := gmOutput C x v
-    (∀ t, ∃ f : (Fin n → ℝ) × (Fin t → Fin n → ℝ) → Fin n → ℝ, Measurable f ∧
-      ∀ ω, x t ω = f (x₀ ω, fun i => w i ω)) ∧
-    (∀ (a b c d : ℕ) (ta : Fin a → ℕ) (tb : Fin b → ℕ) (tc : Fin c → ℕ) (td : Fin d → ℕ),
-      ∃ μ S, IsGaussianVecPSD (fun ω =>
-        Sum.elim (Sum.elim (fun ij : Fin a × Fin n => x (ta ij.1) ω ij.2)
-            (fun ij : Fin b × Fin p => y (tb ij.1) ω ij.2))
-          (Sum.elim (fun ij : Fin c × Fin n => w (tc ij.1) ω ij.2)
-            (fun ij : Fin d × Fin p => v (td ij.1) ω ij.2))) μ S) ∧
-    IndepFun (fun ω t => v t ω) (fun ω t => x t ω) ∧
-    (∀ t, IndepFun (w t) (fun ω => (fun i : Fin (t + 1) => x i ω, fun i : Fin (t + 1) => y i ω))
-      ∧ IndepFun (v t) (fun ω => (fun i : Fin (t + 1) => x i ω, fun i : Fin t => y i ω))) ∧
-    (∀ t, condDistrib (x (t + 1)) (x t) volume
-        =ᵐ[volume.map (x t)] fun z => gaussianMeasurePSD (A *ᵥ z + B *ᵥ u t) W) ∧
-    (∀ t, condDistrib (x (t + 1)) (fun ω (i : Fin (t + 1)) => x i ω) volume
-        =ᵐ[volume.map (fun ω (i : Fin (t + 1)) => x i ω)]
-          fun X => gaussianMeasurePSD (A *ᵥ X (Fin.last t) + B *ᵥ u t) W) ∧
-    (∀ t, volume[x (t + 1) | MeasurableSpace.comap (fun ω (i : Fin (t + 1)) => x i ω)
-        inferInstance] =ᵐ[volume] fun ω => A *ᵥ x t ω + B *ᵥ u t) ∧
-    (∀ t, volume[x (t + 1) | MeasurableSpace.comap (x t) inferInstance]
-        =ᵐ[volume] fun ω => A *ᵥ x t ω + B *ᵥ u t) :=
-  LinearSystems.gaussMarkov_jointly_gaussian A B C W V μ₀ S₀ u x₀ w v _hgm
-
-/-- `l25:pro:moments` In the linear Gauss–Markov model, `x(t) ~ 𝒩(μ_x(t), Σ_x(t))` with
-`μ_x(t+1) = Aμ_x(t) + Bu(t)`, `Σ_x(t+1) = AΣ_x(t)Aᵀ + W`, `μ_x(0) = μ₀`, `Σ_x(0) = Σ₀`, and
-`y(t) ~ 𝒩(Cμ_x(t), CΣ_x(t)Cᵀ + V)`. If `A` is Schur, `Σ_x(t)` converges to the solution of
-`Σ_x = AΣ_xAᵀ + W`.
-DECISION: `μ_x(t)`, `Σ_x(t)` are the mean and covariance of `x(t)`; "the solution" is: there is
-exactly one, and `Σ_x(t)` converges to it. -/
-private theorem moments [IsProbabilityMeasure (volume : Measure Ω)] (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) (W : Matrix (Fin n) (Fin n) ℝ)
-    (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ) (S₀ : Matrix (Fin n) (Fin n) ℝ)
-    (u : ℕ → Fin m → ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ) (v : ℕ → Ω → Fin p → ℝ)
-    (_hgm : IsGaussMarkov W V μ₀ S₀ x₀ w v) :
-    let x := gmState A B u x₀ w
-    let y := gmOutput C x v
-    (∀ t, IsGaussianVecPSD (x t) (meanVec (x t)) (covMat (x t))) ∧
-    (∀ t, meanVec (x (t + 1)) = A *ᵥ meanVec (x t) + B *ᵥ u t) ∧
-    (∀ t, covMat (x (t + 1)) = A * covMat (x t) * Aᵀ + W) ∧
-    meanVec (x 0) = μ₀ ∧ covMat (x 0) = S₀ ∧
-    (∀ t, IsGaussianVec (y t) (C *ᵥ meanVec (x t)) (C * covMat (x t) * Cᵀ + V)) ∧
-    (IsSchur A → (∃! S : Matrix (Fin n) (Fin n) ℝ, S = A * S * Aᵀ + W) ∧
-      ∀ S : Matrix (Fin n) (Fin n) ℝ, S = A * S * Aᵀ + W →
-        Tendsto (fun t => covMat (x t)) atTop (𝓝 S)) :=
-  LinearSystems.gaussMarkov_state_moments A B C W V μ₀ S₀ u x₀ w v _hgm
-
-/-- `l25:def:hat` For `t ≥ 0`, `s ≥ -1`: `x̂(t | s) = E[x(t) | Y_s]` and
-`Σ(t | s) = E[(x(t) - x̂(t | s))(x(t) - x̂(t | s))ᵀ]`, with `x̂(t | -1) = μ_x(t)` and
-`Σ(t | -1) = Σ_x(t)`; the estimation error is `x̃(t | s) = x(t) - x̂(t | s)`.
-DECISION: the `condEst` / `condErrCov`, indexed by the number `k = s + 1` of outputs used;
-for `k = 0` (no data) the σ-algebra is trivial, so `x̂(t | -1) = μ_x(t)` (a.e.) and
-`Σ(t | -1) = Σ_x(t)` are stated as consequences, not conventions. -/
-private theorem hat_spec [IsProbabilityMeasure (volume : Measure Ω)] (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) (W : Matrix (Fin n) (Fin n) ℝ)
-    (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ) (S₀ : Matrix (Fin n) (Fin n) ℝ)
-    (u : ℕ → Fin m → ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ) (v : ℕ → Ω → Fin p → ℝ)
-    (_hgm : IsGaussMarkov W V μ₀ S₀ x₀ w v) :
-    let x := gmState A B u x₀ w
-    let y := gmOutput C x v
-    (∀ t s, condEst x y t (s + 1) =
-      volume[x t | MeasurableSpace.comap (fun ω (i : Fin (s + 1)) => y i ω) inferInstance]) ∧
-    (∀ t k, condErrCov x y t k = Matrix.of fun i j =>
-      ∫ ω, (x t ω i - condEst x y t k ω i) * (x t ω j - condEst x y t k ω j)) ∧
-    (∀ t, condEst x y t 0 =ᵐ[volume] fun _ => meanVec (x t)) ∧
-    (∀ t, condErrCov x y t 0 = covMat (x t)) :=
-  LinearSystems.condEst_spec A B C W V μ₀ S₀ u x₀ w v _hgm
-
-/-- `l25:lem:conditioning` Let `(z, e)` be jointly Gaussian, possibly degenerate, with mean
-`(μ_z, μ_e)` and covariance blocks `Σ_z, Σ_{ze}, Σ_e`, `Σ_e > 0`. With
-`ẑ = μ_z + Σ_{ze}Σ_e⁻¹(e - μ_e)` and `Λ = Σ_z - Σ_{ze}Σ_e⁻¹Σ_{ez}`: `z - ẑ ~ 𝒩(0, Λ)` is independent
-of `e`, `E[z | e] = ẑ`, and the conditional distribution of `z` given `e` is `𝒩(ẑ, Λ)`.
-DECISION: `z`, `e` measurable (so that `σ(e)` is a sub-σ-algebra); the means and blocks are those
-of `z`, `e` (`meanVec`, `covMat`, `crossCovMat`; Gaussian vectors have finite second moments);
-`E[z | e]` holds a.e.; the conditional distribution is `condDistrib`, `volume.map e`-a.e. -/
-private theorem conditioning [IsProbabilityMeasure (volume : Measure Ω)] {a b : ℕ}
-    (z : Ω → Fin a → ℝ) (e : Ω → Fin b → ℝ) (_hz : Measurable z) (_he : Measurable e)
-    (_hze : ∃ μ S, IsGaussianVecPSD (fun ω => Sum.elim (z ω) (e ω)) μ S)
-    (_hSe : (covMat e).PosDef) :
-    let zhat : (Fin b → ℝ) → Fin a → ℝ := fun c =>
-      meanVec z + (crossCovMat z e * (covMat e)⁻¹) *ᵥ (c - meanVec e)
-    let Λ := covMat z - crossCovMat z e * (covMat e)⁻¹ * crossCovMat e z
-    IsGaussianVecPSD (fun ω => z ω - zhat (e ω)) 0 Λ ∧
-    IndepFun (fun ω => z ω - zhat (e ω)) e ∧
-    volume[z | MeasurableSpace.comap e inferInstance] =ᵐ[volume] (fun ω => zhat (e ω)) ∧
-    condDistrib z e volume =ᵐ[volume.map e] fun c => gaussianMeasurePSD (zhat c) Λ :=
-  LinearSystems.gaussian_conditioning_psd z e _hz _he _hze _hSe
-
-/-- `l25:pro:batch` In the linear Gauss–Markov model, for every `t ≥ 0`, `s ≥ 0`: `Cov(Y_s) > 0`,
-`x̂(t | s) = μ_x(t) + Σ_{x(t)Y_s}Σ_{Y_s}⁻¹(Y_s - E[Y_s])`,
-`Σ(t | s) = Σ_x(t) - Σ_{x(t)Y_s}Σ_{Y_s}⁻¹Σ_{Y_s x(t)}`; the error `x̃(t | s) ~ 𝒩(0, Σ(t | s))` is
-independent of `Y_s`, and the conditional distribution of `x(t)` given `Y_s` is
-`𝒩(x̂(t | s), Σ(t | s))`.
-DECISION: `Y_s` is the stacked vector `outStack y (s + 1)` (for the covariances, the formula, the
-independence and the conditional distribution); the estimate holds a.e. -/
-private theorem batch [IsProbabilityMeasure (volume : Measure Ω)] (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) (W : Matrix (Fin n) (Fin n) ℝ)
-    (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ) (S₀ : Matrix (Fin n) (Fin n) ℝ)
-    (u : ℕ → Fin m → ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ) (v : ℕ → Ω → Fin p → ℝ)
-    (_hgm : IsGaussMarkov W V μ₀ S₀ x₀ w v) :
-    let x := gmState A B u x₀ w
-    let y := gmOutput C x v
-    ∀ t s : ℕ,
-      let Y := outStack y (s + 1)
-      let G := crossCovMat (x t) Y * (covMat Y)⁻¹
-      (covMat Y).PosDef ∧
-      condEst x y t (s + 1) =ᵐ[volume] (fun ω => meanVec (x t) + G *ᵥ (Y ω - meanVec Y)) ∧
-      condErrCov x y t (s + 1) = covMat (x t) - G * crossCovMat Y (x t) ∧
-      HasLaw (fun ω => x t ω - condEst x y t (s + 1) ω)
-        (gaussianMeasurePSD 0 (condErrCov x y t (s + 1))) volume ∧
-      IndepFun (fun ω => x t ω - condEst x y t (s + 1) ω) Y ∧
-      condDistrib (x t) Y volume =ᵐ[volume.map Y]
-        fun c => gaussianMeasurePSD (meanVec (x t) + G *ᵥ (c - meanVec Y))
-          (condErrCov x y t (s + 1)) :=
-  LinearSystems.gaussMarkov_batch_estimate A B C W V μ₀ S₀ u x₀ w v _hgm
-
-/-- `l25:thm:measurement` In the linear Gauss–Markov model, for every `t ≥ 0`,
-`x̂(t | t) = x̂(t | t-1) + M_t(y(t) - Cx̂(t | t-1))`, `Σ(t | t) = Σ(t | t-1) - M_tCΣ(t | t-1)`,
-`M_t = Σ(t | t-1)Cᵀ(CΣ(t | t-1)Cᵀ + V)⁻¹`, and `x̃(t | t) ~ 𝒩(0, Σ(t | t))` is independent of `Y_t`.
-DECISION: `M_t` is `kfGain C V Σ(t | t-1)` (stated); `Y_t` is `(y(0), …, y(t))`; the estimate
-identity holds a.e. -/
-private theorem measurement [IsProbabilityMeasure (volume : Measure Ω)] (A : Matrix (Fin n) (Fin n)
-    ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) (W : Matrix (Fin n) (Fin n) ℝ)
-    (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ) (S₀ : Matrix (Fin n) (Fin n) ℝ)
-    (u : ℕ → Fin m → ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ) (v : ℕ → Ω → Fin p → ℝ)
-    (_hgm : IsGaussMarkov W V μ₀ S₀ x₀ w v) :
-    let x := gmState A B u x₀ w
-    let y := gmOutput C x v
-    ∀ t : ℕ,
-      let S := condErrCov x y t t
-      let M := kfGain C V S
-      M = S * Cᵀ * (C * S * Cᵀ + V)⁻¹ ∧
-      condEst x y t (t + 1) =ᵐ[volume]
-        (fun ω => condEst x y t t ω + M *ᵥ (y t ω - C *ᵥ condEst x y t t ω)) ∧
-      condErrCov x y t (t + 1) = S - M * C * S ∧
-      HasLaw (fun ω => x t ω - condEst x y t (t + 1) ω)
-        (gaussianMeasurePSD 0 (condErrCov x y t (t + 1))) volume ∧
-      IndepFun (fun ω => x t ω - condEst x y t (t + 1) ω)
-        (fun ω (i : Fin (t + 1)) => y i ω) :=
-  LinearSystems.kalman_measurement_update A B C W V μ₀ S₀ u x₀ w v _hgm
-
-/-- `l25:cor:measurement` With `Σ = Σ(t | t-1)` and `Λ = Σ(t | t)`: (i) `0 ≤ Λ ≤ Σ`; (ii) if
-`Σ > 0`, then `Λ > 0`, `Λ⁻¹ = Σ⁻¹ + CᵀV⁻¹C` and `M_t = ΛCᵀV⁻¹`; (iii) `x̂(t | t)` is the
-minimum-variance linear estimate of `x(t)` from `Y_t`, with mean-square error `Tr Σ(t | t)`.
-DECISION: in the linear Gauss–Markov model; "linear estimate from `Y_t`" is `LY_t + b` (affine,
-as l24:def:mse) with `Y_t = outStack y (t + 1)`; "minimum-variance" is: `x̂(t | t)` is such an
-estimate (a.e.) and its error second-moment matrix is `≤` (Loewner) that of every other one; the
-mean-square error is `E[(x - x̂)ᵀ(x - x̂)]`. -/
-private theorem cor_measurement [IsProbabilityMeasure (volume : Measure Ω)]
-    (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
-    (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ)
-    (S₀ : Matrix (Fin n) (Fin n) ℝ) (u : ℕ → Fin m → ℝ) (x₀ : Ω → Fin n → ℝ)
-    (w : ℕ → Ω → Fin n → ℝ) (v : ℕ → Ω → Fin p → ℝ) (_hgm : IsGaussMarkov W V μ₀ S₀ x₀ w v) :
-    let x := gmState A B u x₀ w
-    let y := gmOutput C x v
-    ∀ t : ℕ,
-      let S := condErrCov x y t t
-      let Λ := condErrCov x y t (t + 1)
-      let Y := outStack y (t + 1)
-      (Λ.PosSemidef ∧ (S - Λ).PosSemidef) ∧
-      (S.PosDef → Λ.PosDef ∧ Λ⁻¹ = S⁻¹ + Cᵀ * V⁻¹ * C ∧ kfGain C V S = Λ * Cᵀ * V⁻¹) ∧
-      ((∃ (L : Matrix (Fin n) (Fin ((t + 1) * p)) ℝ) (b : Fin n → ℝ),
-          condEst x y t (t + 1) =ᵐ[volume] fun ω => L *ᵥ Y ω + b) ∧
-        (∀ (L : Matrix (Fin n) (Fin ((t + 1) * p)) ℝ) (b : Fin n → ℝ),
-          (secondMomentMat (fun ω => x t ω - (L *ᵥ Y ω + b)) - Λ).PosSemidef) ∧
-        ∫ ω, (x t ω - condEst x y t (t + 1) ω) ⬝ᵥ (x t ω - condEst x y t (t + 1) ω) =
-          Λ.trace) :=
-  LinearSystems.kalman_measurement_update_optimal A B C W V μ₀ S₀ u x₀ w v _hgm
-
-/-- `l25:pro:time` In the linear Gauss–Markov model, for every `t ≥ 0`,
-`x̂(t+1 | t) = Ax̂(t | t) + Bu(t)`, `Σ(t+1 | t) = AΣ(t | t)Aᵀ + W`, and the error
-`x̃(t+1 | t) = Ax̃(t | t) + w(t)` is `𝒩(0, Σ(t+1 | t))` and independent of `Y_t`.
-DECISION: the estimate and error identities hold a.e.; `Y_t = (y(0), …, y(t))`. -/
-private theorem time [IsProbabilityMeasure (volume : Measure Ω)] (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) (W : Matrix (Fin n) (Fin n) ℝ)
-    (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ) (S₀ : Matrix (Fin n) (Fin n) ℝ)
-    (u : ℕ → Fin m → ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ) (v : ℕ → Ω → Fin p → ℝ)
-    (_hgm : IsGaussMarkov W V μ₀ S₀ x₀ w v) :
-    let x := gmState A B u x₀ w
-    let y := gmOutput C x v
-    ∀ t : ℕ,
-      condEst x y (t + 1) (t + 1) =ᵐ[volume]
-        (fun ω => A *ᵥ condEst x y t (t + 1) ω + B *ᵥ u t) ∧
-      condErrCov x y (t + 1) (t + 1) = A * condErrCov x y t (t + 1) * Aᵀ + W ∧
-      (fun ω => x (t + 1) ω - condEst x y (t + 1) (t + 1) ω) =ᵐ[volume]
-        (fun ω => A *ᵥ (x t ω - condEst x y t (t + 1) ω) + w t ω) ∧
-      HasLaw (fun ω => x (t + 1) ω - condEst x y (t + 1) (t + 1) ω)
-        (gaussianMeasurePSD 0 (condErrCov x y (t + 1) (t + 1))) volume ∧
-      IndepFun (fun ω => x (t + 1) ω - condEst x y (t + 1) (t + 1) ω)
-        (fun ω (i : Fin (t + 1)) => y i ω) :=
-  LinearSystems.kalman_time_update A B C W V μ₀ S₀ u x₀ w v _hgm
-
-/-- `l25:thm:filter` In the linear Gauss–Markov model the estimates `x̂(t | t)`, `x̂(t+1 | t)` and
-their error covariances are generated by the Kalman filter recursion (initialized at
-`x̂(0 | -1) = μ₀`, `Σ(0 | -1) = Σ₀`; `M_t`, the innovation `e(t) = y(t) - Cx̂(t | t-1)`, the
-measurement update and the time update). At every `t`, `x̂(t | t) = E[x(t) | Y_t]` and
-`x̂(t+1 | t) = E[x(t+1) | Y_t]` are the minimum mean-square error estimates over all functions of
-`Y_t`, and the conditional distributions are `𝒩(x̂(t | t), Σ(t | t))` and
-`𝒩(x̂(t+1 | t), Σ(t+1 | t))`.
-DECISION: the recursion is the `kfPred` / `kfFilt` run on the observed values (the
-covariances do not depend on them); "generated by" is: the recursion's estimates equal the
-conditional expectations a.e. and its covariances equal the error covariances; "over all
-functions of `Y_t`" is over measurable `g` with `E‖x - g(Y_t)‖² < ∞`; the conditional distributions
-are `condDistrib` given `Y_t = (y(0), …, y(t))`, with the recursion run on data extended by `0`
-after `t` (it reads only `y(0), …, y(t)`). -/
-private theorem filter [IsProbabilityMeasure (volume : Measure Ω)] (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) (W : Matrix (Fin n) (Fin n) ℝ)
-    (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ) (S₀ : Matrix (Fin n) (Fin n) ℝ)
-    (u : ℕ → Fin m → ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ) (v : ℕ → Ω → Fin p → ℝ)
-    (_hgm : IsGaussMarkov W V μ₀ S₀ x₀ w v) :
-    let x := gmState A B u x₀ w
-    let y := gmOutput C x v
-    let kp := kfPred A B C W V u μ₀ S₀
-    let kf := kfFilt A B C W V u μ₀ S₀
-    let ext : ∀ t : ℕ, (Fin (t + 1) → Fin p → ℝ) → ℕ → Fin p → ℝ :=
-      fun t c s => if h : s < t + 1 then c ⟨s, h⟩ else 0
-    (∀ yv : ℕ → Fin p → ℝ, kp yv 0 = (μ₀, S₀)) ∧
-    ∀ t : ℕ,
-      (condEst x y t t =ᵐ[volume] fun ω => (kp (fun s => y s ω) t).1) ∧
-      (∀ yv, (kp yv t).2 = condErrCov x y t t) ∧
-      (condEst x y t (t + 1) =ᵐ[volume] fun ω => (kf (fun s => y s ω) t).1) ∧
-      (∀ yv, (kf yv t).2 = condErrCov x y t (t + 1)) ∧
-      (condEst x y (t + 1) (t + 1) =ᵐ[volume] fun ω => (kp (fun s => y s ω) (t + 1)).1) ∧
-      (∀ yv, (kp yv (t + 1)).2 = condErrCov x y (t + 1) (t + 1)) ∧
-      (∀ g : (Fin (t + 1) → Fin p → ℝ) → Fin n → ℝ, Measurable g →
-        Integrable (fun ω => (x t ω - g (fun i => y i ω)) ⬝ᵥ (x t ω - g (fun i => y i ω))) →
-        ∫ ω, (x t ω - condEst x y t (t + 1) ω) ⬝ᵥ (x t ω - condEst x y t (t + 1) ω) ≤
-          ∫ ω, (x t ω - g (fun i => y i ω)) ⬝ᵥ (x t ω - g (fun i => y i ω))) ∧
-      (∀ g : (Fin (t + 1) → Fin p → ℝ) → Fin n → ℝ, Measurable g →
-        Integrable (fun ω => (x (t + 1) ω - g (fun i => y i ω)) ⬝ᵥ
-          (x (t + 1) ω - g (fun i => y i ω))) →
-        ∫ ω, (x (t + 1) ω - condEst x y (t + 1) (t + 1) ω) ⬝ᵥ
-            (x (t + 1) ω - condEst x y (t + 1) (t + 1) ω) ≤
-          ∫ ω, (x (t + 1) ω - g (fun i => y i ω)) ⬝ᵥ (x (t + 1) ω - g (fun i => y i ω))) ∧
-      condDistrib (x t) (fun ω (i : Fin (t + 1)) => y i ω) volume
-        =ᵐ[volume.map (fun ω (i : Fin (t + 1)) => y i ω)]
-          (fun c => gaussianMeasurePSD (kf (ext t c) t).1 (kf (ext t c) t).2) ∧
-      condDistrib (x (t + 1)) (fun ω (i : Fin (t + 1)) => y i ω) volume
-        =ᵐ[volume.map (fun ω (i : Fin (t + 1)) => y i ω)]
-          (fun c => gaussianMeasurePSD (kp (ext t c) (t + 1)).1 (kp (ext t c) (t + 1)).2) :=
-  LinearSystems.kalman_filter A B C W V μ₀ S₀ u x₀ w v _hgm
-
 /-- Helper (no book label, Ch. 25 scalar examples): the scalar filter Riccati map. -/
 lemma kfRic_one_one (a c w v s : ℝ) :
     kfRic !![a] !![c] !![w] !![v] !![s] =
@@ -5803,42 +3682,6 @@ lemma kfRic_one_one (a c w v s : ℝ) :
 lemma kfGain_one_one (c v s : ℝ) :
     kfGain !![c] !![v] !![s] = !![s * c * (c * s * c + v)⁻¹] := by
   simp only [kfGain, mul_one_one, add_one_one, transpose_one_one, inv_one_one]
-
-/-- `l25:pro:riccati` The prediction error covariances `Σ_t = Σ(t | t-1)` of the Kalman filter
-satisfy `Σ_{t+1} = AΣ_tAᵀ + W - AΣ_tCᵀ(CΣ_tCᵀ + V)⁻¹CΣ_tAᵀ` (`= Ric_f(Σ_t)`), with `Σ₀` the prior
-covariance, and `Σ(t | t) = Σ_t - Σ_tCᵀ(CΣ_tCᵀ + V)⁻¹CΣ_t`.
-DECISION: the covariances of the filter recursion `kfPred` / `kfFilt` (they equal the error
-covariances by l25:thm:filter), for every data sequence; no hypotheses are needed for the
-algebra. -/
-private theorem riccati (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ)
-    (u : ℕ → Fin m → ℝ) (μ₀ : Fin n → ℝ) (S₀ : Matrix (Fin n) (Fin n) ℝ) (yv : ℕ → Fin p → ℝ) :
-    let S := fun t => (kfPred A B C W V u μ₀ S₀ yv t).2
-    S 0 = S₀ ∧
-    (∀ t, S (t + 1) = A * S t * Aᵀ + W - A * S t * Cᵀ * (C * S t * Cᵀ + V)⁻¹ * C * S t * Aᵀ) ∧
-    (∀ t, S (t + 1) = kfRic A C W V (S t)) ∧ (∀ t, S t = (kfRic A C W V)^[t] S₀) ∧
-    ∀ t, (kfFilt A B C W V u μ₀ S₀ yv t).2 = S t - S t * Cᵀ * (C * S t * Cᵀ + V)⁻¹ * C * S t :=
-  LinearSystems.kalman_riccati_recursion A B C W V u μ₀ S₀ yv
-
-/-- `l25:lem:joseph` For every symmetric `Σ ≥ 0` and every `L ∈ ℝ^{n×p}`, with `Σ_e = CΣCᵀ + V`
-and `L⋆ = AΣCᵀΣ_e⁻¹`: `𝒯_L(Σ) = Ric_f(Σ) + (L - L⋆)Σ_e(L - L⋆)ᵀ`. Consequently
-`Ric_f(Σ) = 𝒯_{L⋆}(Σ) ≤ 𝒯_L(Σ)` for every `L`, with equality iff `L = L⋆`; and `Ric_f` is
-monotone: `0 ≤ Σ ≤ Σ'` implies `Ric_f(Σ) ≤ Ric_f(Σ')`.
-DECISION: `V = Vᵀ > 0` (the model's measurement noise covariance, needed for `Σ_e⁻¹`); `W` is
-arbitrary (it cancels). -/
-private theorem joseph (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
-    (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ) (_hV : V.PosDef)
-    (S : Matrix (Fin n) (Fin n) ℝ) (_hS : S.PosSemidef) :
-    let Se := C * S * Cᵀ + V
-    let Ls := A * S * Cᵀ * Se⁻¹
-    (∀ L : Matrix (Fin n) (Fin p) ℝ,
-      kfLyap A C W V L S = kfRic A C W V S + (L - Ls) * Se * (L - Ls)ᵀ) ∧
-    kfRic A C W V S = kfLyap A C W V Ls S ∧
-    (∀ L : Matrix (Fin n) (Fin p) ℝ, (kfLyap A C W V L S - kfRic A C W V S).PosSemidef) ∧
-    (∀ L : Matrix (Fin n) (Fin p) ℝ, kfLyap A C W V L S = kfRic A C W V S ↔ L = Ls) ∧
-    ∀ S' : Matrix (Fin n) (Fin n) ℝ, (S' - S).PosSemidef →
-      (kfRic A C W V S' - kfRic A C W V S).PosSemidef :=
-  LinearSystems.kfRic_joseph_form A C W V _hV S _hS
 
 /-- Helper (no book label, Ch. 25 examples): entrywise difference of `2 × 2` matrices. -/
 lemma sub_two_two (a b c d a' b' c' d' : ℝ) :
@@ -5852,129 +3695,6 @@ lemma psd_sub_two_two {a b c a' b' c' : ℝ} (h1 : 0 < a - a')
     (h2 : (b - b') ^ 2 ≤ (a - a') * (c - c')) :
     ((!![a, b; b, c] : Matrix (Fin 2) (Fin 2) ℝ) - !![a', b'; b', c']).PosSemidef := by
   rw [sub_two_two]; exact posSemidef_two_two h1 h2
-
-/-- `l25:pro:observer` The predictions of the Kalman filter satisfy
-`x̂(t+1 | t) = Ax̂(t | t-1) + Bu(t) + L_t(y(t) - ŷ(t | t-1))`, `ŷ(t | t-1) = Cx̂(t | t-1)`, with
-`L_t = AM_t = AΣ(t | t-1)Cᵀ(CΣ(t | t-1)Cᵀ + V)⁻¹`; the prediction error obeys
-`x̃(t+1 | t) = (A - L_tC)x̃(t | t-1) + w(t) - L_tv(t)`, so `Σ(t+1 | t) = 𝒯_{L_t}(Σ(t | t-1))`.
-DECISION: in the linear Gauss–Markov model; the predictions are the filter recursion `kfPred` on
-the observed outputs (equal a.e. to `x̂(t | t-1)`, l25:thm:filter), so the error identity holds for
-every outcome. -/
-private theorem observer (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) (W : Matrix (Fin n) (Fin n) ℝ)
-    (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ) (S₀ : Matrix (Fin n) (Fin n) ℝ)
-    (u : ℕ → Fin m → ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ) (v : ℕ → Ω → Fin p → ℝ)
-    (_hgm : IsGaussMarkov W V μ₀ S₀ x₀ w v) :
-    let x := gmState A B u x₀ w
-    let y := gmOutput C x v
-    let kp := kfPred A B C W V u μ₀ S₀
-    ∀ t : ℕ,
-      let Lt := A * kfGain C V (kp 0 t).2
-      Lt = A * (kp 0 t).2 * Cᵀ * (C * (kp 0 t).2 * Cᵀ + V)⁻¹ ∧
-      (∀ yv : ℕ → Fin p → ℝ, (kp yv (t + 1)).1 =
-        A *ᵥ (kp yv t).1 + B *ᵥ u t + Lt *ᵥ (yv t - C *ᵥ (kp yv t).1)) ∧
-      (∀ ω, x (t + 1) ω - (kp (fun s => y s ω) (t + 1)).1 =
-        (A - Lt * C) *ᵥ (x t ω - (kp (fun s => y s ω) t).1) + w t ω - Lt *ᵥ v t ω) ∧
-      (kp 0 (t + 1)).2 = kfLyap A C W V Lt (kp 0 t).2 :=
-  LinearSystems.kalman_filter_observer_form A B C W V μ₀ S₀ u x₀ w v _hgm
-
-/-- `l25:pro:innovations` The innovations `e(t) = y(t) - Cx̂(t | t-1)` satisfy, for every `t`:
-(i) `e(t) ~ 𝒩(0, CΣ(t | t-1)Cᵀ + V)`, independent of `Y_{t-1}`; (ii) `e(0), …, e(t)` are
-independent, and `Y_t` is an invertible affine function of `(e(0), …, e(t))`.
-DECISION: in the linear Gauss–Markov model; `x̂(t | t-1)` is the filter prediction `kfPred` on the
-observed outputs; `Y_{t-1} = (y(0), …, y(t-1))` (empty for `t = 0`); "invertible affine function"
-is a Mathlib affine equivalence of `(ℝᵖ)^{t+1}`. -/
-private theorem innovations [IsProbabilityMeasure (volume : Measure Ω)] (A : Matrix (Fin n) (Fin n)
-    ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) (W : Matrix (Fin n) (Fin n) ℝ)
-    (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ) (S₀ : Matrix (Fin n) (Fin n) ℝ)
-    (u : ℕ → Fin m → ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ) (v : ℕ → Ω → Fin p → ℝ)
-    (_hgm : IsGaussMarkov W V μ₀ S₀ x₀ w v) :
-    let x := gmState A B u x₀ w
-    let y := gmOutput C x v
-    let kp := kfPred A B C W V u μ₀ S₀
-    let e : ℕ → Ω → Fin p → ℝ := fun t ω => y t ω - C *ᵥ (kp (fun s => y s ω) t).1
-    ∀ t : ℕ,
-      IsGaussianVec (e t) 0 (C * (kp 0 t).2 * Cᵀ + V) ∧
-      IndepFun (e t) (fun ω (i : Fin t) => y i ω) ∧
-      iIndepFun (fun i : Fin (t + 1) => e i) ∧
-      ∃ F : (Fin (t + 1) → Fin p → ℝ) ≃ᵃ[ℝ] (Fin (t + 1) → Fin p → ℝ),
-        ∀ ω, (fun i : Fin (t + 1) => y i ω) = F (fun i => e i ω) :=
-  LinearSystems.kalman_innovations A B C W V μ₀ S₀ u x₀ w v _hgm
-
-/-- `l25:def:are` The algebraic Riccati equation of the filter for `(A, C, W, V)` is
-`Σ = AΣAᵀ + W - AΣCᵀ(CΣCᵀ + V)⁻¹CΣAᵀ` in the unknown `Σ = Σᵀ ≥ 0`; a solution's gain is
-`L = AΣCᵀ(CΣCᵀ + V)⁻¹`, its error matrix `A - LC`, and it is stabilizing if `A - LC` is Schur.
-DECISION: the `IsFilterARESolution` / `IsStabilizingFilterARE`. -/
-private theorem are_spec (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
-    (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ) (S : Matrix (Fin n) (Fin n) ℝ) :
-    (IsFilterARESolution A C W V S ↔ S.PosSemidef ∧
-      S = A * S * Aᵀ + W - A * S * Cᵀ * (C * S * Cᵀ + V)⁻¹ * C * S * Aᵀ) ∧
-    (IsStabilizingFilterARE A C W V S ↔ IsFilterARESolution A C W V S ∧
-      IsSchur (A - A * S * Cᵀ * (C * S * Cᵀ + V)⁻¹ * C)) :=
-  LinearSystems.isFilterARESolution_spec A C W V S
-
-/-- `l25:thm:steady` Let `W = GGᵀ`, `(A, C)` detectable and `(A, G)` stabilizable. Then (i) the
-Riccati iterates from `Σ₀ = 0` satisfy `0 = Σ(0 | -1) ≤ Σ(1 | 0) ≤ Σ(2 | 1) ≤ ⋯` and converge to a
-matrix `Σ̂ = Σ̂ᵀ ≥ 0` solving the algebraic Riccati equation; (ii) `Σ̂` is stabilizing:
-`A - LC` is Schur, `L = AΣ̂Cᵀ(CΣ̂Cᵀ + V)⁻¹`; (iii) `Σ̂` is the only positive semidefinite solution,
-and the only stabilizing solution; (iv) `Σ̂ > 0` iff `(A, G)` is controllable; (v) the iterates
-from any `Σ₀ ≥ 0` converge to `Σ̂`.
-DECISION: `V = Vᵀ > 0` (the model); detectability / stabilizability are the approved discrete-time
-`IsDetectableDT` / `IsStabilizableDT`; "only stabilizing solution" is among the solutions of
-l25:def:are (which are `≥ 0` by definition); controllable is `∃ N, ControllableIn A G N`. -/
-private theorem steady {r : ℕ} (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
-    (G : Matrix (Fin n) (Fin r) ℝ) (V : Matrix (Fin p) (Fin p) ℝ) (_hV : V.PosDef)
-    (_hdet : IsDetectableDT A C) (_hstab : IsStabilizableDT A G) :
-    let W := G * Gᵀ
-    let Ric := fun (S₀ : Matrix (Fin n) (Fin n) ℝ) (t : ℕ) => (kfRic A C W V)^[t] S₀
-    (∀ t, (Ric 0 (t + 1) - Ric 0 t).PosSemidef) ∧
-    ∃ Sh : Matrix (Fin n) (Fin n) ℝ,
-      Tendsto (Ric 0) atTop (𝓝 Sh) ∧ IsFilterARESolution A C W V Sh ∧
-      IsSchur (A - A * Sh * Cᵀ * (C * Sh * Cᵀ + V)⁻¹ * C) ∧
-      IsStabilizingFilterARE A C W V Sh ∧
-      (∀ S, IsFilterARESolution A C W V S → S = Sh) ∧
-      (∀ S, IsStabilizingFilterARE A C W V S → S = Sh) ∧
-      (Sh.PosDef ↔ ∃ N, ControllableIn A G N) ∧
-      ∀ S₀ : Matrix (Fin n) (Fin n) ℝ, S₀.PosSemidef → Tendsto (Ric S₀) atTop (𝓝 Sh) :=
-  LinearSystems.kalman_steady_state A C G V _hV _hdet _hstab
-
-/-- `l25:pro:ssfilter` Under the hypotheses of l25:thm:steady, the steady-state Kalman filter is
-the time-invariant observer `x̂(t+1 | t) = Ax̂(t | t-1) + Bu(t) + L(y(t) - Cx̂(t | t-1))` with
-`L = AΣ̂Cᵀ(CΣ̂Cᵀ + V)⁻¹`. Whatever `x̂(0 | -1)` and `Σ₀`, its error obeys
-`x̃(t+1 | t) = (A - LC)x̃(t | t-1) + w(t) - Lv(t)`, a stable linear system driven by the white noise
-`w(t) - Lv(t)` of covariance `W + LVLᵀ`; its covariance converges to `Σ̂`, the unique solution of
-`Σ̂ = (A - LC)Σ̂(A - LC)ᵀ + W + LVLᵀ`. The error covariance of the optimal filter converges to the
-same `Σ̂`, and the difference of the two tends to zero.
-DECISION: in the linear Gauss–Markov model with `W = GGᵀ`; `Σ̂` is given as the positive
-semidefinite solution of the ARE (unique, l25:thm:steady (iii)); the initial estimate is any
-deterministic `ξ` and `Σ₀` is any initial covariance of the model; the observer runs on the
-observed outputs (`observerPred`); "white" is: mutually independent; "its covariance" is the error
-second-moment matrix `E[x̃x̃ᵀ]` (the error covariance of l25:def:hat); the optimal filter's error
-covariance is `Σ(t | t-1)` (`condErrCov`). -/
-private theorem ssfilter [IsProbabilityMeasure (volume : Measure Ω)] {r : ℕ}
-    (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
-    (G : Matrix (Fin n) (Fin r) ℝ) (V : Matrix (Fin p) (Fin p) ℝ)
-    (_hdet : IsDetectableDT A C) (_hstab : IsStabilizableDT A G) (Sh : Matrix (Fin n) (Fin n) ℝ)
-    (_hSh : IsFilterARESolution A C (G * Gᵀ) V Sh) (μ₀ : Fin n → ℝ)
-    (S₀ : Matrix (Fin n) (Fin n) ℝ) (u : ℕ → Fin m → ℝ) (x₀ : Ω → Fin n → ℝ)
-    (w : ℕ → Ω → Fin n → ℝ) (v : ℕ → Ω → Fin p → ℝ)
-    (_hgm : IsGaussMarkov (G * Gᵀ) V μ₀ S₀ x₀ w v) (ξ : Fin n → ℝ) :
-    let W := G * Gᵀ
-    let x := gmState A B u x₀ w
-    let y := gmOutput C x v
-    let L := A * Sh * Cᵀ * (C * Sh * Cᵀ + V)⁻¹
-    let err : ℕ → Ω → Fin n → ℝ := fun t ω => x t ω - observerPred A B C L u ξ (fun s => y s ω) t
-    (∀ t ω, err (t + 1) ω = (A - L * C) *ᵥ err t ω + w t ω - L *ᵥ v t ω) ∧
-    IsSchur (A - L * C) ∧
-    (∀ t, covMat (fun ω => w t ω - L *ᵥ v t ω) = W + L * V * Lᵀ) ∧
-    iIndepFun (fun t ω => w t ω - L *ᵥ v t ω) ∧
-    Tendsto (fun t => secondMomentMat (err t)) atTop (𝓝 Sh) ∧
-    Sh = (A - L * C) * Sh * (A - L * C)ᵀ + W + L * V * Lᵀ ∧
-    (∀ S, S = (A - L * C) * S * (A - L * C)ᵀ + W + L * V * Lᵀ → S = Sh) ∧
-    Tendsto (fun t => condErrCov x y t t) atTop (𝓝 Sh) ∧
-    Tendsto (fun t => secondMomentMat (err t) - condErrCov x y t t) atTop (𝓝 0) :=
-  LinearSystems.steadyState_filter_error A B C G V _hdet _hstab Sh _hSh μ₀ S₀ u x₀ w v _hgm ξ
 
 end SChap
 
@@ -6885,8 +4605,8 @@ the measurement and time updates)
 Each theorem below is one part of one of George's results above, stated as he states it and
 proved from it: Definition 25.2 (`condEst_spec`, wrapped by `hat_spec`), Lemma 25.1
 (`gaussian_conditioning_psd`, wrapped by `conditioning`), Proposition 25.4 (George's helper
-`gm_cond`, any number `k` of outputs, of which `gaussMarkov_batch_estimate`, wrapped by `batch`,
-is the case `k = s + 1`), Theorem 25.1 (`kalman_measurement_update`, wrapped by `measurement`),
+`gm_cond`, any number `k` of outputs; the book's case is `k = s + 1`), Theorem 25.1
+(`kalman_measurement_update`, wrapped by `measurement`),
 Corollary 25.2 (`kalman_measurement_update_optimal`, wrapped by `cor_measurement`) and
 Proposition 25.5 (`kalman_time_update`, wrapped by `time`). Some parts get no theorem here:
 - of Definition 25.2, `x̂(t | s) = E[x(t) | Y_s]` and `Σ(t | s) = E[(x(t) - x̂)(x(t) - x̂)ᵀ]` are
@@ -9439,13 +7159,8 @@ theorem eq_of_stein_of_isFilterARESolution {r : ℕ} (A : Matrix (Fin n) (Fin n)
     isSchur_of_isFilterARESolution A C G V hV hdet hstab Sh hSh
   have hfix : Sh = (A - L * C) * Sh * (A - L * C)ᵀ + W + L * V * Lᵀ :=
     eq_stein_of_isFilterARESolution A C W V hV Sh hSh
-  have hW : W.PosSemidef := by
-    simpa [conjTranspose_eq_transpose_of_trivial] using posSemidef_self_mul_conjTranspose G
-  have hQ : (W + L * V * Lᵀ).PosSemidef :=
-    hW.add (by simpa using hV.posSemidef.mul_mul_conjTranspose_same L)
-  have huniq := (stein_series hschur hQ).2.2.1
-  exact (huniq S (by rw [← add_assoc]; exact hS)).trans
-    (huniq Sh (by rw [← add_assoc]; exact hfix)).symm
+  exact (hschur.existsUnique_stein hschur.transpose (W + L * V * Lᵀ)).unique
+    (by rw [← add_assoc]; exact hS) (by rw [← add_assoc]; exact hfix)
 
 -- The optimal filter's error covariance converges to Σ̂
 /-- In the setting of `tendsto_secondMomentMat_steadyStateFilter_error` (without the initial

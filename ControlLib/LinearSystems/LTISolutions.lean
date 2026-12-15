@@ -6,6 +6,7 @@ Authors: George J. Pappas, Anand Gokhale
 module
 
 public import ControlLib.LinearSystems.MatrixFunctions
+public import ControlLib.MatrixAlgebra.Triangularization
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 public import Mathlib.Analysis.SpecialFunctions.Complex.Arg
 public import Mathlib.Analysis.SpecialFunctions.Complex.Log
@@ -189,29 +190,10 @@ theorem expm_deriv (A : Matrix (Fin n) (Fin n) ℝ) :
 
 /-! ## From `Foundations/Spectrum.lean` -/
 
-/-- Helper. -/
-lemma complexify_mul {k l p : ℕ} (M : Matrix (Fin k) (Fin l) ℝ) (N : Matrix (Fin l) (Fin p) ℝ) :
-    complexify (M * N) = complexify M * complexify N :=
-  Matrix.map_mul (f := Complex.ofRealHom)
-
-/-- Helper (complexify_expm). -/
+/-- Complexification commutes with the matrix exponential `e^{tA}`. -/
 lemma complexify_expm (A : Matrix (Fin n) (Fin n) ℝ) (t : ℝ) :
     complexify (NormedSpace.exp (t • A)) = NormedSpace.exp ((t : ℂ) • complexify A) := by
-  have hf : Continuous (Complex.ofRealHom.mapMatrix :
-      Matrix (Fin n) (Fin n) ℝ →+* Matrix (Fin n) (Fin n) ℂ) :=
-    continuous_id.matrix_map Complex.continuous_ofReal
-  have := NormedSpace.map_exp (Complex.ofRealHom.mapMatrix :
-      Matrix (Fin n) (Fin n) ℝ →+* Matrix (Fin n) (Fin n) ℂ) hf (t • A)
-  have h2 : (Complex.ofRealHom.mapMatrix : Matrix (Fin n) (Fin n) ℝ →+* Matrix (Fin n) (Fin n) ℂ)
-      (t • A) = (t : ℂ) • complexify A := by
-    ext i j; simp [complexify]
-  rw [h2] at this
-  exact this
-
-/-- Helper (no book label, l15:def:stabilizable): `complexify 1 = 1`. -/
-lemma complexify_one' : complexify (1 : Matrix (Fin n) (Fin n) ℝ) = 1 := by
-  ext i j
-  by_cases h : i = j <;> simp [complexify, Matrix.one_apply, h]
+  rw [Matrix.complexification_exp, Matrix.complexify_smul]
 
 /-! ## From `Foundations/JordanForm.lean` -/
 
@@ -237,42 +219,6 @@ is in Jordan form: upper bidiagonal, every superdiagonal entry is `0` or `1`, an
 def IsJordanForm (J : Matrix (Fin n) (Fin n) ℂ) : Prop :=
   (∀ i j : Fin n, (j : ℕ) ≠ i → (j : ℕ) ≠ (i : ℕ) + 1 → J i j = 0) ∧
   ∀ i j : Fin n, (j : ℕ) = (i : ℕ) + 1 → J i j = 0 ∨ (J i j = 1 ∧ J i i = J j j)
-
-/-! ## From `Foundations/MatrixFunction.lean` -/
-
-/-- `l06:thm:jordanblock` (part: e^{J_k(λ)t}) `e^{J_k(λ)t} = e^{λt}[t^{j-i}/(j-i)!]_{i ≤ j}`. -/
-theorem exp_jordanBlock {𝕂 : Type*} [RCLike 𝕂] (k : ℕ) (μ : 𝕂) (t : ℝ) :
-    NormedSpace.exp ((t : 𝕂) • jordanBlock k μ) = NormedSpace.exp ((t : 𝕂) * μ) •
-      Matrix.of fun i j : Fin k =>
-        if i ≤ j then (t : 𝕂) ^ ((j : ℕ) - i) / (((j : ℕ) - i).factorial : 𝕂) else 0 := by
-  set N := jordanBlock k (0 : 𝕂)
-  have hsplit : (t : 𝕂) • jordanBlock k μ =
-      ((t : 𝕂) * μ) • (1 : Matrix (Fin k) (Fin k) 𝕂) + (t : 𝕂) • N := by
-    rw [jordanBlock_eq_smul_one_add, smul_add, smul_smul]
-  have hcomm : Commute (((t : 𝕂) * μ) • (1 : Matrix (Fin k) (Fin k) 𝕂)) ((t : 𝕂) • N) :=
-    ((Commute.one_left N).smul_left _).smul_right _
-  have h1 : NormedSpace.exp (((t : 𝕂) * μ) • (1 : Matrix (Fin k) (Fin k) 𝕂)) =
-      NormedSpace.exp ((t : 𝕂) * μ) • (1 : Matrix (Fin k) (Fin k) 𝕂) := by
-    rw [← Algebra.algebraMap_eq_smul_one, ← Algebra.algebraMap_eq_smul_one,
-      NormedSpace.algebraMap_exp_comm]
-    rfl
-  have h2 : NormedSpace.exp ((t : 𝕂) • N) = ∑ l ∈ Finset.range k,
-      ((l.factorial : 𝕂)⁻¹ * (t : 𝕂) ^ l) • N ^ l := by
-    rw [NormedSpace.exp_eq_tsum 𝕂]
-    dsimp only
-    rw [tsum_eq_sum (s := Finset.range k)]
-    · refine Finset.sum_congr rfl fun l _ => ?_
-      rw [smul_pow, smul_smul]
-    · intro l hl
-      rw [smul_pow, jordanBlock_zero_pow_eq_zero k l (by simpa using hl), smul_zero,
-        smul_zero]
-  rw [hsplit, Matrix.exp_add_of_commute _ _ hcomm, h1, h2, smul_one_mul]
-  congr 1
-  ext i j
-  rw [sum_smul_jordanBlock_zero_pow_apply, of_apply]
-  split_ifs
-  · rw [div_eq_mul_inv, mul_comm]
-  · rfl
 
 /-! ## From `Foundations/LinearODE.lean` -/
 
@@ -338,23 +284,6 @@ private theorem stm_spec (A : Matrix (Fin n) (Fin n) ℝ) :
   ⟨fun _ _ => rfl, fun x hx t t₀ =>
     (zero_input_t0 A t₀ (x t₀)).2.2 x hx rfl t⟩
 
-/-- Helper (no book label, l07:pro:stm): every complex square matrix has its eigenvalues listed
-with repetition, `χ_B = ∏ (X - μᵢ)`. -/
-theorem exists_charpoly_eq_prod_X_sub_C (B : Matrix (Fin n) (Fin n) ℂ) :
-    ∃ mu : Fin n → ℂ, B.charpoly = ∏ i, (Polynomial.X - Polynomial.C (mu i)) := by
-  have hcard : B.charpoly.roots.card = n := by
-    rw [IsAlgClosed.card_roots_eq_natDegree, charpoly_natDegree_eq_dim, Fintype.card_fin]
-  have hl : B.charpoly.roots.toList.length = n := by rw [Multiset.length_toList, hcard]
-  have hprod : (B.charpoly.roots.toList.map fun a => Polynomial.X - Polynomial.C a).prod =
-      B.charpoly := by
-    rw [← Multiset.prod_coe, ← Multiset.map_coe, Multiset.coe_toList]
-    exact Polynomial.prod_multiset_X_sub_C_of_monic_of_roots_card_eq B.charpoly_monic
-      (by rw [hcard, charpoly_natDegree_eq_dim, Fintype.card_fin])
-  refine ⟨fun i => B.charpoly.roots.toList.get (Fin.cast hl.symm i), ?_⟩
-  refine hprod.symm.trans ?_
-  rw [← Fin.prod_univ_fun_getElem]
-  exact Fintype.prod_equiv (finCongr hl) _ _ fun _ => rfl
-
 /-- Helper (no book label, l07:pro:stm): `det e^{At} = e^{t tr A}`. -/
 theorem det_expm (A : Matrix (Fin n) (Fin n) ℝ) (t : ℝ) :
     (NormedSpace.exp (t • A)).det = Real.exp (t * A.trace) := by
@@ -382,9 +311,7 @@ private theorem stm_props (A : Matrix (Fin n) (Fin n) ℝ) (t s r : ℝ) :
     (NormedSpace.exp ((t - s) • A)).det = Real.exp ((t - s) * A.trace) := by
   have hmul : ∀ a b c : ℝ, NormedSpace.exp ((a - b) • A) * NormedSpace.exp ((b - c) • A) =
       NormedSpace.exp ((a - c) • A) := fun a b c => by
-    rw [← expm_add]
-    congr 1
-    ring
+    rw [← expm_add, sub_add_sub_cancel]
   have hid : ∀ a : ℝ, NormedSpace.exp ((a - a) • A) = 1 := fun a => by
     rw [sub_self, expm_zero]
   have hinv : NormedSpace.exp ((t - s) • A) * NormedSpace.exp ((s - t) • A) = 1 := by rw [hmul, hid]
@@ -518,8 +445,8 @@ theorem exp_smul_apply_mem_span_pow_mul_cexp (B : Matrix (Fin n) (Fin n) ℂ) (m
   classical
   set V := Submodule.span ℂ (Set.range fun p : Fin n × Fin n => fun t : ℝ =>
     (t : ℂ) ^ (p.2 : ℕ) * Complex.exp (mu p.1 * t))
-  obtain ⟨s, lam, hinj, hrange⟩ := exists_injective_range_eq_spectrum B
-  obtain ⟨q, ev, kk, h, M, hM, hA⟩ := exists_eq_mul_jordanMatrix_mul_inv B lam hinj hrange
+  obtain ⟨s, lam, -, hrange⟩ := exists_injective_range_eq_spectrum B
+  obtain ⟨q, ev, kk, h, M, hM, hA⟩ := exists_eq_mul_jordanMatrix_mul_inv B lam hrange
   set σ := finSigmaFinEquiv.trans (finCongr h)
   set μ : Fin q → ℂ := fun b => lam (ev b)
   set J := jordanMatrix μ kk (finSigmaFinEquiv.trans (finCongr h))
@@ -534,7 +461,7 @@ theorem exp_smul_apply_mem_span_pow_mul_cexp (B : Matrix (Fin n) (Fin n) ℂ) (m
         Complex.exp ((t : ℂ) * μ b) *
           if i ≤ j then (t : ℂ) ^ ((j : ℕ) - i) / (((j : ℕ) - i).factorial : ℂ) else 0 := by
       intro t
-      refine (congrFun₂ (exp_jordanBlock (kk b) (μ b) t) i j).trans ?_
+      refine (congrFun₂ (exp_jordanBlock (kk b) (μ b) (t : ℂ)) i j).trans ?_
       rw [Complex.exp_eq_exp_ℂ]
       rfl
     by_cases hij : i ≤ j
@@ -761,8 +688,6 @@ private theorem real_jordan (A : Matrix (Fin 2) (Fin 2) ℝ) (α β : ℝ) (hβ 
       simp [M, Jr, Matrix.mul_apply, Fin.sum_univ_two] <;> linarith [hre 0, hre 1, him 0, him 1]
   refine ⟨hdet, ?_, expm_rotation α β⟩
   rw [Matrix.mul_assoc, hAM, ← Matrix.mul_assoc, Matrix.nonsing_inv_mul _ hdet, Matrix.one_mul]
-
-/-! ## From `Model/DT.lean` -/
 
 /-! ## From `Model/LTI.lean` -/
 
@@ -1264,8 +1189,8 @@ private theorem invariants (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) 
       P hP
   set Q := complexify P
   set Qi := complexify P⁻¹
-  have hQ : Q * Qi = 1 := by rw [← complexify_mul, Matrix.mul_nonsing_inv _ hP, complexify_one']
-  have hQi : Qi * Q = 1 := by rw [← complexify_mul, Matrix.nonsing_inv_mul _ hP, complexify_one']
+  have hQ : Q * Qi = 1 := by rw [← complexify_mul, Matrix.mul_nonsing_inv _ hP, complexify_one]
+  have hQi : Qi * Q = 1 := by rw [← complexify_mul, Matrix.nonsing_inv_mul _ hP, complexify_one]
   have hAh : complexify Ah = Q * complexify A * Qi := by simp only [Ah, complexify_mul, Q, Qi]
   have hA' : complexify A = Qi * complexify Ah * Q := by
     rw [hAh]
@@ -1387,10 +1312,6 @@ private theorem LTI.change_of_basis (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix
       exact mulVec_expm_conj_mulVec A P hP C (t - τ) _
     simp only [hint]
     rw [mulVec_expm_conj_mulVec A P hP C]
-
-/-! ## From `Model/Linearization.lean` -/
-
-/-! ## From `Structure/Controllability.lean` -/
 
 /-! ## From `Model/PhasePortrait.lean` -/
 
@@ -1912,16 +1833,6 @@ sampled-data system are `A_d = e^{AT}` (`exp (T • A)`), `C_d = C` and `D_d = D
 noncomputable def sampledB {ι : Type*} (A : Matrix (Fin n) (Fin n) ℝ)
     (B : Matrix (Fin n) ι ℝ) (T : ℝ) : Matrix (Fin n) ι ℝ :=
   Matrix.of fun i j => ∫ s in (0)..T, (NormedSpace.exp (s • A) * B) i j
-
-/-- `l07:def:zoh` Let `T > 0` be the sampling period. A signal `x` is sampled at `kT`,
-`k = 0, 1, 2, …`, producing `x(kT)`; an input `u` is generated by a zero-order hold from the
-sequence `u(kT)` if `u(t) = u(kT)` for `kT ≤ t < (k+1)T`.
-DECISION: the sampled sequence is `fun k : ℕ => x (k * T)` (no definition needed). -/
-private theorem zoh_spec {ι : Type*} (T : ℝ) (hT : 0 < T) (u : ℝ → ι → ℝ) :
-    IsZOH T u ↔ ∀ k : ℕ, ∀ t, k * T ≤ t → t < (k + 1) * T → u t = u (k * T) := by
-  -- the definition is the book's sentence; `T > 0` is not needed for the unfolding
-  have _ := hT
-  exact Iff.rfl
 
 /-- Helper (no book label, l07:thm:sampled): `s ↦ (B_d(s))ᵢⱼ` has derivative `(e^{As}B)ᵢⱼ`. -/
 lemma hasDerivAt_sampledB_apply (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
@@ -2527,7 +2438,7 @@ complex linear combination of the functions `tʲe^{μᵢt}`, `j < n`.
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Proposition 7.1. -/
 @[blueprint "thm:exists-apply-eq-sum-pow-mul-cexp"
-  (title := "Modes: complex combinations of tʲe^{μt}")
+  (title := "Modes: complex combinations of $t^j e^{\\mu t}$")
   (latexEnv := "lemma")
   (statement := /-- Let $A \in \mathbb{R}^{n\times n}$ with complexification $A_{\mathbb C}$
     (\cref{def:matrix-complexify}), and let $\mu_1, \dots, \mu_n \in \mathbb{C}$ list its
@@ -2566,7 +2477,7 @@ real `t`) is a fixed real linear combination of the functions `tʲe^{αᵢt}cos 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Proposition 7.1. -/
 @[blueprint "thm:exists-apply-eq-sum-pow-mul-exp-mul-cos-add-sin"
-  (title := "Modes: real combinations of tʲe^{αt}cos βt and tʲe^{αt}sin βt")
+  (title := "Modes: real combinations of damped sines and cosines")
   (latexEnv := "lemma")
   (statement := /-- Let $A \in \mathbb{R}^{n\times n}$ with complexification $A_{\mathbb C}$
     (\cref{def:matrix-complexify}), and let $\mu_i = \alpha_i + i\beta_i \in \mathbb{C}$
@@ -4173,7 +4084,7 @@ theorem sampled_output_eq_of_isZOH (A : Matrix (Fin n) (Fin n) ℝ)
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Proposition 7.7. -/
 @[blueprint "thm:hasSum-sampledB"
-  (title := "Computing B_d: the series")
+  (title := "Computing $B_d$: the series")
   (latexEnv := "lemma")
   (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$ and
     $T > 0$, and let $B_d = \int_0^T e^{As}B\,ds$ (\cref{def:sampledB}). Then the series
@@ -4204,7 +4115,7 @@ theorem hasSum_sampledB (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fi
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Proposition 7.7. -/
 @[blueprint "thm:exists-hasSum-sampledB-eq-mul"
-  (title := "Computing B_d: a matrix series times B")
+  (title := "Computing $B_d$: a matrix series times $B$")
   (latexEnv := "lemma")
   (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$ and
     $T > 0$, and let $B_d = \int_0^T e^{As}B\,ds$ (\cref{def:sampledB}). Then there is
@@ -4236,7 +4147,7 @@ theorem exists_hasSum_sampledB_eq_mul (A : Matrix (Fin n) (Fin n) ℝ)
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Proposition 7.7. -/
 @[blueprint "thm:sampledB-eq-inv-mul-exp-sub-one-mul"
-  (title := "Computing B_d: invertible A, inverse on the left")
+  (title := "Computing $B_d$: invertible $A$, inverse on the left")
   (latexEnv := "lemma")
   (statement := /-- Let $A \in \mathbb{R}^{n\times n}$ be invertible, $B \in
     \mathbb{R}^{n\times m}$ and $T > 0$, and let $B_d = \int_0^T e^{As}B\,ds$
@@ -4262,7 +4173,7 @@ theorem sampledB_eq_inv_mul_exp_sub_one_mul (A : Matrix (Fin n) (Fin n) ℝ)
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Proposition 7.7. -/
 @[blueprint "thm:sampledB-eq-exp-sub-one-mul-inv-mul"
-  (title := "Computing B_d: invertible A, inverse on the right")
+  (title := "Computing $B_d$: invertible $A$, inverse on the right")
   (latexEnv := "lemma")
   (statement := /-- Let $A \in \mathbb{R}^{n\times n}$ be invertible, $B \in
     \mathbb{R}^{n\times m}$ and $T > 0$, and let $B_d = \int_0^T e^{As}B\,ds$
@@ -4289,7 +4200,7 @@ theorem sampledB_eq_exp_sub_one_mul_inv_mul (A : Matrix (Fin n) (Fin n) ℝ)
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Proposition 7.7. -/
 @[blueprint "thm:exp-smul-fromBlocks-eq-fromBlocks-exp-sampledB"
-  (title := "Computing B_d: the block exponential")
+  (title := "Computing $B_d$: the block exponential")
   (latexEnv := "lemma")
   (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$ and
     $T > 0$, and let $A_d = e^{AT}$ and $B_d = \int_0^T e^{As}B\,ds$ (\cref{def:sampledB}). Then

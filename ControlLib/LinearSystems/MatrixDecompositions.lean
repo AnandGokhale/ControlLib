@@ -14,6 +14,7 @@ public import Mathlib.LinearAlgebra.Matrix.Charpoly.Eigs
 public import Mathlib.LinearAlgebra.Eigenspace.Matrix
 public import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
 public import ControlLib.MatrixAlgebra.Jordan
+public import ControlLib.MatrixAlgebra.Triangularization
 public import Mathlib.Analysis.Complex.Polynomial.Basic
 public import Mathlib.LinearAlgebra.Eigenspace.Charpoly
 public import Mathlib.LinearAlgebra.Eigenspace.Zero
@@ -32,9 +33,11 @@ public import Architect
 Results of Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter* (1st ed.),
 Chapter 4: invariant subspaces and block forms, diagonalization and the diagonalizability
 criterion, Schur triangularization, Jordan chains, and the symmetric part of a quadratic form.
-The statements and proofs are George Pappas's, from his LinearSystems library; each result is
-proved as one statement (`private`) and stated publicly one part at a time. The singular value
-decomposition is in `ControlLib.LinearSystems.SingularValueDecomposition`.
+The statements and proofs are George Pappas's, from his LinearSystems library; most results are
+proved as one statement (`private`) and stated publicly one part at a time. Schur triangularization
+and the Jordan chain results follow from `Matrix.schur_triangularization_of_charpoly_eq_prod`,
+`Module.End.linearIndependent_of_chain` and `Matrix.mul_eq_mul_jordanBlock_of_chain`. The singular
+value decomposition is in `ControlLib.LinearSystems.SingularValueDecomposition`.
 -/
 
 @[expose] public section
@@ -576,162 +579,6 @@ theorem diagonalizable_iff (A : Matrix (Fin n) (Fin n) ℂ) {s : ℕ} (lam : Fin
       exact ⟨_, _, hdet, hA⟩
   exact ⟨key.trans h12.symm, key⟩
 
-/-- Helper (no book label, l04:thm:schur): a unitary matrix whose first column is a given
-eigenvector direction of `A` for `μ`. -/
-theorem exists_unitary_first_col_eigenvector {𝕜 : Type*} [RCLike 𝕜]
-    (A : Matrix (Fin (n + 1)) (Fin (n + 1)) 𝕜) (μ : 𝕜) (hμ : A.charpoly.IsRoot μ) :
-    ∃ W : Matrix (Fin (n + 1)) (Fin (n + 1)) 𝕜, Wᴴ * W = 1 ∧ ∀ r, (A * W) r 0 = μ * W r 0 := by
-  have hspec : μ ∈ spectrum 𝕜 A := Matrix.mem_spectrum_iff_isRoot_charpoly.mpr hμ
-  rw [spectrum.mem_iff, Matrix.isUnit_iff_isUnit_det, isUnit_iff_ne_zero, not_not] at hspec
-  obtain ⟨v, hv0, hv⟩ := Matrix.exists_mulVec_eq_zero_iff.mpr hspec
-  have hAv : A *ᵥ v = μ • v := by
-    rw [Algebra.algebraMap_eq_smul_one, sub_mulVec, smul_mulVec, one_mulVec, sub_eq_zero] at hv
-    exact hv.symm
-  obtain ⟨x, hx⟩ : ∃ x : EuclideanSpace 𝕜 (Fin (n + 1)), WithLp.ofLp x = v :=
-    ⟨WithLp.toLp 2 v, rfl⟩
-  have hx0 : x ≠ 0 := by
-    rintro rfl
-    rw [WithLp.ofLp_zero] at hx
-    exact hv0 hx.symm
-  have hw1 : ‖((‖x‖ : 𝕜))⁻¹ • x‖ = 1 := norm_smul_inv_norm hx0
-  have hon : Orthonormal 𝕜 (({0} : Set (Fin (n + 1))).domRestrict
-      fun _ => ((‖x‖ : 𝕜))⁻¹ • x) :=
-    ⟨fun _ => hw1, fun i j hij => absurd (Subsingleton.elim i j) hij⟩
-  obtain ⟨b, hb⟩ := hon.exists_orthonormalBasis_extension_of_card_eq (by simp)
-  have hb0 : b 0 = ((‖x‖ : 𝕜))⁻¹ • x := hb 0 rfl
-  have hWu := (EuclideanSpace.basisFun (Fin (n + 1)) 𝕜).toMatrix_orthonormalBasis_mem_unitary b
-  rw [Matrix.mem_unitaryGroup_iff', Matrix.star_eq_conjTranspose] at hWu
-  refine ⟨_, hWu, fun r => ?_⟩
-  have hWr : ∀ r, (EuclideanSpace.basisFun (Fin (n + 1)) 𝕜).toBasis.toMatrix (⇑b) r 0 =
-      ((‖x‖ : 𝕜))⁻¹ * v r := fun r => by
-    change WithLp.ofLp (b 0) r = _
-    rw [hb0, WithLp.ofLp_smul, hx]
-    rfl
-  have := congrFun hAv r
-  simp only [mulVec, dotProduct, Pi.smul_apply, smul_eq_mul] at this
-  rw [Matrix.mul_apply, hWr]
-  simp only [hWr]
-  calc ∑ k, A r k * (((‖x‖ : 𝕜))⁻¹ * v k) = ((‖x‖ : 𝕜))⁻¹ * ∑ k, A r k * v k := by
-        rw [Finset.mul_sum]
-        exact Finset.sum_congr rfl fun k _ => by ring
-    _ = _ := by rw [this]; ring
-
-/-- Helper (no book label, l04:thm:schur): a matrix whose first column is `(c, 0, …, 0)` has
-`χ = (X - c) χ'`, `χ'` the characteristic polynomial of the lower-right block. -/
-theorem charpoly_eq_mul_of_first_col_zero {K : Type*} [CommRing K]
-    (B : Matrix (Fin (n + 1)) (Fin (n + 1)) K) (hB : ∀ i, B (Fin.succ i) 0 = 0) :
-    B.charpoly = (Polynomial.X - Polynomial.C (B 0 0)) *
-      (B.submatrix Fin.succ Fin.succ).charpoly := by
-  rw [Matrix.charpoly, det_succ_column_zero, Fin.sum_univ_succ]
-  have hs : (charmatrix B).submatrix (Fin.succAbove 0) Fin.succ =
-      charmatrix (B.submatrix Fin.succ Fin.succ) := by
-    ext i j
-    by_cases h : i = j
-    · subst h
-      simp
-    · simp [h]
-  have hz : ∀ i : Fin n, (charmatrix B) i.succ 0 = 0 := fun i => by
-    simp [hB, (Fin.succ_ne_zero i)]
-  simp only [hz, mul_zero, zero_mul, Finset.sum_const_zero, add_zero, hs, Fin.val_zero,
-    pow_zero, one_mul, Matrix.charpoly]
-  simp
-
-/-- Helper (no book label, l04:thm:schur): Schur triangularization over `ℝ` or `ℂ`, with the
-diagonal in a prescribed order. -/
-theorem schur_triangularization_rclike {𝕜 : Type*} [RCLike 𝕜] :
-    ∀ (n : ℕ) (A : Matrix (Fin n) (Fin n) 𝕜) (lam : Fin n → 𝕜),
-      A.charpoly = ∏ i, (Polynomial.X - Polynomial.C (lam i)) →
-      ∃ U : Matrix (Fin n) (Fin n) 𝕜, Uᴴ * U = 1 ∧
-        (∀ i j, j < i → (Uᴴ * A * U) i j = 0) ∧ ∀ i, (Uᴴ * A * U) i i = lam i := by
-  intro n
-  induction n with
-  | zero =>
-    intro A lam _
-    exact ⟨1, by simp, fun i => i.elim0, fun i => i.elim0⟩
-  | succ n ih =>
-    intro A lam hA
-    have hroot : A.charpoly.IsRoot (lam 0) := by
-      rw [hA, Polynomial.IsRoot, Polynomial.eval_prod]
-      exact Finset.prod_eq_zero (Finset.mem_univ 0) (by simp)
-    obtain ⟨W, hW, hAW⟩ := exists_unitary_first_col_eigenvector A (lam 0) hroot
-    have hW' : W * Wᴴ = 1 := mul_eq_one_comm.mp hW
-    set B := Wᴴ * A * W with hBdef
-    have hB0 : ∀ i, B i 0 = lam 0 * (1 : Matrix (Fin (n + 1)) (Fin (n + 1)) 𝕜) i 0 := by
-      intro i
-      rw [hBdef, Matrix.mul_assoc, Matrix.mul_apply, ← hW, Matrix.mul_apply, Finset.mul_sum]
-      exact Finset.sum_congr rfl fun r _ => by rw [hAW]; ring
-    have hBs : ∀ i : Fin n, B i.succ 0 = 0 := fun i => by
-      rw [hB0, one_apply_ne (Fin.succ_ne_zero i), mul_zero]
-    have hB00 : B 0 0 = lam 0 := by rw [hB0, one_apply_eq, mul_one]
-    have hcB : B.charpoly = A.charpoly := by
-      rw [hBdef, charpoly_mul_comm, ← Matrix.mul_assoc, hW', Matrix.one_mul]
-    set A' := B.submatrix Fin.succ Fin.succ with hA'
-    have hcA' : A'.charpoly = ∏ i : Fin n, (Polynomial.X - Polynomial.C (lam i.succ)) := by
-      have h1 := charpoly_eq_mul_of_first_col_zero B hBs
-      rw [hcB, hA, Fin.prod_univ_succ, hB00] at h1
-      exact (mul_left_cancel₀ (Polynomial.X_sub_C_ne_zero _) h1).symm
-    obtain ⟨U', hU', htri, hdiag⟩ := ih A' (fun i => lam i.succ) hcA'
-    set V : Matrix (Fin (n + 1)) (Fin (n + 1)) 𝕜 :=
-      Matrix.of (vecCons (vecCons 1 0) fun i => vecCons 0 (U' i)) with hV
-    have hV00 : V 0 0 = 1 := rfl
-    have hV0s : ∀ j : Fin n, V 0 j.succ = 0 := fun _ => rfl
-    have hVs0 : ∀ i : Fin n, V i.succ 0 = 0 := fun _ => rfl
-    have hVss : ∀ i j : Fin n, V i.succ j.succ = U' i j := fun _ _ => rfl
-    have hz : ∀ j : Fin n, ¬ (0 : Fin (n + 1)) = j.succ := fun j h => Fin.succ_ne_zero j h.symm
-    have hVV : Vᴴ * V = 1 := by
-      ext i j
-      have hU'ij : ∀ i j, ∑ k, (starRingEnd 𝕜) (U' k i) * U' k j = if i = j then 1 else 0 :=
-        fun i j => by
-          have := congrFun (congrFun hU' i) j
-          simpa [Matrix.mul_apply, Matrix.one_apply] using this
-      refine Fin.cases ?_ (fun i => ?_) i <;> refine Fin.cases ?_ (fun j => ?_) j <;>
-        simp [Matrix.mul_apply, Fin.sum_univ_succ, hV00, hV0s, hVs0, hVss, hU'ij,
-          Matrix.one_apply, Fin.succ_ne_zero, hz]
-    have hC : Wᴴ * W * V = V := by rw [hW, Matrix.one_mul]
-    refine ⟨W * V, ?_, ?_⟩
-    · rw [conjTranspose_mul, Matrix.mul_assoc, ← Matrix.mul_assoc Wᴴ, hC, hVV]
-    have hUAU : (W * V)ᴴ * A * (W * V) = Vᴴ * B * V := by
-      rw [hBdef, conjTranspose_mul]
-      simp only [Matrix.mul_assoc]
-    rw [hUAU]
-    have hCs0 : ∀ i : Fin n, (Vᴴ * B * V) i.succ 0 = 0 := fun i => by
-      simp [Matrix.mul_apply, Fin.sum_univ_succ, hV00, hV0s, hVs0, hVss, hBs]
-    have hCss : ∀ i j : Fin n, (Vᴴ * B * V) i.succ j.succ = (U'ᴴ * A' * U') i j := fun i j => by
-      simp [Matrix.mul_apply, Fin.sum_univ_succ, hV0s, hVss, hA']
-    have hC00 : (Vᴴ * B * V) 0 0 = lam 0 := by
-      simp [Matrix.mul_apply, Fin.sum_univ_succ, hV00, hVs0, hB00]
-    refine ⟨fun i j hij => ?_, fun i => ?_⟩
-    · induction i using Fin.cases with
-      | zero => exact absurd hij (Fin.not_lt_zero j)
-      | succ i =>
-        induction j using Fin.cases with
-        | zero => exact hCs0 i
-        | succ j => rw [hCss]; exact htri i j (Fin.succ_lt_succ_iff.mp hij)
-    · induction i using Fin.cases with
-      | zero => exact hC00
-      | succ i => rw [hCss]; exact hdiag i
-
-/-- `l04:thm:schur` If `λ₁, …, λₙ` are the eigenvalues of `A`, with repetition, in any order,
-there is a unitary `U` (`UᴴU = I`) with `UᴴAU` upper triangular with diagonal `λ₁, …, λₙ` in that
-order.
-DECISION: "the eigenvalues listed with repetition" is `χ_A = ∏ᵢ (X - λᵢ)`. -/
-private theorem schur (A : Matrix (Fin n) (Fin n) ℂ) (lam : Fin n → ℂ)
-    (hlam : A.charpoly = ∏ i, (Polynomial.X - Polynomial.C (lam i))) :
-    ∃ U : Matrix (Fin n) (Fin n) ℂ, Uᴴ * U = 1 ∧
-      (∀ i j, j < i → (Uᴴ * A * U) i j = 0) ∧ ∀ i, (Uᴴ * A * U) i i = lam i :=
-  schur_triangularization_rclike n A lam hlam
-
-/-- `l04:thm:schur` (part: real) If `A` is real with all eigenvalues real, `U` can be chosen real
-orthogonal (`UᵀU = I`).
-DECISION: "all eigenvalues real, listed with repetition" is `χ_A = ∏ᵢ (X - λᵢ)` in `ℝ[X]`. -/
-private theorem schur_real (A : Matrix (Fin n) (Fin n) ℝ) (lam : Fin n → ℝ)
-    (hlam : A.charpoly = ∏ i, (Polynomial.X - Polynomial.C (lam i))) :
-    ∃ U : Matrix (Fin n) (Fin n) ℝ, Uᵀ * U = 1 ∧
-      (∀ i j, j < i → (Uᵀ * A * U) i j = 0) ∧ ∀ i, (Uᵀ * A * U) i i = lam i := by
-  obtain ⟨U, h1, h2, h3⟩ := schur_triangularization_rclike n A lam hlam
-  rw [conjTranspose_eq_transpose_of_trivial] at h1 h2 h3
-  exact ⟨U, h1, h2, h3⟩
-
 /-- Helper (no book label, l04:pro:sympart): `xᵀQᵀx = xᵀQx`. -/
 theorem dotProduct_transpose_mulVec_eq {K : Type*} [CommRing K] (Q : Matrix (Fin n) (Fin n) K)
     (x : Fin n → K) : x ⬝ᵥ (Qᵀ *ᵥ x) = x ⬝ᵥ (Q *ᵥ x) := by
@@ -796,105 +643,10 @@ def IsJordanChain {K : Type*} [CommRing K] (A : Matrix (Fin n) (Fin n) K) (μ : 
   (∀ i : Fin k, (i : ℕ) = 0 → x i ≠ 0 ∧ (A - μ • (1 : Matrix (Fin n) (Fin n) K)) *ᵥ x i = 0) ∧
   ∀ i j : Fin k, (j : ℕ) = (i : ℕ) + 1 → (A - μ • (1 : Matrix (Fin n) (Fin n) K)) *ᵥ x j = x i
 
-/-- Helper (no book label, l04:lem:chain): along a chain `N x₀ = 0`, `N x_{j+1} = x_j`, one has
-`N^j x_j = x₀`. -/
-theorem pow_apply_chain_eq_head {K V : Type*} [Field K] [AddCommGroup V] [Module K V] (N : V →ₗ[K]
-    V)
-    {k : ℕ} (x : Fin k → V) (hx : ∀ i j : Fin k, (j : ℕ) = (i : ℕ) + 1 → N (x j) = x i)
-    (m : ℕ) (hm : m < k) : (N ^ m) (x ⟨m, hm⟩) = x ⟨0, by omega⟩ := by
-  induction m with
-  | zero => simp
-  | succ m ih =>
-    rw [pow_succ, mul_apply_eq_comp, hx ⟨m, by omega⟩ ⟨m + 1, hm⟩ rfl, ih]
-
-/-- Helper (no book label, l04:lem:chain): a chain `x₀ ≠ 0`, `N x₀ = 0`, `N x_{j+1} = x_j` is
-linearly independent. -/
-theorem linearIndependent_of_chain {K V : Type*} [Field K] [AddCommGroup V] [Module K V]
-    (N : V →ₗ[K] V) : ∀ {k : ℕ} (x : Fin k → V),
-    (∀ i : Fin k, (i : ℕ) = 0 → x i ≠ 0 ∧ N (x i) = 0) →
-    (∀ i j : Fin k, (j : ℕ) = (i : ℕ) + 1 → N (x j) = x i) → LinearIndependent K x := by
-  intro k
-  induction k with
-  | zero => intro x _ _; exact linearIndependent_empty_type
-  | succ k ih =>
-    intro x h0 hs
-    rw [← Fin.snoc_init_self x, linearIndependent_finSnoc]
-    refine ⟨ih _ (fun i hi => h0 _ hi) (fun i j hij => hs _ _ hij), fun hmem => ?_⟩
-    have hle : Submodule.span K (Set.range (Fin.init x)) ≤ LinearMap.ker (N ^ k) := by
-      rw [Submodule.span_le]
-      rintro _ ⟨i, rfl⟩
-      rw [SetLike.mem_coe, LinearMap.mem_ker]
-      change (N ^ k) (x ⟨i, by omega⟩) = 0
-      have hpow : N ^ k = N ^ (k - (i + 1)) * N * N ^ (i : ℕ) := by
-        rw [mul_assoc, ← pow_succ', ← pow_add]
-        congr 1
-        omega
-      rw [hpow, mul_apply_eq_comp, mul_apply_eq_comp, pow_apply_chain_eq_head N x hs i (by
-          omega),
-        (h0 ⟨0, by omega⟩ rfl).2, map_zero]
-    have h1 := hle hmem
-    rw [LinearMap.mem_ker] at h1
-    change (N ^ k) (x ⟨k, by omega⟩) = 0 at h1
-    rw [pow_apply_chain_eq_head N x hs k (by omega)] at h1
-    exact (h0 ⟨0, by omega⟩ rfl).1 h1
-
-/-- `l04:lem:chain` A Jordan chain `x₁, …, x_k` is linearly independent, its span is
-`A`-invariant, and `A[x₁ ⋯ x_k] = [x₁ ⋯ x_k] J_k(λ)`.
-DECISION: "the representation of `A|_{span}` in the basis `x₁, …, x_k` is `J_k(λ)`" is the matrix
-identity the book gives after "that is". -/
-private theorem jordan_chain (A : Matrix (Fin n) (Fin n) ℂ) (μ : ℂ) {k : ℕ} (x : Fin k → Fin n → ℂ)
-    (hx : IsJordanChain A μ x) :
-    LinearIndependent ℂ x ∧ IsInvariant A.mulVecLin (Submodule.span ℂ (Set.range x)) ∧
-    A * Matrix.of (fun r j => x j r) = Matrix.of (fun r j => x j r) * jordanBlock k μ := by
-  obtain ⟨-, h0, hs⟩ := hx
-  have key : ∀ v : Fin n → ℂ,
-      A *ᵥ v = μ • v + (A - μ • (1 : Matrix (Fin n) (Fin n) ℂ)) *ᵥ v := fun v => by
-    rw [Matrix.sub_mulVec, Matrix.smul_mulVec, Matrix.one_mulVec]
-    abel
-  refine ⟨linearIndependent_of_chain (A - μ • (1 : Matrix (Fin n) (Fin n) ℂ)).mulVecLin x
-    (fun i hi => h0 i hi) (fun i j hij => hs i j hij), ?_, ?_⟩
-  · have hgen : ∀ j, A *ᵥ x j ∈ Submodule.span ℂ (Set.range x) := by
-      intro j
-      have hN : (A - μ • (1 : Matrix (Fin n) (Fin n) ℂ)) *ᵥ x j ∈
-          Submodule.span ℂ (Set.range x) := by
-        by_cases hj : (j : ℕ) = 0
-        · rw [(h0 j hj).2]
-          exact zero_mem _
-        · rw [hs ⟨j - 1, by omega⟩ j (by change (j : ℕ) = j - 1 + 1; omega)]
-          exact Submodule.subset_span ⟨_, rfl⟩
-      rw [key]
-      exact add_mem (Submodule.smul_mem _ _ (Submodule.subset_span ⟨j, rfl⟩)) hN
-    have hle : Submodule.span ℂ (Set.range x) ≤
-        (Submodule.span ℂ (Set.range x)).comap A.mulVecLin :=
-      Submodule.span_le.mpr (by rintro _ ⟨j, rfl⟩; exact hgen j)
-    exact hle
-  · ext r j
-    have hsplit : ∀ l : Fin k, x l r * jordanBlock k μ l j =
-        (if l = j then x l r * μ else 0) + (if (j : ℕ) = (l : ℕ) + 1 then x l r else 0) := by
-      intro l
-      simp only [jordanBlock, Matrix.of_apply]
-      by_cases h1 : l = j
-      · subst h1
-        simp
-      · by_cases h2 : (j : ℕ) = l + 1 <;> simp [h1, h2]
-    rw [Matrix.mul_apply, Matrix.mul_apply]
-    simp only [Matrix.of_apply, hsplit, Finset.sum_add_distrib, Finset.sum_ite_eq',
-      Finset.mem_univ, ite_true]
-    change (A *ᵥ x j) r = _
-    rw [key]
-    by_cases hj : (j : ℕ) = 0
-    · rw [(h0 j hj).2, Finset.sum_eq_zero (fun l _ => ite_eq_right (by omega))]
-      simp [mul_comm]
-    · rw [hs ⟨j - 1, by omega⟩ j (by change (j : ℕ) = j - 1 + 1; omega),
-        Finset.sum_eq_single ⟨j - 1, by omega⟩
-          (fun l _ hl => ite_eq_right (fun h => hl (Fin.ext (by simp; omega)))) (by simp),
-        ite_eq_left (by change (j : ℕ) = j - 1 + 1; omega)]
-      simp [mul_comm]
-
 /-! ## The chapter 4 results, one theorem per part
 
-Each theorem below is one part of one of George's results above, stated as he states it and
-proved from it. -/
+Each theorem below is one part of one of George's results, stated as he states it; most are proved
+from the statements above. -/
 
 -- Invariant subspace: a basis extending one of it is invertible
 /-- If `M` is `A`-invariant of dimension `k` and `x₀, …, xₙ₋₁` is a basis whose first `k`
@@ -1400,8 +1152,8 @@ theorem schur_triangularization_of_charpoly {n : ℕ} (A : Matrix (Fin n) (Fin n
     (hlam : A.charpoly = ∏ i, (Polynomial.X - Polynomial.C (lam i))) :
     ∃ U ∈ unitaryGroup (Fin n) ℂ,
       (∀ i j, j < i → (Uᴴ * A * U) i j = 0) ∧ ∀ i, (Uᴴ * A * U) i i = lam i := by
-  obtain ⟨U, hU, htri, hdiag⟩ := schur A lam hlam
-  exact ⟨U, (mem_unitaryGroup_iff' (A := U)).2 hU, htri, hdiag⟩
+  obtain ⟨U, hU, htri, hdiag⟩ := schur_triangularization_of_charpoly_eq_prod A lam hlam
+  exact ⟨U, hU, fun i j hij => htri hij, hdiag⟩
 
 -- Real Schur triangularization
 /-- If a real matrix `A` has only real eigenvalues `λ₀, …, λₙ₋₁` (listed with repetition, in
@@ -1430,8 +1182,9 @@ theorem schur_triangularization_of_charpoly_real {n : ℕ} (A : Matrix (Fin n) (
     (hlam : A.charpoly = ∏ i, (Polynomial.X - Polynomial.C (lam i))) :
     ∃ U ∈ orthogonalGroup (Fin n) ℝ,
       (∀ i j, j < i → (Uᵀ * A * U) i j = 0) ∧ ∀ i, (Uᵀ * A * U) i i = lam i := by
-  obtain ⟨U, hU, htri, hdiag⟩ := schur_real A lam hlam
-  exact ⟨U, (mem_orthogonalGroup_iff' (Fin n) ℝ).2 hU, htri, hdiag⟩
+  obtain ⟨U, hU, htri, hdiag⟩ := schur_triangularization_of_charpoly_eq_prod A lam hlam
+  rw [star_eq_conjTranspose, conjTranspose_eq_transpose_of_trivial] at htri hdiag
+  exact ⟨U, hU, fun i j hij => htri hij, hdiag⟩
 
 -- Symmetric plus antisymmetric: the split is unique
 /-- If `Q = Q_S + Q_A` with `Q_S` symmetric and `Q_A` antisymmetric, then
@@ -1568,7 +1321,8 @@ theorem IsJordanChain.linearIndependent {n : ℕ} {A : Matrix (Fin n) (Fin n) �
     {x : Fin k → Fin n → ℂ}
     (hx : IsJordanChain A μ x) :
     LinearIndependent ℂ x :=
-  (jordan_chain A μ x hx).1
+  Module.End.linearIndependent_of_chain (A - μ • (1 : Matrix (Fin n) (Fin n) ℂ)).mulVecLin x
+    hx.2.1 hx.2.2
 
 -- The span of a Jordan chain is invariant
 /-- The span of a Jordan chain of `A` is `A`-invariant.
@@ -1591,8 +1345,18 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 theorem IsJordanChain.isInvariant_span {n : ℕ} {A : Matrix (Fin n) (Fin n) ℂ} {μ : ℂ} {k : ℕ}
     {x : Fin k → Fin n → ℂ}
     (hx : IsJordanChain A μ x) :
-    IsInvariant A.mulVecLin (Submodule.span ℂ (Set.range x)) :=
-  (jordan_chain A μ x hx).2.1
+    IsInvariant A.mulVecLin (Submodule.span ℂ (Set.range x)) := by
+  refine (Submodule.span_le (p := (Submodule.span ℂ (Set.range x)).comap A.mulVecLin)).2 ?_
+  rintro _ ⟨j, rfl⟩
+  -- column `j` of `A[x₀ ⋯ x_{k-1}] = [x₀ ⋯ x_{k-1}] J_k(μ)`
+  have hcol : A *ᵥ x j = ∑ l, jordanBlock k μ l j • x l := by
+    ext r
+    have := congrFun₂ (mul_eq_mul_jordanBlock_of_chain A μ x (fun i hi => (hx.2.1 i hi).2)
+      hx.2.2) r j
+    simpa [Matrix.mul_apply, mulVec, dotProduct, Finset.sum_apply, mul_comm] using this
+  change A *ᵥ x j ∈ Submodule.span ℂ (Set.range x)
+  rw [hcol]
+  exact Submodule.sum_mem _ fun l _ => Submodule.smul_mem _ _ (Submodule.subset_span ⟨l, rfl⟩)
 
 -- On a Jordan chain, A acts as a Jordan block
 /-- For a Jordan chain `x₀, …, x_{k-1}` of `A` for `μ`, `A[x₀ ⋯ x_{k-1}] = [x₀ ⋯ x_{k-1}] J_k(μ)`.
@@ -1619,6 +1383,6 @@ theorem IsJordanChain.mul_eq_mul_jordanBlock {n : ℕ} {A : Matrix (Fin n) (Fin 
     {k : ℕ} {x : Fin k → Fin n → ℂ}
     (hx : IsJordanChain A μ x) :
     A * Matrix.of (fun r j => x j r) = Matrix.of (fun r j => x j r) * jordanBlock k μ :=
-  (jordan_chain A μ x hx).2.2
+  mul_eq_mul_jordanBlock_of_chain A μ x (fun i hi => (hx.2.1 i hi).2) hx.2.2
 
 end LinearSystems

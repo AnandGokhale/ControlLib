@@ -18,45 +18,35 @@ Classified by the work involved, from reading this file plus spot checks (no pro
 downstream. **Medium:** a real bridge proof or restatement rippling through a few modules; standard
 maths. **Hard:** new theory in ControlLib, or a redefinition many chapters build on.
 
-**Cross-cutting, Medium (high volume): private copies.** Private declarations are not importable,
-so later chapters carry their own copies of earlier bundles: 143 names are declared in more than
-one file under `LinearSystems/`, ~300 extra copies (rough; some are legitimate same names in
-different namespaces). Worst: `LQG` 54, `KalmanFilter` 45, `Controllability/Gramian` 42,
-`StochasticLQ` 38, `Observers` 30. Fix: rewrite later proofs to use the public parts of each
-chapter. Mechanical; suits one module at a time.
+**Done (2026-12-15): repeated proofs.** Every private copy of an earlier chapter's result is gone
+(about 20,000 lines), and so are the second proofs of the Jordan form, Schur triangularization and
+the Stein equation (items 4, 5, 22, 24). `review.md` lists the general lemmas that replaced them
+and the public helpers removed. Notes about private copies in the chapter maps `chNN.md` describe
+the port before this cleanup.
 
 **Easy**
 - 2: `frobNorm A = ‖A‖` (Frobenius).
-- 6: `dotProduct_self_nonneg_real` → `dotProduct_self_star_nonneg`; derive `exp_jordanBlock` from
-  `Matrix.exp_jordanBlock`; the nine `expm_*` helpers → Mathlib; one public `entryCLM` (3 copies).
-- 8: `exists_Icc_mem_nhdsWithin_real`, `complexify_mulVec_ofReal` from ControlLib's;
+- 6: `dotProduct_self_nonneg_real` → `dotProduct_self_star_nonneg`; the nine `expm_*` helpers → Mathlib; one public `entryCLM` (3 copies).
+- 8: `exists_Icc_mem_nhdsWithin_real` from ControlLib's;
   `IsPiecewiseContinuous` as `IsPiecewiseContinuousOn (Ici t₀)`.
 - 9: `lieDeriv` = inline `fderiv` (by definition); bridge `IsODESolutionOn` ↔
   `IsIntegralCurveOn ∧ MapsTo`.
 - 14: `matNormInf M = ‖M‖` (linfty; both are the max row sum), then delete its five helpers;
   `IsNorm` → `VectorNorm`.
 - 17: move `ccf_charpoly` next to `Matrix.companion`, nilpotence lemmas to `MatrixAlgebra/`.
-- 18: derive `isHurwitz_iff_tendsto_expm_mulVec`, `tendsto_of_rec_iff_isSchur` from ControlLib's;
-  make the semidefinite Lyapunov lemma public once (item 16's `truncation_hurwitz` follows).
-- 20: derive `expm_osc` and the three re-stated helpers; delete the duplicate `complexify_add`;
-  add the two Theorem 19.3 corollary nodes.
+- 20: add the two Theorem 19.3 corollary nodes.
 - 21: George's matrix helpers (`lqr_dot_swap`, …) → Mathlib.
-- 23: drop the duplicate `eq_zero_of_integral_eq_zero`.
 - 26: bridge `kfRic A C W V S = riccatiStep Aᵀ Cᵀ W V S` (checked: equal up to `Aᵀᵀ = A` and
-  `add_comm`); discrete-time duality `IsDetectableDT A C ↔ IsStabilizableDT Aᵀ Cᵀ`.
+  `add_comm`).
 - 27: closed loop on `Fin n ⊕ Fin n` (drop `reindex finSumFinEquiv`).
 
 **Medium**
-- Private copies (above).
 - 2: `matNorm2 A = ‖A‖` (L2 operator norm), restate the SVD results and the chapter 10–11 bounds;
   unblocks ControlLib's `toEuclideanCLM` bounds.
 - 3: `matFun` = conditional `tsum`, then `abbrev` (breaks unfolding proofs; low value).
-- 4a: one copy of the ~20 Jordan helpers (make `Jordan.lean`'s public, delete George's; check the
-  statements match exactly).
-- 5: derive George's two Schur statements from `Matrix.schur_triangularization`.
 - 8: `matIntegral M a b = ∫ s in a..b, M s`; reconcile ℤ-time `dtSTM` with ℕ-time
   `discStateTransitionMatrix`.
-- 10: `isLyapunovStableDT_linear_iff` from `exists_bound_pow_iff`; `jacX` → `fderiv`/`HasJacobianAt`.
+- 10: `jacX` → `fderiv`/`HasJacobianAt`.
 - 12 (LTI): restate the LTI chapters on `ContinuousLTI`/`DiscreteLTI`; mechanical per chapter but
   touches every public statement and node.
 - 13: real PBH from `isControllable_iff_hautus` (real-to-complex rank transfer); `dtState` =
@@ -68,10 +58,8 @@ chapter. Mechanical; suits one module at a time.
 - 18/19: observability by duality from chapter 13 (`obsGramian_eq_gramian`); canonical form via
   `ContinuousLTI.companion`; LTV observer results on `stateTransitionMatrix`.
 - 21/22/24: trajectories through `DiscreteSystem.trajectoryFrom`.
-- **22/24/27: one Stein lemma with PSD forcing** next to ControlLib's discrete Lyapunov theorems;
-  replaces four re-proofs (chapters 21, 23, 25, 26).
 - 22: `IsExponentiallyStableDT` → ControlLib's notion.
-- 23: `P_K` equations via `ContinuousLyapunovEquation`; real "Hurwitz ⇒ unique Lyapunov solution".
+- 23: `P_K` equations via `ContinuousLyapunovEquation`.
 - 25: derive chapter 24's conditioning from chapter 25's.
 - 26: `kfRic` as an `abbrev`; `steady` parts from chapter 21; `observerPred` via chapter 18.
 - 27: `kfPredCov`/`kfFiltCov` as components of `kfPred`/`kfFilt`.
@@ -85,15 +73,19 @@ chapter. Mechanical; suits one module at a time.
 - 9: bridge George's six stability notions to ControlLib's (first exit, continuation, `t₀`-to-0
   shift); strengthen ES ⇒ AS and LaSalle.
 - 11: LTV stability in ControlLib's notions (after 8).
-- 4b: George's Jordan layout and `geoMult`/`algMult` counts from `Matrix.jordan_form`.
 - 15: George's `kalZ` as an instance of `KalmanDecomposition`; arbitrary complements.
 - 24: moments through Mathlib `MemLp`/`covariance` (core definitions under four chapters, ~34k
   lines).
 - 25: one Gaussian notion (`HasGaussianLaw`) across chapters 24–26.
 
-**Suggested order:** the Easy batch; then the PSD Stein lemma, `matNorm2 = ‖A‖`, and the
-private-copy cleanup; then item 8 as its own project. Items 24–25 are self-contained and optional
+**Suggested order:** the Easy batch; then `matNorm2 = ‖A‖`; then item 8 as its own project. Items 24–25 are self-contained and optional
 (George's definitions are correct, just not Mathlib's).
+
+**Blueprint PDF (found 2026-12-15): `print.tex` does not compile on this branch.** Three causes:
+eight statements use `\begin{enumerate}[label=…]` but `print.tex` does not load `enumitem`; ten node
+titles have math without `$` (`B_d`, `e^A`, `C_N`, `O_N`, `R^n`); and the book now exceeds TeX's
+default string pool (`TeX capacity exceeded … pool size`), which needs a larger `pool_size`. The web
+version was not checked. Fix before merging to `main`.
 
 **Lint:** CI runs `lake lint` (batteries `unusedArguments`), which `lake build --wfail` does not
 catch. Run it locally after each change. Dropping an unused instance often leaves the same
@@ -161,47 +153,11 @@ copy George's proofs.
 **To fix:** prove `matFun c A = ∑'[SummationFilter.conditional ℕ] k, c k • A ^ k` and turn `matFun`
 into an `abbrev` for it.
 
-## 4. The Jordan form is proved twice (chapters 4 and 6)
+## 4, 5. The second Jordan and Schur proofs (chapters 4 and 6): closed 2026-12-15
 
-**What:** ControlLib had a Jordan form before the port: `MatrixAlgebra/Jordan.lean`, namespace
-`Matrix`, public `Matrix.jordan_form` (any index type, `T : GL n ℂ`, `T A T⁻¹ = jordanMatrix μ k e`),
-with its helpers private in `JordanFormProof`. The port brought George's own proof again:
-
-- `LinearSystems/MatrixDecompositions.lean` (chapter 4): public `IsJordanChain`,
-  `linearIndependent_of_chain`, `pow_apply_chain_eq_head`; private `jordan_chain`. `Jordan.lean`
-  has private copies of the same names.
-- `LinearSystems/MatrixFunctions.lean` (chapter 6): private `jordan_form` and
-  `exists_jordanMatrix_conj_of_chains`, and about 20 public helpers with the same names as private
-  ones in `Jordan.lean`: `nilpotent_chain_basis`, `exists_chains_span_of_nilpotent`,
-  `isJordanChain_of_nilpotent_restrict`, `jordanBlock_eq_smul_one_add`, `jordanBlock_pow_eq_sum`,
-  `jordanBlock_sub_smul_one`, `jordanBlock_zero_pow`, `jordanBlock_zero_pow_eq_zero`,
-  `jordanMatrix_sub_smul_one_pow`, `exists_factor_jordanBlock_pow`,
-  `card_jordanBlocks_add_rank_pow`, `rank_blockDiagonal'_of_factor`,
-  `rank_eq_card_of_eq_mul_of_mul_mul_eq_one`, `rank_jordanMatrix_sub_smul_one_pow`,
-  `rank_sub_smul_one_pow_of_conj`, `sum_ite_val_eq_dite`, `sum_smul_jordanBlock_zero_pow_apply`.
-- Chapter 7 (in progress): new public helper `exists_eq_mul_jordanMatrix_mul_inv` in
-  `MatrixFunctions.lean`, George's block layout `finSigmaFinEquiv.trans (finCongr h)` with
-  eigenvalues from an injective listing of the spectrum. It is a special case of
-  `Matrix.jordan_form`.
-
-**Why:** George's chapter 6 statements need the `Fin` block layout, the spectrum listing and the
-multiplicity counts (`geoMult`, `algMult`), which `Matrix.jordan_form` does not give, so his proof
-came along whole.
-
-**To fix:** make the `Jordan.lean` helpers public (one copy), derive George's layout version and the
-multiplicity counts from `Matrix.jordan_form` plus those helpers, and delete the copies in
-`MatrixFunctions.lean` and `MatrixDecompositions.lean`.
-
-## 5. Schur triangularization is proved twice (chapter 4)
-
-**What:** `schur_triangularization_of_charpoly` and `schur_triangularization_of_charpoly_real`
-(`LinearSystems/MatrixDecompositions.lean`, George's statement and proof) next to ControlLib's
-`Matrix.schur_triangularization` (`MatrixAlgebra/Triangularization.lean`). The helper
-`exists_unitary_first_col_eigenvector` is public in `MatrixDecompositions.lean` and private in
-`Triangularization.lean`.
-
-**To fix:** derive George's statements from `Matrix.schur_triangularization` and delete his proof
-and the duplicated helper.
+`exists_eq_mul_jordanMatrix_mul_inv` (George's `Fin` block layout) now comes from
+`Matrix.jordan_form`, and George's two Schur statements from
+`Matrix.schur_triangularization_of_charpoly_eq_prod`. The copied helpers are deleted.
 
 ## 6. Small duplicated helpers
 
@@ -209,17 +165,14 @@ and the duplicated helper.
   (namespace `LinearSystems`) and in `MatrixAlgebra/BlockForms.lean` (namespace `Lure`). Mathlib's
   `dotProduct_self_star_nonneg` covers it (`star` is the identity on `ℝ`); keep one or use Mathlib's.
 
-- `exp_jordanBlock` (chapter 7): George's `LinearSystems.exp_jordanBlock` (`t : ℝ`, cast to `𝕂`) in
-  `LinearSystems/LTISolutions.lean` is a special case of ControlLib's `Matrix.exp_jordanBlock`
-  (`t : 𝕂`, `MatrixAlgebra/Jordan.lean`). Derive George's from it, or use it directly.
 - George's matrix-exponential helpers (chapter 7, public in `LTISolutions.lean`): `continuous_expm`,
   `expm_zero`, `hasDerivAt_expm`, `expm_commute`, `expm_add`, `expm_mul_expm_neg`,
   `expm_similarity`, `isUnit_det_expm`, `det_expm` repeat Mathlib/ControlLib facts about
   `exp (t • A)` (`NormedSpace.exp_continuous`, `hasDerivAt_exp_smul_const`,
   `Matrix.exp_add_of_commute`, `Matrix.exp_conj'`, `Matrix.isUnit_exp`, `det_exp_eq_exp_trace`).
   Make them private or replace their uses.
-- `entryCLM` (chapter 7): private in `LTISolutions.lean` and in
-  `Stability/Continuous/LyapunovEquation.lean`. One public copy would serve both.
+- `entryCLM`: private in `LTISolutions.lean` and in `Stability/Continuous/LyapunovEquation.lean`,
+  public in `LTIStability.lean`. One public copy would serve all three.
 
 How this list was made (2026-12-14): every declaration name in the ported files was checked
 against the rest of ControlLib, plus the duplicates already recorded in the chapter files. A
@@ -243,7 +196,6 @@ continuous on an interval:
   vector values); the latter is the special case.
 - `matIntegral` (entrywise) vs Mathlib's `∫ s in a..b, M s`.
 - `exists_Icc_mem_nhdsWithin_real` vs ControlLib's `exists_Icc_mem_nhdsWithin`.
-- `complexify_mulVec_ofReal`: public in `LTVSolutions.lean`, private in `MatrixAlgebra/Jordan.lean`.
 
 **To fix:** generalize ControlLib's `stateTransitionMatrix` lemmas from `Continuous A` to
 piecewise-continuous (locally integrable) `A` on an interval, then derive George's statements from
@@ -292,13 +244,9 @@ remove his notions; `IsODESolutionOn` becomes an abbreviation of the Mathlib pai
 - George's discrete-time notions `IsLyapunovStableDT`, `IsAsymptoticallyStableDT` (on `D`, from
   `t = 0`, Euclidean norm) next to ControlLib's `DiscreteSystem.Stable`,
   `LocallyAsymptoticallyStable` on `DiscreteLTI` (`DiscreteSystem` trajectories, sup norm).
-  `isLyapunovStableDT_linear_iff` re-proves ControlLib's `Matrix.exists_bound_pow_iff` in that
-  notion.
 - `jacX` (Jacobian in `x` of `f(x, u)`) next to ControlLib's `HasJacobianAt` and inline `fderiv`.
-- `ExpDecay`, a copy of `entryCLM` (ControlLib's is private), `transposeCLM`.
-- George's LTI growth helpers, of which `MatrixAlgebra/Jordan.lean` already has private copies;
-  the Lyapunov-integral helpers (`lyapunov_integral_aux`, `lyapunov_unique_aux`) next to
-  `ContinuousLTV.lyapunovIntegral` / `IsHurwitz.exists_posDef_unique_solution_continuous_lyapunov`.
+- `entryCLM` (item 6), `transposeCLM`, and the Lyapunov-integral helper `lyapunov_integral_aux` next
+  to `ContinuousLTV.lyapunovIntegral`.
 - All matrix norms are `matNorm2` (item 2), which blocks reusing ControlLib's
   `toEuclideanCLM`-norm bounds (`IsHurwitzWithRate.exists_norm_toEuclideanCLM_exp_le`).
 
@@ -372,16 +320,12 @@ input classes (`IsBIBOStable`: `Admissible` inputs from `t = 0` through `forcedO
 `IsUniformlyBIBOStable`: piecewise-continuous inputs from every `t₀ ≥ 0` through
 `ltvZeroStateOutput`), bridged by `uniformlyBIBOStable_const_iff`; `IsISSWith` / `IsISS` next to
 ControlLib's `ExponentiallyIncrementallyInputToStateStableWith` / `InputToStateStable`;
-discrete-time BIBO in ℤ time (item 8); private copies, with proofs, of four bundles private in the
-chapter 8–10 modules (`ltv_variation_of_constants`,
-`isAsymptoticallyStable_linear_iff_expm_tendsto`, `lieDeriv_quadForm_linear`,
-`isGloballyExponentiallyStable_linear_of_lyapunov_eq`).
+discrete-time BIBO in ℤ time (item 8).
 
 **To fix:** replace `matNormInf` by Mathlib's norm under a local instance (a bridge
 `matNormInf M = ‖M‖`) and delete the helpers; drop `IsNorm` for `VectorNorm` in the proofs;
 unify the two BIBO input classes; derive `IsISSWith` from ControlLib's incremental notion once
-item 8 gives Carathéodory solutions for piecewise-continuous coefficients; replace the four
-private copies by the public parts of their chapters.
+item 8 gives Carathéodory solutions for piecewise-continuous coefficients.
 
 ## 15. Kalman decomposition (chapter 15, from the coverage check, 2026-12-14)
 
@@ -397,9 +341,7 @@ no input–output content). ControlLib's blocks are ordered `cuo, co, uuo, uo` =
 
 Ported 2026-12-14 (`KalmanDecomposition/Stabilizability.lean`, `ch15.md`), which adds:
 `ControllableIn` as a definition (chapter 13 inlined it); `invariant_inf_sup` kept as a private
-copy of Mathlib's `invtSubmodule.inf_mem` / `sup_mem`; private copies of
-`lieDeriv_quadForm_linear` and `isGloballyExponentiallyStable_linear_of_lyapunov_eq` (third copies
-after item 14); George's `rank_eq_iff_det_mul_transpose_ne_zero` and other matrix helpers public.
+copy of Mathlib's `invtSubmodule.inf_mem` / `sup_mem`; George's `rank_eq_iff_det_mul_transpose_ne_zero` and other matrix helpers public.
 
 **To fix:** generalize `unobservableSubspace` (its invariance proof is Cayley–Hamilton, no ℂ
 needed) and `KalmanDecomposition` to any field, add `unobservableSubspace = ker 𝒪`, then make
@@ -417,15 +359,13 @@ could use ControlLib's `ContinuousLyapunovEquation`. `truncation_error_bound` an
 `truncation_lower_bound` keep two hypotheses George's own comments mark as unneeded (`hgap`,
 `hr0`), per the "George's statement as written" rule.
 
-Ported 2026-12-15 (`Realization.lean`, `ch16.md`), which adds: sixteen private copies, with
-George's proofs, of chapter 7, 14 and 15 bundles (`duality`, `kalman_form`, `io_map`,
-`variation_of_constants`, … — listed in `ch16.md`); the helper `spectrum_complexify_conj_inv`
+Ported 2026-12-15 (`Realization.lean`, `ch16.md`), which adds the helper `spectrum_complexify_conj_inv`
 (the `P⁻¹AP` form of ControlLib's `spectrum_complexify_conj`).
 
-**To fix:** replace the private copies by the public parts of their chapters; add the bridge to
+**To fix:** add the bridge to
 `LinearMap.singularValues`; restate with `algMult`/`geoMult` and
-`ContinuousLyapunovEquation`; drop the unneeded hypotheses; use the general lemma of item 18
-("`Q ⪰ 0` plus observability gives Hurwitz") for `truncation_hurwitz`.
+`ContinuousLyapunovEquation`; drop the unneeded hypotheses. `truncation_hurwitz` keeps its own
+proof: the semidefinite Lyapunov lemma (item 18) has different hypotheses.
 
 ## 17. State feedback (chapter 17, from the coverage check, 2026-12-14)
 
@@ -439,8 +379,7 @@ nilpotence helpers `isNilpotent_iff_charpoly_eq_X_pow`, `isNilpotent_iff_spectru
 `t₀` while the chapter 11 notions start at `t₀ ≥ 0`.
 
 Ported 2026-12-15 (`StateFeedback.lean`, `ch17.md`). `IsCTSolution` (Definition 5.1, George's
-classical solution with feedback) is a fifth solution notion (item 1). The private copies of
-earlier bundles listed in `ch16.md` recur here where chapter 17's proofs use them.
+classical solution with feedback) is a fifth solution notion (item 1).
 
 **To fix:** move `ccf_charpoly` next to `Matrix.companion` and the nilpotence lemmas to
 `MatrixAlgebra/`; relate `slidingGramian` to `ltvGramian`; with item 12, a feedback constructor
@@ -450,21 +389,15 @@ on `ContinuousLTI` for the closed loop `⟨A + BK, B, C, D⟩`.
 
 **What:** George's `IsStateObserver`, `IsStabilizingObserverController`, `obsSlidingGramian`,
 `weightedObsSlidingGramian` are kept (ControlLib's only observer is the nonlinear contraction
-`observer_design`, weaker in the linear case). George's `obsg_isHurwitz_of_lyap` ("`AᵀP + PA ⪯
-−CᵀC`, `P ≻ 0`, `(A, C)` observable ⇒ Hurwitz") is a general Lyapunov result that ControlLib's
-`isHurwitz_of_continuousLyapunovEquation` (needs `Q ≻ 0`) does not cover; chapter 16 needs the
-same fact. George's helpers `isHurwitz_iff_tendsto_expm_mulVec` and `tendsto_of_rec_iff_isSchur`
-duplicate ControlLib's `isHurwitz_iff_tendsto_exp` / `isSchur_iff_tendsto_pow`. Chapter 18's LTV
+`observer_design`, weaker in the linear case). The semidefinite Lyapunov result is now public once,
+`isHurwitz_of_lyapunov_of_isDetectable` (`KalmanDecomposition/Stabilizability.lean`). Chapter 18's LTV
 section assumes `A`, `C` continuous on ℝ (ControlLib's own setting), unlike chapters 8–11.
 
-**To fix:** state the semidefinite Lyapunov lemma once, next to ControlLib's Lyapunov-equation
-theorems, and use it in chapters 16 and 18; derive the two helpers from ControlLib's theorems;
-put the observer sliding Gramians next to chapter 17's; state "observable for every `T > 0`" as
+**To fix:** put the observer sliding Gramians next to chapter 17's; state "observable for every `T > 0`" as
 ControlLib's `IsObservable` once the chapter 14 bridge exists; restate the LTV observer results
 on ControlLib's `stateTransitionMatrix`.
 
-**Port note (2026-12-15):** `Observers.lean` keeps George's private copies of the earlier
-chapters' bundles, plus the observer duals `eq_zero_of_isNilpotent_sub_mul_of_le` and
+**Port note (2026-12-15):** `Observers.lean` keeps the observer duals `eq_zero_of_isNilpotent_sub_mul_of_le` and
 `exists_isNilpotent_sub_mul_of_rank_eq` of chapter 17's deadbeat parts (same content after
 transposing); `tendsto_of_rec_iff_isSchur` is tagged though it duplicates ControlLib's
 `isSchur_iff_tendsto_pow`. `spectrum_blk_subset_spectrum_sub_mul_of_isObsvBasis` is more general
@@ -481,30 +414,23 @@ observable canonical form `ocfA`, `ocfC` (`ocfC` is the `C` field of `Continuous
 `ocfA` is `(Matrix.companion α)ᵀ` up to George's layout), next to ControlLib's algebraic
 `IsObservable`, `observabilityMatrix`, `unobservableSubspace` (ℂ only, item 15),
 `hautusObservabilityMatrix`. `obsGramianInf` is the chapter 10 Lyapunov integral with
-`Q = CᵀC`, not syntactically. Ten chapter 13 bundles are re-stated privately here (statements
-only; the proofs assemble the public chapter 13 parts).
+`Q = CᵀC`, not syntactically.
 
 **To fix:** dual of item 13: with item 12, put `ObservableOn` / `obsGramian` on `ContinuousLTI`
 and derive them from the chapter 13 notions by duality (`obsGramian_eq_gramian`) instead of
 keeping a parallel copy; make `IsObservable` the algebraic characterization; express `ocfA`,
-`ocfC` through `ContinuousLTI.companion`; drop the re-stated chapter 13 bundles once chapter 14's
-proofs use the public parts directly.
+`ocfC` through `ContinuousLTI.companion`.
 
 ## 20. Output regulation (chapter 19, 2026-12-15)
 
 **What:** `LinearSystems/OutputRegulation.lean` keeps George's `SolvesOutputRegulation`,
-`regMatrix` (`fromBlocks A B C 0`) and `exoClass`, and his helper closure public. Duplicates:
-George's `expm_osc` is ControlLib's `expm_rotation`; `charpoly_toℂ_eq_map_ofRealHom`,
-`forall_observableOn_iff_transpose`, `tendsto_pow_mulVec_of_isSchur` restate ControlLib facts under
-George's names; `Realization.lean` (chapter 16) carries a `complexify_add` that duplicates
-`MatrixAlgebra/Complexify.lean`. Theorem 19.3's existence and placement claims have no node:
+`regMatrix` (`fromBlocks A B C 0`) and `exoClass`, and his helper closure public. Theorem 19.3's existence and placement claims have no node:
 they are chapter 17's `isStabilizable_iff_exists_isHurwitz_add_mul` /
 `controllableOn_iff_forall_isConjClosed_exists_charpoly_eq_prod` applied to the augmented pair
 plus the new augmented-pair parts. The disturbance-observer update form is chapter 18's
 `predictionObserver_update_eq` applied to the augmented system.
 
-**To fix:** derive George's duplicate helpers from ControlLib's and drop them; delete
-`Realization.lean`'s `complexify_add`; optionally add the two Theorem 19.3 corollaries as nodes.
+**To fix:** optionally add the two Theorem 19.3 corollaries as nodes.
 
 ## 21. Finite-horizon LQR (chapter 20, 2026-12-15)
 
@@ -524,14 +450,9 @@ duplicate matrix helpers from Mathlib; connect the Thompson example to `riccatiS
 **What:** `LinearSystems/InfiniteHorizonLQR.lean` keeps George's `ihlqrCost` (an `ℝ≥0∞`-valued
 supremum), `ihlqrValue`, `IsDARESolution`, `IsStabilizingDARESolution`, `IsRecedingHorizonLaw`,
 and his own `IsExponentiallyStableDT` (ControlLib has
-`DiscreteLTI.locallyExponentiallyStable_iff_isSchur`). George's Stein-equation helpers
-(existence for semidefinite forcing, `exists_stein_solution`) cover what ControlLib's
-`DiscreteLyapunovEquation` theorems (positive-definite forcing) do not; chapters 23, 25, 26 need
-the same semidefinite version. Copies of ControlLib-private chapter 17 bundles (`deadbeat`,
-`dt_placement`) are private here.
+`DiscreteLTI.locallyExponentiallyStable_iff_isSchur`).
 
-**To fix:** state Stein existence/uniqueness once for positive-semidefinite forcing next to
-ControlLib's discrete Lyapunov theorems; replace `IsExponentiallyStableDT` by ControlLib's notion;
+**To fix:** replace `IsExponentiallyStableDT` by ControlLib's notion;
 write the trajectories with `DiscreteSystem.trajectoryFrom`.
 
 ## 23. Continuous-time LQR (chapter 22, 2026-12-15)
@@ -540,29 +461,21 @@ write the trajectories with `DiscreteSystem.trajectoryFrom`.
 `ihlqrValueCT`, `IsRiccatiDESolution`, `IsCARESolution`, `ricF`, `zeroInputCost`; its trajectories
 use George's `IsCTSolutionOn` (piecewise-continuous inputs, item 1), not ControlLib's
 `ContinuousLTI`. The `P_K` equation is written inline rather than as ControlLib's
-`ContinuousLyapunovEquation`; ControlLib has no real "Hurwitz ⇒ unique Lyapunov solution" theorem,
-so `kleinman_care_existsUnique_lyapunov` carries it. George's `eq_zero_of_integral_eq_zero` is
-already in `Controllability/Gramian.lean`. Chapter 17 and chapter 22 both have a Kleinman
+`ContinuousLyapunovEquation`. Chapter 17 and chapter 22 both have a Kleinman
 iteration result (state feedback vs. CARE).
 
-**To fix:** state the `P_K` equations through `ContinuousLyapunovEquation`; add the real Hurwitz ⇒
-unique Lyapunov solution theorem and derive the Kleinman part from it; drop the duplicate
-integral lemma; relate the two Kleinman results.
+**To fix:** state the `P_K` equations through `ContinuousLyapunovEquation`; relate the two Kleinman results.
 
 ## 24. Random vectors and stochastic LQ control (chapter 23, 2026-12-15)
 
 **What:** `LinearSystems/StochasticLQ.lean` keeps George's probability definitions
 (`HasFiniteSecondMoments`, `meanVec`, `covMat`, `secondMomentMat`, `crossCovMat`) rather than
 Mathlib's `MemLp x 2`, `covariance`/`variance`; `stochTraj` duplicates ControlLib's
-`DiscreteSystem.trajectoryFrom` (pathwise, per ω). The Stein results (`steady`) are stated with
-positive-semidefinite forcing, more general than ControlLib's
-`IsSchur.exists_posDef_unique_solution_discrete_lyapunov` (positive-definite forcing); chapters 25
-and 26 re-prove the same Stein facts in George's library. `transpose_covMat` /
+`DiscreteSystem.trajectoryFrom` (pathwise, per ω). `transpose_covMat` /
 `transpose_secondMomentMat` are kept beside the PSD theorems because they need no integrability.
 
 **To fix:** define the moments through Mathlib (`MemLp`, `covariance`), `stochTraj` through
-`trajectoryFrom`; generalise ControlLib's Stein lemma to PSD forcing and derive `steady`, chapter
-25's `uncorrelated`/`moments`/`ssfilter` and chapter 26's Stein parts from it.
+`trajectoryFrom`.
 
 ## 25. Linear estimation (chapter 24, 2026-12-15)
 
@@ -583,25 +496,19 @@ equals chapter 20's `riccatiStep Aᵀ Cᵀ W V` (up to `add_comm`), and the `ste
 chapter 21's DARE results at `(Aᵀ, Cᵀ, W, V)` with their own proofs; `IsFilterARESolution` equals
 `S ⪰ 0 ∧ IsDARESolution Aᵀ Cᵀ W V S` only when `V ≻ 0`. `observerPred` duplicates the chapter 18
 prediction observer (a recursion hypothesis there). George's `IsAffineIn` machinery carries the
-pointwise Gaussian predicate (item 25). ControlLib lacks the discrete-time bridge
-`IsDetectableDT A C ↔ IsStabilizableDT Aᵀ Cᵀ`.
+pointwise Gaussian predicate (item 25).
 
-**To fix:** make `kfRic` an abbreviation of `riccatiStep Aᵀ Cᵀ W V`; add the discrete-time
-duality bridge and derive the `steady` parts from chapter 21; state `observerPred` through the
+**To fix:** make `kfRic` an abbreviation of `riccatiStep Aᵀ Cᵀ W V`; derive the `steady` parts from chapter 21; state `observerPred` through the
 chapter 18 observer.
 
 ## 27. LQG control (chapter 26, 2026-12-15)
 
 **What:** `LinearSystems/LQG.lean` keeps George's `kfPredCov`/`kfFiltCov`, which duplicate the
-covariance components of chapter 25's `kfPred`/`kfFilt`; George's `stein_unique`,
-`stein_iter_tendsto` and `covMat_rec_tendsto` re-prove chapter 23's Stein facts (item 24). The
-closed-loop Schur statement goes through `reindex finSumFinEquiv`, unnecessary with ControlLib's
-`IsSchur` on any `Fintype`. As in chapters 23–25, several declarations private in one module are
-re-copied (private) into the next because private names are not importable.
+covariance components of chapter 25's `kfPred`/`kfFilt`. The closed-loop Schur statement goes
+through `reindex finSumFinEquiv`, unnecessary with ControlLib's `IsSchur` on any `Fintype`.
 
-**To fix:** define `kfPredCov`/`kfFiltCov` as the components of `kfPred`/`kfFilt`; derive the
-Stein parts from one PSD-forcing Stein lemma; state the closed loop on `Fin n ⊕ Fin n`; make the
-re-copied private helpers public once, in the module that owns them.
+**To fix:** define `kfPredCov`/`kfFiltCov` as the components of `kfPred`/`kfFilt`; state the
+closed loop on `Fin n ⊕ Fin n`.
 
 ## 7. Related notes recorded in the chapter files
 

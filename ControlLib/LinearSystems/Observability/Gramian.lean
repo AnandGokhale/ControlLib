@@ -223,153 +223,6 @@ lemma rank_fromRows_eq (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin p) (Fin
 
 end S5
 
-/-! ## From `Structure/Controllability.lean` -/
-
-section S9
-
-open Matrix MeasureTheory intervalIntegral Filter Topology
-open scoped Matrix
-variable {n m p : ℕ}
-variable {ι κ : Type*} [Fintype ι] [Fintype κ]
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l13:thm:pbheig` — NOT controllable iff some nonzero left
-eigenvector `η` of `A` (over `ℂ`) satisfies `ηᵀB = 0`. -/
-private theorem not_controllableOn_iff_exists_left_eigvec (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) {T : ℝ} (hT : 0 < T) :
-    ¬ ControllableOn A B T ↔
-      ∃ (η : Fin n → ℂ) (μ : ℂ), η ≠ 0 ∧ η ᵥ* complexify A = μ • η ∧ η ᵥ* complexify B = 0 :=
-  -- assembled from the public chapter 13 parts (the bundle is private there)
-  (not_controllableOn_iff_exists_left_eigenvector A B hT).trans
-    ⟨fun ⟨η, h0, μ, hA, hB⟩ => ⟨η, μ, h0, hA, hB⟩, fun ⟨η, μ, h0, hA, hB⟩ => ⟨η, h0, μ, hA, hB⟩⟩
-
-/-- Helper (gramianInf_unique). -/
-private lemma gramianInf_unique (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (hA : IsHurwitz A) (W : Matrix (Fin n) (Fin n) ℝ) (hW : A * W + W * Aᵀ = -(B * Bᵀ)) :
-    W = gramianInf A B :=
-  -- assembled from the public chapter 13 parts (the bundle is private there)
-  eq_gramianInf_of_lyapunov A B hA W hW
-
-/-- Helper (gramianInf_posDef_iff). -/
-private lemma gramianInf_posDef_iff (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (hA : IsHurwitz A) :
-    (gramianInf A B).PosDef ↔ ∀ T, 0 < T → ControllableOn A B T :=
-  -- assembled from the public chapter 13 parts (the bundle is private there)
-  gramianInf_posDef_iff_controllableOn A B hA
-
-/-- `l13:thm:infinite` — if `A` is Hurwitz, `W_{c,∞}` exists (the integrals
-converge), is the unique solution of `AW + WAᵀ = −BBᵀ`, and is positive definite
-iff the system is controllable. -/
-private theorem gramianInf_spec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (hA : IsHurwitz A) :
-    (∀ i j, IntegrableOn (fun t => (NormedSpace.exp ((t : ℝ) • A) * B * Bᵀ * (NormedSpace.exp ((t :
-        ℝ) • A))ᵀ) i j) (Set.Ioi 0)) ∧
-    A * gramianInf A B + gramianInf A B * Aᵀ = -(B * Bᵀ) ∧
-    (∀ W, A * W + W * Aᵀ = -(B * Bᵀ) → W = gramianInf A B) ∧
-    ((gramianInf A B).PosDef ↔ ∀ T, 0 < T → ControllableOn A B T) :=
-  -- assembled from the public chapter 13 parts (the bundle is private there)
-  ⟨fun i j => by simpa only [Matrix.mul_assoc] using integrableOn_conj A hA (B * Bᵀ) i j,
-    lyap_gramianInf A B hA, eq_gramianInf_of_lyapunov A B hA,
-    gramianInf_posDef_iff_controllableOn A B hA⟩
-
-/-- `l13:thm:infinite` (part: positive definite iff some, equivalently every, `W_c(0,T)`)
-— coverage addendum. Omitted clause, verbatim: "$W_{c,\infty}$ is
-positive definite if and
-only if $W_c(0, T)$ is positive definite for some (equivalently, every) $T > 0$".
-The approved statement has `(gramianInf A B).PosDef ↔ ∀ T, 0 < T → ControllableOn A B T`,
-which goes through controllability rather than `W_c(0, T)` and has no "for some". -/
-private theorem gramianInf_posDef_iff_gramian (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (hA : IsHurwitz A) :
-    ((gramianInf A B).PosDef ↔ ∃ T, 0 < T ∧ (gramian A B T).PosDef) ∧
-    ((gramianInf A B).PosDef ↔ ∀ T, 0 < T → (gramian A B T).PosDef) :=
-  -- assembled from the public chapter 13 parts (the bundle is private there)
-  ⟨gramianInf_posDef_iff_exists_gramian_posDef A B hA,
-    gramianInf_posDef_iff_forall_gramian_posDef A B hA⟩
-
-/-- `l13:thm:surjective` Controllable on `[0, T]` iff `𝓛_r` is onto `ℝⁿ`; the range of
-`𝓛_r` is the set reachable from the origin at time `T`; the set reachable from `x(0)` is
-the affine set `e^{AT}x(0) + 𝓡(𝓛_r)`.
-DECISION: `𝓡(𝓛_r)` is the image of the admissible inputs under `reachOp`. -/
-private theorem controllableOn_iff_reachOp_surjective (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (T : ℝ) (hT : 0 < T) :
-    (ControllableOn A B T ↔
-      {x : Fin n → ℝ | ∃ u, Admissible T u ∧ reachOp A B T u = x} = Set.univ) ∧
-    {x : Fin n → ℝ | ∃ u, Admissible T u ∧ finalState A B T 0 u = x} =
-      {x | ∃ u, Admissible T u ∧ reachOp A B T u = x} ∧
-    ∀ x₀ : Fin n → ℝ,
-      {x : Fin n → ℝ | ∃ u, Admissible T u ∧ finalState A B T x₀ u = x} =
-        (fun y => NormedSpace.exp ((T : ℝ) • A) *ᵥ x₀ + y) '' {x | ∃ u, Admissible T u ∧ reachOp A
-            B T u = x} :=
-  -- assembled from the public chapter 13 parts (the bundle is private there)
-  ⟨controllableOn_iff_image_reachOp_eq_univ A B T hT,
-    image_finalState_zero_eq_image_reachOp A B T hT,
-    image_finalState_eq_exp_mulVec_add_image_reachOp A B T hT⟩
-
-/-- `l13:pro:gramianode` As a function of the final time, `d/dT W_c(0, T) =
-A W_c(0, T) + W_c(0, T) Aᵀ + B Bᵀ` for every real `T`, and `W_c(0, 0) = 0`.
-DECISION: the derivative is stated entrywise (`HasDerivAt` of each entry), which avoids
-choosing a norm on matrices. DECISION: the identity for every real
-`T` (it holds at `T = 0` and for `T < 0` as well, not only for `T > 0`). -/
-private theorem gramian_hasDerivAt (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) :
-    (∀ T : ℝ, ∀ i j : Fin n,
-      HasDerivAt (fun S => gramian A B S i j)
-        ((A * gramian A B T + gramian A B T * Aᵀ + B * Bᵀ) i j) T) ∧
-    gramian A B 0 = 0 :=
-  -- assembled from the public chapter 13 parts (the bundle is private there)
-  ⟨fun T i j => hasDerivAt_gramian A B T i j, gramian_zero A B⟩
-
-/-- `l13:thm:main` (part: (i)–(v) and the Hurwitz clause) For any `T > 0` the following are
-equivalent: (i) controllable on `[0, T]`; (ii) `W_c(0, T)` invertible; (iii)
-`rank 𝒞(A, B) = n`; (iv) no left eigenvector `η` of `A` has `ηᵀB = 0`; (v)
-`rank [λI - A, B] = n` for every `λ ∈ σ(A)`. When `A` is Hurwitz, each is also equivalent to
-positive definiteness of the solution of `AW + WAᵀ = -BBᵀ`. Condition (vi), the
-Jordan-form test, is in ControlLib. (Split from one statement so that (i)–(v) can
-be proved while (vi) waits; together the two state exactly the approved six-item TFAE.)
-DECISION: the Hurwitz clause is stated for every solution `W` of the Lyapunov equation
-(it is unique). -/
-private theorem controllability_tfae (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (T : ℝ) (hT : 0 < T) :
-    List.TFAE [ControllableOn A B T,
-      IsUnit (gramian A B T).det,
-      (controllabilityMatrix A B).rank = n,
-      ¬ ∃ (μ : ℂ) (η : Fin n → ℂ), η ≠ 0 ∧ η ᵥ* complexify A = μ • η ∧ η ᵥ* complexify B = 0,
-      ∀ μ ∈ spectrum ℂ (complexify A),
-        (fromCols (μ • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify B)).rank = n] ∧
-    (IsHurwitz A → ∀ W : Matrix (Fin n) (Fin n) ℝ, A * W + W * Aᵀ = -(B * Bᵀ) →
-      (ControllableOn A B T ↔ W.PosDef)) :=
-  -- assembled from the public chapter 13 parts (the bundle is private there)
-  by
-  have e : (¬ ∃ (μ : ℂ) (η : Fin n → ℂ), η ≠ 0 ∧ η ᵥ* complexify A = μ • η ∧
-      η ᵥ* complexify B = 0) ↔
-      ∀ (μ : ℂ) (η : Fin n → ℂ), η ≠ 0 → η ᵥ* complexify A = μ • η → η ᵥ* complexify B ≠ 0 :=
-    ⟨fun h μ η hη hA hB => h ⟨μ, η, hη, hA, hB⟩, fun h ⟨μ, η, hη, hA, hB⟩ => h μ η hη hA hB⟩
-  have h := controllableOn_tfae A B T hT
-  rw [← e] at h
-  exact ⟨h, fun hA W hW => controllableOn_iff_posDef_of_isHurwitz A B T hT hA W hW⟩
-
-/-- `l13:thm:gramian` (part: invertible, reachable set, orthogonal complement) The approved
-`controllableOn_iff_gramian_posDef` states "controllable iff `W_c(0, T) > 0`". The theorem
-also says: controllable iff `W_c(0, T)` is invertible; "the set of states reachable from the
-origin at time $T$ is $\RR(\mathcal L_r) = \RR(W_c(0, T))$, and its orthogonal complement is
-$\nullspace(W_c(0, T)) = \{z : z^\T e^{At}B = 0 \text{ for all } t \in [0, T]\}$".
-DECISION: invertible = `IsUnit det`; `𝓡(𝓛_r)` is the image of the admissible inputs under
-`reachOp`; `⊥` is with respect to the dot product. -/
-private theorem gramian_test_parts (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (T : ℝ) (hT : 0 < T) :
-    (ControllableOn A B T ↔ IsUnit (gramian A B T).det) ∧
-    {x : Fin n → ℝ | ∃ u, Admissible T u ∧ reachOp A B T u = x} =
-      (LinearMap.range (gramian A B T).mulVecLin : Set (Fin n → ℝ)) ∧
-    {z : Fin n → ℝ | ∀ x ∈ {x : Fin n → ℝ | ∃ u, Admissible T u ∧ reachOp A B T u = x},
-      x ⬝ᵥ z = 0} = (LinearMap.ker (gramian A B T).mulVecLin : Set (Fin n → ℝ)) ∧
-    (LinearMap.ker (gramian A B T).mulVecLin : Set (Fin n → ℝ)) =
-      {z | ∀ t ∈ Set.Icc 0 T, z ᵥ* (NormedSpace.exp ((t : ℝ) • A) * B) = 0} :=
-  -- assembled from the public chapter 13 parts (the bundle is private there)
-  ⟨controllableOn_iff_isUnit_det A B hT, reachOp_image_eq A B hT,
-    orthogonal_reachOp_image_eq_ker_gramian A B T hT,
-    Set.ext fun z => gramian_mulVec_eq_zero_iff A B hT z⟩
-
-end S9
-
 /-! ## From `Structure/Observability.lean` -/
 
 section S10
@@ -645,13 +498,11 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 lemma observableOn_iff_controllableOn (A : Matrix (Fin n) (Fin n) ℝ)
     (C : Matrix (Fin p) (Fin n) ℝ) {T : ℝ} (hT : 0 < T) :
     ObservableOn A C T ↔ ControllableOn Aᵀ Cᵀ T := by
-  obtain ⟨h1, -, -, h4⟩ := gramian_test_parts Aᵀ Cᵀ T hT
-  rw [h1, ← Matrix.isUnit_iff_isUnit_det, ← Matrix.mulVec_injective_iff_isUnit]
+  rw [controllableOn_iff_isUnit_det Aᵀ Cᵀ hT, ← Matrix.isUnit_iff_isUnit_det,
+    ← Matrix.mulVec_injective_iff_isUnit]
   have key : ∀ z, gramian Aᵀ Cᵀ T *ᵥ z = 0 ↔ ∀ t ∈ Set.Icc 0 T, C *ᵥ (NormedSpace.exp ((t : ℝ) • A)
-      *ᵥ z) = 0 := by
-    intro z
-    have := congrArg (z ∈ ·) h4
-    simpa [vecMul_expm_transpose] using this
+      *ᵥ z) = 0 := fun z => by
+    simpa only [vecMul_expm_transpose] using gramian_mulVec_eq_zero_iff Aᵀ Cᵀ hT z
   constructor
   · intro h x y hxy
     have h0 := (key (x - y)).1 (by rw [mulVec_sub, hxy, sub_self])
@@ -783,8 +634,8 @@ lemma obsGramian_mulVec_eq_zero_iff (A : Matrix (Fin n) (Fin n) ℝ)
     (C : Matrix (Fin p) (Fin n) ℝ) {T : ℝ} (hT : 0 < T) (x : Fin n → ℝ) :
     obsGramian A C T *ᵥ x = 0 ↔ ∀ t ∈ Set.Icc 0 T, C *ᵥ (NormedSpace.exp ((t : ℝ) • A) *ᵥ x) = 0 :=
         by
-  have := congrArg (x ∈ ·) (gramian_test_parts Aᵀ Cᵀ T hT).2.2.2
-  simpa [obsGramian_eq_gramian, vecMul_expm_transpose] using this
+  simpa only [obsGramian_eq_gramian, vecMul_expm_transpose] using
+    gramian_mulVec_eq_zero_iff Aᵀ Cᵀ hT x
 
 /-- For `T > 0`, the null space `𝓝(𝓛_o)` of the observability operator (the initial states with
 zero output on `[0, T]`) is the null space of the observability Gramian `W_o(0, T)`.
@@ -919,7 +770,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 lemma observableOn_iff_isUnit_obsGramian (A : Matrix (Fin n) (Fin n) ℝ)
     (C : Matrix (Fin p) (Fin n) ℝ) {T : ℝ} (hT : 0 < T) :
     ObservableOn A C T ↔ IsUnit (obsGramian A C T).det := by
-  rw [observableOn_iff_controllableOn A C hT, (gramian_test_parts Aᵀ Cᵀ T hT).1,
+  rw [observableOn_iff_controllableOn A C hT, controllableOn_iff_isUnit_det Aᵀ Cᵀ hT,
     obsGramian_eq_gramian]
 
 /-- Duality of the matrices: the transpose of the observability matrix `𝒪(A, C)` is the
@@ -1193,23 +1044,6 @@ private theorem observableOn_iff_injective (A : Matrix (Fin n) (Fin n) ℝ)
     have : x - x' ∈ ({0} : Set (Fin n → ℝ)) := h ▸ (h4 x x').1 hxx
     exact sub_eq_zero.1 this
 
-/-- `l14:pro:adjoint` The adjoint of `𝓛_o` is `𝓛_o^* y = ∫₀ᵀ e^{Aᵀt}Cᵀy(t) dt`
-(`obsAdj`): `⟨𝓛_o x, y⟩_{𝒴_T} = x ⬝ 𝓛_o^* y` for every `x` and every `y ∈ 𝒴_T`; consequently
-`𝓛_o^*𝓛_o` is multiplication by the matrix `∫₀ᵀ e^{Aᵀt}CᵀCe^{At} dt`.
-DECISION: "is the adjoint" is stated as the defining identity of the adjoint. -/
-private theorem obsAdj_adjoint (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
-    (T : ℝ) (hT : 0 < T) :
-    (∀ y : ℝ → Fin p → ℝ, obsAdj A C T y = ∫ t in (0)..T, (NormedSpace.exp ((t : ℝ) • A))ᵀ *ᵥ (Cᵀ
-        *ᵥ y t)) ∧
-    (∀ (x : Fin n → ℝ) (y : ℝ → Fin p → ℝ), ContinuousOn y (Set.Icc 0 T) →
-      ∫ t in (0)..T, obsOp A C x t ⬝ᵥ y t = x ⬝ᵥ obsAdj A C T y) ∧
-    ∀ x : Fin n → ℝ, obsAdj A C T (obsOp A C x) =
-      (Matrix.of fun i j => ∫ t in (0)..T, ((NormedSpace.exp ((t : ℝ) • A))ᵀ * Cᵀ * C *
-          NormedSpace.exp ((t : ℝ) • A)) i j) *ᵥ x := by
-  refine ⟨fun y => rfl, fun x y hy => obsOp_dot A C hT.le x hy, fun x => ?_⟩
-  rw [obsAdj_obsOp]
-  rfl
-
 /-- `l14:pro:nullspace` `𝓝(𝓛_o) = 𝓝(𝓛_o^*𝓛_o)` and `𝓡(𝓛_o^*) = 𝓝(𝓛_o)^⊥`; in particular
 `𝓛_o` is injective iff the `n × n` matrix `𝓛_o^*𝓛_o` is invertible.
 DECISION: `𝓡(𝓛_o^*)` is the image of `𝒴_T` (signals continuous on `[0, T]`); `⊥` is with
@@ -1304,11 +1138,9 @@ private theorem obsGramian_hasDerivAt (A : Matrix (Fin n) (Fin n) ℝ) (C : Matr
       HasDerivAt (fun S => obsGramian A C S i j)
         ((Aᵀ * obsGramian A C T + obsGramian A C T * A + Cᵀ * C) i j) T) ∧
     obsGramian A C 0 = 0 := by
-  obtain ⟨h1, h2⟩ := gramian_hasDerivAt Aᵀ Cᵀ
-  simp only [transpose_transpose] at h1
-  refine ⟨fun T i j => ?_, by rw [obsGramian_eq_gramian, h2]⟩
   simp only [obsGramian_eq_gramian]
-  exact h1 T i j
+  exact ⟨fun T i j => by simpa only [transpose_transpose] using hasDerivAt_gramian Aᵀ Cᵀ T i j,
+    gramian_zero Aᵀ Cᵀ⟩
 
 /-- `l14:thm:reconstruct` If observable on `[0, T]` and `y ∈ 𝒴_T` is any record, then
 `x̂(0) = W_o(0, T)⁻¹𝓛_o^*y = [∫₀ᵀ e^{Aᵀt}CᵀCe^{At}dt]⁻¹ ∫₀ᵀ e^{Aᵀt}Cᵀy(t)dt` is the unique
@@ -1564,24 +1396,24 @@ private theorem obsGramianInf_spec (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix 
     ((obsGramianInf A C).PosDef ↔ ∃ T, 0 < T ∧ (obsGramian A C T).PosDef) ∧
     ((obsGramianInf A C).PosDef ↔ ∀ T, 0 < T → (obsGramian A C T).PosDef) := by
   have hH := isHurwitz_transpose A hA
-  have hspec := gramianInf_spec Aᵀ Cᵀ hH
   rw [obsGramianInf_eq_gramianInf]
   refine ⟨fun i j => ?_, ?_, gramianInf_posSemidef _ _ hH, ?_, fun W hW => ?_, fun T => ?_,
     fun x => ?_, ?_, ?_⟩
-  · simpa only [expm_transpose, transpose_transpose] using hspec.1 i j
+  · simpa only [expm_transpose, transpose_transpose, Matrix.mul_assoc] using
+      integrableOn_conj Aᵀ hH (Cᵀ * C) i j
   · simp only [obsGramian_eq_gramian]
     exact gramian_tendsto_gramianInf _ _ hH
   · simpa only [transpose_transpose] using lyap_gramianInf Aᵀ Cᵀ hH
-  · exact gramianInf_unique _ _ hH W (by simpa only [transpose_transpose] using hW)
+  · exact eq_gramianInf_of_lyapunov _ _ hH W (by simpa only [transpose_transpose] using hW)
   · rw [obsGramian_eq_gramian]
     exact gramian_le_gramianInf _ _ hH T
   · obtain ⟨h1, h2⟩ := gramianInf_quad Aᵀ Cᵀ hH x
     simp only [vecMul_expm_transpose] at h1 h2
     exact ⟨h1, h2.symm⟩
   · simp only [obsGramian_eq_gramian]
-    exact (gramianInf_posDef_iff_gramian _ _ hH).1
+    exact gramianInf_posDef_iff_exists_gramian_posDef _ _ hH
   · simp only [obsGramian_eq_gramian]
-    exact (gramianInf_posDef_iff_gramian _ _ hH).2
+    exact gramianInf_posDef_iff_forall_gramian_posDef _ _ hH
 
 /-- `l14:thm:kalman` Observable on `[0, T]`, for some and hence for every `T > 0`, iff
 `rank 𝒪(A, C) = n`.
@@ -1701,13 +1533,13 @@ private theorem pbh_eigenvector_obs (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix
     (T : ℝ) (hT : 0 < T) :
     ¬ ObservableOn A C T ↔
       ∃ (μ : ℂ) (η : Fin n → ℂ), η ≠ 0 ∧ complexify A *ᵥ η = μ • η ∧ complexify C *ᵥ η = 0 := by
-  rw [observableOn_iff_controllableOn A C hT, not_controllableOn_iff_exists_left_eigvec _ _ hT]
+  rw [observableOn_iff_controllableOn A C hT, not_controllableOn_iff_exists_left_eigenvector _ _ hT]
   simp only [complexify_transpose, vecMul_transpose]
   constructor
-  · rintro ⟨η, μ, h1, h2, h3⟩
+  · rintro ⟨η, h1, μ, h2, h3⟩
     exact ⟨μ, η, h1, h2, h3⟩
   · rintro ⟨μ, η, h1, h2, h3⟩
-    exact ⟨η, μ, h1, h2, h3⟩
+    exact ⟨η, h1, μ, h2, h3⟩
 
 /-- `l14:thm:pbhrank` Observable iff `rank [sI - A; C] = n` for every `s ∈ ℂ`; it suffices to
 check the eigenvalues `s ∈ σ(A)`.
@@ -1754,12 +1586,9 @@ private theorem observability_tfae (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix 
     tfae_have 1 ↔ 5 := by rw [← pbh_eigenvector_obs A C T hT, not_not]
     tfae_have 1 ↔ 6 := (pbh_rank_obs A C T hT).2
     tfae_finish
-  · have hH' : IsHurwitz Aᵀ := by
-      rw [isHurwitz_iff_forall_mem_spectrum]
-      rw [spectrum_complexify_transpose]
-      exact (isHurwitz_iff_forall_mem_spectrum A).1 hH
-    rw [observableOn_iff_controllableOn A C hT]
-    exact (controllability_tfae Aᵀ Cᵀ T hT).2 hH' W (by simpa only [transpose_transpose] using hW)
+  · rw [observableOn_iff_controllableOn A C hT]
+    exact controllableOn_iff_posDef_of_isHurwitz Aᵀ Cᵀ T hT (isHurwitz_transpose A hH) W
+      (by simpa only [transpose_transpose] using hW)
 
 /-- `l14:def:dt` Observable and reconstructible in `N` steps (`ObservableIn`,
 `ReconstructibleIn`), unfolded through the `dtState` with zero input:
@@ -2658,9 +2487,9 @@ private theorem adjoint_duality (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fi
     simp only [sub_self, sub_zero, sub_sub_cancel] at this
     exact this
   · rw [← hN, obsNull_eq_ker A C hT, obsGramian_eq_gramian]
-    exact (gramian_test_parts Aᵀ Cᵀ T hT).2.2.1.symm
-  · rw [((controllableOn_iff_reachOp_surjective Aᵀ Cᵀ T hT).1).symm,
-      ← observableOn_iff_controllableOn A C hT, (observableOn_iff_injective A C T hT).2.2.1]
+    exact (orthogonal_reachOp_image_eq_ker_gramian Aᵀ Cᵀ T hT).symm
+  · refine Iff.trans ?_ (controllableOn_iff_image_reachOp_eq_univ Aᵀ Cᵀ T hT)
+    rw [← observableOn_iff_controllableOn A C hT, (observableOn_iff_injective A C T hT).2.2.1]
     constructor
     · intro h
       ext x
@@ -2725,18 +2554,6 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 def ocfC : Matrix (Fin 1) (Fin n) ℝ :=
   Matrix.of fun _ j => if (j : ℕ) = 0 then 1 else 0
 
-/-- `l13:pro:companion` The controllable canonical form `(A_c, B_c)` (`Matrix.companion`,
-`ccfB`) with `β₀ ≠ 0` is controllable for every choice of `α₀, …, α_{n-1}`, and
-`det 𝒞(A_c, B_c) = (-1)^{n(n-1)/2} β₀ⁿ`.
-DECISION: `𝒞` (single input) is made square by reindexing columns `(k, 0) ↦ k`. -/
-private theorem companion_controllable (α : Fin n → ℝ) (β₀ : ℝ) (hβ : β₀ ≠ 0) :
-    (∀ T : ℝ, 0 < T → ControllableOn (Matrix.companion α) (ccfB β₀) T) ∧
-    ((controllabilityMatrix (Matrix.companion α) (ccfB β₀)).submatrix id (fun k : Fin n => (k, (0 :
-        Fin 1)))).det =
-      (-1) ^ (n * (n - 1) / 2) * β₀ ^ n :=
-  -- assembled from the public chapter 13 parts (the bundle is private there)
-  ⟨controllableOn_companion α β₀ hβ, det_controllabilityMatrix_companion α β₀ hβ⟩
-
 /-- Helper (no book label, l14:ex:duality (b)): `A_o = PA_cᵀP`. -/
 lemma ocfA_eq_rev (α : Fin n → ℝ) :
     ocfA α = (Matrix.of fun i j : Fin n => if j = Fin.rev i then (1 : ℝ) else 0) *
@@ -2784,7 +2601,7 @@ private theorem companion_observable (α : Fin n → ℝ) :
   refine ⟨fun T hT => ?_, ?_⟩
   · rw [observableOn_iff_controllableOn _ _ hT, hAt, hCt]
     exact (controllable_similarity_iff _ _ _ hPdet T).2
-      ((companion_controllable α 1 one_ne_zero).1 T hT)
+      (controllableOn_companion α 1 one_ne_zero T hT)
   · have hO : ((observabilityMatrix (ocfA α) ocfC).submatrix (fun k : Fin n => (k, (0 : Fin 1)))
       id)ᵀ =
         ((controllabilityMatrix (Matrix.companion α) (ccfB 1)).submatrix id
@@ -2794,8 +2611,8 @@ private theorem companion_observable (α : Fin n → ℝ) :
       ext i k
       simp only [submatrix_apply, id, Fin.revPerm_apply]
       exact revMat_mul_apply _ i (k, 0)
-    rw [← det_transpose, hO, det_permute, (companion_controllable α 1 one_ne_zero).2,
-      sign_revPerm]
+    rw [← det_transpose, hO, det_permute,
+      det_controllabilityMatrix_companion α 1 one_ne_zero, sign_revPerm]
     push_cast
     rw [one_pow, mul_one, ← mul_pow]
     norm_num
@@ -3678,12 +3495,34 @@ theorem obsGramianInf_posSemidef {p : ℕ} (A : Matrix (Fin n) (Fin n) ℝ)
     (obsGramianInf A C).PosSemidef :=
   (obsGramianInf_spec A C hA).2.2.1
 
+-- The infinite-horizon observability Gramian solves the Lyapunov equation
+/-- If `A` is Hurwitz, the infinite-horizon observability Gramian solves the Lyapunov equation
+`AᵀW_{o,∞} + W_{o,∞}A = -CᵀC`. The observability counterpart of `lyap_gramianInf`. -/
+@[blueprint "lem:lyap-obsGramianInf"
+  (title := "Lyapunov equation of the infinite-horizon observability Gramian")
+  (latexEnv := "lemma")
+  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$ be Hurwitz
+    (\cref{def:stability-isHurwitz}) and $C \in \mathbb{R}^{p\times n}$. Then the
+    infinite-horizon observability Gramian $W_{o,\infty}$ (\cref{def:obsGramianInf}) satisfies
+    \[
+    A^{\mathsf{T}} W_{o,\infty} + W_{o,\infty}A = -C^{\mathsf{T}} C .
+    \]
+  -/)
+  (proof := /-- The derivative of $e^{A^{\mathsf{T}} t}C^{\mathsf{T}} Ce^{At}$ is
+    $A^{\mathsf{T}} e^{A^{\mathsf{T}} t}C^{\mathsf{T}} Ce^{At}
+    + e^{A^{\mathsf{T}} t}C^{\mathsf{T}} Ce^{At}A$. Integrate it over $[0, \infty)$: the left side
+    is $-C^{\mathsf{T}} C$, because the function decays to zero, and the right side is
+    $A^{\mathsf{T}} W_{o,\infty} + W_{o,\infty}A$. -/)]
+theorem lyap_obsGramianInf {p : ℕ} (A : Matrix (Fin n) (Fin n) ℝ)
+    (C : Matrix (Fin p) (Fin n) ℝ) (hA : IsHurwitz A) :
+    Aᵀ * obsGramianInf A C + obsGramianInf A C * A = -(Cᵀ * C) :=
+  (obsGramianInf_spec A C hA).2.2.2.1
+
 -- The Lyapunov equation determines the infinite-horizon observability Gramian
 /-- If `A` is Hurwitz, every solution `W` of the Lyapunov equation `AᵀW + WA = −CᵀC` equals the
 infinite-horizon observability Gramian `W_{o,∞}`: the solution is unique among all matrices,
-symmetric or not. The chapter 10 port has the uniqueness only among symmetric solutions
-(`eq_integral_exp_transpose_mul_mul_exp_of_lyapunov_eq`, with `Q = CᵀC`), and the fact that
-`W_{o,∞}` solves the equation (`integral_exp_transpose_mul_mul_exp_solves_lyapunov`).
+symmetric or not. This is `eq_integral_exp_transpose_mul_mul_exp_of_lyapunov_eq` with `Q = CᵀC`;
+that `W_{o,∞}` solves the equation is `integral_exp_transpose_mul_mul_exp_solves_lyapunov`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 14.4. -/
@@ -4363,7 +4202,7 @@ theorem observableOn_tfae {p : ℕ} (A : Matrix (Fin n) (Fin n) ℝ)
 -- Observability of LTI systems: the Hurwitz clause
 /-- If `A` is Hurwitz and `W` solves the Lyapunov equation `AᵀW + WA = -CᵀC`, then
 `ẋ = Ax`, `y = Cx` is observable on `[0, T]`, `T > 0`, if and only if `W` is positive definite.
-The chapter 10 port identifies such a `W` (when symmetric) with `∫₀^∞ e^{Aᵀt}CᵀCe^{At} dt`
+The chapter 10 port identifies such a `W` with `∫₀^∞ e^{Aᵀt}CᵀCe^{At} dt`
 (`eq_integral_exp_transpose_mul_mul_exp_of_lyapunov_eq`, with `Q = CᵀC`).
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
@@ -4501,7 +4340,7 @@ there for the algebraic `IsObservable`.
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 14.11. -/
 @[blueprint "thm:observableIn-iff-rank-obsMatrixN"
-  (title := "Discrete time: observable in N steps iff rank O_N = n")
+  (title := "Discrete time: observable in $N$ steps iff $\\mathcal{O}_N$ has rank $n$")
   (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $C \in \mathbb{R}^{p\times n}$ and
     $N \in \mathbb{N}$. The system $x(t+1) = Ax(t)$, $y(t) = Cx(t)$ is observable in $N$ steps
     (\cref{def:observableIn}) if and only if

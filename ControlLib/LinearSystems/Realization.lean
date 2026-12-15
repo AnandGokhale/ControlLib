@@ -54,23 +54,6 @@ theorem continuous_dotProduct_fst_snd {ι : Type*} [Fintype ι] :
 
 end S0
 
-/-! ## From `Feedback/OutputRegulation.lean` -/
-
-section S8
-
-open Matrix MeasureTheory intervalIntegral Filter Topology
-open scoped Matrix
-open Polynomial
-variable {n m p : ℕ}
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- Helper (no book label, l19:thm:francis): `toℂ` is additive. -/
-lemma complexify_add {k l : ℕ} (M N : Matrix (Fin k) (Fin l) ℝ) : complexify (M + N) = complexify M
-    + complexify N := by
-  ext i j; simp [complexify]
-
-end S8
-
 /-! ## From `Model/LTI.lean` -/
 
 section S10
@@ -90,930 +73,7 @@ theorem hasDerivAt_const_mulVec {κ ι : Type*} [Finite κ] [Fintype ι] (M : Ma
   simp only [mulVec, dotProduct]
   exact HasDerivAt.fun_sum fun j _ => (hasDerivAt_pi.1 h j).const_mul _
 
-/-- Helper (no book label, l07:thm:forced): the variation-of-constants formula from `t₀` solves
-`ẋ = Ax + Bu` on `[t₀, ∞)`. -/
-private theorem isCTSolutionOn_expm_add_integral (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (t₀ : ℝ) (x₀ : Fin n → ℝ) (u : ℝ → Fin m → ℝ)
-    (hu : IsPiecewiseContinuous t₀ u) :
-    IsCTSolutionOn A B t₀ u
-      (fun t => NormedSpace.exp (((t - t₀) : ℝ) • A) *ᵥ x₀ + ∫ τ in t₀..t, NormedSpace.exp (((t -
-          τ) : ℝ) • A) *ᵥ (B *ᵥ u τ)) := by
-  set M : ℝ → Matrix (Fin n) (Fin m) ℝ := fun τ => NormedSpace.exp (((t₀ - τ) : ℝ) • A) * B
-  have hM : Continuous M := continuous_expm_shift_mul A B t₀
-  set G : ℝ → Fin n → ℝ := fun s => ∫ τ in t₀..s, M τ *ᵥ u τ
-  have hx : (fun t => NormedSpace.exp (((t - t₀) : ℝ) • A) *ᵥ x₀ + ∫ τ in t₀..t, NormedSpace.exp
-      (((t - τ) : ℝ) • A) *ᵥ (B *ᵥ u τ)) =
-      fun t => NormedSpace.exp (((t - t₀) : ℝ) • A) *ᵥ (x₀ + G t) := by
-    funext t
-    rw [mulVec_add, mulVec_intervalIntegral _ (isUnit_det_expm A _)]
-    congr 2
-    funext τ
-    simp only [M, mulVec_mulVec, ← Matrix.mul_assoc, ← expm_add]
-    ring_nf
-  have hG : ContinuousOn G (Set.Ici t₀) := by
-    intro t ht
-    have h1 := continuousOn_primitive_interval'
-      (intervalIntegrable_mulVec_of_isPiecewiseContinuous hu hM le_rfl (le_trans ht
-          (le_add_of_nonneg_right zero_le_one)))
-      Set.left_mem_uIcc
-    rw [Set.uIcc_of_le (le_trans ht (le_add_of_nonneg_right zero_le_one))] at h1
-    refine (h1 t ⟨ht, le_add_of_nonneg_right zero_le_one⟩).mono_of_mem_nhdsWithin ?_
-    rw [← Set.Ici_inter_Iic]
-    exact inter_mem_nhdsWithin _ (Iic_mem_nhds (lt_add_one t))
-  rw [hx]
-  have hmv : Continuous fun q : Matrix (Fin n) (Fin n) ℝ × (Fin n → ℝ) => q.1 *ᵥ q.2 :=
-    continuous_mulVec_fst_snd
-  have hEc : Continuous fun s => NormedSpace.exp (((s - t₀) : ℝ) • A) :=
-    (continuous_expm A).comp (continuous_id.sub continuous_const)
-  have hcont : ContinuousOn (fun t => NormedSpace.exp (((t - t₀) : ℝ) • A) *ᵥ (x₀ + G t)) (Set.Ici
-      t₀) :=
-    hmv.comp_continuousOn (f := fun t => (NormedSpace.exp (((t - t₀) : ℝ) • A), x₀ + G t))
-      (hEc.continuousOn.prodMk (continuousOn_const.add hG))
-  refine ⟨hcont, fun t ht hct => ?_⟩
-  have hE : HasDerivWithinAt (fun s => NormedSpace.exp (((s - t₀) : ℝ) • A)) (NormedSpace.exp (((t
-      - t₀) : ℝ) • A) * A) (Set.Ici t₀) t :=
-    ((hasDerivAt_expm A (t - t₀)).comp_sub_const t t₀).hasDerivWithinAt
-  have hV : HasDerivWithinAt (fun s => x₀ + G s) (M t *ᵥ u t) (Set.Ici t₀) t :=
-    (hasDerivWithinAt_integral_mulVec_of_isPiecewiseContinuous hu hM ht hct).const_add x₀
-  convert hasDerivWithinAt_matrix_mulVec hE hV using 1
-  simp only [M]
-  rw [← expm_commute, ← mulVec_mulVec]
-  congr 1
-  rw [mulVec_mulVec, ← Matrix.mul_assoc, ← expm_add, show t - t₀ + (t₀ - t) = 0 by ring,
-    expm_zero, Matrix.one_mul]
-
-/-- `l07:thm:forced` Let `u : [0, ∞) → ℝᵐ` be piecewise continuous. `ẋ = Ax + Bu`, `x(0) = x₀`
-has exactly one continuous solution on `[0, ∞)`, differentiable wherever `u` is continuous,
-namely `x(t) = e^{At}x₀ + ∫₀ᵗ e^{A(t-τ)}Bu(τ) dτ`.
-DECISION: solutions are `IsCTSolutionOn A B 0 u x` (continuous on `[0, ∞)`, derivative
-`Ax + Bu` wherever `u` is continuous, one-sided at `0`); "exactly one" is: the formula
-(`finalState A B t x₀ u`) is a solution with `x(0) = x₀`, and every solution equals it on
-`[0, ∞)`. -/
-private theorem variation_of_constants (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (x₀ : Fin n → ℝ) (u : ℝ → Fin m → ℝ) (hu : IsPiecewiseContinuous 0 u) :
-    (IsCTSolutionOn A B 0 u (fun t => finalState A B t x₀ u) ∧ finalState A B 0 x₀ u = x₀) ∧
-    ∀ x : ℝ → Fin n → ℝ, IsCTSolutionOn A B 0 u x → x 0 = x₀ →
-      ∀ t, 0 ≤ t → x t = finalState A B t x₀ u := by
-  have hf : (fun t => finalState A B t x₀ u) =
-      fun t => NormedSpace.exp (((t - 0) : ℝ) • A) *ᵥ x₀ + ∫ τ in (0)..t, NormedSpace.exp (((t - τ)
-          : ℝ) • A) *ᵥ (B *ᵥ u τ) := by
-    funext t
-    simp only [finalState, sub_zero]
-  have hsol : IsCTSolutionOn A B 0 u (fun t => finalState A B t x₀ u) := by
-    rw [hf]
-    exact isCTSolutionOn_expm_add_integral A B 0 x₀ u hu
-  have h0 : finalState A B 0 x₀ u = x₀ := by
-    simp [finalState]
-  exact ⟨⟨hsol, h0⟩, fun x hx hx0 t ht =>
-    eq_of_isCTSolutionOn_of_eq_at hu hx hsol (hx0.trans h0.symm) t ht⟩
-
 end S10
-
-/-! ## From `Structure/Controllability.lean` -/
-
-section S15
-
-open Matrix MeasureTheory intervalIntegral Filter Topology
-open scoped Matrix
-variable {n m p : ℕ}
-variable {ι κ : Type*} [Fintype ι] [Fintype κ]
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- Helper (gramianInf_unique). -/
-private lemma gramianInf_unique (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (hA : IsHurwitz A) (W : Matrix (Fin n) (Fin n) ℝ) (hW : A * W + W * Aᵀ = -(B * Bᵀ)) :
-    W = gramianInf A B :=
-  -- assembled from the public parts of an earlier chapter (the bundle is private there)
-  eq_gramianInf_of_lyapunov A B hA W hW
-
-/-- Helper (gramianInf_posDef_iff). -/
-private lemma gramianInf_posDef_iff (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (hA : IsHurwitz A) :
-    (gramianInf A B).PosDef ↔ ∀ T, 0 < T → ControllableOn A B T :=
-  -- assembled from the public parts of an earlier chapter (the bundle is private there)
-  gramianInf_posDef_iff_controllableOn A B hA
-
-/-- `l13:thm:infinite` — if `A` is Hurwitz, `W_{c,∞}` exists (the integrals
-converge), is the unique solution of `AW + WAᵀ = −BBᵀ`, and is positive definite
-iff the system is controllable. -/
-private theorem gramianInf_spec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (hA : IsHurwitz A) :
-    (∀ i j, IntegrableOn (fun t => (NormedSpace.exp ((t : ℝ) • A) * B * Bᵀ * (NormedSpace.exp ((t :
-        ℝ) • A))ᵀ) i j) (Set.Ioi 0)) ∧
-    A * gramianInf A B + gramianInf A B * Aᵀ = -(B * Bᵀ) ∧
-    (∀ W, A * W + W * Aᵀ = -(B * Bᵀ) → W = gramianInf A B) ∧
-    ((gramianInf A B).PosDef ↔ ∀ T, 0 < T → ControllableOn A B T) :=
-  -- assembled from the public parts of an earlier chapter (the bundle is private there)
-  ⟨fun i j => by simpa only [Matrix.mul_assoc] using integrableOn_conj A hA (B * Bᵀ) i j,
-    lyap_gramianInf A B hA, eq_gramianInf_of_lyapunov A B hA,
-    gramianInf_posDef_iff_controllableOn A B hA⟩
-
-/-- `l13:thm:infinite` (part: positive definite iff some, equivalently every, `W_c(0,T)`)
-— coverage addendum. Omitted clause, verbatim: "$W_{c,\infty}$ is
-positive definite if and
-only if $W_c(0, T)$ is positive definite for some (equivalently, every) $T > 0$".
-The approved statement has `(gramianInf A B).PosDef ↔ ∀ T, 0 < T → ControllableOn A B T`,
-which goes through controllability rather than `W_c(0, T)` and has no "for some". -/
-private theorem gramianInf_posDef_iff_gramian (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (hA : IsHurwitz A) :
-    ((gramianInf A B).PosDef ↔ ∃ T, 0 < T ∧ (gramian A B T).PosDef) ∧
-    ((gramianInf A B).PosDef ↔ ∀ T, 0 < T → (gramian A B T).PosDef) :=
-  -- assembled from the public parts of an earlier chapter (the bundle is private there)
-  ⟨gramianInf_posDef_iff_exists_gramian_posDef A B hA,
-    gramianInf_posDef_iff_forall_gramian_posDef A B hA⟩
-
-/-- `l13:thm:dt` (part: constant for N ≥ n) — coverage addendum. Clause, verbatim:
-"[$\RR(\CC_N)$ is] constant for $N \ge n$", and from the next sentence
-"$\rank\,\CC(A, B) = \rank\,\CC_n$". -/
-private theorem range_ctrbMatrixN_const (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) :
-    (∀ N, n ≤ N →
-      LinearMap.range (ctrbMatrixN A B N).mulVecLin =
-        LinearMap.range (ctrbMatrixN A B n).mulVecLin) ∧
-    (controllabilityMatrix A B).rank = (ctrbMatrixN A B n).rank := by
-  refine ⟨fun N hN => le_antisymm ?_ (range_ctrbMatrixN_mono A B n N hN), rfl⟩
-  rintro _ ⟨v, rfl⟩
-  rw [mulVecLin_apply, ctrbMatrixN_mulVec]
-  refine Submodule.sum_mem _ fun k _ => ?_
-  obtain ⟨c, hc⟩ := pow_eq_sum_range A k
-  rw [hc, Matrix.sum_mul, Matrix.sum_mulVec]
-  refine Submodule.sum_mem _ fun i hi => ?_
-  rw [Matrix.smul_mul, Matrix.smul_mulVec]
-  exact Submodule.smul_mem _ _ (pow_mul_mulVec_mem_range_N A B (Finset.mem_range.mp hi) _)
-
-/-- `l13:thm:gramian` (part: invertible, reachable set, orthogonal complement) The approved
-`controllableOn_iff_gramian_posDef` states "controllable iff `W_c(0, T) > 0`". The theorem
-also says: controllable iff `W_c(0, T)` is invertible; "the set of states reachable from the
-origin at time $T$ is $\RR(\mathcal L_r) = \RR(W_c(0, T))$, and its orthogonal complement is
-$\nullspace(W_c(0, T)) = \{z : z^\T e^{At}B = 0 \text{ for all } t \in [0, T]\}$".
-DECISION: invertible = `IsUnit det`; `𝓡(𝓛_r)` is the image of the admissible inputs under
-`reachOp`; `⊥` is with respect to the dot product. -/
-private theorem gramian_test_parts (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (T : ℝ) (hT : 0 < T) :
-    (ControllableOn A B T ↔ IsUnit (gramian A B T).det) ∧
-    {x : Fin n → ℝ | ∃ u, Admissible T u ∧ reachOp A B T u = x} =
-      (LinearMap.range (gramian A B T).mulVecLin : Set (Fin n → ℝ)) ∧
-    {z : Fin n → ℝ | ∀ x ∈ {x : Fin n → ℝ | ∃ u, Admissible T u ∧ reachOp A B T u = x},
-      x ⬝ᵥ z = 0} = (LinearMap.ker (gramian A B T).mulVecLin : Set (Fin n → ℝ)) ∧
-    (LinearMap.ker (gramian A B T).mulVecLin : Set (Fin n → ℝ)) =
-      {z | ∀ t ∈ Set.Icc 0 T, z ᵥ* (NormedSpace.exp ((t : ℝ) • A) * B) = 0} :=
-  -- assembled from the public parts of an earlier chapter (the bundle is private there)
-  ⟨controllableOn_iff_isUnit_det A B hT, reachOp_image_eq A B hT,
-    orthogonal_reachOp_image_eq_ker_gramian A B T hT,
-    Set.ext fun z => gramian_mulVec_eq_zero_iff A B hT z⟩
-
-end S15
-
-/-! ## From `Structure/Observability.lean` -/
-
-section S16
-
-open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
-open scoped Matrix
-variable {n m p : ℕ}
-variable {ι κ : Type*} [Fintype ι] [Fintype κ]
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l14:thm:infinite` If `A` is Hurwitz: the integrals defining `W_{o,∞} = ∫₀^∞ e^{Aᵀt}CᵀCe^{At}dt`
-(`obsGramianInf`) converge, `W_{o,∞} = lim_{T→∞} W_o(0, T)`, it is symmetric positive
-semidefinite and the unique solution of `AᵀW + WA = -CᵀC`; `W_o(0, T) ≤ W_{o,∞}` for every `T`;
-the total output energy from `x(0)` is `∫₀^∞ ‖y(t)‖₂² dt = x(0)ᵀW_{o,∞}x(0)`; and `W_{o,∞} > 0`
-iff `W_o(0, T) > 0` for some, equivalently every, `T > 0`.
-DECISION: the limit is entrywise (matrix topology); `≤` is the Loewner order; `PosSemidef`
-includes symmetry. DECISION: the Loewner bound for every real `T` (as Ch. 13's
-`gramian_le_gramianInf`). -/
-private theorem obsGramianInf_spec (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
-    (hA : IsHurwitz A) :
-    (∀ i j, IntegrableOn (fun t => ((NormedSpace.exp ((t : ℝ) • A))ᵀ * Cᵀ * C * NormedSpace.exp ((t
-        : ℝ) • A)) i j) (Set.Ioi 0)) ∧
-    Tendsto (fun T => obsGramian A C T) atTop (𝓝 (obsGramianInf A C)) ∧
-    (obsGramianInf A C).PosSemidef ∧
-    Aᵀ * obsGramianInf A C + obsGramianInf A C * A = -(Cᵀ * C) ∧
-    (∀ W : Matrix (Fin n) (Fin n) ℝ, Aᵀ * W + W * A = -(Cᵀ * C) → W = obsGramianInf A C) ∧
-    (∀ T : ℝ, (obsGramianInf A C - obsGramian A C T).PosSemidef) ∧
-    (∀ x : Fin n → ℝ,
-      IntegrableOn (fun t => (C *ᵥ (NormedSpace.exp ((t : ℝ) • A) *ᵥ x)) ⬝ᵥ (C *ᵥ (NormedSpace.exp
-          ((t : ℝ) • A) *ᵥ x))) (Set.Ioi 0) ∧
-      ∫ t in Set.Ioi 0, (C *ᵥ (NormedSpace.exp ((t : ℝ) • A) *ᵥ x)) ⬝ᵥ (C *ᵥ (NormedSpace.exp ((t :
-          ℝ) • A) *ᵥ x)) =
-        x ⬝ᵥ (obsGramianInf A C *ᵥ x)) ∧
-    ((obsGramianInf A C).PosDef ↔ ∃ T, 0 < T ∧ (obsGramian A C T).PosDef) ∧
-    ((obsGramianInf A C).PosDef ↔ ∀ T, 0 < T → (obsGramian A C T).PosDef) := by
-  have hH := isHurwitz_transpose A hA
-  have hspec := gramianInf_spec Aᵀ Cᵀ hH
-  rw [obsGramianInf_eq_gramianInf]
-  refine ⟨fun i j => ?_, ?_, gramianInf_posSemidef _ _ hH, ?_, fun W hW => ?_, fun T => ?_,
-    fun x => ?_, ?_, ?_⟩
-  · simpa only [expm_transpose, transpose_transpose] using hspec.1 i j
-  · simp only [obsGramian_eq_gramian]
-    exact gramian_tendsto_gramianInf _ _ hH
-  · simpa only [transpose_transpose] using lyap_gramianInf Aᵀ Cᵀ hH
-  · exact gramianInf_unique _ _ hH W (by simpa only [transpose_transpose] using hW)
-  · rw [obsGramian_eq_gramian]
-    exact gramian_le_gramianInf _ _ hH T
-  · obtain ⟨h1, h2⟩ := gramianInf_quad Aᵀ Cᵀ hH x
-    simp only [vecMul_expm_transpose] at h1 h2
-    exact ⟨h1, h2.symm⟩
-  · simp only [obsGramian_eq_gramian]
-    exact (gramianInf_posDef_iff_gramian _ _ hH).1
-  · simp only [obsGramian_eq_gramian]
-    exact (gramianInf_posDef_iff_gramian _ _ hH).2
-
-/-- `l14:thm:kalman` Observable on `[0, T]`, for some and hence for every `T > 0`, iff
-`rank 𝒪(A, C) = n`.
-DECISION: stated at each `T > 0`, and for "some" and "every" `T > 0` separately. -/
-private theorem kalman_rank_obs (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) :
-    (∀ T : ℝ, 0 < T → (ObservableOn A C T ↔ (observabilityMatrix A C).rank = n)) ∧
-    ((∃ T : ℝ, 0 < T ∧ ObservableOn A C T) ↔ (observabilityMatrix A C).rank = n) ∧
-    ((∀ T : ℝ, 0 < T → ObservableOn A C T) ↔ (observabilityMatrix A C).rank = n) := by
-  refine ⟨fun T hT => observableOn_iff_rank A C hT,
-    ⟨fun ⟨T, hT, h⟩ => (observableOn_iff_rank A C hT).1 h,
-      fun h => ⟨1, one_pos, (observableOn_iff_rank A C one_pos).2 h⟩⟩,
-    ⟨fun h => (observableOn_iff_rank A C one_pos).1 (h 1 one_pos),
-      fun h T hT => (observableOn_iff_rank A C hT).2 h⟩⟩
-
-/-- `l14:pro:invariance` With `P` invertible, `x = Pz`, `Â = P⁻¹AP`, `Ĉ = CP`:
-`𝒪(Â, Ĉ) = 𝒪(A, C)P`, `Ŵ_o(0, T) = PᵀW_o(0, T)P`, so `(Â, Ĉ)` is observable iff `(A, C)` is,
-and `𝓝(Ô) = P⁻¹𝓝(𝒪)`.
-DECISION (as Ch. 13's `gramian_similarity` and `controllable_similarity_iff`): the Gramian identity
-and the equivalence are stated for every real `T`, the
-equivalence horizon by horizon. `P⁻¹𝓝(𝒪)` is the image of `𝓝(𝒪)` under `x ↦ P⁻¹x`. -/
-private theorem obs_invariance (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
-    (P : Matrix (Fin n) (Fin n) ℝ) (hP : IsUnit P.det) :
-    observabilityMatrix (P⁻¹ * A * P) (C * P) = observabilityMatrix A C * P ∧
-    (∀ T : ℝ, obsGramian (P⁻¹ * A * P) (C * P) T = Pᵀ * obsGramian A C T * P) ∧
-    (∀ T : ℝ, ObservableOn (P⁻¹ * A * P) (C * P) T ↔ ObservableOn A C T) ∧
-    LinearMap.ker (observabilityMatrix (P⁻¹ * A * P) (C * P)).mulVecLin =
-      (LinearMap.ker (observabilityMatrix A C).mulVecLin).map P⁻¹.mulVecLin := by
-  have hpow : ∀ k : ℕ, (P⁻¹ * A * P) ^ k = P⁻¹ * A ^ k * P := by
-    intro k
-    induction k with
-    | zero => simp [nonsing_inv_mul _ hP]
-    | succ k ih =>
-      rw [pow_succ, ih, pow_succ]
-      simp only [Matrix.mul_assoc, mul_nonsing_inv_cancel_left _ _ hP]
-  have hO : observabilityMatrix (P⁻¹ * A * P) (C * P) = observabilityMatrix A C * P := by
-    ext ⟨k, i⟩ j
-    have : C * P * (P⁻¹ * A * P) ^ (k : ℕ) = C * A ^ (k : ℕ) * P := by
-      rw [hpow]
-      simp only [Matrix.mul_assoc, mul_nonsing_inv_cancel_left _ _ hP]
-    rw [Matrix.mul_apply]
-    simp only [observabilityMatrix, of_apply]
-    rw [this, Matrix.mul_apply]
-  have hQ : IsUnit ((P⁻¹)ᵀ).det := by rw [det_transpose]; exact isUnit_nonsing_inv_det P hP
-  have hQi : ((P⁻¹)ᵀ)⁻¹ = Pᵀ := by rw [transpose_nonsing_inv,
-    nonsing_inv_nonsing_inv _ (by rwa [det_transpose])]
-  have hAt : (P⁻¹ * A * P)ᵀ = ((P⁻¹)ᵀ)⁻¹ * Aᵀ * (P⁻¹)ᵀ := by
-    rw [hQi, transpose_mul, transpose_mul, Matrix.mul_assoc]
-  have hCt : (C * P)ᵀ = ((P⁻¹)ᵀ)⁻¹ * Cᵀ := by rw [hQi, transpose_mul]
-  refine ⟨hO, fun T => ?_, fun T => ?_, ?_⟩
-  · rw [obsGramian_eq_gramian, obsGramian_eq_gramian, hAt, hCt, gramian_similarity _ _ _ hQ, hQi,
-      transpose_transpose]
-  · have hy : ∀ (t : ℝ) (x : Fin n → ℝ), (C * P) *ᵥ (NormedSpace.exp ((t : ℝ) • (P⁻¹ * A * P)) *ᵥ
-      x) =
-        C *ᵥ (NormedSpace.exp ((t : ℝ) • A) *ᵥ (P *ᵥ x)) := by
-      intro t x
-      rw [expm_similarity A P hP]
-      simp only [mulVec_mulVec, Matrix.mul_assoc, mul_nonsing_inv_cancel_left _ _ hP]
-    simp only [ObservableOn, hy]
-    constructor
-    · intro h x x' hx
-      have h1 := h (P⁻¹ *ᵥ x) (P⁻¹ *ᵥ x') (by
-        simpa only [mulVec_mulVec, mul_nonsing_inv _ hP, one_mulVec] using hx)
-      have h2 := congrArg (P *ᵥ ·) h1
-      simpa only [mulVec_mulVec, mul_nonsing_inv _ hP, one_mulVec] using h2
-    · intro h x x' hx
-      have h2 := congrArg (P⁻¹ *ᵥ ·) (h _ _ hx)
-      simpa only [mulVec_mulVec, nonsing_inv_mul _ hP, one_mulVec] using h2
-  · rw [hO]
-    ext x
-    simp only [LinearMap.mem_ker, mulVecLin_apply, Submodule.mem_map]
-    constructor
-    · intro hx
-      exact ⟨P *ᵥ x, by rwa [mulVec_mulVec], by
-        rw [mulVec_mulVec, nonsing_inv_mul _ hP, one_mulVec]⟩
-    · rintro ⟨y, hy, rfl⟩
-      rw [mulVec_mulVec, Matrix.mul_assoc, mul_nonsing_inv _ hP, Matrix.mul_one, hy]
-
-end S16
-
-/-! ## From `Structure/Duality.lean` -/
-
-section S17
-
-open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
-open scoped Matrix
-variable {n m p : ℕ}
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l14:thm:duality` (i) `𝒪(A, C)ᵀ = 𝒞(Aᵀ, Cᵀ)`; (ii) `W_o(0, T)` of `(A, C)` is the
-controllability Gramian `W_c(0, T)` of `(Aᵀ, Cᵀ)`; (iii) `𝓝(𝒪(A, C)) = 𝓡(𝒞(Aᵀ, Cᵀ))^⊥`;
-(iv) `(A, C)` is observable iff `(Aᵀ, Cᵀ)` is controllable.
-DECISION: (ii) for every real `T`; (iv) horizon by horizon for every `T > 0` (it implies the
-horizonless reading); `⊥` is with respect to the dot product. -/
-private theorem duality (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) :
-    (observabilityMatrix A C)ᵀ = controllabilityMatrix Aᵀ Cᵀ ∧
-    (∀ T : ℝ, obsGramian A C T = gramian Aᵀ Cᵀ T) ∧
-    (LinearMap.ker (observabilityMatrix A C).mulVecLin : Set (Fin n → ℝ)) =
-      {x | ∀ z ∈ LinearMap.range (controllabilityMatrix Aᵀ Cᵀ).mulVecLin, z ⬝ᵥ x = 0} ∧
-    ∀ T : ℝ, 0 < T → (ObservableOn A C T ↔ ControllableOn Aᵀ Cᵀ T) := by
-  have h1 : (observabilityMatrix A C)ᵀ = controllabilityMatrix Aᵀ Cᵀ := by
-    ext i q
-    simp only [transpose_apply, observabilityMatrix, controllabilityMatrix, of_apply, ←
-        transpose_pow,
-      ← transpose_mul]
-  refine ⟨h1, obsGramian_eq_gramian A C, ?_, fun T hT => observableOn_iff_controllableOn A C hT⟩
-  have key : ∀ w x, (observabilityMatrix A C)ᵀ *ᵥ w ⬝ᵥ x = w ⬝ᵥ observabilityMatrix A C *ᵥ x := fun
-      w x => by
-    rw [mulVec_transpose, dotProduct_mulVec]
-  ext x
-  simp only [SetLike.mem_coe, LinearMap.mem_ker, mulVecLin_apply, Set.mem_ofPred_eq,
-    LinearMap.mem_range, forall_exists_index, ← h1]
-  constructor
-  · rintro hx _ w rfl
-    rw [key, hx, dotProduct_zero]
-  · intro h
-    have := h _ (observabilityMatrix A C *ᵥ x) rfl
-    rw [key] at this
-    exact dotProduct_self_eq_zero.1 this
-
-end S17
-
-/-! ## From `Structure/Kalman.lean` -/
-
-section S19
-
-open Matrix MeasureTheory intervalIntegral Filter Topology
-open scoped Matrix
-variable {n m p : ℕ}
-variable {ι κ : Type*} [Fintype ι] [Fintype κ]
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l15:pro:extremal` (part: i) `ℛ(𝒞)` is the smallest `A`-invariant subspace containing
-`ℛ(B)`: it is `A`-invariant, it contains the columns of `B`, and every `A`-invariant subspace
-containing `ℛ(B)` contains it. -/
-private theorem reachSub_extremal (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) :
-    (∀ x ∈ reachableSubspace A B, A *ᵥ x ∈ reachableSubspace A B) ∧
-    (∀ j : Fin m, (fun i => B i j) ∈ reachableSubspace A B) ∧
-    ∀ V : Submodule ℝ (Fin n → ℝ), (∀ x ∈ V, A *ᵥ x ∈ V) →
-      LinearMap.range B.mulVecLin ≤ V → reachableSubspace A B ≤ V := by
-  refine ⟨?_, ?_, ?_⟩
-  · rintro x ⟨v, rfl⟩
-    change A *ᵥ (controllabilityMatrix A B *ᵥ v) ∈ LinearMap.range (controllabilityMatrix A
-        B).mulVecLin
-    rw [ctrbMatrix_mulVec_eq_sum, mulVec_sum]
-    refine Submodule.sum_mem _ fun k _ => ?_
-    rw [mulVec_mulVec, ← Matrix.mul_assoc, ← pow_succ']
-    exact pow_mul_mulVec_mem_range A B _ _
-  · intro j
-    have h := pow_mul_mulVec_mem_range A B 0 (Pi.single j 1)
-    rw [pow_zero, Matrix.one_mul, mulVec_single_one] at h
-    exact h
-  · intro V hV hB
-    rintro x ⟨v, rfl⟩
-    change controllabilityMatrix A B *ᵥ v ∈ V
-    rw [ctrbMatrix_mulVec_eq_sum]
-    refine Submodule.sum_mem _ fun k _ => ?_
-    have key : ∀ (l : ℕ) (w : Fin m → ℝ), (A ^ l * B) *ᵥ w ∈ V := by
-      intro l
-      induction l with
-      | zero => intro w; rw [pow_zero, Matrix.one_mul]; exact hB ⟨w, rfl⟩
-      | succ l ih =>
-        intro w; rw [pow_succ', Matrix.mul_assoc, ← mulVec_mulVec]; exact hV _ (ih w)
-    exact key _ _
-
-/-- `l15:pro:extremal` (part: ii) `𝓝(𝒪)` is the largest `A`-invariant subspace contained in
-`𝓝(C)`: it is `A`-invariant, `C` vanishes on it, and every `A`-invariant subspace on which `C`
-vanishes is contained in it. -/
-private theorem unobsSub_extremal (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) :
-    (∀ x ∈ unobsSub A C, A *ᵥ x ∈ unobsSub A C) ∧
-    (∀ x ∈ unobsSub A C, C *ᵥ x = 0) ∧
-    ∀ V : Submodule ℝ (Fin n → ℝ), (∀ x ∈ V, A *ᵥ x ∈ V) →
-      (∀ x ∈ V, C *ᵥ x = 0) → V ≤ unobsSub A C := by
-  have hmem : ∀ x, x ∈ unobsSub A C ↔ ∀ k : ℕ, C *ᵥ (A ^ k *ᵥ x) = 0 := fun x =>
-    obsMatrix_mulVec_eq_zero_iff A C x
-  refine ⟨?_, ?_, ?_⟩
-  · intro x hx
-    rw [hmem] at hx ⊢
-    intro k
-    have := hx (k + 1)
-    rwa [pow_succ, ← mulVec_mulVec] at this
-  · intro x hx
-    have := (hmem x).mp hx 0
-    rwa [pow_zero, one_mulVec] at this
-  · intro V hV hC x hx
-    rw [hmem]
-    intro k
-    have key : ∀ l : ℕ, A ^ l *ᵥ x ∈ V := by
-      intro l
-      induction l with
-      | zero => rw [pow_zero, one_mulVec]; exact hx
-      | succ l ih => rw [pow_succ', ← mulVec_mulVec]; exact hV _ ih
-    exact hC _ (key k)
-
-/-- `l15:lem:intsum` (part: general) Intersections and sums of `A`-invariant subspaces are
-`A`-invariant. -/
-private theorem invariant_inf_sup (A : Matrix (Fin n) (Fin n) ℝ) (M₁ M₂ : Submodule ℝ (Fin n → ℝ))
-    (h₁ : ∀ x ∈ M₁, A *ᵥ x ∈ M₁) (h₂ : ∀ x ∈ M₂, A *ᵥ x ∈ M₂) :
-    (∀ x ∈ M₁ ⊓ M₂, A *ᵥ x ∈ M₁ ⊓ M₂) ∧ (∀ x ∈ M₁ ⊔ M₂, A *ᵥ x ∈ M₁ ⊔ M₂) := by
-  refine ⟨fun x hx => ⟨h₁ x hx.1, h₂ x hx.2⟩, fun x hx => ?_⟩
-  obtain ⟨a, ha, b, hb, rfl⟩ := Submodule.mem_sup.mp hx
-  rw [mulVec_add]
-  exact Submodule.add_mem_sup (h₁ a ha) (h₂ b hb)
-
-/-- `l15:lem:intsum` (part: in particular) `ℛ(𝒞) ∩ 𝓝(𝒪)` and `ℛ(𝒞) + 𝓝(𝒪)` are
-`A`-invariant. -/
-private theorem reach_unobs_invariant (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) :
-    (∀ x ∈ reachableSubspace A B ⊓ unobsSub A C, A *ᵥ x ∈ reachableSubspace A B ⊓ unobsSub A C) ∧
-    (∀ x ∈ reachableSubspace A B ⊔ unobsSub A C, A *ᵥ x ∈ reachableSubspace A B ⊔ unobsSub A C) :=
-        by
-  exact invariant_inf_sup A _ _ (reachSub_extremal A B).1 (unobsSub_extremal A C).1
-
-/-- `l15:thm:kalman` (part: subspaces) `𝒱_r = Z₁ ⊕ Z₂`, `𝒱_uo = Z₂ ⊕ Z₄` and
-`ℝⁿ = Z₁ ⊕ Z₂ ⊕ Z₃ ⊕ Z₄` (`kalZ`: index `r` is the book's `Z_{r+1}`). -/
-private theorem kalman_subspaces (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) :
-    reachableSubspace A B = kalZ A B C 0 ⊔ kalZ A B C 1 ∧ Disjoint (kalZ A B C 0) (kalZ A B C 1) ∧
-    unobsSub A C = kalZ A B C 1 ⊔ kalZ A B C 3 ∧ Disjoint (kalZ A B C 1) (kalZ A B C 3) ∧
-    DirectSum.IsInternal (kalZ A B C) := by
-  set R := reachableSubspace A B
-  set U := unobsSub A C
-  have hR := inf_dotPerp_sup_eq_of_le (W := R ⊓ U) (X := R) inf_le_left
-  have hU := inf_dotPerp_sup_eq_of_le (W := R ⊓ U) (X := U) inf_le_right
-  have h0 : kalZ A B C 0 = R ⊓ dotPerp (R ⊓ U) := rfl
-  have h1 : kalZ A B C 1 = R ⊓ U := rfl
-  have h2 : kalZ A B C 2 = dotPerp (R ⊔ U) := rfl
-  have h3 : kalZ A B C 3 = U ⊓ dotPerp (R ⊓ U) := rfl
-  refine ⟨by rw [h0, h1]; exact hR.1, by rw [h0, h1]; exact hR.2, ?_, ?_, ?_⟩
-  · rw [h1, h3, sup_comm]; exact hU.1
-  · rw [h1, h3]; exact hU.2.symm
-  rw [DirectSum.isInternal_submodule_iff_iSupIndep_and_iSup_eq_top]
-  constructor
-  · rw [iSupIndep_iff_finsetSum_eq_zero_imp_eq_zero]
-    intro s v hv hsum
-    classical
-    set w : Fin 4 → (Fin n → ℝ) := fun i => if i ∈ s then v i else 0 with hw
-    have hwm : ∀ i, w i ∈ kalZ A B C i := by
-      intro i
-      by_cases hi : i ∈ s
-      · simp only [hw, hi, ite_true]; exact hv i hi
-      · simp only [hw, hi, ite_false]; exact Submodule.zero_mem _
-    have hws : w 0 + w 1 + w 2 + w 3 = 0 := by
-      rw [← Fin.sum_univ_four, ← hsum, hw, Finset.sum_ite_mem, Finset.univ_inter]
-    have m0 := hwm 0
-    have m1 := hwm 1
-    have m2 := hwm 2
-    have m3 := hwm 3
-    rw [h0] at m0
-    rw [h1] at m1
-    rw [h2] at m2
-    rw [h3] at m3
-    have e2 : w 2 = 0 := by
-      refine eq_zero_of_mem_dotPerp ?_ m2
-      have : w 2 = -(w 0 + w 1) + -w 3 := by
-        rw [← sub_eq_zero, ← hws]; abel
-      rw [this]
-      exact Submodule.add_mem_sup (R.neg_mem (R.add_mem m0.1 m1.1)) (U.neg_mem m3.1)
-    have e0 : w 0 = 0 := by
-      refine eq_zero_of_mem_dotPerp (S := R ⊓ U) ⟨m0.1, ?_⟩ m0.2
-      have : w 0 = -(w 1 + w 3) := by
-        rw [eq_neg_iff_add_eq_zero, ← hws, e2]; abel
-      rw [this]
-      exact U.neg_mem (U.add_mem m1.2 m3.1)
-    have e3 : w 3 = 0 := by
-      refine eq_zero_of_mem_dotPerp ?_ m3.2
-      have : w 3 = -w 1 := by
-        rw [eq_neg_iff_add_eq_zero, ← hws, e2, e0]; abel
-      rw [this]
-      exact (R ⊓ U).neg_mem m1
-    have e1 : w 1 = 0 := by
-      rw [← hws, e0, e2, e3]; abel
-    intro i hi
-    have : w i = v i := by simp [hw, hi]
-    rw [← this]
-    fin_cases i
-    · exact e0
-    · exact e1
-    · exact e2
-    · exact e3
-  · refine eq_top_iff.mpr fun x _ => ?_
-    have hx : x ∈ (R ⊔ U) ⊔ dotPerp (R ⊔ U) := by
-      rw [(isCompl_dotPerp _).sup_eq_top]; trivial
-    have hle : (R ⊔ U) ⊔ dotPerp (R ⊔ U) ≤ ⨆ i, kalZ A B C i := by
-      refine sup_le (sup_le ?_ ?_) ?_
-      · rw [hR.1]
-        exact sup_le (h0 ▸ le_iSup (kalZ A B C) 0) (h1 ▸ le_iSup (kalZ A B C) 1)
-      · rw [hU.1]
-        exact sup_le (h3 ▸ le_iSup (kalZ A B C) 3) (h1 ▸ le_iSup (kalZ A B C) 1)
-      · exact h2 ▸ le_iSup (kalZ A B C) 2
-    exact hle hx
-
-/-- `l15:thm:kalman` (part: the form) In any basis formed by bases of `Z₁, Z₂, Z₃, Z₄` in this
-order (`IsKalmanBasis`), `z = P⁻¹x` turns `ẋ = Ax + Bu`, `y = Cx` into `ż = Âz + B̂u`,
-`y = Ĉz` with `Â = P⁻¹AP`, `B̂ = P⁻¹B`, `Ĉ = CP` and the zero pattern
-`A₁₂ = A₁₄ = 0`, `A₃₁ = A₃₂ = A₃₄ = 0`, `A₄₁ = A₄₂ = 0`, `B₃ = B₄ = 0`, `C₂ = C₄ = 0`.
-DECISION: block `r` of the book is `kalIdx A B C (r - 1)`; the zero blocks are stated
-entrywise; "the system takes the form" as in `ctrb_decomposition`. -/
-private theorem kalman_form (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) (P : Matrix (Fin n) (Fin n) ℝ)
-    (hP : IsKalmanBasis A B C P) :
-    let Ahat := P⁻¹ * A * P
-    let Bhat := P⁻¹ * B
-    let Chat := C * P
-    let I := kalIdx A B C
-    let Z : Fin 4 → Fin 4 → Prop := fun r c => ∀ i ∈ I r, ∀ j ∈ I c, Ahat i j = 0
-    (∀ r : Fin 4, (I r).card = Module.finrank ℝ (kalZ A B C r)) ∧
-    (∀ (t : ℝ) (x₀ : Fin n → ℝ) (u : ℝ → Fin m → ℝ), 0 ≤ t → Admissible t u →
-      P⁻¹ *ᵥ finalState A B t x₀ u = finalState Ahat Bhat t (P⁻¹ *ᵥ x₀) u) ∧
-    (∀ x : Fin n → ℝ, C *ᵥ x = Chat *ᵥ (P⁻¹ *ᵥ x)) ∧
-    Z 0 1 ∧ Z 0 3 ∧ Z 2 0 ∧ Z 2 1 ∧ Z 2 3 ∧ Z 3 0 ∧ Z 3 1 ∧
-    (∀ i ∈ I 2, ∀ l : Fin m, Bhat i l = 0) ∧ (∀ i ∈ I 3, ∀ l : Fin m, Bhat i l = 0) ∧
-    (∀ j ∈ I 1, ∀ l : Fin p, Chat l j = 0) ∧ (∀ j ∈ I 3, ∀ l : Fin p, Chat l j = 0) := by
-  intro Ahat Bhat Chat I Z
-  obtain ⟨hcard, -, hdis⟩ := kalIdx_partition A B C
-  obtain ⟨hR, -, hU, -, -⟩ := kalman_subspaces A B C
-  have hRinv := (reachSub_extremal A B).1
-  have hBcol := (reachSub_extremal A B).2.1
-  have hUinv := (unobsSub_extremal A C).1
-  have hCU := (unobsSub_extremal A C).2.1
-  have hWinv := (reach_unobs_invariant A B C).1
-  have hsupp : ∀ r : Fin 4, ∀ v ∈ kalZ A B C r, ∀ i, i ∉ I r → (P⁻¹ *ᵥ v) i = 0 :=
-    fun r v hv i hi => inv_mulVec_apply_eq_zero_of_notMem P hP.1 (I r) _ (hP.2 r) (hcard r) hv hi
-  have hsupp2 : ∀ r r' : Fin 4, ∀ v ∈ kalZ A B C r ⊔ kalZ A B C r', ∀ i, i ∉ I r → i ∉ I r' →
-      (P⁻¹ *ᵥ v) i = 0 := by
-    intro r r' v hv i hi hi'
-    obtain ⟨a, ha, b, hb, rfl⟩ := Submodule.mem_sup.mp hv
-    rw [mulVec_add, Pi.add_apply, hsupp r a ha i hi, hsupp r' b hb i hi', add_zero]
-  have hA : ∀ i j, Ahat i j = (P⁻¹ *ᵥ (A *ᵥ fun k => P k j)) i := by
-    intro i j
-    rw [mulVec_mulVec]
-    rfl
-  have hB : ∀ i l, Bhat i l = (P⁻¹ *ᵥ fun k => B k l) i := fun _ _ => rfl
-  have hC : ∀ l j, Chat l j = (C *ᵥ fun k => P k j) l := fun _ _ => rfl
-  have hcol : ∀ r, ∀ j ∈ I r, (fun k => P k j) ∈ kalZ A B C r := hP.2
-  have hZ1 : ∀ j ∈ I 1, A *ᵥ (fun k => P k j) ∈ kalZ A B C 1 := fun j hj => hWinv _ (hcol 1 j hj)
-  have hZ0 : ∀ j ∈ I 0, A *ᵥ (fun k => P k j) ∈ kalZ A B C 0 ⊔ kalZ A B C 1 := by
-    intro j hj
-    rw [← hR]
-    exact hRinv _ (hcol 0 j hj).1
-  have hZ3 : ∀ j ∈ I 3, A *ᵥ (fun k => P k j) ∈ kalZ A B C 1 ⊔ kalZ A B C 3 := by
-    intro j hj
-    rw [← hU]
-    exact hUinv _ (hcol 3 j hj).1
-  have hne : ∀ r r' : Fin 4, r ≠ r' → ∀ i ∈ I r, i ∉ I r' := hdis
-  refine ⟨hcard, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · intro t x₀ u _ _
-    rw [finalState_similarity A B P hP.1, mulVec_mulVec, Matrix.mul_nonsing_inv _ hP.1,
-      one_mulVec]
-  · intro x
-    change C *ᵥ x = (C * P) *ᵥ (P⁻¹ *ᵥ x)
-    rw [mulVec_mulVec, Matrix.mul_assoc, Matrix.mul_nonsing_inv _ hP.1, Matrix.mul_one]
-  · intro i hi j hj
-    rw [hA]; exact hsupp 1 _ (hZ1 j hj) i (hne 0 1 (by decide) i hi)
-  · intro i hi j hj
-    rw [hA]
-    exact hsupp2 1 3 _ (hZ3 j hj) i (hne 0 1 (by decide) i hi) (hne 0 3 (by decide) i hi)
-  · intro i hi j hj
-    rw [hA]
-    exact hsupp2 0 1 _ (hZ0 j hj) i (hne 2 0 (by decide) i hi) (hne 2 1 (by decide) i hi)
-  · intro i hi j hj
-    rw [hA]; exact hsupp 1 _ (hZ1 j hj) i (hne 2 1 (by decide) i hi)
-  · intro i hi j hj
-    rw [hA]
-    exact hsupp2 1 3 _ (hZ3 j hj) i (hne 2 1 (by decide) i hi) (hne 2 3 (by decide) i hi)
-  · intro i hi j hj
-    rw [hA]
-    exact hsupp2 0 1 _ (hZ0 j hj) i (hne 3 0 (by decide) i hi) (hne 3 1 (by decide) i hi)
-  · intro i hi j hj
-    rw [hA]; exact hsupp 1 _ (hZ1 j hj) i (hne 3 1 (by decide) i hi)
-  · intro i hi l
-    rw [hB]
-    refine hsupp2 0 1 _ ?_ i (hne 2 0 (by decide) i hi) (hne 2 1 (by decide) i hi)
-    rw [← hR]; exact hBcol l
-  · intro i hi l
-    rw [hB]
-    refine hsupp2 0 1 _ ?_ i (hne 3 0 (by decide) i hi) (hne 3 1 (by decide) i hi)
-    rw [← hR]; exact hBcol l
-  · intro j hj l
-    rw [hC, hCU _ (hcol 1 j hj).2]; rfl
-  · intro j hj l
-    rw [hC, hCU _ (hcol 3 j hj).1]; rfl
-
-/-- `l15:thm:kalman` (part: i, ii) In a Kalman basis: `([A₁₁, 0; A₂₁, A₂₂], [B₁; B₂])` and
-`(A₁₁, B₁)` are controllable; `([A₁₁, A₁₃; 0, A₃₃], [C₁, C₃])` and `(A₁₁, C₁)` are
-observable. -/
-private theorem kalman_pairs (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) (P : Matrix (Fin n) (Fin n) ℝ)
-    (hP : IsKalmanBasis A B C P) :
-    let Ahat := P⁻¹ * A * P
-    let Bhat := P⁻¹ * B
-    let Chat := C * P
-    let I := kalIdx A B C
-    (∀ T : ℝ, 0 < T → ControllableOn (blk (I 0 ∪ I 1) (I 0 ∪ I 1) Ahat)
-      (rowsOf (I 0 ∪ I 1) Bhat) T) ∧
-    (∀ T : ℝ, 0 < T → ControllableOn (blk (I 0) (I 0) Ahat) (rowsOf (I 0) Bhat) T) ∧
-    (∀ T : ℝ, 0 < T → ObservableOn (blk (I 0 ∪ I 2) (I 0 ∪ I 2) Ahat)
-      (colsOf (I 0 ∪ I 2) Chat) T) ∧
-    (∀ T : ℝ, 0 < T → ObservableOn (blk (I 0) (I 0) Ahat) (colsOf (I 0) Chat) T) := by
-  intro Ahat Bhat Chat I
-  obtain ⟨hcard, hcov, hdis⟩ := kalIdx_partition A B C
-  obtain ⟨hR, -, hU, -, -⟩ := kalman_subspaces A B C
-  have hform := kalman_form A B C P hP
-  have hRinv := (reachSub_extremal A B).1
-  have hBcol := (reachSub_extremal A B).2.1
-  have hUinv := (unobsSub_extremal A C).1
-  have hCU := (unobsSub_extremal A C).2.1
-  have hsupp : ∀ r : Fin 4, ∀ v ∈ kalZ A B C r, ∀ i, i ∉ I r → (P⁻¹ *ᵥ v) i = 0 :=
-    fun r v hv i hi => inv_mulVec_apply_eq_zero_of_notMem P hP.1 (I r) _ (hP.2 r) (hcard r) hv hi
-  have hsupp2 : ∀ r r' : Fin 4, ∀ v ∈ kalZ A B C r ⊔ kalZ A B C r', ∀ i, i ∉ I r → i ∉ I r' →
-      (P⁻¹ *ᵥ v) i = 0 := by
-    intro r r' v hv i hi hi'
-    obtain ⟨a, ha, b, hb, rfl⟩ := Submodule.mem_sup.mp hv
-    rw [mulVec_add, Pi.add_apply, hsupp r a ha i hi, hsupp r' b hb i hi', add_zero]
-  have hcol : ∀ r, ∀ j ∈ I r, (fun k => P k j) ∈ kalZ A B C r := hP.2
-  have hpow : ∀ k : ℕ, Ahat ^ k = P⁻¹ * A ^ k * P := by
-    intro k
-    induction k with
-    | zero => simp [Matrix.nonsing_inv_mul _ hP.1]
-    | succ k ih =>
-      rw [pow_succ, ih, pow_succ]
-      simp only [Ahat, Matrix.mul_assoc]
-      rw [← Matrix.mul_assoc P P⁻¹, Matrix.mul_nonsing_inv _ hP.1, Matrix.one_mul]
-  have hinvpow : ∀ (V : Submodule ℝ (Fin n → ℝ)), (∀ x ∈ V, A *ᵥ x ∈ V) →
-      ∀ k : ℕ, ∀ x ∈ V, A ^ k *ᵥ x ∈ V := by
-    intro V hV k
-    induction k with
-    | zero => intro x hx; simpa using hx
-    | succ k ih => intro x hx; rw [pow_succ', ← mulVec_mulVec]; exact hV _ (ih x hx)
-  have hPe : ∀ j, P⁻¹ *ᵥ (fun k => P k j) = Pi.single j 1 := by
-    intro j
-    have : (fun k => P k j) = P *ᵥ Pi.single j 1 := by
-      ext k; simp [Matrix.mulVec_single]
-    rw [this, mulVec_mulVec, Matrix.nonsing_inv_mul _ hP.1, one_mulVec]
-  have hlast : ∀ i, i ∉ I 0 → i ∉ I 1 → i ∉ I 2 → i ∉ I 3 → False := by
-    intro i h0 h1 h2 h3
-    obtain ⟨r, hr⟩ := hcov i
-    fin_cases r
-    · exact h0 hr
-    · exact h1 hr
-    · exact h2 hr
-    · exact h3 hr
-  -- controllable side
-  have c1 : ∀ k : ℕ, ∀ i ∉ I 0 ∪ I 1, ∀ l, (Ahat ^ k * Bhat) i l = 0 := by
-    intro k i hi l
-    rw [Finset.mem_union, not_or] at hi
-    have : (Ahat ^ k * Bhat) i l = (P⁻¹ *ᵥ (A ^ k *ᵥ fun r => B r l)) i := by
-      have hm : Ahat ^ k * Bhat = P⁻¹ * (A ^ k * B) := by
-        rw [hpow]
-        simp only [Bhat, Matrix.mul_assoc]
-        rw [← Matrix.mul_assoc P P⁻¹, Matrix.mul_nonsing_inv _ hP.1, Matrix.one_mul]
-      rw [hm, ← Matrix.mul_assoc, mulVec_mulVec]
-      rfl
-    rw [this]
-    refine hsupp2 0 1 _ ?_ i hi.1 hi.2
-    rw [← hR]
-    exact hinvpow _ hRinv k _ (hBcol l)
-  have c3 : ∀ ζ : Fin n → ℝ, (∀ k : ℕ, ζ ᵥ* (Ahat ^ k * Bhat) = 0) →
-      ∀ j ∈ I 0 ∪ I 1, ζ j = 0 := by
-    intro ζ hζ j hj
-    have hz : (ζ ᵥ* P⁻¹) ᵥ* controllabilityMatrix A B = 0 := by
-      rw [vecMul_ctrbMatrix_eq_zero_iff]
-      intro k
-      rw [vecMul_vecMul, ← hζ k, hpow]
-      congr 1
-      simp only [Bhat, Matrix.mul_assoc]
-      rw [← Matrix.mul_assoc P P⁻¹, Matrix.mul_nonsing_inv _ hP.1, Matrix.one_mul]
-    have hjR : (fun k => P k j) ∈ reachableSubspace A B := by
-      rw [hR]
-      rcases Finset.mem_union.mp hj with h | h
-      · exact Submodule.mem_sup_left (hcol 0 j h)
-      · exact Submodule.mem_sup_right (hcol 1 j h)
-    obtain ⟨w, hw⟩ := hjR
-    have : ζ j = ζ ⬝ᵥ (P⁻¹ *ᵥ fun k => P k j) := by
-      rw [hPe]; simp
-    rw [this, ← hw, mulVecLin_apply, dotProduct_mulVec, dotProduct_mulVec, hz, zero_dotProduct]
-  -- observable side
-  have hT : ∀ k : ℕ, Ahatᵀ ^ k * Chatᵀ = (C * A ^ k * P)ᵀ := by
-    intro k
-    rw [← transpose_pow, ← transpose_mul, hpow]
-    congr 1
-    simp only [Chat, Matrix.mul_assoc]
-    rw [← Matrix.mul_assoc P P⁻¹, Matrix.mul_nonsing_inv _ hP.1, Matrix.one_mul]
-  have o1 : ∀ k : ℕ, ∀ i ∉ I 0 ∪ I 2, ∀ l, (Ahatᵀ ^ k * Chatᵀ) i l = 0 := by
-    intro k i hi l
-    rw [Finset.mem_union, not_or] at hi
-    rw [hT, transpose_apply]
-    have hiU : (fun r => P r i) ∈ unobsSub A C := by
-      by_cases h1 : i ∈ I 1
-      · exact (hcol 1 i h1).2
-      by_cases h3 : i ∈ I 3
-      · exact (hcol 3 i h3).1
-      exact (hlast i hi.1 h1 hi.2 h3).elim
-    have := hCU _ (hinvpow _ hUinv k _ hiU)
-    rw [mulVec_mulVec] at this
-    exact congrFun this l
-  have o3 : ∀ ζ : Fin n → ℝ, (∀ k : ℕ, ζ ᵥ* (Ahatᵀ ^ k * Chatᵀ) = 0) →
-      ∀ j ∈ I 0 ∪ I 2, ζ j = 0 := by
-    intro ζ hζ j hj
-    have hU' : P *ᵥ ζ ∈ unobsSub A C := by
-      change observabilityMatrix A C *ᵥ (P *ᵥ ζ) = 0
-      rw [obsMatrix_mulVec_eq_zero_iff]
-      intro k
-      have := hζ k
-      rw [hT, vecMul_transpose] at this
-      rw [mulVec_mulVec, mulVec_mulVec]
-      exact this
-    rw [hU] at hU'
-    rcases Finset.mem_union.mp hj with h | h
-    · have := hsupp2 1 3 _ hU' j (hdis 0 1 (by decide) j h) (hdis 0 3 (by decide) j h)
-      rwa [mulVec_mulVec, Matrix.nonsing_inv_mul _ hP.1, one_mulVec] at this
-    · have := hsupp2 1 3 _ hU' j (hdis 2 1 (by decide) j h) (hdis 2 3 (by decide) j h)
-      rwa [mulVec_mulVec, Matrix.nonsing_inv_mul _ hP.1, one_mulVec] at this
-  refine ⟨fun τ hτ => ?_, fun τ hτ => ?_, fun τ hτ => ?_, fun τ hτ => ?_⟩
-  · exact controllableOn_blk Ahat Bhat (I 0 ∪ I 1) (I 0 ∪ I 1) c1
-      (fun _ _ j _ hj' => absurd ‹j ∈ I 0 ∪ I 1› hj') c3 hτ
-  · refine controllableOn_blk Ahat Bhat (I 0 ∪ I 1) (I 0) c1 ?_
-      (fun ζ hζ j hj => c3 ζ hζ j (Finset.mem_union_left _ hj)) hτ
-    intro i hi j hj hj'
-    have hj1 : j ∈ I 1 := (Finset.mem_union.mp hj).resolve_left hj'
-    exact hform.2.2.2.1 i hi j hj1
-  · rw [observableOn_iff_controllableOn _ _ hτ]
-    exact controllableOn_blk Ahatᵀ Chatᵀ (I 0 ∪ I 2) (I 0 ∪ I 2) o1
-      (fun _ _ j _ hj' => absurd ‹j ∈ I 0 ∪ I 2› hj') o3 hτ
-  · rw [observableOn_iff_controllableOn _ _ hτ]
-    refine controllableOn_blk Ahatᵀ Chatᵀ (I 0 ∪ I 2) (I 0) o1 ?_
-      (fun ζ hζ j hj => o3 ζ hζ j (Finset.mem_union_left _ hj)) hτ
-    intro i hi j hj hj'
-    have hj2 : j ∈ I 2 := (Finset.mem_union.mp hj).resolve_left hj'
-    exact hform.2.2.2.2.2.1 j hj2 i hi
-
-/-- `l15:thm:kalman` (part: iii) `n₂ = dim(𝒱_r ∩ 𝒱_uo)`, `n₁ = rank 𝒞 - n₂`,
-`n₄ = (n - rank 𝒪) - n₂`, `n₃ = n - n₁ - n₂ - n₄`, with `nᵢ = dim Zᵢ`.
-DECISION: the differences are taken in `ℤ` (no truncated subtraction). -/
-private theorem kalman_dims (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) :
-    let d : Fin 4 → ℕ := fun r => Module.finrank ℝ (kalZ A B C r)
-    d 1 = Module.finrank ℝ (reachableSubspace A B ⊓ unobsSub A C : Submodule ℝ (Fin n → ℝ)) ∧
-    (d 0 : ℤ) = (controllabilityMatrix A B).rank - d 1 ∧
-    (d 3 : ℤ) = ((n : ℤ) - (observabilityMatrix A C).rank) - d 1 ∧
-    (d 2 : ℤ) = n - d 0 - d 1 - d 3 := by
-  intro d
-  simp only [d]
-  obtain ⟨e0, e3, e⟩ := finrank_kalZ A B C
-  have hrk : (controllabilityMatrix A B).rank = Module.finrank ℝ (reachableSubspace A B) := rfl
-  have hnull := LinearMap.finrank_range_add_finrank_ker (observabilityMatrix A C).mulVecLin
-  rw [Module.finrank_fin_fun] at hnull
-  have hro : (observabilityMatrix A C).rank + Module.finrank ℝ (unobsSub A C) = n := hnull
-  refine ⟨rfl, ?_, ?_, ?_⟩
-  · rw [hrk, ← e0]; push_cast; ring
-  · have : ((observabilityMatrix A C).rank : ℤ) = n - Module.finrank ℝ (unobsSub A C) := by omega
-    rw [this, ← e3]; push_cast; ring
-  · omega
-
-/-- `l15:thm:io` The input–output map sees only `z₁`. In a Kalman basis, for every `t ≥ 0` and
-`j ≥ 0`, `Ce^{At}B = C₁e^{A₁₁t}B₁` and `CAʲB = C₁A₁₁ʲB₁`; consequently the zero-state response
-of `ẋ = Ax + Bu`, `y = Cx + Du` to any input is that of `ż₁ = A₁₁z₁ + B₁u`, `y = C₁z₁ + Du`.
-DECISION: "any input" is an input admissible on every `[0, T]`; the response is compared at
-every `t ≥ 0`. -/
-private theorem io_map (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) (P : Matrix (Fin n) (Fin n) ℝ)
-    (hP : IsKalmanBasis A B C P) :
-    let I := kalIdx A B C
-    let A₁₁ := blk (I 0) (I 0) (P⁻¹ * A * P)
-    let B₁ := rowsOf (I 0) (P⁻¹ * B)
-    let C₁ := colsOf (I 0) (C * P)
-    (∀ t : ℝ, 0 ≤ t → C * NormedSpace.exp ((t : ℝ) • A) * B = C₁ * NormedSpace.exp ((t : ℝ) • A₁₁)
-        * B₁) ∧
-    (∀ j : ℕ, C * A ^ j * B = C₁ * A₁₁ ^ j * B₁) ∧
-    ∀ (D : Matrix (Fin p) (Fin m) ℝ) (u : ℝ → Fin m → ℝ), (∀ T : ℝ, Admissible T u) →
-      ∀ t : ℝ, 0 ≤ t → forcedOutput A B C D 0 u t = forcedOutput A₁₁ B₁ C₁ D 0 u t := by
-  intro I A₁₁ B₁ C₁
-  have hK := kalman_form A B C P hP
-  obtain ⟨-, -, -, h01, h03, h20, h21, h23, h30, h31, hB2, hB3, hC1, hC3⟩ := hK
-  have hdet : IsUnit P.det := hP.1
-  have hsum : Module.finrank ℝ (kalZ A B C 0) + Module.finrank ℝ (kalZ A B C 1) +
-      Module.finrank ℝ (kalZ A B C 2) + Module.finrank ℝ (kalZ A B C 3) = n := by
-    have hI := (kalman_subspaces A B C).2.2.2.2
-    have h := Module.finrank_eq_card_basis
-      (hI.collectedBasis fun r => Module.finBasis ℝ (kalZ A B C r))
-    rw [Module.finrank_fin_fun, Fintype.card_sigma] at h
-    simp only [Fintype.card_fin, Fin.sum_univ_four] at h
-    exact h.symm
-  have hcov : ∀ j, j ∈ I 0 ∨ j ∈ I 1 ∨ j ∈ I 2 ∨ j ∈ I 3 := by
-    intro j
-    obtain ⟨h0, h1, h2, h3⟩ := kalIdx_eq_idxSet A B C
-    change j ∈ kalIdx A B C 0 ∨ j ∈ kalIdx A B C 1 ∨ j ∈ kalIdx A B C 2 ∨ j ∈ kalIdx A B C 3
-    rw [h0, h1, h2, h3]
-    simp only [idxSet, Finset.mem_filter, Finset.mem_univ, true_and]
-    omega
-  set Ahat := P⁻¹ * A * P with hAhat
-  set Bhat := P⁻¹ * B with hBhat
-  set Chat := C * P with hChat
-  let e := (I 0).orderEmbOfFin rfl
-  let R : (Fin n → ℝ) → Fin (I 0).card → ℝ := fun z a => z (e a)
-  let W : (Fin n → ℝ) → Prop := fun z => ∀ i, (i ∈ I 2 ∨ i ∈ I 3) → z i = 0
-  have hW : ∀ z, W z → W (Ahat *ᵥ z) := by
-    intro z hz i hi
-    change ∑ j, Ahat i j * z j = 0
-    refine Finset.sum_eq_zero fun j _ => ?_
-    rcases hi with hi | hi
-    · rcases hcov j with hj | hj | hj | hj
-      · rw [h20 i hi j hj, zero_mul]
-      · rw [h21 i hi j hj, zero_mul]
-      · rw [hz j (Or.inl hj), mul_zero]
-      · rw [h23 i hi j hj, zero_mul]
-    · rcases hcov j with hj | hj | hj | hj
-      · rw [h30 i hi j hj, zero_mul]
-      · rw [h31 i hi j hj, zero_mul]
-      · rw [hz j (Or.inl hj), mul_zero]
-      · rw [hz j (Or.inr hj), mul_zero]
-  have hR : ∀ z, W z → R (Ahat *ᵥ z) = A₁₁ *ᵥ R z := by
-    intro z hz
-    funext a
-    change ∑ j, Ahat (e a) j * z j = ∑ b, Ahat (e a) (e b) * z (e b)
-    have he : e a ∈ I 0 := Finset.orderEmbOfFin_mem _ _ a
-    rw [← Finset.sum_subset (Finset.subset_univ (I 0)) fun j _ hj => ?_]
-    · exact sum_finset_eq_sum_orderEmbOfFin_real (I 0) fun j => Ahat (e a) j * z j
-    · rcases hcov j with hj' | hj' | hj' | hj'
-      · exact absurd hj' hj
-      · rw [h01 _ he j hj', zero_mul]
-      · rw [hz j (Or.inl hj'), mul_zero]
-      · rw [h03 _ he j hj', zero_mul]
-  have hC : ∀ z, W z → Chat *ᵥ z = C₁ *ᵥ R z := by
-    intro z hz
-    funext l
-    change ∑ j, Chat l j * z j = ∑ b, Chat l (e b) * z (e b)
-    rw [← Finset.sum_subset (Finset.subset_univ (I 0)) fun j _ hj => ?_]
-    · exact sum_finset_eq_sum_orderEmbOfFin_real (I 0) fun j => Chat l j * z j
-    · rcases hcov j with hj' | hj' | hj' | hj'
-      · exact absurd hj' hj
-      · rw [hC1 j hj' l, zero_mul]
-      · rw [hz j (Or.inl hj'), mul_zero]
-      · rw [hC3 j hj' l, zero_mul]
-  have hpow : ∀ j : ℕ, ∀ z, W z → W (Ahat ^ j *ᵥ z) ∧ R (Ahat ^ j *ᵥ z) = A₁₁ ^ j *ᵥ R z := by
-    intro j
-    induction j with
-    | zero => intro z hz; rw [pow_zero, pow_zero, one_mulVec, one_mulVec]; exact ⟨hz, rfl⟩
-    | succ j ih =>
-      intro z hz
-      obtain ⟨h1, h2⟩ := ih z hz
-      have e1 : Ahat ^ (j + 1) *ᵥ z = Ahat *ᵥ (Ahat ^ j *ᵥ z) := by
-        rw [pow_succ', mulVec_mulVec]
-      have e2 : A₁₁ ^ (j + 1) *ᵥ R z = A₁₁ *ᵥ (A₁₁ ^ j *ᵥ R z) := by
-        rw [pow_succ', mulVec_mulVec]
-      rw [e1, e2, ← h2]
-      exact ⟨hW _ h1, hR _ h1⟩
-  have hjp : ∀ j : ℕ, C * A ^ j * B = C₁ * A₁₁ ^ j * B₁ := by
-    intro j
-    have hconj : C * A ^ j * B = Chat * Ahat ^ j * Bhat := by
-      rw [hAhat, similarity_pow A P hdet j, hChat, hBhat]
-      simp only [Matrix.mul_assoc]
-      rw [← Matrix.mul_assoc P P⁻¹, Matrix.mul_nonsing_inv _ hdet, Matrix.one_mul,
-        ← Matrix.mul_assoc P P⁻¹, Matrix.mul_nonsing_inv _ hdet, Matrix.one_mul]
-    rw [hconj]
-    ext k l
-    have hb : W fun i => Bhat i l := by
-      intro i hi
-      rcases hi with hi | hi
-      · exact hB2 i hi l
-      · exact hB3 i hi l
-    obtain ⟨h1, h2⟩ := hpow j _ hb
-    have := congrFun (hC _ h1) k
-    rw [h2] at this
-    rw [Matrix.mul_assoc Chat (Ahat ^ j) Bhat, Matrix.mul_assoc C₁]
-    exact this
-  have hexp : ∀ t : ℝ, C * NormedSpace.exp ((t : ℝ) • A) * B = C₁ * NormedSpace.exp ((t : ℝ) • A₁₁)
-      * B₁ :=
-    mul_expm_mul_eq_of_mul_pow_mul_eq A B C A₁₁ B₁ C₁ hjp
-  refine ⟨fun t _ => hexp t, hjp, ?_⟩
-  intro D u hu t ht
-  have hint := reachOp_integrable A B ht (hu t)
-  have hint' := reachOp_integrable A₁₁ B₁ ht (hu t)
-  simp only [forcedOutput, finalState, mulVec_zero, zero_add]
-  congr 1
-  have e1 : ∫ τ in (0)..t, NormedSpace.exp (((t - τ) : ℝ) • A) *ᵥ (B *ᵥ u τ) =
-      ∫ τ in (0)..t, (NormedSpace.exp (((t - τ) : ℝ) • A) * B) *ᵥ u τ := by simp only
-          [mulVec_mulVec]
-  have e2 : ∫ τ in (0)..t, NormedSpace.exp (((t - τ) : ℝ) • A₁₁) *ᵥ (B₁ *ᵥ u τ) =
-      ∫ τ in (0)..t, (NormedSpace.exp (((t - τ) : ℝ) • A₁₁) * B₁) *ᵥ u τ := by simp only
-          [mulVec_mulVec]
-  rw [e1, e2]
-  let LC : (Fin n → ℝ) →L[ℝ] (Fin p → ℝ) := LinearMap.toContinuousLinearMap C.mulVecLin
-  let LC₁ : (Fin (I 0).card → ℝ) →L[ℝ] (Fin p → ℝ) :=
-    LinearMap.toContinuousLinearMap C₁.mulVecLin
-  have k1 := LC.intervalIntegral_comp_comm hint
-  have k2 := LC₁.intervalIntegral_comp_comm hint'
-  change LC (∫ τ in (0)..t, (NormedSpace.exp (((t - τ) : ℝ) • A) * B) *ᵥ u τ) =
-    LC₁ (∫ τ in (0)..t, (NormedSpace.exp (((t - τ) : ℝ) • A₁₁) * B₁) *ᵥ u τ)
-  rw [← k1, ← k2]
-  congr 1
-  funext τ
-  change C *ᵥ ((NormedSpace.exp (((t - τ) : ℝ) • A) * B) *ᵥ u τ) = C₁ *ᵥ ((NormedSpace.exp (((t -
-      τ) : ℝ) • A₁₁) * B₁) *ᵥ u τ)
-  rw [mulVec_mulVec, mulVec_mulVec, ← Matrix.mul_assoc, ← Matrix.mul_assoc, hexp]
-
-end S19
 
 /-! ## From `Structure/Realization.lean` -/
 
@@ -1196,13 +256,6 @@ private theorem realization_spec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (F
   · intro hh
     exact ⟨fun t => C * NormedSpace.exp ((t : ℝ) • A) * B, fun _ _ => rfl, fun t ht => hh t ht⟩
 
-/-- `l16:def:markov` The Markov parameters of `(A, B, C)` are `h_k = CA^kB` (`markov`,
-unfolded). -/
-private theorem markov_spec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) (k : ℕ) :
-    markov A B C k = C * A ^ k * B := by
-  rfl
-
 /-- Helper (no book label, l16:pro:markov): the entry `(a, b)` of `C e^{At} X` has derivative
 the entry `(a, b)` of `C e^{At} A X`. -/
 theorem hasDerivAt_mul_expm_mul_apply {κ ι : Type*}
@@ -1340,7 +393,7 @@ theorem markov_determines_dt (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n
       (C : Matrix (Fin p) (Fin l) ℝ) (u : ℕ → Fin m → ℝ) (t : ℕ),
       C *ᵥ dtState A B 0 u t = ∑ i : Fin t, (C * A ^ (t - 1 - i) * B) *ᵥ u i := by
     intro l A B C u t
-    rw [dtState_eq, mulVec_zero, zero_add, mulVec_sum]
+    rw [dtState_eq_pow_mulVec_add_sum, mulVec_zero, zero_add, mulVec_sum]
     simp only [mulVec_mulVec, Matrix.mul_assoc]
   constructor
   · intro h j
@@ -1359,19 +412,6 @@ theorem markov_determines_dt (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n
   · intro h u t
     rw [hform, hform]
     simp only [h]
-
-/-- `l16:def:hankel` The `(i, j)` block of `ℋ_{r,s}` is `h_{i+j}` and that of `ℋ^↑_{r,s}` is
-`h_{i+j+1}`; `ℋ^↑_{r,s}` is `ℋ_{r,s}` of the sequence with every index raised by one
-(`hankel`, `hankelShift`, unfolded).
-DECISION: defined for all `r, s : ℕ` (`r = 0` or `s = 0` gives an empty matrix); the book's
-`r, s ≥ 1` is a hypothesis wherever it matters. -/
-private theorem hankel_spec (h : ℕ → Matrix (Fin p) (Fin m) ℝ) (r s : ℕ) :
-    (∀ (i : Fin r) (j : Fin s) (a : Fin p) (b : Fin m),
-      hankel h r s (i, a) (j, b) = h ((i : ℕ) + (j : ℕ)) a b) ∧
-    (∀ (i : Fin r) (j : Fin s) (a : Fin p) (b : Fin m),
-      hankelShift h r s (i, a) (j, b) = h ((i : ℕ) + (j : ℕ) + 1) a b) ∧
-    hankelShift h r s = hankel (fun k => h (k + 1)) r s := by
-  exact ⟨fun _ _ _ _ => rfl, fun _ _ _ _ => rfl, rfl⟩
 
 /-- `l16:pro:factor` With `h_k = CA^kB`, `ℋ_{r,s} = 𝒪_r 𝒞_s` and `ℋ^↑_{r,s} = 𝒪_r A 𝒞_s`, where
 `𝒪_r = obsMatrixN A C r`, `𝒞_s = ctrbMatrixN A B s`; consequently `rank ℋ_{r,s} ≤ n`. -/
@@ -1400,37 +440,6 @@ private theorem hankel_factor (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin 
     rw [this, Matrix.mul_apply]
   · rw [h1]
     exact (rank_mul_le_right _ _).trans (rank_le_card_height _ |>.trans (by simp))
-
-/-- Helper (no book label, l16:pro:stabilize): `𝒪_N(A, C) = 𝒞_N(Aᵀ, Cᵀ)ᵀ`. -/
-theorem obsMatrixN_eq_transpose_ctrbMatrixN (A : Matrix (Fin n) (Fin n) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) (N : ℕ) :
-    obsMatrixN A C N = (ctrbMatrixN Aᵀ Cᵀ N)ᵀ := by
-  ext ⟨i, a⟩ l
-  simp only [obsMatrixN, ctrbMatrixN, of_apply, transpose_apply]
-  rw [← transpose_pow, ← transpose_mul, transpose_apply]
-
-/-- Helper (no book label, l16:pro:stabilize): the kernel of `Mᵀ` is determined by the range
-of `M`. -/
-theorem ker_transpose_eq_of_range_eq {α β β' : Type} [Fintype α] [Fintype β] [Fintype β']
-    (M : Matrix α β ℝ) (M' : Matrix α β' ℝ)
-    (h : LinearMap.range M.mulVecLin = LinearMap.range M'.mulVecLin) :
-    LinearMap.ker Mᵀ.mulVecLin = LinearMap.ker M'ᵀ.mulVecLin := by
-  have key : ∀ {γ : Type} [Fintype γ] (N : Matrix α γ ℝ) (x : α → ℝ),
-      x ∈ LinearMap.ker Nᵀ.mulVecLin ↔ ∀ y ∈ LinearMap.range N.mulVecLin, x ⬝ᵥ y = 0 := by
-    intro γ _ N x
-    classical
-    rw [LinearMap.mem_ker, mulVecLin_apply]
-    constructor
-    · rintro hx _ ⟨v, rfl⟩
-      rw [mulVecLin_apply, dotProduct_mulVec, ← mulVec_transpose, hx, zero_dotProduct]
-    · intro hx
-      ext c
-      have := hx _ ⟨Pi.single c 1, rfl⟩
-      rw [mulVecLin_apply, dotProduct_mulVec, ← mulVec_transpose, dotProduct_single,
-        mul_one] at this
-      exact this
-  ext x
-  exact (key M x).trans (h ▸ (key M' x).symm)
 
 /-- Helper (no book label, l16:pro:stabilize): `rank (OK)` depends only on `ker O` and
 `range K`. -/
@@ -1532,16 +541,12 @@ private theorem rank_stabilizes (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fi
       (hankel (markov A B C) r s).rank ≤ (hankel (markov A B C) r' s).rank) ∧
     (∀ r s s' : ℕ, s ≤ s' →
       (hankel (markov A B C) r s).rank ≤ (hankel (markov A B C) r s').rank) := by
-  have hO : ∀ r : ℕ, n ≤ r →
-      LinearMap.ker (obsMatrixN A C r).mulVecLin = LinearMap.ker (obsMatrixN A C n).mulVecLin := by
-    intro r hr
-    rw [obsMatrixN_eq_transpose_ctrbMatrixN, obsMatrixN_eq_transpose_ctrbMatrixN]
-    exact ker_transpose_eq_of_range_eq _ _ ((range_ctrbMatrixN_const Aᵀ Cᵀ).1 r hr)
-  have hK := (range_ctrbMatrixN_const A B).1
-  refine ⟨hO, hK, ?_, rank_hankel_mono_left _, rank_hankel_mono_right _⟩
+  refine ⟨ker_obsMatrixN_eq_of_le A C, range_ctrbMatrixN_eq_of_le A B, ?_,
+    rank_hankel_mono_left _, rank_hankel_mono_right _⟩
   intro r s hr hs
   rw [(hankel_factor A B C r s).1, (hankel_factor A B C n n).1]
-  exact rank_mul_eq_of_ker_eq_of_range_eq _ _ _ _ (hO r hr) (hK s hs)
+  exact rank_mul_eq_of_ker_eq_of_range_eq _ _ _ _ (ker_obsMatrixN_eq_of_le A C r hr)
+    (range_ctrbMatrixN_eq_of_le A B s hs)
 
 /-- The impulse response is the series of the Markov parameters:
 `Ce^{At}B = ∑ₖ (tᵏ/k!) CAᵏB` for every `t ∈ ℝ`, as a `HasSum`. This is the last part of
@@ -1630,16 +635,6 @@ private theorem hankelRank_spec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fi
     exact (main A' B' C').2
   · intro t
     exact hasSum_mul_expm_mul A B C t
-
-/-- `l16:def:minimal` A realization of `h` is minimal iff no realization of `h` has smaller
-dimension (`IsMinimalRealization`, unfolded). -/
-private theorem minimal_spec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) (h : ℝ → Matrix (Fin p) (Fin m) ℝ) :
-    IsMinimalRealization A B C h ↔
-      IsRealization A B C h ∧
-        ∀ (k : ℕ) (A' : Matrix (Fin k) (Fin k) ℝ) (B' : Matrix (Fin k) (Fin m) ℝ)
-          (C' : Matrix (Fin p) (Fin k) ℝ), IsRealization A' B' C' h → n ≤ k := by
-  exact Iff.rfl
 
 /-- `l16:thm:hokalman` (part: the data used) `ℋ_{N,N}` and `ℋ^↑_{N,N}` use exactly the first `2N`
 parameters `h₀, …, h_{2N-1}`: sequences that agree there have the same two matrices. -/
@@ -1758,8 +753,11 @@ private theorem hankelRank_kalman (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (
   change _ + Module.finrank ℝ (reachableSubspace A B ⊓ unobsSub A C : Submodule ℝ (Fin n → ℝ)) =
     Module.finrank ℝ (reachableSubspace A B) at e
   have hrK : (controllabilityMatrix A B).rank = Module.finrank ℝ (reachableSubspace A B) := rfl
-  obtain ⟨d1, d0, d3, d2⟩ := kalman_dims A B C
-  beta_reduce at d1 d0 d3 d2
+  have d1 : Module.finrank ℝ (kalZ A B C 1) =
+      Module.finrank ℝ (reachableSubspace A B ⊓ unobsSub A C : Submodule ℝ (Fin n → ℝ)) := rfl
+  have d0 := finrank_kalZ_zero A B C
+  have d3 := finrank_kalZ_three A B C
+  have d2 := finrank_kalZ_two A B C
   have hKle : (controllabilityMatrix A B).rank ≤ n := by
     simpa using Matrix.rank_le_card_height (controllabilityMatrix A B)
   have hOle : (observabilityMatrix A C).rank ≤ n := by
@@ -1772,7 +770,7 @@ private theorem hankelRank_kalman (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (
   have hc : (∀ T : ℝ, 0 < T → ControllableOn A B T) ↔ (controllabilityMatrix A B).rank = n :=
     ⟨fun h => (controllableOn_iff_rank_ctrb A B one_pos).1 (h 1 one_pos),
       fun h T hT => (controllableOn_iff_rank_ctrb A B hT).2 h⟩
-  rw [hc, (kalman_rank_obs A C).2.2]
+  rw [hc, forall_observableOn_iff_rank_observabilityMatrix A C]
   omega
 
 /-- Helper (no book label, l16:thm:minimal): every `(A, B, C)` has a Kalman basis (bases of `Z₁,
@@ -1780,7 +778,7 @@ private theorem hankelRank_kalman (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (
 theorem exists_isKalmanBasis (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
     (C : Matrix (Fin p) (Fin n) ℝ) : ∃ P, IsKalmanBasis A B C P := by
   classical
-  obtain ⟨-, -, -, -, hint⟩ := kalman_subspaces A B C
+  have hint := isInternal_kalZ A B C
   obtain ⟨-, -, hsum⟩ := finrank_kalZ A B C
   obtain ⟨k0, k1, k2, k3⟩ := kalIdx_eq_idxSet A B C
   let d : Fin 4 → ℕ := fun r => Module.finrank ℝ (kalZ A B C r)
@@ -1918,7 +916,7 @@ theorem minimal_iff (h : ℝ → Matrix (Fin p) (Fin m) ℝ) (A : Matrix (Fin n)
   constructor
   · intro hmin
     obtain ⟨P, hP⟩ := exists_isKalmanBasis A B C
-    obtain ⟨hio, -, -⟩ := io_map A B C P hP
+    have hio := mul_exp_smul_mul_eq_of_isKalmanBasis A B C P hP
     have hr1 : IsRealization (blk (kalIdx A B C 0) (kalIdx A B C 0) (P⁻¹ * A * P))
         (rowsOf (kalIdx A B C 0) (P⁻¹ * B)) (colsOf (kalIdx A B C 0) (C * P)) h :=
       fun t ht => by rw [hr t ht]; exact hio t ht
@@ -2002,12 +1000,13 @@ theorem minimal_kalman (h : ℝ → Matrix (Fin p) (Fin m) ℝ) (A : Matrix (Fin
     (hP : IsKalmanBasis A B C P) :
     IsMinimalRealization (blk (kalIdx A B C 0) (kalIdx A B C 0) (P⁻¹ * A * P))
       (rowsOf (kalIdx A B C 0) (P⁻¹ * B)) (colsOf (kalIdx A B C 0) (C * P)) h := by
-  obtain ⟨hio, -, -⟩ := io_map A B C P hP
+  have hio := mul_exp_smul_mul_eq_of_isKalmanBasis A B C P hP
   have hr1 : IsRealization (blk (kalIdx A B C 0) (kalIdx A B C 0) (P⁻¹ * A * P))
       (rowsOf (kalIdx A B C 0) (P⁻¹ * B)) (colsOf (kalIdx A B C 0) (C * P)) h :=
     fun t ht => by rw [hr t ht]; exact hio t ht
-  obtain ⟨-, hc, -, ho⟩ := kalman_pairs A B C P hP
-  exact (minimal_iff h _ _ _ hr1).2 ⟨hc, ho⟩
+  exact (minimal_iff h _ _ _ hr1).2
+    ⟨fun _ hT => controllableOn_blk_kalIdx_of_isKalmanBasis A B C P hP hT,
+      fun _ hT => observableOn_blk_kalIdx_of_isKalmanBasis A B C P hP hT⟩
 
 /-- Helper (no book label, l16:thm:unique): `𝒪^♯(𝒪X𝒞)𝒞^♯ = X` for a left inverse of `𝒪` and a
 right inverse of `𝒞`. -/
@@ -2051,8 +1050,8 @@ private theorem minimal_similar (h : ℝ → Matrix (Fin p) (Fin m) ℝ) (A : Ma
   obtain ⟨hc', ho'⟩ := (minimal_iff h A' B' C' hr').1 hmin'
   have hK : K.rank = n := (controllableOn_iff_rank_ctrb A B one_pos).1 (hc 1 one_pos)
   have hK' : K'.rank = n := (controllableOn_iff_rank_ctrb A' B' one_pos).1 (hc' 1 one_pos)
-  have hO : O.rank = n := (kalman_rank_obs A C).2.2.1 ho
-  have hO' : O'.rank = n := (kalman_rank_obs A' C').2.2.1 ho'
+  have hO : O.rank = n := (forall_observableOn_iff_rank_observabilityMatrix A C).1 ho
+  have hO' : O'.rank = n := (forall_observableOn_iff_rank_observabilityMatrix A' C').1 ho'
   have hmk : markov A B C = markov A' B' C' := funext fun j => (markov_eq_of_isRealization hr hr'
       j).symm
   have hf : O * K = O' * K' := by
@@ -2102,7 +1101,7 @@ private theorem minimal_similar (h : ℝ → Matrix (Fin p) (Fin m) ℝ) (A : Ma
   refine ⟨hT', ?_, ?_⟩
   · change observabilityMatrix A' C' = observabilityMatrix A C * T'
     rw [hA'', hC'']
-    exact (obs_invariance A C T' hT').1
+    exact observabilityMatrix_similarity A C T' hT'
   · change controllabilityMatrix A' B' = T'⁻¹ * controllabilityMatrix A B
     rw [hA'', hB'']
     exact ctrbMatrix_similarity A B T' hT'
@@ -2192,9 +1191,9 @@ private theorem minimal_invariants (h : ℝ → Matrix (Fin p) (Fin m) ℝ) {n�
   set S := complexify T
   set S' := complexify T⁻¹
   have h1 : S * S' = 1 := by
-    rw [← complexify_mul, Matrix.mul_nonsing_inv _ hT, complexify_one']
+    rw [← complexify_mul, Matrix.mul_nonsing_inv _ hT, complexify_one]
   have h2 : S' * S = 1 := by
-    rw [← complexify_mul, Matrix.nonsing_inv_mul _ hT, complexify_one']
+    rw [← complexify_mul, Matrix.nonsing_inv_mul _ hT, complexify_one]
   have hc : complexify (T⁻¹ * A * T) = S' * complexify A * S := by rw [complexify_mul,
       complexify_mul]
   have hsub : ∀ μ : ℂ, complexify (T⁻¹ * A * T) - μ • (1 : Matrix (Fin k) (Fin k) ℂ) =
@@ -2207,21 +1206,6 @@ private theorem minimal_invariants (h : ℝ → Matrix (Fin p) (Fin m) ℝ) {n�
     (spectrum_complexify_conj_inv A T hT).symm, fun μ => by rw [hcC], fun μ => ?_, fun μ j => ?_⟩
   · rw [hsub, finrank_ker_conj_of_mul_eq_one _ _ _ h1 h2]
   · rw [hsub, conj_pow_of_two_sided_inverse _ _ _ h1 h2, finrank_ker_conj_of_mul_eq_one _ _ _ h1 h2]
-
-/-- Helper (no book label, l16:cor:invariants): the square block of `M` on `{i | b i = a}` has the
-characteristic polynomial of `blk s s M` for that index set `s`. -/
-theorem charpoly_toSquareBlock_eq_blk {R α : Type*} [CommRing R] [DecidableEq α]
-    (M : Matrix (Fin n) (Fin n) R) (b : Fin n → α) (a : α) (s : Finset (Fin n))
-    (hs : ∀ i, i ∈ s ↔ b i = a) :
-    (M.toSquareBlock b a).charpoly = (blk s s M).charpoly := by
-  let σ : Fin s.card ≃ {i // b i = a} :=
-    (s.orderIsoOfFin rfl).toEquiv.trans (Equiv.subtypeEquivRight hs)
-  have hσ : ∀ x, ((σ x : {i // b i = a}) : Fin n) = s.orderEmbOfFin rfl x := fun x => by
-    simp [σ, Finset.coe_orderIsoOfFin_apply]
-  have : blk s s M = reindex σ.symm σ.symm (M.toSquareBlock b a) := by
-    ext x y
-    simp [blk, toSquareBlock_def, hσ]
-  rw [this, charpoly_reindex]
 
 /-- For any realization `(A, B, C)` of `h` and any Kalman basis `P` (`IsKalmanBasis`), the
 characteristic polynomial of `A` is that of any minimal realization `(A', B', C')` of `h`
@@ -2275,7 +1259,13 @@ theorem charpoly_hidden (h : ℝ → Matrix (Fin p) (Fin m) ℝ) (A : Matrix (Fi
     (minimal_invariants h A B C hr rfl _ _ _ A' B' C' hmk hmin).1
   have hA : A.charpoly = Ahat.charpoly :=
     (charpoly_conj_of_mul_eq_one A P P⁻¹ (Matrix.mul_nonsing_inv _ hPu)).symm
-  obtain ⟨-, -, -, z01, z03, z20, z21, z23, z30, z31, -⟩ := kalman_form A B C P hP
+  have z01 := A₁₂_eq_zero_of_isKalmanBasis A B C P hP
+  have z03 := A₁₄_eq_zero_of_isKalmanBasis A B C P hP
+  have z20 := A₃₁_eq_zero_of_isKalmanBasis A B C P hP
+  have z21 := A₃₂_eq_zero_of_isKalmanBasis A B C P hP
+  have z23 := A₃₄_eq_zero_of_isKalmanBasis A B C P hP
+  have z30 := A₄₁_eq_zero_of_isKalmanBasis A B C P hP
+  have z31 := A₄₂_eq_zero_of_isKalmanBasis A B C P hP
   obtain ⟨-, hcov, hdisj⟩ := kalIdx_partition A B C
   let rr : Fin n → Fin 4 := fun i =>
     if i ∈ I 0 then 0 else if i ∈ I 1 then 1 else if i ∈ I 2 then 2 else 3
@@ -2423,7 +1413,8 @@ theorem exists_isMinimalRealization_of_rank_hankel (h : ℝ → Matrix (Fin p) (
   obtain ⟨hc, ho⟩ := (minimal_iff h _ _ _ hm.1).1 hm
   have hnk : n ≤ k := hm.2 k A₀ B₀ C₀ h₀
   exact ⟨A₁, B₁, C₁, hm, (controllableOn_iff_rank_ctrb A₁ B₁ one_pos).1 (hc 1 one_pos),
-    (kalman_rank_obs A₁ C₁).2.2.1 ho, markov_eq_of_isRealization h₀ hm.1, by omega⟩
+    (forall_observableOn_iff_rank_observabilityMatrix A₁ C₁).1 ho,
+    markov_eq_of_isRealization h₀ hm.1, by omega⟩
 
 /-- The Ho–Kalman algorithm. Let `(A₀, B₀, C₀)` realize `h` (`IsRealization`) with dimension
 `k ≤ N`, `N > 0`, and Markov parameters `h_j = C₀A₀ʲB₀` (`markov`), and let
@@ -2741,8 +1732,8 @@ private theorem gramians_transform (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix 
   have h2 : (P⁻¹)ᵀ * Pᵀ = 1 := by rw [← transpose_mul, h1, transpose_one]
   have hc : Wc' = P⁻¹ * Wc * (P⁻¹)ᵀ := by
     symm
-    apply (gramianInf_spec _ _ hA').2.2.1
-    have hL := (gramianInf_spec A B hA).2.1
+    apply eq_gramianInf_of_lyapunov _ _ hA'
+    have hL := lyap_gramianInf A B hA
     calc P⁻¹ * A * P * (P⁻¹ * Wc * P⁻¹ᵀ) + P⁻¹ * Wc * P⁻¹ᵀ * (P⁻¹ * A * P)ᵀ
         = P⁻¹ * A * (P * P⁻¹) * Wc * P⁻¹ᵀ + P⁻¹ * Wc * (P⁻¹ᵀ * Pᵀ) * Aᵀ * P⁻¹ᵀ := by
           simp only [transpose_mul, Matrix.mul_assoc]
@@ -2753,8 +1744,8 @@ private theorem gramians_transform (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix 
           rw [hL]; simp only [transpose_mul, Matrix.mul_neg, Matrix.neg_mul, Matrix.mul_assoc]
   have ho : Wo' = Pᵀ * Wo * P := by
     symm
-    apply (obsGramianInf_spec _ _ hA').2.2.2.2.1
-    have hL := (obsGramianInf_spec A C hA).2.2.2.1
+    apply eq_obsGramianInf_of_lyapunov _ _ hA'
+    have hL := lyap_obsGramianInf A C hA
     calc (P⁻¹ * A * P)ᵀ * (Pᵀ * Wo * P) + Pᵀ * Wo * P * (P⁻¹ * A * P)
         = Pᵀ * Aᵀ * (P⁻¹ᵀ * Pᵀ) * Wo * P + Pᵀ * Wo * (P * P⁻¹) * A * P := by
           simp only [transpose_mul, Matrix.mul_assoc]
@@ -2784,23 +1775,33 @@ private theorem xy_yx_charpoly (X Y : Matrix (Fin n) (Fin n) ℝ) :
   ext μ
   rw [Matrix.mem_spectrum_iff_isRoot_charpoly, Matrix.mem_spectrum_iff_isRoot_charpoly, h]
 
-/-- `l16:def:hsv` `σ` lists the Hankel singular values of `(A, B, C)`, `A` Hurwitz, iff
-`σ₁ ≥ ⋯ ≥ σₙ ≥ 0` and the `σᵢ²` are the eigenvalues of `W_cW_o` with multiplicity
-(`IsHSV`, unfolded). -/
-private theorem hsv_spec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) (σ : Fin n → ℝ) :
-    IsHSV A B C σ ↔ IsHurwitz A ∧ Antitone σ ∧ (∀ i, 0 ≤ σ i) ∧
-      (gramianInf A B * obsGramianInf A C).charpoly =
-        ∏ i : Fin n, (Polynomial.X - Polynomial.C (σ i ^ 2)) :=
-  Iff.rfl
+namespace TruncErrorEx
 
-/-- `l16:def:balanced` `(A, B, C)`, `A` Hurwitz, is balanced with `Σ = diag(σ₁, …, σₙ)`,
-`σ₁ ≥ ⋯ ≥ σₙ ≥ 0`, iff `W_c = W_o = Σ` (`IsBalanced`, unfolded). -/
-private theorem balanced_spec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) (σ : Fin n → ℝ) :
-    IsBalanced A B C σ ↔ IsHurwitz A ∧ Antitone σ ∧ (∀ i, 0 ≤ σ i) ∧
-      gramianInf A B = diagonal σ ∧ obsGramianInf A C = diagonal σ :=
-  Iff.rfl
+/-- Helper (l16:thm:errorbound): the balanced Lyapunov equations restrict to any set of
+coordinates (`Σ` is diagonal). -/
+theorem trb_lyap_trunc {k : ℕ} (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
+    (C : Matrix (Fin p) (Fin n) ℝ) (σ : Fin n → ℝ) (ι : Fin k → Fin n)
+    (hc : A * diagonal σ + diagonal σ * Aᵀ = -(B * Bᵀ))
+    (ho : Aᵀ * diagonal σ + diagonal σ * A = -(Cᵀ * C)) :
+    A.submatrix ι ι * diagonal (σ ∘ ι) + diagonal (σ ∘ ι) * (A.submatrix ι ι)ᵀ =
+        -(B.submatrix ι id * (B.submatrix ι id)ᵀ) ∧
+      (A.submatrix ι ι)ᵀ * diagonal (σ ∘ ι) + diagonal (σ ∘ ι) * A.submatrix ι ι =
+        -((C.submatrix id ι)ᵀ * C.submatrix id ι) := by
+  constructor
+  · ext i j
+    have := congrFun (congrFun hc (ι i)) (ι j)
+    simp only [Matrix.add_apply, mul_diagonal, diagonal_mul, Matrix.neg_apply] at this ⊢
+    simp only [transpose_apply, submatrix_apply, Function.comp_apply, Matrix.mul_apply, id]
+      at this ⊢
+    exact this
+  · ext i j
+    have := congrFun (congrFun ho (ι i)) (ι j)
+    simp only [Matrix.add_apply, mul_diagonal, diagonal_mul, Matrix.neg_apply] at this ⊢
+    simp only [transpose_apply, submatrix_apply, Function.comp_apply, Matrix.mul_apply, id]
+      at this ⊢
+    exact this
+
+end TruncErrorEx
 
 /-- `l16:thm:truncation` (part: i) Let `(Â, B̂, Ĉ)` be balanced with `Σ = diag σ` (`Â` Hurwitz)
 and minimal, partitioned after its `r`th coordinate, with `σ_r > σ_{r+1}`. The truncated model
@@ -2824,25 +1825,11 @@ private theorem truncation_lyapunov (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix
   have _ := hgap
   intro ι A₁₁ B₁ C₁ S₁
   obtain ⟨hA, -, -, hc, ho⟩ := hbal
-  have hLc := (gramianInf_spec A B hA).2.1
-  have hLo := (obsGramianInf_spec A C hA).2.2.2.1
+  have hLc := lyap_gramianInf A B hA
+  have hLo := lyap_obsGramianInf A C hA
   rw [hc] at hLc
   rw [ho] at hLo
-  constructor
-  · ext i j
-    have := congrFun (congrFun hLc (ι i)) (ι j)
-    simp only [A₁₁, B₁, S₁]
-    simp only [Matrix.add_apply, mul_diagonal, diagonal_mul, Matrix.neg_apply] at this ⊢
-    simp only [transpose_apply, submatrix_apply, Function.comp_apply, Matrix.mul_apply, id]
-      at this ⊢
-    exact this
-  · ext i j
-    have := congrFun (congrFun hLo (ι i)) (ι j)
-    simp only [A₁₁, C₁, S₁]
-    simp only [Matrix.add_apply, mul_diagonal, diagonal_mul, Matrix.neg_apply] at this ⊢
-    simp only [transpose_apply, submatrix_apply, Function.comp_apply, Matrix.mul_apply, id]
-      at this ⊢
-    exact this
+  exact TruncErrorEx.trb_lyap_trunc A B C σ ι hLc hLo
 
 /-- Helper (no book label, l16:pro:product): two real matrices with the same columns and the
 same kernel have the same rank. -/
@@ -2896,7 +1883,7 @@ theorem obsGramianInf_mulVec_eq_zero_iff (A : Matrix (Fin n) (Fin n) ℝ)
     (C : Matrix (Fin p) (Fin n) ℝ) (hA : IsHurwitz A) (z : Fin n → ℝ) :
     obsGramianInf A C *ᵥ z = 0 ↔ observabilityMatrix A C *ᵥ z = 0 := by
   rw [obsGramianInf_eq_gramianInf,
-    gramianInf_mulVec_eq_zero_iff _ _ (isHurwitz_transpose A hA), ← (duality A C).1,
+    gramianInf_mulVec_eq_zero_iff _ _ (isHurwitz_transpose A hA), ← obsMatrix_transpose A C,
     vecMul_transpose]
 
 /-- Helper (no book label, l16:pro:product): for `S` positive semidefinite, `Sx = 0` iff
@@ -2931,7 +1918,7 @@ private theorem gramian_product_eigs (A : Matrix (Fin n) (Fin n) ℝ) (B : Matri
     ((∀ μ ∈ spectrum ℂ (complexify (Wc * Wo)), 0 < μ.re) ↔
       IsMinimalRealization A B C (fun t => C * NormedSpace.exp ((t : ℝ) • A) * B)) := by
   intro Wc Wo
-  have hWo := (obsGramianInf_spec A C hA).2.2.1
+  have hWo := obsGramianInf_posSemidef A C hA
   have hSt : Sᵀ = S := by rw [← conjTranspose_eq_transpose_of_trivial]; exact hS.1
   have hcp : (Wc * Wo).charpoly = (S * Wo * S).charpoly := by
     change (gramianInf A B * Wo).charpoly = _
@@ -3015,18 +2002,6 @@ private theorem gramian_product_eigs (A : Matrix (Fin n) (Fin n) ℝ) (B : Matri
         have : i ∈ Finset.univ.filter fun i => ev i ≠ 0 := by rw [h']; exact Finset.mem_univ i
         exact (Finset.mem_filter.1 this).2
       exact lt_of_le_of_ne (hev0 i) (hall i).symm
-
-/-- Helper (no book label, l16:thm:truncation): `toℂ` commutes with negation. -/
-theorem complexify_neg {k l : ℕ} (X : Matrix (Fin k) (Fin l) ℝ) : complexify (-X) = -complexify X
-    := by
-  ext i j
-  simp [complexify]
-
-/-- Helper (no book label, l16:thm:truncation): `(complexify X)ᴴ = complexify Xᵀ`. -/
-theorem complexify_conjTranspose {k l : ℕ} (X : Matrix (Fin k) (Fin l) ℝ) :
-    (complexify X)ᴴ = complexify Xᵀ := by
-  ext i j
-  simp [complexify, conjTranspose_apply]
 
 /-- Helper (no book label, l16:thm:truncation): `x⋆y = conj (y⋆x)` on `ℂⁿ`. -/
 theorem star_dotProduct_eq_conj_swap (x y : Fin n → ℂ) :
@@ -3136,15 +2111,6 @@ theorem lyapunov_diagonal_eigvec_re_nonpos {k : ℕ} (A' : Matrix (Fin n) (Fin n
     rw [hconj]
     linear_combination h1
 
-/-- Helper (no book label, l16:thm:truncation): an eigenvector gives a point of the spectrum. -/
-theorem mem_spectrum_of_mulVec_eq_smul_complex {M : Matrix (Fin n) (Fin n) ℂ} {μ : ℂ} {x : Fin n →
-    ℂ}
-    (hx : x ≠ 0) (h : M *ᵥ x = μ • x) : μ ∈ spectrum ℂ M := by
-  rw [spectrum.mem_iff, Matrix.isUnit_iff_isUnit_det, isUnit_iff_ne_zero, not_not,
-    ← Matrix.exists_mulVec_eq_zero_iff]
-  refine ⟨x, hx, ?_⟩
-  rw [Algebra.algebraMap_eq_smul_one, sub_mulVec, smul_mulVec, one_mulVec, h, sub_self]
-
 /-- Helper (no book label, l16:thm:truncation): a point of the spectrum has an eigenvector. -/
 theorem exists_mulVec_eq_smul_of_mem_spectrum {k : ℕ} {M : Matrix (Fin k) (Fin k) ℂ} {μ : ℂ}
     (h : μ ∈ spectrum ℂ M) : ∃ x : Fin k → ℂ, x ≠ 0 ∧ M *ᵥ x = μ • x := by
@@ -3204,10 +2170,10 @@ theorem truncation_hurwitz (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) 
   have _ := hmin
   obtain ⟨hA, hanti, hnn, hc, ho⟩ := hbal
   have hLo : Aᵀ * diagonal σ + diagonal σ * A = -(Cᵀ * C) := by
-    rw [← ho]; exact (obsGramianInf_spec A C hA).2.2.2.1
+    rw [← ho]; exact lyap_obsGramianInf A C hA
   have hLc : Aᵀᵀ * diagonal σ + diagonal σ * Aᵀ = -(Bᵀᵀ * Bᵀ) := by
     rw [transpose_transpose, transpose_transpose, ← hc]
-    exact (gramianInf_spec A B hA).2.1
+    exact lyap_gramianInf A B hA
   have hd : ∀ j : Fin n, (j : ℕ) < r → σ ⟨r - 1, by omega⟩ ≤ σ j := fun j hj =>
     hanti (show (j : ℕ) ≤ r - 1 by omega)
   have hd' : ∀ j : Fin n, (j : ℕ) < r → 0 < σ j := fun j hj => by
@@ -3343,7 +2309,7 @@ theorem truncation_hurwitz (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) 
         push_cast
         linear_combination (s : ℂ) * hK' - (σ j : ℂ) * hO'
       exact (mul_eq_zero.1 hkey).resolve_left hne
-  have hmem := mem_spectrum_of_mulVec_eq_smul_complex hx0 hAx
+  have hmem := mem_spectrum_of_mulVec_eq_smul _ hx0 hAx
   have := (isHurwitz_iff_forall_mem_spectrum A).1 hA μ hmem
   linarith
 
@@ -3461,11 +2427,11 @@ private theorem balancing (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (
   have hreal : IsRealization A B C (fun t => C * NormedSpace.exp ((t : ℝ) • A) * B) := fun _ _ =>
       rfl
   obtain ⟨hctrl, hobs⟩ := (minimal_iff _ A B C hreal).1 hmin
-  have hWc : (gramianInf A B).PosDef := (gramianInf_spec A B hA).2.2.2.2 hctrl
+  have hWc : (gramianInf A B).PosDef := (gramianInf_posDef_iff_controllableOn A B hA).2 hctrl
   have hWo : (obsGramianInf A C).PosDef := by
     rw [obsGramianInf_eq_gramianInf]
-    exact (gramianInf_spec _ _ (isHurwitz_transpose A hA)).2.2.2.2
-      fun t ht => ((duality A C).2.2.2 t ht).1 (hobs t ht)
+    exact (gramianInf_posDef_iff_controllableOn _ _ (isHurwitz_transpose A hA)).2
+      fun t ht => (observableOn_iff_controllableOn A C ht).1 (hobs t ht)
   set D : Matrix (Fin n) (Fin n) ℝ := diagonal (fun i => 1 / Real.sqrt (σ i)) with hDdef
   have hsq : ∀ i, Real.sqrt (σ i) * Real.sqrt (σ i) = σ i :=
     fun i => Real.mul_self_sqrt (hσpos i).le
@@ -3559,35 +2525,23 @@ private theorem truncation_minimal (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix 
     have h2 := hnn ⟨r, hrn⟩
     simp only [Function.comp_apply]
     linarith
-  have hc : gramianInf A₁₁ B₁ = diagonal (σ ∘ ι) := ((gramianInf_spec _ _ hH).2.2.1 _ hL1).symm
+  have hc : gramianInf A₁₁ B₁ = diagonal (σ ∘ ι) :=
+    (eq_gramianInf_of_lyapunov _ _ hH _ hL1).symm
   have ho : obsGramianInf A₁₁ C₁ = diagonal (σ ∘ ι) :=
-    ((obsGramianInf_spec _ _ hH).2.2.2.2.1 _ hL2).symm
+    (eq_obsGramianInf_of_lyapunov _ _ hH _ hL2).symm
   have hPD : (diagonal (σ ∘ ι)).PosDef := PosDef.diagonal hpos
   have hctrl : ∀ T : ℝ, 0 < T → ControllableOn A₁₁ B₁ T :=
-    (gramianInf_spec _ _ hH).2.2.2.1 (hc ▸ hPD)
+    (gramianInf_posDef_iff_controllableOn _ _ hH).1 (hc ▸ hPD)
   have hobs : ∀ T : ℝ, 0 < T → ObservableOn A₁₁ C₁ T := by
     have h := ho ▸ hPD
     rw [obsGramianInf_eq_gramianInf] at h
     intro T hT
-    exact ((duality A₁₁ C₁).2.2.2 T hT).2
-      ((gramianInf_spec _ _ (isHurwitz_transpose A₁₁ hH)).2.2.2.1 h T hT)
+    exact (observableOn_iff_controllableOn A₁₁ C₁ hT).2
+      ((gramianInf_posDef_iff_controllableOn _ _ (isHurwitz_transpose A₁₁ hH)).1 h T hT)
   have hmono : Antitone (σ ∘ ι) := fun a b hab => hanti (show ι a ≤ ι b from hab)
   refine ⟨hctrl, hobs, (minimal_iff _ A₁₁ B₁ C₁ fun _ _ => rfl).2
     ⟨hctrl, hobs⟩, ⟨hH, hmono, fun i => (hpos i).le, hc, ho⟩, hH, hmono, fun i => (hpos i).le, ?_⟩
   rw [hc, ho, charpoly_diagonal_mul_diagonal]
-
-/-- Helper (no book label, l16:thm:hankelop): `‖v‖² ≤ v ⬝ v` for the sup norm. -/
-theorem norm_sq_le_dotProduct_self {k : ℕ} (v : Fin k → ℝ) : ‖v‖ ^ 2 ≤ v ⬝ᵥ v := by
-  have h0 : 0 ≤ v ⬝ᵥ v := Finset.sum_nonneg fun i _ => mul_self_nonneg (v i)
-  have h : ‖v‖ ≤ Real.sqrt (v ⬝ᵥ v) := by
-    refine (pi_norm_le_iff_of_nonneg (Real.sqrt_nonneg _)).2 fun i => ?_
-    rw [Real.norm_eq_abs]
-    apply Real.abs_le_sqrt
-    rw [sq]
-    exact Finset.single_le_sum (f := fun j => v j * v j) (fun j _ => mul_self_nonneg (v j))
-      (Finset.mem_univ i)
-  calc ‖v‖ ^ 2 ≤ Real.sqrt (v ⬝ᵥ v) ^ 2 := pow_le_pow_left₀ (norm_nonneg _) h 2
-    _ = _ := Real.sq_sqrt h0
 
 /-- Helper (no book label, l16:thm:hankelop): the dot product of two square-integrable vector
 signals is integrable. -/
@@ -3672,7 +2626,7 @@ theorem memLp_two_of_integrableOn_dotProduct_self {s : Set ℝ} {k : ℕ} {f : �
   refine Integrable.mono' h (hf.norm.pow 2).aestronglyMeasurable
     (Eventually.of_forall fun t => ?_)
   rw [Real.norm_eq_abs, abs_of_nonneg (by positivity)]
-  exact norm_sq_le_dotProduct_self (f t)
+  exact sq_norm_le_dotProduct_self (f t)
 
 /-- Helper (no book label, l16:thm:hankelop): `(P Q v) ⬝ x = v ⬝ (Qᵀ Pᵀ x)`. -/
 theorem mulVec_mulVec_dotProduct_eq_transpose {a b c : ℕ} (P : Matrix (Fin a) (Fin b) ℝ) (Q : Matrix
@@ -3707,7 +2661,9 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $A^{\mathsf T}$ is Hurwitz (Theorem~14.4). -/)]
 theorem pastInput_pastReachAdj (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
     (hA : IsHurwitz A) (x : Fin n → ℝ) : PastInput (pastReachAdj A B x) := by
-  have h7 := (obsGramianInf_spec Aᵀ Bᵀ (isHurwitz_transpose A hA)).2.2.2.2.2.2.1 x
+  have h7 : IntegrableOn (fun t => (Bᵀ *ᵥ (NormedSpace.exp ((t : ℝ) • Aᵀ) *ᵥ x)) ⬝ᵥ
+      (Bᵀ *ᵥ (NormedSpace.exp ((t : ℝ) • Aᵀ) *ᵥ x))) (Set.Ioi 0) := by
+    simpa only [← vecMul_expm_transpose, transpose_transpose] using (gramianInf_quad A B hA x).1
   have hc : Continuous fun τ : ℝ => Bᵀ *ᵥ ((NormedSpace.exp (((-τ) : ℝ) • A))ᵀ *ᵥ x) :=
     continuous_const.matrix_mulVec
       ((((continuous_expm A).comp continuous_neg).matrix_transpose).matrix_mulVec
@@ -3717,7 +2673,7 @@ theorem pastInput_pastReachAdj (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin
     simp only [expm_transpose]
     exact integrableOn_Iic_comp_neg_of_Ioi
       (f := fun t => (Bᵀ *ᵥ (NormedSpace.exp ((t : ℝ) • Aᵀ) *ᵥ x)) ⬝ᵥ (Bᵀ *ᵥ (NormedSpace.exp ((t :
-          ℝ) • Aᵀ) *ᵥ x))) h7.1
+          ℝ) • Aᵀ) *ᵥ x))) h7
   unfold PastInput pastReachAdj
   exact (memLp_congr_ae (indicator_ae_eq_restrict measurableSet_Iic.nullMeasurableSet)).2
     (memLp_two_of_integrableOn_dotProduct_self hc hint)
@@ -3810,7 +2766,8 @@ theorem pastReachOp_pastReachAdj (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (F
     neg_zero, gramianInf]
   exact (of_setIntegral_apply_mulVec (fun t => NormedSpace.exp ((t : ℝ) • A) * B * Bᵀ *
       (NormedSpace.exp ((t : ℝ) • A))ᵀ)
-    (gramianInf_spec A B hA).1 x).symm
+    (fun i j => by simpa only [Matrix.mul_assoc] using integrableOn_conj A hA (B * Bᵀ) i j)
+    x).symm
 
 /-- Helper (no book label, l16:thm:hankelop, part 4): `𝓛_{o,∞} x` is continuous and of finite
 energy on `[0, ∞)`. -/
@@ -3820,8 +2777,9 @@ theorem continuousOn_and_memLp_obsOp (A : Matrix (Fin n) (Fin n) ℝ) (C : Matri
       MemLp (obsOp A C x) 2 (volume.restrict (Set.Ioi 0)) := by
   have hc : Continuous (obsOp A C x) :=
     continuous_const.matrix_mulVec ((continuous_expm A).matrix_mulVec continuous_const)
-  exact ⟨hc.continuousOn,
-    memLp_two_of_integrableOn_dotProduct_self hc ((obsGramianInf_spec A C hA).2.2.2.2.2.2.1 x).1⟩
+  exact ⟨hc.continuousOn, memLp_two_of_integrableOn_dotProduct_self hc (by
+    simpa only [obsOp, vecMul_expm_transpose] using
+      (gramianInf_quad Aᵀ Cᵀ (isHurwitz_transpose A hA) x).1)⟩
 
 /-- If `A` is Hurwitz, `𝓛_{o,∞}^*` (`obsInfAdj`) is the adjoint of `𝓛_{o,∞}` (`obsOp`) on
 `[0, ∞)`: for every `y` square integrable on `(0, ∞)` and every `x ∈ ℝⁿ`,
@@ -3902,7 +2860,9 @@ theorem obsInfAdj_obsOp (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin p) (Fi
   unfold obsGramianInf
   rw [of_setIntegral_apply_mulVec (fun t => (NormedSpace.exp ((t : ℝ) • A))ᵀ * Cᵀ * C *
       NormedSpace.exp ((t : ℝ) • A))
-    (obsGramianInf_spec A C hA).1 x]
+    (fun i j => by
+      simpa only [expm_transpose, transpose_transpose, Matrix.mul_assoc] using
+        integrableOn_conj Aᵀ (isHurwitz_transpose A hA) (Cᵀ * C) i j) x]
   refine setIntegral_congr_fun measurableSet_Ioi fun t _ => ?_
   simp only [obsOp, mulVec_mulVec, Matrix.mul_assoc]
 
@@ -4196,22 +3156,10 @@ theorem finalState_adjInput {k : ℕ} (A₁ : Matrix (Fin k) (Fin k) ℝ)
       ℝ) • A))ᵀ :=
     ((((continuous_expm A₁).matrix_mul continuous_const).matrix_mul continuous_const).matrix_mul
       (continuous_expm A).matrix_transpose)
-  have hg : Continuous fun t => (NormedSpace.exp ((t : ℝ) • A₁) * B₁ * Bᵀ * (NormedSpace.exp ((t :
-      ℝ) • A))ᵀ) *ᵥ y :=
-    hF.matrix_mulVec continuous_const
   have hM : crossGramian A₁ B₁ A B T *ᵥ y =
       ∫ t in (0)..T, (NormedSpace.exp ((t : ℝ) • A₁) * B₁ * Bᵀ * (NormedSpace.exp ((t : ℝ) • A))ᵀ)
-          *ᵥ y := by
-    ext i
-    have := (ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin k => ℝ)
-      i).intervalIntegral_comp_comm
-      (hg.intervalIntegrable (μ := volume) 0 T)
-    simp only [ContinuousLinearMap.proj_apply] at this
-    rw [← this]
-    simp only [mulVec, dotProduct, crossGramian, of_apply]
-    rw [intervalIntegral.integral_finsetSum]
-    · simp only [intervalIntegral.integral_mul_const]
-    · exact fun j _ => ((hF.matrix_elem i j).intervalIntegrable 0 T).mul_const _
+          *ᵥ y :=
+    matrix_intervalIntegral_mulVec _ hF 0 T y
   rw [hM, finalState, mulVec_zero, zero_add]
   have := intervalIntegral.integral_comp_sub_left
     (fun s => (NormedSpace.exp ((s : ℝ) • A₁) * B₁ * Bᵀ * (NormedSpace.exp ((s : ℝ) • A))ᵀ) *ᵥ y)
@@ -4470,11 +3418,13 @@ theorem exists_input_error_ge {r : ℕ} (A : Matrix (Fin n) (Fin n) ℝ)
         ∫ t in Set.Ioi T, (fun τ => (C *ᵥ (NormedSpace.exp ((τ : ℝ) • A) *ᵥ x)) ⬝ᵥ (C *ᵥ
             (NormedSpace.exp ((τ : ℝ) • A) *ᵥ x))) (t - T) :=
       setIntegral_congr_fun measurableSet_Ioi fun t ht => by simp only [he t ht]
+    have henergy : ∫ t in Set.Ioi 0, (C *ᵥ (NormedSpace.exp ((t : ℝ) • A) *ᵥ x)) ⬝ᵥ
+        (C *ᵥ (NormedSpace.exp ((t : ℝ) • A) *ᵥ x)) = x ⬝ᵥ (obsGramianInf A C *ᵥ x) := by
+      simpa only [vecMul_expm_transpose, ← obsGramianInf_eq_gramianInf] using
+        (gramianInf_quad Aᵀ Cᵀ (isHurwitz_transpose A hA) x).2.symm
     rw [h2, setIntegral_Ioi_comp_sub
       (fun τ => (C *ᵥ (NormedSpace.exp ((τ : ℝ) • A) *ᵥ x)) ⬝ᵥ (C *ᵥ (NormedSpace.exp ((τ : ℝ) • A)
-          *ᵥ x))) T,
-      ((obsGramianInf_spec A C hA).2.2.2.2.2.2.1 x).2,
-      hWo] at h1
+          *ᵥ x))) T, henergy, hWo] at h1
     exact h1
   -- the quadratic forms against `Σ`
   have hdiag : ∀ v : Fin n → ℝ, y ⬝ᵥ (Matrix.diagonal v *ᵥ y) = ∑ i, v i * (y i * y i) :=
@@ -4763,8 +3713,10 @@ theorem trb_one_step_finite (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n)
   set x : ℝ → Fin n → ℝ := fun t => finalState A B t 0 g with hx
   set z : ℝ → Fin r → ℝ := fun t => finalState A₁ B₁ t 0 g with hz
   have hpwc := trb_pwc_of_continuous hg
-  obtain ⟨⟨hxs, hx0⟩, -⟩ := LinearSystems.variation_of_constants A B 0 g hpwc
-  obtain ⟨⟨hzs, hz0⟩, -⟩ := LinearSystems.variation_of_constants A₁ B₁ 0 g hpwc
+  have hxs := isCTSolutionOn_finalState A B 0 g hpwc
+  have hx0 := finalState_zero A B 0 g hpwc
+  have hzs := isCTSolutionOn_finalState A₁ B₁ 0 g hpwc
+  have hz0 := finalState_zero A₁ B₁ 0 g hpwc
   have he : ∀ t, e t = C *ᵥ x t - C₁ *ᵥ z t := fun t => by
     simp only [e, forcedOutput, zero_mulVec, add_zero, x, z, A₁, B₁, C₁]
   set V : ℝ → ℝ := fun t => (x t - E *ᵥ z t) ⬝ᵥ (Sg *ᵥ (x t - E *ᵥ z t)) +
@@ -4905,27 +3857,6 @@ theorem trb_sq_integral_le {T : ℝ} (hT : 0 ≤ T) {h : ℝ → ℝ} (hh : Inte
     smul_eq_mul] at h0
   linarith
 
-/-- Helper (l16:thm:errorbound): a continuous matrix function times an integrable signal is
-interval integrable. -/
-theorem trb_intervalIntegrable_mulVec {k l : ℕ} {F : ℝ → Matrix (Fin k) (Fin l) ℝ}
-    (hF : Continuous F) {w : ℝ → Fin l → ℝ} {a b : ℝ} (hab : a ≤ b)
-    (hw : IntegrableOn w (Set.Ioc a b)) :
-    IntervalIntegrable (fun τ => F τ *ᵥ w τ) volume a b := by
-  rw [intervalIntegrable_iff_integrableOn_Ioc_of_le hab]
-  obtain ⟨K, hK⟩ := isCompact_Icc.exists_bound_of_continuousOn
-    ((continuous_matNormInf.comp hF).continuousOn (s := Set.Icc a b))
-  have hmeas : AEStronglyMeasurable (fun τ => F τ *ᵥ w τ) (volume.restrict (Set.Ioc a b)) := by
-    have hF' : Continuous fun τ => Matrix.of.symm (F τ) := hF
-    have hg : Continuous fun q : (Fin k → Fin l → ℝ) × (Fin l → ℝ) => Matrix.of q.1 *ᵥ q.2 :=
-      continuous_fst.matrix_mulVec continuous_snd
-    exact hg.comp_aestronglyMeasurable (hF'.aestronglyMeasurable.prodMk hw.aestronglyMeasurable)
-  refine Integrable.mono' (hw.norm.const_mul K) hmeas
-    (ae_restrict_of_forall_mem measurableSet_Ioc fun τ hτ => ?_)
-  have h1 := hK τ (Set.Ioc_subset_Icc_self hτ)
-  rw [Function.comp_apply, Real.norm_eq_abs] at h1
-  calc ‖F τ *ᵥ w τ‖ ≤ matNormInf (F τ) * ‖w τ‖ := norm_mulVec_le_matNormInf _ _
-    _ ≤ K * ‖w τ‖ := mul_le_mul_of_nonneg_right ((le_abs_self _).trans h1) (norm_nonneg _)
-
 /-- Helper (l16:thm:errorbound): the response integral factors as
 `∫₀ᵗ e^{A(t-τ)}Bw = e^{At} ∫₀ᵗ e^{-Aτ}Bw`. -/
 theorem trb_integral_factor {k : ℕ} (A : Matrix (Fin k) (Fin k) ℝ) (B : Matrix (Fin k) (Fin m) ℝ)
@@ -4950,7 +3881,7 @@ theorem trb_continuousOn_forcedOutput {k : ℕ} (A : Matrix (Fin k) (Fin k) ℝ)
     ContinuousOn (fun t => forcedOutput A B C 0 0 w t) (Set.Icc 0 T) := by
   have hG : Continuous fun τ => NormedSpace.exp (((-τ) : ℝ) • A) * B :=
     ((continuous_expm A).comp continuous_neg).matrix_mul continuous_const
-  have hGi := trb_intervalIntegrable_mulVec hG hT hw
+  have hGi := intervalIntegrable_mulVec_of_integrableOn hG hT hw
   have hprim := intervalIntegral.continuousOn_primitive_interval' hGi Set.left_mem_uIcc
   rw [Set.uIcc_of_le hT] at hprim
   have hmv : Continuous fun q : Matrix (Fin k) (Fin k) ℝ × (Fin k → ℝ) => C *ᵥ (q.1 *ᵥ q.2) :=
@@ -4960,7 +3891,7 @@ theorem trb_continuousOn_forcedOutput {k : ℕ} (A : Matrix (Fin k) (Fin k) ℝ)
   have hwt : IntegrableOn w (Set.Ioc 0 t) := hw.mono_set (Set.Ioc_subset_Ioc_right ht.2)
   simp only [Function.comp_apply, forcedOutput, finalState, mulVec_zero, zero_add, zero_mulVec,
     add_zero]
-  rw [trb_integral_factor A B w t (trb_intervalIntegrable_mulVec hG ht.1 hwt)]
+  rw [trb_integral_factor A B w t (intervalIntegrable_mulVec_of_integrableOn hG ht.1 hwt)]
 
 /-- Helper (l16:thm:errorbound): the zero-state output is linear in integrable inputs. -/
 theorem trb_forcedOutput_sub {k : ℕ} (A : Matrix (Fin k) (Fin k) ℝ)
@@ -4970,11 +3901,11 @@ theorem trb_forcedOutput_sub {k : ℕ} (A : Matrix (Fin k) (Fin k) ℝ)
   have hiu : IntervalIntegrable (fun τ => NormedSpace.exp (((t - τ) : ℝ) • A) *ᵥ (B *ᵥ u τ)) volume
       0 t := by
     simpa only [mulVec_mulVec] using
-      trb_intervalIntegrable_mulVec (continuous_expm_shift_mul A B t) ht hu
+      intervalIntegrable_mulVec_of_integrableOn (continuous_expm_shift_mul A B t) ht hu
   have hiv : IntervalIntegrable (fun τ => NormedSpace.exp (((t - τ) : ℝ) • A) *ᵥ (B *ᵥ v τ)) volume
       0 t := by
     simpa only [mulVec_mulVec] using
-      trb_intervalIntegrable_mulVec (continuous_expm_shift_mul A B t) ht hv
+      intervalIntegrable_mulVec_of_integrableOn (continuous_expm_shift_mul A B t) ht hv
   simp only [forcedOutput, finalState, mulVec_zero, zero_add, zero_mulVec, add_zero]
   rw [← mulVec_sub, ← intervalIntegral.integral_sub hiu hiv]
   congr 1
@@ -5003,7 +3934,7 @@ theorem trb_forcedOutput_bound {k : ℕ} (A : Matrix (Fin k) (Fin k) ℝ)
   have hwt : IntegrableOn w (Set.Ioc 0 t) := hw1.mono_set (Set.Ioc_subset_Ioc_right ht.2)
   have hint : IntervalIntegrable (fun τ => (NormedSpace.exp (((t - τ) : ℝ) • A) * B) *ᵥ w τ) volume
       0 t :=
-    trb_intervalIntegrable_mulVec (continuous_expm_shift_mul A B t) ht.1 hwt
+    intervalIntegrable_mulVec_of_integrableOn (continuous_expm_shift_mul A B t) ht.1 hwt
   rw [forcedOutput_zero_eq A B C 0 w t hint, zero_mulVec, add_zero]
   set y := ∫ τ in (0)..t, (C * NormedSpace.exp (((t - τ) : ℝ) • A) * B) *ᵥ w τ
   set J := ∫ τ in Set.Ioc 0 T, ‖w τ‖
@@ -5024,7 +3955,7 @@ theorem trb_forcedOutput_bound {k : ℕ} (A : Matrix (Fin k) (Fin k) ℝ)
   have hJ := trb_sq_integral_le hT hw1.norm hw2
   have hW : (∫ τ in Set.Ioc 0 T, ‖w τ‖ ^ 2) ≤ ∫ τ in Set.Ioc 0 T, w τ ⬝ᵥ w τ :=
     integral_mono hw2 (integrable_dotProduct_of_memLp_two hw hw)
-      fun τ => norm_sq_le_dotProduct_self (w τ)
+      fun τ => sq_norm_le_dotProduct_self (w τ)
   calc y ⬝ᵥ y ≤ p * ‖y‖ ^ 2 := dotProduct_self_le_card_mul_sq y
     _ ≤ p * (M * J) ^ 2 := by gcongr
     _ = p * M ^ 2 * J ^ 2 := by ring
@@ -5239,30 +4170,6 @@ theorem trb_extend {k k' : ℕ} (A : Matrix (Fin k) (Fin k) ℝ) (B : Matrix (Fi
   calc Real.sqrt (∫ t in Set.Ioi 0, e t ⬝ᵥ e t) ≤ Real.sqrt (γ ^ 2 * U) := Real.sqrt_le_sqrt hlim
     _ = γ * Real.sqrt U := by rw [Real.sqrt_mul (sq_nonneg γ), Real.sqrt_sq hγ]
 
-/-- Helper (l16:thm:errorbound): the balanced Lyapunov equations restrict to any set of
-coordinates (`Σ` is diagonal). -/
-theorem trb_lyap_trunc {k : ℕ} (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) (σ : Fin n → ℝ) (ι : Fin k → Fin n)
-    (hc : A * diagonal σ + diagonal σ * Aᵀ = -(B * Bᵀ))
-    (ho : Aᵀ * diagonal σ + diagonal σ * A = -(Cᵀ * C)) :
-    A.submatrix ι ι * diagonal (σ ∘ ι) + diagonal (σ ∘ ι) * (A.submatrix ι ι)ᵀ =
-        -(B.submatrix ι id * (B.submatrix ι id)ᵀ) ∧
-      (A.submatrix ι ι)ᵀ * diagonal (σ ∘ ι) + diagonal (σ ∘ ι) * A.submatrix ι ι =
-        -((C.submatrix id ι)ᵀ * C.submatrix id ι) := by
-  constructor
-  · ext i j
-    have := congrFun (congrFun hc (ι i)) (ι j)
-    simp only [Matrix.add_apply, mul_diagonal, diagonal_mul, Matrix.neg_apply] at this ⊢
-    simp only [transpose_apply, submatrix_apply, Function.comp_apply, Matrix.mul_apply, id]
-      at this ⊢
-    exact this
-  · ext i j
-    have := congrFun (congrFun ho (ι i)) (ι j)
-    simp only [Matrix.add_apply, mul_diagonal, diagonal_mul, Matrix.neg_apply] at this ⊢
-    simp only [transpose_apply, submatrix_apply, Function.comp_apply, Matrix.mul_apply, id]
-      at this ⊢
-    exact this
-
 /-- Helper (l16:thm:errorbound): a signal continuous on every `[0, T]` with `∫_0^∞ f ⬝ f < ∞` is
 square-integrable on `(0, ∞)`. -/
 theorem trb_memLp_Ioi {k : ℕ} {f : ℝ → Fin k → ℝ}
@@ -5280,7 +4187,7 @@ theorem trb_memLp_Ioi {k : ℕ} {f : ℝ → Fin k → ℝ}
   refine (memLp_two_iff_integrable_sq_norm hmeas).2 (h.mono'
     ((continuous_norm.pow 2).comp_aestronglyMeasurable hmeas) (Eventually.of_forall fun t => ?_))
   rw [Real.norm_eq_abs, abs_of_nonneg (by positivity)]
-  exact norm_sq_le_dotProduct_self (f t)
+  exact sq_norm_le_dotProduct_self (f t)
 
 /-- Helper (l16:thm:errorbound): one step. Removing one state `k` from the order-`(k+1)`
 truncation of a balanced realization with positive Hankel singular values changes the output by
@@ -5357,12 +4264,12 @@ private theorem truncation_error_bound (A : Matrix (Fin n) (Fin n) ℝ) (B : Mat
   intro ι e
   obtain ⟨hA, -, -, hcg, hog⟩ := hbal
   have hLc : A * diagonal σ + diagonal σ * Aᵀ = -(B * Bᵀ) := by
-    rw [← hcg]; exact (gramianInf_spec A B hA).2.1
+    rw [← hcg]; exact lyap_gramianInf A B hA
   have hLo : Aᵀ * diagonal σ + diagonal σ * A = -(Cᵀ * C) := by
-    rw [← hog]; exact (obsGramianInf_spec A C hA).2.2.2.1
+    rw [← hog]; exact lyap_obsGramianInf A C hA
   have hσ : ∀ i, 0 < σ i := by
     have hctrl := ((minimal_iff _ A B C fun _ _ => rfl).1 hmin).1
-    have hPD := ((gramianInf_spec A B hA).2.2.2).2 hctrl
+    have hPD := (gramianInf_posDef_iff_controllableOn A B hA).2 hctrl
     rw [hcg] at hPD
     exact Matrix.posDef_diagonal_iff.1 hPD
   have hu1 : ∀ T : ℝ, IntegrableOn u (Set.Ioc 0 T) := fun T => by
@@ -7254,7 +6161,7 @@ theorem gramianInf_posDef_of_isMinimalRealization (A : Matrix (Fin n) (Fin n) �
     (hmin : IsMinimalRealization A B C (fun t => C * NormedSpace.exp ((t : ℝ) • A) * B)) :
     (gramianInf A B).PosDef := by
   obtain ⟨hctrl, -⟩ := (minimal_iff _ A B C fun _ _ => rfl).1 hmin
-  exact (gramianInf_spec A B hA).2.2.2.2 hctrl
+  exact (gramianInf_posDef_iff_controllableOn A B hA).2 hctrl
 
 -- A minimal Hurwitz realization has a positive definite observability Gramian
 /-- If `(A, B, C)` is a minimal realization of its own impulse response `Ce^{At}B`
@@ -7285,8 +6192,8 @@ theorem obsGramianInf_posDef_of_isMinimalRealization (A : Matrix (Fin n) (Fin n)
     (obsGramianInf A C).PosDef := by
   obtain ⟨-, hobs⟩ := (minimal_iff _ A B C fun _ _ => rfl).1 hmin
   rw [obsGramianInf_eq_gramianInf]
-  exact (gramianInf_spec _ _ (isHurwitz_transpose A hA)).2.2.2.2
-    fun t ht => ((duality A C).2.2.2 t ht).1 (hobs t ht)
+  exact (gramianInf_posDef_iff_controllableOn _ _ (isHurwitz_transpose A hA)).2
+    fun t ht => (observableOn_iff_controllableOn A C ht).1 (hobs t ht)
 
 -- The balancing transformation is invertible
 /-- Let `(A, B, C)` be a minimal realization of `Ce^{At}B` with `A` Hurwitz, let `W_c = RᵀR`,

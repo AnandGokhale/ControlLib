@@ -47,868 +47,6 @@ def IsExponentiallyStableDT (f : (Fin n → ℝ) → Fin n → ℝ) (D : Set (Fi
 
 end S14
 
-/-! ## From `Structure/Controllability.lean` -/
-
-section S17
-
-open Matrix MeasureTheory intervalIntegral Filter Topology
-open scoped Matrix
-variable {n m p : ℕ}
-variable {ι κ : Type*} [Fintype ι] [Fintype κ]
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l13:thm:pbheig` — NOT controllable iff some nonzero left
-eigenvector `η` of `A` (over `ℂ`) satisfies `ηᵀB = 0`. -/
-private theorem not_controllableOn_iff_exists_left_eigvec (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) {T : ℝ} (hT : 0 < T) :
-    ¬ ControllableOn A B T ↔
-      ∃ (η : Fin n → ℂ) (μ : ℂ), η ≠ 0 ∧ η ᵥ* complexify A = μ • η ∧ η ᵥ* complexify B = 0 :=
-  -- assembled from the public parts of an earlier chapter (the bundle is private there)
-  (not_controllableOn_iff_exists_left_eigenvector A B hT).trans
-    ⟨fun ⟨η, h0, μ, hA, hB⟩ => ⟨η, μ, h0, hA, hB⟩, fun ⟨η, μ, h0, hA, hB⟩ => ⟨η, h0, μ, hA, hB⟩⟩
-
-/-- `l13:thm:gramian` (part: invertible, reachable set, orthogonal complement) The approved
-`controllableOn_iff_gramian_posDef` states "controllable iff `W_c(0, T) > 0`". The theorem
-also says: controllable iff `W_c(0, T)` is invertible; "the set of states reachable from the
-origin at time $T$ is $\RR(\mathcal L_r) = \RR(W_c(0, T))$, and its orthogonal complement is
-$\nullspace(W_c(0, T)) = \{z : z^\T e^{At}B = 0 \text{ for all } t \in [0, T]\}$".
-DECISION: invertible = `IsUnit det`; `𝓡(𝓛_r)` is the image of the admissible inputs under
-`reachOp`; `⊥` is with respect to the dot product. -/
-private theorem gramian_test_parts (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (T : ℝ) (hT : 0 < T) :
-    (ControllableOn A B T ↔ IsUnit (gramian A B T).det) ∧
-    {x : Fin n → ℝ | ∃ u, Admissible T u ∧ reachOp A B T u = x} =
-      (LinearMap.range (gramian A B T).mulVecLin : Set (Fin n → ℝ)) ∧
-    {z : Fin n → ℝ | ∀ x ∈ {x : Fin n → ℝ | ∃ u, Admissible T u ∧ reachOp A B T u = x},
-      x ⬝ᵥ z = 0} = (LinearMap.ker (gramian A B T).mulVecLin : Set (Fin n → ℝ)) ∧
-    (LinearMap.ker (gramian A B T).mulVecLin : Set (Fin n → ℝ)) =
-      {z | ∀ t ∈ Set.Icc 0 T, z ᵥ* (NormedSpace.exp ((t : ℝ) • A) * B) = 0} :=
-  -- assembled from the public parts of an earlier chapter (the bundle is private there)
-  ⟨controllableOn_iff_isUnit_det A B hT, reachOp_image_eq A B hT,
-    orthogonal_reachOp_image_eq_ker_gramian A B T hT,
-    Set.ext fun z => gramian_mulVec_eq_zero_iff A B hT z⟩
-
-end S17
-
-/-! ## From `Structure/Observability.lean` -/
-
-section S18
-
-open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
-open scoped Matrix
-variable {n m p : ℕ}
-variable {ι κ : Type*} [Fintype ι] [Fintype κ]
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l14:thm:pbhrank` Observable iff `rank [sI - A; C] = n` for every `s ∈ ℂ`; it suffices to
-check the eigenvalues `s ∈ σ(A)`.
-DECISION: on a fixed `[0, T]`, `T > 0` (as the approved `controllableOn_iff_pbh_rank`);
-`[sI - A; C]` is `fromRows`. -/
-private theorem pbh_rank_obs (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
-    (T : ℝ) (hT : 0 < T) :
-    (ObservableOn A C T ↔
-      ∀ s : ℂ, (fromRows (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify C)).rank =
-          n) ∧
-    (ObservableOn A C T ↔ ∀ μ ∈ spectrum ℂ (complexify A),
-      (fromRows (μ • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify C)).rank = n) :=
-  -- assembled from the public parts of an earlier chapter (the bundle is private there)
-  ⟨observableOn_iff_pbh_rank_all A C T hT, observableOn_iff_pbh_rank A C T hT⟩
-
-end S18
-
-/-! ## From `Structure/Kalman.lean` -/
-
-section S21
-
-open Matrix MeasureTheory intervalIntegral Filter Topology
-open scoped Matrix
-variable {n m p : ℕ}
-variable {ι κ : Type*} [Fintype ι] [Fintype κ]
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l15:pro:extremal` (part: i) `ℛ(𝒞)` is the smallest `A`-invariant subspace containing
-`ℛ(B)`: it is `A`-invariant, it contains the columns of `B`, and every `A`-invariant subspace
-containing `ℛ(B)` contains it. -/
-private theorem reachSub_extremal (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) :
-    (∀ x ∈ reachableSubspace A B, A *ᵥ x ∈ reachableSubspace A B) ∧
-    (∀ j : Fin m, (fun i => B i j) ∈ reachableSubspace A B) ∧
-    ∀ V : Submodule ℝ (Fin n → ℝ), (∀ x ∈ V, A *ᵥ x ∈ V) →
-      LinearMap.range B.mulVecLin ≤ V → reachableSubspace A B ≤ V := by
-  refine ⟨?_, ?_, ?_⟩
-  · rintro x ⟨v, rfl⟩
-    change A *ᵥ (controllabilityMatrix A B *ᵥ v) ∈ LinearMap.range (controllabilityMatrix A
-        B).mulVecLin
-    rw [ctrbMatrix_mulVec_eq_sum, mulVec_sum]
-    refine Submodule.sum_mem _ fun k _ => ?_
-    rw [mulVec_mulVec, ← Matrix.mul_assoc, ← pow_succ']
-    exact pow_mul_mulVec_mem_range A B _ _
-  · intro j
-    have h := pow_mul_mulVec_mem_range A B 0 (Pi.single j 1)
-    rw [pow_zero, Matrix.one_mul, mulVec_single_one] at h
-    exact h
-  · intro V hV hB
-    rintro x ⟨v, rfl⟩
-    change controllabilityMatrix A B *ᵥ v ∈ V
-    rw [ctrbMatrix_mulVec_eq_sum]
-    refine Submodule.sum_mem _ fun k _ => ?_
-    have key : ∀ (l : ℕ) (w : Fin m → ℝ), (A ^ l * B) *ᵥ w ∈ V := by
-      intro l
-      induction l with
-      | zero => intro w; rw [pow_zero, Matrix.one_mul]; exact hB ⟨w, rfl⟩
-      | succ l ih =>
-        intro w; rw [pow_succ', Matrix.mul_assoc, ← mulVec_mulVec]; exact hV _ (ih w)
-    exact key _ _
-
-/-- `l15:thm:ctrb` Controllability decomposition. Let `dim ℛ(𝒞) = k`, `0 < k < n`, and let `P`
-be the matrix of a basis of `ℝⁿ` whose first `k` vectors form a basis of `ℛ(𝒞)`. Then
-`z = P⁻¹x` turns `ẋ = Ax + Bu` into `ż = Âz + B̂u`, `Â = P⁻¹AP`, `B̂ = P⁻¹B`; the blocks
-`z₁ ∈ ℝᵏ`, `z₂ ∈ ℝ^{n-k}` have sizes `k`, `n - k`; `A₂₁ = 0` and `B₂ = 0`; and `(A₁₁, B₁)` is
-controllable: `rank [B₁  A₁₁B₁  ⋯  A₁₁^{k-1}B₁] = k`.
-DECISION: "the system becomes" is stated on the variation-of-constants solution: for every
-`t ≥ 0`, initial state and admissible input, `P⁻¹x(t)` is the state of the new system from
-`P⁻¹x(0)`. DECISION: the zero blocks are stated entrywise (`i ≥ k`, `j < k`). -/
-private theorem ctrb_decomposition (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (k : ℕ) (hk : Module.finrank ℝ (reachableSubspace A B) = k) (hk0 : 0 < k) (hkn : k < n)
-    (P : Matrix (Fin n) (Fin n) ℝ) (hP : IsCtrbBasis A B P) :
-    let Ahat := P⁻¹ * A * P
-    let Bhat := P⁻¹ * B
-    let A₁₁ := blk (idxSet 0 k) (idxSet 0 k) Ahat
-    let B₁ := rowsOf (idxSet 0 k) Bhat
-    (idxSet 0 k : Finset (Fin n)).card = k ∧ (idxSet k n : Finset (Fin n)).card = n - k ∧
-    (∀ (t : ℝ) (x₀ : Fin n → ℝ) (u : ℝ → Fin m → ℝ), 0 ≤ t → Admissible t u →
-      P⁻¹ *ᵥ finalState A B t x₀ u = finalState Ahat Bhat t (P⁻¹ *ᵥ x₀) u) ∧
-    (∀ i j : Fin n, k ≤ (i : ℕ) → (j : ℕ) < k → Ahat i j = 0) ∧
-    (∀ (i : Fin n) (l : Fin m), k ≤ (i : ℕ) → Bhat i l = 0) ∧
-    (controllabilityMatrix A₁₁ B₁).rank = k ∧
-    ∀ T : ℝ, 0 < T → ControllableOn A₁₁ B₁ T := by
-  have _ := hk0 -- `0 < k` is not needed: the argument works for every `k ≤ n`
-  exact ctrb_decomposition_of_le A B k hk hkn.le P hP
-
-/-- `l15:cor:ctrbmodes` Uncontrollable modes. In the setting of `l15:thm:ctrb`, for every
-`s ∈ ℂ`: `rank [sI - A, B] = k + rank (sI - A₂₂)`; hence `rank [sI - A, B] < n` iff
-`s ∈ σ(A₂₂)`, with rank deficiency the geometric multiplicity `dim 𝓝(sI - A₂₂)`; `σ(A₂₂)` does
-not depend on the choice of `P`; and `det(sI - A) = det(sI - A₁₁) det(sI - A₂₂)`.
-DECISION: ranks over `ℂ` (pbh-matrix); the determinant identity is the factorization of
-characteristic polynomials. -/
-private theorem ctrb_modes (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (k : ℕ) (hk : Module.finrank ℝ (reachableSubspace A B) = k) (hk0 : 0 < k) (hkn : k < n)
-    (P : Matrix (Fin n) (Fin n) ℝ) (hP : IsCtrbBasis A B P) :
-    let Ahat := P⁻¹ * A * P
-    let A₁₁ := blk (idxSet 0 k) (idxSet 0 k) Ahat
-    let A₂₂ := blk (idxSet k n) (idxSet k n) Ahat
-    (∀ s : ℂ, (fromCols (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify B)).rank =
-      k + (s • 1 - complexify A₂₂).rank) ∧
-    (∀ s : ℂ, (fromCols (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify B)).rank <
-        n ↔
-      s ∈ spectrum ℂ (complexify A₂₂)) ∧
-    (∀ s : ℂ, n - (fromCols (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify
-        B)).rank =
-      Module.finrank ℂ (LinearMap.ker (s • 1 - complexify A₂₂).mulVecLin)) ∧
-    (∀ P' : Matrix (Fin n) (Fin n) ℝ, IsCtrbBasis A B P' →
-      spectrum ℂ (complexify (blk (idxSet k n) (idxSet k n) (P'⁻¹ * A * P'))) =
-        spectrum ℂ (complexify A₂₂)) ∧
-    A.charpoly = A₁₁.charpoly * A₂₂.charpoly := by
-  dsimp only
-  obtain ⟨_, hc2, -, hA21, -, -, -⟩ := ctrb_decomposition A B k hk hk0 hkn P hP
-  have key : ∀ P' : Matrix (Fin n) (Fin n) ℝ, IsCtrbBasis A B P' → ∀ s : ℂ,
-      (fromCols (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify B)).rank =
-        k + (s • 1 - complexify (blk (idxSet k n) (idxSet k n) (P'⁻¹ * A * P'))).rank := by
-    intro P' hP' s
-    obtain ⟨_, hc2', -, hA21', hB2', -, hctrl'⟩ :=
-      ctrb_decomposition A B k hk hk0 hkn P' hP'
-    rw [← rank_pbh_similarity A B P' hP'.1 s]
-    have hpbh : ∀ x, x ᵥ* blk (idxSet 0 k) (idxSet 0 k) (complexify (P'⁻¹ * A * P')) = s • x →
-        x ᵥ* rowsOf (idxSet 0 k) (complexify (P'⁻¹ * B)) = 0 → x = 0 := by
-      intro x h1 h2
-      by_contra hx
-      exact (not_controllableOn_iff_exists_left_eigvec _ _ one_pos).mpr ⟨x, s, hx, h1, h2⟩
-        (hctrl' 1 one_pos)
-    have hL := finrank_ker_pbh_transpose_eq_blk k hkn.le (complexify (P'⁻¹ * A * P')) (complexify
-        (P'⁻¹ * B)) s
-      (fun i j hi hj => by simp [complexify, hA21' i j hi hj])
-      (fun i l hi => by simp [complexify, hB2' i l hi]) hpbh
-    have h1 := rank_add_finrank_ker_transpose_mulVecLin
-      (fromCols (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify (P'⁻¹ * A * P')) (complexify (P'⁻¹
-          * B)))
-    have h2 := (rank_add_finrank_ker_transpose_mulVecLin
-      (s • (1 : Matrix _ _ ℂ) - blk (idxSet k n) (idxSet k n) (complexify (P'⁻¹ * A * P')))).trans
-          hc2'
-    change _ = k + (s • 1 - blk (idxSet k n) (idxSet k n) (complexify (P'⁻¹ * A * P'))).rank
-    omega
-  have hnull : ∀ s : ℂ, (s • (1 : Matrix _ _ ℂ) -
-      complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))).rank +
-      Module.finrank ℂ (LinearMap.ker (s • (1 : Matrix _ _ ℂ) -
-        complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))).mulVecLin) = n - k := by
-    intro s
-    have h := LinearMap.finrank_range_add_finrank_ker
-      (s • (1 : Matrix _ _ ℂ) - complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))).mulVecLin
-    rw [Module.finrank_fin_fun] at h
-    exact h.trans hc2
-  have hle : ∀ s : ℂ, (s • (1 : Matrix _ _ ℂ) -
-      complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))).rank ≤ n - k := fun s => by
-    have := hnull s; omega
-  refine ⟨key P hP, fun s => ?_, fun s => ?_, fun P' hP' => ?_, ?_⟩
-  · rw [key P hP s, mem_spectrum_iff_rank_lt]
-    have := hle s
-    omega
-  · rw [key P hP s]
-    have := hnull s
-    omega
-  · ext s
-    rw [mem_spectrum_iff_rank_lt, mem_spectrum_iff_rank_lt]
-    have := (key P' hP' s).symm.trans (key P hP s)
-    omega
-  · have hu := (Matrix.isUnit_iff_isUnit_det P).mpr hP.1
-    have hconj := charpoly_units_conj' hu.unit A
-    simp only [IsUnit.unit_spec] at hconj
-    rw [← hconj]
-    exact charpoly_eq_mul_blk_of_blockTriangular k _ hA21
-
-/-- `l15:cor:obsvmodes` Unobservable modes. In the setting of `l15:thm:obsv`, for every
-`s ∈ ℂ`: `rank [sI - A; C] = k + rank (sI - A₂₂)`; the PBH test fails exactly at
-`s ∈ σ(A₂₂)`, with rank deficiency the geometric multiplicity; `σ(A₂₂)` does not depend on `P`;
-`det(sI - A) = det(sI - A₁₁) det(sI - A₂₂)`. -/
-private theorem obsv_modes (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
-    (k : ℕ) (hk : (observabilityMatrix A C).rank = k) (hk0 : 0 < k) (hkn : k < n)
-    (P : Matrix (Fin n) (Fin n) ℝ) (hP : IsObsvBasis A C P) :
-    let Ahat := P⁻¹ * A * P
-    let A₁₁ := blk (idxSet 0 k) (idxSet 0 k) Ahat
-    let A₂₂ := blk (idxSet k n) (idxSet k n) Ahat
-    (∀ s : ℂ, (fromRows (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify C)).rank =
-      k + (s • 1 - complexify A₂₂).rank) ∧
-    (∀ s : ℂ, (fromRows (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify C)).rank <
-        n ↔
-      s ∈ spectrum ℂ (complexify A₂₂)) ∧
-    (∀ s : ℂ, n - (fromRows (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify
-        C)).rank =
-      Module.finrank ℂ (LinearMap.ker (s • 1 - complexify A₂₂).mulVecLin)) ∧
-    (∀ P' : Matrix (Fin n) (Fin n) ℝ, IsObsvBasis A C P' →
-      spectrum ℂ (complexify (blk (idxSet k n) (idxSet k n) (P'⁻¹ * A * P'))) =
-        spectrum ℂ (complexify A₂₂)) ∧
-    A.charpoly = A₁₁.charpoly * A₂₂.charpoly := by
-  dsimp only
-  obtain ⟨hfin, hQ⟩ := isCtrbBasis_transpose_of_isObsvBasis A C P hP
-  obtain ⟨hQA, -⟩ := similarity_transpose_inv A C P hP.1
-  obtain ⟨h1, h2, -, h4, h5⟩ := ctrb_modes Aᵀ Cᵀ k (hfin.trans hk) hk0 hkn (P⁻¹)ᵀ hQ
-  have hT : ∀ (lo hi : ℕ) (M : Matrix (Fin n) (Fin n) ℝ),
-      blk (idxSet lo hi) (idxSet lo hi) Mᵀ = (blk (idxSet lo hi) (idxSet lo hi) M)ᵀ :=
-    fun _ _ _ => rfl
-  have hrkT : ∀ {r : ℕ} (N : Matrix (Fin r) (Fin r) ℝ) (s : ℂ),
-      (s • (1 : Matrix (Fin r) (Fin r) ℂ) - complexify Nᵀ).rank =
-        (s • (1 : Matrix (Fin r) (Fin r) ℂ) - complexify N).rank := by
-    intro r N s
-    rw [complexify_transpose, ← rank_transpose, transpose_sub, transpose_smul, transpose_one,
-      transpose_transpose]
-  rw [hQA, hT] at h1 h2
-  rw [hQA, hT, hT] at h5
-  rw [charpoly_transpose, charpoly_transpose, charpoly_transpose] at h5
-  have hc2 : (idxSet k n : Finset (Fin n)).card = n - k := idxSet_card k n le_rfl
-  have hR : ∀ s : ℂ,
-      (fromRows (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify C)).rank =
-        k + (s • 1 - complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))).rank := by
-    intro s
-    rw [rank_fromRows_eq, h1 s, hrkT]
-  have hnull : ∀ s : ℂ, (s • (1 : Matrix _ _ ℂ) -
-      complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))).rank +
-      Module.finrank ℂ (LinearMap.ker (s • (1 : Matrix _ _ ℂ) -
-        complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))).mulVecLin) = n - k := by
-    intro s
-    have h := LinearMap.finrank_range_add_finrank_ker
-      (s • (1 : Matrix _ _ ℂ) - complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))).mulVecLin
-    rw [Module.finrank_fin_fun] at h
-    exact h.trans hc2
-  refine ⟨hR, fun s => ?_, fun s => ?_, fun P' hP' => ?_, h5⟩
-  · rw [rank_fromRows_eq, h2 s, spectrum_complexify_transpose]
-  · rw [hR s]
-    have := hnull s
-    omega
-  · obtain ⟨-, hQ'⟩ := isCtrbBasis_transpose_of_isObsvBasis A C P' hP'
-    obtain ⟨hQA', -⟩ := similarity_transpose_inv A C P' hP'.1
-    have := h4 _ hQ'
-    rw [hQA', hQA, hT, hT, spectrum_complexify_transpose, spectrum_complexify_transpose] at this
-    exact this
-
-end S21
-
-/-! ## From `Structure/Stabilizability.lean` -/
-
-section S23
-
-open Matrix MeasureTheory intervalIntegral Filter Topology
-open scoped Matrix
-variable {n m p : ℕ}
-variable {ι κ : Type*} [Fintype ι] [Fintype κ]
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l15:thm:pbhstab` (part: i) `(A, B)` is stabilizable iff `rank [sI - A, B] = n` for every
-`s ∈ ℂ` with `Re s ≥ 0`, iff no left eigenvector `ηᵀA = ληᵀ` with `Re λ ≥ 0` has `ηᵀB = 0`. -/
-private theorem pbh_stabilizable (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) :
-    (IsStabilizable A B ↔ ∀ s : ℂ, 0 ≤ s.re →
-      (fromCols (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify B)).rank = n) ∧
-    (IsStabilizable A B ↔ ¬ ∃ (η : Fin n → ℂ) (μ : ℂ),
-      η ≠ 0 ∧ η ᵥ* complexify A = μ • η ∧ 0 ≤ μ.re ∧ η ᵥ* complexify B = 0) := by
-  have hmodes : ∀ k : ℕ, Module.finrank ℝ (reachableSubspace A B) = k → 0 < k → k < n →
-      ∀ P : Matrix (Fin n) (Fin n) ℝ, IsCtrbBasis A B P → ∀ s : ℂ,
-        (fromCols (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify B)).rank < n ↔
-          s ∈ spectrum ℂ (complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))) :=
-    fun k hk hk0 hkn P hP s => (ctrb_modes A B k hk hk0 hkn P hP).2.1 s
-  have e1 : IsStabilizable A B ↔ ∀ s : ℂ, 0 ≤ s.re →
-      (fromCols (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify B)).rank = n :=
-    (uncontrollable_modes_iff_pbh_rank A B (fun μ => μ.re < 0) hmodes).trans
-      (forall_congr' fun s => by simp only [not_lt])
-  refine ⟨e1, e1.trans ?_⟩
-  simp only [rank_pbh_iff]
-  constructor
-  · rintro H ⟨η, μ, hη, hA, hre, hB⟩
-    exact hη (H μ hre η hA hB)
-  · intro H s hs η hA hB
-    by_contra hη
-    exact H ⟨η, s, hη, hA, hs, hB⟩
-
-/-- `l15:thm:dt` (part: iii) Discrete-time stabilizability (every uncontrollable mode has
-`|λ| < 1`) holds iff `rank [λI - A, B] = n` for every `λ ∈ ℂ` with `|λ| ≥ 1`; detectability
-iff `rank [λI - A; C] = n` for every such `λ` (`IsStabilizableDT`, `IsDetectableDT`). -/
-private theorem dt_pbh (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) :
-    (IsStabilizableDT A B ↔ ∀ μ : ℂ, 1 ≤ ‖μ‖ →
-      (fromCols (μ • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify B)).rank = n) ∧
-    (IsDetectableDT A C ↔ ∀ μ : ℂ, 1 ≤ ‖μ‖ →
-      (fromRows (μ • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify C)).rank = n) := by
-  have hm1 : ∀ k : ℕ, Module.finrank ℝ (reachableSubspace A B) = k → 0 < k → k < n →
-      ∀ P : Matrix (Fin n) (Fin n) ℝ, IsCtrbBasis A B P → ∀ s : ℂ,
-        (fromCols (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify B)).rank < n ↔
-          s ∈ spectrum ℂ (complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))) :=
-    fun k hk hk0 hkn P hP s => (ctrb_modes A B k hk hk0 hkn P hP).2.1 s
-  have hm2 : ∀ k : ℕ, (observabilityMatrix A C).rank = k → 0 < k → k < n →
-      ∀ P : Matrix (Fin n) (Fin n) ℝ, IsObsvBasis A C P → ∀ s : ℂ,
-        (fromRows (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify C)).rank < n ↔
-          s ∈ spectrum ℂ (complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))) :=
-    fun k hk hk0 hkn P hP s => (obsv_modes A C k hk hk0 hkn P hP).2.1 s
-  exact ⟨(uncontrollable_modes_iff_pbh_rank A B (fun μ => ‖μ‖ < 1) hm1).trans
-      (forall_congr' fun s => by simp only [not_lt]),
-    (unobservable_modes_iff_pbh_rank A C (fun μ => ‖μ‖ < 1) hm2).trans
-      (forall_congr' fun s => by simp only [not_lt])⟩
-
-end S23
-
-/-! ## From `Feedback/StateFeedback.lean` -/
-
-section S26
-
-open Matrix MeasureTheory intervalIntegral Filter Topology Polynomial
-open scoped Matrix
-variable {n m p : ℕ}
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l17:pro:ccfplacement` For `(A_c, b_c)` in controllable canonical form with coefficients
-`α₀, …, α_{n-1}` and `u = kᵀx`, `A_c + b_ckᵀ` is again in controllable canonical form, with last
-row `(k₁ - α₀, …, kₙ - α_{n-1})`, and
-`det(λI - A_c - b_ckᵀ) = λⁿ + (α_{n-1} - kₙ)λ^{n-1} + ⋯ + (α₀ - k₁)`. Consequently for every monic
-real `χ_d(λ) = λⁿ + β_{n-1}λ^{n-1} + ⋯ + β₀` exactly one gain achieves
-`det(λI - A_c - b_ckᵀ) = χ_d(λ)`, namely `kᵢ = α_{i-1} - β_{i-1}`.
-DECISION: indices from `0` (the book's `kᵢ`, `α_{i-1}` are `k i`, `α i`); "exactly one gain,
-namely" is: a gain achieves `χ_d` iff it equals the formula. -/
-private theorem ccf_placement (α : Fin n → ℝ) :
-    (∀ k : Fin n → ℝ, Matrix.companion α + ccfB 1 * Matrix.replicateRow (Fin 1) k =
-        Matrix.companion (fun i => α i - k i) ∧
-      (Matrix.companion α + ccfB 1 * Matrix.replicateRow (Fin 1) k).charpoly =
-        X ^ n + ∑ i : Fin n, Polynomial.C (α i - k i) * X ^ (i : ℕ)) ∧
-    ∀ χd : ℝ[X], χd.Monic → χd.natDegree = n → ∀ k : Fin n → ℝ,
-      (Matrix.companion α + ccfB 1 * Matrix.replicateRow (Fin 1) k).charpoly = χd ↔
-        k = fun i => α i - χd.coeff i := by
-  have hfeed : ∀ k : Fin n → ℝ,
-      Matrix.companion α + ccfB 1 * Matrix.replicateRow (Fin 1) k = Matrix.companion (fun i => α i
-          - k i) := by
-    intro k
-    ext i j
-    simp only [Matrix.companion, ccfB, Matrix.add_apply, Matrix.mul_apply, Matrix.of_apply,
-      Matrix.replicateRow_apply, Finset.univ_unique, Finset.sum_singleton]
-    split_ifs <;> ring
-  refine ⟨fun k => ⟨hfeed k, by rw [hfeed, charpoly_ccfA]⟩, fun χd hm hd k => ?_⟩
-  rw [hfeed, charpoly_ccfA]
-  constructor
-  · intro h
-    funext i
-    have := coeff_X_pow_add_sum_fin (fun i => α i - k i) i
-    rw [h] at this
-    linarith
-  · intro hk
-    rw [eq_X_pow_add_sum_fin_of_monic hm hd]
-    congr 1
-    refine Finset.sum_congr rfl fun i _ => ?_
-    rw [hk]
-    ring_nf
-
-/-- `l17:thm:convert` Let `(A, b)` be controllable, `p` the last row of `𝒞⁻¹`, and `P` the matrix
-with rows `p, pA, …, pA^{n-1}`. Then `P` is invertible, and in the coordinates `z = Px` the system
-`ẋ = Ax + bu` is in controllable canonical form: `PAP⁻¹ = A_c` with last row `(-α₀, …, -α_{n-1})`,
-`α₀, …, α_{n-1}` the coefficients of `χ_A(λ) = λⁿ + α_{n-1}λ^{n-1} + ⋯ + α₀`, and `Pb = e_n`.
-DECISION: "in the coordinates `z = Px` the system is in controllable canonical form" is stated both
-as the two matrix identities and on solutions (`x` solves `ẋ = Ax + bu` iff `Px` solves
-`ż = A_cz + b_cu`, approved `IsCTSolution`). -/
-private theorem ccf_conversion (A : Matrix (Fin n) (Fin n) ℝ) (b : Matrix (Fin n) (Fin 1) ℝ)
-    (hc : ∀ T, 0 < T → ControllableOn A b T) :
-    let 𝒞 := (controllabilityMatrix A b).submatrix id (fun j : Fin n => (j, (0 : Fin 1)))
-    let p : Matrix (Fin 1) (Fin n) ℝ := (ccfB 1).transpose * 𝒞⁻¹
-    let P : Matrix (Fin n) (Fin n) ℝ := Matrix.of fun i j => (p * A ^ (i : ℕ)) 0 j
-    IsUnit P.det ∧ P * A * P⁻¹ = Matrix.companion (fun i => A.charpoly.coeff i) ∧ P * b = ccfB 1 ∧
-    ∀ (u : ℝ → Fin 1 → ℝ) (x : ℝ → Fin n → ℝ),
-      IsCTSolution (fun _ => A) (fun _ => b) u x ↔
-        IsCTSolution (fun _ => Matrix.companion (fun i => A.charpoly.coeff i)) (fun _ => ccfB 1) u
-          (fun t => P *ᵥ x t) := by
-  intro 𝒞 p P
-  set α : Fin n → ℝ := fun i => A.charpoly.coeff i
-  have hlr : ∀ j : ℕ, j < n → (p * A ^ j * b) 0 0 = if j + 1 = n then 1 else 0 :=
-    ctrb_lastRow_spec A b hc
-  have hdet𝒞 : IsUnit 𝒞.det :=
-    isUnit_iff_ne_zero.2 ((controllableOn_iff_det_ctrb A b one_pos).1 (hc 1 one_pos))
-  -- `P b = e_n`
-  have hPb : P * b = ccfB 1 := by
-    ext i j
-    obtain rfl : j = 0 := Subsingleton.elim _ _
-    have := hlr i i.2
-    rw [Matrix.mul_apply] at this
-    rw [Matrix.mul_apply]
-    simp only [P, Matrix.of_apply]
-    rw [this]
-    simp [ccfB]
-  -- Cayley–Hamilton: `Aⁿ = -∑ αₗ Aˡ`
-  have hCH : A ^ n = -∑ l : Fin n, α l • A ^ (l : ℕ) := by
-    have h := Matrix.aeval_self_charpoly A
-    rw [eq_X_pow_add_sum_fin_of_monic (Matrix.charpoly_monic A)
-      (by rw [Matrix.charpoly_natDegree_eq_dim, Fintype.card_fin])] at h
-    simp only [map_add, map_pow, aeval_X, map_sum, map_mul, aeval_C,
-      Algebra.algebraMap_eq_smul_one, smul_mul_assoc, one_mul] at h
-    exact eq_neg_of_add_eq_zero_left h
-  -- the rows of `P A` are `p A^{i+1}`
-  have hrow : ∀ (i : Fin n) (j : Fin n), (P * A) i j = (p * A ^ ((i : ℕ) + 1)) 0 j := by
-    intro i j
-    rw [pow_succ, ← Matrix.mul_assoc, Matrix.mul_apply, Matrix.mul_apply]
-    rfl
-  have hPA : P * A = Matrix.companion α * P := by
-    ext i j
-    rw [hrow]
-    by_cases hi : (i : ℕ) + 1 = n
-    · rw [hi, hCH, Matrix.mul_neg, Matrix.neg_apply, Matrix.mul_sum, Matrix.sum_apply,
-        Matrix.mul_apply]
-      simp only [Matrix.companion, Matrix.of_apply, hi, ↓reduceIte, P]
-      rw [← Finset.sum_neg_distrib]
-      refine Finset.sum_congr rfl fun l _ => ?_
-      rw [Matrix.mul_smul, Matrix.smul_apply, smul_eq_mul]
-      ring
-    · conv_rhs => rw [Matrix.mul_apply]
-      simp only [Matrix.companion, Matrix.of_apply, hi, ↓reduceIte, P]
-      rw [Finset.sum_eq_single ⟨(i : ℕ) + 1, by have := i.2; omega⟩]
-      · simp
-      · intro l _ hl
-        rw [ite_eq_right_iff.2 (fun h => absurd (Fin.ext h) hl), zero_mul]
-      · simp
-  -- `P` is invertible: `P 𝒞` with reversed columns is unit lower triangular
-  have hPdet : IsUnit P.det := by
-    set N := P * 𝒞.submatrix id Fin.rev
-    have hN : ∀ i j : Fin n, N i j = (p * A ^ ((i : ℕ) + (n - ((j : ℕ) + 1))) * b) 0 0 := by
-      intro i j
-      have : N i j = (p * A ^ (i : ℕ) * (A ^ (n - ((j : ℕ) + 1)) * b)) 0 0 := by
-        simp only [N, P, 𝒞, Matrix.mul_apply, Matrix.submatrix_apply, id, controllabilityMatrix,
-          Matrix.of_apply, Fin.val_rev]
-      rw [this, ← Matrix.mul_assoc, Matrix.mul_assoc p, ← pow_add]
-    have hlow : N.IsLowerTriangular := by
-      intro i j hij
-      have h1 : (i : ℕ) < j := OrderDual.toDual_lt_toDual.mp hij
-      have h2 := j.2
-      rw [hN, hlr _ (by omega), ite_eq_right_iff.2 (fun h => by omega)]
-    have hdiag : ∀ i : Fin n, N i i = 1 := fun i => by
-      have h2 := i.2
-      rw [hN, hlr _ (by omega), ite_eq_left_iff.2 (fun h => by omega)]
-    have hNdet : N.det = 1 := by
-      rw [Matrix.det_of_isLowerTriangular N hlow]
-      simp [hdiag]
-    have h𝒞r : IsUnit (𝒞.submatrix id Fin.rev).det := by
-      rw [show (𝒞.submatrix id Fin.rev) = 𝒞.submatrix id (Fin.revPerm : Equiv.Perm (Fin n)) from
-        rfl, Matrix.det_permute']
-      exact (isUnit_iff_ne_zero.2 (by simp)).mul hdet𝒞
-    have : IsUnit (P.det * (𝒞.submatrix id Fin.rev).det) := by
-      rw [← Matrix.det_mul]
-      exact hNdet ▸ isUnit_one
-    exact isUnit_of_mul_isUnit_left this
-  have hPinv : P * P⁻¹ = 1 := Matrix.mul_nonsing_inv P hPdet
-  have hPAP : P * A * P⁻¹ = Matrix.companion α := by
-    rw [hPA, Matrix.mul_assoc, hPinv, Matrix.mul_one]
-  refine ⟨hPdet, hPAP, hPb, fun u x => ⟨fun hx => ?_, fun hz => ?_⟩⟩
-  · have := (change_of_state A b (0 : Matrix (Fin 0) (Fin n) ℝ) 0 P hPdet u x hx).1
-    rwa [hPAP, hPb] at this
-  · intro t
-    have h := hasDerivAt_const_mulVec P⁻¹ (hz t)
-    have hx : (fun s => P⁻¹ *ᵥ (P *ᵥ x s)) = x := funext fun s => by
-      rw [Matrix.mulVec_mulVec, Matrix.nonsing_inv_mul P hPdet, Matrix.one_mulVec]
-    rw [hx] at h
-    convert h using 1
-    simp only [Matrix.mulVec_add, Matrix.mulVec_mulVec]
-    rw [← hPA, ← hPb, Matrix.nonsing_inv_mul_cancel_left P A hPdet,
-      Matrix.nonsing_inv_mul_cancel_left P b hPdet]
-
-/-- `l17:cor:ackermann` Let `(A, b)` be controllable, `χ_d` a monic real polynomial of degree `n`,
-and `p = e_nᵀ𝒞⁻¹`. Then the unique gain with `det(λI - A - bkᵀ) = χ_d(λ)` is
-`kᵀ = -pχ_d(A) = -e_nᵀ𝒞⁻¹χ_d(A)`, where `χ_d(A) = Aⁿ + β_{n-1}A^{n-1} + ⋯ + β₀I`.
-DECISION: "the unique gain" is: this gain achieves `χ_d`, and every gain achieving `χ_d` equals
-it. -/
-private theorem ackermann (A : Matrix (Fin n) (Fin n) ℝ) (b : Matrix (Fin n) (Fin 1) ℝ)
-    (hc : ∀ T, 0 < T → ControllableOn A b T) (χd : ℝ[X]) (hm : χd.Monic)
-    (hd : χd.natDegree = n) :
-    let 𝒞 := (controllabilityMatrix A b).submatrix id (fun j : Fin n => (j, (0 : Fin 1)))
-    let p : Matrix (Fin 1) (Fin n) ℝ := (ccfB 1).transpose * 𝒞⁻¹
-    let k : Matrix (Fin 1) (Fin n) ℝ := -(p * Polynomial.aeval A χd)
-    Polynomial.aeval A χd = A ^ n + ∑ i : Fin n, χd.coeff i • A ^ (i : ℕ) ∧
-    (A + b * k).charpoly = χd ∧
-    ∀ k' : Matrix (Fin 1) (Fin n) ℝ, (A + b * k').charpoly = χd → k' = k := by
-  intro 𝒞 p k
-  obtain ⟨hPdet, hPAP, hPb, -⟩ := ccf_conversion A b hc
-  set P : Matrix (Fin n) (Fin n) ℝ := Matrix.of fun i j => (p * A ^ (i : ℕ)) 0 j with hPdef
-  set α : Fin n → ℝ := fun i => A.charpoly.coeff i
-  set β : Fin n → ℝ := fun i => χd.coeff i
-  have hχA : Polynomial.aeval A χd = A ^ n + ∑ i : Fin n, χd.coeff i • A ^ (i : ℕ) :=
-    aeval_eq_pow_add_sum_of_monic A hm hd
-  have hCH : A ^ n = -∑ i : Fin n, α i • A ^ (i : ℕ) := by
-    have h := aeval_eq_pow_add_sum_of_monic A (Matrix.charpoly_monic A)
-      (by rw [Matrix.charpoly_natDegree_eq_dim, Fintype.card_fin])
-    rw [Matrix.aeval_self_charpoly] at h
-    exact eq_neg_of_add_eq_zero_left h.symm
-  have hrowP : ∀ c : Fin n → ℝ,
-      Matrix.replicateRow (Fin 1) c * P = ∑ i : Fin n, c i • (p * A ^ (i : ℕ)) := by
-    intro c
-    ext a j
-    obtain rfl : a = 0 := Subsingleton.elim _ _
-    simp [Matrix.mul_apply, P, Matrix.sum_apply]
-  have hk : k = Matrix.replicateRow (Fin 1) (fun i => α i - β i) * P := by
-    rw [hrowP]
-    simp only [k, hχA, hCH, Matrix.mul_add, Matrix.mul_neg, Matrix.mul_sum, Matrix.mul_smul,
-      sub_smul, Finset.sum_sub_distrib, β]
-    abel
-  have hPinv : P * P⁻¹ = 1 := Matrix.mul_nonsing_inv P hPdet
-  have hrow : ∀ r : Matrix (Fin 1) (Fin n) ℝ, r = Matrix.replicateRow (Fin 1) (r 0) := by
-    intro r
-    ext a j
-    obtain rfl : a = 0 := Subsingleton.elim _ _
-    rfl
-  have hconj : ∀ k' : Matrix (Fin 1) (Fin n) ℝ, (A + b * k').charpoly =
-      (Matrix.companion α + ccfB 1 * Matrix.replicateRow (Fin 1) ((k' * P⁻¹) 0)).charpoly := by
-    intro k'
-    rw [← hrow, charpoly_feedback_conj hPdet hPAP hPb]
-  have hplace := (ccf_placement α).2 χd hm hd
-  refine ⟨hχA, ?_, fun k' hk' => ?_⟩
-  · rw [hconj, hplace, hk, Matrix.mul_assoc, hPinv, Matrix.mul_one]
-    rfl
-  · rw [hconj, hplace] at hk'
-    rw [hrow k', hk]
-    have : k' = k' * P⁻¹ * P := by
-      rw [Matrix.mul_assoc, Matrix.nonsing_inv_mul P hPdet, Matrix.mul_one]
-    rw [this, hrow (k' * P⁻¹), hk']
-    rfl
-
-/-- `l17:thm:mimo` Let `(A, B)` be controllable with `B ≠ 0`. For every monic real `χ_d` of degree
-`n` there is a real gain `K ∈ ℝ^{m×n}` with `det(λI - A - BK) = χ_d(λ)`. One such gain is
-`K = K₀ + vkᵀ`, where `Bv ≠ 0`, `K₀` is a gain of l17:lem:heymann for `b = Bv` (`(A + BK₀, b)`
-controllable) and `kᵀ = -pχ_d(A + BK₀)` is Ackermann's gain for `(A + BK₀, b)`
-(`p = e_nᵀ𝒞(A + BK₀, b)⁻¹`).
-DECISION: "`K₀` is the gain of Lemma l17:lem:heymann" is any `K₀` with `(A + BK₀, b)`
-controllable (the lemma's conclusion; the book's construction is one of them); "one such gain" is
-stated for every such `v` and `K₀`. -/
-private theorem mimo_placement (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (hc : ∀ T, 0 < T → ControllableOn A B T) (hB : B ≠ 0) (χd : ℝ[X]) (hm : χd.Monic)
-    (hd : χd.natDegree = n) :
-    (∃ K : Matrix (Fin m) (Fin n) ℝ, (A + B * K).charpoly = χd) ∧
-    ∀ v : Fin m → ℝ, B *ᵥ v ≠ 0 → ∀ K₀ : Matrix (Fin m) (Fin n) ℝ,
-      (∀ T, 0 < T → ControllableOn (A + B * K₀) (Matrix.replicateCol (Fin 1) (B *ᵥ v)) T) →
-      let A₀ := A + B * K₀
-      let 𝒞 := (controllabilityMatrix A₀ (Matrix.replicateCol (Fin 1) (B *ᵥ v))).submatrix id
-        (fun j : Fin n => (j, (0 : Fin 1)))
-      let p : Matrix (Fin 1) (Fin n) ℝ := (ccfB 1).transpose * 𝒞⁻¹
-      let k : Matrix (Fin 1) (Fin n) ℝ := -(p * Polynomial.aeval A₀ χd)
-      (A + B * (K₀ + Matrix.replicateCol (Fin 1) v * k)).charpoly = χd := by
-  have h2 : ∀ v : Fin m → ℝ, B *ᵥ v ≠ 0 → ∀ K₀ : Matrix (Fin m) (Fin n) ℝ,
-      (∀ T, 0 < T → ControllableOn (A + B * K₀) (Matrix.replicateCol (Fin 1) (B *ᵥ v)) T) →
-      let A₀ := A + B * K₀
-      let 𝒞 := (controllabilityMatrix A₀ (Matrix.replicateCol (Fin 1) (B *ᵥ v))).submatrix id
-        (fun j : Fin n => (j, (0 : Fin 1)))
-      let p : Matrix (Fin 1) (Fin n) ℝ := (ccfB 1).transpose * 𝒞⁻¹
-      let k : Matrix (Fin 1) (Fin n) ℝ := -(p * Polynomial.aeval A₀ χd)
-      (A + B * (K₀ + Matrix.replicateCol (Fin 1) v * k)).charpoly = χd := by
-    intro v _ K₀ hc₀ A₀ 𝒞 p k
-    have hBv : B * Matrix.replicateCol (Fin 1) v = Matrix.replicateCol (Fin 1) (B *ᵥ v) := by
-      ext i j
-      simp [Matrix.mul_apply, Matrix.mulVec, dotProduct]
-    have : A + B * (K₀ + Matrix.replicateCol (Fin 1) v * k) =
-        A₀ + Matrix.replicateCol (Fin 1) (B *ᵥ v) * k := by
-      rw [Matrix.mul_add, ← add_assoc, ← Matrix.mul_assoc, hBv]
-    rw [this]
-    exact (ackermann A₀ _ hc₀ χd hm hd).2.1
-  refine ⟨?_, h2⟩
-  obtain ⟨v, hv⟩ : ∃ v, B *ᵥ v ≠ 0 := by
-    by_contra! h
-    refine hB (Matrix.ext fun i j => ?_)
-    have := congrFun (h (Pi.single j 1)) i
-    rwa [mulVec_single_one] at this
-  obtain ⟨K₀, hK₀⟩ := heymann A B hc v hv
-  exact ⟨_, h2 v hv K₀ hK₀⟩
-
-/-- `l17:thm:placement` For real `A`, `B` the following are equivalent: (i) `(A, B)` is
-controllable; (ii) for every conjugate-closed multiset `{μ₁, …, μₙ}` of complex numbers there is a
-real gain `K ∈ ℝ^{m×n}` such that the eigenvalues of `A + BK`, counted with multiplicity, are
-`μ₁, …, μₙ`; (iii) for every monic real polynomial `χ_d` of degree `n` there is a real gain `K` with
-`det(λI - A - BK) = χ_d(λ)`.
-DECISION: TFAE as (i) ↔ (ii) and (i) ↔ (iii); the multiset is a list `μ : Fin n → ℂ` with the
-`IsConjClosed`, "eigenvalues counted with multiplicity" is the factorization of the
-complexified characteristic polynomial.
-The book proves (i) ⇒ (iii) in §17.3–17.5 and completes it with l17:thm:mimo; the converses use
-an uncontrollable mode (PBH left eigenvector), which no feedback moves. -/
-private theorem eigenvalue_placement (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) :
-    ((∀ T, 0 < T → ControllableOn A B T) ↔
-      ∀ μ : Fin n → ℂ, IsConjClosed μ → ∃ K : Matrix (Fin m) (Fin n) ℝ,
-        (complexify (A + B * K)).charpoly = ∏ i, (X - Polynomial.C (μ i))) ∧
-    ((∀ T, 0 < T → ControllableOn A B T) ↔
-      ∀ χd : ℝ[X], χd.Monic → χd.natDegree = n →
-        ∃ K : Matrix (Fin m) (Fin n) ℝ, (A + B * K).charpoly = χd) := by
-  have fwd : (∀ T, 0 < T → ControllableOn A B T) →
-      ∀ χd : ℝ[X], χd.Monic → χd.natDegree = n →
-        ∃ K : Matrix (Fin m) (Fin n) ℝ, (A + B * K).charpoly = χd := by
-    intro hc χd hm hd
-    by_cases hB : B = 0
-    · subst hB
-      have hn : Module.finrank ℝ (reachableSubspace A (0 : Matrix (Fin n) (Fin m) ℝ)) = n :=
-        (controllableOn_iff_rank_ctrb A 0 one_pos).1 (hc 1 one_pos)
-      have h0 : controllabilityMatrix A (0 : Matrix (Fin n) (Fin m) ℝ) = 0 := by
-        ext i q
-        simp [controllabilityMatrix]
-      have h0' : Module.finrank ℝ (reachableSubspace A (0 : Matrix (Fin n) (Fin m) ℝ)) = 0 := by
-        rw [reachableSubspace, h0]
-        simp
-      obtain rfl : n = 0 := hn.symm.trans h0'
-      refine ⟨0, ?_⟩
-      rw [hm.natDegree_eq_zero.1 hd]
-      exact Matrix.charpoly_isEmpty
-    · exact (mimo_placement A B hc hB χd hm hd).1
-  -- a real `c` that differs from the fixed mode `μ`
-  have bwd : ∀ (μ : ℂ), (∃ K : Matrix (Fin m) (Fin n) ℝ, (A + B * K).charpoly =
-      (X - Polynomial.C (μ.re + 1)) ^ n) →
-      (∀ K : Matrix (Fin m) (Fin n) ℝ, ((A + B * K).charpoly.map (algebraMap ℝ ℂ)).eval μ = 0) →
-      False := by
-    rintro μ ⟨K, hK⟩ hμ
-    have h := hμ K
-    rw [hK] at h
-    simp only [Polynomial.map_pow, Polynomial.map_sub, map_X, Polynomial.map_C, eval_pow,
-      eval_sub, eval_X, eval_C, pow_eq_zero_iff', sub_eq_zero] at h
-    have := congrArg Complex.re h.1
-    simp at this
-  have hpow : ∀ c : ℝ, ((X - Polynomial.C c) ^ n : ℝ[X]).Monic ∧
-      ((X - Polynomial.C c) ^ n : ℝ[X]).natDegree = n :=
-    fun c => ⟨(monic_X_sub_C c).pow n, by rw [natDegree_pow, natDegree_X_sub_C, mul_one]⟩
-  refine ⟨⟨fun hc μ hμ => ?_, fun h => ?_⟩, ⟨fwd, fun h => ?_⟩⟩
-  · obtain ⟨χ, hχm, hχd, hmap⟩ := exists_real_of_isConjClosed μ hμ
-    obtain ⟨K, hK⟩ := fwd hc χ hχm hχd
-    exact ⟨K, by rw [charpoly_complexify_eq_map, hK, hmap]⟩
-  · by_contra hnc
-    obtain ⟨μ, hμ⟩ := exists_fixed_mode_of_not_controllable A B hnc
-    refine bwd μ ?_ hμ
-    obtain ⟨K, hK⟩ := h (fun _ => ((μ.re + 1 : ℝ) : ℂ)) (by
-      simp [IsConjClosed, Complex.conj_ofReal])
-    refine ⟨K, (Polynomial.map_injective _ (algebraMap ℝ ℂ).injective) ?_⟩
-    rw [← charpoly_complexify_eq_map, hK, Finset.prod_const, Finset.card_univ, Fintype.card_fin,
-      Polynomial.map_pow, Polynomial.map_sub, map_X, Polynomial.map_C]
-    rfl
-  · by_contra hnc
-    obtain ⟨μ, hμ⟩ := exists_fixed_mode_of_not_controllable A B hnc
-    exact bwd μ (h _ (hpow _).1 (hpow _).2) hμ
-
-/-- `l17:thm:stab` `(A, B)` is stabilizable iff some gain `K ∈ ℝ^{m×n}` makes `A + BK` Hurwitz.
-More precisely, with `P`, `r = dim ℛ(𝒞)`, `A₁₁`, `A₂₂`, `B₁` as in the controllability
-decomposition (l15:thm:ctrb; `x = Pz`), for every `K₁ ∈ ℝ^{m×r}` the gain `K = [K₁ 0]P⁻¹` gives
-`σ(A + BK) = σ(A₁₁ + B₁K₁) ∪ σ(A₂₂)`; the first set can be made any conjugate-closed multiset of
-size `r` by choosing `K₁`; and `A + BK` is Hurwitz whenever `A₂₂` is Hurwitz and `K₁` places
-`σ(A₁₁ + B₁K₁)` in the open left half-plane.
-DECISION: stabilizable is the `IsStabilizable`; `P` is any basis matrix of the
-decomposition (`IsCtrbBasis`; it includes the book's `P = I` when `r = n` and when
-`B = 0`, `r = 0`, where `A₂₂ = P⁻¹AP`); `[K₁ 0]` is a gain `K̂ ∈ ℝ^{m×n}` whose columns `j ≥ r`
-vanish, with `K₁ = colsOf (idxSet 0 r) K̂`; "any conjugate-closed multiset of size `r`" is a list
-`μ` of length `r` with the `IsConjClosed`, placed with multiplicity. -/
-private theorem isStabilizable_iff_exists_hurwitz_feedback (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) :
-    (IsStabilizable A B ↔ ∃ K : Matrix (Fin m) (Fin n) ℝ, IsHurwitz (A + B * K)) ∧
-    ∀ P : Matrix (Fin n) (Fin n) ℝ, IsCtrbBasis A B P →
-      let r := Module.finrank ℝ (reachableSubspace A B)
-      let A₁₁ := blk (idxSet 0 r) (idxSet 0 r) (P⁻¹ * A * P)
-      let A₂₂ := blk (idxSet r n) (idxSet r n) (P⁻¹ * A * P)
-      let B₁ := rowsOf (idxSet 0 r) (P⁻¹ * B)
-      (∀ Kh : Matrix (Fin m) (Fin n) ℝ, (∀ i (j : Fin n), r ≤ (j : ℕ) → Kh i j = 0) →
-        spectrum ℂ (complexify (A + B * (Kh * P⁻¹))) =
-          spectrum ℂ (complexify (A₁₁ + B₁ * colsOf (idxSet 0 r) Kh)) ∪ spectrum ℂ (complexify
-              A₂₂)) ∧
-      (∀ μ : Fin (idxSet (n := n) 0 r).card → ℂ, IsConjClosed μ →
-        ∃ Kh : Matrix (Fin m) (Fin n) ℝ, (∀ i (j : Fin n), r ≤ (j : ℕ) → Kh i j = 0) ∧
-          (complexify (A₁₁ + B₁ * colsOf (idxSet 0 r) Kh)).charpoly =
-            ∏ i, (X - Polynomial.C (μ i))) ∧
-      ∀ Kh : Matrix (Fin m) (Fin n) ℝ, (∀ i (j : Fin n), r ≤ (j : ℕ) → Kh i j = 0) →
-        IsHurwitz A₂₂ → IsHurwitz (A₁₁ + B₁ * colsOf (idxSet 0 r) Kh) →
-          IsHurwitz (A + B * (Kh * P⁻¹)) := by
-  have hblock : ∀ P : Matrix (Fin n) (Fin n) ℝ, IsCtrbBasis A B P →
-      let r := Module.finrank ℝ (reachableSubspace A B)
-      let A₁₁ := blk (idxSet 0 r) (idxSet 0 r) (P⁻¹ * A * P)
-      let A₂₂ := blk (idxSet r n) (idxSet r n) (P⁻¹ * A * P)
-      let B₁ := rowsOf (idxSet 0 r) (P⁻¹ * B)
-      (∀ Kh : Matrix (Fin m) (Fin n) ℝ, (∀ i (j : Fin n), r ≤ (j : ℕ) → Kh i j = 0) →
-        spectrum ℂ (complexify (A + B * (Kh * P⁻¹))) =
-          spectrum ℂ (complexify (A₁₁ + B₁ * colsOf (idxSet 0 r) Kh)) ∪ spectrum ℂ (complexify
-              A₂₂)) ∧
-      (∀ μ : Fin (idxSet (n := n) 0 r).card → ℂ, IsConjClosed μ →
-        ∃ Kh : Matrix (Fin m) (Fin n) ℝ, (∀ i (j : Fin n), r ≤ (j : ℕ) → Kh i j = 0) ∧
-          (complexify (A₁₁ + B₁ * colsOf (idxSet 0 r) Kh)).charpoly =
-            ∏ i, (X - Polynomial.C (μ i))) ∧
-      ∀ Kh : Matrix (Fin m) (Fin n) ℝ, (∀ i (j : Fin n), r ≤ (j : ℕ) → Kh i j = 0) →
-        IsHurwitz A₂₂ → IsHurwitz (A₁₁ + B₁ * colsOf (idxSet 0 r) Kh) →
-          IsHurwitz (A + B * (Kh * P⁻¹)) := by
-    intro P hP r A₁₁ A₂₂ B₁
-    have hrn : r ≤ n := (Submodule.finrank_le _).trans (by simp)
-    obtain ⟨-, -, -, -, -, -, hctrl⟩ := ctrb_decomposition_of_le A B r rfl hrn P hP
-    have hspec : ∀ Kh : Matrix (Fin m) (Fin n) ℝ,
-        spectrum ℂ (complexify (A + B * (Kh * P⁻¹))) =
-          spectrum ℂ (complexify (A₁₁ + B₁ * colsOf (idxSet 0 r) Kh)) ∪ spectrum ℂ (complexify A₂₂)
-              :=
-      spectrum_feedback_ctrbBasis A B P hP rfl
-    refine ⟨fun Kh _ => hspec Kh, fun μ hμ => ?_, fun Kh _ h2 h1 =>
-        (isHurwitz_iff_forall_mem_spectrum _).2 fun μ hμ => ?_⟩
-    · obtain ⟨K₁, hK₁⟩ := ((eigenvalue_placement A₁₁ B₁).1.1 hctrl) μ hμ
-      have her : ∀ a, (((idxSet (n := n) 0 r).orderEmbOfFin rfl a : Fin n) : ℕ) < r := fun a =>
-        (mem_idxSet.1 (Finset.orderEmbOfFin_mem _ _ a)).2
-      set E : Matrix (Fin (idxSet (n := n) 0 r).card) (Fin n) ℝ :=
-        (1 : Matrix (Fin n) (Fin n) ℝ).submatrix ((idxSet (n := n) 0 r).orderEmbOfFin rfl) id
-      refine ⟨K₁ * E, fun i j hj => ?_, ?_⟩
-      · rw [Matrix.mul_apply]
-        refine Finset.sum_eq_zero fun a _ => ?_
-        have : (idxSet (n := n) 0 r).orderEmbOfFin rfl a ≠ j := fun h => by
-          have := her a
-          rw [h] at this
-          omega
-        simp [E, this]
-      · have hE : colsOf (idxSet 0 r) (K₁ * E) = K₁ := by
-          ext i b
-          simp [colsOf, E, Matrix.mul_apply, Matrix.one_apply]
-        rw [hE, hK₁]
-    · rw [hspec Kh] at hμ
-      rcases hμ with hμ | hμ
-      · exact (isHurwitz_iff_forall_mem_spectrum _).1 h1 μ hμ
-      · exact (isHurwitz_iff_forall_mem_spectrum _).1 h2 μ hμ
-  refine ⟨⟨fun hst => ?_, fun ⟨K, hK⟩ => ?_⟩, hblock⟩
-  · obtain ⟨P, hP⟩ := exists_isCtrbBasis A B
-    obtain ⟨-, hplace, hhur⟩ := hblock P hP
-    obtain ⟨Kh, hKh, hcp⟩ := hplace (fun _ => (-1 : ℂ)) (by simp [IsConjClosed])
-    refine ⟨Kh * P⁻¹, hhur Kh hKh ((isHurwitz_iff_forall_mem_spectrum _).2 (hst P hP))
-        ((isHurwitz_iff_forall_mem_spectrum _).2 fun μ hμ => ?_)⟩
-    rw [Matrix.mem_spectrum_iff_isRoot_charpoly, hcp, Finset.prod_const, IsRoot,
-      eval_pow, eval_sub, eval_X, eval_C, pow_eq_zero_iff', sub_eq_zero] at hμ
-    rw [hμ.1]
-    norm_num
-  · rw [(pbh_stabilizable A B).2]
-    rintro ⟨η, μ, hη, hηA, hre, hηB⟩
-    have hsplit : complexify (A + B * K) = complexify A + complexify B * complexify K := by
-      ext i j
-      simp [complexify, Matrix.mul_apply]
-    have hmem : μ ∈ spectrum ℂ (complexify (A + B * K)) := by
-      refine mem_spectrum_of_left_eigvec hη ?_
-      rw [hsplit, Matrix.vecMul_add, ← Matrix.vecMul_vecMul, hηA, hηB, Matrix.zero_vecMul,
-        add_zero]
-    exact absurd ((isHurwitz_iff_forall_mem_spectrum _).1 hK μ hmem) (not_lt.2 hre)
-
-/-- `l17:thm:dt` (part: general) `(A, B)` is reachable, `rank 𝒞(A, B) = n`, iff for every monic
-real `χ_d` of degree `n` there is `K ∈ ℝ^{m×n}` with `det(λI - A - BK) = χ_d(λ)`. If `(A, B)` is
-not reachable, the eigenvalues of the unreachable block are eigenvalues of `A + BK` for every `K`,
-and `A + BK` can be made Schur iff those eigenvalues lie in the open unit disk.
-DECISION: "the unreachable block" is `A₂₂` of the controllability decomposition for any admissible
-basis `P` (approved `IsCtrbBasis`, discrete-time decomposition l15:thm:dt). -/
-private theorem dt_placement (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) :
-    ((controllabilityMatrix A B).rank = n ↔ ∀ χd : ℝ[X], χd.Monic → χd.natDegree = n →
-      ∃ K : Matrix (Fin m) (Fin n) ℝ, (A + B * K).charpoly = χd) ∧
-    ((controllabilityMatrix A B).rank ≠ n → ∀ P : Matrix (Fin n) (Fin n) ℝ, IsCtrbBasis A B P →
-      let r := Module.finrank ℝ (reachableSubspace A B)
-      let A₂₂ := blk (idxSet r n) (idxSet r n) (P⁻¹ * A * P)
-      (∀ K : Matrix (Fin m) (Fin n) ℝ, spectrum ℂ (complexify A₂₂) ⊆ spectrum ℂ (complexify (A + B
-          * K))) ∧
-      ((∃ K : Matrix (Fin m) (Fin n) ℝ, IsSchur (A + B * K)) ↔
-        ∀ μ ∈ spectrum ℂ (complexify A₂₂), ‖μ‖ < 1)) := by
-  refine ⟨(rank_ctrb_eq_iff_controllable A B).trans (eigenvalue_placement A B).2,
-    fun _ P hP => ?_⟩
-  intro r A₂₂
-  have hPu := hP.1
-  have hsub : ∀ K : Matrix (Fin m) (Fin n) ℝ,
-      spectrum ℂ (complexify A₂₂) ⊆ spectrum ℂ (complexify (A + B * K)) := by
-    intro K μ hμ
-    have h := spectrum_feedback_ctrbBasis A B P hP rfl (K * P)
-    rw [Matrix.mul_assoc, Matrix.mul_nonsing_inv P hPu, Matrix.mul_one] at h
-    rw [h]
-    exact Or.inr hμ
-  refine ⟨hsub, ⟨fun ⟨K, hK⟩ μ hμ => (isSchur_iff_forall_mem_spectrum _).1 hK μ (hsub K hμ), fun h
-      => ?_⟩⟩
-  obtain ⟨-, hplace, -⟩ := (isStabilizable_iff_exists_hurwitz_feedback A B).2 P hP
-  obtain ⟨Kh, -, hcp⟩ := hplace (fun _ => 0) (by simp [IsConjClosed])
-  refine ⟨Kh * P⁻¹, (isSchur_iff_forall_mem_spectrum _).2 fun μ hμ => ?_⟩
-  rw [spectrum_feedback_ctrbBasis A B P hP rfl Kh] at hμ
-  rcases hμ with hμ | hμ
-  · rw [Matrix.mem_spectrum_iff_isRoot_charpoly, hcp] at hμ
-    simp only [map_zero, sub_zero, Finset.prod_const, IsRoot, eval_pow, eval_X,
-      pow_eq_zero_iff'] at hμ
-    rw [hμ.1, norm_zero]
-    exact one_pos
-  · exact h μ hμ
-
-/-- `l17:pro:deadbeat` If `u = Kx` is deadbeat then `(A + BK)ⁿ = 0`, so the closed-loop state
-satisfies `x(k) = 0` for every `k ≥ n` and every `x(0)`. If `(A, B)` is reachable, a deadbeat gain
-exists.
-DECISION: the closed-loop state is any sequence with `x(k + 1) = Ax(k) + B(Kx(k))`; reachable is
-`rank 𝒞(A, B) = n` (l17:thm:dt). -/
-private theorem deadbeat (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) :
-    (∀ K : Matrix (Fin m) (Fin n) ℝ, IsNilpotent (A + B * K) →
-      (A + B * K) ^ n = 0 ∧
-      ∀ x : ℕ → Fin n → ℝ, (∀ k, x (k + 1) = A *ᵥ x k + B *ᵥ (K *ᵥ x k)) →
-        ∀ k, n ≤ k → x k = 0) ∧
-    ((controllabilityMatrix A B).rank = n → ∃ K : Matrix (Fin m) (Fin n) ℝ, IsNilpotent (A + B *
-        K)) := by
-  refine ⟨fun K hK => ?_, fun hr => ?_⟩
-  · have hn : (A + B * K) ^ n = 0 := by
-      have := Matrix.aeval_self_charpoly (A + B * K)
-      rwa [(isNilpotent_iff_charpoly_eq_X_pow _).1 hK, map_pow, aeval_X] at this
-    refine ⟨hn, fun x hx k hk => ?_⟩
-    have hpow : ∀ j, x j = (A + B * K) ^ j *ᵥ x 0 := by
-      intro j
-      induction j with
-      | zero => rw [pow_zero, one_mulVec]
-      | succ j ih =>
-        rw [hx, ih, pow_succ', ← mulVec_mulVec, Matrix.add_mulVec, ← mulVec_mulVec]
-    rw [hpow, ← Nat.add_sub_cancel' hk, pow_add, hn, Matrix.zero_mul, zero_mulVec]
-  · obtain ⟨K, hK⟩ := (dt_placement A B).1.1 hr (X ^ n) (monic_X_pow n) (natDegree_X_pow n)
-    exact ⟨K, (isNilpotent_iff_charpoly_eq_X_pow _).2 hK⟩
-
-end S26
-
-/-! ## From `OptimalControl/ScalarMatrix.lean` -/
-
-section S31
-
-open Matrix
-
-/-- Helper (no book label, l21:ex:scalar, Ch. 23): `!![s] > 0` iff `s > 0`. -/
-lemma posDef_one_one (s : ℝ) : (!![s] : Matrix (Fin 1) (Fin 1) ℝ).PosDef ↔ 0 < s := by
-  constructor
-  · intro h
-    have := h.dotProduct_mulVec_pos (x := ![1]) (by intro h0; simpa using congrFun h0 0)
-    simpa [dotProduct, mulVec] using this
-  · intro h
-    refine PosDef.of_dotProduct_mulVec_pos (by ext i j; fin_cases i; fin_cases j; rfl)
-      fun z hz => ?_
-    have hz0 : z 0 ≠ 0 := fun h0 => hz (funext fun i => by fin_cases i; exact h0)
-    simp [dotProduct, mulVec]
-    have := mul_self_pos.2 hz0
-    nlinarith
-
-end S31
-
 /-! ## From `OptimalControl/Riccati.lean` -/
 
 section S32
@@ -1254,50 +392,10 @@ lemma exists_isSchur_of_isStabilizableDT {A : Matrix (Fin n) (Fin n) ℝ}
     {B : Matrix (Fin n) (Fin m) ℝ} (hAB : IsStabilizableDT A B) :
     ∃ K : Matrix (Fin m) (Fin n) ℝ, IsSchur (A + B * K) := by
   by_cases hr : (controllabilityMatrix A B).rank = n
-  · obtain ⟨K, hK⟩ := (deadbeat A B).2 hr
+  · obtain ⟨K, hK⟩ := exists_isNilpotent_add_mul_of_rank_eq A B hr
     exact ⟨K, isSchur_of_isNilpotent hK⟩
   · obtain ⟨P, hP⟩ := exists_isCtrbBasis A B
-    exact ((dt_placement A B).2 hr P hP).2.2 (hAB P hP)
-
-/-- Helper (no book label, l21:pro:feedbackcost): for `M` Schur, `D = MᵀDM` forces `D = 0`. -/
-lemma eq_zero_of_stein_homog {M D : Matrix (Fin n) (Fin n) ℝ} (hM : IsSchur M)
-    (hD : D = Mᵀ * D * M) : D = 0 := by
-  have hk : ∀ k : ℕ, D = (Mᵀ) ^ k * D * M ^ k := by
-    intro k
-    induction k with
-    | zero => simp
-    | succ k ih =>
-      calc D = (Mᵀ) ^ k * D * M ^ k := ih
-        _ = (Mᵀ) ^ k * (Mᵀ * D * M) * M ^ k := by rw [← hD]
-        _ = (Mᵀ) ^ (k + 1) * D * M ^ (k + 1) := by
-          rw [pow_succ, pow_succ']; simp only [Matrix.mul_assoc]
-  have hv := (isSchur_iff_tendsto_pow_mulVec M).1 hM
-  ext i j
-  have he : ∀ k : ℕ, D i j = (M ^ k *ᵥ Pi.single i 1) ⬝ᵥ (D *ᵥ (M ^ k *ᵥ Pi.single j 1)) := by
-    intro k
-    rw [lqr_bil, transpose_pow, ← hk k]
-    simp [mulVec, dotProduct, Pi.single_apply]
-  have hlim := tendsto_bilin_zero (hv (Pi.single i 1)) (hv (Pi.single j 1)) D
-  simp only [← he] at hlim
-  exact tendsto_nhds_unique tendsto_const_nhds hlim
-
-/-- Helper (no book label, l21:pro:feedbackcost): for `M` Schur and `W ≥ 0` the Stein equation
-`P = MᵀPM + W` has a symmetric solution. -/
-lemma exists_stein_solution {M W : Matrix (Fin n) (Fin n) ℝ} (hM : IsSchur M)
-    (hW : W.PosSemidef) : ∃ P : Matrix (Fin n) (Fin n) ℝ, Pᵀ = P ∧ P = Mᵀ * P * M + W := by
-  obtain ⟨K₀, ρ₀, -, hρ₀0, hρ₀1, hK₀⟩ :=
-    matNorm2_pow_le_of_spectrum_lt_one M ((isSchur_iff_forall_mem_spectrum _).1 hM)
-  have hst := stein_solution_of_pow_bound M K₀ ρ₀ hρ₀0 hρ₀1 hK₀
-  obtain ⟨P1, ⟨hs1, he1⟩, -⟩ := hst (1 + W) (PosDef.one.add_posSemidef hW)
-  obtain ⟨P2, ⟨hs2, he2⟩, -⟩ := hst 1 PosDef.one
-  refine ⟨P1 - P2, by rw [transpose_sub, hs1, hs2], ?_⟩
-  have h : Mᵀ * (P1 - P2) * M - (P1 - P2) = -W := by
-    have : Mᵀ * (P1 - P2) * M - (P1 - P2) = (Mᵀ * P1 * M - P1) - (Mᵀ * P2 * M - P2) := by
-      rw [Matrix.mul_sub, Matrix.sub_mul]; abel
-    rw [this, he1, he2]; abel
-  rw [eq_comm, ← sub_eq_zero,
-    show Mᵀ * (P1 - P2) * M + W - (P1 - P2) = (Mᵀ * (P1 - P2) * M - (P1 - P2)) + W by abel, h,
-    neg_add_cancel]
+    exact (exists_isSchur_add_mul_iff_of_isCtrbBasis A B hr P hP).2 (hAB P hP)
 
 /-- Helper (no book label, l21:pro:feedbackcost): along `x(t + 1) = Mx(t)`, a solution of
 `P = MᵀPM + W` telescopes: `∑_{t<N} x(t)ᵀWx(t) = x(0)ᵀPx(0) - x(N)ᵀPx(N)`. -/
@@ -1350,30 +448,10 @@ lemma feedbackcost_aux (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin
     (∀ (x₀ : Fin n → ℝ) (x : ℕ → Fin n → ℝ), x 0 = x₀ →
       (∀ t, x (t + 1) = (A + B * K) *ᵥ x t) →
       ihlqrCost Q R x (fun t => K *ᵥ x t) = ((x₀ ⬝ᵥ (PK *ᵥ x₀) : ℝ) : EReal)) := by
-  set M := A + B * K with hM
-  have hQs : Qᵀ = Q := lqr_transpose_of_psd _hQ
-  have hRs : Rᵀ = R := lqr_transpose_of_psd _hR.posSemidef
-  have huniq : ∀ P : Matrix (Fin n) (Fin n) ℝ,
-      P = Mᵀ * P * M + Q + Kᵀ * R * K → P = PK := by
-    intro P hP
-    have hD : P - PK = Mᵀ * (P - PK) * M := by
-      rw [Matrix.mul_sub, Matrix.sub_mul]
-      nth_rewrite 1 [hP]; nth_rewrite 1 [hPK]; abel
-    exact sub_eq_zero.mp (eq_zero_of_stein_homog hK hD)
-  have hsymm : PKᵀ = PK := by
-    refine huniq _ ?_
-    conv_lhs => rw [hPK]
-    simp only [transpose_add, transpose_mul, transpose_transpose, hQs, hRs, Matrix.mul_assoc]
-  refine ⟨⟨PK, hPK, huniq⟩, ?_, fun x₀ x hx0 hx => ?_⟩
-  · refine PosSemidef.of_dotProduct_mulVec_nonneg
-      (by rw [IsHermitian, conjTranspose_eq_transpose_of_trivial, hsymm]) fun z => ?_
-    obtain ⟨x, hx0, hx⟩ := lqr_traj_exists (fun _ v => M *ᵥ v) 0 z
-    have hx' : ∀ t, x (t + 1) = M *ᵥ x t := fun t => hx t (Nat.zero_le t)
-    have h := feedback_partial_tendsto hK hPK x hx'
-    rw [hx0] at h
-    simp only [star_trivial]
-    exact ge_of_tendsto' h fun N => Finset.sum_nonneg fun t _ =>
-      ihlqr_stage_nonneg _hQ _hR _ _
+  refine ⟨?_, ?_, fun x₀ x hx0 hx => ?_⟩
+  · simpa only [add_assoc _ Q] using hK.transpose.existsUnique_stein hK (Q + Kᵀ * R * K)
+  · refine hK.transpose.posSemidef_stein (_hQ.add (lqr_psd_conj _hR.posSemidef K)) ?_
+    rwa [transpose_transpose, ← add_assoc]
   · rw [← hx0]
     exact ihlqrCost_eq_of_tendsto _hQ _hR x _ (feedback_partial_tendsto hK hPK x hx)
 
@@ -1596,21 +674,6 @@ lemma quad_nonneg {X : Matrix (Fin n) (Fin n) ℝ} (hX : X.PosSemidef) (z : Fin 
     0 ≤ z ⬝ᵥ (X *ᵥ z) := by
   simpa using hX.dotProduct_mulVec_nonneg z
 
-/-- Helper (no book label, l21:thm:stability): a matrix with `n` columns and a nonzero kernel
-vector has rank `< n`. -/
-lemma rank_lt_of_mulVec_eq_zero {K : Type*} [Field K] {ι : Type*} [Finite ι]
-    (M : Matrix ι (Fin n) K) {v : Fin n → K} (hv : v ≠ 0) (hMv : M *ᵥ v = 0) : M.rank < n := by
-  have := Fintype.ofFinite ι
-  have h := LinearMap.finrank_range_add_finrank_ker M.mulVecLin
-  have hk : LinearMap.ker M.mulVecLin ≠ ⊥ := by
-    intro hb
-    exact hv ((LinearMap.ker_eq_bot'.1 hb) v (by simpa using hMv))
-  have hpos : 0 < Module.finrank K (LinearMap.ker M.mulVecLin) :=
-    Nat.pos_of_ne_zero fun h0 => hk (Submodule.finrank_eq_zero.1 h0)
-  rw [Module.finrank_fin_fun] at h
-  rw [Matrix.rank]
-  omega
-
 /-- Helper (no book label, l21:thm:stability): `Q + KᵀRK + (A + BK)ᵀP(A + BK) = P` for a DARE
 solution `P` (the Joseph form), `K = lqrGain A B R P`. -/
 lemma dare_joseph {A : Matrix (Fin n) (Fin n) ℝ} {B : Matrix (Fin n) (Fin m) ℝ}
@@ -1629,83 +692,24 @@ lemma isSchur_of_dare_detectable {p : ℕ} {A : Matrix (Fin n) (Fin n) ℝ}
     {C : Matrix (Fin p) (Fin n) ℝ} {P : Matrix (Fin n) (Fin n) ℝ} (hR : R.PosDef)
     (hQC : Q = Cᵀ * C) (hAC : IsDetectableDT A C) (hP : IsDARESolution A B Q R P)
     (hPn : ∀ v, 0 ≤ v ⬝ᵥ (P *ᵥ v)) : IsSchur (A + B * lqrGain A B R P) := by
-  rw [isSchur_iff_forall_mem_spectrum]
-  intro μ hμ
-  by_contra hlt
-  push Not at hlt
   set K := lqrGain A B R P with hK
-  set F := A + B * K with hF
-  obtain ⟨η, hη0, hη⟩ :=
-    (exists_mulVec_eq_smul_iff_det (complexify F) μ).2 ((mem_spectrum_iff_det (complexify F) μ).1
-        hμ)
-  set a : Fin n → ℝ := fun i => (η i).re
-  set b : Fin n → ℝ := fun i => (η i).im
-  have hFa : F *ᵥ a = μ.re • a - μ.im • b := by
-    ext i
-    have h := congrArg (fun v => (v i).re) hη
-    simp only [obsg_re_mulVec, Pi.smul_apply, smul_eq_mul, Complex.mul_re] at h
-    simp only [Pi.sub_apply, Pi.smul_apply, smul_eq_mul, a, b]
-    exact h
-  have hFb : F *ᵥ b = μ.im • a + μ.re • b := by
-    ext i
-    have h := congrArg (fun v => (v i).im) hη
-    simp only [obsg_im_mulVec, Pi.smul_apply, smul_eq_mul, Complex.mul_im] at h
-    simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, a, b]
-    rw [h]
-    ring
-  have hJ : P = Fᵀ * P * F + Q + Kᵀ * R * K := dare_joseph hP
-  have hq : ∀ v, v ⬝ᵥ (P *ᵥ v) = (F *ᵥ v) ⬝ᵥ (P *ᵥ (F *ᵥ v)) + (C *ᵥ v) ⬝ᵥ (C *ᵥ v) +
-      (K *ᵥ v) ⬝ᵥ (R *ᵥ (K *ᵥ v)) := by
-    intro v
-    conv_lhs => rw [hJ]
-    rw [add_mulVec, add_mulVec, dotProduct_add, dotProduct_add, hQC, obsg_quad_gram, ← lqr_bil,
-      ← lqr_bil]
-  have hPs : Pᵀ = P := hP.1
-  have hsym := obsg_dot_symm P hPs a b
-  have hqa := hq a
-  have hqb := hq b
-  rw [hFa] at hqa
-  rw [hFb] at hqb
-  simp only [mulVec_sub, mulVec_add, mulVec_smul, dotProduct_sub, sub_dotProduct, dotProduct_add,
-    add_dotProduct, dotProduct_smul, smul_dotProduct, smul_eq_mul] at hqa hqb
-  rw [obsg_dot_symm P hPs b a] at hqa hqb
-  have hn : 1 ≤ μ.re * μ.re + μ.im * μ.im := by
-    have h1 : 1 ≤ ‖μ‖ ^ 2 := by nlinarith [norm_nonneg μ]
-    rwa [Complex.sq_norm, Complex.normSq_apply] at h1
-  have hca := dotProduct_self_nonneg' (C *ᵥ a)
-  have hcb := dotProduct_self_nonneg' (C *ᵥ b)
-  have hka := lqr_res_nonneg hR (K *ᵥ a)
-  have hkb := lqr_res_nonneg hR (K *ᵥ b)
-  have hpa := hPn a
-  have hpb := hPn b
-  have hprod : 0 ≤ (μ.re * μ.re + μ.im * μ.im - 1) * (a ⬝ᵥ (P *ᵥ a) + b ⬝ᵥ (P *ᵥ b)) :=
-    mul_nonneg (by linarith) (by linarith)
-  have hsum : (C *ᵥ a) ⬝ᵥ (C *ᵥ a) + (K *ᵥ a) ⬝ᵥ (R *ᵥ (K *ᵥ a)) +
-      ((C *ᵥ b) ⬝ᵥ (C *ᵥ b) + (K *ᵥ b) ⬝ᵥ (R *ᵥ (K *ᵥ b))) ≤ 0 := by nlinarith
-  have hCa : C *ᵥ a = 0 := dotProduct_self_eq_zero.1 (by linarith)
-  have hCb : C *ᵥ b = 0 := dotProduct_self_eq_zero.1 (by linarith)
-  have hKa : K *ᵥ a = 0 := (lqr_res_eq_zero hR _).1 (by linarith)
-  have hKb : K *ᵥ b = 0 := (lqr_res_eq_zero hR _).1 (by linarith)
-  have hAa : A *ᵥ a = F *ᵥ a := by rw [hF, add_mulVec, ← mulVec_mulVec, hKa, mulVec_zero, add_zero]
-  have hAb : A *ᵥ b = F *ᵥ b := by rw [hF, add_mulVec, ← mulVec_mulVec, hKb, mulVec_zero, add_zero]
-  have hAη : complexify A *ᵥ η = μ • η := by
-    funext i
-    apply Complex.ext
-    · rw [obsg_re_mulVec, hAa, ← obsg_re_mulVec, hη]
-    · rw [obsg_im_mulVec, hAb, ← obsg_im_mulVec, hη]
-  have hCη : complexify C *ᵥ η = 0 := by
-    funext i
-    apply Complex.ext
-    · rw [obsg_re_mulVec]
-      exact congrFun hCa i
-    · rw [obsg_im_mulVec]
-      exact congrFun hCb i
-  have hker : (fromRows (μ • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify C)) *ᵥ η =
-      0 := by
-    rw [fromRows_mulVec, sub_mulVec, hAη, hCη, smul_mulVec, one_mulVec, sub_self]
-    ext i; cases i <;> rfl
-  have hrank := (dt_pbh A B C).2.1 hAC μ hlt
-  exact absurd hrank (rank_lt_of_mulVec_eq_zero _ hη0 hker).ne
+  have hpsd : (Q + Kᵀ * R * K).PosSemidef := by
+    rw [hQC]
+    simpa only [conjTranspose_eq_transpose_of_trivial] using
+      (posSemidef_conjTranspose_mul_self C).add (hR.posSemidef.conjTranspose_mul_mul_same K)
+  have hJ : DiscreteLyapunovEquation (A + B * K) P (Q + Kᵀ * R * K) := by
+    have h := dare_joseph hP
+    rw [← hK] at h
+    rw [DiscreteLyapunovEquation, sub_eq_iff_eq_add, neg_add_eq_sub, eq_sub_iff_add_eq, ← add_assoc]
+    exact h.symm
+  refine isSchur_of_lyapunov_of_isDetectableDT hAC (psd_of_quad hP.1 hPn) hpsd hJ fun x hx => ?_
+  have h0 : (C *ᵥ x) ⬝ᵥ (C *ᵥ x) + (K *ᵥ x) ⬝ᵥ (R *ᵥ (K *ᵥ x)) = 0 := by
+    rw [← obsg_quad_gram, lqr_bil, ← dotProduct_add, ← add_mulVec, ← hQC, hx, dotProduct_zero]
+  have hC := dotProduct_self_nonneg' (C *ᵥ x)
+  have hKn := lqr_res_nonneg hR (K *ᵥ x)
+  have hKx : K *ᵥ x = 0 := (lqr_res_eq_zero hR _).1 (by linarith)
+  exact ⟨dotProduct_self_eq_zero.1 (by linarith),
+    by rw [add_mulVec, ← mulVec_mulVec, hKx, mulVec_zero, add_zero]⟩
 
 /-- Helper (no book label, l21:thm:stability): a Schur matrix gives an exponentially stable
 `x(t + 1) = Mx(t)`. -/
@@ -1746,43 +750,32 @@ lemma dare_loop_partial {A : Matrix (Fin n) (Fin n) ℝ} {B : Matrix (Fin n) (Fi
   rw [dare_telescope hR hP x _ (fun t => by rw [hx, add_mulVec, mulVec_mulVec]) N]
   simp
 
-/-- Helper (no book label, l21:pro:necessary): a matrix with `n` columns of rank `< n` has a
-nonzero kernel vector. -/
-lemma exists_mulVec_eq_zero_of_rank_lt {K : Type*} [Field K] {ι : Type*} [Finite ι]
-    (M : Matrix ι (Fin n) K) (h : M.rank < n) : ∃ v : Fin n → K, v ≠ 0 ∧ M *ᵥ v = 0 := by
-  have := Fintype.ofFinite ι
-  have h2 := LinearMap.finrank_range_add_finrank_ker M.mulVecLin
-  rw [Module.finrank_fin_fun] at h2
-  rw [Matrix.rank] at h
-  have hne : LinearMap.ker M.mulVecLin ≠ ⊥ := fun hb => by
-    rw [hb, finrank_bot] at h2; omega
-  obtain ⟨v, hv, hv0⟩ := Submodule.exists_mem_ne_zero_of_ne_bot hne
-  exact ⟨v, hv0, by simpa using hv⟩
-
 /-- Helper (no book label, l21:pro:necessary): a pair with a Schur closed loop is stabilizable. -/
 lemma isStabilizableDT_of_isSchur {A : Matrix (Fin n) (Fin n) ℝ} {B : Matrix (Fin n) (Fin m) ℝ}
     {K : Matrix (Fin m) (Fin n) ℝ} (hK : IsSchur (A + B * K)) : IsStabilizableDT A B := by
-  rw [(dt_pbh A B (0 : Matrix (Fin 1) (Fin n) ℝ)).1]
-  intro μ hμ
-  by_contra hne
-  set M := fromCols (μ • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify B) with hM
-  have hlt : Mᵀ.rank < n := by
-    rw [rank_transpose]
-    exact lt_of_le_of_ne (by simpa using rank_le_card_height M) hne
-  obtain ⟨w, hw0, hw⟩ := exists_mulVec_eq_zero_of_rank_lt _ hlt
-  rw [mulVec_transpose, hM, vecMul_fromCols] at hw
-  have h1 : w ᵥ* (μ • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) = 0 := funext fun i => by
-    simpa using congrFun hw (Sum.inl i)
-  have h2 : w ᵥ* complexify B = 0 := funext fun i => by simpa using congrFun hw (Sum.inr i)
-  have hA : w ᵥ* complexify A = μ • w := by
-    rw [vecMul_sub, vecMul_smul, vecMul_one, sub_eq_zero] at h1
-    exact h1.symm
+  refine (isStabilizableDT_iff_rank_fromCols A B).2 fun μ hμ =>
+    (rank_pbh_iff A B μ).2 fun w hA h2 => ?_
+  by_contra hw0
   have hcl : complexify (A + B * K) = complexify A + complexify B * complexify K := by
     rw [← complexify_mul]; ext i j; simp [complexify]
   have hev : w ᵥ* complexify (A + B * K) = μ • w := by
     rw [hcl, vecMul_add, ← vecMul_vecMul, h2, zero_vecMul, add_zero, hA]
   exact absurd ((isSchur_iff_forall_mem_spectrum _).1 hK μ (mem_spectrum_of_left_eigvec hw0 hev))
       (not_lt.2 hμ)
+
+/-- The quadratic forms of the Riccati iterates from `P^{(0)} = 0` are nondecreasing: one more
+stage has nonnegative cost. -/
+private lemma iterate_quad_mono {A : Matrix (Fin n) (Fin n) ℝ} {B : Matrix (Fin n) (Fin m) ℝ}
+    {Q : Matrix (Fin n) (Fin n) ℝ} {R : Matrix (Fin m) (Fin m) ℝ} (hQ : Q.PosSemidef)
+    (hR : R.PosDef) (z : Fin n → ℝ) (N : ℕ) :
+    z ⬝ᵥ ((riccatiStep A B Q R)^[N] 0 *ᵥ z) ≤ z ⬝ᵥ ((riccatiStep A B Q R)^[N + 1] 0 *ᵥ z) := by
+  obtain ⟨x, u, hx0, hx, he⟩ :=
+    iterate_quad_attained (A := A) (B := B) hQ hR PosSemidef.zero (N + 1) z
+  simp only [zero_mulVec, dotProduct_zero, add_zero] at he
+  have h1 := iterate_quad_le (Qf := 0) hQ hR PosSemidef.zero N x u hx
+  simp only [zero_mulVec, dotProduct_zero, add_zero, hx0] at h1
+  rw [← he, Finset.sum_range_succ]
+  linarith [ihlqr_stage_nonneg hQ hR (x N) (u N)]
 
 /-- Helper (no book label, l21:thm:dare, l21:pro:necessary): if the quadratic forms of the
 Riccati iterates `P^{(N)}` are bounded, the iterates converge to a positive semidefinite solution
@@ -1796,19 +789,9 @@ lemma riccati_iterates_limit {A : Matrix (Fin n) (Fin n) ℝ} {B : Matrix (Fin n
   have hPit_psd : ∀ N, (Pit N).PosSemidef := fun N =>
     iterate_riccatiStep_posSemidef hQ hR PosSemidef.zero N
   have hPit_symm : ∀ N, (Pit N)ᵀ = Pit N := fun N => lqr_transpose_of_psd (hPit_psd N)
-  have hmono : ∀ z N, z ⬝ᵥ (Pit N *ᵥ z) ≤ z ⬝ᵥ (Pit (N + 1) *ᵥ z) := by
-    intro z N
-    obtain ⟨x, u, hx0, hx, he⟩ :=
-      iterate_quad_attained (A := A) (B := B) hQ hR PosSemidef.zero (N + 1) z
-    simp only [zero_mulVec, dotProduct_zero, add_zero] at he
-    have h1 := iterate_quad_le (Qf := 0) hQ hR PosSemidef.zero N x u hx
-    simp only [zero_mulVec, dotProduct_zero, add_zero, hx0] at h1
-    simp only [hPit]
-    rw [← he, Finset.sum_range_succ]
-    linarith [ihlqr_stage_nonneg hQ hR (x N) (u N)]
   have hconv : ∀ z, ∃ c, Tendsto (fun N => z ⬝ᵥ (Pit N *ᵥ z)) atTop (𝓝 c) := fun z => by
     obtain ⟨c, hc⟩ := hb z
-    exact ⟨_, tendsto_atTop_ciSup (monotone_nat_of_le_succ (hmono z))
+    exact ⟨_, tendsto_atTop_ciSup (monotone_nat_of_le_succ (iterate_quad_mono hQ hR z))
       ⟨c, by rintro _ ⟨N, rfl⟩; exact hc N⟩⟩
   obtain ⟨P, hP⟩ := exists_tendsto_of_quad hPit_symm hconv
   have hPs : Pᵀ = P := by
@@ -1937,9 +920,9 @@ private theorem ihlqrValue_lt_top_of_controllable (A : Matrix (Fin n) (Fin n) �
       (∀ t, x (t + 1) = A *ᵥ x t + B *ᵥ u t) ∧ ihlqrCost Q R x u < ⊤) ∧
     ∃ Pbar : Matrix (Fin n) (Fin n) ℝ, Pbar.PosSemidef ∧
       ∀ x₀ : Fin n → ℝ, ihlqrValue A B Q R x₀ ≤ ((x₀ ⬝ᵥ (Pbar *ᵥ x₀) : ℝ) : EReal) := by
-  obtain ⟨K, hKn⟩ := (deadbeat A B).2 hAB
+  obtain ⟨K, hKn⟩ := exists_isNilpotent_add_mul_of_rank_eq A B hAB
   have hK := isSchur_of_isNilpotent hKn
-  obtain ⟨PK, -, hPK⟩ := exists_stein_solution hK (_hQ.add (lqr_psd_conj _hR.posSemidef K))
+  obtain ⟨PK, hPK, -⟩ := hK.transpose.existsUnique_stein hK (Q + Kᵀ * R * K)
   rw [← add_assoc] at hPK
   have hfc := feedbackcost_aux A B Q R _hQ _hR K hK PK hPK
   have htraj : ∀ x₀ : Fin n → ℝ, ∃ x : ℕ → Fin n → ℝ, x 0 = x₀ ∧
@@ -1955,26 +938,6 @@ private theorem ihlqrValue_lt_top_of_controllable (A : Matrix (Fin n) (Fin n) �
   · obtain ⟨x, hx0, hx, hc⟩ := htraj x₀
     rw [← hc, ← hx0]
     exact ihlqrValue_le_cost A B Q R x _ hx
-
-/-- `l21:pro:feedbackcost` Let `A + BK` be Schur and `P_K` the unique solution of the Stein
-equation `P_K = (A + BK)ᵀP_K(A + BK) + Q + KᵀRK`. Then `P_K = P_Kᵀ ≥ 0`, and `u(t) = Kx(t)` has
-cost `J = x₀ᵀP_Kx₀` for every `x₀`. Consequently, if `(A, B)` is stabilizable, `J⋆ < ∞` for every
-`x₀`.
-DECISION: "the unique solution" is stated (a solution exists and is unique), and `P_K` is any
-matrix solving the equation; the trajectory of `u = Kx` from `x₀` is `x(t + 1) = (A + BK)x(t)`;
-the consequence ("if `(A, B)` is stabilizable") is the separate `feedbackcost_stabilizable`. -/
-private theorem ihlqrCost_stateFeedback (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m)
-    ℝ)
-    (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ)
-    (_hQ : Q.PosSemidef) (_hR : R.PosDef) (K : Matrix (Fin m) (Fin n) ℝ)
-    (hK : IsSchur (A + B * K)) (PK : Matrix (Fin n) (Fin n) ℝ)
-    (hPK : PK = (A + B * K)ᵀ * PK * (A + B * K) + Q + Kᵀ * R * K) :
-    (∃! P : Matrix (Fin n) (Fin n) ℝ, P = (A + B * K)ᵀ * P * (A + B * K) + Q + Kᵀ * R * K) ∧
-    PK.PosSemidef ∧
-    (∀ (x₀ : Fin n → ℝ) (x : ℕ → Fin n → ℝ), x 0 = x₀ →
-      (∀ t, x (t + 1) = (A + B * K) *ᵥ x t) →
-      ihlqrCost Q R x (fun t => K *ᵥ x t) = ((x₀ ⬝ᵥ (PK *ᵥ x₀) : ℝ) : EReal)) :=
-  feedbackcost_aux A B Q R _hQ _hR K hK PK hPK
 
 /-- If `(A, B)` is stabilizable (`IsStabilizableDT`), the optimal infinite-horizon cost is finite
 from every initial state: `J⋆ = V(x₀) < ∞` (`ihlqrValue`) for every `x₀`.
@@ -2012,7 +975,7 @@ theorem ihlqrValue_lt_top_of_stabilizable (A : Matrix (Fin n) (Fin n) ℝ)
     ∀ x₀ : Fin n → ℝ, ihlqrValue A B Q R x₀ < ⊤ := by
   intro x₀
   obtain ⟨K, hK⟩ := exists_isSchur_of_isStabilizableDT _hAB
-  obtain ⟨PK, -, hPK⟩ := exists_stein_solution hK (_hQ.add (lqr_psd_conj _hR.posSemidef K))
+  obtain ⟨PK, hPK, -⟩ := hK.transpose.existsUnique_stein hK (Q + Kᵀ * R * K)
   rw [← add_assoc] at hPK
   obtain ⟨x, hx0, hx⟩ := lqr_traj_exists (fun _ v => (A + B * K) *ᵥ v) 0 x₀
   have hx' : ∀ t, x (t + 1) = (A + B * K) *ᵥ x t := fun t => hx t (Nat.zero_le t)
@@ -2086,19 +1049,6 @@ theorem stabilizable_of_ihlqrValue_lt_top {p : ℕ} (A : Matrix (Fin n) (Fin n) 
   exact isStabilizableDT_of_isSchur
     (isSchur_of_dare_detectable _hR _hQC _hdet hdare (quad_nonneg hPpsd))
 
-/-- `l21:def:value` The value function `V(z) = inf_U ∑_{t=0}^∞ (x(t)ᵀQx(t) + u(t)ᵀRu(t))` subject
-to `x(0) = z` and `x(t + 1) = Ax(t) + Bu(t)`, over all input sequences.
-DECISION: `V` is the `ihlqrValue`; stated as its unfolding with the cost written out as
-the supremum of its partial sums. -/
-private theorem ihlqrValue_spec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (z : Fin n → ℝ) :
-    ihlqrValue A B Q R z =
-      sInf {c | ∃ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ), x 0 = z ∧
-        (∀ t, x (t + 1) = A *ᵥ x t + B *ᵥ u t) ∧
-        c = ⨆ N : ℕ, (((∑ t ∈ Finset.range N,
-          (x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t))) : ℝ) : EReal)} := by
-  simp only [ihlqrValue, ihlqrCost_eq_iSup]
-
 /-- `l21:pro:bellman` Stationary Bellman equation: for every `z`,
 `V(z) = zᵀQz + inf_w (wᵀRw + V(Az + Bw))`. If `V(z) < ∞`, an input sequence from `z` is optimal
 iff `u(0)` attains the infimum and the tail `(u(1), u(2), …)` is optimal from `Az + Bu(0)`.
@@ -2167,39 +1117,6 @@ private theorem ihlqrValue_bellman (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix 
   · rintro ⟨hgu, hcs⟩
     rw [hdec, hcs, hbell z, ← hgu]
 
-/-- `l21:def:dare` The DARE `P = Q + AᵀPA - AᵀPB(R + BᵀPB)⁻¹BᵀPA` in the unknown `P = Pᵀ` with
-`R + BᵀPB > 0`; to a solution are associated the gain `K = -(R + BᵀPB)⁻¹BᵀPA` and the closed-loop
-matrix `A + BK`.
-DECISION: the `IsDARESolution`, stated as its unfolding; the gain is the
-`lqrGain A B R P`, stated as its formula; "closed-loop matrix" is a name. -/
-private theorem isDARESolution_spec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (P : Matrix (Fin n) (Fin n) ℝ) :
-    (IsDARESolution A B Q R P ↔ Pᵀ = P ∧ (R + Bᵀ * P * B).PosDef ∧
-      P = Q + Aᵀ * P * A - Aᵀ * P * B * (R + Bᵀ * P * B)⁻¹ * Bᵀ * P * A) ∧
-    lqrGain A B R P = -((R + Bᵀ * P * B)⁻¹ * Bᵀ * P * A) := by
-  exact ⟨Iff.rfl, rfl⟩
-
-/-- `l21:lem:square` Let `P = Pᵀ` solve the DARE, `S = R + BᵀPB > 0`, `K = -S⁻¹BᵀPA`. For every
-input sequence, every `x(0) = z` and every `N ≥ 1`,
-`∑_{t<N} (x(t)ᵀQx(t) + u(t)ᵀRu(t)) = zᵀPz - x(N)ᵀPx(N) + ∑_{t<N} (u(t) - Kx(t))ᵀS(u(t) - Kx(t))`.
-DECISION: the standing weights hypotheses are assumed; the states follow the dynamics up to
-`N - 1` (all `t`, as the standing convention). -/
-private theorem dare_completion_of_squares (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin
-    m) ℝ)
-    (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ)
-    (_hQ : Q.PosSemidef) (_hR : R.PosDef) (P : Matrix (Fin n) (Fin n) ℝ)
-    (hP : IsDARESolution A B Q R P) :
-    let S := R + Bᵀ * P * B
-    let K := lqrGain A B R P
-    ∀ (z : Fin n → ℝ) (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ) (N : ℕ), 1 ≤ N → x 0 = z →
-      (∀ t, x (t + 1) = A *ᵥ x t + B *ᵥ u t) →
-      ∑ t ∈ Finset.range N, (x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t)) =
-        z ⬝ᵥ (P *ᵥ z) - x N ⬝ᵥ (P *ᵥ x N) +
-          ∑ t ∈ Finset.range N, (u t - K *ᵥ x t) ⬝ᵥ (S *ᵥ (u t - K *ᵥ x t)) := by
-  intro S K z x u N _ hx0 hx
-  rw [← hx0]
-  exact dare_telescope _hR hP x u hx N
-
 /-- `l21:thm:dare` Let `(A, B)` be stabilizable, `P^{(0)} = 0`, `P^{(N+1)}` the Riccati step of
 `P^{(N)}`, so that `zᵀP^{(N)}z` is the minimum `N`-step cost from `z` with no terminal cost.
 (i) `0 = P^{(0)} ≤ P^{(1)} ≤ ⋯ ≤ P_K̃` for every `K̃` with `A + BK̃` Schur, and `P^{(N)}` converges
@@ -2244,19 +1161,9 @@ private theorem riccatiSeq_tendsto_dare (A : Matrix (Fin n) (Fin n) ℝ) (B : Ma
       x 0 ⬝ᵥ (Pit N *ᵥ x 0) ≤ ∑ t ∈ Finset.range N, (x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t)) := by
     intro N x u hx
     simpa using iterate_quad_le _hQ _hR PosSemidef.zero N x u hx
-  have hmono : ∀ z N, z ⬝ᵥ (Pit N *ᵥ z) ≤ z ⬝ᵥ (Pit (N + 1) *ᵥ z) := by
-    intro z N
-    obtain ⟨x, u, hx0, hx, he⟩ :=
-      iterate_quad_attained (A := A) (B := B) _hQ _hR PosSemidef.zero (N + 1) z
-    simp only [zero_mulVec, dotProduct_zero, add_zero] at he
-    have h1 := hle N x u hx
-    rw [hx0] at h1
-    change z ⬝ᵥ (Pit N *ᵥ z) ≤ z ⬝ᵥ ((riccatiStep A B Q R)^[N + 1] 0 *ᵥ z)
-    rw [← he, Finset.sum_range_succ]
-    linarith [ihlqr_stage_nonneg _hQ _hR (x N) (u N)]
   have hdiff_psd : ∀ N, (Pit (N + 1) - Pit N).PosSemidef := fun N =>
     psd_of_quad (by rw [transpose_sub, hPit_symm, hPit_symm]) fun z => by
-      rw [sub_mulVec, dotProduct_sub]; linarith [hmono z N]
+      rw [sub_mulVec, dotProduct_sub]; exact sub_nonneg.2 (iterate_quad_mono _hQ _hR z N)
   have hub : ∀ (Kt : Matrix (Fin m) (Fin n) ℝ) (PKt : Matrix (Fin n) (Fin n) ℝ),
       IsSchur (A + B * Kt) → PKt = (A + B * Kt)ᵀ * PKt * (A + B * Kt) + Q + Ktᵀ * R * Kt →
       ∀ N z, z ⬝ᵥ (Pit N *ᵥ z) ≤ z ⬝ᵥ (PKt *ᵥ z) := by
@@ -2271,28 +1178,11 @@ private theorem riccatiSeq_tendsto_dare (A : Matrix (Fin n) (Fin n) ℝ) (B : Ma
     rw [hx0] at h1 h2
     exact h1.trans h2
   obtain ⟨K0, hK0⟩ := exists_isSchur_of_isStabilizableDT _hAB
-  obtain ⟨P0, -, hP0⟩ := exists_stein_solution hK0 (_hQ.add (lqr_psd_conj _hR.posSemidef K0))
+  obtain ⟨P0, hP0, -⟩ := hK0.transpose.existsUnique_stein hK0 (Q + K0ᵀ * R * K0)
   rw [← add_assoc] at hP0
-  have hconv : ∀ z, ∃ c, Tendsto (fun N => z ⬝ᵥ (Pit N *ᵥ z)) atTop (𝓝 c) := fun z =>
-    ⟨_, tendsto_atTop_ciSup (monotone_nat_of_le_succ (hmono z))
-      ⟨z ⬝ᵥ (P0 *ᵥ z), by rintro _ ⟨N, rfl⟩; exact hub K0 P0 hK0 hP0 N z⟩⟩
-  obtain ⟨P, hP⟩ := exists_tendsto_of_quad hPit_symm hconv
-  have hPs : Pᵀ = P := by
-    have h1 : Tendsto (fun N => (Pit N)ᵀ) atTop (𝓝 Pᵀ) :=
-      ((continuous_id.matrix_transpose).tendsto P).comp hP
-    simp only [hPit_symm] at h1
-    exact tendsto_nhds_unique h1 hP
-  have hPpsd : P.PosSemidef := psd_of_quad hPs fun z =>
-    ge_of_tendsto' (tendsto_quad hP z) fun N => quad_nonneg (hPit_psd N) z
-  have hS : (R + Bᵀ * P * B).PosDef := _hR.add_posSemidef (lqr_psd_conj hPpsd B)
-  have hdare : IsDARESolution A B Q R P := by
-    refine ⟨hPs, hS, ?_⟩
-    have h1 : Tendsto (fun N => riccatiStep A B Q R (Pit N)) atTop (𝓝 (riccatiStep A B Q R P)) :=
-      (riccatiStep_continuousAt A B Q R P hS.det_pos.ne').tendsto.comp hP
-    have h2 : Tendsto (fun N => riccatiStep A B Q R (Pit N)) atTop (𝓝 P) := by
-      refine (hP.comp (tendsto_add_atTop_nat 1)).congr fun N => ?_
-      simp only [Function.comp_apply, Pit, Function.iterate_succ_apply']
-    exact tendsto_nhds_unique h2 h1
+  obtain ⟨P, hP, hPpsd, hdare⟩ :=
+    riccati_iterates_limit _hQ _hR fun z => ⟨_, fun N => hub K0 P0 hK0 hP0 N z⟩
+  have hS : (R + Bᵀ * P * B).PosDef := hdare.2.1
   set K := lqrGain A B R P with hK
   have hlow : ∀ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ),
       (∀ t, x (t + 1) = A *ᵥ x t + B *ᵥ u t) →
@@ -2359,16 +1249,6 @@ private theorem riccatiSeq_tendsto_dare (A : Matrix (Fin n) (Fin n) ℝ) (B : Ma
   · refine le_antisymm ?_ ?_
     · rw [hV, ← hx0]; exact hopt x hx
     · rw [← hx0]; exact ihlqrValue_le_cost A B Q R x _ (hdyn_of x hx)
-
-/-- `l21:def:stabilizing` A solution `P = Pᵀ` of the DARE is stabilizing if its closed-loop matrix
-`A + BK`, `K = -(R + BᵀPB)⁻¹BᵀPA`, is Schur.
-DECISION: the `IsStabilizingDARESolution`, stated as its unfolding. -/
-private theorem isStabilizingDARESolution_spec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n)
-    (Fin m) ℝ)
-    (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (P : Matrix (Fin n) (Fin n) ℝ) :
-    IsStabilizingDARESolution A B Q R P ↔
-      IsDARESolution A B Q R P ∧ IsSchur (A + B * (-((R + Bᵀ * P * B)⁻¹ * Bᵀ * P * A))) := by
-  exact Iff.rfl
 
 /-- `l21:thm:stability` Let `(A, B)` be stabilizable and `(A, C)` detectable, `Q = CᵀC`, and `P`
 the limit of l21:thm:dare. (i) `P` is stabilizing: the closed loop `x(t + 1) = (A + BK)x(t)` is
@@ -2631,32 +1511,6 @@ private theorem lqrGain_dare_optimal {p : ℕ} (A : Matrix (Fin n) (Fin n) ℝ) 
   · subst he
     rw [huniqS.unique _hPKt (dare_joseph hdare)]
 
-/-- `l21:def:rhc` Receding-horizon control: fix `N ≥ 1` and `Q_f = Q_fᵀ ≥ 0`; at each `t`, from
-`x(t)`, let `û(t), …, û(t + N - 1)` minimize the `N`-step cost
-`∑_{τ=t}^{t+N-1} (x(τ)ᵀQx(τ) + u(τ)ᵀRu(τ)) + x(t + N)ᵀQ_f x(t + N)`; the RHC law applies
-`u(t) = û(t)`, discards the rest of the plan, and repeats at `t + 1` from `x(t + 1)`.
-DECISION: the `IsRecedingHorizonLaw`, stated as its unfolding under the definition's
-`N ≥ 1`, `Q_f ≥ 0` and the standing weights; the closed loop it
-generates is `x(t + 1) = Ax(t) + Bκ_t(x(t))` (the "repeat" step). -/
-private theorem isRecedingHorizonLaw_spec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin
-    m) ℝ)
-    (Q Qf : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (N : ℕ) (_hN : 1 ≤ N)
-    (_hQ : Q.PosSemidef) (_hQf : Qf.PosSemidef) (_hR : R.PosDef)
-    (κ : ℕ → (Fin n → ℝ) → Fin m → ℝ) :
-    IsRecedingHorizonLaw A B Q Qf R N κ ↔ ∀ (t : ℕ) (z : Fin n → ℝ),
-      (∃ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ), x t = z ∧
-        (∀ j, t ≤ j → j < t + N → x (j + 1) = A *ᵥ x j + B *ᵥ u j) ∧
-        (∑ j ∈ Finset.Ico t (t + N), (x j ⬝ᵥ (Q *ᵥ x j) + u j ⬝ᵥ (R *ᵥ u j))) +
-            x (t + N) ⬝ᵥ (Qf *ᵥ x (t + N)) =
-          lqrValue (fun _ => A) (fun _ => B) (fun _ => Q) (fun _ => R) Qf (t + N) t z) ∧
-      ∀ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ), x t = z →
-        (∀ j, t ≤ j → j < t + N → x (j + 1) = A *ᵥ x j + B *ᵥ u j) →
-        (∑ j ∈ Finset.Ico t (t + N), (x j ⬝ᵥ (Q *ᵥ x j) + u j ⬝ᵥ (R *ᵥ u j))) +
-            x (t + N) ⬝ᵥ (Qf *ᵥ x (t + N)) =
-          lqrValue (fun _ => A) (fun _ => B) (fun _ => Q) (fun _ => R) Qf (t + N) t z →
-        u t = κ t z := by
-  exact Iff.rfl
-
 /-- `l21:pro:rhc` With `P_N = Q_f` and `P_{N-1}, …, P_1` the Riccati recursion of
 l20:thm:riccati, the RHC law with horizon `N` and terminal weight `Q_f` is the constant linear
 state feedback `u(t) = K^{rh}_N x(t)`, `K^{rh}_N = -(R + BᵀP_1B)⁻¹BᵀP_1A`. For `Q_f = Q`,
@@ -2725,303 +1579,6 @@ end S34
 
 /-! ## From `LinearSystemsBook/Ch21.lean` (the chapter file's own proofs) -/
 
-section SChap
-
-open Matrix MeasureTheory intervalIntegral Filter Topology Polynomial Asymptotics
-open scoped Matrix
-variable {n m p : ℕ}
-attribute [-simp] Matrix.transpose_of
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l21:def:ihlqr` The infinite-horizon LQR problem: for `U = (u(0), u(1), …)` with states
-`x(0) = x₀, x(1), …`, the cost is `J(U) = ∑_{t=0}^∞ (x(t)ᵀQx(t) + u(t)ᵀRu(t))`, and
-`J⋆ = inf_U J(U)`.
-DECISION: `J(U)` is the `ihlqrCost` (an `EReal`); stated as: it is the supremum of the
-partial sums, equals the sum of the series when that converges and `⊤` when it diverges;
-`J⋆` is the `ihlqrValue … x₀`, the infimum over trajectories from `x₀`. "Find an input
-that minimizes" names the problem; existence is l21:thm:dare. -/
-private theorem ihlqr_spec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ)
-    (_hQ : Q.PosSemidef) (_hR : R.PosDef) (x₀ : Fin n → ℝ) :
-    (∀ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ),
-      ihlqrCost Q R x u = ⨆ N : ℕ, (((∑ t ∈ Finset.range N,
-        (x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t))) : ℝ) : EReal)) ∧
-    (∀ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ),
-      Summable (fun t => x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t)) →
-      ihlqrCost Q R x u = (((∑' t, (x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t))) : ℝ) : EReal)) ∧
-    (∀ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ),
-      ¬ Summable (fun t => x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t)) → ihlqrCost Q R x u = ⊤) ∧
-    ihlqrValue A B Q R x₀ =
-      sInf {c | ∃ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ), x 0 = x₀ ∧
-        (∀ t, x (t + 1) = A *ᵥ x t + B *ᵥ u t) ∧ c = ihlqrCost Q R x u} :=
-  LinearSystems.ihlqr_problem_spec A B Q R _hQ _hR x₀
-
-/-- `l21:pro:controllable` If `(A, B)` is controllable, then for every `x₀` some input has
-`J(U) < ∞`; in fact there is a symmetric `P̄ ≥ 0`, independent of `x₀`, with `J⋆ ≤ x₀ᵀP̄x₀`.
-DECISION: "controllable" is `rank 𝒞(A, B) = n`; "independent of `x₀`" is the order `∃ P̄, ∀ x₀`. -/
-private theorem controllable (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ)
-    (_hQ : Q.PosSemidef) (_hR : R.PosDef) (hAB : (controllabilityMatrix A B).rank = n) :
-    (∀ x₀ : Fin n → ℝ, ∃ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ), x 0 = x₀ ∧
-      (∀ t, x (t + 1) = A *ᵥ x t + B *ᵥ u t) ∧ ihlqrCost Q R x u < ⊤) ∧
-    ∃ Pbar : Matrix (Fin n) (Fin n) ℝ, Pbar.PosSemidef ∧
-      ∀ x₀ : Fin n → ℝ, ihlqrValue A B Q R x₀ ≤ ((x₀ ⬝ᵥ (Pbar *ᵥ x₀) : ℝ) : EReal) :=
-  LinearSystems.ihlqrValue_lt_top_of_controllable A B Q R _hQ _hR hAB
-
-/-- `l21:pro:feedbackcost` Let `A + BK` be Schur and `P_K` the unique solution of the Stein
-equation `P_K = (A + BK)ᵀP_K(A + BK) + Q + KᵀRK`. Then `P_K = P_Kᵀ ≥ 0`, and `u(t) = Kx(t)` has
-cost `J = x₀ᵀP_Kx₀` for every `x₀`. Consequently, if `(A, B)` is stabilizable, `J⋆ < ∞` for every
-`x₀`.
-DECISION: "the unique solution" is stated (a solution exists and is unique), and `P_K` is any
-matrix solving the equation; the trajectory of `u = Kx` from `x₀` is `x(t + 1) = (A + BK)x(t)`;
-the consequence ("if `(A, B)` is stabilizable") is the separate `feedbackcost_stabilizable`. -/
-private theorem feedbackcost (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ)
-    (_hQ : Q.PosSemidef) (_hR : R.PosDef) (K : Matrix (Fin m) (Fin n) ℝ)
-    (hK : IsSchur (A + B * K)) (PK : Matrix (Fin n) (Fin n) ℝ)
-    (hPK : PK = (A + B * K)ᵀ * PK * (A + B * K) + Q + Kᵀ * R * K) :
-    (∃! P : Matrix (Fin n) (Fin n) ℝ, P = (A + B * K)ᵀ * P * (A + B * K) + Q + Kᵀ * R * K) ∧
-    PK.PosSemidef ∧
-    (∀ (x₀ : Fin n → ℝ) (x : ℕ → Fin n → ℝ), x 0 = x₀ →
-      (∀ t, x (t + 1) = (A + B * K) *ᵥ x t) →
-      ihlqrCost Q R x (fun t => K *ᵥ x t) = ((x₀ ⬝ᵥ (PK *ᵥ x₀) : ℝ) : EReal)) :=
-  LinearSystems.ihlqrCost_stateFeedback A B Q R _hQ _hR K hK PK hPK
-
-/-- `l21:pro:feedbackcost` (part: consequence) If `(A, B)` is stabilizable then `J⋆ < ∞` for every
-`x₀`. -/
-private theorem feedbackcost_stabilizable (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin
-    m) ℝ)
-    (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ)
-    (_hQ : Q.PosSemidef) (_hR : R.PosDef) (_hAB : IsStabilizableDT A B) :
-    ∀ x₀ : Fin n → ℝ, ihlqrValue A B Q R x₀ < ⊤ :=
-  LinearSystems.ihlqrValue_lt_top_of_stabilizable A B Q R _hQ _hR _hAB
-
-/-- `l21:pro:necessary` Write `Q = CᵀC` with `(A, C)` detectable. If `J⋆ < ∞` for every `x₀`, then
-`(A, B)` is stabilizable.
-DECISION: `C : Matrix (Fin p) (Fin n) ℝ` for some `p`; `Q ≥ 0` follows from `Q = CᵀC`, so only
-`R > 0` is assumed besides. -/
-private theorem necessary {p : ℕ} (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
-    (_hR : R.PosDef) (_hQC : Q = Cᵀ * C) (_hdet : IsDetectableDT A C)
-    (hfin : ∀ x₀ : Fin n → ℝ, ihlqrValue A B Q R x₀ < ⊤) :
-    IsStabilizableDT A B :=
-  LinearSystems.stabilizable_of_ihlqrValue_lt_top A B Q R C _hR _hQC _hdet hfin
-
-/-- `l21:def:value` The value function `V(z) = inf_U ∑_{t=0}^∞ (x(t)ᵀQx(t) + u(t)ᵀRu(t))` subject
-to `x(0) = z` and `x(t + 1) = Ax(t) + Bu(t)`, over all input sequences.
-DECISION: `V` is the `ihlqrValue`; stated as its unfolding with the cost written out as
-the supremum of its partial sums. -/
-private theorem value_spec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (z : Fin n → ℝ) :
-    ihlqrValue A B Q R z =
-      sInf {c | ∃ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ), x 0 = z ∧
-        (∀ t, x (t + 1) = A *ᵥ x t + B *ᵥ u t) ∧
-        c = ⨆ N : ℕ, (((∑ t ∈ Finset.range N,
-          (x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t))) : ℝ) : EReal)} :=
-  LinearSystems.ihlqrValue_spec A B Q R z
-
-/-- `l21:pro:bellman` Stationary Bellman equation: for every `z`,
-`V(z) = zᵀQz + inf_w (wᵀRw + V(Az + Bw))`. If `V(z) < ∞`, an input sequence from `z` is optimal
-iff `u(0)` attains the infimum and the tail `(u(1), u(2), …)` is optimal from `Az + Bu(0)`.
-DECISION: in `EReal`; "optimal" means the cost of the trajectory equals `V(z)`; the tail is the
-shifted trajectory `(x(t + 1), u(t + 1))`. -/
-private theorem bellman (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ)
-    (_hQ : Q.PosSemidef) (_hR : R.PosDef) :
-    let V := ihlqrValue A B Q R
-    (∀ z, V z = ((z ⬝ᵥ (Q *ᵥ z) : ℝ) : EReal) +
-      ⨅ w : Fin m → ℝ, (((w ⬝ᵥ (R *ᵥ w) : ℝ) : EReal) + V (A *ᵥ z + B *ᵥ w))) ∧
-    ∀ z, V z < ⊤ → ∀ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ), x 0 = z →
-      (∀ t, x (t + 1) = A *ᵥ x t + B *ᵥ u t) →
-      (ihlqrCost Q R x u = V z ↔
-        (((u 0 ⬝ᵥ (R *ᵥ u 0) : ℝ) : EReal) + V (A *ᵥ z + B *ᵥ u 0) =
-            ⨅ w : Fin m → ℝ, (((w ⬝ᵥ (R *ᵥ w) : ℝ) : EReal) + V (A *ᵥ z + B *ᵥ w))) ∧
-        ihlqrCost Q R (fun t => x (t + 1)) (fun t => u (t + 1)) = V (A *ᵥ z + B *ᵥ u 0)) :=
-  LinearSystems.ihlqrValue_bellman A B Q R _hQ _hR
-
-/-- `l21:def:dare` The DARE `P = Q + AᵀPA - AᵀPB(R + BᵀPB)⁻¹BᵀPA` in the unknown `P = Pᵀ` with
-`R + BᵀPB > 0`; to a solution are associated the gain `K = -(R + BᵀPB)⁻¹BᵀPA` and the closed-loop
-matrix `A + BK`.
-DECISION: the `IsDARESolution`, stated as its unfolding; the gain is the
-`lqrGain A B R P`, stated as its formula; "closed-loop matrix" is a name. -/
-private theorem dare_spec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (P : Matrix (Fin n) (Fin n) ℝ) :
-    (IsDARESolution A B Q R P ↔ Pᵀ = P ∧ (R + Bᵀ * P * B).PosDef ∧
-      P = Q + Aᵀ * P * A - Aᵀ * P * B * (R + Bᵀ * P * B)⁻¹ * Bᵀ * P * A) ∧
-    lqrGain A B R P = -((R + Bᵀ * P * B)⁻¹ * Bᵀ * P * A) :=
-  LinearSystems.isDARESolution_spec A B Q R P
-
-/-- `l21:lem:square` Let `P = Pᵀ` solve the DARE, `S = R + BᵀPB > 0`, `K = -S⁻¹BᵀPA`. For every
-input sequence, every `x(0) = z` and every `N ≥ 1`,
-`∑_{t<N} (x(t)ᵀQx(t) + u(t)ᵀRu(t)) = zᵀPz - x(N)ᵀPx(N) + ∑_{t<N} (u(t) - Kx(t))ᵀS(u(t) - Kx(t))`.
-DECISION: the standing weights hypotheses are assumed; the states follow the dynamics up to
-`N - 1` (all `t`, as the standing convention). -/
-private theorem square (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ)
-    (_hQ : Q.PosSemidef) (_hR : R.PosDef) (P : Matrix (Fin n) (Fin n) ℝ)
-    (hP : IsDARESolution A B Q R P) :
-    let S := R + Bᵀ * P * B
-    let K := lqrGain A B R P
-    ∀ (z : Fin n → ℝ) (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ) (N : ℕ), 1 ≤ N → x 0 = z →
-      (∀ t, x (t + 1) = A *ᵥ x t + B *ᵥ u t) →
-      ∑ t ∈ Finset.range N, (x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t)) =
-        z ⬝ᵥ (P *ᵥ z) - x N ⬝ᵥ (P *ᵥ x N) +
-          ∑ t ∈ Finset.range N, (u t - K *ᵥ x t) ⬝ᵥ (S *ᵥ (u t - K *ᵥ x t)) :=
-  LinearSystems.dare_completion_of_squares A B Q R _hQ _hR P hP
-
-/-- `l21:thm:dare` Let `(A, B)` be stabilizable, `P^{(0)} = 0`, `P^{(N+1)}` the Riccati step of
-`P^{(N)}`, so that `zᵀP^{(N)}z` is the minimum `N`-step cost from `z` with no terminal cost.
-(i) `0 = P^{(0)} ≤ P^{(1)} ≤ ⋯ ≤ P_K̃` for every `K̃` with `A + BK̃` Schur, and `P^{(N)}` converges
-to `P = Pᵀ ≥ 0`; (ii) `P` solves the DARE; (iii) `V(z) = zᵀPz` for every `z`; `u(t) = Kx(t)`,
-`K = -(R + BᵀPB)⁻¹BᵀPA`, is an optimal input from every initial state, and the unique one.
-DECISION: `P^{(N)} = (riccatiStep A B Q R)^[N] 0`; "the minimum `N`-step cost with no terminal
-cost" is the approved `lqrValue` with `Q_f = 0` (a stated conjunct); `P_K̃` is any solution of the
-Stein equation of l21:pro:feedbackcost; the limit is in the matrix topology; "unique optimal
-input" is the standing reading. -/
-private theorem dare (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ)
-    (_hQ : Q.PosSemidef) (_hR : R.PosDef) (_hAB : IsStabilizableDT A B) :
-    let Pit : ℕ → Matrix (Fin n) (Fin n) ℝ := fun N => (riccatiStep A B Q R)^[N] 0
-    (∀ N z, lqrValue (fun _ => A) (fun _ => B) (fun _ => Q) (fun _ => R) 0 N 0 z =
-      z ⬝ᵥ (Pit N *ᵥ z)) ∧
-    Pit 0 = 0 ∧ (∀ N, (Pit (N + 1) - Pit N).PosSemidef) ∧
-    (∀ (Kt : Matrix (Fin m) (Fin n) ℝ) (PKt : Matrix (Fin n) (Fin n) ℝ), IsSchur (A + B * Kt) →
-      PKt = (A + B * Kt)ᵀ * PKt * (A + B * Kt) + Q + Ktᵀ * R * Kt →
-      ∀ N, (PKt - Pit N).PosSemidef) ∧
-    ∃ P : Matrix (Fin n) (Fin n) ℝ, Tendsto Pit atTop (𝓝 P) ∧ P.PosSemidef ∧
-      IsDARESolution A B Q R P ∧
-      (∀ z, ihlqrValue A B Q R z = ((z ⬝ᵥ (P *ᵥ z) : ℝ) : EReal)) ∧
-      lqrGain A B R P = -((R + Bᵀ * P * B)⁻¹ * Bᵀ * P * A) ∧
-      ∀ z : Fin n → ℝ,
-        (∀ x : ℕ → Fin n → ℝ, x 0 = z → (∀ t, x (t + 1) = (A + B * lqrGain A B R P) *ᵥ x t) →
-          ihlqrCost Q R x (fun t => lqrGain A B R P *ᵥ x t) = ihlqrValue A B Q R z) ∧
-        ∀ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ), x 0 = z →
-          (∀ t, x (t + 1) = A *ᵥ x t + B *ᵥ u t) →
-          ihlqrCost Q R x u = ihlqrValue A B Q R z → ∀ t, u t = lqrGain A B R P *ᵥ x t :=
-  LinearSystems.riccatiSeq_tendsto_dare A B Q R _hQ _hR _hAB
-
-/-- `l21:def:stabilizing` A solution `P = Pᵀ` of the DARE is stabilizing if its closed-loop matrix
-`A + BK`, `K = -(R + BᵀPB)⁻¹BᵀPA`, is Schur.
-DECISION: the `IsStabilizingDARESolution`, stated as its unfolding. -/
-private theorem stabilizing_spec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (P : Matrix (Fin n) (Fin n) ℝ) :
-    IsStabilizingDARESolution A B Q R P ↔
-      IsDARESolution A B Q R P ∧ IsSchur (A + B * (-((R + Bᵀ * P * B)⁻¹ * Bᵀ * P * A))) :=
-  LinearSystems.isStabilizingDARESolution_spec A B Q R P
-
-/-- `l21:thm:stability` Let `(A, B)` be stabilizable and `(A, C)` detectable, `Q = CᵀC`, and `P`
-the limit of l21:thm:dare. (i) `P` is stabilizing: the closed loop `x(t + 1) = (A + BK)x(t)` is
-exponentially stable; (ii) `P` is the only positive semidefinite solution of the DARE, and the only
-stabilizing solution; (iii) `P > 0` iff `(A, C)` is observable.
-DECISION: "the limit of l21:thm:dare" is the hypothesis `P^{(N)} → P`; "exponentially stable" is
-the approved `IsExponentiallyStableDT` of `y ↦ (A + BK)y` on `ℝⁿ`; "observable" is
-`rank 𝒪(A, C) = n`. -/
-private theorem stability {p : ℕ} (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
-    (_hR : R.PosDef) (_hQC : Q = Cᵀ * C) (_hAB : IsStabilizableDT A B)
-    (_hAC : IsDetectableDT A C) (P : Matrix (Fin n) (Fin n) ℝ)
-    (_hP : Tendsto (fun N => (riccatiStep A B Q R)^[N] 0) atTop (𝓝 P)) :
-    (IsStabilizingDARESolution A B Q R P ∧
-      IsExponentiallyStableDT (fun y => (A + B * lqrGain A B R P) *ᵥ y) Set.univ) ∧
-    (∀ P' : Matrix (Fin n) (Fin n) ℝ, IsDARESolution A B Q R P' → P'.PosSemidef → P' = P) ∧
-    (∀ P' : Matrix (Fin n) (Fin n) ℝ, IsStabilizingDARESolution A B Q R P' → P' = P) ∧
-    (P.PosDef ↔ (observabilityMatrix A C).rank = n) :=
-  LinearSystems.ihlqr_stabilizing_solution A B Q R C _hR _hQC _hAB _hAC P _hP
-
-/-- `l21:cor:anyterminal` Under the hypotheses of l21:thm:stability, let `Q_f = Q_fᵀ ≥ 0` and
-`P_{Q_f}^{(N)}` the Riccati iterates started from `Q_f`. Then `P_{Q_f}^{(N)} → P`, the
-stabilizing solution.
-DECISION: `P_{Q_f}^{(N)} = (riccatiStep A B Q R)^[N] Q_f`; "the stabilizing solution" is stated
-as `IsStabilizingDARESolution A B Q R P`. -/
-private theorem anyterminal {p : ℕ} (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
-    (_hR : R.PosDef) (_hQC : Q = Cᵀ * C) (_hAB : IsStabilizableDT A B)
-    (_hAC : IsDetectableDT A C) (P : Matrix (Fin n) (Fin n) ℝ)
-    (_hP : Tendsto (fun N => (riccatiStep A B Q R)^[N] 0) atTop (𝓝 P))
-    (Qf : Matrix (Fin n) (Fin n) ℝ) (_hQf : Qf.PosSemidef) :
-    Tendsto (fun N => (riccatiStep A B Q R)^[N] Qf) atTop (𝓝 P) ∧
-      IsStabilizingDARESolution A B Q R P :=
-  LinearSystems.riccatiSeq_tendsto_of_terminal A B Q R C _hR _hQC _hAB _hAC P _hP Qf _hQf
-
-/-- `l21:pro:lyapunov` Under the hypotheses of l21:thm:stability, `V(x) = xᵀPx` satisfies, along
-every trajectory of `x(t + 1) = (A + BK)x(t)`, `V(x(t + 1)) - V(x(t)) = -(x(t)ᵀQx(t) +
-u(t)ᵀRu(t)) ≤ 0` with `u(t) = Kx(t)`. If in addition `Q > 0`, `V` is a strict quadratic Lyapunov
-function for the closed loop, and l10:thm:dtmain(v) gives its stability directly.
-DECISION: "strict quadratic Lyapunov function" is `P > 0` and `(A + BK)ᵀP(A + BK) - P < 0`
-(approved `conv-negdef`); "gives its stability" is `IsSchur (A + BK)`. -/
-private theorem lyapunov {p : ℕ} (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
-    (_hR : R.PosDef) (_hQC : Q = Cᵀ * C) (_hAB : IsStabilizableDT A B)
-    (_hAC : IsDetectableDT A C) (P : Matrix (Fin n) (Fin n) ℝ)
-    (_hP : Tendsto (fun N => (riccatiStep A B Q R)^[N] 0) atTop (𝓝 P)) :
-    let K := lqrGain A B R P
-    (∀ x : ℕ → Fin n → ℝ, (∀ t, x (t + 1) = (A + B * K) *ᵥ x t) → ∀ t,
-      x (t + 1) ⬝ᵥ (P *ᵥ x (t + 1)) - x t ⬝ᵥ (P *ᵥ x t) =
-        -(x t ⬝ᵥ (Q *ᵥ x t) + (K *ᵥ x t) ⬝ᵥ (R *ᵥ (K *ᵥ x t))) ∧
-      -(x t ⬝ᵥ (Q *ᵥ x t) + (K *ᵥ x t) ⬝ᵥ (R *ᵥ (K *ᵥ x t))) ≤ 0) ∧
-    (Q.PosDef → P.PosDef ∧ (-((A + B * K)ᵀ * P * (A + B * K) - P)).PosDef ∧
-      IsSchur (A + B * K)) :=
-  LinearSystems.dare_lyapunov A B Q R C _hR _hQC _hAB _hAC P _hP
-
-/-- `l21:pro:bestgain` Under the hypotheses of l21:thm:stability, for every `K̃` with `A + BK̃`
-Schur, `P ≤ P_K̃`, with equality iff `K̃ = K`.
-DECISION: `P_K̃` is any solution of the Stein equation of l21:pro:feedbackcost (unique there). -/
-private theorem bestgain {p : ℕ} (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
-    (_hR : R.PosDef) (_hQC : Q = Cᵀ * C) (_hAB : IsStabilizableDT A B)
-    (_hAC : IsDetectableDT A C) (P : Matrix (Fin n) (Fin n) ℝ)
-    (_hP : Tendsto (fun N => (riccatiStep A B Q R)^[N] 0) atTop (𝓝 P))
-    (Kt : Matrix (Fin m) (Fin n) ℝ) (_hKt : IsSchur (A + B * Kt)) (PKt : Matrix (Fin n) (Fin n) ℝ)
-    (_hPKt : PKt = (A + B * Kt)ᵀ * PKt * (A + B * Kt) + Q + Ktᵀ * R * Kt) :
-    (PKt - P).PosSemidef ∧ (PKt = P ↔ Kt = lqrGain A B R P) :=
-  LinearSystems.lqrGain_dare_optimal A B Q R C _hR _hQC _hAB _hAC P _hP Kt _hKt PKt _hPKt
-
-/-- `l21:def:rhc` Receding-horizon control: fix `N ≥ 1` and `Q_f = Q_fᵀ ≥ 0`; at each `t`, from
-`x(t)`, let `û(t), …, û(t + N - 1)` minimize the `N`-step cost
-`∑_{τ=t}^{t+N-1} (x(τ)ᵀQx(τ) + u(τ)ᵀRu(τ)) + x(t + N)ᵀQ_f x(t + N)`; the RHC law applies
-`u(t) = û(t)`, discards the rest of the plan, and repeats at `t + 1` from `x(t + 1)`.
-DECISION: the `IsRecedingHorizonLaw`, stated as its unfolding under the definition's
-`N ≥ 1`, `Q_f ≥ 0` and the standing weights; the closed loop it
-generates is `x(t + 1) = Ax(t) + Bκ_t(x(t))` (the "repeat" step). -/
-private theorem rhc_spec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q Qf : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (N : ℕ) (_hN : 1 ≤ N)
-    (_hQ : Q.PosSemidef) (_hQf : Qf.PosSemidef) (_hR : R.PosDef)
-    (κ : ℕ → (Fin n → ℝ) → Fin m → ℝ) :
-    IsRecedingHorizonLaw A B Q Qf R N κ ↔ ∀ (t : ℕ) (z : Fin n → ℝ),
-      (∃ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ), x t = z ∧
-        (∀ j, t ≤ j → j < t + N → x (j + 1) = A *ᵥ x j + B *ᵥ u j) ∧
-        (∑ j ∈ Finset.Ico t (t + N), (x j ⬝ᵥ (Q *ᵥ x j) + u j ⬝ᵥ (R *ᵥ u j))) +
-            x (t + N) ⬝ᵥ (Qf *ᵥ x (t + N)) =
-          lqrValue (fun _ => A) (fun _ => B) (fun _ => Q) (fun _ => R) Qf (t + N) t z) ∧
-      ∀ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ), x t = z →
-        (∀ j, t ≤ j → j < t + N → x (j + 1) = A *ᵥ x j + B *ᵥ u j) →
-        (∑ j ∈ Finset.Ico t (t + N), (x j ⬝ᵥ (Q *ᵥ x j) + u j ⬝ᵥ (R *ᵥ u j))) +
-            x (t + N) ⬝ᵥ (Qf *ᵥ x (t + N)) =
-          lqrValue (fun _ => A) (fun _ => B) (fun _ => Q) (fun _ => R) Qf (t + N) t z →
-        u t = κ t z :=
-  LinearSystems.isRecedingHorizonLaw_spec A B Q Qf R N _hN _hQ _hQf _hR κ
-
-/-- `l21:pro:rhc` With `P_N = Q_f` and `P_{N-1}, …, P_1` the Riccati recursion of
-l20:thm:riccati, the RHC law with horizon `N` and terminal weight `Q_f` is the constant linear
-state feedback `u(t) = K^{rh}_N x(t)`, `K^{rh}_N = -(R + BᵀP_1B)⁻¹BᵀP_1A`. For `Q_f = Q`,
-`K^{rh}_N = K^{(N)}`, the gain of `P^{(N)}`; for `Q_f = 0` it is `K^{(N-1)}`.
-DECISION: the hypotheses of the definition (`N ≥ 1`, `Q_f ≥ 0`) and the standing weights are
-assumed; "the RHC law is the feedback" is: `κ` is an RHC law iff `κ_t(z) = K^{rh}_N z` for all
-`t`, `z` (so it exists, is unique, and is constant); `P_1` is the approved `riccatiSeq` at `t = 1`;
-`K^{(N)}` is `lqrGain` of `P^{(N)} = (riccatiStep A B Q R)^[N] 0`. -/
-private theorem rhc (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q Qf : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (N : ℕ) (_hN : 1 ≤ N)
-    (_hQ : Q.PosSemidef) (_hQf : Qf.PosSemidef) (_hR : R.PosDef) :
-    let P1 := riccatiSeq (fun _ => A) (fun _ => B) (fun _ => Q) (fun _ => R) Qf N 1
-    let Krh := -((R + Bᵀ * P1 * B)⁻¹ * Bᵀ * P1 * A)
-    (∀ κ : ℕ → (Fin n → ℝ) → Fin m → ℝ,
-      IsRecedingHorizonLaw A B Q Qf R N κ ↔ ∀ t z, κ t z = Krh *ᵥ z) ∧
-    (Qf = Q → Krh = lqrGain A B R ((riccatiStep A B Q R)^[N] 0)) ∧
-    (Qf = 0 → Krh = lqrGain A B R ((riccatiStep A B Q R)^[N - 1] 0)) :=
-  LinearSystems.recedingHorizon_lqrGain A B Q Qf R N _hN _hQ _hQf _hR
-
-end SChap
-
 section PartsA
 
 open Matrix MeasureTheory intervalIntegral Filter Topology
@@ -3045,7 +1602,7 @@ cost, stabilizing feedbacks)
 Each theorem below is one part of one of George's results above, stated as he states it and
 proved from it: Definition 21.1 (`ihlqr_problem_spec`, wrapped by `ihlqr_spec`),
 Proposition 21.1 (`ihlqrValue_lt_top_of_controllable`, wrapped by `controllable`) and
-Proposition 21.2 (`ihlqrCost_stateFeedback`, wrapped by `feedbackcost`). Of Definition 21.1, the
+Proposition 21.2 (`feedbackcost_aux`). Of Definition 21.1, the
 cost as the supremum of its partial sums is George's `ihlqrCost_eq_iSup` and the optimal cost
 `J⋆ = V(x₀)` is the definition of `ihlqrValue`: neither gets a theorem here. The consequence of
 Proposition 21.2 (`ihlqrValue_lt_top_of_stabilizable`) and Proposition 21.3
@@ -3237,7 +1794,7 @@ theorem existsUnique_stein_stateFeedback (A : Matrix (Fin n) (Fin n) ℝ)
     (hK : IsSchur (A + B * K)) (PK : Matrix (Fin n) (Fin n) ℝ)
     (hPK : PK = (A + B * K)ᵀ * PK * (A + B * K) + Q + Kᵀ * R * K) :
     ∃! P : Matrix (Fin n) (Fin n) ℝ, P = (A + B * K)ᵀ * P * (A + B * K) + Q + Kᵀ * R * K :=
-  (ihlqrCost_stateFeedback A B Q R hQ hR K hK PK hPK).1
+  (feedbackcost_aux A B Q R hQ hR K hK PK hPK).1
 
 -- The solution of the closed-loop Stein equation is positive semidefinite
 /-- Let `A + BK` be Schur and let `P_K` solve the Stein equation
@@ -3276,7 +1833,7 @@ theorem posSemidef_stein_stateFeedback (A : Matrix (Fin n) (Fin n) ℝ)
     (hK : IsSchur (A + B * K)) (PK : Matrix (Fin n) (Fin n) ℝ)
     (hPK : PK = (A + B * K)ᵀ * PK * (A + B * K) + Q + Kᵀ * R * K) :
     PK.PosSemidef :=
-  (ihlqrCost_stateFeedback A B Q R hQ hR K hK PK hPK).2.1
+  (feedbackcost_aux A B Q R hQ hR K hK PK hPK).2.1
 
 -- The cost of a stabilizing state feedback
 /-- Let `A + BK` be Schur and let `P_K` solve the Stein equation
@@ -3321,7 +1878,7 @@ theorem ihlqrCost_stateFeedback_eq (A : Matrix (Fin n) (Fin n) ℝ)
     (hPK : PK = (A + B * K)ᵀ * PK * (A + B * K) + Q + Kᵀ * R * K) (x₀ : Fin n → ℝ)
     (x : ℕ → Fin n → ℝ) (hx0 : x 0 = x₀) (hx : ∀ t, x (t + 1) = (A + B * K) *ᵥ x t) :
     ihlqrCost Q R x (fun t => K *ᵥ x t) = ((x₀ ⬝ᵥ (PK *ᵥ x₀) : ℝ) : EReal) :=
-  (ihlqrCost_stateFeedback A B Q R hQ hR K hK PK hPK).2.2 x₀ x hx0 hx
+  (feedbackcost_aux A B Q R hQ hR K hK PK hPK).2.2 x₀ x hx0 hx
 
 end PartsA
 

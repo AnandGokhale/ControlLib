@@ -15,10 +15,14 @@ public import Architect
 /-!
 # Triangularization over `ℂ`
 
-Schur's theorem: every complex square matrix is unitarily similar to an upper triangular one.
+Schur's theorem: every complex square matrix is unitarily similar to an upper triangular one. The
+eigenvalues can be put on the diagonal in any prescribed order, and a real matrix whose
+characteristic polynomial splits over `ℝ` is orthogonally similar to an upper triangular one
+(`Matrix.schur_triangularization_of_charpoly_eq_prod`).
 The diagonal of the triangular form lists the eigenvalues with their algebraic multiplicities
 (Mathlib's `Matrix.charpoly_of_isUpperTriangular`, with the characteristic polynomial unchanged
-by similarity). A real matrix is triangularized through its complexification.
+by similarity). A real matrix with nonreal eigenvalues is triangularized through its
+complexification.
 
 Upper triangularity is Mathlib's `Matrix.IsUpperTriangular`, for a linearly ordered index type.
 
@@ -38,6 +42,8 @@ Reference: standard linear algebra.
 @[expose] public section
 
 namespace Matrix
+
+open Polynomial
 
 section Fin
 
@@ -80,31 +86,61 @@ private theorem exists_unitary_first_col_eigenvector {𝕜 : Type*} [RCLike 𝕜
         exact Finset.sum_congr rfl fun k _ => by ring
     _ = _ := by rw [this]; ring
 
-/-- Schur triangularization on `Fin d`: a unitary `U` with `Uᴴ A U` upper triangular. -/
-private theorem schur_triangularization_fin :
-    ∀ (n : ℕ) (A : Matrix (Fin n) (Fin n) ℂ),
-      ∃ U : Matrix (Fin n) (Fin n) ℂ, Uᴴ * U = 1 ∧ ∀ i j, j < i → (Uᴴ * A * U) i j = 0 := by
+/-- A matrix whose first column is `(c, 0, …, 0)` has characteristic polynomial `(X - c) χ`, with
+`χ` the characteristic polynomial of the lower right block. -/
+private theorem charpoly_eq_mul_of_first_col_zero {K : Type*} [CommRing K] {n : ℕ}
+    (B : Matrix (Fin (n + 1)) (Fin (n + 1)) K) (hB : ∀ i, B (Fin.succ i) 0 = 0) :
+    B.charpoly = (X - C (B 0 0)) * (B.submatrix Fin.succ Fin.succ).charpoly := by
+  rw [Matrix.charpoly, det_succ_column_zero, Fin.sum_univ_succ]
+  have hs : (charmatrix B).submatrix (Fin.succAbove 0) Fin.succ =
+      charmatrix (B.submatrix Fin.succ Fin.succ) := by
+    ext i j
+    by_cases h : i = j
+    · subst h
+      simp
+    · simp [h]
+  have hz : ∀ i : Fin n, (charmatrix B) i.succ 0 = 0 := fun i => by
+    simp [hB, (Fin.succ_ne_zero i)]
+  simp only [hz, mul_zero, zero_mul, Finset.sum_const_zero, add_zero, hs, Fin.val_zero,
+    pow_zero, one_mul, Matrix.charpoly]
+  simp
+
+/-- Schur triangularization on `Fin d` with prescribed diagonal: if `χ_A = ∏ᵢ (X - λᵢ)` there is a
+unitary `U` with `Uᴴ A U` upper triangular with diagonal `λ`. -/
+private theorem schur_triangularization_fin {𝕜 : Type*} [RCLike 𝕜] :
+    ∀ (n : ℕ) (A : Matrix (Fin n) (Fin n) 𝕜) (lam : Fin n → 𝕜),
+      A.charpoly = ∏ i, (X - C (lam i)) →
+      ∃ U : Matrix (Fin n) (Fin n) 𝕜, Uᴴ * U = 1 ∧
+        (∀ i j, j < i → (Uᴴ * A * U) i j = 0) ∧ ∀ i, (Uᴴ * A * U) i i = lam i := by
   intro n
   induction n with
   | zero =>
-    intro A
-    exact ⟨1, by simp, fun i => i.elim0⟩
+    intro A lam _
+    exact ⟨1, by simp, fun i => i.elim0, fun i => i.elim0⟩
   | succ n ih =>
-    intro A
-    obtain ⟨μ, hroot⟩ : ∃ μ, A.charpoly.IsRoot μ := Complex.exists_root (by
-      rw [Matrix.charpoly_degree_eq_dim, Fintype.card_fin]
-      exact_mod_cast Nat.succ_pos n)
-    obtain ⟨W, hW, hAW⟩ := exists_unitary_first_col_eigenvector A μ hroot
+    intro A lam hA
+    have hroot : A.charpoly.IsRoot (lam 0) := by
+      rw [hA, Polynomial.IsRoot, Polynomial.eval_prod]
+      exact Finset.prod_eq_zero (Finset.mem_univ 0) (by simp)
+    obtain ⟨W, hW, hAW⟩ := exists_unitary_first_col_eigenvector A (lam 0) hroot
+    have hW' : W * Wᴴ = 1 := mul_eq_one_comm.mp hW
     set B := Wᴴ * A * W with hBdef
-    have hB0 : ∀ i, B i 0 = μ * (1 : Matrix (Fin (n + 1)) (Fin (n + 1)) ℂ) i 0 := by
+    have hB0 : ∀ i, B i 0 = lam 0 * (1 : Matrix (Fin (n + 1)) (Fin (n + 1)) 𝕜) i 0 := by
       intro i
       rw [hBdef, Matrix.mul_assoc, Matrix.mul_apply, ← hW, Matrix.mul_apply, Finset.mul_sum]
       exact Finset.sum_congr rfl fun r _ => by rw [hAW]; ring
     have hBs : ∀ i : Fin n, B i.succ 0 = 0 := fun i => by
       rw [hB0, one_apply_ne (Fin.succ_ne_zero i), mul_zero]
+    have hB00 : B 0 0 = lam 0 := by rw [hB0, one_apply_eq, mul_one]
+    have hcB : B.charpoly = A.charpoly := by
+      rw [hBdef, charpoly_mul_comm, ← Matrix.mul_assoc, hW', Matrix.one_mul]
     set A' := B.submatrix Fin.succ Fin.succ with hA'
-    obtain ⟨U', hU', htri⟩ := ih A'
-    set V : Matrix (Fin (n + 1)) (Fin (n + 1)) ℂ :=
+    have hcA' : A'.charpoly = ∏ i : Fin n, (X - C (lam i.succ)) := by
+      have h1 := charpoly_eq_mul_of_first_col_zero B hBs
+      rw [hcB, hA, Fin.prod_univ_succ, hB00] at h1
+      exact (mul_left_cancel₀ (X_sub_C_ne_zero _) h1).symm
+    obtain ⟨U', hU', htri, hdiag⟩ := ih A' (fun i => lam i.succ) hcA'
+    set V : Matrix (Fin (n + 1)) (Fin (n + 1)) 𝕜 :=
       Matrix.of (vecCons (vecCons 1 0) fun i => vecCons 0 (U' i)) with hV
     have hV00 : V 0 0 = 1 := rfl
     have hV0s : ∀ j : Fin n, V 0 j.succ = 0 := fun _ => rfl
@@ -113,7 +149,7 @@ private theorem schur_triangularization_fin :
     have hz : ∀ j : Fin n, ¬ (0 : Fin (n + 1)) = j.succ := fun j h => Fin.succ_ne_zero j h.symm
     have hVV : Vᴴ * V = 1 := by
       ext i j
-      have hU'ij : ∀ i j, ∑ k, (starRingEnd ℂ) (U' k i) * U' k j = if i = j then 1 else 0 :=
+      have hU'ij : ∀ i j, ∑ k, (starRingEnd 𝕜) (U' k i) * U' k j = if i = j then 1 else 0 :=
         fun i j => by
           have := congrFun (congrFun hU' i) j
           simpa [Matrix.mul_apply, Matrix.one_apply] using this
@@ -131,17 +167,91 @@ private theorem schur_triangularization_fin :
       simp [Matrix.mul_apply, Fin.sum_univ_succ, hV00, hV0s, hVs0, hVss, hBs]
     have hCss : ∀ i j : Fin n, (Vᴴ * B * V) i.succ j.succ = (U'ᴴ * A' * U') i j := fun i j => by
       simp [Matrix.mul_apply, Fin.sum_univ_succ, hV0s, hVss, hA']
-    intro i j hij
-    induction i using Fin.cases with
-    | zero => exact absurd hij (Fin.not_lt_zero j)
-    | succ i =>
-      induction j using Fin.cases with
-      | zero => exact hCs0 i
-      | succ j => rw [hCss]; exact htri i j (Fin.succ_lt_succ_iff.mp hij)
+    have hC00 : (Vᴴ * B * V) 0 0 = lam 0 := by
+      simp [Matrix.mul_apply, Fin.sum_univ_succ, hV00, hVs0, hB00]
+    refine ⟨fun i j hij => ?_, fun i => ?_⟩
+    · induction i using Fin.cases with
+      | zero => exact absurd hij (Fin.not_lt_zero j)
+      | succ i =>
+        induction j using Fin.cases with
+        | zero => exact hCs0 i
+        | succ j => rw [hCss]; exact htri i j (Fin.succ_lt_succ_iff.mp hij)
+    · induction i using Fin.cases with
+      | zero => exact hC00
+      | succ i => rw [hCss]; exact hdiag i
 
 end Fin
 
+/-- Over an algebraically closed field the eigenvalues of a square matrix can be listed with
+repetition: `χ_A = ∏ᵢ (X - λᵢ)` for some `λ` indexed like the rows of `A`. -/
+@[blueprint "lem:exists-charpoly-eq-prod-X-sub-C"
+  (title := "Listing the eigenvalues with repetition")
+  (latexEnv := "lemma")
+  (statement := /-- Let $A$ be an $n \times n$ matrix over an algebraically closed field. There are
+    scalars $\lambda_i$, one for each row index $i$ of $A$, such that the characteristic polynomial
+    of $A$ is $\prod_i (s - \lambda_i)$. -/)
+  (proof := /-- The characteristic polynomial is monic of degree $n$, and over an algebraically
+    closed field it has $n$ roots counted with multiplicity and is the product of the corresponding
+    linear factors. Label these $n$ roots by the $n$ row indices. -/)]
+theorem exists_charpoly_eq_prod_X_sub_C {n K : Type*} [Fintype n] [DecidableEq n] [Field K]
+    [IsAlgClosed K] (A : Matrix n n K) :
+    ∃ lam : n → K, A.charpoly = ∏ i, (X - C (lam i)) := by
+  have hcard : A.charpoly.roots.card = Fintype.card n := by
+    rw [IsAlgClosed.card_roots_eq_natDegree, charpoly_natDegree_eq_dim]
+  have hl : A.charpoly.roots.toList.length = Fintype.card n := by
+    rw [Multiset.length_toList, hcard]
+  have hprod : (A.charpoly.roots.toList.map fun a => X - C a).prod = A.charpoly := by
+    rw [← Multiset.prod_coe, ← Multiset.map_coe, Multiset.coe_toList]
+    exact prod_multiset_X_sub_C_of_monic_of_roots_card_eq A.charpoly_monic
+      (by rw [hcard, charpoly_natDegree_eq_dim])
+  let e : n ≃ Fin A.charpoly.roots.toList.length :=
+    (Fintype.equivFin n).trans (finCongr hl.symm)
+  refine ⟨fun i => A.charpoly.roots.toList.get (e i), hprod.symm.trans ?_⟩
+  rw [← Fin.prod_univ_fun_getElem]
+  exact (e.prod_comp fun j => X - C (A.charpoly.roots.toList.get j)).symm
+
 variable {n : Type*} [Fintype n] [DecidableEq n] [LinearOrder n]
+
+/-- **Schur triangularization with prescribed diagonal.** Let `A` be a square matrix over `ℝ` or
+`ℂ` whose characteristic polynomial splits, `χ_A = ∏ᵢ (X - λᵢ)`. Then `Uᴴ A U` is upper triangular
+with diagonal `λ`, in the given order, for a unitary `U` (orthogonal over `ℝ`). -/
+@[blueprint "thm:schur-triangularization-of-charpoly-eq-prod"
+  (title := "Schur triangularization with prescribed diagonal")
+  (statement := /-- Let $\mathbb{K} = \mathbb{R}$ or $\mathbb{C}$, let
+    $A \in \mathbb{K}^{n \times n}$, with $n$ linearly ordered, and suppose that the characteristic
+    polynomial of $A$ is $\prod_i (s - \lambda_i)$ with $\lambda_i \in \mathbb{K}$. Then there is a
+    unitary $U \in \mathbb{K}^{n \times n}$, orthogonal if $\mathbb{K} = \mathbb{R}$, such that
+    $U^{*} A U$ is upper triangular with diagonal entries $(U^{*} A U)_{ii} = \lambda_i$. -/)
+  (proof := /-- Induction on the dimension. Extend a unit eigenvector for the first eigenvalue
+    $\lambda_1$ to an orthonormal basis and let $W$ be the unitary matrix with these columns, the
+    eigenvector first. Then the first column of $W^{*} A W$ is $\lambda_1 e_1$, so the
+    characteristic polynomial of its lower right block is $\prod_{i > 1} (s - \lambda_i)$.
+    Triangularize this block by a unitary $U'$ of one size less, with diagonal
+    $\lambda_2, \dots, \lambda_n$, and take $U = W \operatorname{diag}(1, U')$. A general linearly
+    ordered index set is reduced to $\{0, \dots, n-1\}$ by the order isomorphism, which preserves
+    unitarity, upper triangularity and the diagonal. -/)]
+theorem schur_triangularization_of_charpoly_eq_prod {𝕜 : Type*} [RCLike 𝕜] (A : Matrix n n 𝕜)
+    (lam : n → 𝕜) (h : A.charpoly = ∏ i, (X - C (lam i))) :
+    ∃ U ∈ Matrix.unitaryGroup n 𝕜, (star U * A * U).IsUpperTriangular ∧
+      ∀ i, (star U * A * U) i i = lam i := by
+  set o : n ≃o Fin (Fintype.card n) := (Fintype.orderIsoFinOfCardEq n rfl).symm
+  set e : n ≃ Fin (Fintype.card n) := o.toEquiv
+  have hcp : (A.submatrix e.symm e.symm).charpoly = ∏ i, (X - C (lam (e.symm i))) := by
+    rw [← reindex_apply, charpoly_reindex, h]
+    exact (e.symm.prod_comp fun i => X - C (lam i)).symm
+  obtain ⟨U', hU', htri, hdiag⟩ := schur_triangularization_fin _ _ _ hcp
+  have hUAU : star (U'.submatrix e e) * A * U'.submatrix e e =
+      (U'ᴴ * A.submatrix e.symm e.symm * U').submatrix e e := by
+    rw [Matrix.star_eq_conjTranspose, Matrix.conjTranspose_submatrix,
+      ← Matrix.submatrix_mul_equiv _ _ e e e, ← Matrix.submatrix_mul_equiv _ _ e e e,
+      Matrix.submatrix_submatrix, Equiv.symm_comp_self, Matrix.submatrix_id_id]
+  refine ⟨U'.submatrix e e, ?_, ?_, fun i => ?_⟩
+  · rw [Matrix.mem_unitaryGroup_iff', Matrix.star_eq_conjTranspose, Matrix.conjTranspose_submatrix,
+      Matrix.submatrix_mul_equiv, hU', Matrix.submatrix_one_equiv]
+  · intro i j hij
+    rw [hUAU]
+    exact htri (e i) (e j) (o.lt_iff_lt.2 hij)
+  · rw [hUAU, Matrix.submatrix_apply, hdiag, Equiv.symm_apply_apply]
 
 /-- **Schur triangularization.** Every complex square matrix is unitarily similar to an upper
 triangular matrix: `Uᴴ A U` is upper triangular for a unitary `U`. -/
@@ -158,18 +268,9 @@ triangular matrix: `Uᴴ A U` is upper triangular for a unitary `U`. -/
     upper triangularity. -/)]
 theorem schur_triangularization (A : Matrix n n ℂ) :
     ∃ U ∈ Matrix.unitaryGroup n ℂ, (star U * A * U).IsUpperTriangular := by
-  set o : n ≃o Fin (Fintype.card n) := (Fintype.orderIsoFinOfCardEq n rfl).symm
-  set e : n ≃ Fin (Fintype.card n) := o.toEquiv
-  obtain ⟨U', hU', htri⟩ := schur_triangularization_fin _ (A.submatrix e.symm e.symm)
-  refine ⟨U'.submatrix e e, ?_, ?_⟩
-  · rw [Matrix.mem_unitaryGroup_iff', Matrix.star_eq_conjTranspose, Matrix.conjTranspose_submatrix,
-      Matrix.submatrix_mul_equiv, hU', Matrix.submatrix_one_equiv]
-  · intro i j hij
-    have h := htri (e i) (e j) (o.lt_iff_lt.2 hij)
-    rw [Matrix.star_eq_conjTranspose, Matrix.conjTranspose_submatrix]
-    have hA : A = (A.submatrix e.symm e.symm).submatrix e e := by simp
-    rw [hA, Matrix.submatrix_mul_equiv, Matrix.submatrix_mul_equiv]
-    exact h
+  obtain ⟨lam, hlam⟩ := A.exists_charpoly_eq_prod_X_sub_C
+  obtain ⟨U, hU, htri, -⟩ := schur_triangularization_of_charpoly_eq_prod A lam hlam
+  exact ⟨U, hU, htri⟩
 
 /-! ### The scaled diagonal matrix -/
 

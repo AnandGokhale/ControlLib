@@ -472,6 +472,64 @@ theorem IsHurwitz.exists_posDef_unique_solution_continuous_lyapunov
           simp
       _ < 1 := hm
 
+omit [DecidableEq X] in
+/-- For a Hurwitz matrix `A` and every matrix `Q`, the Lyapunov equation `P A + Aᵀ P = -Q` has
+exactly one solution. -/
+@[blueprint "lem:isHurwitz-existsUnique-continuousLyapunovEquation"
+  (title := "The Lyapunov equation has exactly one solution for every forcing")
+  (latexEnv := "lemma")
+  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$ be Hurwitz
+    (\cref{def:stability-isHurwitz}). Then for every $Q \in \mathbb{R}^{n\times n}$ there is
+    exactly one $P \in \mathbb{R}^{n\times n}$ with $PA + A^{\mathsf T}P = -Q$. -/)
+  (proof := /-- Let $P_1$ be the solution for the forcing $I$, unique among all matrices
+    (\cref{thm:hurwitz-lyapunov-equation}). If $WA + A^{\mathsf T}W = 0$ then $P_1 + W$ also
+    solves the equation with forcing $I$, so $W = 0$. Hence the linear map
+    $P \mapsto PA + A^{\mathsf T}P$ on $\mathbb{R}^{n\times n}$ is injective, and by finite
+    dimension bijective. -/)]
+theorem IsHurwitz.existsUnique_continuousLyapunovEquation {A : Matrix X X ℝ} (hA : IsHurwitz A)
+    (Q : Matrix X X ℝ) : ∃! P : Matrix X X ℝ, ContinuousLyapunovEquation A P Q := by
+  classical
+  obtain ⟨P₁, -, h₁, huniq⟩ :=
+    hA.exists_posDef_unique_solution_continuous_lyapunov 1 Matrix.PosDef.one
+  have hinj : Function.Injective (lyapunovOperator A) :=
+    (injective_iff_map_eq_zero _).2 fun W hW => by
+      have h : lyapunovOperator A (P₁ + W) = -1 := by rw [map_add, hW, add_zero]; exact h₁
+      simpa using huniq _ h
+  exact Function.Bijective.existsUnique ⟨hinj, LinearMap.injective_iff_surjective.1 hinj⟩ (-Q)
+
+omit [DecidableEq X] in
+/-- For a Hurwitz matrix `A` and positive semidefinite `Q`, the solution of the Lyapunov equation
+`P A + Aᵀ P = -Q` is positive semidefinite. -/
+@[blueprint "lem:isHurwitz-posSemidef-of-continuousLyapunovEquation"
+  (title := "The Lyapunov solution is positive semidefinite")
+  (latexEnv := "lemma")
+  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$ be Hurwitz
+    (\cref{def:stability-isHurwitz}), let $Q \in \mathbb{R}^{n\times n}$ be symmetric positive
+    semidefinite, and let $P \in \mathbb{R}^{n\times n}$ satisfy $PA + A^{\mathsf T}P = -Q$. Then
+    $P$ is symmetric positive semidefinite. -/)
+  (proof := /-- Let $P_1$ be the solution for the forcing $I$. For $\varepsilon > 0$ the matrix
+    $P + \varepsilon P_1$ solves the equation with the positive definite forcing
+    $Q + \varepsilon I$, so it is positive definite (\cref{thm:hurwitz-lyapunov-equation}). Let
+    $\varepsilon \to 0$: the positive semidefinite matrices form a closed set. -/)]
+theorem IsHurwitz.posSemidef_of_continuousLyapunovEquation {A P Q : Matrix X X ℝ}
+    (hA : IsHurwitz A) (hQ : Q.PosSemidef) (h : ContinuousLyapunovEquation A P Q) :
+    P.PosSemidef := by
+  classical
+  obtain ⟨P₁, -, h₁, -⟩ :=
+    hA.exists_posDef_unique_solution_continuous_lyapunov 1 Matrix.PosDef.one
+  have hpos : ∀ ε > (0 : ℝ), (P + ε • P₁).PosDef := fun ε hε => by
+    obtain ⟨S, hS, -, huniq⟩ := hA.exists_posDef_unique_solution_continuous_lyapunov (Q + ε • 1)
+      (Matrix.PosDef.posSemidef_add hQ (Matrix.PosDef.one.smul hε))
+    have hsol : lyapunovOperator A (P + ε • P₁) = -(Q + ε • 1) := by
+      rw [map_add, map_smul, show lyapunovOperator A P = -Q from h,
+        show lyapunovOperator A P₁ = -1 from h₁, smul_neg, neg_add]
+    rwa [huniq _ hsol]
+  have hlim : Tendsto (fun ε : ℝ => P + ε • P₁) (𝓝[>] 0) (𝓝 P) := by
+    have hcont : Continuous fun ε : ℝ => P + ε • P₁ := by fun_prop
+    simpa using (hcont.tendsto 0).mono_left nhdsWithin_le_nhds
+  refine isClosed_setOfPred_posSemidef.mem_of_tendsto hlim ?_
+  filter_upwards [self_mem_nhdsWithin] with ε hε using (hpos ε hε).posSemidef
+
 /-! ## The Lyapunov equation
 
 Hespanha's Theorem 8.2 relates `IsHurwitz` to the solvability of `PA + AᵀP = -Q`. This is the

@@ -3,3 +3,5 @@
 $pdf_mode = 1;
 $pdflatex = 'xelatex -synctex=1';
 @default_files = ('print.tex');
+# The blueprint has more label text than TeX's default string pool holds.
+$ENV{'pool_size'} = 30000000;

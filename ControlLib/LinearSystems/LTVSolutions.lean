@@ -432,8 +432,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     gives $e^{\log(I + N/\mu)} = I + N/\mu$, hence $e^{\Lambda} = \mu(I + N/\mu) = J_k(\mu)$. -/)]
 theorem exists_exp_eq_of_isUnit_det (M : Matrix (Fin n) (Fin n) ℂ) (hM : IsUnit M.det) :
     ∃ Λ : Matrix (Fin n) (Fin n) ℂ, NormedSpace.exp Λ = M := by
-  obtain ⟨s, lam, hlam, hσ⟩ := exists_injective_range_eq_spectrum M
-  obtain ⟨q, ev, k, h, P, hP, hA⟩ := exists_eq_mul_jordanMatrix_mul_inv M lam hlam hσ
+  obtain ⟨s, lam, -, hσ⟩ := exists_injective_range_eq_spectrum M
+  obtain ⟨q, ev, k, h, P, hP, hA⟩ := exists_eq_mul_jordanMatrix_mul_inv M lam hσ
   have hne : ∀ b, lam (ev b) ≠ 0 := by
     intro b h0
     have hmem : lam (ev b) ∈ spectrum ℂ M := hσ ▸ Set.mem_range_self _
@@ -954,17 +954,6 @@ theorem isUnit_det_dtSTM (A : ℤ → Matrix (Fin n) (Fin n) ℝ) {a b : ℤ} (h
   intro τ hτ
   rw [Finset.mem_Ico] at hτ
   exact (h τ hτ.1 hτ.2).ne_zero
-
-/-- `l08:def:dtstm` For integers `t ≥ τ` the state transition matrix of `A(·)` is
-`Φ(t, τ) = A(t-1)A(t-2)⋯A(τ)` for `t > τ` and `Φ(τ, τ) = I`.
-DECISION: integer times (`ℤ`, the standing assumption `l08:standing:26`); `dtSTM` is
-the ordered product; the statement writes it as the list `[A(t-1), …, A(τ)]` multiplied left to
-right. -/
-private theorem dtSTM_eq_prod (A : ℤ → Matrix (Fin n) (Fin n) ℝ) :
-    (∀ τ, dtSTM A τ τ = 1) ∧
-    ∀ t τ : ℤ, τ < t →
-      dtSTM A t τ = ((List.range (t - τ).toNat).map fun k : ℕ => A (t - 1 - k)).prod :=
-  ⟨dtSTM_self A, fun t τ h => dtSTM_eq_prod_of_le A τ t h.le⟩
 
 /-- `l08:thm:dtresponse`; `l08:thm:response` (part: discrete time) For every `t ≥ t₀`,
 `x(t) = Φ(t, t₀)x(t₀) + ∑_{τ=t₀}^{t-1} Φ(t, τ+1)B(τ)u(τ)`
@@ -2174,11 +2163,6 @@ theorem stm_shift_of_periodic {A : ℝ → Matrix (Fin n) (Fin n) ℝ} {T : ℝ}
   have key := ltvMatSolution_eq_stm_mul hI hA (Set.mem_univ τ) hY (Set.mem_univ t)
   rw [key, stm_self, Matrix.mul_one]
 
-/-- Helper (no book label, l08:thm:floquet): complexification commutes with `mulVec`. -/
-theorem complexify_mulVec_ofReal {k l : ℕ} (M : Matrix (Fin k) (Fin l) ℝ) (v : Fin l → ℝ) :
-    complexify M *ᵥ (fun i => (v i : ℂ)) = fun i => ((M *ᵥ v) i : ℂ) := by
-  ext i; simp [Matrix.mulVec, dotProduct, complexify]
-
 /-- Helper (no book label, l08:thm:floquet): `exp(-X) exp(X) = 1 = exp(X) exp(-X)` for complex
 matrices. -/
 theorem exp_neg_mul_exp_cmatrix (X : Matrix (Fin n) (Fin n) ℂ) :
@@ -3045,36 +3029,6 @@ theorem stm_change_of_variables (I : Set ℝ) (hI : I.OrdConnected)
     ∀ t ∈ I, ∀ t₀ ∈ I,
       stm (fun s => P' s * (P s)⁻¹ + P s * A s * (P s)⁻¹) t t₀ = P t * stm A t t₀ * (P t₀)⁻¹ :=
   stm_change_of_variables_aux I hI A hA P P' hPc hPinv E hE hP' hP'pc
-
-/-- `l08:def:lyapunov` A differentiable matrix function `P(t)` is a Lyapunov transformation on an
-interval if `P(t)`, `P(t)⁻¹` and `Ṗ(t)` are all bounded on it.
-DECISION: `IsLyapunovTransformation I P` (real or complex
-entries; entrywise bounds;
-"differentiable" in the §8.6 convention; invertibility on `I` is part of the notion, since
-`P(t)⁻¹` must exist). -/
-private theorem isLyapunovTransformation_iff (I : Set ℝ) (P : ℝ → Matrix (Fin n) (Fin n) ℝ) :
-    IsLyapunovTransformation I P ↔
-      ContinuousOn P I ∧ (∀ t ∈ I, IsUnit (P t).det) ∧
-        ∃ (S : Set ℝ) (P' : ℝ → Matrix (Fin n) (Fin n) ℝ) (c : ℝ),
-          (∀ a b, (S ∩ Set.Icc a b).Finite) ∧
-          ∀ t ∈ I, (∀ i j, ‖P t i j‖ ≤ c ∧ ‖(P t)⁻¹ i j‖ ≤ c) ∧
-            (t ∉ S → ∀ i j,
-              HasDerivWithinAt (fun s => P s i j) (P' t i j) I t ∧ ‖P' t i j‖ ≤ c) :=
-  Iff.rfl
-
-/-- `l08:def:periodic` `ẋ = A(t)x` is `T`-periodic (`T > 0`) if `A` is piecewise continuous on `ℝ`
-and `A(t + T) = A(t)` for all `t`. `M = Φ(T, 0)` is the monodromy matrix, its eigenvalues
-`μ₁, …, μₙ ∈ ℂ` the Floquet multipliers, and any `ρ ∈ ℂ` with `e^{ρT} = μ` a Floquet exponent of
-the multiplier `μ`.
-DECISION: `IsPeriodicLTV A T` and `monodromy A T`; multipliers are
-`spectrum ℂ (complexify (monodromy A T))` (with repetition through `charpoly`), exponents are
-written
-out (`conv-floquet`). -/
-private theorem isPeriodicLTV_iff (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (T : ℝ) :
-    (IsPeriodicLTV A T ↔
-      0 < T ∧ IsPiecewiseContinuousOn Set.univ A ∧ ∀ t, A (t + T) = A t) ∧
-    monodromy A T = stm A T 0 :=
-  ⟨Iff.rfl, rfl⟩
 
 /-- `l08:lem:shift` If `ẋ = A(t)x` is `T`-periodic, `Φ(t + T, τ + T) = Φ(t, τ)` for all `t, τ`,
 and `Φ(t + kT, τ) = Φ(t, τ)Φ(τ + T, τ)ᵏ` (`k = 0, 1, 2, …`). In particular `x(kT) = Mᵏx(0)` for

@@ -5,7 +5,7 @@ Authors: George J. Pappas, Anand Gokhale
 -/
 module
 
-public import ControlLib.LinearSystems.LTIStability
+public import ControlLib.LinearSystems.LTVStability
 public import ControlLib.LinearSystems.Controllability.Hautus
 public import ControlLib.LinearSystems.Controllability.Reachability
 public import ControlLib.LinearSystems.SystemModels
@@ -77,26 +77,20 @@ lemma pow_eq_sum_range (A : Matrix (Fin n) (Fin n) ℝ) (k : ℕ) :
         Polynomial.natDegree_modByMonic_lt _ A.charpoly_monic hne
     _ = n := by simp
 
+/-- Helper (no book label): a matrix over a field with rows indexed by `ι` has
+rank `card ι` iff its left kernel is trivial. -/
+lemma rank_eq_card_iff_vecMul {K : Type*} [Field K] {ι κ : Type*} [Fintype ι]
+    [Fintype κ] (M : Matrix ι κ K) :
+    M.rank = Fintype.card ι ↔ ∀ η : ι → K, η ᵥ* M = 0 → η = 0 := by
+  rw [rank_eq_finrank_span_row, eq_comm, ← Set.finrank,
+    ← linearIndependent_iff_card_eq_finrank_span, ← vecMul_injective_iff]
+  exact injective_iff_map_eq_zero M.vecMulLinear
+
 /-- Helper (no book label): a matrix with `n` rows over a field has rank `n` iff its
 left kernel is trivial. -/
 lemma rank_eq_iff_vecMul {K : Type*} [Field K] {ι : Type*} [Fintype ι]
     (M : Matrix (Fin n) ι K) : M.rank = n ↔ ∀ η : Fin n → K, η ᵥ* M = 0 → η = 0 := by
-  rw [← rank_transpose, Matrix.rank]
-  have hrn := LinearMap.finrank_range_add_finrank_ker (Mᵀ.mulVecLin)
-  rw [Module.finrank_fin_fun] at hrn
-  constructor
-  · intro h η hη
-    have hk : Module.finrank K (LinearMap.ker Mᵀ.mulVecLin) = 0 := by omega
-    rw [Submodule.finrank_eq_zero] at hk
-    have hmem : η ∈ LinearMap.ker Mᵀ.mulVecLin := by
-      rw [LinearMap.mem_ker, mulVecLin_apply, mulVec_transpose]; exact hη
-    rw [hk] at hmem
-    simpa using hmem
-  · intro h
-    have : LinearMap.ker Mᵀ.mulVecLin = ⊥ := LinearMap.ker_eq_bot'.mpr fun η hη =>
-      h η (by rwa [mulVecLin_apply, mulVec_transpose] at hη)
-    rw [this, finrank_bot] at hrn
-    omega
+  simpa using rank_eq_card_iff_vecMul M
 
 /-- Helper (no book label): two real matrices with `n` rows have the same column space if
 their transposes have the same kernel (via `ℛ(M) = 𝒩(Mᵀ)ᗮ` in Euclidean space). -/
@@ -357,23 +351,6 @@ theorem dotProduct_intervalIntegral {k : ℕ} (v : Fin k → ℝ) {f : ℝ → F
   simpa using this.symm
 
 open Set in
-/-- Helper (no book label, l13:thm:ltv, l14:thm:ltv): a continuous real function of a piecewise
-continuous function on `[a, b]` is interval integrable on `[a, b]`. -/
-theorem IsPiecewiseContinuousOn.intervalIntegrable_comp {E : Type*} [TopologicalSpace E]
-    {f : ℝ → E} {a b : ℝ} (hab : a ≤ b) (hf : IsPiecewiseContinuousOn (Icc a b) f)
-    {g : E → ℝ} (hg : Continuous g) : IntervalIntegrable (fun t => g (f t)) volume a b :=
-  (hf.comp hg).intervalIntegrable (by rw [uIcc_of_le hab])
-
-open Set in
-/-- Helper (no book label, l13:thm:ltv, l14:thm:ltv): a continuous `ℝ^k`-valued function of a
-piecewise continuous function on `[a, b]` is interval integrable on `[a, b]`. -/
-theorem IsPiecewiseContinuousOn.intervalIntegrable_vec {E : Type*} [TopologicalSpace E] {k : ℕ}
-    {f : ℝ → E} {a b : ℝ} (hab : a ≤ b) (hf : IsPiecewiseContinuousOn (Icc a b) f)
-    {g : E → Fin k → ℝ} (hg : Continuous g) : IntervalIntegrable (fun t => g (f t)) volume a b :=
-  have h := fun i => hf.intervalIntegrable_comp hab ((continuous_apply i).comp hg)
-  ⟨Integrable.of_eval fun i => (h i).1, Integrable.of_eval fun i => (h i).2⟩
-
-open Set in
 /-- Helper (no book label, l13:thm:ltv, l14:thm:ltv): a function vanishing on `[a, b]` except at
 finitely many points has zero integral over `[a, b]`. -/
 theorem intervalIntegral_eq_zero_of_eq_zero_off_finset {f : ℝ → ℝ} {a b : ℝ} (hab : a ≤ b)
@@ -466,333 +443,6 @@ noncomputable def jordanLastRows (J : Matrix (Fin n) (Fin n) ℂ) (μ : ℂ) : F
   classical
   exact Finset.univ.filter fun i => J i i = μ ∧ ∀ j : Fin n, (j : ℕ) = (i : ℕ) + 1 → J i j = 0
 
-/-- Dictionary entry `genEigenspace` (book l04:def:geneig; module `Foundations/JordanForm`): the
-generalized eigenspace `G_μ = 𝒩((A - μI)ⁿ)`. -/
-def genEigenspace {K : Type*} [Field K] (A : Matrix (Fin n) (Fin n) K) (μ : K) :
-    Submodule K (Fin n → K) :=
-  LinearMap.ker ((A - μ • (1 : Matrix (Fin n) (Fin n) K)) ^ n).mulVecLin
-
-/-- Dictionary entry `jordanIdx` (book l04:thm:jordan; module `Foundations/JordanForm`): blocks
-`b = 0, …, q-1` of sizes `k b` laid out consecutively in `Fin n` (`∑ k b = n`); the position of
-the `j`-th row/column of block `b`. -/
-def jordanIdx {q : ℕ} (k : Fin q → ℕ) (h : ∑ b, k b = n) (b : Fin q) (j : Fin (k b)) : Fin n :=
-  finCongr h (finSigmaFinEquiv ⟨b, j⟩)
-
-/-- `l04:lem:chain` A Jordan chain `x₁, …, x_k` is linearly independent, its span is
-`A`-invariant, and `A[x₁ ⋯ x_k] = [x₁ ⋯ x_k] J_k(λ)`.
-DECISION: "the representation of `A|_{span}` in the basis `x₁, …, x_k` is `J_k(λ)`" is the matrix
-identity the book gives after "that is". -/
-theorem jordan_chain (A : Matrix (Fin n) (Fin n) ℂ) (μ : ℂ) {k : ℕ} (x : Fin k → Fin n → ℂ)
-    (hx : IsJordanChain A μ x) :
-    LinearIndependent ℂ x ∧ IsInvariant A.mulVecLin (Submodule.span ℂ (Set.range x)) ∧
-    A * Matrix.of (fun r j => x j r) = Matrix.of (fun r j => x j r) * jordanBlock k μ := by
-  obtain ⟨-, h0, hs⟩ := hx
-  have key : ∀ v : Fin n → ℂ,
-      A *ᵥ v = μ • v + (A - μ • (1 : Matrix (Fin n) (Fin n) ℂ)) *ᵥ v := fun v => by
-    rw [Matrix.sub_mulVec, Matrix.smul_mulVec, Matrix.one_mulVec]
-    abel
-  refine ⟨linearIndependent_of_chain (A - μ • (1 : Matrix (Fin n) (Fin n) ℂ)).mulVecLin x
-    (fun i hi => h0 i hi) (fun i j hij => hs i j hij), ?_, ?_⟩
-  · have hgen : ∀ j, A *ᵥ x j ∈ Submodule.span ℂ (Set.range x) := by
-      intro j
-      have hN : (A - μ • (1 : Matrix (Fin n) (Fin n) ℂ)) *ᵥ x j ∈
-          Submodule.span ℂ (Set.range x) := by
-        by_cases hj : (j : ℕ) = 0
-        · rw [(h0 j hj).2]
-          exact zero_mem _
-        · rw [hs ⟨j - 1, by omega⟩ j (by change (j : ℕ) = j - 1 + 1; omega)]
-          exact Submodule.subset_span ⟨_, rfl⟩
-      rw [key]
-      exact add_mem (Submodule.smul_mem _ _ (Submodule.subset_span ⟨j, rfl⟩)) hN
-    have hle : Submodule.span ℂ (Set.range x) ≤
-        (Submodule.span ℂ (Set.range x)).comap A.mulVecLin :=
-      Submodule.span_le.mpr (by rintro _ ⟨j, rfl⟩; exact hgen j)
-    exact fun y hy => hle hy
-  · ext r j
-    have hsplit : ∀ l : Fin k, x l r * jordanBlock k μ l j =
-        (if l = j then x l r * μ else 0) + (if (j : ℕ) = (l : ℕ) + 1 then x l r else 0) := by
-      intro l
-      simp only [jordanBlock, Matrix.of_apply]
-      by_cases h1 : l = j
-      · subst h1
-        simp
-      · by_cases h2 : (j : ℕ) = l + 1 <;> simp [h1, h2]
-    rw [Matrix.mul_apply, Matrix.mul_apply]
-    simp only [Matrix.of_apply, hsplit, Finset.sum_add_distrib, Finset.sum_ite_eq',
-      Finset.mem_univ, ite_true]
-    change (A *ᵥ x j) r = _
-    rw [key]
-    by_cases hj : (j : ℕ) = 0
-    · rw [(h0 j hj).2, Finset.sum_eq_zero (fun l _ => ite_eq_right (by omega))]
-      simp [mul_comm]
-    · rw [hs ⟨j - 1, by omega⟩ j (by change (j : ℕ) = j - 1 + 1; omega),
-        Finset.sum_eq_single ⟨j - 1, by omega⟩
-          (fun l _ hl => ite_eq_right (fun h => hl (Fin.ext (by simp; omega)))) (by simp),
-        ite_eq_left (by change (j : ℕ) = j - 1 + 1; omega)]
-      simp [mul_comm]
-
-/-- Helper (no book label, l04:thm:gendecomp): `G_μ = 𝒩((A - μI)ⁿ)` is Mathlib's maximal generalized
-eigenspace of `A` (as the linear map `Matrix.toLinAlgEquiv' A`). -/
-theorem genEigenspace_eq_maxGenEigenspace {K : Type*} [Field K] (A : Matrix (Fin n) (Fin n) K) (μ :
-    K) :
-    genEigenspace A μ = Module.End.maxGenEigenspace (Matrix.toLinAlgEquiv' A) μ := by
-  rw [Module.End.maxGenEigenspace_eq_genEigenspace_finrank, Module.finrank_fin_fun,
-    Module.End.genEigenspace_nat, genEigenspace, mulVecLin_eq_toLinAlgEquiv', map_pow, map_sub,
-        map_smul,
-    map_one]
-
-/-- `l04:thm:gendecomp` Let `λ₁, …, λ_s` be the distinct eigenvalues of `A`, `Gᵢ = G_{λᵢ}`.
-(i) `Gᵢ` is `A`-invariant and `(A - λᵢI)ⁿ = 0` on `Gᵢ`; (ii) the only eigenvalue of `A|_{Gᵢ}` is
-`λᵢ`; (iii) `dim Gᵢ = mᵢ`; (iv) every `x ∈ ℂⁿ` is uniquely `x₁ + ⋯ + x_s` with `xᵢ ∈ Gᵢ`.
-DECISION: "the only eigenvalue of `A|_{Gᵢ}` is `λᵢ`" is: `λᵢ` has an eigenvector in `Gᵢ`, and
-every eigenvector in `Gᵢ` has eigenvalue `λᵢ`. -/
-theorem gen_eigenspace_decomposition (A : Matrix (Fin n) (Fin n) ℂ) {s : ℕ} (lam : Fin s → ℂ)
-    (hlam : Function.Injective lam) (hσ : Set.range lam = spectrum ℂ A) :
-    (∀ i, IsInvariant A.mulVecLin (genEigenspace A (lam i)) ∧
-      ∀ x ∈ genEigenspace A (lam i), (A - lam i • (1 : Matrix (Fin n) (Fin n) ℂ)) ^ n *ᵥ x = 0) ∧
-    (∀ i, (∃ x ∈ genEigenspace A (lam i), x ≠ 0 ∧ A *ᵥ x = lam i • x) ∧
-      ∀ (μ : ℂ) (x : Fin n → ℂ), x ∈ genEigenspace A (lam i) → x ≠ 0 → A *ᵥ x = μ • x →
-        μ = lam i) ∧
-    (∀ i, Module.finrank ℂ (genEigenspace A (lam i)) = algMult A (lam i)) ∧
-    ∀ x : Fin n → ℂ, ∃! y : Fin s → Fin n → ℂ,
-      (∀ i, y i ∈ genEigenspace A (lam i)) ∧ ∑ i, y i = x := by
-  set f : Module.End ℂ (Fin n → ℂ) := Matrix.toLinAlgEquiv' A with hf
-  have hfx : ∀ v, f v = A *ᵥ v := fun v => Matrix.toLinAlgEquiv'_apply A v
-  have hspec : ∀ μ, μ ∈ spectrum ℂ A ↔ f.HasEigenvalue μ := fun μ => by
-    rw [Module.End.hasEigenvalue_iff_mem_spectrum, hf, AlgEquiv.spectrum_eq]
-  refine ⟨fun i => ⟨fun x hx => ?_, fun x hx => hx⟩, fun i => ⟨?_, fun μ x hx hx0 hAx => ?_⟩,
-    fun i => ?_, fun x => ?_⟩
-  · -- invariance
-    have hc : Commute ((A - lam i • (1 : Matrix (Fin n) (Fin n) ℂ)) ^ n) A :=
-      ((Commute.refl A).sub_left ((Commute.one_left A).smul_left (lam i))).pow_left n
-    change ((A - lam i • (1 : Matrix (Fin n) (Fin n) ℂ)) ^ n) *ᵥ (A *ᵥ x) = 0
-    rw [Matrix.mulVec_mulVec, hc.eq, ← Matrix.mulVec_mulVec]
-    change A *ᵥ (((A - lam i • (1 : Matrix (Fin n) (Fin n) ℂ)) ^ n).mulVecLin x) = 0
-    rw [hx, Matrix.mulVec_zero]
-  · obtain ⟨x, hx⟩ := ((hspec _).mp (hσ ▸ Set.mem_range_self i)).exists_hasEigenvector
-    refine ⟨x, ?_, hx.2, ?_⟩
-    · rw [genEigenspace_eq_maxGenEigenspace, ← hf]
-      exact Module.End.eigenspace_le_maxGenEigenspace hx.1
-    · rw [← hfx]
-      exact Module.End.mem_eigenspace_iff.mp hx.1
-  · have h1 : ((A - lam i • (1 : Matrix (Fin n) (Fin n) ℂ)) ^ n) *ᵥ x = 0 := hx
-    rw [sub_smul_one_pow_mulVec_of_mulVec_eq_smul A (lam i) μ x hAx, smul_eq_zero] at h1
-    rcases h1 with h1 | h1
-    · exact sub_eq_zero.mp (pow_eq_zero_iff'.mp h1).1
-    · exact absurd h1 hx0
-  · rw [genEigenspace_eq_maxGenEigenspace, ← hf, LinearMap.finrank_maxGenEigenspace_eq, algMult, hf,
-      ← Matrix.charpoly_toLin']
-    rfl
-  · have hG : ∀ i, genEigenspace A (lam i) = f.maxGenEigenspace (lam i) := fun i => by
-      rw [genEigenspace_eq_maxGenEigenspace, hf]
-    have hind : iSupIndep fun i => genEigenspace A (lam i) := by
-      simp only [hG]
-      exact f.independent_maxGenEigenspace.comp hlam
-    have htop : ⨆ i, genEigenspace A (lam i) = ⊤ := by
-      rw [eq_top_iff, ← Module.End.iSup_maxGenEigenspace_eq_top f]
-      refine iSup_le fun μ => ?_
-      by_cases hμ : μ ∈ spectrum ℂ A
-      · rw [← hσ] at hμ
-        obtain ⟨i, rfl⟩ := hμ
-        rw [← hG]
-        exact le_iSup (fun i => genEigenspace A (lam i)) i
-      · have h0 : f.maxGenEigenspace μ = ⊥ := by
-          by_contra h
-          rw [Module.End.maxGenEigenspace_eq_genEigenspace_finrank, Module.finrank_fin_fun] at h
-          exact hμ ((hspec μ).mpr (Module.End.hasEigenvalue_of_hasGenEigenvalue (k := n) h))
-        rw [h0]
-        exact bot_le
-    have hx : x ∈ ⨆ i ∈ (Finset.univ : Finset (Fin s)), genEigenspace A (lam i) := by
-      simp [htop]
-    obtain ⟨y, hy⟩ := (Submodule.mem_iSup_finset_iff_exists_sum _ x).mp hx
-    refine ⟨fun i => (y i : Fin n → ℂ), ⟨fun i => (y i).2, hy⟩, fun y' hy' => ?_⟩
-    funext i
-    exact (iSupIndep_iff_finsetSum_eq_imp_eq _).mp hind Finset.univ y' (fun i => (y i : Fin n → ℂ))
-      (fun i _ => ⟨hy'.1 i, (y i).2⟩) (by rw [hy'.2, hy]) i (Finset.mem_univ i)
-
-/-- Helper (no book label, l04:thm:jordan): Jordan chains `X b` of lengths `k b` (eigenvalues
-`μ b`) whose vectors span `ℂⁿ` (`∑ k b = n`) are the columns of an invertible `M` with
-`M⁻¹AM = jordanMatrix μ k (finSigmaFinEquiv.trans (finCongr (h`.))) -/
-theorem exists_jordanMatrix_conj_of_chains (A : Matrix (Fin n) (Fin n) ℂ) {q : ℕ} (μ : Fin q → ℂ)
-    (k : Fin q → ℕ) (h : ∑ b, k b = n) (X : Fin q → ℕ → Fin n → ℂ)
-    (hX : ∀ b, IsJordanChain A (μ b) (fun j : Fin (k b) => X b j))
-    (hspan : ⊤ ≤ Submodule.span ℂ (Set.range fun y : (Σ b, Fin (k b)) => X y.1 y.2)) :
-    ∃ M : Matrix (Fin n) (Fin n) ℂ, IsUnit M.det ∧
-      (∀ b, IsJordanChain A (μ b) (fun j r => M r (jordanIdx k h b j))) ∧
-      M⁻¹ * A * M = jordanMatrix μ k (finSigmaFinEquiv.trans (finCongr h)) ∧ A = M * jordanMatrix μ
-          k (finSigmaFinEquiv.trans (finCongr h)) * M⁻¹ := by
-  let e : (Σ b, Fin (k b)) ≃ Fin n := finSigmaFinEquiv.trans (finCongr h)
-  let M : Matrix (Fin n) (Fin n) ℂ := Matrix.of fun r c => X (e.symm c).1 (e.symm c).2 r
-  have hMe : ∀ y r, M r (e y) = X y.1 y.2 r := by
-    intro y r
-    simp only [M, of_apply]
-    rw [Equiv.symm_apply_apply]
-  have hli : LinearIndependent ℂ M.col := by
-    apply linearIndependent_of_top_le_span_of_card_eq_finrank
-    · have : M.col = (fun y : (Σ b, Fin (k b)) => X y.1 y.2) ∘ e.symm := rfl
-      rw [this, EquivLike.range_comp]
-      exact hspan
-    · simp
-  have hdet : IsUnit M.det :=
-    (Matrix.isUnit_iff_isUnit_det M).1 (linearIndependent_col_iff_isUnit.1 hli)
-  have hAM : A * M = M * jordanMatrix μ k (finSigmaFinEquiv.trans (finCongr h)) := by
-    ext r c
-    obtain ⟨⟨b, j⟩, rfl⟩ := e.surjective c
-    have hc := congrFun (congrFun (jordan_chain A (μ b) _ (hX b)).2.2 r) j
-    simp only [Matrix.mul_apply, of_apply] at hc
-    rw [Matrix.mul_apply, Matrix.mul_apply]
-    simp only [hMe]
-    rw [hc, ← e.sum_comp]
-    simp only [hMe]
-    rw [Fintype.sum_sigma, Finset.sum_eq_single b]
-    · refine Finset.sum_congr rfl fun j' _ => ?_
-      simp [jordanMatrix, e, blockDiagonal'_apply]
-    · intro b' _ hb'
-      refine Finset.sum_eq_zero fun j' _ => ?_
-      simp [jordanMatrix, e, blockDiagonal'_apply, hb']
-    · simp
-  refine ⟨M, hdet, fun b => ?_, ?_, ?_⟩
-  · have : (fun (j : Fin (k b)) r => M r (jordanIdx k h b j)) = fun j : Fin (k b) => X b j := by
-      funext j r
-      exact hMe ⟨b, j⟩ r
-    rw [this]
-    exact hX b
-  · rw [Matrix.mul_assoc, hAM, ← Matrix.mul_assoc, nonsing_inv_mul _ hdet, Matrix.one_mul]
-  · rw [← hAM, Matrix.mul_assoc, mul_nonsing_inv _ hdet, Matrix.mul_one]
-
-/-- `l04:thm:jordan` Let `λ₁, …, λ_s` be the distinct eigenvalues of `A`. There is an invertible
-`M` whose columns are Jordan chains of `A` with `A = MJM⁻¹`,
-`J = M⁻¹AM = diag(J^{(1)}, …, J^{(s)})`,
-`J^{(i)}` collecting the Jordan blocks of `λᵢ`. For each `λᵢ`: (i) the number of blocks is
-`rᵢ`; (ii) the block sizes add up to `mᵢ`; (iii) for every `k ≥ 1`, the number of blocks of size
-`≥ k` is `rank (A - λᵢI)^{k-1} - rank (A - λᵢI)^k`.
-DECISION: the blocks are `b = 0, …, q-1` with sizes `k b ≥ 1` and eigenvalues `lam (ev b)`;
-`ev` monotone puts the blocks of `λ₁` first, then those of `λ₂`, … (the grouping `J^{(i)}`);
-`J = jordanMatrix`; the columns of `M` at the positions of block `b` (`jordanIdx`) form a Jordan
-chain for `lam (ev b)`. (iii) is stated additively (`#blocks + rank Nᵏ = rank N^{k-1}`), avoiding
-truncated subtraction. Uniqueness is `jordan_form_unique`. A book theorem; proved here. -/
-theorem jordan_form (A : Matrix (Fin n) (Fin n) ℂ) {s : ℕ} (lam : Fin s → ℂ)
-    (hlam : Function.Injective lam) (hσ : Set.range lam = spectrum ℂ A) :
-    ∃ (q : ℕ) (ev : Fin q → Fin s) (k : Fin q → ℕ) (h : ∑ b, k b = n)
-      (M : Matrix (Fin n) (Fin n) ℂ),
-      Monotone ev ∧ (∀ b, 0 < k b) ∧ IsUnit M.det ∧
-      (∀ b, IsJordanChain A (lam (ev b)) (fun j r => M r (jordanIdx k h b j))) ∧
-      M⁻¹ * A * M = jordanMatrix (fun b => lam (ev b)) k (finSigmaFinEquiv.trans (finCongr h)) ∧
-      A = M * jordanMatrix (fun b => lam (ev b)) k (finSigmaFinEquiv.trans (finCongr h)) * M⁻¹ ∧
-      ∀ i : Fin s,
-        (Finset.univ.filter fun b => ev b = i).card = geoMult A (lam i) ∧
-        ∑ b ∈ Finset.univ.filter (fun b => ev b = i), k b = algMult A (lam i) ∧
-        ∀ j : ℕ, 1 ≤ j →
-          (Finset.univ.filter fun b => ev b = i ∧ j ≤ k b).card +
-              ((A - lam i • (1 : Matrix (Fin n) (Fin n) ℂ)) ^ j).rank =
-            ((A - lam i • (1 : Matrix (Fin n) (Fin n) ℂ)) ^ (j - 1)).rank := by
-  classical
-  obtain ⟨-, -, hdim, huniq⟩ :=
-    gen_eigenspace_decomposition A lam hlam hσ
-  -- the nilpotent parts `N i = (A - λᵢI)|_{Gᵢ}`
-  have hinv : ∀ i, ∀ y ∈ genEigenspace A (lam i),
-      (A - lam i • (1 : Matrix (Fin n) (Fin n) ℂ)).mulVecLin y ∈ genEigenspace A (lam i) := by
-    intro i y hy
-    simp only [genEigenspace, LinearMap.mem_ker, mulVecLin_apply] at hy ⊢
-    rw [mulVec_mulVec, ← pow_succ, pow_succ', ← mulVec_mulVec, hy, mulVec_zero]
-  let N : ∀ i, genEigenspace A (lam i) →ₗ[ℂ] genEigenspace A (lam i) := fun i =>
-    (A - lam i • (1 : Matrix (Fin n) (Fin n) ℂ)).mulVecLin.restrict (hinv i)
-  have hN : ∀ i (y : genEigenspace A (lam i)), ((N i y : genEigenspace A (lam i)) : Fin n → ℂ) =
-      (A - lam i • (1 : Matrix (Fin n) (Fin n) ℂ)) *ᵥ y := fun i y => rfl
-  have hNpow : ∀ i (m : ℕ) (y : genEigenspace A (lam i)),
-      (((N i ^ m) y : genEigenspace A (lam i)) : Fin n → ℂ) =
-        ((A - lam i • (1 : Matrix (Fin n) (Fin n) ℂ)) ^ m) *ᵥ y := by
-    intro i m y
-    induction m with
-    | zero => simp
-    | succ m ih => rw [pow_succ', mul_apply_eq_comp, hN, ih, mulVec_mulVec, ← pow_succ']
-  have hnil : ∀ i, N i ^ (n + 1) = 0 := by
-    intro i
-    ext y
-    have hy := y.2
-    simp only [genEigenspace, LinearMap.mem_ker, mulVecLin_apply] at hy
-    rw [hNpow, pow_succ', ← mulVec_mulVec, hy, mulVec_zero]
-    rfl
-  have hcb := fun i => nilpotent_chain_basis (N i) (n + 1) (by omega)
-    (hnil i)
-  choose p w kk hprop hli hsp using hcb
-  -- dimension count
-  have hfr : ∀ i, Module.finrank ℂ (genEigenspace A (lam i)) = ∑ t, kk i t := by
-    intro i
-    have := finrank_span_eq_card (hli i)
-    rw [hsp i, finrank_top] at this
-    rw [this, Fintype.card_sigma]
-    simp
-  have htot : ∑ i, ∑ t, kk i t = n := by
-    let L : (∀ i, genEigenspace A (lam i)) →ₗ[ℂ] (Fin n → ℂ) :=
-      ∑ i, (genEigenspace A (lam i)).subtype ∘ₗ LinearMap.proj i
-    have hL : ∀ y, L y = ∑ i, ((y i : genEigenspace A (lam i)) : Fin n → ℂ) := by
-      intro y
-      simp [L]
-    have hbij : Function.Bijective L := by
-      constructor
-      · intro y y' hyy
-        rw [hL, hL] at hyy
-        obtain ⟨z, -, hz⟩ := huniq (∑ i, ((y i : genEigenspace A (lam i)) : Fin n → ℂ))
-        have e1 := hz (fun i => y i) ⟨fun i => (y i).2, rfl⟩
-        have e2 := hz (fun i => y' i) ⟨fun i => (y' i).2, hyy.symm⟩
-        funext i
-        exact Subtype.ext (congrFun (e1.trans e2.symm) i)
-      · intro x
-        obtain ⟨z, ⟨hz, hsum⟩, -⟩ := huniq x
-        exact ⟨fun i => ⟨z i, hz i⟩, by rw [hL]; exact hsum⟩
-    have := (LinearEquiv.ofBijective L hbij).finrank_eq
-    rw [Module.finrank_pi_fintype, Module.finrank_fin_fun] at this
-    simp_rw [hfr] at this
-    exact this
-  -- the blocks
-  let σ : (Σ i, Fin (p i)) ≃ Fin (∑ i, p i) := finSigmaFinEquiv
-  let ev : Fin (∑ i, p i) → Fin s := fun b => (σ.symm b).1
-  let kb : Fin (∑ i, p i) → ℕ := fun b => kk (σ.symm b).1 (σ.symm b).2
-  have h : ∑ b, kb b = n := by
-    rw [← htot]
-    exact (σ.symm.sum_comp (fun x : (Σ i, Fin (p i)) => kk x.1 x.2)).trans
-      (Fintype.sum_sigma _)
-  let V : (Σ i, Fin (p i)) → ℕ → Fin n → ℂ := fun x j =>
-    (((N x.1 ^ (kk x.1 x.2 - 1 - j)) (w x.1 x.2) : genEigenspace A (lam x.1)) : Fin n → ℂ)
-  have hchain : ∀ b, IsJordanChain A (lam (ev b)) (fun j : Fin (kb b) => V (σ.symm b) j) :=
-    fun b => isJordanChain_of_nilpotent_restrict A _ _ (N (σ.symm b).1) (hN _) _ _
-      (hprop _ _).1 (hprop _ _).2.1 (hprop _ _).2.2
-  have hspan : ⊤ ≤ Submodule.span ℂ
-      (Set.range fun y : (Σ b, Fin (kb b)) => V (σ.symm y.1) y.2) := by
-    intro x _
-    obtain ⟨z, ⟨hz, hsum⟩, -⟩ := huniq x
-    rw [← hsum]
-    refine Submodule.sum_mem _ fun i _ => ?_
-    have hWi : genEigenspace A (lam i) ≤ Submodule.span ℂ
-        (Set.range fun y : (Σ b, Fin (kb b)) => V (σ.symm y.1) y.2) := by
-      rw [← Submodule.map_subtype_top (genEigenspace A (lam i)), ← hsp i, Submodule.map_span]
-      refine Submodule.span_mono ?_
-      rintro _ ⟨_, ⟨⟨t, j⟩, rfl⟩, rfl⟩
-      have hkb : kb (σ ⟨i, t⟩) = kk i t := by
-        simp only [kb]
-        rw [Equiv.symm_apply_apply]
-      refine ⟨⟨σ ⟨i, t⟩, ⟨j, by rw [hkb]; exact j.2⟩⟩, ?_⟩
-      simp only [V]
-      rw [Equiv.symm_apply_apply]
-      rfl
-    exact hWi (hz i)
-  obtain ⟨M, hdet, hMch, hJ, hA⟩ :=
-    exists_jordanMatrix_conj_of_chains A (fun b => lam (ev b)) kb h (fun b j => V (σ.symm b) j)
-        hchain hspan
-  have hkpos : ∀ b, 0 < kb b := fun b => (hprop _ _).1
-  refine ⟨∑ i, p i, ev, kb, h, M, monotone_finSigmaFinEquiv_symm_fst p, hkpos, hdet, hMch,
-    hJ, hA, fun i => ?_⟩
-  obtain ⟨hi, hiii⟩ := card_jordanBlocks_of_conj A M lam hlam ev kb h hkpos hdet hJ i
-  refine ⟨hi, ?_, hiii⟩
-  rw [← hdim i, hfr i, Finset.sum_filter]
-  rw [σ.symm.sum_comp (fun x : (Σ i, Fin (p i)) => if x.1 = i then kk x.1 x.2 else 0),
-    Fintype.sum_sigma, Finset.sum_eq_single i]
-  · simp
-  · intro i' _ hi'
-    simp [hi']
-  · simp
-
 end S2
 
 /-! ## From `Foundations/MatrixExp.lean` -/
@@ -850,43 +500,12 @@ lemma vecMul_pow_of_eigen {M : Matrix (Fin n) (Fin n) ℂ} {η : Fin n → ℂ} 
   | succ k ih => rw [pow_succ, ← vecMul_vecMul, ih, smul_vecMul, h, smul_smul, pow_succ]
 
 /-- Helper: a left eigenvalue is in the spectrum. -/
-lemma mem_spectrum_of_left_eigvec {M : Matrix (Fin n) (Fin n) ℂ} {η : Fin n → ℂ} {μ : ℂ}
-    (hη : η ≠ 0) (h : η ᵥ* M = μ • η) : μ ∈ spectrum ℂ M := by
-  rw [spectrum.mem_iff]
-  rintro ⟨u, hu⟩
-  apply hη
-  have h0 : η ᵥ* (u : Matrix (Fin n) (Fin n) ℂ) = 0 := by
-    rw [hu, Algebra.algebraMap_eq_smul_one, vecMul_sub, vecMul_smul, vecMul_one, h, sub_self]
-  calc η = η ᵥ* ((u : Matrix (Fin n) (Fin n) ℂ) * ↑u⁻¹) := by rw [Units.mul_inv, vecMul_one]
-    _ = 0 := by rw [← vecMul_vecMul, h0, zero_vecMul]
+lemma mem_spectrum_of_left_eigvec {ι : Type*} [Fintype ι] [DecidableEq ι] {M : Matrix ι ι ℂ}
+    {η : ι → ℂ} {μ : ℂ} (hη : η ≠ 0) (h : η ᵥ* M = μ • η) : μ ∈ spectrum ℂ M := by
+  rw [← spectrum_transpose, mem_spectrum_iff_exists_eigenpair]
+  exact ⟨η, hη, by rwa [mulVec_transpose]⟩
 
 end S5
-
-/-! ## From `Model/DT.lean` -/
-
-section S6
-
-open Matrix MeasureTheory intervalIntegral Filter Topology
-open scoped Matrix
-variable {n m p : ℕ}
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- Helper: closed form `x_N = A^N x₀ + ∑_{k<N} A^{N-1-k} B u_k`. -/
-lemma dtState_eq (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (x₀ : Fin n → ℝ) (u : ℕ → Fin m → ℝ) (N : ℕ) :
-    dtState A B x₀ u N = (A ^ N) *ᵥ x₀ + ∑ k : Fin N, (A ^ (N - 1 - k) * B) *ᵥ u k := by
-  induction N with
-  | zero => simp [dtState]
-  | succ N ih =>
-    rw [dtState, ih, Fin.sum_univ_castSucc, mulVec_add, mulVec_mulVec, ← pow_succ',
-      mulVec_sum]
-    simp only [Fin.val_castSucc, Fin.val_last, mulVec_mulVec, ← Matrix.mul_assoc, ← pow_succ']
-    have : ∀ k : Fin N, A ^ (N - 1 - k + 1) = A ^ (N + 1 - 1 - k) := by
-      intro k; congr 1; have := k.isLt; omega
-    simp only [this, Nat.add_sub_cancel, Nat.sub_self, pow_zero, Matrix.one_mul]
-    abel
-
-end S6
 
 /-! ## From `Structure/Controllability.lean` -/
 
@@ -1246,23 +865,10 @@ lemma gramian_quad_eq_zero_iff (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin
 lemma gramian_mulVec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) (T : ℝ)
     (w : Fin n → ℝ) :
     gramian A B T *ᵥ w = ∫ t in (0)..T, (NormedSpace.exp ((t : ℝ) • A) * B * Bᵀ * (NormedSpace.exp
-        ((t : ℝ) • A))ᵀ) *ᵥ w := by
-  have hF : Continuous fun t => NormedSpace.exp ((t : ℝ) • A) * B * Bᵀ * (NormedSpace.exp ((t : ℝ)
-      • A))ᵀ :=
+        ((t : ℝ) • A))ᵀ) *ᵥ w :=
+  matrix_intervalIntegral_mulVec _
     ((((continuous_expm A).matrix_mul continuous_const).matrix_mul continuous_const).matrix_mul
-      (continuous_expm A).matrix_transpose)
-  have hg : Continuous fun t => (NormedSpace.exp ((t : ℝ) • A) * B * Bᵀ * (NormedSpace.exp ((t : ℝ)
-      • A))ᵀ) *ᵥ w :=
-    hF.matrix_mulVec continuous_const
-  ext i
-  have := (ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin n => ℝ) i).intervalIntegral_comp_comm
-    (hg.intervalIntegrable (μ := volume) 0 T)
-  simp only [ContinuousLinearMap.proj_apply] at this
-  rw [← this]
-  simp only [mulVec, dotProduct, gramian, of_apply]
-  rw [intervalIntegral.integral_finsetSum]
-  · simp only [intervalIntegral.integral_mul_const]
-  · exact fun j _ => ((hF.matrix_elem i j).intervalIntegrable 0 T).mul_const _
+      (continuous_expm A).matrix_transpose) 0 T w
 
 /-- If the Gramian `W_c(0, T)` is invertible, the input
 `u(t) = Bᵀe^{Aᵀ(T-t)}W_c(0, T)⁻¹(x₁ - e^{AT}x₀)` steers `x₀` to `x₁` in time `T`.
@@ -1884,24 +1490,6 @@ theorem controllableOn_iff_pbh_rank (A : Matrix (Fin n) (Fin n) ℝ)
     obtain ⟨η, μ, hη, hA, hB⟩ := (not_controllableOn_iff_exists_left_eigvec A B hT).mp hnc
     exact hη ((rank_pbh_iff A B μ).mp (H μ (mem_spectrum_of_left_eigvec hη hA)) η hA hB)
 
-/-- Helper: Lyapunov uniqueness: if `A` is Hurwitz and `AX + XAᵀ = 0` then `X = 0`. -/
-lemma lyap_homog_eq_zero (A : Matrix (Fin n) (Fin n) ℝ) (hA : IsHurwitz A)
-    (X : Matrix (Fin n) (Fin n) ℝ) (hX : A * X + X * Aᵀ = 0) : X = 0 := by
-  have hd : ∀ t, HasDerivAt (fun s => NormedSpace.exp ((s : ℝ) • A) * X * (NormedSpace.exp ((s : ℝ)
-      • A))ᵀ) 0 t := by
-    intro t
-    have := hasDerivAt_conj A X t
-    rwa [hX, Matrix.mul_zero, Matrix.zero_mul] at this
-  have hconst : ∀ t, NormedSpace.exp ((t : ℝ) • A) * X * (NormedSpace.exp ((t : ℝ) • A))ᵀ = X := by
-    intro t
-    have := is_const_of_deriv_eq_zero (fun s => (hd s).differentiableAt)
-      (fun s => (hd s).deriv) t 0
-    rw [this, expm_zero, transpose_one, Matrix.one_mul, Matrix.mul_one]
-  ext i j
-  have ht := tendsto_conj A hA X i j
-  simp only [hconst] at ht
-  exact tendsto_nhds_unique tendsto_const_nhds ht
-
 /-- Helper (gramianInf_eq). -/
 lemma gramianInf_eq (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) (k l : Fin n) :
     gramianInf A B k l = ∫ t in Set.Ioi 0, (NormedSpace.exp ((t : ℝ) • A) * (B * Bᵀ) *
@@ -1952,11 +1540,10 @@ lemma lyap_gramianInf (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin 
 /-- Helper (gramianInf_unique). -/
 private lemma gramianInf_unique (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
     (hA : IsHurwitz A) (W : Matrix (Fin n) (Fin n) ℝ) (hW : A * W + W * Aᵀ = -(B * Bᵀ)) :
-    W = gramianInf A B := by
-  have h := lyap_gramianInf A B hA
-  have := lyap_homog_eq_zero A hA (W - gramianInf A B) (by
-    rw [Matrix.mul_sub, Matrix.sub_mul, sub_add_sub_comm, hW, h, sub_self])
-  exact sub_eq_zero.mp this
+    W = gramianInf A B :=
+  ((isHurwitz_transpose A hA).existsUnique_continuousLyapunovEquation _).unique
+    ((add_comm _ _).trans (by simpa using hW))
+    ((add_comm _ _).trans (by simpa using lyap_gramianInf A B hA))
 
 /-- Helper (gramianInf_quad). -/
 lemma gramianInf_quad (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
@@ -2070,7 +1657,7 @@ can be carried to every `x(N)`, with `dtState` the state after `N` steps) if and
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 13.11. -/
 @[blueprint "thm:dt-reachable-iff"
-  (title := "Discrete time: controllable in N steps iff rank C_N = n")
+  (title := "Discrete time: controllable in $N$ steps iff $\\mathcal{C}_N$ has rank $n$")
   (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$ and
     $N \in \mathbb{N}$. The system $x(t+1) = Ax(t) + Bu(t)$ is controllable in $N$ steps, that
     is, for all $x_0, x_1 \in \mathbb{R}^n$ there is an input sequence $u(0), u(1), \dots$ whose
@@ -2093,13 +1680,13 @@ theorem dt_reachable_iff (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (F
   constructor
   · intro h y
     obtain ⟨u, hu⟩ := h 0 y
-    rw [dtState_eq, mulVec_zero, zero_add,
+    rw [dtState_eq_pow_mulVec_add_sum, mulVec_zero, zero_add,
       sum_rev_pow A B N (fun k => u k)] at hu
     exact ⟨fun p => u p.1.rev p.2, by rw [ctrbMatrixN_mulVec, ← hu]⟩
   · intro h x₀ x₁
     obtain ⟨v, hv⟩ := h (x₁ - A ^ N *ᵥ x₀)
     refine ⟨fun k j => if hk : k < N then v (Fin.rev ⟨k, hk⟩, j) else 0, ?_⟩
-    rw [dtState_eq,
+    rw [dtState_eq_pow_mulVec_add_sum,
       sum_rev_pow A B N (fun k j => if hk : (k : ℕ) < N then v (Fin.rev ⟨k, hk⟩, j) else 0)]
     simp only [Fin.is_lt, dite_true, Fin.eta, Fin.rev_rev]
     rw [← ctrbMatrixN_mulVec, hv, add_sub_cancel]
@@ -2399,7 +1986,7 @@ lemma pow_mul_mulVec_mem_range_N (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (F
 lemma dtState_eq_ctrb (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
     (x₀ : Fin n → ℝ) (u : ℕ → Fin m → ℝ) (N : ℕ) :
     dtState A B x₀ u N = A ^ N *ᵥ x₀ + ctrbMatrixN A B N *ᵥ fun p => u p.1.rev p.2 := by
-  rw [dtState_eq, sum_rev_pow A B N (fun k => u k), ctrbMatrixN_mulVec]
+  rw [dtState_eq_pow_mulVec_add_sum, sum_rev_pow A B N (fun k => u k), ctrbMatrixN_mulVec]
 
 /-- Helper: reachable from the origin in `N` steps iff `rank 𝒞_N = n` (the proof of
 `dt_reachableFromZero_iff`). -/
@@ -2741,7 +2328,7 @@ controllability matrix `𝒞_N` has rank `n`. ControlLib's
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 13.11. -/
 @[blueprint "thm:dt-reachableFromZero-iff"
-  (title := "Discrete time: reachable in N steps iff rank C_N = n")
+  (title := "Discrete time: reachable in $N$ steps iff $\\mathcal{C}_N$ has rank $n$")
   (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$ and
     $N \in \mathbb{N}$. The system $x(t+1) = Ax(t) + Bu(t)$ is reachable in $N$ steps, that is,
     for every $x_1 \in \mathbb{R}^n$ there is an input sequence $u(0), u(1), \dots$ whose solution
@@ -3671,14 +3258,16 @@ lemma exists_isJordanForm_conj (A : Matrix (Fin n) (Fin n) ℂ) :
   have := hfin.fintype
   let e := Fintype.equivFin (spectrum ℂ A)
   let lam : Fin (Fintype.card (spectrum ℂ A)) → ℂ := fun i => (e.symm i : ℂ)
-  have hlam : Function.Injective lam := Subtype.val_injective.comp e.symm.injective
   have hσ : Set.range lam = spectrum ℂ A := by
     ext z
     constructor
     · rintro ⟨i, rfl⟩; exact (e.symm i).2
     · intro hz; exact ⟨e ⟨z, hz⟩, by simp [lam]⟩
-  obtain ⟨q, ev, k, h, M, -, -, hM, -, hJ, -⟩ :=
-    jordan_form A lam hlam hσ
+  obtain ⟨q, ev, k, h, M, hM, hA⟩ := exists_eq_mul_jordanMatrix_mul_inv A lam hσ
+  have hJ : M⁻¹ * A * M =
+      jordanMatrix (fun b => lam (ev b)) k (finSigmaFinEquiv.trans (finCongr h)) := by
+    rw [hA, Matrix.mul_assoc, Matrix.nonsing_inv_mul_cancel_right _ _ hM,
+      Matrix.nonsing_inv_mul_cancel_left _ _ hM]
   exact ⟨M, hM, hJ ▸ isJordanForm_jordanMatrix _ k h⟩
 
 /-- For any `T > 0`, `(A, B)` is controllable on `[0, T]` (`ControllableOn`) if and only if, for
@@ -4758,8 +4347,8 @@ from it. -/
 -- The Lyapunov equation determines the infinite-horizon Gramian
 /-- If `A` is Hurwitz, every solution `W` of the Lyapunov equation `AW + WAᵀ = −BBᵀ` equals the
 infinite-horizon Gramian `W_{c,∞} = gramianInf A B`: the solution is unique among all matrices,
-symmetric or not. The chapter 10 port has the uniqueness only among symmetric solutions
-(`eq_integral_exp_transpose_mul_mul_exp_of_lyapunov_eq`, applied to `Aᵀ` and `Q = BBᵀ`).
+symmetric or not. This is `eq_integral_exp_transpose_mul_mul_exp_of_lyapunov_eq` applied to `Aᵀ`
+and `Q = BBᵀ`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 13.4. -/
@@ -5549,7 +5138,7 @@ theorem controllableOn_tfae {m : ℕ} (A : Matrix (Fin n) (Fin n) ℝ)
 -- Controllability of LTI systems: the Hurwitz clause
 /-- If `A` is Hurwitz and `W` solves the Lyapunov equation `AW + WAᵀ = -BBᵀ`, then `(A, B)` is
 controllable on `[0, T]`, `T > 0`, if and only if `W` is positive definite. The chapter 10 port
-identifies such a `W` (when symmetric) with `∫₀^∞ e^{At}BBᵀe^{Aᵀt} dt`
+identifies such a `W` with `∫₀^∞ e^{At}BBᵀe^{Aᵀt} dt`
 (`eq_integral_exp_transpose_mul_mul_exp_of_lyapunov_eq`, applied to `Aᵀ` and `Q = BBᵀ`).
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*

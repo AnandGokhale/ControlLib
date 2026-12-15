@@ -274,6 +274,46 @@ lemma riccatiStep_eq_gain (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (
     abel
   rw [e, h0, Matrix.mul_zero, add_zero, hJ1]
 
+/-- The quadratic term of one Riccati step: for symmetric `R` and `P`, the gain
+`K = lqrGain A B R P` satisfies `Kᵀ(R + BᵀPB)K = Q + AᵀPA - P⁺`, `P⁺ = riccatiStep A B Q R P`.
+Invertibility of `R + BᵀPB` is not needed. -/
+@[blueprint "lem:transpose-lqrGain-mul-mul-lqrGain"
+  (title := "The quadratic term of one Riccati step")
+  (latexEnv := "lemma")
+  (statement := /-- Let $A, Q \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$, and let
+    $R \in \mathbb{R}^{m\times m}$ and $P \in \mathbb{R}^{n\times n}$ be symmetric. Let
+    $S = R + B^{\mathsf{T}} PB$, let $K = -S^{-1}B^{\mathsf{T}} PA$ (\cref{def:lqrGain}) and let
+    $P^+$ be the Riccati step of $P$ for $(A, B, Q, R)$ (\cref{def:riccatiStep}). Then
+    \[
+    K^{\mathsf{T}} SK = Q + A^{\mathsf{T}} PA - P^+ .
+    \]
+    If $S$ is singular, this holds with the convention $S^{-1} = 0$.
+  -/)
+  (proof := /-- $S$ is symmetric, so $K^{\mathsf{T}} = -A^{\mathsf{T}} PBS^{-1}$ and
+    $K^{\mathsf{T}} SK = A^{\mathsf{T}} PB\,S^{-1}SS^{-1}B^{\mathsf{T}} PA =
+    A^{\mathsf{T}} PBS^{-1}B^{\mathsf{T}} PA$, the term subtracted in $P^+$. -/)]
+theorem transpose_lqrGain_mul_mul_lqrGain (A : Matrix (Fin n) (Fin n) ℝ)
+    (B : Matrix (Fin n) (Fin m) ℝ) (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ)
+    (P : Matrix (Fin n) (Fin n) ℝ) (hR : Rᵀ = R) (hP : Pᵀ = P) :
+    (lqrGain A B R P)ᵀ * (R + Bᵀ * P * B) * lqrGain A B R P =
+      Q + Aᵀ * P * A - riccatiStep A B Q R P := by
+  have hSs : (R + Bᵀ * P * B)ᵀ = R + Bᵀ * P * B := by
+    simp only [transpose_add, transpose_mul, transpose_transpose, hR, hP, Matrix.mul_assoc]
+  have hstep : riccatiStep A B Q R P =
+      Q + Aᵀ * P * A - Aᵀ * P * B * (R + Bᵀ * P * B)⁻¹ * Bᵀ * P * A := rfl
+  have hK : lqrGain A B R P = -((R + Bᵀ * P * B)⁻¹ * Bᵀ * P * A) := rfl
+  rw [hstep, hK, sub_sub_cancel]
+  generalize R + Bᵀ * P * B = S at hSs ⊢
+  have hinv : S⁻¹ * S * S⁻¹ = S⁻¹ := by
+    by_cases h : IsUnit S.det
+    · rw [nonsing_inv_mul _ h, Matrix.one_mul]
+    · simp [nonsing_inv_apply_not_isUnit _ h]
+  calc (-(S⁻¹ * Bᵀ * P * A))ᵀ * S * -(S⁻¹ * Bᵀ * P * A)
+      = Aᵀ * P * B * (S⁻¹ * S * S⁻¹) * Bᵀ * P * A := by
+        simp only [transpose_neg, transpose_mul, transpose_nonsing_inv, hSs, transpose_transpose,
+          hP, Matrix.neg_mul, Matrix.mul_neg, neg_neg, Matrix.mul_assoc]
+    _ = Aᵀ * P * B * S⁻¹ * Bᵀ * P * A := by rw [hinv]
+
 /-- Helper (no book label, l20:thm:riccati): completing the square in one step of the LQR
 recursion: `xᵀQx + uᵀRu + (Ax + Bu)ᵀP(Ax + Bu) = xᵀP⁺x + (u - Kx)ᵀS(u - Kx)` with
 `P⁺ = riccatiStep A B Q R P`, `S = R + BᵀPB`, `K = lqrGain A B R P`. -/
@@ -684,45 +724,6 @@ lemma lqrCost_eq_value_iff (hQ : ∀ t, (Q t).PosSemidef) (hR : ∀ t, (R t).Pos
     simp
 end
 
-/-- `l20:def:lqr` The finite-horizon LQR problem: for the input sequence `U = (u(0), …, u(N-1))`
-and the resulting states `x(0) = x₀, …, x(N)`, the LQR cost is
-`J(U) = ∑_{t=0}^{N-1} (x(t)ᵀQx(t) + u(t)ᵀRu(t)) + x(N)ᵀQ_f x(N)`, and the optimal cost `J⋆` is its
-least value over `U`.
-DECISION: `J(U)` is the approved `lqrCost (fun _ => Q) (fun _ => R) Q_f 0 N x u` of the trajectory
-`(x, u)`; `J⋆` is the approved `lqrValue … N 0 x₀` (an infimum: existence and uniqueness of the
-minimizer are l20:thm:riccati); "the minimizing sequence `u⋆`" and "optimal cost" are names; the
-definition's hypotheses (`N ≥ 1`, `Q, Q_f ≥ 0`, `R > 0`) are carried, though the identities do not
-need them. -/
-private theorem lqr_problem_spec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q Qf : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (N : ℕ) (_hN : 1 ≤ N)
-    (_hQ : Q.PosSemidef) (_hQf : Qf.PosSemidef) (_hR : R.PosDef) (x₀ : Fin n → ℝ) :
-    (∀ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ),
-      lqrCost (fun _ => Q) (fun _ => R) Qf 0 N x u =
-        (∑ t ∈ Finset.range N, (x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t))) + x N ⬝ᵥ (Qf *ᵥ x N)) ∧
-    lqrValue (fun _ => A) (fun _ => B) (fun _ => Q) (fun _ => R) Qf N 0 x₀ =
-      sInf {c | ∃ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ), x 0 = x₀ ∧
-        (∀ t < N, x (t + 1) = A *ᵥ x t + B *ᵥ u t) ∧
-        c = lqrCost (fun _ => Q) (fun _ => R) Qf 0 N x u} := by
-  refine ⟨fun x u => by simp only [lqrCost, Finset.range_eq_Ico], ?_⟩
-  unfold lqrValue
-  simp only [Finset.mem_Ico, zero_le, true_and]
-
-/-- `l20:def:value` The value function `V_t(z)`, for `t = 0, …, N` and `z ∈ ℝⁿ`: the infimum,
-over `u(t), …, u(N - 1)`, of `∑_{j=t}^{N-1} (x(j)ᵀQx(j) + u(j)ᵀRu(j)) + x(N)ᵀQ_f x(N)` subject to
-`x(t) = z` and `x(j + 1) = Ax(j) + Bu(j)` for `j = t, …, N - 1`.
-DECISION: `V_t` is the approved `lqrValue` at constant data; stated as its unfolding for
-`t ≤ N`. -/
-private theorem lqrValue_const_eq_sInf (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q Qf : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (N t : ℕ) (_ht : t ≤ N)
-    (z : Fin n → ℝ) :
-    lqrValue (fun _ => A) (fun _ => B) (fun _ => Q) (fun _ => R) Qf N t z =
-      sInf {c | ∃ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ), x t = z ∧
-        (∀ j, t ≤ j → j < N → x (j + 1) = A *ᵥ x j + B *ᵥ u j) ∧
-        c = (∑ j ∈ Finset.Ico t N, (x j ⬝ᵥ (Q *ᵥ x j) + u j ⬝ᵥ (R *ᵥ u j))) +
-          x N ⬝ᵥ (Qf *ᵥ x N)} := by
-  unfold lqrValue lqrCost
-  simp only [Finset.mem_Ico, and_imp]
-
 /-- `l20:thm:bellman` Principle of optimality (Bellman equation): for every `z` and every
 `t = N - 1, …, 0`, `V_t(z) = zᵀQz + inf_w (wᵀRw + V_{t+1}(Az + Bw))`, with `V_N(z) = zᵀQ_f z`;
 an input sequence from `(t, z)` attains `V_t(z)` iff `u(t)` attains the infimum and
@@ -831,57 +832,6 @@ private theorem quadratic_min_posDef (S : Matrix (Fin m) (Fin m) ℝ) (hS : S.Po
     rw [h3]
     simp only [wstar, dotProduct_neg]
     ring
-
-/-- `l20:thm:riccati` Finite-horizon LQR solution: with `P_N = Q_f` and the backward Riccati
-recursion `P_t = Q + AᵀP_{t+1}A - AᵀP_{t+1}B(R + BᵀP_{t+1}B)⁻¹BᵀP_{t+1}A`, each `P_t` is well
-defined, symmetric and positive semidefinite, and `V_t(z) = zᵀP_t z` for all `z` and
-`t = 0, …, N`; with `K_t = -(R + BᵀP_{t+1}B)⁻¹BᵀP_{t+1}A`, the unique optimal input sequence is
-`u⋆(t) = K_t x(t)`, and `J⋆ = V_0(x₀) = x₀ᵀP_0x₀`.
-DECISION: `P_t` is the approved `riccatiSeq` and `K_t` the approved `lqrGain A B R P_{t+1}`; "well
-defined" is `R + BᵀP_{t+1}B > 0` (so the inverse exists) for `t < N`; "symmetric and positive
-semidefinite" is `PosSemidef`; "unique optimal input" is the standing reading (an optimal
-trajectory from `x₀` exists, and a trajectory is optimal iff `u(t) = K_t x(t)` for `t < N`). -/
-private theorem lqr_riccati_solution (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q Qf : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (N : ℕ) (_hN : 1 ≤ N)
-    (hQ : Q.PosSemidef) (hQf : Qf.PosSemidef) (hR : R.PosDef) (x₀ : Fin n → ℝ) :
-    let P := riccatiSeq (fun _ => A) (fun _ => B) (fun _ => Q) (fun _ => R) Qf N
-    let K : ℕ → Matrix (Fin m) (Fin n) ℝ := fun t => lqrGain A B R (P (t + 1))
-    let V := lqrValue (fun _ => A) (fun _ => B) (fun _ => Q) (fun _ => R) Qf N
-    P N = Qf ∧
-    (∀ t < N, P t = Q + Aᵀ * P (t + 1) * A -
-      Aᵀ * P (t + 1) * B * (R + Bᵀ * P (t + 1) * B)⁻¹ * Bᵀ * P (t + 1) * A) ∧
-    (∀ t < N, (R + Bᵀ * P (t + 1) * B).PosDef) ∧
-    (∀ t ≤ N, (P t).PosSemidef) ∧
-    (∀ t ≤ N, ∀ z, V t z = z ⬝ᵥ (P t *ᵥ z)) ∧
-    (∀ t < N, K t = -((R + Bᵀ * P (t + 1) * B)⁻¹ * Bᵀ * P (t + 1) * A)) ∧
-    (∃ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ), x 0 = x₀ ∧
-      (∀ t < N, x (t + 1) = A *ᵥ x t + B *ᵥ u t) ∧
-      lqrCost (fun _ => Q) (fun _ => R) Qf 0 N x u = V 0 x₀) ∧
-    (∀ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ), x 0 = x₀ →
-      (∀ t < N, x (t + 1) = A *ᵥ x t + B *ᵥ u t) →
-      (lqrCost (fun _ => Q) (fun _ => R) Qf 0 N x u = V 0 x₀ ↔ ∀ t < N, u t = K t *ᵥ x t)) ∧
-    V 0 x₀ = x₀ ⬝ᵥ (P 0 *ᵥ x₀) := by
-  intro P K V
-  have hQ' : ∀ _ : ℕ, Q.PosSemidef := fun _ => hQ
-  have hR' : ∀ _ : ℕ, R.PosDef := fun _ => hR
-  have hval : ∀ t ≤ N, ∀ z, V t z = z ⬝ᵥ (P t *ᵥ z) :=
-    fun t ht z => lqrValue_eq_riccati hQ' hR' hQf ht z
-  refine ⟨riccatiSeq_self _ _ _ _ _ _, fun t ht => ?_, fun t ht =>
-    riccatiSeq_gain_posDef (A := fun _ => A) (B := fun _ => B) hQ' hR' hQf ht,
-    riccatiSeq_posSemidef hQ' hR' hQf, hval, fun t _ => rfl, ?_, ?_, hval 0 (Nat.zero_le N) x₀⟩
-  · change riccatiSeq (fun _ => A) (fun _ => B) (fun _ => Q) (fun _ => R) Qf N t = _
-    rw [riccatiSeq_of_lt _ _ _ _ _ N ht]
-    rfl
-  · obtain ⟨x, hx0, hx⟩ := lqr_feedback_traj (fun _ => A) (fun _ => B) K 0 x₀
-    refine ⟨x, fun j => K j *ᵥ x j, hx0, fun t _ => hx t (Nat.zero_le t), ?_⟩
-    rw [← hx0]
-    exact (lqrCost_eq_value_iff hQ' hR' hQf (Nat.zero_le N) x _
-      (fun j _ _ => hx j (Nat.zero_le j))).mpr (fun j _ _ => rfl)
-  · intro x u hx0 hx
-    rw [← hx0]
-    have := lqrCost_eq_value_iff (A := fun _ => A) (B := fun _ => B) hQ' hR' hQf (Nat.zero_le N)
-      x u (fun j _ hj => hx j hj)
-    simpa only [zero_le, true_implies] using this
 
 /-- `l20:pro:joseph` Equivalent forms of the recursion: with `K_t` as in l20:thm:riccati,
 `P_t = Q + AᵀP_{t+1}(A + BK_t) = Q + K_tᵀRK_t + (A + BK_t)ᵀP_{t+1}(A + BK_t)`.
@@ -1157,215 +1107,6 @@ private theorem lqr_tracking (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n
 end S31
 
 /-! ## From `LinearSystemsBook/Ch20.lean` (the chapter file's own proofs) -/
-
-section SChap
-
-open Matrix MeasureTheory intervalIntegral Filter Topology Polynomial Asymptotics
-open scoped Matrix
-variable {n m p : ℕ}
-attribute [-simp] Matrix.transpose_of
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l20:def:lqr` The finite-horizon LQR problem: for the input sequence `U = (u(0), …, u(N-1))`
-and the resulting states `x(0) = x₀, …, x(N)`, the LQR cost is
-`J(U) = ∑_{t=0}^{N-1} (x(t)ᵀQx(t) + u(t)ᵀRu(t)) + x(N)ᵀQ_f x(N)`, and the optimal cost `J⋆` is its
-least value over `U`.
-DECISION: `J(U)` is the approved `lqrCost (fun _ => Q) (fun _ => R) Q_f 0 N x u` of the trajectory
-`(x, u)`; `J⋆` is the approved `lqrValue … N 0 x₀` (an infimum: existence and uniqueness of the
-minimizer are l20:thm:riccati); "the minimizing sequence `u⋆`" and "optimal cost" are names; the
-definition's hypotheses (`N ≥ 1`, `Q, Q_f ≥ 0`, `R > 0`) are carried, though the identities do not
-need them. -/
-private theorem lqr_spec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q Qf : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (N : ℕ) (_hN : 1 ≤ N)
-    (_hQ : Q.PosSemidef) (_hQf : Qf.PosSemidef) (_hR : R.PosDef) (x₀ : Fin n → ℝ) :
-    (∀ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ),
-      lqrCost (fun _ => Q) (fun _ => R) Qf 0 N x u =
-        (∑ t ∈ Finset.range N, (x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t))) + x N ⬝ᵥ (Qf *ᵥ x N)) ∧
-    lqrValue (fun _ => A) (fun _ => B) (fun _ => Q) (fun _ => R) Qf N 0 x₀ =
-      sInf {c | ∃ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ), x 0 = x₀ ∧
-        (∀ t < N, x (t + 1) = A *ᵥ x t + B *ᵥ u t) ∧
-        c = lqrCost (fun _ => Q) (fun _ => R) Qf 0 N x u} :=
-  LinearSystems.lqr_problem_spec A B Q Qf R N _hN _hQ _hQf _hR x₀
-
-/-- `l20:def:value` The value function `V_t(z)`, for `t = 0, …, N` and `z ∈ ℝⁿ`: the infimum,
-over `u(t), …, u(N - 1)`, of `∑_{j=t}^{N-1} (x(j)ᵀQx(j) + u(j)ᵀRu(j)) + x(N)ᵀQ_f x(N)` subject to
-`x(t) = z` and `x(j + 1) = Ax(j) + Bu(j)` for `j = t, …, N - 1`.
-DECISION: `V_t` is the approved `lqrValue` at constant data; stated as its unfolding for
-`t ≤ N`. -/
-private theorem value_spec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q Qf : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (N t : ℕ) (_ht : t ≤ N)
-    (z : Fin n → ℝ) :
-    lqrValue (fun _ => A) (fun _ => B) (fun _ => Q) (fun _ => R) Qf N t z =
-      sInf {c | ∃ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ), x t = z ∧
-        (∀ j, t ≤ j → j < N → x (j + 1) = A *ᵥ x j + B *ᵥ u j) ∧
-        c = (∑ j ∈ Finset.Ico t N, (x j ⬝ᵥ (Q *ᵥ x j) + u j ⬝ᵥ (R *ᵥ u j))) +
-          x N ⬝ᵥ (Qf *ᵥ x N)} :=
-  LinearSystems.lqrValue_const_eq_sInf A B Q Qf R N t _ht z
-
-/-- `l20:thm:bellman` Principle of optimality (Bellman equation): for every `z` and every
-`t = N - 1, …, 0`, `V_t(z) = zᵀQz + inf_w (wᵀRw + V_{t+1}(Az + Bw))`, with `V_N(z) = zᵀQ_f z`;
-an input sequence from `(t, z)` attains `V_t(z)` iff `u(t)` attains the infimum and
-`u(t + 1), …, u(N - 1)` attain `V_{t+1}(x(t + 1))` from `x(t + 1) = Az + Bu(t)`.
-DECISION: the standing weights hypotheses (`Q, Q_f ≥ 0`, `R > 0`) are assumed; the infimum over
-`w` is `⨅ w`; "attains" means the cost of the trajectory equals the value (resp. the expression at
-`u(t)` equals the infimum); trajectories from `(t, z)` follow the standing convention. -/
-private theorem bellman (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q Qf : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (N : ℕ)
-    (hQ : Q.PosSemidef) (hQf : Qf.PosSemidef) (hR : R.PosDef) :
-    let V := lqrValue (fun _ => A) (fun _ => B) (fun _ => Q) (fun _ => R) Qf N
-    (∀ z, V N z = z ⬝ᵥ (Qf *ᵥ z)) ∧
-    (∀ t < N, ∀ z, V t z = z ⬝ᵥ (Q *ᵥ z) +
-      ⨅ w : Fin m → ℝ, (w ⬝ᵥ (R *ᵥ w) + V (t + 1) (A *ᵥ z + B *ᵥ w))) ∧
-    (∀ t < N, ∀ (z : Fin n → ℝ) (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ),
-      x t = z → (∀ j, t ≤ j → j < N → x (j + 1) = A *ᵥ x j + B *ᵥ u j) →
-      (lqrCost (fun _ => Q) (fun _ => R) Qf t N x u = V t z ↔
-        (u t ⬝ᵥ (R *ᵥ u t) + V (t + 1) (A *ᵥ z + B *ᵥ u t) =
-            ⨅ w : Fin m → ℝ, (w ⬝ᵥ (R *ᵥ w) + V (t + 1) (A *ᵥ z + B *ᵥ w))) ∧
-        lqrCost (fun _ => Q) (fun _ => R) Qf (t + 1) N x u = V (t + 1) (x (t + 1)))) :=
-  LinearSystems.lqrValue_bellman A B Q Qf R N hQ hQf hR
-
-/-- `l20:lem:quadmin` Minimizing a quadratic: for `S = Sᵀ > 0`, `b ∈ ℝᵐ`, `c ∈ ℝ`, the function
-`f(w) = wᵀSw + 2bᵀw + c` has the unique minimizer `w⋆ = -S⁻¹b`, with minimum value
-`f(w⋆) = c - bᵀS⁻¹b`. -/
-private theorem quadmin (S : Matrix (Fin m) (Fin m) ℝ) (hS : S.PosDef) (b : Fin m → ℝ) (c : ℝ) :
-    let f : (Fin m → ℝ) → ℝ := fun w => w ⬝ᵥ (S *ᵥ w) + 2 * (b ⬝ᵥ w) + c
-    let wstar : Fin m → ℝ := -(S⁻¹ *ᵥ b)
-    (∀ w, f wstar ≤ f w) ∧ (∀ w, f w = f wstar → w = wstar) ∧
-    f wstar = c - b ⬝ᵥ (S⁻¹ *ᵥ b) :=
-  LinearSystems.quadratic_min_posDef S hS b c
-
-/-- `l20:thm:riccati` Finite-horizon LQR solution: with `P_N = Q_f` and the backward Riccati
-recursion `P_t = Q + AᵀP_{t+1}A - AᵀP_{t+1}B(R + BᵀP_{t+1}B)⁻¹BᵀP_{t+1}A`, each `P_t` is well
-defined, symmetric and positive semidefinite, and `V_t(z) = zᵀP_t z` for all `z` and
-`t = 0, …, N`; with `K_t = -(R + BᵀP_{t+1}B)⁻¹BᵀP_{t+1}A`, the unique optimal input sequence is
-`u⋆(t) = K_t x(t)`, and `J⋆ = V_0(x₀) = x₀ᵀP_0x₀`.
-DECISION: `P_t` is the approved `riccatiSeq` and `K_t` the approved `lqrGain A B R P_{t+1}`; "well
-defined" is `R + BᵀP_{t+1}B > 0` (so the inverse exists) for `t < N`; "symmetric and positive
-semidefinite" is `PosSemidef`; "unique optimal input" is the standing reading (an optimal
-trajectory from `x₀` exists, and a trajectory is optimal iff `u(t) = K_t x(t)` for `t < N`). -/
-private theorem riccati (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q Qf : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (N : ℕ) (_hN : 1 ≤ N)
-    (hQ : Q.PosSemidef) (hQf : Qf.PosSemidef) (hR : R.PosDef) (x₀ : Fin n → ℝ) :
-    let P := riccatiSeq (fun _ => A) (fun _ => B) (fun _ => Q) (fun _ => R) Qf N
-    let K : ℕ → Matrix (Fin m) (Fin n) ℝ := fun t => lqrGain A B R (P (t + 1))
-    let V := lqrValue (fun _ => A) (fun _ => B) (fun _ => Q) (fun _ => R) Qf N
-    P N = Qf ∧
-    (∀ t < N, P t = Q + Aᵀ * P (t + 1) * A -
-      Aᵀ * P (t + 1) * B * (R + Bᵀ * P (t + 1) * B)⁻¹ * Bᵀ * P (t + 1) * A) ∧
-    (∀ t < N, (R + Bᵀ * P (t + 1) * B).PosDef) ∧
-    (∀ t ≤ N, (P t).PosSemidef) ∧
-    (∀ t ≤ N, ∀ z, V t z = z ⬝ᵥ (P t *ᵥ z)) ∧
-    (∀ t < N, K t = -((R + Bᵀ * P (t + 1) * B)⁻¹ * Bᵀ * P (t + 1) * A)) ∧
-    (∃ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ), x 0 = x₀ ∧
-      (∀ t < N, x (t + 1) = A *ᵥ x t + B *ᵥ u t) ∧
-      lqrCost (fun _ => Q) (fun _ => R) Qf 0 N x u = V 0 x₀) ∧
-    (∀ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ), x 0 = x₀ →
-      (∀ t < N, x (t + 1) = A *ᵥ x t + B *ᵥ u t) →
-      (lqrCost (fun _ => Q) (fun _ => R) Qf 0 N x u = V 0 x₀ ↔ ∀ t < N, u t = K t *ᵥ x t)) ∧
-    V 0 x₀ = x₀ ⬝ᵥ (P 0 *ᵥ x₀) :=
-  LinearSystems.lqr_riccati_solution A B Q Qf R N _hN hQ hQf hR x₀
-
-/-- `l20:pro:joseph` Equivalent forms of the recursion: with `K_t` as in l20:thm:riccati,
-`P_t = Q + AᵀP_{t+1}(A + BK_t) = Q + K_tᵀRK_t + (A + BK_t)ᵀP_{t+1}(A + BK_t)`.
-DECISION: under the hypotheses of l20:thm:riccati ("with `K_t` as in"), for `t = 0, …, N - 1`. -/
-private theorem joseph (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q Qf : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (N : ℕ) (_hN : 1 ≤ N)
-    (hQ : Q.PosSemidef) (hQf : Qf.PosSemidef) (hR : R.PosDef) :
-    let P := riccatiSeq (fun _ => A) (fun _ => B) (fun _ => Q) (fun _ => R) Qf N
-    let K : ℕ → Matrix (Fin m) (Fin n) ℝ := fun t => lqrGain A B R (P (t + 1))
-    ∀ t < N,
-      P t = Q + Aᵀ * P (t + 1) * (A + B * K t) ∧
-      P t = Q + (K t)ᵀ * R * K t + (A + B * K t)ᵀ * P (t + 1) * (A + B * K t) :=
-  LinearSystems.riccatiSeq_joseph A B Q Qf R N _hN hQ hQf hR
-
-/-- `l20:thm:ltv` Time-varying LQR: for `x(t + 1) = A_t x(t) + B_t u(t)` with cost
-`∑_{t=0}^{N-1} (x(t)ᵀQ_t x(t) + u(t)ᵀR_t u(t)) + x(N)ᵀQ_f x(N)`, `Q_t = Q_tᵀ ≥ 0`,
-`R_t = R_tᵀ > 0` for every `t`, `Q_f = Q_fᵀ ≥ 0`, the value functions are `V_t(z) = zᵀP_t z` with
-`P_N = Q_f` and `P_t = Q_t + A_tᵀP_{t+1}A_t - A_tᵀP_{t+1}B_t(R_t + B_tᵀP_{t+1}B_t)⁻¹B_tᵀP_{t+1}A_t`;
-the unique optimal input is `u⋆(t) = K_t x(t)` with
-`K_t = -(R_t + B_tᵀP_{t+1}B_t)⁻¹B_tᵀP_{t+1}A_t`, and `J⋆ = V_0(x₀) = x₀ᵀP_0x₀`.
-DECISION: the same approved definitions as l20:thm:riccati with time-indexed data; the hypotheses on
-`Q_t`, `R_t` are for every `t` (only `t < N` matter); the horizon is `N ≥ 1` (standing); "unique
-optimal input" is the standing reading. -/
-private theorem ltv (A : ℕ → Matrix (Fin n) (Fin n) ℝ) (B : ℕ → Matrix (Fin n) (Fin m) ℝ)
-    (Q : ℕ → Matrix (Fin n) (Fin n) ℝ) (R : ℕ → Matrix (Fin m) (Fin m) ℝ)
-    (Qf : Matrix (Fin n) (Fin n) ℝ) (N : ℕ) (_hN : 1 ≤ N)
-    (hQ : ∀ t, (Q t).PosSemidef) (hR : ∀ t, (R t).PosDef) (hQf : Qf.PosSemidef)
-    (x₀ : Fin n → ℝ) :
-    let P := riccatiSeq A B Q R Qf N
-    let K : ℕ → Matrix (Fin m) (Fin n) ℝ := fun t => lqrGain (A t) (B t) (R t) (P (t + 1))
-    let V := lqrValue A B Q R Qf N
-    (∀ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ),
-      lqrCost Q R Qf 0 N x u =
-        (∑ t ∈ Finset.range N, (x t ⬝ᵥ (Q t *ᵥ x t) + u t ⬝ᵥ (R t *ᵥ u t))) +
-          x N ⬝ᵥ (Qf *ᵥ x N)) ∧
-    P N = Qf ∧
-    (∀ t < N, P t = Q t + (A t)ᵀ * P (t + 1) * A t -
-      (A t)ᵀ * P (t + 1) * B t * (R t + (B t)ᵀ * P (t + 1) * B t)⁻¹ * (B t)ᵀ * P (t + 1) * A t) ∧
-    (∀ t ≤ N, ∀ z, V t z = z ⬝ᵥ (P t *ᵥ z)) ∧
-    (∀ t < N, K t = -((R t + (B t)ᵀ * P (t + 1) * B t)⁻¹ * (B t)ᵀ * P (t + 1) * A t)) ∧
-    (∃ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ), x 0 = x₀ ∧
-      (∀ t < N, x (t + 1) = A t *ᵥ x t + B t *ᵥ u t) ∧ lqrCost Q R Qf 0 N x u = V 0 x₀) ∧
-    (∀ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ), x 0 = x₀ →
-      (∀ t < N, x (t + 1) = A t *ᵥ x t + B t *ᵥ u t) →
-      (lqrCost Q R Qf 0 N x u = V 0 x₀ ↔ ∀ t < N, u t = K t *ᵥ x t)) ∧
-    V 0 x₀ = x₀ ⬝ᵥ (P 0 *ᵥ x₀) :=
-  LinearSystems.lqr_riccati_solution_ltv A B Q R Qf N _hN hQ hR hQf x₀
-
-/-- `l20:def:tracking` The LQR tracking problem: given desired states `x̄_0, …, x̄_N` and inputs
-`ū_0, …, ū_{N-1}`, minimize
-`J(U) = ∑_{t=0}^{N-1} ((x(t) - x̄_t)ᵀQ(x(t) - x̄_t) + (u(t) - ū_t)ᵀR(u(t) - ū_t))
-+ (x(N) - x̄_N)ᵀQ_f(x(N) - x̄_N)` subject to `x(t + 1) = Ax(t) + Bu(t)`, `x(0) = x₀`.
-DECISION: the tracking cost is the approved `lqrCost` of the deviations `x - x̄`, `u - ū`; the
-problem's optimal cost is the infimum over trajectories from `x₀`, written out (no new
-definition). -/
-private theorem tracking_spec (Q Qf : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (N :
-    ℕ)
-    (xb x : ℕ → Fin n → ℝ) (ub u : ℕ → Fin m → ℝ) :
-    lqrCost (fun _ => Q) (fun _ => R) Qf 0 N (x - xb) (u - ub) =
-      (∑ t ∈ Finset.range N, ((x t - xb t) ⬝ᵥ (Q *ᵥ (x t - xb t)) +
-        (u t - ub t) ⬝ᵥ (R *ᵥ (u t - ub t)))) + (x N - xb N) ⬝ᵥ (Qf *ᵥ (x N - xb N)) :=
-  LinearSystems.lqrCost_tracking_eq Q Qf R N xb x ub u
-
-/-- `l20:thm:tracking` LQR tracking: the value functions of the tracking problem are
-`V_t(z) = zᵀP_t z + 2q_tᵀz + r_t`, with `P_t`, `K_t` those of l20:thm:riccati and, with
-`S_t = R + BᵀP_{t+1}B`, `q_N = -Q_f x̄_N`, `r_N = x̄_Nᵀ Q_f x̄_N`, and for `t = N - 1, …, 0`
-`q_t = -Qx̄_t + (A + BK_t)ᵀq_{t+1} - K_tᵀRū_t`,
-`r_t = x̄_tᵀQx̄_t + ū_tᵀRū_t + r_{t+1} - g_tᵀS_t⁻¹g_t`, `g_t = Bᵀq_{t+1} - Rū_t`; the unique optimal
-input is `u(t) = K_t x(t) + κ_t`, `κ_t = -S_t⁻¹g_t`, and `J⋆ = V_0(x₀) = x₀ᵀP_0x₀ + 2q_0ᵀx₀ + r_0`.
-DECISION: the tracking value function `V_t(z)` is the infimum of the tracking cost-to-go from
-`(t, z)` (written out with `lqrCost` of the deviations); `q`, `r` are any sequences satisfying the
-recursion (they are then unique); the hypotheses of l20:thm:riccati are assumed; "unique optimal
-input" is the standing reading. -/
-private theorem tracking (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (Q Qf : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (N : ℕ) (_hN : 1 ≤ N)
-    (hQ : Q.PosSemidef) (hQf : Qf.PosSemidef) (hR : R.PosDef) (x₀ : Fin n → ℝ)
-    (xb : ℕ → Fin n → ℝ) (ub : ℕ → Fin m → ℝ) (q : ℕ → Fin n → ℝ) (r : ℕ → ℝ) :
-    let P := riccatiSeq (fun _ => A) (fun _ => B) (fun _ => Q) (fun _ => R) Qf N
-    let K : ℕ → Matrix (Fin m) (Fin n) ℝ := fun t => lqrGain A B R (P (t + 1))
-    let S : ℕ → Matrix (Fin m) (Fin m) ℝ := fun t => R + Bᵀ * P (t + 1) * B
-    let g : ℕ → Fin m → ℝ := fun t => Bᵀ *ᵥ q (t + 1) - R *ᵥ ub t
-    let κ : ℕ → Fin m → ℝ := fun t => -((S t)⁻¹ *ᵥ g t)
-    let V : ℕ → (Fin n → ℝ) → ℝ := fun t z =>
-      sInf {c | ∃ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ), x t = z ∧
-        (∀ j, t ≤ j → j < N → x (j + 1) = A *ᵥ x j + B *ᵥ u j) ∧
-        c = lqrCost (fun _ => Q) (fun _ => R) Qf t N (x - xb) (u - ub)}
-    q N = -(Qf *ᵥ xb N) → r N = xb N ⬝ᵥ (Qf *ᵥ xb N) →
-    (∀ t < N, q t = -(Q *ᵥ xb t) + (A + B * K t)ᵀ *ᵥ q (t + 1) - (K t)ᵀ *ᵥ (R *ᵥ ub t)) →
-    (∀ t < N, r t = xb t ⬝ᵥ (Q *ᵥ xb t) + ub t ⬝ᵥ (R *ᵥ ub t) + r (t + 1) -
-      g t ⬝ᵥ ((S t)⁻¹ *ᵥ g t)) →
-    (∀ t ≤ N, ∀ z, V t z = z ⬝ᵥ (P t *ᵥ z) + 2 * (q t ⬝ᵥ z) + r t) ∧
-    (∃ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ), x 0 = x₀ ∧
-      (∀ t < N, x (t + 1) = A *ᵥ x t + B *ᵥ u t) ∧
-      lqrCost (fun _ => Q) (fun _ => R) Qf 0 N (x - xb) (u - ub) = V 0 x₀) ∧
-    (∀ (x : ℕ → Fin n → ℝ) (u : ℕ → Fin m → ℝ), x 0 = x₀ →
-      (∀ t < N, x (t + 1) = A *ᵥ x t + B *ᵥ u t) →
-      (lqrCost (fun _ => Q) (fun _ => R) Qf 0 N (x - xb) (u - ub) = V 0 x₀ ↔
-        ∀ t < N, u t = K t *ᵥ x t + κ t)) ∧
-    V 0 x₀ = x₀ ⬝ᵥ (P 0 *ᵥ x₀) + 2 * (q 0 ⬝ᵥ x₀) + r 0 :=
-  LinearSystems.lqr_tracking A B Q Qf R N _hN hQ hQf hR x₀ xb ub q r
-
-end SChap
 
 section PartsA
 
@@ -1691,8 +1432,9 @@ variable {n m p : ℕ}
 time-varying LQR)
 
 Each theorem below is one part of one of George's results above (the equivalent forms of the
-recursion, Proposition 20.1, `joseph`; time-varying LQR, Theorem 20.3, `ltv`), stated as he
-states it and proved from it. Most parts of Theorem 20.3 get no theorem here:
+recursion, Proposition 20.1, `riccatiSeq_joseph`; time-varying LQR, Theorem 20.3,
+`lqr_riccati_solution_ltv`), stated as he states it and proved from it. Most parts of
+Theorem 20.3 get no theorem here:
 - the cost `J(U) = ∑_{t=0}^{N-1} (x(t)ᵀQ_t x(t) + u(t)ᵀR_t u(t)) + x(N)ᵀQ_f x(N)` is the
   unfolding of `lqrCost` at `t = 0`;
 - `P_N = Q_f` and the recursion `P_t = Q_t + A_tᵀP_{t+1}A_t - …` are the defining equations of
@@ -1753,7 +1495,7 @@ theorem riccatiSeq_eq_closedLoop (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (F
     let P := riccatiSeq (fun _ => A) (fun _ => B) (fun _ => Q) (fun _ => R) Qf N
     let K : ℕ → Matrix (Fin m) (Fin n) ℝ := fun t => lqrGain A B R (P (t + 1))
     P t = Q + Aᵀ * P (t + 1) * (A + B * K t) :=
-  (joseph A B Q Qf R N hN hQ hQf hR t ht).1
+  (riccatiSeq_joseph A B Q Qf R N hN hQ hQf hR t ht).1
 
 -- The Joseph form: P_t = Q + K_tᵀRK_t + (A + BK_t)ᵀP_{t+1}(A + BK_t)
 /-- For `t < N`, the Riccati matrix has the Joseph form
@@ -1800,7 +1542,7 @@ theorem riccatiSeq_eq_josephForm (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (F
     let P := riccatiSeq (fun _ => A) (fun _ => B) (fun _ => Q) (fun _ => R) Qf N
     let K : ℕ → Matrix (Fin m) (Fin n) ℝ := fun t => lqrGain A B R (P (t + 1))
     P t = Q + (K t)ᵀ * R * K t + (A + B * K t)ᵀ * P (t + 1) * (A + B * K t) :=
-  (joseph A B Q Qf R N hN hQ hQf hR t ht).2
+  (riccatiSeq_joseph A B Q Qf R N hN hQ hQf hR t ht).2
 
 /-! ### Time-varying LQR (Theorem 20.3) -/
 
@@ -1846,7 +1588,8 @@ theorem exists_lqrCost_eq_lqrValue_ltv (A : ℕ → Matrix (Fin n) (Fin n) ℝ)
     ∃ x ∈ {y : ℕ → Fin n → ℝ | y 0 = x₀}, ∃ u : ℕ → Fin m → ℝ,
       (∀ t < N, x (t + 1) = A t *ᵥ x t + B t *ᵥ u t) ∧
         lqrCost Q R Qf 0 N x u = lqrValue A B Q R Qf N 0 x₀ := by
-  obtain ⟨x, u, h0, hx, hc⟩ := (ltv A B Q R Qf N hN hQ hR hQf x₀).2.2.2.2.2.1
+  obtain ⟨x, u, h0, hx, hc⟩ :=
+    (lqr_riccati_solution_ltv A B Q R Qf N hN hQ hR hQf x₀).2.2.2.2.2.1
   exact ⟨x, h0, u, hx, hc⟩
 
 end PartsC

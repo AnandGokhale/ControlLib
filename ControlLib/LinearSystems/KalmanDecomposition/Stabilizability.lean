@@ -178,103 +178,6 @@ lemma mem_spectrum_iff_rank_lt {K : Type*} [Field K] {r : ℕ} (M : Matrix (Fin 
 
 end S7
 
-/-! ## From `Stability/Lyapunov.lean` -/
-
-section S11
-
-open Matrix MeasureTheory intervalIntegral Filter Topology
-open scoped Matrix
-variable {n m p : ℕ}
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l10:pro:qderivative` For `P = Pᵀ` and `V(x) = xᵀPx`, the derivative of `V` along the
-trajectories of `ẋ = Ax` is `V̇(x) = xᵀ(AᵀP + PA)x`, and `AᵀP + PA` is symmetric. -/
-private theorem lieDeriv_quadForm_linear (A P : Matrix (Fin n) (Fin n) ℝ) (hP : Pᵀ = P) :
-    (∀ x : Fin n → ℝ, lieDeriv (fun y => y ⬝ᵥ (P *ᵥ y)) (fun y => A *ᵥ y) x =
-      x ⬝ᵥ ((Aᵀ * P + P * A) *ᵥ x)) ∧
-    (Aᵀ * P + P * A)ᵀ = Aᵀ * P + P * A := by
-  refine ⟨fun x => ?_, ?_⟩
-  · rw [lieDeriv_quadForm, add_mulVec, dotProduct_add, ← mulVec_mulVec, ← mulVec_mulVec,
-      dotProduct_mulVec x Aᵀ, vecMul_transpose]
-  · rw [transpose_add, transpose_mul, transpose_mul, transpose_transpose, hP, add_comm]
-
-open Polynomial (X C) in
-/-- `l10:thm:quadratic` (part: (ii)) If moreover `Q > 0` the origin is globally exponentially
-stable, with `‖x(t)‖₂ ≤ √(λ_max(P)/λ_min(P)) e^{-μt} ‖x₀‖₂`, `μ = λ_min(Q)/(2λ_max(P))`, for all
-`t ≥ 0` and all `x₀`.
-DECISION: as part (i); `λ_min(Q)` through an eigenvalue list of `Q`. -/
-private theorem isGloballyExponentiallyStable_linear_of_lyapunov_eq (A P Q : Matrix (Fin n) (Fin n)
-    ℝ)
-    (hP : P.PosDef)
-    (hPQ : Aᵀ * P + P * A = -Q) (lamP lamQ : Fin n → ℝ)
-    (hlamP : P.charpoly = ∏ i, (X - C (lamP i)))
-    (hlamQ : Q.charpoly = ∏ i, (X - C (lamQ i))) (hQ : Q.PosDef) :
-    IsGloballyExponentiallyStable (fun y => A *ᵥ y) Set.univ ∧
-    ∀ x : ℝ → Fin n → ℝ, IsODESolutionOn (fun y => A *ᵥ y) Set.univ (Set.Ici 0) x →
-      ∀ t, 0 ≤ t → Real.sqrt (x t ⬝ᵥ x t) ≤
-        Real.sqrt ((⨆ i, lamP i) / (⨅ i, lamP i)) *
-          Real.exp (-((⨅ i, lamQ i) / (2 * ⨆ i, lamP i)) * t) * Real.sqrt (x 0 ⬝ᵥ x 0) := by
-  have hPs : Pᵀ = P := transpose_eq_of_posSemidef hP.posSemidef
-  have hQs : Qᵀ = Q := transpose_eq_of_posSemidef hQ.posSemidef
-  have hb := quadForm_bounds_of_charpoly_eq_prod P hPs lamP hlamP
-  have hbQ := quadForm_bounds_of_charpoly_eq_prod Q hQs lamQ hlamQ
-  have hlpos := (definite_eigenvalue_test P hPs lamP hlamP).1.1 hP
-  have hlqpos := (definite_eigenvalue_test Q hQs lamQ hlamQ).1.1 hQ
-  have hbound : ∀ x : ℝ → Fin n → ℝ, IsODESolutionOn (fun y => A *ᵥ y) Set.univ (Set.Ici 0) x →
-      ∀ t, 0 ≤ t → Real.sqrt (x t ⬝ᵥ x t) ≤
-        Real.sqrt ((⨆ i, lamP i) / (⨅ i, lamP i)) *
-          Real.exp (-((⨅ i, lamQ i) / (2 * ⨆ i, lamP i)) * t) * Real.sqrt (x 0 ⬝ᵥ x 0) := by
-    intro x hx t ht
-    rcases Nat.eq_zero_or_pos n with rfl | hn
-    · rw [sqrt_dotProduct_fin_zero, sqrt_dotProduct_fin_zero, mul_zero]
-    have hmin := ciInf_pos_of_forall_pos hn lamP hlpos
-    have hmax : 0 < ⨆ i, lamP i := hmin.trans_le (ciInf_le_ciSup_fin hn lamP)
-    have hqmin := ciInf_pos_of_forall_pos hn lamQ hlqpos
-    set k := (⨅ i, lamQ i) / (⨆ i, lamP i)
-    have hV : x t ⬝ᵥ (P *ᵥ x t) ≤ Real.exp (-k * t) * (x 0 ⬝ᵥ (P *ᵥ x 0)) := by
-      refine le_exp_mul_of_deriv_le_neg_mul (fun s => x s ⬝ᵥ (P *ᵥ x s))
-        (fun s => x s ⬝ᵥ ((Aᵀ * P + P * A) *ᵥ x s)) k
-        (fun s hs => hasDerivWithinAt_quadForm_linear A P hPs (hx s hs).2)
-        (fun s _ => ?_) t ht
-      simp only [hPQ, neg_mulVec, dotProduct_neg]
-      have hq := (hbQ (x s)).1
-      have hp := (hb (x s)).2
-      have : k * (x s ⬝ᵥ (P *ᵥ x s)) ≤ (⨅ i, lamQ i) * (x s ⬝ᵥ x s) := by
-        simp only [k]
-        rw [div_mul_eq_mul_div, div_le_iff₀ hmax]
-        nlinarith
-      nlinarith
-    have h1 := (hb (x t)).1
-    have h2 := (hb (x 0)).2
-    have hE := Real.exp_pos (-k * t)
-    set E := Real.exp (-((⨅ i, lamQ i) / (2 * ⨆ i, lamP i)) * t)
-    have hE2 : E ^ 2 = Real.exp (-k * t) := by
-      simp only [E, k, ← Real.exp_nat_mul]; congr 1; field_simp; ring
-    have key : x t ⬝ᵥ x t ≤ (⨆ i, lamP i) / (⨅ i, lamP i) * E ^ 2 * (x 0 ⬝ᵥ x 0) := by
-      rw [hE2, div_mul_eq_mul_div, div_mul_eq_mul_div, le_div_iff₀ hmin]
-      have := mul_le_mul_of_nonneg_left h2 hE.le
-      nlinarith
-    have hE0 : 0 ≤ E := (Real.exp_pos _).le
-    rw [← Real.sqrt_sq hE0, ← Real.sqrt_mul (div_pos hmax hmin).le,
-      ← Real.sqrt_mul (by positivity)]
-    exact Real.sqrt_le_sqrt key
-  refine ⟨?_, hbound⟩
-  rcases Nat.eq_zero_or_pos n with rfl | hn
-  · refine ⟨1, 1, le_rfl, one_pos, fun x₀ => ⟨⟨_, isODESolutionOn_linear_expm A x₀,
-      by simp⟩, fun x _ _ t _ => ?_⟩⟩
-    rw [sqrt_dotProduct_fin_zero, sqrt_dotProduct_fin_zero, mul_zero]
-  have hmin := ciInf_pos_of_forall_pos hn lamP hlpos
-  have hmax : 0 < ⨆ i, lamP i := hmin.trans_le (ciInf_le_ciSup_fin hn lamP)
-  have hqmin := ciInf_pos_of_forall_pos hn lamQ hlqpos
-  refine ⟨Real.sqrt ((⨆ i, lamP i) / (⨅ i, lamP i)), (⨅ i, lamQ i) / (2 * ⨆ i, lamP i), ?_,
-    by positivity, fun x₀ => ⟨⟨_, isODESolutionOn_linear_expm A x₀, by simp⟩,
-    fun x hx h0 t ht => ?_⟩⟩
-  · rw [Real.one_le_sqrt, one_le_div hmin]
-    exact ciInf_le_ciSup_fin hn lamP
-  · rw [← h0]; exact hbound x hx t ht
-
-end S11
-
 /-! ## From `Structure/Controllability.lean` -/
 
 section S13
@@ -304,132 +207,7 @@ def ControllableIn (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) 
     Prop :=
   ∀ x₀ x₁ : Fin n → ℝ, ∃ u : ℕ → Fin m → ℝ, dtState A B x₀ u N = x₁
 
-/-- `l13:thm:pbheig` — NOT controllable iff some nonzero left
-eigenvector `η` of `A` (over `ℂ`) satisfies `ηᵀB = 0`. -/
-private theorem not_controllableOn_iff_exists_left_eigvec (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) {T : ℝ} (hT : 0 < T) :
-    ¬ ControllableOn A B T ↔
-      ∃ (η : Fin n → ℂ) (μ : ℂ), η ≠ 0 ∧ η ᵥ* complexify A = μ • η ∧ η ᵥ* complexify B = 0 :=
-  -- assembled from the public parts of an earlier chapter (the bundle is private there)
-  (not_controllableOn_iff_exists_left_eigenvector A B hT).trans
-    ⟨fun ⟨η, h0, μ, hA, hB⟩ => ⟨η, μ, h0, hA, hB⟩, fun ⟨η, μ, h0, hA, hB⟩ => ⟨η, h0, μ, hA, hB⟩⟩
-
-/-- `l13:thm:dt` (part: rank 𝒞 = n, and then n steps suffice) — if every state
-is reachable in some number of steps,
-then `n` steps suffice, and this happens iff `rank 𝒞(A,B) = n`. -/
-private theorem dt_reachable_iff_rank_ctrb (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) :
-    ((∃ N, ∀ x₀ x₁ : Fin n → ℝ, ∃ u, dtState A B x₀ u N = x₁) ↔ (controllabilityMatrix A B).rank =
-        n) ∧
-      ((controllabilityMatrix A B).rank = n → ∀ x₀ x₁ : Fin n → ℝ, ∃ u, dtState A B x₀ u n = x₁) :=
-  -- assembled from the public parts of an earlier chapter (the bundle is private there)
-  ⟨dt_controllable_exists_iff_rank_controllabilityMatrix A B,
-    dt_controllable_of_rank_controllabilityMatrix A B⟩
-
-/-- `l13:thm:gramian` (part: invertible, reachable set, orthogonal complement) The approved
-`controllableOn_iff_gramian_posDef` states "controllable iff `W_c(0, T) > 0`". The theorem
-also says: controllable iff `W_c(0, T)` is invertible; "the set of states reachable from the
-origin at time $T$ is $\RR(\mathcal L_r) = \RR(W_c(0, T))$, and its orthogonal complement is
-$\nullspace(W_c(0, T)) = \{z : z^\T e^{At}B = 0 \text{ for all } t \in [0, T]\}$".
-DECISION: invertible = `IsUnit det`; `𝓡(𝓛_r)` is the image of the admissible inputs under
-`reachOp`; `⊥` is with respect to the dot product. -/
-private theorem gramian_test_parts (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (T : ℝ) (hT : 0 < T) :
-    (ControllableOn A B T ↔ IsUnit (gramian A B T).det) ∧
-    {x : Fin n → ℝ | ∃ u, Admissible T u ∧ reachOp A B T u = x} =
-      (LinearMap.range (gramian A B T).mulVecLin : Set (Fin n → ℝ)) ∧
-    {z : Fin n → ℝ | ∀ x ∈ {x : Fin n → ℝ | ∃ u, Admissible T u ∧ reachOp A B T u = x},
-      x ⬝ᵥ z = 0} = (LinearMap.ker (gramian A B T).mulVecLin : Set (Fin n → ℝ)) ∧
-    (LinearMap.ker (gramian A B T).mulVecLin : Set (Fin n → ℝ)) =
-      {z | ∀ t ∈ Set.Icc 0 T, z ᵥ* (NormedSpace.exp ((t : ℝ) • A) * B) = 0} :=
-  -- assembled from the public parts of an earlier chapter (the bundle is private there)
-  ⟨controllableOn_iff_isUnit_det A B hT, reachOp_image_eq A B hT,
-    orthogonal_reachOp_image_eq_ker_gramian A B T hT,
-    Set.ext fun z => gramian_mulVec_eq_zero_iff A B hT z⟩
-
 end S13
-
-/-! ## From `Structure/Observability.lean` -/
-
-section S14
-
-open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
-open scoped Matrix
-variable {n m p : ℕ}
-variable {ι κ : Type*} [Fintype ι] [Fintype κ]
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l14:thm:pbheig` Not observable iff some `λ ∈ ℂ` and nonzero `η ∈ ℂⁿ` have `Aη = λη` and
-`Cη = 0`.
-DECISION: "observable" on a fixed `[0, T]`, `T > 0`, as in the approved Ch. 13 PBH statements
-(`not_controllableOn_iff_exists_left_eigvec`). -/
-private theorem pbh_eigenvector_obs (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
-    (T : ℝ) (hT : 0 < T) :
-    ¬ ObservableOn A C T ↔
-      ∃ (μ : ℂ) (η : Fin n → ℂ), η ≠ 0 ∧ complexify A *ᵥ η = μ • η ∧ complexify C *ᵥ η = 0 :=
-  -- assembled from the public parts of an earlier chapter (the bundle is private there)
-  (not_observableOn_iff_exists_eigenvector A C T hT).trans
-    ⟨fun ⟨η, h0, μ, hA, hC⟩ => ⟨μ, η, h0, hA, hC⟩, fun ⟨μ, η, h0, hA, hC⟩ => ⟨η, h0, μ, hA, hC⟩⟩
-
-/-- `l14:thm:pbhrank` Observable iff `rank [sI - A; C] = n` for every `s ∈ ℂ`; it suffices to
-check the eigenvalues `s ∈ σ(A)`.
-DECISION: on a fixed `[0, T]`, `T > 0` (as the approved `controllableOn_iff_pbh_rank`);
-`[sI - A; C]` is `fromRows`. -/
-private theorem pbh_rank_obs (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
-    (T : ℝ) (hT : 0 < T) :
-    (ObservableOn A C T ↔
-      ∀ s : ℂ, (fromRows (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify C)).rank =
-          n) ∧
-    (ObservableOn A C T ↔ ∀ μ ∈ spectrum ℂ (complexify A),
-      (fromRows (μ • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify C)).rank = n) :=
-  -- assembled from the public parts of an earlier chapter (the bundle is private there)
-  ⟨observableOn_iff_pbh_rank_all A C T hT, observableOn_iff_pbh_rank A C T hT⟩
-
-/-- `l14:thm:dt` (part: rank test, monotonicity, `n` steps) Observable in `N` steps iff
-`rank 𝒪_N = n`; `𝓝(𝒪_N)` is nonincreasing in `N` and constant for `N ≥ n`; so observable in some
-number of steps iff `rank 𝒪(A, C) = rank 𝒪_n = n`, and then `n` steps suffice.
-DECISION: "observable in some number of steps iff `rank 𝒪(A, C) = rank 𝒪_n = n`" is stated as
-`(∃ N, ObservableIn A C N) ↔ rank 𝒪 = n` together with `rank 𝒪 = rank 𝒪_n`. -/
-private theorem dt_observable_iff (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) :
-    (∀ N : ℕ, ObservableIn A C N ↔ (obsMatrixN A C N).rank = n) ∧
-    (∀ N N' : ℕ, N ≤ N' →
-      LinearMap.ker (obsMatrixN A C N').mulVecLin ≤ LinearMap.ker (obsMatrixN A C N).mulVecLin) ∧
-    (∀ N : ℕ, n ≤ N →
-      LinearMap.ker (obsMatrixN A C N).mulVecLin = LinearMap.ker (obsMatrixN A C n).mulVecLin) ∧
-    ((∃ N, ObservableIn A C N) ↔ (observabilityMatrix A C).rank = n) ∧
-    (observabilityMatrix A C).rank = (obsMatrixN A C n).rank ∧
-    ((observabilityMatrix A C).rank = n → ObservableIn A C n) :=
-  -- assembled from the public parts of an earlier chapter (the bundle is private there)
-  ⟨fun N => observableIn_iff_rank_obsMatrixN A C N, fun N N' h => ker_obsMatrixN_antitone A C N N'
-      h,
-    fun N h => ker_obsMatrixN_eq_of_le A C N h, exists_observableIn_iff_rank_observabilityMatrix A
-        C,
-    rfl, observableIn_of_rank_observabilityMatrix A C⟩
-
-end S14
-
-/-! ## From `Structure/CanonicalForms.lean` -/
-
-section S16
-
-open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
-open scoped Matrix
-variable {n m p : ℕ}
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l13:pro:companion` The controllable canonical form `(A_c, B_c)` (`Matrix.companion`,
-`ccfB`) with `β₀ ≠ 0` is controllable for every choice of `α₀, …, α_{n-1}`, and
-`det 𝒞(A_c, B_c) = (-1)^{n(n-1)/2} β₀ⁿ`.
-DECISION: `𝒞` (single input) is made square by reindexing columns `(k, 0) ↦ k`. -/
-private theorem companion_controllable (α : Fin n → ℝ) (β₀ : ℝ) (hβ : β₀ ≠ 0) :
-    (∀ T : ℝ, 0 < T → ControllableOn (Matrix.companion α) (ccfB β₀) T) ∧
-    ((controllabilityMatrix (Matrix.companion α) (ccfB β₀)).submatrix id (fun k : Fin n => (k, (0 :
-        Fin 1)))).det =
-      (-1) ^ (n * (n - 1) / 2) * β₀ ^ n :=
-  -- assembled from the public parts of an earlier chapter (the bundle is private there)
-  ⟨controllableOn_companion α β₀ hβ, det_controllabilityMatrix_companion α β₀ hβ⟩
-
-end S16
 
 /-! ## From `Structure/Kalman.lean` -/
 
@@ -476,7 +254,7 @@ of `ℝⁿ` for the Euclidean inner product, written with the dot product. It eq
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 15.3. -/
 @[blueprint "def:dotPerp"
-  (title := "Orthogonal complement in R^n")
+  (title := "Orthogonal complement in $\\mathbb{R}^n$")
   (statement := /-- For a subspace $S \subseteq \mathbb{R}^n$, its \emph{orthogonal complement}
     is
     \[
@@ -722,25 +500,46 @@ lemma ctrbMatrix_mulVec_eq_sum (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin
   simp only [mulVec, dotProduct, controllabilityMatrix, of_apply, Fintype.sum_prod_type,
       Finset.sum_apply]
 
-/-- Helper (no book label, l15:thm:ctrb): the index range `lo ≤ i < hi` of `Fin n`, `hi ≤ n`,
-has `hi - lo` elements. -/
-lemma idxSet_card (lo hi : ℕ) (h : hi ≤ n) :
+/-- Helper (no book label, l15:thm:kalman): membership in an index range. -/
+lemma mem_idxSet {lo hi : ℕ} {i : Fin n} : i ∈ (idxSet lo hi : Finset (Fin n)) ↔
+    lo ≤ (i : ℕ) ∧ (i : ℕ) < hi := by
+  simp [idxSet]
+
+/-- The index range `lo ≤ i < hi` of `Fin n`, `hi ≤ n`, has `hi - lo` elements (truncated
+subtraction). In Theorems 15.1 and 15.2 this gives the block sizes: `idxSet 0 k` has `k`
+elements and `idxSet k n` has `n - k`.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Theorem 15.1. -/
+@[blueprint "thm:card-idxSet"
+  (title := "Size of an index range")
+  (latexEnv := "lemma")
+  (statement := /-- Let $a, b \in \mathbb{N}$ with $b \le n$. The index range
+    $\{ i \in \{0, \dots, n-1\} : a \le i < b \}$ (\cref{def:idxSet}) has $\max(b - a, 0)$
+    elements. In particular, for $k \le n$, the blocks of $z_1$ and $z_2$ in Theorems~15.1
+    and~15.2 have $k$ and $n - k$ indices.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Theorem~15.1.
+  -/)
+  (proof := /-- Since $b \le n$, the range is $\{a, a + 1, \dots, b - 1\}$ read in
+    $\{0, \dots, n-1\}$. -/)]
+lemma card_idxSet {lo hi : ℕ} (hhi : hi ≤ n) :
     (idxSet lo hi : Finset (Fin n)).card = hi - lo := by
-  have : (idxSet lo hi : Finset (Fin n)).map Fin.valEmbedding = Finset.Ico lo hi := by
-    ext x
-    simp only [idxSet, Finset.mem_map, Finset.mem_filter, Finset.mem_univ, true_and,
-      Fin.valEmbedding_apply, Finset.mem_Ico]
-    constructor
-    · rintro ⟨i, hi', rfl⟩; exact hi'
-    · intro hx; exact ⟨⟨x, by omega⟩, hx, rfl⟩
-  rw [← Finset.card_map, this, Nat.card_Ico]
+  rw [← Finset.card_map Fin.valEmbedding, ← Nat.card_Ico]
+  congr 1
+  ext x
+  simp only [Finset.mem_map, mem_idxSet, Fin.valEmbedding_apply, Finset.mem_Ico]
+  constructor
+  · rintro ⟨i, hi, rfl⟩; exact hi
+  · intro hx; exact ⟨⟨x, by omega⟩, hx, rfl⟩
 
 /-- Helper (no book label, l15:thm:ctrb): the `a`-th element of the index range `lo ≤ i < hi`
 is `lo + a`. -/
 lemma idxSet_orderEmbOfFin_val (lo hi : ℕ) (h : hi ≤ n)
     (a : Fin (idxSet lo hi : Finset (Fin n)).card) :
     (((idxSet lo hi : Finset (Fin n)).orderEmbOfFin rfl a : Fin n) : ℕ) = lo + a := by
-  have hc := idxSet_card lo hi h
+  have hc := card_idxSet (lo := lo) h
   let f : Fin (idxSet lo hi : Finset (Fin n)).card → Fin n := fun b =>
     ⟨lo + b, by have := lt_of_lt_of_eq b.2 hc; omega⟩
   have hf : f = (idxSet lo hi : Finset (Fin n)).orderEmbOfFin rfl := by
@@ -761,33 +560,42 @@ lemma inv_mulVec_col_eq_single (P : Matrix (Fin n) (Fin n) ℝ) (hP : IsUnit P.d
   rw [show (P⁻¹ *ᵥ fun r => P r j) i = (P⁻¹ * P) i j from rfl, nonsing_inv_mul P hP,
     Matrix.one_apply, Pi.single_apply]
 
+/-- Helper (no book label, l15:thm:kalman): if the columns `pⱼ`, `j ∈ J`, of an invertible `P`
+lie in `Z` and `|J| = dim Z`, then every `v ∈ Z` has `P⁻¹v` supported in `J`. -/
+lemma inv_mulVec_apply_eq_zero_of_notMem (P : Matrix (Fin n) (Fin n) ℝ) (hP : IsUnit P.det) (J :
+    Finset (Fin n))
+    (Z : Submodule ℝ (Fin n → ℝ)) (hJ : ∀ j ∈ J, (fun i => P i j) ∈ Z)
+    (hcard : J.card = Module.finrank ℝ Z) {v : Fin n → ℝ} (hv : v ∈ Z) {i : Fin n}
+    (hi : i ∉ J) : (P⁻¹ *ᵥ v) i = 0 := by
+  classical
+  set b : J → (Fin n → ℝ) := fun j => fun i => P i j with hb
+  have hli : LinearIndependent ℝ b := by
+    have := Matrix.linearIndependent_cols_of_det_ne_zero hP.ne_zero
+    exact this.comp (fun j : J => (j : Fin n)) Subtype.val_injective
+  have hspan : Submodule.span ℝ (Set.range b) = Z := by
+    refine Submodule.eq_of_le_of_finrank_eq ?_ ?_
+    · rw [Submodule.span_le]
+      rintro _ ⟨j, rfl⟩
+      exact hJ j j.2
+    · rw [finrank_span_eq_card hli, Fintype.card_coe, hcard]
+  rw [← hspan] at hv
+  obtain ⟨c, rfl⟩ := (Submodule.mem_span_range_iff_exists_fun ℝ).mp hv
+  rw [Matrix.mulVec_sum, Finset.sum_apply]
+  refine Finset.sum_eq_zero fun j _ => ?_
+  rw [Matrix.mulVec_smul, hb, inv_mulVec_col_eq_single P hP, Pi.smul_apply, Pi.single_apply,
+    ite_eq_right]
+  · simp
+  · rintro rfl; exact hi j.2
+
 /-- Helper (no book label, l15:thm:ctrb): if the first `k` columns of an invertible `P` lie in a
 subspace `W` of dimension `k`, then `P⁻¹v` vanishes below row `k` for every `v ∈ W`. -/
 lemma inv_mulVec_apply_eq_zero_of_first_cols_mem (W : Submodule ℝ (Fin n → ℝ)) (P : Matrix (Fin n)
     (Fin n) ℝ)
     (hP : IsUnit P.det) (k : ℕ) (hk : Module.finrank ℝ W = k) (hkn : k ≤ n)
     (hcol : ∀ j : Fin n, (j : ℕ) < k → (fun i => P i j) ∈ W) :
-    ∀ v ∈ W, ∀ i : Fin n, k ≤ (i : ℕ) → (P⁻¹ *ᵥ v) i = 0 := by
-  let f : Fin k → (Fin n → ℝ) := fun a i => P i (Fin.castLE hkn a)
-  have hli : LinearIndependent ℝ f := by
-    have h := (linearIndependent_col_iff_isUnit (A := P)).mpr
-      ((Matrix.isUnit_iff_isUnit_det P).mpr hP)
-    exact h.comp _ (Fin.castLE_injective hkn)
-  have hle : Submodule.span ℝ (Set.range f) ≤ W :=
-    Submodule.span_le.mpr (by rintro _ ⟨a, rfl⟩; exact hcol _ a.2)
-  have heq : Submodule.span ℝ (Set.range f) = W := by
-    refine Submodule.eq_of_le_of_finrank_eq hle ?_
-    rw [finrank_span_eq_card hli, Fintype.card_fin, hk]
-  intro v hv i hi
-  rw [← heq] at hv
-  obtain ⟨c, rfl⟩ := (Submodule.mem_span_range_iff_exists_fun ℝ).mp hv
-  rw [mulVec_sum, Finset.sum_apply]
-  refine Finset.sum_eq_zero fun a _ => ?_
-  rw [mulVec_smul, Pi.smul_apply, inv_mulVec_col_eq_single P hP, Pi.single_apply, ite_eq_right,
-      smul_zero]
-  intro h
-  have : (i : ℕ) = a := by rw [h]; rfl
-  omega
+    ∀ v ∈ W, ∀ i : Fin n, k ≤ (i : ℕ) → (P⁻¹ *ᵥ v) i = 0 := fun _ hv _ hi =>
+  inv_mulVec_apply_eq_zero_of_notMem P hP (idxSet 0 k) W (fun j hj => hcol j (mem_idxSet.1 hj).2)
+    (by rw [card_idxSet hkn, hk, Nat.sub_zero]) hv (by rw [mem_idxSet]; omega)
 
 /-- Helper (no book label, l15:thm:ctrb): every index `i < k` is an element of the increasing
 enumeration of `idxSet 0 k`, and every `k ≤ i` one of `idxSet k n`. -/
@@ -816,7 +624,7 @@ lemma finrank_ker_pbh_transpose_eq_blk {K : Type*} [Field K] (k : ℕ) (hkn : k 
   set e₂ := (idxSet k n : Finset (Fin n)).orderEmbOfFin rfl with he₂def
   have he₁ : ∀ a, ((e₁ a : Fin n) : ℕ) < k := fun a => by
     rw [idxSet_orderEmbOfFin_val 0 k hkn a, Nat.zero_add]
-    exact lt_of_lt_of_eq a.2 (by rw [idxSet_card 0 k hkn, Nat.sub_zero])
+    exact lt_of_lt_of_eq a.2 (by rw [card_idxSet hkn, Nat.sub_zero])
   have he₂ : ∀ b, k ≤ ((e₂ b : Fin n) : ℕ) := fun b => by
     rw [idxSet_orderEmbOfFin_val k n le_rfl b]; omega
   -- left kernel of a `fromCols`
@@ -972,10 +780,11 @@ lemma rank_pbh_similarity (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (
   rw [heq, rank_mul_eq_left_of_isUnit_det _ _ (isUnit_det_of_left_inverse hF),
     rank_mul_eq_right_of_isUnit_det _ _ (isUnit_det_of_right_inverse hQP)]
 
-/-- Helper (no book label, l15:cor:ctrbmodes): the square block of `M` on the indices with
-`b i = a` has the characteristic polynomial of `blk s s M` when `s` is that index set. -/
-lemma charpoly_toSquareBlock_bool_eq_blk {R : Type*} [CommRing R] (M : Matrix (Fin n) (Fin n) R)
-    (b : Fin n → Bool) (a : Bool) (s : Finset (Fin n)) (hs : ∀ i, i ∈ s ↔ b i = a) :
+/-- Helper (no book label, l16:cor:invariants): the square block of `M` on `{i | b i = a}` has the
+characteristic polynomial of `blk s s M` for that index set `s`. -/
+theorem charpoly_toSquareBlock_eq_blk {R α : Type*} [CommRing R] [DecidableEq α]
+    (M : Matrix (Fin n) (Fin n) R) (b : Fin n → α) (a : α) (s : Finset (Fin n))
+    (hs : ∀ i, i ∈ s ↔ b i = a) :
     (M.toSquareBlock b a).charpoly = (blk s s M).charpoly := by
   let σ : Fin s.card ≃ {i // b i = a} :=
     (s.orderIsoOfFin rfl).toEquiv.trans (Equiv.subtypeEquivRight hs)
@@ -1009,8 +818,8 @@ lemma charpoly_eq_mul_blk_of_blockTriangular {R : Type*} [CommRing R] (k : ℕ) 
     exact hM i j hi hj
   rw [hb.charpoly, Finset.prod_subset (Finset.subset_univ (Finset.image b Finset.univ))]
   · rw [Fintype.prod_bool, mul_comm,
-      charpoly_toSquareBlock_bool_eq_blk M b false (idxSet 0 k) (fun i => by simp [idxSet, b]),
-      charpoly_toSquareBlock_bool_eq_blk M b true (idxSet k n) (fun i => by simp [idxSet, b])]
+      charpoly_toSquareBlock_eq_blk M b false (idxSet 0 k) (fun i => by simp [idxSet, b]),
+      charpoly_toSquareBlock_eq_blk M b true (idxSet k n) (fun i => by simp [idxSet, b])]
   · intro a _ ha
     have : IsEmpty {i // b i = a} := ⟨fun ⟨i, hi⟩ => ha (Finset.mem_image.mpr ⟨i, by simp, hi⟩)⟩
     exact charpoly_isEmpty
@@ -1021,34 +830,9 @@ lemma inv_mulVec_apply_eq_zero_of_last_cols_mem (W : Submodule ℝ (Fin n → �
     (Fin n) ℝ)
     (hP : IsUnit P.det) (k : ℕ) (hk : Module.finrank ℝ W = n - k)
     (hcol : ∀ j : Fin n, k ≤ (j : ℕ) → (fun i => P i j) ∈ W) :
-    ∀ v ∈ W, ∀ i : Fin n, (i : ℕ) < k → (P⁻¹ *ᵥ v) i = 0 := by
-  let g : Fin (n - k) → Fin n := fun a => ⟨k + a, by omega⟩
-  have hg : Function.Injective g := fun a b h => by
-    simp only [g, Fin.mk.injEq, Nat.add_left_cancel_iff] at h
-    exact Fin.ext h
-  let f : Fin (n - k) → (Fin n → ℝ) := fun a i => P i (g a)
-  have hli : LinearIndependent ℝ f := by
-    have h := (linearIndependent_col_iff_isUnit (A := P)).mpr
-      ((Matrix.isUnit_iff_isUnit_det P).mpr hP)
-    exact h.comp _ hg
-  have hle : Submodule.span ℝ (Set.range f) ≤ W :=
-    Submodule.span_le.mpr (by rintro _ ⟨a, rfl⟩; exact hcol _ (Nat.le_add_right k a))
-  have heq : Submodule.span ℝ (Set.range f) = W := by
-    refine Submodule.eq_of_le_of_finrank_eq hle ?_
-    rw [finrank_span_eq_card hli, Fintype.card_fin, hk]
-  intro v hv i hi
-  rw [← heq] at hv
-  obtain ⟨c, rfl⟩ := (Submodule.mem_span_range_iff_exists_fun ℝ).mp hv
-  rw [mulVec_sum, Finset.sum_apply]
-  refine Finset.sum_eq_zero fun a _ => ?_
-  have hcolv : P⁻¹ *ᵥ f a = Pi.single (g a) 1 := by
-    ext r
-    rw [show (P⁻¹ *ᵥ f a) r = (P⁻¹ * P) r (g a) from rfl, nonsing_inv_mul P hP,
-      Matrix.one_apply, Pi.single_apply]
-  rw [mulVec_smul, Pi.smul_apply, hcolv, Pi.single_apply, ite_eq_right, smul_zero]
-  intro h
-  have : (i : ℕ) = k + a := by rw [h]
-  omega
+    ∀ v ∈ W, ∀ i : Fin n, (i : ℕ) < k → (P⁻¹ *ᵥ v) i = 0 := fun _ hv _ hi =>
+  inv_mulVec_apply_eq_zero_of_notMem P hP (idxSet k n) W (fun j hj => hcol j (mem_idxSet.1 hj).1)
+    (by rw [card_idxSet le_rfl, hk]) hv (by rw [mem_idxSet]; omega)
 
 /-- Helper (no book label, l15:thm:obsv): duality for the decompositions: if `P` is an
 observability basis of `(A, C)`, then `(P⁻¹)ᵀ` is a controllability basis of `(Aᵀ, Cᵀ)`, and
@@ -1160,71 +944,6 @@ lemma finrank_kalZ (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) 
       Module.finrank ℝ (kalZ A B C 1) = Module.finrank ℝ R + Module.finrank ℝ U := e4
   refine ⟨e0, e3, ?_⟩
   omega
-
-/-- Helper (no book label, l15:thm:kalman): membership in an index range. -/
-lemma mem_idxSet {lo hi : ℕ} {i : Fin n} : i ∈ (idxSet lo hi : Finset (Fin n)) ↔
-    lo ≤ (i : ℕ) ∧ (i : ℕ) < hi := by
-  simp [idxSet]
-
-/-- The index range `lo ≤ i < hi` of `Fin n`, `hi ≤ n`, has `hi - lo` elements (truncated
-subtraction). In Theorems 15.1 and 15.2 this gives the block sizes: `idxSet 0 k` has `k`
-elements and `idxSet k n` has `n - k`.
-
-Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
-(1st ed.), Theorem 15.1. -/
-@[blueprint "thm:card-idxSet"
-  (title := "Size of an index range")
-  (latexEnv := "lemma")
-  (statement := /-- Let $a, b \in \mathbb{N}$ with $b \le n$. The index range
-    $\{ i \in \{0, \dots, n-1\} : a \le i < b \}$ (\cref{def:idxSet}) has $\max(b - a, 0)$
-    elements. In particular, for $k \le n$, the blocks of $z_1$ and $z_2$ in Theorems~15.1
-    and~15.2 have $k$ and $n - k$ indices.
-
-    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Theorem~15.1.
-  -/)
-  (proof := /-- Since $b \le n$, the range is $\{a, a + 1, \dots, b - 1\}$ read in
-    $\{0, \dots, n-1\}$. -/)]
-lemma card_idxSet {lo hi : ℕ} (hhi : hi ≤ n) :
-    (idxSet lo hi : Finset (Fin n)).card = hi - lo := by
-  rw [← Finset.card_map Fin.valEmbedding, ← Nat.card_Ico]
-  congr 1
-  ext x
-  simp only [Finset.mem_map, mem_idxSet, Fin.valEmbedding_apply, Finset.mem_Ico]
-  constructor
-  · rintro ⟨i, hi, rfl⟩; exact hi
-  · intro hx; exact ⟨⟨x, by omega⟩, hx, rfl⟩
-
-/-- Helper (no book label, l15:thm:kalman): if the columns `pⱼ`, `j ∈ J`, of an invertible `P`
-lie in `Z` and `|J| = dim Z`, then every `v ∈ Z` has `P⁻¹v` supported in `J`. -/
-lemma inv_mulVec_apply_eq_zero_of_notMem (P : Matrix (Fin n) (Fin n) ℝ) (hP : IsUnit P.det) (J :
-    Finset (Fin n))
-    (Z : Submodule ℝ (Fin n → ℝ)) (hJ : ∀ j ∈ J, (fun i => P i j) ∈ Z)
-    (hcard : J.card = Module.finrank ℝ Z) {v : Fin n → ℝ} (hv : v ∈ Z) {i : Fin n}
-    (hi : i ∉ J) : (P⁻¹ *ᵥ v) i = 0 := by
-  classical
-  set b : J → (Fin n → ℝ) := fun j => fun i => P i j with hb
-  have hli : LinearIndependent ℝ b := by
-    have := Matrix.linearIndependent_cols_of_det_ne_zero hP.ne_zero
-    exact this.comp (fun j : J => (j : Fin n)) Subtype.val_injective
-  have hspan : Submodule.span ℝ (Set.range b) = Z := by
-    refine Submodule.eq_of_le_of_finrank_eq ?_ ?_
-    · rw [Submodule.span_le]
-      rintro _ ⟨j, rfl⟩
-      exact hJ j j.2
-    · rw [finrank_span_eq_card hli, Fintype.card_coe, hcard]
-  rw [← hspan] at hv
-  obtain ⟨c, rfl⟩ := (Submodule.mem_span_range_iff_exists_fun ℝ).mp hv
-  have hcol : ∀ j : J, P⁻¹ *ᵥ b j = Pi.single (j : Fin n) 1 := by
-    intro j
-    have : b j = P *ᵥ Pi.single (j : Fin n) 1 := by
-      ext k; simp [hb, Matrix.mulVec_single]
-    rw [this, mulVec_mulVec, Matrix.nonsing_inv_mul _ hP, one_mulVec]
-  rw [Matrix.mulVec_sum, Finset.sum_apply]
-  refine Finset.sum_eq_zero fun j _ => ?_
-  rw [Matrix.mulVec_smul, hcol, Pi.smul_apply, Pi.single_apply, ite_eq_right]
-  · simp
-  · rintro rfl; exact hi j.2
 
 /-- Helper (no book label, l15:thm:kalman): the four Kalman index blocks are the consecutive
 ranges of lengths `n₁, n₂, n₃, n₄`. -/
@@ -1363,14 +1082,16 @@ some number of steps. -/
 lemma exists_controllableIn_of_controllableOn (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n)
     (Fin m) ℝ)
     (h : ControllableOn A B 1) : ∃ N : ℕ, ControllableIn A B N :=
-  (dt_reachable_iff_rank_ctrb A B).1.2 ((controllableOn_iff_rank_ctrb A B one_pos).1 h)
+  (dt_controllable_exists_iff_rank_controllabilityMatrix A B).2
+    ((controllableOn_iff_rank_ctrb A B one_pos).1 h)
 
 /-- Helper (no book label, l15:thm:dt): an observable pair is observable in discrete time in some
 number of steps. -/
 lemma exists_observableIn_of_observableOn (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin p) (Fin n)
     ℝ)
     (h : ObservableOn A C 1) : ∃ N : ℕ, ObservableIn A C N :=
-  (dt_observable_iff A C).2.2.2.1.2 ((observableOn_iff_rank A C one_pos).1 h)
+  (exists_observableIn_iff_rank_observabilityMatrix A C).2
+    ((observableOn_iff_rank A C one_pos).1 h)
 
 /-- Helper (no book label, l15:thm:dt): `(P⁻¹AP)ʲ = P⁻¹AʲP`. -/
 lemma inv_mul_mul_pow (A P : Matrix (Fin n) (Fin n) ℝ) (hP : IsUnit P.det) (j : ℕ) :
@@ -1427,29 +1148,8 @@ lemma kalIdx_eq_idxSet (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin
     let d : Fin 4 → ℕ := fun r => Module.finrank ℝ (kalZ A B C r)
     kalIdx A B C 0 = idxSet 0 (d 0) ∧ kalIdx A B C 1 = idxSet (d 0) (d 0 + d 1) ∧
     kalIdx A B C 2 = idxSet (d 0 + d 1) (d 0 + d 1 + d 2) ∧
-    kalIdx A B C 3 = idxSet (d 0 + d 1 + d 2) (d 0 + d 1 + d 2 + d 3) := by
-  simp [kalIdx, Finset.sum_filter, Fin.sum_univ_four]
-
-/-- Helper (no book label, l15:thm:io): `(P⁻¹AP)ʲ = P⁻¹AʲP`. -/
-lemma similarity_pow (A P : Matrix (Fin n) (Fin n) ℝ) (hP : IsUnit P.det) (j : ℕ) :
-    (P⁻¹ * A * P) ^ j = P⁻¹ * A ^ j * P := by
-  induction j with
-  | zero => simp [Matrix.nonsing_inv_mul _ hP]
-  | succ j ih =>
-    rw [pow_succ, ih, pow_succ]
-    calc P⁻¹ * A ^ j * P * (P⁻¹ * A * P) = P⁻¹ * A ^ j * (P * P⁻¹) * A * P := by
-          simp only [Matrix.mul_assoc]
-      _ = P⁻¹ * (A ^ j * A) * P := by
-          rw [Matrix.mul_nonsing_inv _ hP]; simp only [Matrix.mul_one, Matrix.mul_assoc]
-
-/-- `l15:def:subspaces` The reachable subspace `ℛ(A, B)` is the range of the controllability
-matrix and the unobservable subspace `𝓝(A, C)` is the nullspace of the observability matrix
-(`reachableSubspace`, `unobsSub`, unfolded). -/
-private theorem subspaces_spec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) :
-    reachableSubspace A B = LinearMap.range (controllabilityMatrix A B).mulVecLin ∧
-    unobsSub A C = LinearMap.ker (observabilityMatrix A C).mulVecLin := by
-  exact ⟨rfl, rfl⟩
+    kalIdx A B C 3 = idxSet (d 0 + d 1 + d 2) (d 0 + d 1 + d 2 + d 3) :=
+  kalIdx_eq_idxSet_of_finrank A B C rfl rfl rfl rfl
 
 /-- `l15:pro:extremal` (part: i) `ℛ(𝒞)` is the smallest `A`-invariant subspace containing
 `ℛ(B)`: it is `A`-invariant, it contains the columns of `B`, and every `A`-invariant subspace
@@ -1537,8 +1237,8 @@ lemma ctrb_decomposition_of_le (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin
       hcol'
   obtain ⟨hinv, hBcol, -⟩ := reachSub_extremal A B
   have hc1 : (idxSet 0 k : Finset (Fin n)).card = k := by
-    rw [idxSet_card 0 k hkn, Nat.sub_zero]
-  have hc2 : (idxSet k n : Finset (Fin n)).card = n - k := idxSet_card k n le_rfl
+    rw [card_idxSet hkn, Nat.sub_zero]
+  have hc2 : (idxSet k n : Finset (Fin n)).card = n - k := card_idxSet le_rfl
   have hA21 : ∀ i j : Fin n, k ≤ (i : ℕ) → (j : ℕ) < k → Ahat i j = 0 := by
     intro i j hi hj
     have : Ahat i j = (P⁻¹ *ᵥ (A *ᵥ fun r => P r j)) i := by
@@ -1682,7 +1382,7 @@ private theorem ctrb_modes (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) 
         x ᵥ* rowsOf (idxSet 0 k) (complexify (P'⁻¹ * B)) = 0 → x = 0 := by
       intro x h1 h2
       by_contra hx
-      exact (not_controllableOn_iff_exists_left_eigvec _ _ one_pos).mpr ⟨x, s, hx, h1, h2⟩
+      exact (not_controllableOn_iff_exists_left_eigenvector _ _ one_pos).mpr ⟨x, hx, s, h1, h2⟩
         (hctrl' 1 one_pos)
     have hL := finrank_ker_pbh_transpose_eq_blk k hkn.le (complexify (P'⁻¹ * A * P')) (complexify
         (P'⁻¹ * B)) s
@@ -1804,7 +1504,7 @@ private theorem obsv_modes (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin p) 
   rw [hQA, hT] at h1 h2
   rw [hQA, hT, hT] at h5
   rw [charpoly_transpose, charpoly_transpose, charpoly_transpose] at h5
-  have hc2 : (idxSet k n : Finset (Fin n)).card = n - k := idxSet_card k n le_rfl
+  have hc2 : (idxSet k n : Finset (Fin n)).card = n - k := card_idxSet le_rfl
   have hR : ∀ s : ℂ,
       (fromRows (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify C)).rank =
         k + (s • 1 - complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))).rank := by
@@ -2231,7 +1931,7 @@ private theorem controllable_generic (hm : 0 < m) :
       change ControllableOn A0 B0 T
       rw [controllableOn_iff_vecMul _ _ hT]
       intro x hx
-      have hc0 := (companion_controllable (n := n) (fun _ => 0) 1 one_ne_zero).1 T hT
+      have hc0 := controllableOn_companion (n := n) (fun _ => 0) 1 one_ne_zero T hT
       rw [controllableOn_iff_vecMul _ _ hT] at hc0
       apply hc0
       intro k
@@ -2404,7 +2104,7 @@ private theorem io_map (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin
   have hjp : ∀ j : ℕ, C * A ^ j * B = C₁ * A₁₁ ^ j * B₁ := by
     intro j
     have hconj : C * A ^ j * B = Chat * Ahat ^ j * Bhat := by
-      rw [hAhat, similarity_pow A P hdet j, hChat, hBhat]
+      rw [hAhat, inv_mul_mul_pow A P hdet j, hChat, hBhat]
       simp only [Matrix.mul_assoc]
       rw [← Matrix.mul_assoc P P⁻¹, Matrix.mul_nonsing_inv _ hdet, Matrix.one_mul,
         ← Matrix.mul_assoc P P⁻¹, Matrix.mul_nonsing_inv _ hdet, Matrix.one_mul]
@@ -2587,12 +2287,12 @@ private theorem dt_io (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin 
         j).1, (key j).2]
     rfl
   refine ⟨hpow, fun u t => ⟨?_, ?_⟩⟩
-  · rw [dtState_eq]
+  · rw [dtState_eq_pow_mulVec_add_sum]
     simp only [mulVec_zero, zero_add, mulVec_sum]
     rw [Fin.sum_univ_eq_sum_range (fun k => C *ᵥ ((A ^ (t - 1 - k) * B) *ᵥ u k)) t]
     refine Finset.sum_congr rfl fun j _ => ?_
     rw [← mulVec_mulVec]
-  · rw [dtState_eq, dtState_eq]
+  · rw [dtState_eq_pow_mulVec_add_sum, dtState_eq_pow_mulVec_add_sum]
     simp only [mulVec_zero, zero_add, mulVec_sum, mulVec_mulVec, ← Matrix.mul_assoc, hpow]
 
 end S17
@@ -2606,20 +2306,6 @@ open scoped Matrix
 variable {n m p : ℕ}
 variable {ι κ : Type*} [Fintype ι] [Fintype κ]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l12:cor:hurwitz` If `A` is Hurwitz, that is, if the origin of `ẋ = Ax` is asymptotically
-stable, then `ẋ = Ax + Bu`, `y = Cx + Du` is BIBO stable for every `B`, `C` and `D`.
-DECISION: both readings of the hypothesis are stated (`IsHurwitz A`, and asymptotic stability of
-the origin of `ẋ = Ax`, approved Ch. 9 notion); every `B`, `C`, `D` of any sizes. -/
-private theorem isBIBOStable_of_isHurwitz (A : Matrix (Fin n) (Fin n) ℝ) :
-    (IsHurwitz A → ∀ (m' p' : ℕ) (B : Matrix (Fin n) (Fin m') ℝ) (C : Matrix (Fin p') (Fin n) ℝ)
-      (D : Matrix (Fin p') (Fin m') ℝ), IsBIBOStable A B C D) ∧
-    (IsAsymptoticallyStable (fun x => A *ᵥ x) Set.univ → ∀ (m' p' : ℕ)
-      (B : Matrix (Fin n) (Fin m') ℝ) (C : Matrix (Fin p') (Fin n) ℝ)
-      (D : Matrix (Fin p') (Fin m') ℝ), IsBIBOStable A B C D) :=
-  -- assembled from the public parts of an earlier chapter (the bundle is private there)
-  ⟨fun hA _ _ B C D => IsHurwitz.isBIBOStable hA B C D,
-    fun hA _ _ B C D => isBIBOStable_of_isAsymptoticallyStable A hA B C D⟩
 
 /-- Helper (l15:cor:bibo): a function integrable on `(0, ∞)` stays integrable there after a
 shift `t ↦ t + s` with `s ≥ 0`. -/
@@ -2701,14 +2387,14 @@ theorem isHurwitz_of_integrableOn_impulse_minimal (A : Matrix (Fin n) (Fin n) �
     (exists_mulVec_eq_smul_iff_det (complexify A) μ).2 ((mem_spectrum_iff_det (complexify A) μ).1
         hμ)
   have hCw : complexify C *ᵥ w ≠ 0 := fun h0 =>
-    (pbh_eigenvector_obs A C 1 one_pos).2 ⟨μ, w, hw0, hw, h0⟩ ho
+    (not_observableOn_iff_exists_eigenvector A C 1 one_pos).2 ⟨w, hw0, μ, hw, h0⟩ ho
   obtain ⟨i, hi⟩ := Function.ne_iff.1 hCw
   have hexp : ∀ t : ℝ, complexify (NormedSpace.exp ((t : ℝ) • A)) *ᵥ w = Complex.exp (t * μ) • w :=
       by
     intro t
-    rw [complexify_expm, exp_smul_mulVec_of_pow_mulVec_eq_zero (complexify A) μ 1 w
-      (by rw [pow_one, sub_mulVec, hw, smul_mulVec, one_mulVec, sub_self]) t]
-    simp
+    rw [Matrix.complexification_exp, Matrix.complexify_smul,
+      Matrix.exp_mulVec_of_mulVec_eq_smul _ ((t : ℂ) * μ) w (by rw [smul_mulVec, hw, smul_smul]),
+      Complex.exp_eq_exp_ℂ]
   set c := ‖(complexify C *ᵥ w) i‖
   have hpos : 0 < c := norm_pos_iff.2 hi
   have hint := integrable_finsetSum Finset.univ fun j _ =>
@@ -2773,10 +2459,10 @@ private theorem isBIBOStable_iff_isHurwitz_kalman (A : Matrix (Fin n) (Fin n) �
       ← isBIBOStable_iff_integrableOn_matNormInf _ _ _ D]
     refine ⟨fun hs => isHurwitz_of_integrableOn_impulse_minimal _ _ _ (hK.2.1 1 one_pos)
       (hK.2.2.2 1 one_pos) ((isBIBOStable_iff_integrableOn_matNormInf _ _ _ D).1 hs),
-      fun hA => (isBIBOStable_of_isHurwitz _).1 hA _ _ _ _ D⟩
+      fun hA => hA.isBIBOStable _ _ D⟩
   · exact ⟨fun hs => isHurwitz_of_integrableOn_impulse_minimal A B C (hc 1 one_pos)
       (ho 1 one_pos) ((isBIBOStable_iff_integrableOn_matNormInf A B C D).1 hs),
-      fun hA => (isBIBOStable_of_isHurwitz A).1 hA _ _ B C D⟩
+      fun hA => hA.isBIBOStable B C D⟩
 
 end S18
 
@@ -3146,7 +2832,7 @@ lemma unobservable_modes_iff_pbh_rank (A : Matrix (Fin n) (Fin n) ℝ) (C : Matr
   · have hc : ObservableOn A C 1 := (observableOn_iff_rank A C one_pos).2 hn
     constructor
     · intro _ s _
-      exact (pbh_rank_obs A C 1 one_pos).1.1 hc s
+      exact (observableOn_iff_pbh_rank_all A C 1 one_pos).1 hc s
     · intro _ P _ μ hμ
       rw [spectrum_complexify_blk_eq_empty _ _ hn.ge] at hμ
       exact absurd hμ (Set.notMem_empty μ)
@@ -6032,6 +5718,136 @@ theorem isDetectableDT_iff_rank_fromRows (A : Matrix (Fin n) (Fin n) ℝ)
     IsDetectableDT A C ↔ ∀ μ : ℂ, 1 ≤ ‖μ‖ →
       (fromRows (μ • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify C)).rank = n :=
   (dt_pbh A (0 : Matrix (Fin n) (Fin 0) ℝ) C).2
+
+open scoped ComplexOrder in
+/-- Helper (semidefinite Lyapunov lemmas): if `v*Qv = -s v*Pv` with `P, Q ≥ 0` and `s ≥ 0`, then
+`Qv = 0`, so `Cv = 0` and `Fv = Av` when every real `x` with `Qx = 0` has `Cx = 0` and
+`Fx = Ax`. -/
+private lemma complexify_mulVec_of_quadForm_eq {A F P Q : Matrix (Fin n) (Fin n) ℝ}
+    {C : Matrix (Fin p) (Fin n) ℝ} (hP : P.PosSemidef) (hQ : Q.PosSemidef)
+    (hker : ∀ x, Q *ᵥ x = 0 → C *ᵥ x = 0 ∧ F *ᵥ x = A *ᵥ x) {s : ℝ} (hs : 0 ≤ s)
+    {v : Fin n → ℂ}
+    (h : star v ⬝ᵥ (complexify Q *ᵥ v) = -(s * (star v ⬝ᵥ (complexify P *ᵥ v)))) :
+    complexify C *ᵥ v = 0 ∧ complexify F *ᵥ v = complexify A *ᵥ v := by
+  have hcpx : ∀ {M : Matrix (Fin n) (Fin n) ℝ}, M.PosSemidef → (complexify M).PosSemidef := by
+    intro M hM
+    obtain ⟨S, hS, rfl⟩ := exists_psd_sqrt hM
+    have hSc : (complexify S)ᴴ = complexify S := by
+      rw [complexify_conjTranspose, ← conjTranspose_eq_transpose_of_trivial, hS.isHermitian.eq]
+    simpa only [hSc, complexify_mul] using posSemidef_conjTranspose_mul_self (complexify S)
+  have hQv : complexify Q *ᵥ v = 0 := by
+    refine (hcpx hQ).dotProduct_mulVec_zero_iff.1
+      (le_antisymm ?_ ((hcpx hQ).dotProduct_mulVec_nonneg v))
+    rw [h, neg_nonpos]
+    exact mul_nonneg (Complex.zero_le_real.2 hs) ((hcpx hP).dotProduct_mulVec_nonneg v)
+  -- the real and imaginary parts of `v` lie in the null space of `Q`
+  have hre : ∀ {k : ℕ} (M : Matrix (Fin k) (Fin n) ℝ) (i : Fin k),
+      ((complexify M *ᵥ v) i).re = (M *ᵥ fun j => (v j).re) i := fun M i => by
+    simp [complexify, mulVec, dotProduct, Complex.re_sum]
+  have him : ∀ {k : ℕ} (M : Matrix (Fin k) (Fin n) ℝ) (i : Fin k),
+      ((complexify M *ᵥ v) i).im = (M *ᵥ fun j => (v j).im) i := fun M i => by
+    simp [complexify, mulVec, dotProduct, Complex.im_sum]
+  obtain ⟨hCre, hFre⟩ := hker (fun j => (v j).re) (funext fun i => by rw [← hre, hQv]; rfl)
+  obtain ⟨hCim, hFim⟩ := hker (fun j => (v j).im) (funext fun i => by rw [← him, hQv]; rfl)
+  constructor <;> refine funext fun i => Complex.ext ?_ ?_
+  · rw [hre, hCre]; rfl
+  · rw [him, hCim]; rfl
+  · rw [hre, hre, hFre]
+  · rw [him, him, hFim]
+
+/-- Helper (semidefinite Lyapunov lemmas): `v*Fᵀw = μ̄ v*w` when `Fv = μv`, `F` real. -/
+private lemma star_dotProduct_transpose_mulVec_of_eigen {F : Matrix (Fin n) (Fin n) ℝ} {μ : ℂ}
+    {v : Fin n → ℂ} (hFv : complexify F *ᵥ v = μ • v) (w : Fin n → ℂ) :
+    star v ⬝ᵥ (complexify Fᵀ *ᵥ w) = star μ * (star v ⬝ᵥ w) := by
+  rw [complexify_transpose, dotProduct_mulVec, vecMul_transpose, complexify_mulVec_star,
+    hFv, star_smul, smul_dotProduct, smul_eq_mul]
+
+-- Semidefinite Lyapunov lemma for a detectable pair
+/-- Let `P ⪰ 0` solve the Lyapunov equation `PF + FᵀP = -Q` with `Q ⪰ 0`, and let `(A, C)` be
+detectable. If every `x` with `Qx = 0` satisfies `Cx = 0` and `Fx = Ax`, then `F` is Hurwitz.
+
+With `F = A` the kernel condition holds when `Q ⪰ CᵀC`. With `F = A + BK` it holds when
+`Q ⪰ CᵀC + KᵀRK` with `R ≻ 0`, and with `F = A - LC` when `Q ⪰ CᵀC`. -/
+@[blueprint "lem:isHurwitz-of-lyapunov-of-isDetectable"
+  (title := "Semidefinite Lyapunov lemma for a detectable pair")
+  (latexEnv := "lemma")
+  (statement := /-- Let $A, F, P, Q \in \mathbb{R}^{n\times n}$ and
+    $C \in \mathbb{R}^{p\times n}$, where $(A, C)$ is detectable (\cref{def:isDetectable}), $P$ and
+    $Q$ are symmetric positive semidefinite, and
+    \[
+    PF + F^{\mathsf{T}} P = -Q
+    \]
+    (\cref{def:continuousLyapunovEquation}). If every $x \in \mathbb{R}^n$ with $Qx = 0$ satisfies
+    $Cx = 0$ and $Fx = Ax$, then $F$ is Hurwitz (\cref{def:stability-isHurwitz}).
+
+    For $F = A$ the last hypothesis holds whenever $Q - C^{\mathsf{T}} C$ is positive semidefinite.
+    It also holds for $F = A - LC$ under the same condition, and for $F = A + BK$ when
+    $Q - C^{\mathsf{T}} C - K^{\mathsf{T}} RK$ is positive semidefinite with $R$ positive definite.
+  -/)
+  (proof := /-- Suppose $Fv = \mu v$ with $v \ne 0$ and $\operatorname{Re}\mu \ge 0$. Pairing the
+    equation with $v$ gives $v^{*}Qv = -2\operatorname{Re}(\mu)\,v^{*}Pv \le 0$. Since $Q$ is
+    positive semidefinite, $Qv = 0$, so the real and imaginary parts of $v$ lie in the null space
+    of $Q$. Hence $Cv = 0$ and $Av = Fv = \mu v$, which contradicts the eigenvector test for
+    detectability (\cref{thm:isDetectable-iff-forall-eigenvector}). -/)]
+theorem isHurwitz_of_lyapunov_of_isDetectable {A F P Q : Matrix (Fin n) (Fin n) ℝ}
+    {C : Matrix (Fin p) (Fin n) ℝ} (hAC : IsDetectable A C) (hP : P.PosSemidef)
+    (hQ : Q.PosSemidef) (h : ContinuousLyapunovEquation F P Q)
+    (hker : ∀ x, Q *ᵥ x = 0 → C *ᵥ x = 0 ∧ F *ᵥ x = A *ᵥ x) : IsHurwitz F := by
+  intro μ v hv hFv
+  by_contra hre
+  push Not at hre
+  have hpair : star v ⬝ᵥ (complexify Q *ᵥ v) =
+      -(((2 * μ.re : ℝ) : ℂ) * (star v ⬝ᵥ (complexify P *ᵥ v))) := by
+    rw [← neg_eq_iff_eq_neg.2 h, complexify_neg, complexify_add, complexify_mul, complexify_mul,
+      neg_mulVec, add_mulVec, dotProduct_neg, dotProduct_add, ← mulVec_mulVec, ← mulVec_mulVec,
+      hFv, mulVec_smul, dotProduct_smul, star_dotProduct_transpose_mulVec_of_eigen hFv,
+      smul_eq_mul, ← add_mul, ← Complex.add_conj]
+    rfl
+  obtain ⟨hCv, hAv⟩ := complexify_mulVec_of_quadForm_eq hP hQ hker (by positivity) hpair
+  exact (isDetectable_iff_forall_eigenvector A C).1 hAC v hv μ hre (hAv ▸ hFv) hCv
+
+-- Semidefinite Lyapunov lemma for a detectable pair, in discrete time
+/-- Let `P ⪰ 0` solve the discrete-time Lyapunov equation `FᵀPF - P = -Q` with `Q ⪰ 0`, and let
+`(A, C)` be detectable in discrete time. If every `x` with `Qx = 0` satisfies `Cx = 0` and
+`Fx = Ax`, then `F` is Schur. The discrete-time counterpart of
+`isHurwitz_of_lyapunov_of_isDetectable`. -/
+@[blueprint "lem:isSchur-of-lyapunov-of-isDetectableDT"
+  (title := "Discrete-time semidefinite Lyapunov lemma for a detectable pair")
+  (latexEnv := "lemma")
+  (statement := /-- Let $A, F, P, Q \in \mathbb{R}^{n\times n}$ and
+    $C \in \mathbb{R}^{p\times n}$, where $(A, C)$ is detectable in discrete time
+    (\cref{def:isDetectableDT}), $P$ and $Q$ are symmetric positive semidefinite, and
+    \[
+    F^{\mathsf{T}} PF - P = -Q
+    \]
+    (\cref{def:discreteLyapunovEquation}). If every $x \in \mathbb{R}^n$ with $Qx = 0$ satisfies
+    $Cx = 0$ and $Fx = Ax$, then $F$ is Schur (\cref{def:stability-isSchur}).
+  -/)
+  (proof := /-- Suppose $Fv = \mu v$ with $v \ne 0$ and $\lvert\mu\rvert \ge 1$. Pairing the
+    equation with $v$ gives $v^{*}Qv = -(\lvert\mu\rvert^2 - 1)\,v^{*}Pv \le 0$. As in
+    \cref{lem:isHurwitz-of-lyapunov-of-isDetectable}, $Qv = 0$, so $Cv = 0$ and $Av = \mu v$.
+    The matrix with blocks $\mu I - A$ and $C$ then has a nonzero null vector, which contradicts
+    the rank test for detectability (\cref{thm:isDetectableDT-iff-rank-fromRows}). -/)]
+theorem isSchur_of_lyapunov_of_isDetectableDT {A F P Q : Matrix (Fin n) (Fin n) ℝ}
+    {C : Matrix (Fin p) (Fin n) ℝ} (hAC : IsDetectableDT A C) (hP : P.PosSemidef)
+    (hQ : Q.PosSemidef) (h : DiscreteLyapunovEquation F P Q)
+    (hker : ∀ x, Q *ᵥ x = 0 → C *ᵥ x = 0 ∧ F *ᵥ x = A *ᵥ x) : IsSchur F := by
+  intro μ v hv hFv
+  by_contra hlt
+  push Not at hlt
+  have hpair : star v ⬝ᵥ (complexify Q *ᵥ v) =
+      -(((‖μ‖ ^ 2 - 1 : ℝ) : ℂ) * (star v ⬝ᵥ (complexify P *ᵥ v))) := by
+    rw [← neg_eq_iff_eq_neg.2 h, complexify_neg, complexify_sub, complexify_mul, complexify_mul,
+      neg_mulVec, sub_mulVec, dotProduct_neg, dotProduct_sub, ← mulVec_mulVec, ← mulVec_mulVec,
+      hFv, star_dotProduct_transpose_mulVec_of_eigen hFv, mulVec_smul, dotProduct_smul,
+      smul_eq_mul, Complex.ofReal_sub, sub_mul, ← mul_assoc, Complex.ofReal_pow,
+      ← Complex.conj_mul', Complex.ofReal_one, one_mul]
+    rfl
+  obtain ⟨hCv, hAv⟩ := complexify_mulVec_of_quadForm_eq hP hQ hker (by nlinarith) hpair
+  have hrank := (isDetectableDT_iff_rank_fromRows A C).1 hAC μ hlt
+  rw [rank_fromRows_eq, rank_pbh_iff] at hrank
+  simp only [complexify_transpose, vecMul_transpose] at hrank
+  exact hv (hrank v (hAv ▸ hFv) hCv)
 
 end PartsB
 

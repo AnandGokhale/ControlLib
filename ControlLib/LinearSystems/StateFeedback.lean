@@ -138,55 +138,6 @@ theorem change_of_state (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fi
 
 end S10
 
-/-! ## From `Model/LTV.lean` -/
-
-section S11
-
-open Matrix MeasureTheory intervalIntegral Filter Topology
-open scoped Matrix
-open Set
-variable {n m p : ℕ}
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- Helper (no book label, l08:thm:cobstm): the proof of `stm_change_of_variables`, placed
-here so that `ltv_change_of_variables` (stated earlier) can use it. -/
-private theorem stm_change_of_variables_aux (I : Set ℝ) (hI : I.OrdConnected)
-    (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (hA : IsPiecewiseContinuousOn I A)
-    (P P' : ℝ → Matrix (Fin n) (Fin n) ℝ) (hPc : ContinuousOn P I)
-    (hPinv : ∀ t ∈ I, IsUnit (P t).det) (E : Set ℝ) (hE : ∀ a b, (E ∩ Set.Icc a b).Finite)
-    (hP' : ∀ t ∈ I, t ∉ E → HasDerivWithinAt P (P' t) I t)
-    (hP'pc : IsPiecewiseContinuousOn I P') :
-    ∀ t ∈ I, ∀ t₀ ∈ I,
-      stm (fun s => P' s * (P s)⁻¹ + P s * A s * (P s)⁻¹) t t₀ = P t * stm A t t₀ * (P t₀)⁻¹ := by
-  intro t ht t₀ ht₀
-  have hPi := continuousOn_matrix_inv hPc hPinv
-  have hAh : IsPiecewiseContinuousOn I (fun s => P' s * (P s)⁻¹ + P s * A s * (P s)⁻¹) :=
-    (hP'pc.prodMk ((isPiecewiseContinuousOn_of_continuousOn hPi).prodMk
-      ((isPiecewiseContinuousOn_of_continuousOn hPc).prodMk hA))).comp
-      (g := fun q : Matrix (Fin n) (Fin n) ℝ × Matrix (Fin n) (Fin n) ℝ ×
-        Matrix (Fin n) (Fin n) ℝ × Matrix (Fin n) (Fin n) ℝ =>
-          q.1 * q.2.1 + q.2.2.1 * q.2.2.2 * q.2.1) (by fun_prop)
-  have hS : ∀ a b, ((E ∪ {t | t ∈ I ∧ ¬ContinuousWithinAt A I t}) ∩ Set.Icc a b).Finite :=
-    fun a b => by rw [Set.union_inter_distrib_right]; exact (hE a b).union (hA.discont_finite a b)
-  have hX : IsLTVMatSolutionOn I (fun s => P' s * (P s)⁻¹ + P s * A s * (P s)⁻¹)
-      (fun u => P u * stm A u t₀) := by
-    refine isLTVMatSolutionOn_of_hasDerivWithinAt (hPc.mul (stm_continuousOn_fst hI hA ht₀)) hS
-      fun s hs hsS => ?_
-    rw [Set.mem_union, not_or] at hsS
-    have hAs : ContinuousWithinAt A I s := by by_contra h; exact hsS.2 ⟨hs, h⟩
-    refine ((hP' s hs hsS.1).mul (stm_hasDerivWithinAt_matrix hI hA ht₀ hs hAs)).congr_deriv ?_
-    have alg : ∀ (Q Q' R F M : Matrix (Fin n) (Fin n) ℝ), R * Q = 1 →
-        Q' * M + Q * (F * M) = (Q' * R + Q * F * R) * (Q * M) := by
-      intro Q Q' R F M h
-      rw [Matrix.add_mul, Matrix.mul_assoc Q', ← Matrix.mul_assoc R, h, Matrix.one_mul,
-        Matrix.mul_assoc (Q * F), ← Matrix.mul_assoc R, h, Matrix.one_mul, Matrix.mul_assoc]
-    exact alg _ _ _ _ _ (Matrix.nonsing_inv_mul _ (hPinv s hs))
-  have key := ltvMatSolution_eq_stm_mul hI hAh ht₀ hX ht
-  rw [stm_self, Matrix.mul_one] at key
-  rw [key, Matrix.mul_assoc, Matrix.mul_nonsing_inv _ (hPinv t₀ ht₀), Matrix.mul_one]
-
-end S11
-
 /-! ## From `Stability/LTI.lean` -/
 
 section S14
@@ -206,54 +157,6 @@ lemma expm_diagonal (d : Fin n → ℝ) (t : ℝ) :
 
 end S14
 
-/-! ## From `Stability/LTV.lean` -/
-
-section S15
-
-open Matrix MeasureTheory intervalIntegral Filter Topology
-open scoped Matrix
-variable {n m p : ℕ}
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l11:pro:derivative` Let `P(t)` be symmetric and differentiable and let `x(t)` solve
-`ẋ = A(t)x`. Then `d/dt (x(t)ᵀP(t)x(t)) = x(t)ᵀ(A(t)ᵀP(t) + P(t)A(t) + Ṗ(t))x(t)`.
-DECISION: on an interval `I` (`I.OrdConnected`) with `A` piecewise continuous on `I` (§8.2); `P`
-symmetric with derivative `P'` within `I` at every point of `I`; the identity holds (within `I`) at
-every point where `x` has its derivative `A(t)x(t)`, which by `IsLTVSolutionOn` is every point of
-`I` off a set with finitely many points in each bounded interval. -/
-private theorem hasDerivWithinAt_quadForm_ltv (I : Set ℝ) (hI : I.OrdConnected)
-    (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
-    (hA : IsPiecewiseContinuousOn I A) (P P' : ℝ → Matrix (Fin n) (Fin n) ℝ)
-    (hPs : ∀ t ∈ I, (P t)ᵀ = P t) (hP : ∀ t ∈ I, HasDerivWithinAt P (P' t) I t)
-    (x : ℝ → Fin n → ℝ) (hx : IsLTVSolutionOn I A x) :
-    (∀ t ∈ I, HasDerivWithinAt x (A t *ᵥ x t) I t →
-      HasDerivWithinAt (fun s => x s ⬝ᵥ (P s *ᵥ x s))
-        (x t ⬝ᵥ (((A t)ᵀ * P t + P t * A t + P' t) *ᵥ x t)) I t) ∧
-    ∃ S : Set ℝ, (∀ a b, (S ∩ Set.Icc a b).Finite) ∧ ∀ t ∈ I, t ∉ S →
-      HasDerivWithinAt (fun s => x s ⬝ᵥ (P s *ᵥ x s))
-        (x t ⬝ᵥ (((A t)ᵀ * P t + P t * A t + P' t) *ᵥ x t)) I t := by
-  have _ := hI
-  have _ := hA
-  have _ := hPs
-  have key : ∀ t ∈ I, HasDerivWithinAt x (A t *ᵥ x t) I t →
-      HasDerivWithinAt (fun s => x s ⬝ᵥ (P s *ᵥ x s))
-        (x t ⬝ᵥ (((A t)ᵀ * P t + P t * A t + P' t) *ᵥ x t)) I t := by
-    intro t ht hxt
-    have hPx := hasDerivWithinAt_mulVec (hP t ht) hxt
-    have h := HasDerivWithinAt.fun_sum (u := Finset.univ) fun i _ =>
-      (hasDerivWithinAt_pi.1 hxt i).mul (hasDerivWithinAt_pi.1 hPx i)
-    convert h using 1
-    · funext s; simp [dotProduct]
-    · rw [Matrix.add_mulVec, Matrix.add_mulVec, ← Matrix.mulVec_mulVec, ← Matrix.mulVec_mulVec,
-        dotProduct_add, dotProduct_add, Matrix.dotProduct_mulVec (x t) (A t)ᵀ,
-        Matrix.vecMul_transpose]
-      simp only [dotProduct, Pi.add_apply, mul_add, Finset.sum_add_distrib]
-      ring
-  obtain ⟨-, S, hS, hd⟩ := hx
-  exact ⟨key, S, hS, fun t ht htS => key t ht (hd t ht htS)⟩
-
-end S15
-
 /-! ## From `Structure/Controllability.lean` -/
 
 section S16
@@ -263,16 +166,6 @@ open scoped Matrix
 variable {n m p : ℕ}
 variable {ι κ : Type*} [Fintype ι] [Fintype κ]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l13:thm:pbheig` — NOT controllable iff some nonzero left
-eigenvector `η` of `A` (over `ℂ`) satisfies `ηᵀB = 0`. -/
-private theorem not_controllableOn_iff_exists_left_eigvec (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) {T : ℝ} (hT : 0 < T) :
-    ¬ ControllableOn A B T ↔
-      ∃ (η : Fin n → ℂ) (μ : ℂ), η ≠ 0 ∧ η ᵥ* complexify A = μ • η ∧ η ᵥ* complexify B = 0 :=
-  -- assembled from the public parts of an earlier chapter (the bundle is private there)
-  (not_controllableOn_iff_exists_left_eigenvector A B hT).trans
-    ⟨fun ⟨η, h0, μ, hA, hB⟩ => ⟨η, μ, h0, hA, hB⟩, fun ⟨η, μ, h0, hA, hB⟩ => ⟨η, h0, μ, hA, hB⟩⟩
 
 /-- The sliding-window Gramian of `ẋ = A(t)x + B(t)u` with horizon `T`:
 `W̄_T(t) = ∫_t^{t+T} Φ(t, τ)B(τ)B(τ)ᵀΦ(t, τ)ᵀ dτ`, integrated entrywise, with `Φ = stm A`. It
@@ -467,20 +360,6 @@ open scoped Matrix
 variable {n m p : ℕ}
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
-/-- `l17:def:ccf` A single-input system `ẋ = A_cx + b_cu` is in controllable canonical form if
-`A_c` has ones on the superdiagonal, zeros elsewhere in its first `n - 1` rows and last row
-`(-α₀, -α₁, …, -α_{n-1})`, and `b_c = (0, …, 0, 1)ᵀ = e_n`, for some real `α₀, …, α_{n-1}`.
-DECISION: the form is the approved `Matrix.companion α`, `ccfB 1` (no new predicate); the
-definition is stated
-as the entries of those matrices (rows and columns counted from `0`, so the book's `α_{i-1}` is
-`α i`). -/
-private theorem ccfA_ccfB_spec (α : Fin n → ℝ) :
-    (∀ i j : Fin n, (i : ℕ) + 1 < n → Matrix.companion α i j = if (j : ℕ) = i + 1 then 1 else 0) ∧
-    (∀ i j : Fin n, (i : ℕ) + 1 = n → Matrix.companion α i j = -α j) ∧
-    ∀ i : Fin n, ccfB 1 i 0 = if (i : ℕ) + 1 = n then 1 else 0 :=
-  ⟨fun i j hi => by simp [Matrix.companion, hi.ne], fun i j hi => by simp [Matrix.companion, hi],
-      fun i => by simp [ccfB]⟩
-
 /-- Helper (no book label, l17:pro:charpoly): `A_cᵀ eₖ = eₖ₊₁` for `k + 1 < n`. -/
 lemma ccfA_transpose_mulVec_single_of_lt (α : Fin n → ℝ) (k : Fin n) (hk : (k : ℕ) + 1 < n) :
     (Matrix.companion α)ᵀ *ᵥ Pi.single k 1 = Pi.single ⟨k + 1, hk⟩ 1 := by
@@ -612,193 +491,6 @@ theorem charpoly_ccfA (α : Fin n → ℝ) :
   exact (sub_eq_zero.1 hr0)
 
 end S19
-
-/-! ## From `Structure/Kalman.lean` -/
-
-section S20
-
-open Matrix MeasureTheory intervalIntegral Filter Topology
-open scoped Matrix
-variable {n m p : ℕ}
-variable {ι κ : Type*} [Fintype ι] [Fintype κ]
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l15:pro:extremal` (part: i) `ℛ(𝒞)` is the smallest `A`-invariant subspace containing
-`ℛ(B)`: it is `A`-invariant, it contains the columns of `B`, and every `A`-invariant subspace
-containing `ℛ(B)` contains it. -/
-private theorem reachSub_extremal (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) :
-    (∀ x ∈ reachableSubspace A B, A *ᵥ x ∈ reachableSubspace A B) ∧
-    (∀ j : Fin m, (fun i => B i j) ∈ reachableSubspace A B) ∧
-    ∀ V : Submodule ℝ (Fin n → ℝ), (∀ x ∈ V, A *ᵥ x ∈ V) →
-      LinearMap.range B.mulVecLin ≤ V → reachableSubspace A B ≤ V := by
-  refine ⟨?_, ?_, ?_⟩
-  · rintro x ⟨v, rfl⟩
-    change A *ᵥ (controllabilityMatrix A B *ᵥ v) ∈ LinearMap.range (controllabilityMatrix A
-        B).mulVecLin
-    rw [ctrbMatrix_mulVec_eq_sum, mulVec_sum]
-    refine Submodule.sum_mem _ fun k _ => ?_
-    rw [mulVec_mulVec, ← Matrix.mul_assoc, ← pow_succ']
-    exact pow_mul_mulVec_mem_range A B _ _
-  · intro j
-    have h := pow_mul_mulVec_mem_range A B 0 (Pi.single j 1)
-    rw [pow_zero, Matrix.one_mul, mulVec_single_one] at h
-    exact h
-  · intro V hV hB
-    rintro x ⟨v, rfl⟩
-    change controllabilityMatrix A B *ᵥ v ∈ V
-    rw [ctrbMatrix_mulVec_eq_sum]
-    refine Submodule.sum_mem _ fun k _ => ?_
-    have key : ∀ (l : ℕ) (w : Fin m → ℝ), (A ^ l * B) *ᵥ w ∈ V := by
-      intro l
-      induction l with
-      | zero => intro w; rw [pow_zero, Matrix.one_mul]; exact hB ⟨w, rfl⟩
-      | succ l ih =>
-        intro w; rw [pow_succ', Matrix.mul_assoc, ← mulVec_mulVec]; exact hV _ (ih w)
-    exact key _ _
-
-/-- `l15:thm:ctrb` Controllability decomposition. Let `dim ℛ(𝒞) = k`, `0 < k < n`, and let `P`
-be the matrix of a basis of `ℝⁿ` whose first `k` vectors form a basis of `ℛ(𝒞)`. Then
-`z = P⁻¹x` turns `ẋ = Ax + Bu` into `ż = Âz + B̂u`, `Â = P⁻¹AP`, `B̂ = P⁻¹B`; the blocks
-`z₁ ∈ ℝᵏ`, `z₂ ∈ ℝ^{n-k}` have sizes `k`, `n - k`; `A₂₁ = 0` and `B₂ = 0`; and `(A₁₁, B₁)` is
-controllable: `rank [B₁  A₁₁B₁  ⋯  A₁₁^{k-1}B₁] = k`.
-DECISION: "the system becomes" is stated on the variation-of-constants solution: for every
-`t ≥ 0`, initial state and admissible input, `P⁻¹x(t)` is the state of the new system from
-`P⁻¹x(0)`. DECISION: the zero blocks are stated entrywise (`i ≥ k`, `j < k`). -/
-private theorem ctrb_decomposition (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (k : ℕ) (hk : Module.finrank ℝ (reachableSubspace A B) = k) (hk0 : 0 < k) (hkn : k < n)
-    (P : Matrix (Fin n) (Fin n) ℝ) (hP : IsCtrbBasis A B P) :
-    let Ahat := P⁻¹ * A * P
-    let Bhat := P⁻¹ * B
-    let A₁₁ := blk (idxSet 0 k) (idxSet 0 k) Ahat
-    let B₁ := rowsOf (idxSet 0 k) Bhat
-    (idxSet 0 k : Finset (Fin n)).card = k ∧ (idxSet k n : Finset (Fin n)).card = n - k ∧
-    (∀ (t : ℝ) (x₀ : Fin n → ℝ) (u : ℝ → Fin m → ℝ), 0 ≤ t → Admissible t u →
-      P⁻¹ *ᵥ finalState A B t x₀ u = finalState Ahat Bhat t (P⁻¹ *ᵥ x₀) u) ∧
-    (∀ i j : Fin n, k ≤ (i : ℕ) → (j : ℕ) < k → Ahat i j = 0) ∧
-    (∀ (i : Fin n) (l : Fin m), k ≤ (i : ℕ) → Bhat i l = 0) ∧
-    (controllabilityMatrix A₁₁ B₁).rank = k ∧
-    ∀ T : ℝ, 0 < T → ControllableOn A₁₁ B₁ T := by
-  have _ := hk0 -- `0 < k` is not needed: the argument works for every `k ≤ n`
-  exact ctrb_decomposition_of_le A B k hk hkn.le P hP
-
-/-- `l15:cor:ctrbmodes` Uncontrollable modes. In the setting of `l15:thm:ctrb`, for every
-`s ∈ ℂ`: `rank [sI - A, B] = k + rank (sI - A₂₂)`; hence `rank [sI - A, B] < n` iff
-`s ∈ σ(A₂₂)`, with rank deficiency the geometric multiplicity `dim 𝓝(sI - A₂₂)`; `σ(A₂₂)` does
-not depend on the choice of `P`; and `det(sI - A) = det(sI - A₁₁) det(sI - A₂₂)`.
-DECISION: ranks over `ℂ` (pbh-matrix); the determinant identity is the factorization of
-characteristic polynomials. -/
-private theorem ctrb_modes (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (k : ℕ) (hk : Module.finrank ℝ (reachableSubspace A B) = k) (hk0 : 0 < k) (hkn : k < n)
-    (P : Matrix (Fin n) (Fin n) ℝ) (hP : IsCtrbBasis A B P) :
-    let Ahat := P⁻¹ * A * P
-    let A₁₁ := blk (idxSet 0 k) (idxSet 0 k) Ahat
-    let A₂₂ := blk (idxSet k n) (idxSet k n) Ahat
-    (∀ s : ℂ, (fromCols (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify B)).rank =
-      k + (s • 1 - complexify A₂₂).rank) ∧
-    (∀ s : ℂ, (fromCols (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify B)).rank <
-        n ↔
-      s ∈ spectrum ℂ (complexify A₂₂)) ∧
-    (∀ s : ℂ, n - (fromCols (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify
-        B)).rank =
-      Module.finrank ℂ (LinearMap.ker (s • 1 - complexify A₂₂).mulVecLin)) ∧
-    (∀ P' : Matrix (Fin n) (Fin n) ℝ, IsCtrbBasis A B P' →
-      spectrum ℂ (complexify (blk (idxSet k n) (idxSet k n) (P'⁻¹ * A * P'))) =
-        spectrum ℂ (complexify A₂₂)) ∧
-    A.charpoly = A₁₁.charpoly * A₂₂.charpoly := by
-  dsimp only
-  obtain ⟨_, hc2, -, hA21, -, -, -⟩ := ctrb_decomposition A B k hk hk0 hkn P hP
-  have key : ∀ P' : Matrix (Fin n) (Fin n) ℝ, IsCtrbBasis A B P' → ∀ s : ℂ,
-      (fromCols (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify B)).rank =
-        k + (s • 1 - complexify (blk (idxSet k n) (idxSet k n) (P'⁻¹ * A * P'))).rank := by
-    intro P' hP' s
-    obtain ⟨_, hc2', -, hA21', hB2', -, hctrl'⟩ :=
-      ctrb_decomposition A B k hk hk0 hkn P' hP'
-    rw [← rank_pbh_similarity A B P' hP'.1 s]
-    have hpbh : ∀ x, x ᵥ* blk (idxSet 0 k) (idxSet 0 k) (complexify (P'⁻¹ * A * P')) = s • x →
-        x ᵥ* rowsOf (idxSet 0 k) (complexify (P'⁻¹ * B)) = 0 → x = 0 := by
-      intro x h1 h2
-      by_contra hx
-      exact (not_controllableOn_iff_exists_left_eigvec _ _ one_pos).mpr ⟨x, s, hx, h1, h2⟩
-        (hctrl' 1 one_pos)
-    have hL := finrank_ker_pbh_transpose_eq_blk k hkn.le (complexify (P'⁻¹ * A * P')) (complexify
-        (P'⁻¹ * B)) s
-      (fun i j hi hj => by simp [complexify, hA21' i j hi hj])
-      (fun i l hi => by simp [complexify, hB2' i l hi]) hpbh
-    have h1 := rank_add_finrank_ker_transpose_mulVecLin
-      (fromCols (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify (P'⁻¹ * A * P')) (complexify (P'⁻¹
-          * B)))
-    have h2 := (rank_add_finrank_ker_transpose_mulVecLin
-      (s • (1 : Matrix _ _ ℂ) - blk (idxSet k n) (idxSet k n) (complexify (P'⁻¹ * A * P')))).trans
-          hc2'
-    change _ = k + (s • 1 - blk (idxSet k n) (idxSet k n) (complexify (P'⁻¹ * A * P'))).rank
-    omega
-  have hnull : ∀ s : ℂ, (s • (1 : Matrix _ _ ℂ) -
-      complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))).rank +
-      Module.finrank ℂ (LinearMap.ker (s • (1 : Matrix _ _ ℂ) -
-        complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))).mulVecLin) = n - k := by
-    intro s
-    have h := LinearMap.finrank_range_add_finrank_ker
-      (s • (1 : Matrix _ _ ℂ) - complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))).mulVecLin
-    rw [Module.finrank_fin_fun] at h
-    exact h.trans hc2
-  have hle : ∀ s : ℂ, (s • (1 : Matrix _ _ ℂ) -
-      complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))).rank ≤ n - k := fun s => by
-    have := hnull s; omega
-  refine ⟨key P hP, fun s => ?_, fun s => ?_, fun P' hP' => ?_, ?_⟩
-  · rw [key P hP s, mem_spectrum_iff_rank_lt]
-    have := hle s
-    omega
-  · rw [key P hP s]
-    have := hnull s
-    omega
-  · ext s
-    rw [mem_spectrum_iff_rank_lt, mem_spectrum_iff_rank_lt]
-    have := (key P' hP' s).symm.trans (key P hP s)
-    omega
-  · have hu := (Matrix.isUnit_iff_isUnit_det P).mpr hP.1
-    have hconj := charpoly_units_conj' hu.unit A
-    simp only [IsUnit.unit_spec] at hconj
-    rw [← hconj]
-    exact charpoly_eq_mul_blk_of_blockTriangular k _ hA21
-
-end S20
-
-/-! ## From `Structure/Stabilizability.lean` -/
-
-section S22
-
-open Matrix MeasureTheory intervalIntegral Filter Topology
-open scoped Matrix
-variable {n m p : ℕ}
-variable {ι κ : Type*} [Fintype ι] [Fintype κ]
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l15:thm:pbhstab` (part: i) `(A, B)` is stabilizable iff `rank [sI - A, B] = n` for every
-`s ∈ ℂ` with `Re s ≥ 0`, iff no left eigenvector `ηᵀA = ληᵀ` with `Re λ ≥ 0` has `ηᵀB = 0`. -/
-private theorem pbh_stabilizable (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) :
-    (IsStabilizable A B ↔ ∀ s : ℂ, 0 ≤ s.re →
-      (fromCols (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify B)).rank = n) ∧
-    (IsStabilizable A B ↔ ¬ ∃ (η : Fin n → ℂ) (μ : ℂ),
-      η ≠ 0 ∧ η ᵥ* complexify A = μ • η ∧ 0 ≤ μ.re ∧ η ᵥ* complexify B = 0) := by
-  have hmodes : ∀ k : ℕ, Module.finrank ℝ (reachableSubspace A B) = k → 0 < k → k < n →
-      ∀ P : Matrix (Fin n) (Fin n) ℝ, IsCtrbBasis A B P → ∀ s : ℂ,
-        (fromCols (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify B)).rank < n ↔
-          s ∈ spectrum ℂ (complexify (blk (idxSet k n) (idxSet k n) (P⁻¹ * A * P))) :=
-    fun k hk hk0 hkn P hP s => (ctrb_modes A B k hk hk0 hkn P hP).2.1 s
-  have e1 : IsStabilizable A B ↔ ∀ s : ℂ, 0 ≤ s.re →
-      (fromCols (s • (1 : Matrix (Fin n) (Fin n) ℂ) - complexify A) (complexify B)).rank = n :=
-    (uncontrollable_modes_iff_pbh_rank A B (fun μ => μ.re < 0) hmodes).trans
-      (forall_congr' fun s => by simp only [not_lt])
-  refine ⟨e1, e1.trans ?_⟩
-  simp only [rank_pbh_iff]
-  constructor
-  · rintro H ⟨η, μ, hη, hA, hre, hB⟩
-    exact hη (H μ hre η hA hB)
-  · intro H s hs η hA hB
-    by_contra hη
-    exact H ⟨η, s, hη, hA, hs, hB⟩
-
-end S22
 
 /-! ## From `Feedback/StateFeedback.lean` -/
 
@@ -1150,7 +842,7 @@ lemma eq_top_of_controllable_of_invariant (A : Matrix (Fin n) (Fin n) ℝ)
     (controllableOn_iff_rank_ctrb A B one_pos).1 (hc 1 one_pos)
   have htop : reachableSubspace A B = ⊤ :=
     Submodule.eq_top_of_finrank_eq (by rw [hn, Module.finrank_fin_fun])
-  have hle := (reachSub_extremal A B).2.2 S hA
+  have hle := reachableSubspace_le_of_range_le A B S hA
     (by rintro _ ⟨w, rfl⟩; exact hB w)
   rw [htop] at hle
   exact top_le_iff.1 hle
@@ -1347,7 +1039,7 @@ lemma exists_fixed_mode_of_not_controllable (A : Matrix (Fin n) (Fin n) ℝ)
       ((A + B * K).charpoly.map (algebraMap ℝ ℂ)).eval μ = 0 := by
   push Not at h
   obtain ⟨T, hT, hnc⟩ := h
-  obtain ⟨η, μ, hη, hηA, hηB⟩ := (not_controllableOn_iff_exists_left_eigvec A B hT).1 hnc
+  obtain ⟨η, hη, μ, hηA, hηB⟩ := (not_controllableOn_iff_exists_left_eigenvector A B hT).1 hnc
   refine ⟨μ, fun K => ?_⟩
   rw [← charpoly_complexify_eq_map, Matrix.eval_charpoly, ← Matrix.exists_vecMul_eq_zero_iff]
   refine ⟨η, hη, ?_⟩
@@ -1457,77 +1149,6 @@ private theorem eigenvalue_placement (A : Matrix (Fin n) (Fin n) ℝ) (B : Matri
     obtain ⟨μ, hμ⟩ := exists_fixed_mode_of_not_controllable A B hnc
     exact bwd μ (h _ (hpow _).1 (hpow _).2) hμ
 
-/-- Helper (no book label, l17:thm:kleinman): the Hermitian form `η M η̄ᴴ` of a real matrix. -/
-noncomputable def quadC (M : Matrix (Fin n) (Fin n) ℝ) (η : Fin n → ℂ) : ℂ :=
-  η ⬝ᵥ (complexify M *ᵥ star η)
-
-/-- Helper (no book label, l17:thm:kleinman): for symmetric real `M` and `η = a + ib`,
-`η M η̄ = aᵀMa + bᵀMb`. -/
-lemma quadC_eq_of_symm {M : Matrix (Fin n) (Fin n) ℝ} (hM : Mᵀ = M) (η : Fin n → ℂ) :
-    quadC M η = (((fun i => (η i).re) ⬝ᵥ (M *ᵥ fun i => (η i).re) +
-      (fun i => (η i).im) ⬝ᵥ (M *ᵥ fun i => (η i).im) : ℝ) : ℂ) := by
-  set a : Fin n → ℝ := fun i => (η i).re
-  set b : Fin n → ℝ := fun i => (η i).im
-  have hη : η = (fun i => (a i : ℂ)) + Complex.I • (fun i => (b i : ℂ)) := by
-    ext i
-    simp only [a, b, Pi.add_apply, Pi.smul_apply, smul_eq_mul]
-    rw [mul_comm]
-    exact (Complex.re_add_im _).symm
-  have hsη : star η = (fun i => (a i : ℂ)) - Complex.I • (fun i => (b i : ℂ)) := by
-    ext i
-    apply Complex.ext <;> simp [a, b]
-  have hreal : ∀ x y : Fin n → ℝ, (fun i => (x i : ℂ)) ⬝ᵥ (complexify M *ᵥ fun i => (y i : ℂ)) =
-      ((x ⬝ᵥ (M *ᵥ y) : ℝ) : ℂ) := by
-    intro x y
-    simp [dotProduct, mulVec, complexify, Complex.ofReal_sum, Finset.mul_sum]
-  have hsym : a ⬝ᵥ (M *ᵥ b) = b ⬝ᵥ (M *ᵥ a) := by
-    rw [dotProduct_mulVec, ← mulVec_transpose, hM, dotProduct_comm]
-  rw [quadC, hsη]
-  conv_lhs => rw [hη]
-  simp only [mulVec_sub, mulVec_smul, add_dotProduct, dotProduct_sub, smul_dotProduct,
-    dotProduct_smul, hreal, smul_eq_mul]
-  rw [hsym]
-  push_cast
-  ring_nf
-  rw [Complex.I_sq]
-  ring
-
-/-- Helper (no book label, l17:thm:kleinman): `ηX = μη` gives `η(XY)η̄ = μ (ηYη̄)`. -/
-lemma quadC_mul_left {X Y : Matrix (Fin n) (Fin n) ℝ} {η : Fin n → ℂ} {μ : ℂ}
-    (h : η ᵥ* complexify X = μ • η) : quadC (X * Y) η = μ * quadC Y η := by
-  rw [quadC, quadC, complexify_mul, ← mulVec_mulVec, dotProduct_mulVec, h, smul_dotProduct,
-    smul_eq_mul]
-
-/-- Helper (no book label, l17:thm:kleinman): `ηX = μη` gives `η(YXᵀ)η̄ = μ̄ (ηYη̄)`. -/
-lemma quadC_mul_transpose {X Y : Matrix (Fin n) (Fin n) ℝ} {η : Fin n → ℂ} {μ : ℂ}
-    (h : η ᵥ* complexify X = μ • η) : quadC (Y * Xᵀ) η = star μ * quadC Y η := by
-  have hs : complexify Xᵀ *ᵥ star η = star μ • star η := by
-    have : complexify Xᵀ *ᵥ star η = star (η ᵥ* complexify X) := by
-      ext i
-      simp [mulVec, vecMul, dotProduct, complexify, mul_comm]
-    rw [this, h, star_smul]
-  rw [quadC, quadC, complexify_mul, ← mulVec_mulVec, hs, mulVec_smul, dotProduct_smul, smul_eq_mul]
-
-/-- Helper (no book label, l17:thm:kleinman): the form is additive. -/
-lemma quadC_add (M N : Matrix (Fin n) (Fin n) ℝ) (η : Fin n → ℂ) :
-    quadC (M + N) η = quadC M η + quadC N η := by
-  have : complexify (M + N) = complexify M + complexify N := by ext i j; simp [complexify]
-  rw [quadC, quadC, quadC, this, add_mulVec, dotProduct_add]
-
-/-- Helper (no book label, l17:thm:kleinman): the form of `-M`. -/
-lemma quadC_neg (M : Matrix (Fin n) (Fin n) ℝ) (η : Fin n → ℂ) :
-    quadC (-M) η = -quadC M η := by
-  have : complexify (-M) = -complexify M := by ext i j; simp [complexify]
-  rw [quadC, quadC, this, neg_mulVec, dotProduct_neg]
-
-/-- Helper (no book label, l17:thm:kleinman): `η(BBᵀ)η̄ = ‖Bᵀa‖² + ‖Bᵀb‖²`, `η = a + ib`. -/
-lemma quadC_mul_transpose_self {k : ℕ} (B : Matrix (Fin n) (Fin k) ℝ) (η : Fin n → ℂ) :
-    quadC (B * Bᵀ) η = ((((fun i => (η i).re) ᵥ* B) ⬝ᵥ ((fun i => (η i).re) ᵥ* B) +
-      ((fun i => (η i).im) ᵥ* B) ⬝ᵥ ((fun i => (η i).im) ᵥ* B) : ℝ) : ℂ) := by
-  have h : ∀ x : Fin n → ℝ, x ⬝ᵥ ((B * Bᵀ) *ᵥ x) = (x ᵥ* B) ⬝ᵥ (x ᵥ* B) := fun x => by
-    rw [← mulVec_mulVec, dotProduct_mulVec, mulVec_transpose]
-  rw [quadC_eq_of_symm (by rw [Matrix.transpose_mul, Matrix.transpose_transpose]) η, h, h]
-
 /-- `l17:thm:kleinman` Let `(A, B)` be controllable, `T > 0`, and
 `W̄_T = ∫_0^T e^{-At}BBᵀe^{-Aᵀt} dt`. Then `W̄_T` is symmetric positive definite,
 `AW̄_T + W̄_TAᵀ = BBᵀ - e^{-AT}BBᵀe^{-AᵀT}`, and `u = Kx` with `K = -BᵀW̄_T⁻¹` makes
@@ -1550,8 +1171,8 @@ private theorem gramian_feedback (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (F
     rw [controllableOn_iff_rank_ctrb (-A) B hT']
     have hS := eq_top_of_controllable_of_invariant A B hc (reachableSubspace (-A) B)
       (fun x hx => by
-        have h2 := (reachableSubspace (-A) B).neg_mem ((reachSub_extremal (-A) B).1 x hx)
-        rwa [Matrix.neg_mulVec, neg_neg] at h2)
+        have h2 := (reachableSubspace (-A) B).neg_mem (reachableSubspace_invariant (-A) B hx)
+        rwa [mulVecLin_apply, Matrix.neg_mulVec, neg_neg] at h2)
       (fun w => by
         have := pow_mul_mulVec_mem_range (-A) B 0 w
         rw [pow_zero, Matrix.one_mul] at this
@@ -1584,13 +1205,7 @@ private theorem gramian_feedback (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (F
     rw [this, key, hF0, neg_sub]
   have hK : A + B * K = A - B * Bᵀ * W⁻¹ := by
     simp only [K, Matrix.mul_neg, Matrix.mul_assoc, sub_eq_add_neg]
-  refine ⟨hW, hlyap, hK, (isHurwitz_iff_forall_mem_spectrum _).2 fun μ hμ => ?_⟩
-  -- a left eigenvector of the closed loop
-  rw [mem_spectrum_iff_det] at hμ
-  obtain ⟨η, hη, hη0⟩ := Matrix.exists_vecMul_eq_zero_iff.2 hμ
-  have heig : η ᵥ* complexify (A + B * K) = μ • η := by
-    rw [Matrix.vecMul_sub, Matrix.vecMul_smul, Matrix.vecMul_one] at hη0
-    exact (sub_eq_zero.1 hη0).symm
+  refine ⟨hW, hlyap, hK, ?_⟩
   set Acl := A + B * K
   have hcl : Acl * W + W * Aclᵀ = -(B * Bᵀ + E) := by
     have h1 : Acl * W = A * W - B * Bᵀ := by
@@ -1603,63 +1218,33 @@ private theorem gramian_feedback (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (F
         Matrix.one_mul]
     rw [h1, h2, sub_add_sub_comm, hlyap]
     abel
-  have hE : E = (NormedSpace.exp ((T : ℝ) • (-A)) * B) * (NormedSpace.exp ((T : ℝ) • (-A)) * B)ᵀ :=
-      by
-    rw [Matrix.transpose_mul, hEdef]
-    simp only [Matrix.mul_assoc]
-  have hq := congrArg (fun M => quadC M η) hcl
-  rw [quadC_add, quadC_mul_left heig, quadC_mul_transpose heig, quadC_neg, quadC_add,
-    quadC_eq_of_symm hWsym, quadC_mul_transpose_self, hE, quadC_mul_transpose_self] at hq
-  set a : Fin n → ℝ := fun i => (η i).re
-  set b : Fin n → ℝ := fun i => (η i).im
-  have hre := congrArg Complex.re hq
-  simp only [Complex.add_re, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, mul_zero,
-    sub_zero, Complex.neg_re, Complex.star_def, Complex.conj_re] at hre
-  have hab : a ≠ 0 ∨ b ≠ 0 := by
-    by_contra! h
-    apply hη
-    ext i
-    apply Complex.ext
-    · exact congrFun h.1 i
-    · exact congrFun h.2 i
-  have hwpos : 0 < a ⬝ᵥ (W *ᵥ a) + b ⬝ᵥ (W *ᵥ b) := by
-    have ha := hW.posSemidef.dotProduct_mulVec_nonneg a
-    have hb := hW.posSemidef.dotProduct_mulVec_nonneg b
-    simp only [star_trivial] at ha hb
-    rcases hab with h | h
-    · have := hW.dotProduct_mulVec_pos h
-      simp only [star_trivial] at this
-      linarith
-    · have := hW.dotProduct_mulVec_pos h
-      simp only [star_trivial] at this
-      linarith
-  have hsB := dotProduct_self_star_nonneg (a ᵥ* B)
-  have hsB' := dotProduct_self_star_nonneg (b ᵥ* B)
-  have hsE := dotProduct_self_star_nonneg (a ᵥ* (NormedSpace.exp ((T : ℝ) • (-A)) * B))
-  have hsE' := dotProduct_self_star_nonneg (b ᵥ* (NormedSpace.exp ((T : ℝ) • (-A)) * B))
-  simp only [star_trivial] at hsB hsB' hsE hsE'
-  by_contra hnot
-  push Not at hnot
-  have hμ0 : μ.re = 0 := by nlinarith
-  have hB0a : a ᵥ* B = 0 := by
-    rw [← dotProduct_self_eq_zero]
-    nlinarith
-  have hB0b : b ᵥ* B = 0 := by
-    rw [← dotProduct_self_eq_zero]
-    nlinarith
-  have hηB : η ᵥ* complexify B = 0 := by
-    ext l
-    apply Complex.ext
-    · exact (congrFun (re_vecMul_toℂ η B) l).trans (congrFun hB0a l)
-    · exact (congrFun (im_vecMul_toℂ η B) l).trans (congrFun hB0b l)
-  have hηA : η ᵥ* complexify A = μ • η := by
-    have hsplit : complexify Acl = complexify A + complexify B * complexify K := by
-      ext i j
-      simp [Acl, complexify, Matrix.mul_apply]
-    rw [hsplit, Matrix.vecMul_add, ← Matrix.vecMul_vecMul, hηB, Matrix.zero_vecMul,
-      add_zero] at heig
-    exact heig
-  exact (not_controllableOn_iff_exists_left_eigvec A B hT).2 ⟨η, μ, hη, hηA, hηB⟩ (hc T hT)
+  have hBB : (B * Bᵀ).PosSemidef := by
+    simpa only [conjTranspose_eq_transpose_of_trivial] using posSemidef_self_mul_conjTranspose B
+  have hE : E.PosSemidef := by
+    simpa only [hEdef, conjTranspose_eq_transpose_of_trivial, Matrix.transpose_mul,
+      Matrix.mul_assoc] using
+      posSemidef_self_mul_conjTranspose (NormedSpace.exp ((T : ℝ) • (-A)) * B)
+  -- the dual pair `(Aᵀ, Bᵀ)` is detectable, and `W` solves the Lyapunov equation of `Aclᵀ`
+  have hAB : IsDetectable Aᵀ Bᵀ := (detectable_iff_stabilizable_transpose Aᵀ Bᵀ).2 (by
+    simpa only [Matrix.transpose_transpose] using isStabilizable_of_controllableOn A B hc)
+  have hAclT : IsHurwitz Aclᵀ := by
+    refine isHurwitz_of_lyapunov_of_isDetectable hAB hW.posSemidef (hBB.add hE)
+      (by rw [ContinuousLyapunovEquation, Matrix.transpose_transpose, add_comm, hcl])
+      fun x hx => ?_
+    have hBx : Bᵀ *ᵥ x = 0 := by
+      have h0 : x ⬝ᵥ ((B * Bᵀ) *ᵥ x) + x ⬝ᵥ (E *ᵥ x) = 0 := by
+        rw [← dotProduct_add, ← Matrix.add_mulVec, hx, dotProduct_zero]
+      have hBx0 := hBB.dotProduct_mulVec_nonneg x
+      have hEx0 := hE.dotProduct_mulVec_nonneg x
+      rw [star_trivial] at hBx0 hEx0
+      have h1 : (B * Bᵀ) *ᵥ x = 0 := (hBB.dotProduct_mulVec_zero_iff).1 (by
+        rw [star_trivial]
+        linarith)
+      rwa [← conjTranspose_eq_transpose_of_trivial, self_mul_conjTranspose_mulVec_eq_zero] at h1
+    refine ⟨hBx, ?_⟩
+    rw [Matrix.transpose_add, Matrix.transpose_mul, Matrix.add_mulVec, ← mulVec_mulVec, hBx,
+      Matrix.mulVec_zero, add_zero]
+  simpa only [Matrix.transpose_transpose] using isHurwitz_transpose _ hAclT
 
 /-- Helper (no book label, l17:thm:ltv): Cauchy–Schwarz for a positive semidefinite form,
 `(uᵀWv)² ≤ (uᵀWu)(vᵀWv)`. -/
@@ -1864,9 +1449,9 @@ private theorem gramian_feedback_ltv (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
       ← mulVec_mulVec]
   have hV : ∀ s, t₀ ≤ s → HasDerivWithinAt (fun r => x r ⬝ᵥ (H r *ᵥ x r))
       (x s ⬝ᵥ (((Acl s)ᵀ * H s + H s * Acl s + H' s) *ᵥ x s)) (Set.Ici t₀) s := fun s hs =>
-    (hasDerivWithinAt_quadForm_ltv (Set.Ici t₀) Set.ordConnected_Ici Acl
+    hasDerivWithinAt_quadForm_ltv_of_hasDerivWithinAt (Set.Ici t₀) Set.ordConnected_Ici Acl
       (isPiecewiseContinuousOn_of_continuousOn hAcl.continuousOn) H H' (fun r _ => hHs r)
-      (fun r _ => (hHd r).hasDerivWithinAt) x hx).1 s hs
+      (fun r _ => (hHd r).hasDerivWithinAt) x hx s hs
       (hx.hasDerivWithinAt_of_continuous hAcl hs)
   have hneg : ∀ s, x s ⬝ᵥ (((Acl s)ᵀ * H s + H s * Acl s + H' s) *ᵥ x s) ≤ 0 := fun s => by
     rw [hval]
@@ -2417,8 +2002,8 @@ private theorem isStabilizable_iff_exists_hurwitz_feedback (A : Matrix (Fin n) (
       eval_pow, eval_sub, eval_X, eval_C, pow_eq_zero_iff', sub_eq_zero] at hμ
     rw [hμ.1]
     norm_num
-  · rw [(pbh_stabilizable A B).2]
-    rintro ⟨η, μ, hη, hηA, hre, hηB⟩
+  · rw [isStabilizable_iff_forall_left_eigenvector A B]
+    intro η hη μ hre hηA hηB
     have hsplit : complexify (A + B * K) = complexify A + complexify B * complexify K := by
       ext i j
       simp [complexify, Matrix.mul_apply]
@@ -2657,157 +2242,6 @@ theorem deadbeat_single (A : Matrix (Fin n) (Fin n) ℝ) (b : Matrix (Fin n) (Fi
 end S25
 
 /-! ## From `LinearSystemsBook/Ch17.lean` (the chapter file's own proofs) -/
-
-section SChap
-
-open Matrix MeasureTheory intervalIntegral Filter Topology Polynomial Asymptotics
-open scoped Matrix
-variable {n m p : ℕ}
-attribute [-simp] Matrix.transpose_of
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l17:def:feedback` A linear state feedback is an input `u = Kx + v`, `K ∈ ℝ^{m×n}`, and a
-linear static output feedback an input `u = Ky + v`, `y = Cx`, `K ∈ ℝ^{m×p}`, with `v` a new
-external input; substituting either law into `ẋ = Ax + Bu` gives the closed loop
-`ẋ = (A + BK)x + Bv`, resp. `ẋ = (A + BKC)x + Bv`.
-DECISION: the definition (a naming) is given content by the closed-loop equations displayed right
-after it: for every gain, external input `v` and signal `x`, `x` solves the plant under the law iff
-it solves the closed loop with input `v` (approved `IsCTSolution`, two-sided derivative at every
-`t`). -/
-private theorem feedback_closed_loop (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) :
-    (∀ (K : Matrix (Fin m) (Fin n) ℝ) (v : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ),
-      IsCTSolution (fun _ => A) (fun _ => B) (fun t => K *ᵥ x t + v t) x ↔
-        IsCTSolution (fun _ => A + B * K) (fun _ => B) v x) ∧
-    ∀ (K : Matrix (Fin m) (Fin p) ℝ) (v : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ),
-      IsCTSolution (fun _ => A) (fun _ => B) (fun t => K *ᵥ (C *ᵥ x t) + v t) x ↔
-        IsCTSolution (fun _ => A + B * K * C) (fun _ => B) v x :=
-  LinearSystems.isCTSolution_feedback_iff A B C
-
-/-- `l17:def:ccf` A single-input system `ẋ = A_cx + b_cu` is in controllable canonical form if
-`A_c` has ones on the superdiagonal, zeros elsewhere in its first `n - 1` rows and last row
-`(-α₀, -α₁, …, -α_{n-1})`, and `b_c = (0, …, 0, 1)ᵀ = e_n`, for some real `α₀, …, α_{n-1}`.
-DECISION: the form is the approved `Matrix.companion α`, `ccfB 1` (no new predicate); the
-definition is stated
-as the entries of those matrices (rows and columns counted from `0`, so the book's `α_{i-1}` is
-`α i`). -/
-private theorem ccf_spec (α : Fin n → ℝ) :
-    (∀ i j : Fin n, (i : ℕ) + 1 < n → Matrix.companion α i j = if (j : ℕ) = i + 1 then 1 else 0) ∧
-    (∀ i j : Fin n, (i : ℕ) + 1 = n → Matrix.companion α i j = -α j) ∧
-    ∀ i : Fin n, ccfB 1 i 0 = if (i : ℕ) + 1 = n then 1 else 0 :=
-  LinearSystems.ccfA_ccfB_spec α
-
-/-- `l17:pro:charpoly` The characteristic polynomial of `A_c` is
-`χ_{A_c}(λ) = det(λI - A_c) = λⁿ + α_{n-1}λ^{n-1} + ⋯ + α₁λ + α₀`: the entries of the last row,
-with their signs reversed, are its coefficients.
-DECISION: `det(λI - A_c)` is Mathlib's `charpoly` (approved l04:pro:charpoly). -/
-private theorem ccf_charpoly (α : Fin n → ℝ) :
-    (Matrix.companion α).charpoly = X ^ n + ∑ i : Fin n, Polynomial.C (α i) * X ^ (i : ℕ) :=
-  LinearSystems.charpoly_ccfA α
-
-/-- `l17:lem:lastrow` Let `(A, b)` be controllable and `p = e_nᵀ𝒞⁻¹` the last row of `𝒞⁻¹`. Then
-`pb = pAb = ⋯ = pA^{n-2}b = 0` and `pA^{n-1}b = 1`. -/
-private theorem lastrow (A : Matrix (Fin n) (Fin n) ℝ) (b : Matrix (Fin n) (Fin 1) ℝ)
-    (hc : ∀ T, 0 < T → ControllableOn A b T) :
-    let 𝒞 := (controllabilityMatrix A b).submatrix id (fun j : Fin n => (j, (0 : Fin 1)))
-    let p : Matrix (Fin 1) (Fin n) ℝ := (ccfB 1).transpose * 𝒞⁻¹
-    ∀ j : ℕ, j < n → (p * A ^ j * b) 0 0 = if j + 1 = n then 1 else 0 :=
-  LinearSystems.ctrb_lastRow_spec A b hc
-
-/-- `l17:lem:wdot` For continuous, bounded `A(·)`, `B(·)` and a horizon `T > 0`, the sliding-window
-Gramian `W̄_T(t)` is differentiable and
-`(d/dt)W̄_T(t) = A(t)W̄_T(t) + W̄_T(t)A(t)ᵀ + E(t) - B(t)B(t)ᵀ`, where
-`E(t) = Φ(t, t + T)B(t + T)B(t + T)ᵀΦ(t, t + T)ᵀ ≥ 0`.
-DECISION: the §17.6.1 standing assumption "continuous and bounded" is `Continuous A`,
-`Continuous B` and a uniform bound on the entries; the derivative is a matrix derivative in the
-local `linftyOp` norm (approved `conv-ltv-coefficients`). -/
-private theorem slidingGramian_deriv (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
-    (B : ℝ → Matrix (Fin n) (Fin m) ℝ) (hA : Continuous A) (hB : Continuous B)
-    (hAb : ∃ M : ℝ, ∀ t i j, |A t i j| ≤ M) (hBb : ∃ M : ℝ, ∀ t i j, |B t i j| ≤ M)
-    (T : ℝ) (hT : 0 < T) (t : ℝ) :
-    let E := stm A t (t + T) * B (t + T) * (B (t + T))ᵀ * (stm A t (t + T))ᵀ
-    HasDerivAt (slidingGramian A B T)
-      (A t * slidingGramian A B T t + slidingGramian A B T t * (A t)ᵀ + E - B t * (B t)ᵀ) t ∧
-    E.PosSemidef :=
-  LinearSystems.hasDerivAt_slidingGramian A B hA hB hAb hBb T hT t
-
-/-- `l17:thm:ltv` (part: Ch. 11 bridge) Under the hypotheses of l17:thm:ltv, the closed loop
-`ẋ = (A(t) - B(t)B(t)ᵀW̄_T(t)⁻¹)x` is uniformly stable in the sense of Ch. 11 (l11:def:stable).
-A bridge to Ch. 11. -/
-private theorem gramian_feedback_ltv_uniformlyStable (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
-    (B : ℝ → Matrix (Fin n) (Fin m) ℝ) (hA : Continuous A) (hB : Continuous B)
-    (hAb : ∃ M : ℝ, ∀ t i j, |A t i j| ≤ M) (hBb : ∃ M : ℝ, ∀ t i j, |B t i j| ≤ M)
-    (T c₁ c₂ : ℝ) (hT : 0 < T) (hU : IsUniformlyControllable A B T c₁ c₂) :
-    IsUniformlyStableLTV (fun t => A t + B t * -((B t)ᵀ * (slidingGramian A B T t)⁻¹)) :=
-  LinearSystems.isUniformlyStableLTV_gramian_feedback A B hA hB hAb hBb T c₁ c₂ hT hU
-
-/-- `l17:cor:rate` (part: Ch. 11 bridge) Under the hypotheses of l17:cor:rate, the closed loop
-`ẋ = (A(t) - B(t)B(t)ᵀ(W̄_T^{(γ)}(t))⁻¹)x` is uniformly exponentially stable in the sense of Ch. 11
-(l11:def:ues). A bridge to Ch. 11. -/
-private theorem gramian_feedback_rate_ues (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
-    (B : ℝ → Matrix (Fin n) (Fin m) ℝ) (hA : Continuous A) (hB : Continuous B)
-    (hAb : ∃ M : ℝ, ∀ t i j, |A t i j| ≤ M) (hBb : ∃ M : ℝ, ∀ t i j, |B t i j| ≤ M)
-    (T c₁ c₂ : ℝ) (hT : 0 < T) (hU : IsUniformlyControllable A B T c₁ c₂) (γ : ℝ) (hγ : 0 < γ) :
-    IsUniformlyExponentiallyStableLTV
-      (fun t => A t + B t * -((B t)ᵀ * (weightedSlidingGramian A B T γ t)⁻¹)) :=
-  LinearSystems.isUniformlyExponentiallyStableLTV_gramian_feedback A B hA hB hAb hBb T c₁ c₂ hT hU γ
-    hγ
-
-/-- `l17:thm:stab` `(A, B)` is stabilizable iff some gain `K ∈ ℝ^{m×n}` makes `A + BK` Hurwitz.
-More precisely, with `P`, `r = dim ℛ(𝒞)`, `A₁₁`, `A₂₂`, `B₁` as in the controllability
-decomposition (l15:thm:ctrb; `x = Pz`), for every `K₁ ∈ ℝ^{m×r}` the gain `K = [K₁ 0]P⁻¹` gives
-`σ(A + BK) = σ(A₁₁ + B₁K₁) ∪ σ(A₂₂)`; the first set can be made any conjugate-closed multiset of
-size `r` by choosing `K₁`; and `A + BK` is Hurwitz whenever `A₂₂` is Hurwitz and `K₁` places
-`σ(A₁₁ + B₁K₁)` in the open left half-plane.
-DECISION: stabilizable is the `IsStabilizable`; `P` is any basis matrix of the
-decomposition (`IsCtrbBasis`; it includes the book's `P = I` when `r = n` and when
-`B = 0`, `r = 0`, where `A₂₂ = P⁻¹AP`); `[K₁ 0]` is a gain `K̂ ∈ ℝ^{m×n}` whose columns `j ≥ r`
-vanish, with `K₁ = colsOf (idxSet 0 r) K̂`; "any conjugate-closed multiset of size `r`" is a list
-`μ` of length `r` with the `IsConjClosed`, placed with multiplicity. -/
-private theorem stabilizing_feedback (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) :
-    (IsStabilizable A B ↔ ∃ K : Matrix (Fin m) (Fin n) ℝ, IsHurwitz (A + B * K)) ∧
-    ∀ P : Matrix (Fin n) (Fin n) ℝ, IsCtrbBasis A B P →
-      let r := Module.finrank ℝ (reachableSubspace A B)
-      let A₁₁ := blk (idxSet 0 r) (idxSet 0 r) (P⁻¹ * A * P)
-      let A₂₂ := blk (idxSet r n) (idxSet r n) (P⁻¹ * A * P)
-      let B₁ := rowsOf (idxSet 0 r) (P⁻¹ * B)
-      (∀ Kh : Matrix (Fin m) (Fin n) ℝ, (∀ i (j : Fin n), r ≤ (j : ℕ) → Kh i j = 0) →
-        spectrum ℂ (complexify (A + B * (Kh * P⁻¹))) =
-          spectrum ℂ (complexify (A₁₁ + B₁ * colsOf (idxSet 0 r) Kh)) ∪ spectrum ℂ (complexify
-              A₂₂)) ∧
-      (∀ μ : Fin (idxSet (n := n) 0 r).card → ℂ, IsConjClosed μ →
-        ∃ Kh : Matrix (Fin m) (Fin n) ℝ, (∀ i (j : Fin n), r ≤ (j : ℕ) → Kh i j = 0) ∧
-          (complexify (A₁₁ + B₁ * colsOf (idxSet 0 r) Kh)).charpoly =
-            ∏ i, (X - Polynomial.C (μ i))) ∧
-      ∀ Kh : Matrix (Fin m) (Fin n) ℝ, (∀ i (j : Fin n), r ≤ (j : ℕ) → Kh i j = 0) →
-        IsHurwitz A₂₂ → IsHurwitz (A₁₁ + B₁ * colsOf (idxSet 0 r) Kh) →
-          IsHurwitz (A + B * (Kh * P⁻¹)) :=
-  LinearSystems.isStabilizable_iff_exists_hurwitz_feedback A B
-
-/-- `l17:def:deadbeat` A state feedback `u = Kx` for `x(k + 1) = Ax(k) + Bu(k)` is deadbeat if
-`A + BK` is nilpotent, i.e. if every eigenvalue of `A + BK` is zero.
-DECISION: "deadbeat" is Mathlib's `IsNilpotent (A + B * K)` (no new definition); the "i.e." is
-stated as an equivalence, eigenvalues over `ℂ`. -/
-private theorem deadbeat_spec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (K : Matrix (Fin m) (Fin n) ℝ) :
-    IsNilpotent (A + B * K) ↔ ∀ μ ∈ spectrum ℂ (complexify (A + B * K)), μ = 0 :=
-  LinearSystems.isNilpotent_iff_spectrum_zero A B K
-
-/-- `l17:pro:deadbeat` If `u = Kx` is deadbeat then `(A + BK)ⁿ = 0`, so the closed-loop state
-satisfies `x(k) = 0` for every `k ≥ n` and every `x(0)`. If `(A, B)` is reachable, a deadbeat gain
-exists.
-DECISION: the closed-loop state is any sequence with `x(k + 1) = Ax(k) + B(Kx(k))`; reachable is
-`rank 𝒞(A, B) = n` (l17:thm:dt). -/
-private theorem deadbeat_prop (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) :
-    (∀ K : Matrix (Fin m) (Fin n) ℝ, IsNilpotent (A + B * K) →
-      (A + B * K) ^ n = 0 ∧
-      ∀ x : ℕ → Fin n → ℝ, (∀ k, x (k + 1) = A *ᵥ x k + B *ᵥ (K *ᵥ x k)) →
-        ∀ k, n ≤ k → x k = 0) ∧
-    ((controllabilityMatrix A B).rank = n → ∃ K : Matrix (Fin m) (Fin n) ℝ, IsNilpotent (A + B *
-        K)) :=
-  LinearSystems.deadbeat A B
-
-end SChap
 
 section PartsA
 

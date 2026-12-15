@@ -1079,22 +1079,6 @@ lemma not_isAsymptoticallyStable_rotation :
   have := tendsto_nhds_unique hb hc
   linarith
 
-/-- `l09:pro:hierarchy` (part: strictness) Neither implication can be reversed: some system
-(satisfying the standing assumption) is stable but not asymptotically stable, and some is
-asymptotically but not exponentially stable.
-DECISION: "cannot be reversed" is the existence of such systems, in some dimension, on `D = ℝⁿ` (the
-book's witnesses: the harmonic oscillator and `ẋ = -x³`). -/
-private theorem stability_hierarchy_strict :
-    (∃ (k : ℕ) (f : (Fin k → ℝ) → Fin k → ℝ), LocallyLipschitzOn Set.univ f ∧ f 0 = 0 ∧
-      IsLyapunovStable f Set.univ ∧ ¬ IsAsymptoticallyStable f Set.univ) ∧
-    (∃ (k : ℕ) (f : (Fin k → ℝ) → Fin k → ℝ), LocallyLipschitzOn Set.univ f ∧ f 0 = 0 ∧
-      IsAsymptoticallyStable f Set.univ ∧ ¬ IsExponentiallyStable f Set.univ) := by
-  exact ⟨⟨2, _, locallyLipschitzOn_mulVec _ _, by simp, isLyapunovStable_rotation,
-      not_isAsymptoticallyStable_rotation⟩,
-    ⟨1, _, locallyLipschitzOn_fin_one (φ := fun s => -s ^ 3) (by fun_prop),
-      by ext i; fin_cases i; simp, isGloballyAsymptoticallyStable_cubic.1,
-      not_isExponentiallyStable_cubic⟩⟩
-
 /-- `l09:def:lie` For `V : D → ℝ` continuously differentiable and `f : D → ℝⁿ`, the derivative of
 `V` along the trajectories of `ẋ = f(x)` is `V̇(x) = (∂V/∂x)(x) f(x) = ∑ᵢ (∂V/∂xᵢ)(x) fᵢ(x) =
 ∇V(x) · f(x)`; along any solution, `d/dt V(x(t)) = V̇(x(t))`.
