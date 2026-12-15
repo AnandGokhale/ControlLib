@@ -2301,7 +2301,8 @@ end S17
 
 section S18
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix intervalIntegral Filter Topology VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 variable {ι κ : Type*} [Fintype ι] [Fintype κ]
@@ -2321,7 +2322,8 @@ theorem integrableOn_Ioi_comp_add {E : Type*} [NormedAddCommGroup E] {g : ℝ �
 `(0, ∞)`, then `t ↦ Ce^{At}x` is integrable on `(0, ∞)` for every `x`. -/
 theorem integrableOn_mulVec_expm_of_controllableOn (A : Matrix (Fin n) (Fin n) ℝ)
     (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) (hc : ControllableOn A B 1)
-    (h : IntegrableOn (fun t => matNormInf (C * NormedSpace.exp ((t : ℝ) • A) * B)) (Set.Ioi 0)) (x
+    (h : IntegrableOn (fun t => opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C *
+        NormedSpace.exp ((t : ℝ) • A) * B)) (Set.Ioi 0)) (x
         : Fin n → ℝ) :
     IntegrableOn (fun t => C *ᵥ (NormedSpace.exp ((t : ℝ) • A) *ᵥ x)) (Set.Ioi 0) := by
   let V : Submodule ℝ (Fin n → ℝ) :=
@@ -2342,7 +2344,7 @@ theorem integrableOn_mulVec_expm_of_controllableOn (A : Matrix (Fin n) (Fin n) �
       fun t => by simp only [mulVec_mulVec, expm_add, Matrix.mul_assoc]
     simp only [heq]
     have hb := (integrableOn_Ioi_comp_add hs h).mul_const ‖v‖
-    refine hb.mono' ?_ (ae_of_all _ fun t => norm_mulVec_le_matNormInf _ _)
+    refine hb.mono' ?_ (ae_of_all _ fun t => norm_mulVec_le_opNormFromTo_lpNorm_top _ _)
     exact (((continuous_impulse A B C).comp (continuous_id.add continuous_const)).matrix_mulVec
       continuous_const).aestronglyMeasurable
   by_contra hx
@@ -2377,7 +2379,8 @@ theorem integrableOn_mulVec_expm_of_controllableOn (A : Matrix (Fin n) (Fin n) �
 theorem isHurwitz_of_integrableOn_impulse_minimal (A : Matrix (Fin n) (Fin n) ℝ)
     (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) (hc : ControllableOn A B 1)
     (ho : ObservableOn A C 1)
-    (h : IntegrableOn (fun t => matNormInf (C * NormedSpace.exp ((t : ℝ) • A) * B)) (Set.Ioi 0)) :
+    (h : IntegrableOn (fun t => opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C *
+        NormedSpace.exp ((t : ℝ) • A) * B)) (Set.Ioi 0)) :
         IsHurwitz A := by
   rw [isHurwitz_iff_forall_mem_spectrum]
   intro μ hμ
@@ -2454,14 +2457,14 @@ private theorem isBIBOStable_iff_isHurwitz_kalman (A : Matrix (Fin n) (Fin n) �
   · have hio := io_map A B C P hP
     have hK := kalman_pairs A B C P hP
     dsimp only at hio hK
-    rw [isBIBOStable_iff_integrableOn_matNormInf,
+    rw [isBIBOStable_iff_integrableOn_opNorm_top,
       integrableOn_congr_fun (fun t ht => by rw [hio.1 t (le_of_lt ht)]) measurableSet_Ioi,
-      ← isBIBOStable_iff_integrableOn_matNormInf _ _ _ D]
+      ← isBIBOStable_iff_integrableOn_opNorm_top _ _ _ D]
     refine ⟨fun hs => isHurwitz_of_integrableOn_impulse_minimal _ _ _ (hK.2.1 1 one_pos)
-      (hK.2.2.2 1 one_pos) ((isBIBOStable_iff_integrableOn_matNormInf _ _ _ D).1 hs),
+      (hK.2.2.2 1 one_pos) ((isBIBOStable_iff_integrableOn_opNorm_top _ _ _ D).1 hs),
       fun hA => hA.isBIBOStable _ _ D⟩
   · exact ⟨fun hs => isHurwitz_of_integrableOn_impulse_minimal A B C (hc 1 one_pos)
-      (ho 1 one_pos) ((isBIBOStable_iff_integrableOn_matNormInf A B C D).1 hs),
+      (ho 1 one_pos) ((isBIBOStable_iff_integrableOn_opNorm_top A B C D).1 hs),
       fun hA => hA.isBIBOStable B C D⟩
 
 end S18

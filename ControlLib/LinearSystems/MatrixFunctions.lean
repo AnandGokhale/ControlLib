@@ -6,6 +6,7 @@ Authors: George J. Pappas, Anand Gokhale
 module
 
 public import ControlLib.LinearSystems.SingularValueDecomposition
+public import ControlLib.Contraction.Norms.WeightedNorm
 public import ControlLib.LinearSystems.Discrete
 public import ControlLib.MatrixAlgebra.Jordan
 public import ControlLib.MatrixAlgebra.Triangularization
@@ -41,7 +42,8 @@ George Pappas's statements and proofs, copied from LinearSystems. The Jordan for
 `Matrix.jordan_form`; `exists_eq_mul_jordanMatrix_mul_inv` puts it in the block layout used here.
 -/
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix intervalIntegral Filter Topology VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 
 @[expose] public section
@@ -644,86 +646,25 @@ theorem norm_apply_le_opNorm_toEuclideanCLM {𝕂 : Type*} [RCLike 𝕂] (B : Ma
   rw [Matrix.ofLp_toEuclideanCLM]
   simp
 
-/-- Helper (no book label, l06:pro:convergence): if `‖A‖₂ < r` (Euclidean operator norm), every
-entry of `∑ cₖAᵏ` converges absolutely and `f(A)` is defined. -/
-theorem isMatFunDefined_of_opNorm_lt_powRadius {𝕂 : Type*} [RCLike 𝕂] (c : ℕ → 𝕂) (A : Matrix (Fin
-    n) (Fin n) 𝕂)
-    (hA : (‖Matrix.toEuclideanCLM (𝕜 := 𝕂) A‖₊ : ENNReal) < powRadius c) :
+/-- `l06:pro:convergence` (parts: real and complex) If `‖A‖₂ < r`, every entry of `∑ cₖAᵏ` converges
+absolutely and `f(A)` is defined. -/
+private theorem convergence {𝕂 : Type*} [RCLike 𝕂] (c : ℕ → 𝕂) (A : Matrix (Fin n) (Fin n) 𝕂)
+    (hA : ENNReal.ofReal ((lpNorm 𝕂 2).opNorm A) < powRadius c) :
     (∀ i j, Summable fun k => ‖(c k • A ^ k) i j‖) ∧ IsMatFunDefined c A := by
   have hs := FormalMultilinearSeries.summable_norm_mul_pow
     (FormalMultilinearSeries.ofScalars 𝕂 c) hA
-  simp only [FormalMultilinearSeries.ofScalars_norm, coe_nnNorm] at hs
+  simp only [FormalMultilinearSeries.ofScalars_norm, Real.coe_toNNReal _ (opNorm_nonneg _ _)] at hs
   have hb : ∀ i j, Summable fun k => ‖(c k • A ^ k) i j‖ := by
     intro i j
     refine Summable.of_nonneg_of_le (fun _ => norm_nonneg _) (fun k => ?_) hs
     rw [Matrix.smul_apply, smul_eq_mul, norm_mul]
     gcongr
-    rcases k with _ | k
-    · rw [pow_zero, pow_zero, Matrix.one_apply]
-      split_ifs <;> simp
-    · calc ‖(A ^ (k + 1)) i j‖ ≤ ‖Matrix.toEuclideanCLM (𝕜 := 𝕂) (A ^ (k + 1))‖ :=
-            norm_apply_le_opNorm_toEuclideanCLM _ i j
-        _ = ‖Matrix.toEuclideanCLM (𝕜 := 𝕂) A ^ (k + 1)‖ := by rw [map_pow]
-        _ ≤ ‖Matrix.toEuclideanCLM (𝕜 := 𝕂) A‖ ^ (k + 1) := norm_pow_le' _ k.succ_pos
+    exact (norm_apply_le_opNormFromTo_lpNorm 2 2 _ i j).trans (opNorm_pow_le _ _ _)
   refine ⟨hb, of fun i j => ∑' k, (c k • A ^ k) i j, matrix_tendsto_iff_tendsto_apply.2 fun i j =>
       ?_⟩
   refine ((hb i j).of_norm.hasSum.tendsto_sum_nat.comp (tendsto_add_atTop_nat 1)).congr
     fun N => ?_
   simp [matPartialSum, Matrix.sum_apply]
-
-/-- Helper (no book label, l06:pro:convergence): the Euclidean operator norm of a real matrix is
-at most `matNorm2`. -/
-theorem opNorm_toEuclideanCLM_le_matNorm2 (A : Matrix (Fin n) (Fin n) ℝ) :
-    ‖Matrix.toEuclideanCLM (𝕜 := ℝ) A‖ ≤ matNorm2 A := by
-  have hnorm : ∀ y : Fin n → ℝ, ‖(WithLp.toLp 2 y : EuclideanSpace ℝ (Fin n))‖ =
-      Real.sqrt (y ⬝ᵥ y) := fun y => by
-    rw [EuclideanSpace.norm_eq]
-    congr 1
-    simp [dotProduct, sq]
-  have hratio : ∀ y : Fin n → ℝ, Real.sqrt ((A *ᵥ y) ⬝ᵥ (A *ᵥ y)) / Real.sqrt (y ⬝ᵥ y) ≤
-      ‖Matrix.toEuclideanCLM (𝕜 := ℝ) A‖ := fun y => by
-    rw [← hnorm, ← hnorm]
-    have := (Matrix.toEuclideanCLM (𝕜 := ℝ) A).ratio_le_opNorm (WithLp.toLp 2 y)
-    simpa [Matrix.toEuclideanCLM_toLp] using this
-  have hbdd : BddAbove (Set.range fun x : {x : Fin n → ℝ // x ≠ 0} =>
-      Real.sqrt ((A *ᵥ x.1) ⬝ᵥ (A *ᵥ x.1)) / Real.sqrt (x.1 ⬝ᵥ x.1)) :=
-    ⟨_, Set.forall_mem_range.2 fun x => hratio x.1⟩
-  have hnn : 0 ≤ matNorm2 A :=
-    Real.iSup_nonneg fun _ => div_nonneg (Real.sqrt_nonneg _) (Real.sqrt_nonneg _)
-  refine ContinuousLinearMap.opNorm_le_bound _ hnn fun x => ?_
-  by_cases hx : x = 0
-  · simp [hx]
-  have hx' : WithLp.ofLp x ≠ 0 := fun h => hx (by simpa using congrArg (WithLp.toLp 2) h)
-  have hle := le_ciSup hbdd ⟨WithLp.ofLp x, hx'⟩
-  have hpos : 0 < ‖x‖ := norm_pos_iff.2 hx
-  have e1 : ‖x‖ = Real.sqrt (WithLp.ofLp x ⬝ᵥ WithLp.ofLp x) := by
-    rw [← hnorm]
-  have e2 : ‖Matrix.toEuclideanCLM (𝕜 := ℝ) A x‖ =
-      Real.sqrt ((A *ᵥ WithLp.ofLp x) ⬝ᵥ (A *ᵥ WithLp.ofLp x)) := by
-    rw [← hnorm]; rfl
-  rw [← e1, ← e2] at hle
-  rw [div_le_iff₀ hpos] at hle
-  exact hle
-
-/-- `l06:pro:convergence` (part: real) If `‖A‖₂ < r`, every entry of `∑ cₖAᵏ` converges
-absolutely, so `f(A)` is defined.
-DECISION: real `A` and coefficients, `‖A‖₂` the approved `matNorm2`. -/
-private theorem convergence (c : ℕ → ℝ) (A : Matrix (Fin n) (Fin n) ℝ)
-    (hA : ENNReal.ofReal (matNorm2 A) < powRadius c) :
-    (∀ i j, Summable fun k => |(c k • A ^ k) i j|) ∧ IsMatFunDefined c A := by
-  have h : (‖Matrix.toEuclideanCLM (𝕜 := ℝ) A‖₊ : ENNReal) < powRadius c := by
-    refine lt_of_le_of_lt ?_ hA
-    rw [← ENNReal.ofReal_coe_nnreal, coe_nnNorm]
-    exact ENNReal.ofReal_le_ofReal (opNorm_toEuclideanCLM_le_matNorm2 A)
-  simpa only [Real.norm_eq_abs] using isMatFunDefined_of_opNorm_lt_powRadius c A h
-
-/-- `l06:pro:convergence` (part: complex) The same for a complex `A`, with `‖A‖₂` the operator norm
-on `ℂⁿ` with the Euclidean norm (a real `A` with complex coefficients is `complexify A`).
-DECISION: `‖A‖₂` is `‖Matrix.toEuclideanCLM A‖`. -/
-private theorem convergence_complex (c : ℕ → ℂ) (A : Matrix (Fin n) (Fin n) ℂ)
-    (hA : (‖Matrix.toEuclideanCLM (𝕜 := ℂ) A‖₊ : ENNReal) < powRadius c) :
-    (∀ i j, Summable fun k => ‖(c k • A ^ k) i j‖) ∧ IsMatFunDefined c A :=
-  isMatFunDefined_of_opNorm_lt_powRadius c A hA
 
 /-- Helper (no book label, l06:pro:convergence): coefficients bounded by `1/k!` give an infinite
 radius. -/
@@ -744,7 +685,7 @@ private theorem convergence_entire {𝕂 : Type*} [RCLike 𝕂] :
     powRadius (fun k : ℕ => ((k.factorial : 𝕂))⁻¹) = ⊤ ∧
     powRadius (fun k : ℕ => if Even k then 0 else (-1 : 𝕂) ^ (k / 2) / k.factorial) = ⊤ ∧
     powRadius (fun k : ℕ => if Even k then (-1 : 𝕂) ^ (k / 2) / k.factorial else 0) = ⊤ := by
-  refine ⟨fun c hc k A => (isMatFunDefined_of_opNorm_lt_powRadius c A (by rw [hc]; exact
+  refine ⟨fun c hc k A => (convergence c A (by rw [hc]; exact
       ENNReal.coe_lt_top)).2,
     ?_, powRadius_eq_top_of_le_inv_factorial _ fun k => ?_, powRadius_eq_top_of_le_inv_factorial _
         fun k => ?_⟩
@@ -2751,19 +2692,20 @@ theorem complexify_matFun {n : ℕ} (c : ℕ → ℝ) (A : Matrix (Fin n) (Fin n
     complexify (matFun c A) = matFun (fun k => (c k : ℂ)) (complexify A) :=
   (matFun_real_complex c A).2 h
 
--- Below the radius, the entries of a real matrix power series converge absolutely
-/-- If `‖A‖₂ < r`, the radius of convergence of `∑ cₖ xᵏ` (real `A` and `cₖ`), every entry of
-`∑ cₖ Aᵏ` converges absolutely.
+-- Below the radius, the entries of a matrix power series converge absolutely
+/-- If `‖A‖₂ < r`, the radius of convergence of `∑ cₖ xᵏ` (real or complex `A` and `cₖ`), every
+entry of `∑ cₖ Aᵏ` converges absolutely.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Proposition 6.4. -/
-@[blueprint "thm:summable-abs-apply-of-matNorm2-lt-powRadius"
+@[blueprint "thm:summable-norm-apply-of-opNorm-two-lt-powRadius"
   (title := "Absolute convergence of the entries below the radius")
   (latexEnv := "lemma")
-  (statement := /-- Let $c_0, c_1, \dots \in \mathbb{R}$ and let $f(x) = \sum_k c_k x^k$ have
-    radius of convergence $r \in [0, \infty]$ (\cref{def:powRadius}). If $A \in
-    \mathbb{R}^{n\times n}$ satisfies $\|A\|_2 < r$ (\cref{def:matNorm2}), then for all $i, j$
-    the series
+  (statement := /-- Let $\mathbb{K}$ be $\mathbb{R}$ or $\mathbb{C}$, let
+    $c_0, c_1, \dots \in \mathbb{K}$ and let $f(x) = \sum_k c_k x^k$ have radius of convergence
+    $r \in [0, \infty]$ (\cref{def:powRadius}). If $A \in \mathbb{K}^{n\times n}$ satisfies
+    $\|A\|_2 < r$, where $\|A\|_2$ is the induced norm (\cref{def:vectorNorm-opNorm}) in the
+    $\ell_2$ norm (\cref{def:vectorNorm-lpNorm}), then for all $i, j$ the series
     \[
     \sum_{k=0}^\infty \bigl|(c_k A^k)_{ij}\bigr|
     \]
@@ -2772,93 +2714,42 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Proposition~6.4.
   -/)
-  (proof := /-- For any matrix $X$, $|x_{ij}| = |e_i^{\mathsf{T}} X e_j| \le \|X e_j\|_2 \le
-    \|X\|_2$. With $X = A^k$ and submultiplicativity of $\|\cdot\|_2$,
-    $|(c_k A^k)_{ij}| \le |c_k|\,\|A\|_2^k$, and $\sum_k |c_k|\,\|A\|_2^k$ converges because
-    $\|A\|_2 < r$. Conclude by comparison. -/)]
-theorem summable_abs_apply_of_matNorm2_lt_powRadius {n : ℕ} (c : ℕ → ℝ)
-    (A : Matrix (Fin n) (Fin n) ℝ) (hA : ENNReal.ofReal (matNorm2 A) < powRadius c) :
-    ∀ i j, Summable fun k => |(c k • A ^ k) i j| :=
+  (proof := /-- For any matrix $X$, $|x_{ij}| \le \|X\|_2$
+    (\cref{lem:vectorNorm-norm-apply-le-opNormFromTo-lpNorm}). With $X = A^k$ and
+    submultiplicativity of $\|\cdot\|_2$, $|(c_k A^k)_{ij}| \le |c_k|\,\|A\|_2^k$, and
+    $\sum_k |c_k|\,\|A\|_2^k$ converges because $\|A\|_2 < r$. Conclude by comparison. -/)]
+theorem summable_norm_apply_of_opNorm_two_lt_powRadius {𝕂 : Type*} [RCLike 𝕂] {n : ℕ} (c : ℕ → 𝕂)
+    (A : Matrix (Fin n) (Fin n) 𝕂)
+    (hA : ENNReal.ofReal ((lpNorm 𝕂 2).opNorm A) < powRadius c) :
+    ∀ i j, Summable fun k => ‖(c k • A ^ k) i j‖ :=
   (convergence c A hA).1
 
--- Below the radius, f(A) is defined (real case)
-/-- If `‖A‖₂ < r`, the radius of convergence of `f(x) = ∑ cₖ xᵏ` (real `A` and `cₖ`), then
-`f(A)` is defined.
+-- Below the radius, f(A) is defined
+/-- If `‖A‖₂ < r`, the radius of convergence of `f(x) = ∑ cₖ xᵏ` (real or complex `A` and `cₖ`),
+then `f(A)` is defined.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Proposition 6.4. -/
-@[blueprint "thm:isMatFunDefined-of-matNorm2-lt-powRadius"
+@[blueprint "thm:isMatFunDefined-of-opNorm-two-lt-powRadius"
   (title := "Below the radius, f(A) is defined")
-  (statement := /-- Let $c_0, c_1, \dots \in \mathbb{R}$ and let $f(x) = \sum_k c_k x^k$ have
-    radius of convergence $r \in [0, \infty]$ (\cref{def:powRadius}). If $A \in
-    \mathbb{R}^{n\times n}$ satisfies $\|A\|_2 < r$ (\cref{def:matNorm2}), then $f(A)$ is defined
+  (statement := /-- Let $\mathbb{K}$ be $\mathbb{R}$ or $\mathbb{C}$, let
+    $c_0, c_1, \dots \in \mathbb{K}$ and let $f(x) = \sum_k c_k x^k$ have radius of convergence
+    $r \in [0, \infty]$ (\cref{def:powRadius}). If $A \in \mathbb{K}^{n\times n}$ satisfies
+    $\|A\|_2 < r$, where $\|A\|_2$ is the induced norm (\cref{def:vectorNorm-opNorm}) in the
+    $\ell_2$ norm (\cref{def:vectorNorm-lpNorm}), then $f(A)$ is defined
     (\cref{def:isMatFunDefined}).
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Proposition~6.4.
   -/)
-  (proof := /-- Every entry of $\sum_k c_k A^k$ converges absolutely, hence converges, so the
+  (proof := /-- Every entry of $\sum_k c_k A^k$ converges absolutely
+    (\cref{thm:summable-norm-apply-of-opNorm-two-lt-powRadius}), hence converges, so the
     partial sums $p_N(A)$ (\cref{def:matPartialSum}) converge entrywise. -/)]
-theorem isMatFunDefined_of_matNorm2_lt_powRadius {n : ℕ} (c : ℕ → ℝ)
-    (A : Matrix (Fin n) (Fin n) ℝ) (hA : ENNReal.ofReal (matNorm2 A) < powRadius c) :
+theorem isMatFunDefined_of_opNorm_two_lt_powRadius {𝕂 : Type*} [RCLike 𝕂] {n : ℕ} (c : ℕ → 𝕂)
+    (A : Matrix (Fin n) (Fin n) 𝕂)
+    (hA : ENNReal.ofReal ((lpNorm 𝕂 2).opNorm A) < powRadius c) :
     IsMatFunDefined c A :=
   (convergence c A hA).2
-
--- Below the radius, the entries of a complex matrix power series converge absolutely
-/-- If `‖A‖₂ < r`, the radius of convergence of `∑ cₖ xᵏ` (complex `A` and `cₖ`, `‖A‖₂` the
-operator norm on `ℂⁿ` with the Euclidean norm), every entry of `∑ cₖ Aᵏ` converges absolutely.
-
-Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
-(1st ed.), Proposition 6.4. -/
-@[blueprint "thm:summable-norm-apply-of-complex-opNorm-lt-powRadius"
-  (title := "Absolute convergence of the entries below the radius, complex case")
-  (latexEnv := "lemma")
-  (statement := /-- Let $c_0, c_1, \dots \in \mathbb{C}$ and let $f(x) = \sum_k c_k x^k$ have
-    radius of convergence $r \in [0, \infty]$ (\cref{def:powRadius}). Let $A \in
-    \mathbb{C}^{n\times n}$ and let $\|A\|_2 = \sup_{x \ne 0} \|Ax\|_2 / \|x\|_2$, the supremum
-    over $x \in \mathbb{C}^n$ with the Euclidean norm. If $\|A\|_2 < r$, then for all $i, j$ the
-    series
-    \[
-    \sum_{k=0}^\infty \bigl|(c_k A^k)_{ij}\bigr|
-    \]
-    converges.
-
-    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Proposition~6.4.
-  -/)
-  (proof := /-- For any complex matrix $X$, $|x_{ij}| \le \|X e_j\|_2 \le \|X\|_2$. With $X = A^k$
-    and submultiplicativity of $\|\cdot\|_2$, $|(c_k A^k)_{ij}| \le |c_k|\,\|A\|_2^k$, and
-    $\sum_k |c_k|\,\|A\|_2^k$ converges because $\|A\|_2 < r$. Conclude by comparison. -/)]
-theorem summable_norm_apply_of_complex_opNorm_lt_powRadius {n : ℕ} (c : ℕ → ℂ)
-    (A : Matrix (Fin n) (Fin n) ℂ)
-    (hA : (‖Matrix.toEuclideanCLM (𝕜 := ℂ) A‖₊ : ENNReal) < powRadius c) :
-    ∀ i j, Summable fun k => ‖(c k • A ^ k) i j‖ :=
-  (convergence_complex c A hA).1
-
--- Below the radius, f(A) is defined (complex case)
-/-- If `‖A‖₂ < r`, the radius of convergence of `f(x) = ∑ cₖ xᵏ` (complex `A` and `cₖ`, `‖A‖₂`
-the operator norm on `ℂⁿ` with the Euclidean norm), then `f(A)` is defined.
-
-Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
-(1st ed.), Proposition 6.4. -/
-@[blueprint "thm:isMatFunDefined-of-complex-opNorm-lt-powRadius"
-  (title := "Below the radius, f(A) is defined, complex case")
-  (statement := /-- Let $c_0, c_1, \dots \in \mathbb{C}$ and let $f(x) = \sum_k c_k x^k$ have
-    radius of convergence $r \in [0, \infty]$ (\cref{def:powRadius}). Let $A \in
-    \mathbb{C}^{n\times n}$ and let $\|A\|_2 = \sup_{x \ne 0} \|Ax\|_2 / \|x\|_2$, the supremum
-    over $x \in \mathbb{C}^n$ with the Euclidean norm. If $\|A\|_2 < r$, then $f(A)$ is defined
-    (\cref{def:isMatFunDefined}).
-
-    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Proposition~6.4.
-  -/)
-  (proof := /-- Every entry of $\sum_k c_k A^k$ converges absolutely, hence converges, so the
-    partial sums $p_N(A)$ (\cref{def:matPartialSum}) converge entrywise. -/)]
-theorem isMatFunDefined_of_complex_opNorm_lt_powRadius {n : ℕ} (c : ℕ → ℂ)
-    (A : Matrix (Fin n) (Fin n) ℂ)
-    (hA : (‖Matrix.toEuclideanCLM (𝕜 := ℂ) A‖₊ : ENNReal) < powRadius c) :
-    IsMatFunDefined c A :=
-  (convergence_complex c A hA).2
 
 -- Infinite radius: f(A) is defined for every A
 /-- If `f(x) = ∑ cₖ xᵏ` has infinite radius of convergence, `f(A)` is defined for every square

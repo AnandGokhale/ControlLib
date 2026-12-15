@@ -24,15 +24,16 @@ the Stein equation (items 4, 5, 22, 24). `review.md` lists the general lemmas th
 and the public helpers removed. Notes about private copies in the chapter maps `chNN.md` describe
 the port before this cleanup.
 
+**Done (2026-12-15): norms (items 2 and 14).** The chapters use ControlLib's `VectorNorm`:
+`lpNorm ℝ 2 x` for `‖x‖₂`, `opNorm` and `opNormFromTo` for the induced norms. `matNorm2`,
+`matNormInf`, `frobNorm`, `IsNorm` and their helpers are gone.
+
 **Easy**
-- 2: `frobNorm A = ‖A‖` (Frobenius).
 - 6: `dotProduct_self_nonneg_real` → `dotProduct_self_star_nonneg`; the nine `expm_*` helpers → Mathlib; one public `entryCLM` (3 copies).
 - 8: `exists_Icc_mem_nhdsWithin_real` from ControlLib's;
   `IsPiecewiseContinuous` as `IsPiecewiseContinuousOn (Ici t₀)`.
 - 9: `lieDeriv` = inline `fderiv` (by definition); bridge `IsODESolutionOn` ↔
   `IsIntegralCurveOn ∧ MapsTo`.
-- 14: `matNormInf M = ‖M‖` (linfty; both are the max row sum), then delete its five helpers;
-  `IsNorm` → `VectorNorm`.
 - 17: move `ccf_charpoly` next to `Matrix.companion`, nilpotence lemmas to `MatrixAlgebra/`.
 - 20: add the two Theorem 19.3 corollary nodes.
 - 21: George's matrix helpers (`lqr_dot_swap`, …) → Mathlib.
@@ -41,8 +42,6 @@ the port before this cleanup.
 - 27: closed loop on `Fin n ⊕ Fin n` (drop `reindex finSumFinEquiv`).
 
 **Medium**
-- 2: `matNorm2 A = ‖A‖` (L2 operator norm), restate the SVD results and the chapter 10–11 bounds;
-  unblocks ControlLib's `toEuclideanCLM` bounds.
 - 3: `matFun` = conditional `tsum`, then `abbrev` (breaks unfolding proofs; low value).
 - 8: `matIntegral M a b = ∫ s in a..b, M s`; reconcile ℤ-time `dtSTM` with ℕ-time
   `discStateTransitionMatrix`.
@@ -78,14 +77,8 @@ the port before this cleanup.
   lines).
 - 25: one Gaussian notion (`HasGaussianLaw`) across chapters 24–26.
 
-**Suggested order:** the Easy batch; then `matNorm2 = ‖A‖`; then item 8 as its own project. Items 24–25 are self-contained and optional
+**Suggested order:** the Easy batch; then item 8 as its own project. Items 24–25 are self-contained and optional
 (George's definitions are correct, just not Mathlib's).
-
-**Blueprint PDF (found 2026-12-15): `print.tex` does not compile on this branch.** Three causes:
-eight statements use `\begin{enumerate}[label=…]` but `print.tex` does not load `enumitem`; ten node
-titles have math without `$` (`B_d`, `e^A`, `C_N`, `O_N`, `R^n`); and the book now exceeds TeX's
-default string pool (`TeX capacity exceeded … pool size`), which needs a larger `pool_size`. The web
-version was not checked. Fix before merging to `main`.
 
 **Lint:** CI runs `lake lint` (batteries `unusedArguments`), which `lake build --wfail` does not
 catch. Run it locally after each change. Dropping an unused instance often leaves the same
@@ -133,15 +126,10 @@ fix is to weaken the hypotheses of ControlLib's theorems, not to reconcile two f
 3. Then derive George's chapter 7 statements from ControlLib's and make `IsCTSolutionOn` /
    `finalState` private or remove them. Later chapters (13, 14 use `finalState`) follow.
 
-## 2. Matrix 2-norm and Frobenius norm defined twice (chapter 4)
+## 2. Matrix 2-norm and Frobenius norm defined twice (chapter 4): closed 2026-12-15
 
-**What:** George's `matNorm2` and `frobNorm` (`LinearSystems/SingularValueDecomposition.lean`) are
-public definitions with blueprint nodes. Mathlib already has both norms as scoped instances
-(`Matrix.Norms.L2Operator`, `Matrix.Norms.Frobenius`). The SVD results `svd_matNorm2_eq`,
-`svd_frobNorm_eq` and `svd_matNorm2_attained` are stated with George's.
-
-**To fix:** prove `matNorm2 A = ‖A‖` (L2 operator norm) and `frobNorm A = ‖A‖` (Frobenius norm),
-restate the SVD results with Mathlib's norms, then make the two definitions private or remove them.
+`matNorm2` is now `(lpNorm ℝ 2).opNorm` (`opNormFromTo` for rectangular matrices) and `frobNorm` is
+Mathlib's Frobenius norm. The old definitions are deleted.
 
 ## 3. Function of a matrix (chapter 6)
 
@@ -247,10 +235,10 @@ remove his notions; `IsODESolutionOn` becomes an abbreviation of the Mathlib pai
 - `jacX` (Jacobian in `x` of `f(x, u)`) next to ControlLib's `HasJacobianAt` and inline `fderiv`.
 - `entryCLM` (item 6), `transposeCLM`, and the Lyapunov-integral helper `lyapunov_integral_aux` next
   to `ContinuousLTV.lyapunovIntegral`.
-- All matrix norms are `matNorm2` (item 2), which blocks reusing ControlLib's
-  `toEuclideanCLM`-norm bounds (`IsHurwitzWithRate.exists_norm_toEuclideanCLM_exp_le`).
+- The exponential bounds are stated for `(lpNorm ℝ 2).opNorm`, ControlLib's
+  (`IsHurwitzWithRate.exists_norm_toEuclideanCLM_exp_le`) for the norm of `toEuclideanCLM`.
 
-**To fix:** after items 2 and 9: bridge George's DT notions to `DiscreteSystem`'s (for linear
+**To fix:** after item 9: bridge George's DT notions to `DiscreteSystem`'s (for linear
 `f` they coincide up to the norm), derive `isLyapunovStableDT_linear_iff` from
 `exists_bound_pow_iff`, replace `jacX` by `fderiv`/`HasJacobianAt`, make `entryCLM` public in one
 place, and replace the growth helpers by ControlLib's.
@@ -265,7 +253,7 @@ place, and replace the growth helpers by ControlLib's.
 `LocallyAsymptoticallyStable`, `UniformlyAsymptoticallyStable`, `GloballyExponentiallyStable` on
 `ContinuousLTV.toContinuousSystem.zeroInput` (Carathéodory trajectories, operator `A`, every
 bridge to `Φ` assuming `Continuous s.A` on `ℝ`); and the discrete-time `IsUniformlyStableDTLTV`,
-`IsUniformlyExponentiallyStableDTLTV` (ℤ time, `dtSTM`, `matNorm2`) next to
+`IsUniformlyExponentiallyStableDTLTV` (ℤ time, `dtSTM`, induced 2-norm) next to
 `DiscreteSystem.UniformlyStable`, `GloballyExponentiallyStable` with
 `discStateTransitionMatrix` (ℕ time, sup norm). George's quadratic-form Lyapunov theorems
 duplicate in spirit ControlLib's `IsUniformLyapunovFunction` / `DifferentialLyapunovEquation`
@@ -273,7 +261,7 @@ route (which needs `P` two-sided `C¹`, locally Lipschitz `V`, an equality Lyapu
 
 **To fix:** generalize ControlLib's LTV bridges (`LyapunovLTV.lean`) from `Continuous s.A` to
 piecewise continuity on `[0, ∞)`, together with item 8 (classical ↔ Carathéodory solutions,
-`stm` ↔ `stateTransition`) and item 2 (norms); unify `dtSTM` with `discStateTransitionMatrix`;
+`stm` ↔ `stateTransition`); unify `dtSTM` with `discStateTransitionMatrix`;
 then derive George's statements in ControlLib's notions and remove his.
 
 ## 12. Results stated on matrices, not on system notions (user decision, 2026-12-14)
@@ -311,20 +299,14 @@ real PBH tests come from `isControllable_iff_hautus`; express `reachOp` as a CLM
 
 ## 14. Input–output stability (chapter 12, 2026-12-14)
 
-**What:** `LinearSystems/IOStability.lean` keeps George's `matNormInf` (the maximum absolute row
-sum, which is Mathlib's linfty operator norm `Matrix.linftyOpNormedAddCommGroup`, rectangular
-matrices included) with its helpers (`norm_mulVec_le_matNormInf` = `Matrix.linfty_opNorm_mulVec`,
-`matNormInf_mul_le` = `Matrix.linfty_opNorm_mul`, nonnegativity, triangle inequality,
-continuity); George's `IsNorm` (private) next to `VectorNorm`; two BIBO notions with different
+**What:** `LinearSystems/IOStability.lean` keeps two BIBO notions with different
 input classes (`IsBIBOStable`: `Admissible` inputs from `t = 0` through `forcedOutput`;
 `IsUniformlyBIBOStable`: piecewise-continuous inputs from every `t₀ ≥ 0` through
 `ltvZeroStateOutput`), bridged by `uniformlyBIBOStable_const_iff`; `IsISSWith` / `IsISS` next to
 ControlLib's `ExponentiallyIncrementallyInputToStateStableWith` / `InputToStateStable`;
 discrete-time BIBO in ℤ time (item 8).
 
-**To fix:** replace `matNormInf` by Mathlib's norm under a local instance (a bridge
-`matNormInf M = ‖M‖`) and delete the helpers; drop `IsNorm` for `VectorNorm` in the proofs;
-unify the two BIBO input classes; derive `IsISSWith` from ControlLib's incremental notion once
+**To fix:** unify the two BIBO input classes; derive `IsISSWith` from ControlLib's incremental notion once
 item 8 gives Carathéodory solutions for piecewise-continuous coefficients.
 
 ## 15. Kalman decomposition (chapter 15, from the coverage check, 2026-12-14)

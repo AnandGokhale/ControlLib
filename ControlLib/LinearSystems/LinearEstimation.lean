@@ -1524,7 +1524,8 @@ end S7
 
 section S33
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix intervalIntegral Filter Topology VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 open ProbabilityTheory
 variable {n m p : ℕ} {Ω : Type*} [MeasureSpace Ω]
@@ -1562,7 +1563,7 @@ theorem right_inverse {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ) (hmn : m ≤ 
     IsUnit (A * Aᵀ).det ∧
     (∀ y : Fin m → ℝ, Aᵀ *ᵥ ((A * Aᵀ)⁻¹ *ᵥ y) = Ap *ᵥ y ∧ A *ᵥ (Ap *ᵥ y) = y ∧
       ∀ x' : Fin n → ℝ, A *ᵥ x' = y → x' ≠ Ap *ᵥ y →
-        Real.sqrt ((Ap *ᵥ y) ⬝ᵥ (Ap *ᵥ y)) < Real.sqrt (x' ⬝ᵥ x')) ∧
+        lpNorm ℝ 2 (Ap *ᵥ y) < lpNorm ℝ 2 x') ∧
     A * Ap = 1 := by
   -- `hmn` is implied by `hA`; kept as in the approved statement.
   have _ := hmn
@@ -1592,9 +1593,9 @@ theorem right_inverse {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ) (hmn : m ≤ 
       conv_lhs => rw [hx]
       rw [add_dotProduct, dotProduct_add, dotProduct_add, dotProduct_comm (x' - xs) xs, horth]
       ring
-    apply Real.sqrt_lt_sqrt
-    · exact Finset.sum_nonneg fun i _ => mul_self_nonneg (xs i)
-    · linarith
+    refine lt_of_pow_lt_pow_left₀ 2 (apply_nonneg _ _) ?_
+    rw [lpNorm_two_sq_eq_dotProduct_self, lpNorm_two_sq_eq_dotProduct_self]
+    linarith
 
 /-- `l03:cor:leftinv` For `A ∈ ℝ^{m×n}`, `m ≥ n`, of full column rank (`rank A = n`): `AᵀA` is
 invertible; with `A⁺ = (AᵀA)⁻¹Aᵀ ∈ ℝ^{n×m}`, for every `y` the vector `x* = (AᵀA)⁻¹Aᵀy = A⁺y` is the
@@ -1609,8 +1610,8 @@ theorem left_inverse {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ) (hmn : n ≤ m
     IsUnit (Aᵀ * A).det ∧
     (∀ y : Fin m → ℝ, (Aᵀ * A)⁻¹ *ᵥ (Aᵀ *ᵥ y) = Ap *ᵥ y ∧
       ∀ x : Fin n → ℝ, x ≠ Ap *ᵥ y →
-        Real.sqrt ((y - A *ᵥ (Ap *ᵥ y)) ⬝ᵥ (y - A *ᵥ (Ap *ᵥ y))) <
-          Real.sqrt ((y - A *ᵥ x) ⬝ᵥ (y - A *ᵥ x))) ∧
+        lpNorm ℝ 2 (y - A *ᵥ (Ap *ᵥ y)) <
+          lpNorm ℝ 2 (y - A *ᵥ x)) ∧
     Ap * A = 1 ∧ P = A * (Aᵀ * A)⁻¹ * Aᵀ ∧
     ∀ y : Fin m → ℝ, P *ᵥ y = A *ᵥ (Ap *ᵥ y) ∧ P *ᵥ y ∈ LinearMap.range A.mulVecLin ∧
       ∀ w ∈ LinearMap.range A.mulVecLin, (y - P *ᵥ y) ⬝ᵥ w = 0 := by
@@ -1654,9 +1655,9 @@ theorem left_inverse {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ) (hmn : n ≤ m
       rw [hdecomp, add_dotProduct, dotProduct_add, dotProduct_add, dotProduct_comm d r, hrd]
       ring
     have hpos := dotProduct_self_pos_of_ne_zero hd
-    apply Real.sqrt_lt_sqrt
-    · exact Finset.sum_nonneg fun i _ => mul_self_nonneg (r i)
-    · linarith
+    refine lt_of_pow_lt_pow_left₀ 2 (apply_nonneg _ _) ?_
+    rw [lpNorm_two_sq_eq_dotProduct_self, lpNorm_two_sq_eq_dotProduct_self]
+    linarith
   · simp only [P, Ap]
     rw [Matrix.mul_assoc]
   · rw [hPy y]

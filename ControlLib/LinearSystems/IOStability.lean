@@ -7,9 +7,10 @@ module
 
 public import ControlLib.LinearSystems.LTVStability
 public import ControlLib.LinearSystems.Controllability.Gramian
-public import ControlLib.Contraction.Norms.Defs
+public import ControlLib.Contraction.Norms.WeightedNorm
 public import Mathlib.Analysis.Real.Pi.Bounds
 public import Architect
+import ControlLib.MatrixAlgebra.BlockForms
 
 /-!
 # Input–output stability
@@ -26,8 +27,7 @@ George Pappas's statements and proofs, copied from LinearSystems. ControlLib has
 response or L₂-gain theory; its input-to-state stability (`ContinuousSystem.InputToStateStable`,
 `ExponentiallyIncrementallyInputToStateStableWith`) needs continuous or `C¹` coefficients where
 George's needs only piecewise continuity, so his results are ported. Norms on signals are
-ControlLib's `VectorNorm`; `‖M‖_∞` is George's `matNormInf` (the maximum absolute row sum). See
-the book-port technical-debt notes.
+ControlLib's `VectorNorm`, and `‖M‖_∞`, `‖M‖₂` are its induced norms `opNormFromTo`.
 -/
 
 @[expose] public section
@@ -55,90 +55,12 @@ theorem exp_diag {𝕂 : Type*} [RCLike 𝕂] (A M : Matrix (Fin n) (Fin n) 𝕂
 
 end S3
 
-/-! ## From `Foundations/OperatorNorm.lean` -/
-
-section S4
-
-open Matrix MeasureTheory intervalIntegral Filter Topology
-open scoped Matrix ENNReal
-variable {n m p : ℕ}
-variable {ι κ : Type*} [Fintype ι] [Fintype κ]
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- Dictionary entry `isNorm` (book l01:def:norm): the axioms (N1)–(N4) for a function
-`N : X → ℝ`.
-The match with Mathlib (a `Seminorm ℝ X` that vanishes only at `0`) is
-Mathlib's `NormedSpace.Core` (see `book-port/ch01.md`). It lives in the library because library
-results of Ch. 12
-quantify over norms. -/
-private def IsNorm {X : Type*} [AddCommGroup X] [Module ℝ X] (N : X → ℝ) : Prop :=
-  (∀ x, 0 ≤ N x) ∧ (∀ x, N x = 0 ↔ x = 0) ∧ (∀ (a : ℝ) x, N (a • x) = |a| * N x) ∧
-  ∀ x y, N (x + y) ≤ N x + N y
-
-/-- A ControlLib `VectorNorm` is a norm in George's sense (`IsNorm`): the book's (N1)–(N4). -/
-private theorem isNorm_vectorNorm {X : Type*} [AddCommGroup X] [Module ℝ X] (N : VectorNorm ℝ X) :
-    IsNorm (N : X → ℝ) :=
-  ⟨fun x => apply_nonneg N x, fun _ => map_eq_zero_iff_eq_zero N, fun a x => by
-    rw [map_smul_eq_mul, Real.norm_eq_abs], fun x y => map_add_le_add N x y⟩
-
-/-- The matrix `∞`-norm `‖M‖_∞ = max_i ∑_j |M i j|` (largest absolute row sum) of a real matrix
-with finitely many rows and columns, written out; `0` for a matrix with no rows. It is the norm
-induced by the sup norm on vectors, and has the same value as Mathlib's `linfty` operator norm
-`Matrix.linfty_opNorm_def` (a known duplicate, recorded in the tech-debt list).
-
-Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
-(1st ed.), Proposition 2.7 and Section 12.2. -/
-@[blueprint "def:matNormInf"
-  (title := "The matrix ∞-norm (maximum absolute row sum)")
-  (statement := /-- Let $\kappa$ and $\iota$ be finite index sets and
-    $M \in \mathbb{R}^{\kappa\times\iota}$. Its \emph{$\infty$-norm} is the maximum absolute row
-    sum
-    \[
-    \lVert M\rVert_\infty = \max_{i \in \kappa}\sum_{j \in \iota}\lvert M_{ij}\rvert ,
-    \]
-    taken to be $0$ when $M$ has no rows. It is the norm induced by the maximum norm
-    $\lVert v\rVert_\infty = \max_j\lvert v_j\rvert$ on $\mathbb{R}^\iota$ and
-    $\mathbb{R}^\kappa$, and has the same value as Mathlib's $\ell^\infty$ operator norm on
-    matrices.
-
-    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Proposition~2.7 and Section~12.2.
-  -/)]
-noncomputable def matNormInf (M : Matrix κ ι ℝ) : ℝ :=
-  ⨆ i, ∑ j, |M i j|
-
-end S4
-
-/-! ## From `Foundations/SVD.lean` -/
-
-section S6
-
-open Matrix MeasureTheory intervalIntegral Filter Topology
-open scoped Matrix
-variable {n m p : ℕ}
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- Library lemma (bridge, l04:def:matnorm): the ratios `‖Ax‖₂/‖x‖₂` defining `matNorm2` are
-bounded above. -/
-theorem bddAbove_matNorm2_ratio {m k : ℕ} (A : Matrix (Fin m) (Fin k) ℝ) :
-    BddAbove (Set.range fun x : {x : Fin k → ℝ // x ≠ 0} =>
-      Real.sqrt ((A *ᵥ x.1) ⬝ᵥ (A *ᵥ x.1)) / Real.sqrt (x.1 ⬝ᵥ x.1)) := by
-  refine ⟨Real.sqrt (∑ i, ∑ j, A i j ^ 2), Set.forall_mem_range.2 fun x => ?_⟩
-  have hx : 0 < x.1 ⬝ᵥ x.1 := by
-    obtain ⟨j, hj⟩ := Function.ne_iff.1 x.2
-    exact lt_of_lt_of_le (mul_self_pos.2 hj)
-      (Finset.single_le_sum (f := fun j => x.1 j * x.1 j) (fun j _ => mul_self_nonneg _)
-        (Finset.mem_univ j))
-  rw [div_le_iff₀ (Real.sqrt_pos.2 hx), ← Real.sqrt_mul (by positivity)]
-  exact Real.sqrt_le_sqrt (mulVec_dotProduct_self_le A x.1)
-
-end S6
-
 /-! ## From `Stability/LTI.lean` -/
 
 section S10
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix intervalIntegral Filter Topology VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
@@ -147,9 +69,8 @@ attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebr
 origin of `ẋ = Ax` is globally exponentially stable. -/
 lemma isGloballyExponentiallyStable_linear_of_bound (A : Matrix (Fin n) (Fin n) ℝ) (M μ : ℝ)
     (hM1 : 1 ≤ M) (hμ : 0 < μ)
-    (hM : ∀ x₀ : Fin n → ℝ, ∀ t, 0 ≤ t → Real.sqrt ((NormedSpace.exp ((t : ℝ) • A) *ᵥ x₀) ⬝ᵥ
-        (NormedSpace.exp ((t : ℝ) • A) *ᵥ x₀)) ≤
-      M * Real.exp (-μ * t) * Real.sqrt (x₀ ⬝ᵥ x₀)) :
+    (hM : ∀ x₀ : Fin n → ℝ, ∀ t, 0 ≤ t → lpNorm ℝ 2 (NormedSpace.exp ((t : ℝ) • A) *ᵥ x₀) ≤
+      M * Real.exp (-μ * t) * lpNorm ℝ 2 x₀) :
     IsGloballyExponentiallyStable (fun y => A *ᵥ y) Set.univ := by
   refine ⟨M, μ, hM1, hμ, fun x₀ => ⟨⟨_, isODESolutionOn_expm_mulVec A x₀, by simp⟩,
     fun x hx h0 t ht => ?_⟩⟩
@@ -161,12 +82,12 @@ exponentially stable: there are `M ≥ 1`, `μ > 0` with `‖e^{At}‖₂ ≤ Me
 theorem isGloballyExponentiallyStable_linear_of_asymptotic (A : Matrix (Fin n) (Fin n) ℝ)
     (h : IsAsymptoticallyStable (fun y => A *ᵥ y) Set.univ) :
     IsGloballyExponentiallyStable (fun y => A *ᵥ y) Set.univ ∧
-    ∃ M μ : ℝ, 1 ≤ M ∧ 0 < μ ∧ ∀ t, 0 ≤ t → matNorm2 (NormedSpace.exp ((t : ℝ) • A)) ≤ M * Real.exp
-        (-μ * t) := by
+    ∃ M μ : ℝ, 1 ≤ M ∧ 0 < μ ∧ ∀ t, 0 ≤ t → (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • A)) ≤
+        M * Real.exp (-μ * t) := by
   obtain ⟨M, μ, hM, hμ, hb⟩ :=
-    matNorm2_expm_exp_bound_of_tendsto A (tendsto_matNorm2_expm_of_isAsymptoticallyStable A h)
+    opNorm_two_expm_exp_bound_of_tendsto A (tendsto_opNorm_two_expm_of_isAsymptoticallyStable A h)
   exact ⟨isGloballyExponentiallyStable_linear_of_bound A M μ hM hμ
-    fun x₀ t ht => sqrt_mulVec_expm_le A _ hb x₀ t ht, M, μ, hM, hμ, hb⟩
+    fun x₀ t ht => lpNorm_two_expm_mulVec_le A _ hb x₀ t ht, M, μ, hM, hμ, hb⟩
 
 end S10
 
@@ -214,7 +135,8 @@ end S13
 
 section S14
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix intervalIntegral Filter Topology VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 variable {ι κ : Type*} [Fintype ι] [Fintype κ]
@@ -323,8 +245,9 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$,
     $B : \mathbb{R} \to \mathbb{R}^{n\times\iota}$, $C : \mathbb{R} \to \mathbb{R}^{\kappa\times n}$
     and $D : \mathbb{R} \to \mathbb{R}^{\kappa\times\iota}$ (the index sets finite), let
-    $N_u : \mathbb{R}^\iota \to \mathbb{R}$ and $N_y : \mathbb{R}^\kappa \to \mathbb{R}$ (norms in
-    every use), and let $\eta \in \mathbb{R}$. Then $\eta$ is a \emph{uniform BIBO gain bound} of
+    $N_u$ and $N_y$ be norms on $\mathbb{R}^\iota$ and on $\mathbb{R}^\kappa$
+    (\cref{def:vectorNorm}), and let $\eta \in \mathbb{R}$. Then $\eta$ is a
+    \emph{uniform BIBO gain bound} of
     $\dot x = A(t)x + B(t)u$, $y = C(t)x + D(t)u$ for $N_u$, $N_y$ if for every $t_0 \ge 0$,
     every input $u$ piecewise continuous on $[t_0, \infty)$
     (\cref{def:isPiecewiseContinuousOn}) and every $M$ with $N_u(u(t)) \le M$ for all
@@ -338,8 +261,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Definition~12.3.
   -/)]
 def IsUniformBIBOGainBound (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (B : ℝ → Matrix (Fin n) ι ℝ)
-    (C : ℝ → Matrix κ (Fin n) ℝ) (D : ℝ → Matrix κ ι ℝ) (Nu : (ι → ℝ) → ℝ) (Ny : (κ → ℝ) → ℝ)
-    (η : ℝ) : Prop :=
+    (C : ℝ → Matrix κ (Fin n) ℝ) (D : ℝ → Matrix κ ι ℝ) (Nu : VectorNorm ℝ (ι → ℝ))
+    (Ny : VectorNorm ℝ (κ → ℝ)) (η : ℝ) : Prop :=
   ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ u : ℝ → ι → ℝ, IsPiecewiseContinuousOn (Set.Ici t₀) u →
     ∀ M : ℝ, (∀ t, t₀ ≤ t → Nu (u t) ≤ M) →
       ∀ t, t₀ ≤ t → Ny (ltvZeroStateOutput A B C D t₀ u t) ≤ η * M
@@ -372,7 +295,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)]
 def IsUniformlyBIBOStable (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (B : ℝ → Matrix (Fin n) ι ℝ)
     (C : ℝ → Matrix κ (Fin n) ℝ) (D : ℝ → Matrix κ ι ℝ) : Prop :=
-  ∃ η : ℝ, IsUniformBIBOGainBound A B C D (fun v => ‖v‖) (fun v => ‖v‖) η
+  ∃ η : ℝ, IsUniformBIBOGainBound A B C D (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) η
 
 /-- `η` is a BIBO gain bound of `ẋ = Ax + Bu`, `y = Cx + Du`: every input `u` that is
 square-integrable on every `[0, T]` (`Admissible`) with `‖u(t)‖ ≤ M` for `t ≥ 0` gives a
@@ -508,15 +431,15 @@ def IsUniformlyBIBOStableDT (A : ℤ → Matrix (Fin n) (Fin n) ℝ) (B : ℤ �
     (C : ℤ → Matrix κ (Fin n) ℝ) (D : ℤ → Matrix κ ι ℝ) : Prop :=
   ∃ η : ℝ, IsUniformBIBOGainBoundDT A B C D η
 
-/-- `ẋ = A(t)x + B(t)u` satisfies the input-to-state bound with constants `M`, `μ`, `γ` in the
-functions `Nx` (on states) and `Nu` (on inputs), in use norms: for every `t₀ ≥ 0`, every input `u`
-piecewise continuous on `[t₀, ∞)` with `Nu(u(t)) ≤ U` for `t ≥ t₀`, and every solution `x` on
-`[t₀, ∞)` (`IsLTVForcedSolutionOn`, any `x(t₀)`),
-`Nx(x(t)) ≤ Me^{-μ(t - t₀)}Nx(x(t₀)) + γU` for all `t ≥ t₀`. The book's `‖u‖_∞` is written as a
-bound `U`; "ISS in the `2`-norm" is `Nx`, `Nu` the Euclidean norm `√(v ⬝ᵥ v)`. ControlLib's
-closest notion is `ContinuousSystem.ExponentiallyIncrementallyInputToStateStableWith` (incremental,
-for Carathéodory trajectories of nonlinear systems); relating it to this one for
-piecewise continuous `A`, `B` needs bridges that do not exist yet.
+/-- `ẋ = A(t)x + B(t)u` satisfies the input-to-state bound with constants `M`, `μ`, `γ` in the norms
+`Nx` (on states) and `Nu` (on inputs): for every `t₀ ≥ 0`, every input `u` piecewise continuous on
+`[t₀, ∞)` with `Nu(u(t)) ≤ U` for `t ≥ t₀`, and every solution `x` on `[t₀, ∞)`
+(`IsLTVForcedSolutionOn`, any `x(t₀)`), `Nx(x(t)) ≤ Me^{-μ(t - t₀)}Nx(x(t₀)) + γU` for all `t ≥ t₀`.
+The book's `‖u‖_∞` is written as a bound `U`; "ISS in the `2`-norm" is `Nx`, `Nu` the Euclidean norm
+`lpNorm ℝ 2 v`. ControlLib's closest notion is
+`ContinuousSystem.ExponentiallyIncrementallyInputToStateStableWith` (incremental, for Carathéodory
+trajectories of nonlinear systems); relating it to this one for piecewise continuous `A`, `B` needs
+bridges that do not exist yet.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Definition 12.4. -/
@@ -524,7 +447,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (title := "Input-to-state bound with given constants")
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$,
     $B : \mathbb{R} \to \mathbb{R}^{n\times m}$ (the columns indexed by a finite set), let
-    $N_x$ and $N_u$ be real functions on $\mathbb{R}^n$ and on $\mathbb{R}^m$ (in use, norms),
+    $N_x$ and $N_u$ be norms on $\mathbb{R}^n$ and on $\mathbb{R}^m$ (\cref{def:vectorNorm}),
     and let $M, \mu, \gamma \in \mathbb{R}$. The system $\dot x = A(t)x + B(t)u$
     \emph{satisfies the input-to-state bound with constants $M$, $\mu$, $\gamma$} in $N_x$,
     $N_u$ if for every $t_0 \ge 0$, every $u : \mathbb{R} \to \mathbb{R}^m$ piecewise continuous
@@ -543,14 +466,14 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Definition~12.4.
   -/)]
 def IsISSWith (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (B : ℝ → Matrix (Fin n) ι ℝ)
-    (Nx : (Fin n → ℝ) → ℝ) (Nu : (ι → ℝ) → ℝ) (M μ γ : ℝ) : Prop :=
+    (Nx : VectorNorm ℝ (Fin n → ℝ)) (Nu : VectorNorm ℝ (ι → ℝ)) (M μ γ : ℝ) : Prop :=
   ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ u : ℝ → ι → ℝ, IsPiecewiseContinuousOn (Set.Ici t₀) u →
     ∀ U : ℝ, (∀ t, t₀ ≤ t → Nu (u t) ≤ U) →
       ∀ x : ℝ → Fin n → ℝ, IsLTVForcedSolutionOn (Set.Ici t₀) A B u x →
         ∀ t, t₀ ≤ t → Nx (x t) ≤ M * Real.exp (-μ * (t - t₀)) * Nx (x t₀) + γ * U
 
 /-- `ẋ = A(t)x + B(t)u` is input-to-state stable: there are `M ≥ 1`, `μ > 0` and `γ ≥ 0` such
-that `IsISSWith` holds in the Euclidean norm `√(v ⬝ᵥ v)` on states and inputs, i.e.
+that `IsISSWith` holds in the Euclidean norm `lpNorm ℝ 2 v` on states and inputs, i.e.
 `‖x(t)‖₂ ≤ Me^{-μ(t - t₀)}‖x(t₀)‖₂ + γ‖u‖_∞` for every solution under a piecewise continuous
 bounded input, `t ≥ t₀ ≥ 0`. The book leaves the norm free; the notion does not depend on it.
 ControlLib's `ContinuousSystem.InputToStateStable` is the class-KL / class-K∞ form, for
@@ -580,7 +503,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)]
 def IsISS (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (B : ℝ → Matrix (Fin n) ι ℝ) : Prop :=
   ∃ M μ γ : ℝ, 1 ≤ M ∧ 0 < μ ∧ 0 ≤ γ ∧
-    IsISSWith A B (fun v => Real.sqrt (v ⬝ᵥ v)) (fun v => Real.sqrt (v ⬝ᵥ v)) M μ γ
+    IsISSWith A B (lpNorm ℝ 2) (lpNorm ℝ 2) M μ γ
 
 /-- `ẋ = A(t)x + B(t)u` is bounded-input, bounded-state: there is `γ` such that, for every
 `t₀ ≥ 0` and every input `u` piecewise continuous on `[t₀, ∞)` with `‖u(t)‖₂ ≤ U` for `t ≥ t₀`,
@@ -609,9 +532,9 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)]
 def IsBIBS (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (B : ℝ → Matrix (Fin n) ι ℝ) : Prop :=
   ∃ γ : ℝ, ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ u : ℝ → ι → ℝ, IsPiecewiseContinuousOn (Set.Ici t₀) u →
-    ∀ U : ℝ, (∀ t, t₀ ≤ t → Real.sqrt (u t ⬝ᵥ u t) ≤ U) →
+    ∀ U : ℝ, (∀ t, t₀ ≤ t → lpNorm ℝ 2 (u t) ≤ U) →
       ∀ x : ℝ → Fin n → ℝ, IsLTVForcedSolutionOn (Set.Ici t₀) A B u x → x t₀ = 0 →
-        ∀ t, t₀ ≤ t → Real.sqrt (x t ⬝ᵥ x t) ≤ γ * U
+        ∀ t, t₀ ≤ t → lpNorm ℝ 2 (x t) ≤ γ * U
 
 /-- `γ` is an `L₂` gain bound of `ẋ = A(t)x + B(t)u`, `y = C(t)x + D(t)u`: for every `t₀ ≥ 0`
 and every input `u` piecewise continuous on `[t₀, ∞)` and square-integrable on `(t₀, ∞)`
@@ -673,55 +596,6 @@ def IsFiniteGainL2Stable (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (B : ℝ → M
     (C : ℝ → Matrix κ (Fin n) ℝ) (D : ℝ → Matrix κ ι ℝ) : Prop :=
   ∃ γ : ℝ, IsL2GainBound A B C D γ
 
-/-- Helper (l12:pro:uesbibo): `‖M‖_∞ ≥ 0`. -/
-theorem matNormInf_nonneg {a b : ℕ} (M : Matrix (Fin a) (Fin b) ℝ) : 0 ≤ matNormInf M :=
-  Real.iSup_nonneg fun _ => Finset.sum_nonneg fun _ _ => abs_nonneg _
-
-/-- Helper (l12:pro:uesbibo): `‖Mv‖_∞ ≤ ‖M‖_∞‖v‖_∞`. -/
-theorem norm_mulVec_le_matNormInf {a b : ℕ} (M : Matrix (Fin a) (Fin b) ℝ) (v : Fin b → ℝ) :
-    ‖M *ᵥ v‖ ≤ matNormInf M * ‖v‖ := by
-  refine (pi_norm_le_iff_of_nonneg (mul_nonneg (matNormInf_nonneg M) (norm_nonneg v))).2
-    fun i => ?_
-  rw [Real.norm_eq_abs, mulVec, dotProduct]
-  calc |∑ j, M i j * v j| ≤ ∑ j, |M i j| * ‖v‖ :=
-        (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun j _ => by
-          rw [abs_mul]
-          exact mul_le_mul_of_nonneg_left (by simpa using norm_le_pi_norm v j) (abs_nonneg _))
-    _ = (∑ j, |M i j|) * ‖v‖ := by rw [Finset.sum_mul]
-    _ ≤ matNormInf M * ‖v‖ :=
-        mul_le_mul_of_nonneg_right
-          (le_ciSup (f := fun i => ∑ j, |M i j|) (Set.finite_range _).bddAbove i) (norm_nonneg v)
-
-/-- Helper (l12:pro:uesbibo): `‖MN‖_∞ ≤ ‖M‖_∞‖N‖_∞`. -/
-theorem matNormInf_mul_le {a b c : ℕ} (M : Matrix (Fin a) (Fin b) ℝ)
-    (N : Matrix (Fin b) (Fin c) ℝ) : matNormInf (M * N) ≤ matNormInf M * matNormInf N := by
-  refine Real.iSup_le (fun i => ?_) (mul_nonneg (matNormInf_nonneg M) (matNormInf_nonneg N))
-  calc ∑ k, |(M * N) i k| ≤ ∑ k, ∑ j, |M i j| * |N j k| :=
-        Finset.sum_le_sum fun k _ => by
-          rw [Matrix.mul_apply]
-          exact (Finset.abs_sum_le_sum_abs _ _).trans (le_of_eq (by simp [abs_mul]))
-    _ = ∑ j, |M i j| * ∑ k, |N j k| := by rw [Finset.sum_comm]; simp [Finset.mul_sum]
-    _ ≤ ∑ j, |M i j| * matNormInf N := Finset.sum_le_sum fun j _ =>
-        mul_le_mul_of_nonneg_left
-          (le_ciSup (f := fun j => ∑ k, |N j k|) (Set.finite_range _).bddAbove j) (abs_nonneg _)
-    _ = (∑ j, |M i j|) * matNormInf N := by rw [Finset.sum_mul]
-    _ ≤ matNormInf M * matNormInf N :=
-        mul_le_mul_of_nonneg_right
-          (le_ciSup (f := fun i => ∑ j, |M i j|) (Set.finite_range _).bddAbove i)
-          (matNormInf_nonneg N)
-
-/-- Helper (l12:thm:iss): `‖M‖₂ ≥ 0` for rectangular `M`. -/
-theorem matNorm2_nonneg_rect {a b : ℕ} (M : Matrix (Fin a) (Fin b) ℝ) : 0 ≤ matNorm2 M :=
-  Real.iSup_nonneg fun _ => div_nonneg (Real.sqrt_nonneg _) (Real.sqrt_nonneg _)
-
-/-- Helper (l12:thm:iss): `‖Mv‖₂ ≤ ‖M‖₂‖v‖₂` for rectangular `M`. -/
-theorem sqrt_mulVec_le_matNorm2_rect {a b : ℕ} (M : Matrix (Fin a) (Fin b) ℝ) (v : Fin b → ℝ) :
-    Real.sqrt ((M *ᵥ v) ⬝ᵥ (M *ᵥ v)) ≤ matNorm2 M * Real.sqrt (v ⬝ᵥ v) := by
-  by_cases hv : v = 0
-  · subst hv; simp
-  have h := le_ciSup (bddAbove_matNorm2_ratio M) ⟨v, hv⟩
-  rwa [div_le_iff₀ (sqrt_dotProduct_self_pos hv)] at h
-
 /-- Helper (l12:pro:uesbibo, l12:thm:iss): `∫_{t₀}^t Ke^{-μ(t - τ)} dτ ≤ K/μ`. -/
 theorem integral_exp_le {K μ t₀ t : ℝ} (hK : 0 ≤ K) (hμ : 0 < μ) (ht : t₀ ≤ t) :
     (∫ τ in t₀..t, K * Real.exp (-μ * (t - τ))) ≤ K / μ := by
@@ -771,173 +645,27 @@ theorem ltvZeroStateOutput_eq (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (B : ℝ 
   refine intervalIntegral.integral_congr fun τ _ => ?_
   simp [ltvImpulseResponse, Matrix.mulVec_mulVec, Matrix.mul_assoc]
 
-/-- Helper (l12:thm:smallgain): the triangle inequality for finite sums under a norm. -/
-private theorem IsNorm.sum_le {X ι : Type*} [AddCommGroup X] [Module ℝ X] {N : X → ℝ} (hN : IsNorm
-    N)
-    (s : Finset ι) (f : ι → X) : N (∑ i ∈ s, f i) ≤ ∑ i ∈ s, N (f i) := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp [(hN.2.1 0).2 rfl]
-  | insert a s ha ih =>
-    rw [Finset.sum_insert ha, Finset.sum_insert ha]
-    exact (hN.2.2.2 _ _).trans (add_le_add le_rfl ih)
-
-/-- Helper (l12:thm:smallgain): a norm of a piecewise continuous signal is bounded on every
-`[a, b] ⊆ I`. -/
-private theorem IsNorm.exists_bound_of_pwc {k : ℕ} {N : (Fin k → ℝ) → ℝ} (hN : IsNorm N) {I : Set ℝ}
-    {e : ℝ → Fin k → ℝ} (he : IsPiecewiseContinuousOn I e) {a b : ℝ} (hab : Set.Icc a b ⊆ I) :
-    ∃ K, ∀ s ∈ Set.Icc a b, N (e s) ≤ K := by
-  have hC : ∀ i, ∃ C, ∀ s ∈ Set.Icc a b, |e s i| ≤ C := fun i =>
-    (he.comp (continuous_apply i)).exists_bound hab
-  choose C hC using hC
-  refine ⟨∑ i, C i * N (fun j => if i = j then 1 else 0), fun s hs => ?_⟩
-  conv_lhs => rw [pi_eq_sum_univ (e s)]
-  refine ((IsNorm.sum_le hN) _ _).trans (Finset.sum_le_sum fun i _ => ?_)
-  rw [hN.2.2.1]
-  exact mul_le_mul_of_nonneg_right (hC i s hs) (hN.1 _)
-
-/-- Helper (l12:thm:bibo, l12:thm:dtbibo): `‖M‖_∞ ≤ b · maxᵢⱼ |mᵢⱼ|`. -/
-theorem matNormInf_le_card_mul_norm {a b : ℕ} (M : Matrix (Fin a) (Fin b) ℝ) :
-    matNormInf M ≤ b * ‖(Matrix.of.symm M)‖ := by
-  refine Real.iSup_le (fun i => ?_) (by positivity)
-  calc ∑ j, |M i j| ≤ ∑ _j : Fin b, ‖(Matrix.of.symm M)‖ :=
-        Finset.sum_le_sum fun j _ => by
-          rw [← Real.norm_eq_abs]
-          exact (norm_le_pi_norm (M i) j).trans (norm_le_pi_norm (Matrix.of.symm M) i)
-    _ = b * ‖(Matrix.of.symm M)‖ := by simp
-
-/-- Helper (l12:thm:bibo, l12:thm:dtbibo): a norm on `p × m` matrices is bounded by a multiple of
-`‖·‖_∞`. -/
-private theorem IsNorm.exists_le_matNormInf {a b : ℕ} {N : Matrix (Fin a) (Fin b) ℝ → ℝ} (hN :
-    IsNorm N) :
-    ∃ c, 0 < c ∧ ∀ M, N M ≤ c * matNormInf M := by
-  set K := ∑ i : Fin a, ∑ j : Fin b, N (Matrix.single i j 1) with hK
-  have hK0 : 0 ≤ K := Finset.sum_nonneg fun _ _ => Finset.sum_nonneg fun _ _ => hN.1 _
-  refine ⟨K * a + 1, by positivity, fun M => ?_⟩
-  have hM : M = ∑ i, ∑ j, M i j • Matrix.single i j (1 : ℝ) := by
-    conv_lhs => rw [Matrix.matrix_eq_sum_single M]
-    simp only [Matrix.smul_single, smul_eq_mul, mul_one]
-  have hentry : ∀ i j, |M i j| ≤ matNormInf M := fun i j =>
-    (Finset.single_le_sum (f := fun j => |M i j|) (fun _ _ => abs_nonneg _)
-      (Finset.mem_univ j)).trans
-      (le_ciSup (f := fun i => ∑ j, |M i j|) (Set.finite_range _).bddAbove i)
-  calc N M = N (∑ i, ∑ j, M i j • Matrix.single i j (1 : ℝ)) := by rw [← hM]
-    _ ≤ ∑ i, N (∑ j, M i j • Matrix.single i j (1 : ℝ)) := (IsNorm.sum_le hN) _ _
-    _ ≤ ∑ i, ∑ j, |M i j| * N (Matrix.single i j 1) := Finset.sum_le_sum fun i _ =>
-        ((IsNorm.sum_le hN) _ _).trans (le_of_eq (Finset.sum_congr rfl fun j _ => hN.2.2.1 _ _))
-    _ ≤ ∑ i, ∑ j, matNormInf M * N (Matrix.single i j 1) := Finset.sum_le_sum fun i _ =>
-        Finset.sum_le_sum fun j _ => mul_le_mul_of_nonneg_right (hentry i j) (hN.1 _)
-    _ = matNormInf M * K := by simp [hK, Finset.mul_sum]
-    _ ≤ (K * a + 1) * matNormInf M := by
-        have := matNormInf_nonneg M
-        have hK1 : K ≤ K * a + 1 := by
-          rcases Nat.eq_zero_or_pos a with ha | ha
-          · subst ha; simp [hK]
-          · have : (1 : ℝ) ≤ a := by exact_mod_cast ha
-            nlinarith
-        nlinarith
-
-/-- Helper (l12:thm:bibo, l12:thm:dtbibo): `‖·‖_∞` is bounded by a multiple of any norm on `p × m`
-matrices (equivalence of norms, by compactness of the unit sphere). -/
-private theorem IsNorm.exists_matNormInf_le {a b : ℕ} {N : Matrix (Fin a) (Fin b) ℝ → ℝ} (hN :
-    IsNorm N) :
-    ∃ c, 0 < c ∧ ∀ M, matNormInf M ≤ c * N M := by
-  obtain ⟨c₁, hc₁, hle⟩ := (IsNorm.exists_le_matNormInf hN)
-  let F : (Fin a → Fin b → ℝ) → ℝ := fun x => N (Matrix.of x)
-  have hsub : ∀ x y : Fin a → Fin b → ℝ, F x - F y ≤ c₁ * b * ‖x - y‖ := fun x y => by
-    have h1 : F x ≤ F y + N (Matrix.of (x - y)) := by
-      have := hN.2.2.2 (Matrix.of y) (Matrix.of (x - y))
-      simpa [F] using this
-    have h2 : N (Matrix.of (x - y)) ≤ c₁ * b * ‖x - y‖ := by
-      have := hle (Matrix.of (x - y))
-      have h3 := matNormInf_le_card_mul_norm (Matrix.of (x - y))
-      calc _ ≤ c₁ * matNormInf (Matrix.of (x - y)) := this
-        _ ≤ c₁ * (b * ‖x - y‖) := mul_le_mul_of_nonneg_left h3 hc₁.le
-        _ = c₁ * b * ‖x - y‖ := by ring
-    linarith
-  have hF : Continuous F := by
-    refine Metric.continuous_iff.2 fun x ε hε => ⟨ε / (c₁ * b + 1), by positivity, fun y hy => ?_⟩
-    rw [Real.dist_eq, abs_lt]
-    have hxy := hsub x y
-    have hyx := hsub y x
-    rw [dist_eq_norm] at hy
-    rw [norm_sub_rev] at hxy
-    have hb : c₁ * b * ‖y - x‖ < ε := by
-      have : c₁ * b * ‖y - x‖ ≤ (c₁ * b + 1) * ‖y - x‖ :=
-        mul_le_mul_of_nonneg_right (by linarith) (norm_nonneg _)
-      have h2 : (c₁ * b + 1) * ‖y - x‖ < ε := by
-        rwa [lt_div_iff₀ (by positivity), mul_comm] at hy
-      linarith
-    constructor <;> linarith
-  by_cases hS : (Metric.sphere (0 : Fin a → Fin b → ℝ) 1).Nonempty
-  · obtain ⟨x₀, hx₀, hmin⟩ := (isCompact_sphere (0 : Fin a → Fin b → ℝ) 1).exists_isMinOn hS
-      hF.continuousOn
-    have hx₀ne : x₀ ≠ 0 := by
-      intro h; rw [h, mem_sphere_zero_iff_norm, norm_zero] at hx₀; exact zero_ne_one hx₀
-    have hc₀ : 0 < F x₀ := lt_of_le_of_ne (hN.1 _) fun h => hx₀ne ((hN.2.1 _).1 h.symm)
-    refine ⟨b / F x₀ + 1, by positivity, fun M => ?_⟩
-    by_cases hM : (Matrix.of.symm M) = 0
-    · have : M = 0 := by ext i j; exact congrFun (congrFun hM i) j
-      subst this
-      simp [matNormInf, (hN.2.1 0).2 rfl]
-    · have hnM : 0 < ‖(Matrix.of.symm M)‖ := norm_pos_iff.2 hM
-      have hu : ‖(Matrix.of.symm M)‖⁻¹ • (Matrix.of.symm M) ∈
-          Metric.sphere (0 : Fin a → Fin b → ℝ) 1 := by
-        rw [mem_sphere_zero_iff_norm, norm_smul, norm_inv, norm_norm, inv_mul_cancel₀ hnM.ne']
-      have h1 := hmin hu
-      have h2 : F (‖(Matrix.of.symm M)‖⁻¹ • (Matrix.of.symm M)) =
-          ‖(Matrix.of.symm M)‖⁻¹ * N M := by
-        have := hN.2.2.1 ‖(Matrix.of.symm M)‖⁻¹ M
-        rw [abs_of_pos (inv_pos.2 hnM)] at this
-        exact this
-      change F x₀ ≤ F _ at h1
-      rw [h2, le_inv_mul_iff₀ hnM] at h1
-      have h3 := matNormInf_le_card_mul_norm M
-      have h4 : (b : ℝ) * ‖(Matrix.of.symm M)‖ ≤ b / F x₀ * N M := by
-        rw [div_mul_eq_mul_div, le_div_iff₀ hc₀]
-        nlinarith [Nat.cast_nonneg (α := ℝ) b]
-      have h5 : 0 ≤ N M := hN.1 M
-      nlinarith
-  · refine ⟨1, one_pos, fun M => ?_⟩
-    have hM : (Matrix.of.symm M) = 0 := by
-      by_contra h
-      exact hS ⟨‖(Matrix.of.symm M)‖⁻¹ • (Matrix.of.symm M), by
-        rw [mem_sphere_zero_iff_norm, norm_smul, norm_inv, norm_norm,
-          inv_mul_cancel₀ (norm_pos_iff.2 h).ne']⟩
-    have : M = 0 := by ext i j; exact congrFun (congrFun hM i) j
-    subst this
-    simp [matNormInf, (hN.2.1 0).2 rfl]
-
-/-- Helper (l12:thm:bibo): every norm on `p × m` matrices is continuous. -/
-private theorem IsNorm.continuous_matrix {a b : ℕ} {N : Matrix (Fin a) (Fin b) ℝ → ℝ} (hN : IsNorm
-    N) :
-    Continuous N := by
-  obtain ⟨c, hc, hle⟩ := (IsNorm.exists_le_matNormInf hN)
-  have hL : ∀ M M' : Matrix (Fin a) (Fin b) ℝ,
-      N M - N M' ≤ c * b * ‖Matrix.of.symm (M - M')‖ := fun M M' => by
-    have h := hN.2.2.2 M' (M - M')
-    rw [add_sub_cancel] at h
-    have h1 := hle (M - M')
-    have h2 := mul_le_mul_of_nonneg_left (matNormInf_le_card_mul_norm (M - M')) hc.le
-    linarith
-  have hcN : Continuous (fun x : Fin a → Fin b → ℝ => N (Matrix.of x)) := by
-    refine Metric.continuous_iff.2 fun x ε hε =>
-      ⟨ε / (c * b + 1), by positivity, fun y hy => ?_⟩
-    rw [Real.dist_eq, abs_lt, dist_eq_norm] at *
-    have h1 := hL (Matrix.of x) (Matrix.of y)
-    have h2 := hL (Matrix.of y) (Matrix.of x)
-    have e1 : ‖Matrix.of.symm (Matrix.of x - Matrix.of y)‖ = ‖y - x‖ := by
-      rw [norm_sub_rev]; rfl
-    have e2 : ‖Matrix.of.symm (Matrix.of y - Matrix.of x)‖ = ‖y - x‖ := rfl
-    rw [e1] at h1; rw [e2] at h2
-    have hb : c * b * ‖y - x‖ < ε := by
-      have : c * b * ‖y - x‖ ≤ (c * b + 1) * ‖y - x‖ :=
-        mul_le_mul_of_nonneg_right (by linarith) (norm_nonneg _)
-      have h3 : (c * b + 1) * ‖y - x‖ < ε := by
-        rwa [lt_div_iff₀ (by positivity), mul_comm] at hy
-      linarith
-    constructor <;> linarith
-  exact hcN
+/-- Helper (l12:thm:bibo, l12:thm:dtbibo): every norm on `p × m` matrices is continuous, and it and
+`‖·‖_∞` bound each other up to constants. -/
+private theorem continuous_and_exists_le_opNorm_top (N : VectorNorm ℝ (Matrix (Fin p) (Fin m) ℝ)) :
+    Continuous N ∧ ∃ c₁ c₂ : ℝ, ∀ M, N M ≤ c₁ * opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) M ∧
+      opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) M ≤ c₂ * N M := by
+  let : NormedAddCommGroup (Matrix (Fin p) (Fin m) ℝ) := Matrix.normedAddCommGroup
+  let : NormedSpace ℝ (Matrix (Fin p) (Fin m) ℝ) := Matrix.normedSpace
+  obtain ⟨c, hc⟩ : ∃ c, ∀ M, ‖M‖ ≤ c * N M := ⟨_, N.norm_le_mul⟩
+  refine ⟨N.continuous, _, p * m * c, fun M => ⟨(N.le_mul_norm M).trans
+    (mul_le_mul_of_nonneg_left ?_ (norm_nonneg _)), ?_⟩⟩
+  · exact (Matrix.norm_le_iff (opNormFromTo_nonneg _ _ _)).2
+      (norm_apply_le_opNormFromTo_lpNorm ⊤ ⊤ M)
+  · calc opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) M ≤ ∑ i, ∑ j, ‖M i j‖ :=
+      opNormFromTo_lpNorm_top_le_sum M
+      _ ≤ ∑ _i : Fin p, ∑ _j : Fin m, ‖M‖ := by
+          gcongr with i _ j _
+          exact Matrix.norm_apply_le_norm M
+      _ = p * m * ‖M‖ := by simp [mul_assoc]
+      _ ≤ _ := by
+          rw [mul_assoc (p * m : ℝ)]
+          exact mul_le_mul_of_nonneg_left (hc M) (by positivity)
 
 /-- Helper (l12:lem:causal): truncating a piecewise continuous signal after `T` keeps it piecewise
 continuous. -/
@@ -985,28 +713,23 @@ theorem IsPiecewiseContinuousOn.ite_le {E : Type*} [TopologicalSpace E] {I : Set
 /-- Helper (l12:thm:smallgain): a gain bound is nonnegative. -/
 private theorem IsUniformBIBOGainBound.nonneg {ι κ : Type*} [Fintype ι] [Fintype κ]
     {A : ℝ → Matrix (Fin n) (Fin n) ℝ} {B : ℝ → Matrix (Fin n) ι ℝ}
-    {C : ℝ → Matrix κ (Fin n) ℝ} {D : ℝ → Matrix κ ι ℝ} {Nu : (ι → ℝ) → ℝ} {Ny : (κ → ℝ) → ℝ}
-    (hNu : IsNorm Nu) (hNy : IsNorm Ny) {η : ℝ} (h : IsUniformBIBOGainBound A B C D Nu Ny η) :
+    {C : ℝ → Matrix κ (Fin n) ℝ} {D : ℝ → Matrix κ ι ℝ} {Nu : VectorNorm ℝ (ι → ℝ)}
+    {Ny : VectorNorm ℝ (κ → ℝ)} {η : ℝ} (h : IsUniformBIBOGainBound A B C D Nu Ny η) :
     0 ≤ η := by
   have := h 0 le_rfl (fun _ => 0) (isPiecewiseContinuousOn_of_continuousOn continuousOn_const)
-    1 (fun t _ => by rw [(hNu.2.1 0).2 rfl]; exact zero_le_one) 0 le_rfl
+    1 (fun t _ => by rw [map_zero]; exact zero_le_one) 0 le_rfl
   simp only [ltvZeroStateOutput, mulVec_zero, intervalIntegral.integral_zero, add_zero] at this
-  rw [(hNy.2.1 0).2 rfl] at this
+  rw [map_zero] at this
   linarith
 
-/-- `l12:def:bibo` Uniform BIBO stability (the `IsUniformlyBIBOStable`: some `η` has
-`‖y‖_∞ ≤ η‖u‖_∞` for every `t₀ ≥ 0` and every bounded input, zero state); the smallest such `η`
-(the gain) exists. -/
+/-- `l12:def:bibo` A uniformly BIBO stable system (some `η` has `‖y‖_∞ ≤ η‖u‖_∞` for every
+`t₀ ≥ 0` and every bounded input, zero state) has a smallest such `η`, the gain. -/
 private theorem exists_isLeast_uniformBIBOGainBound (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (B : ℝ → Matrix (Fin n) (Fin m) ℝ)
     (C : ℝ → Matrix (Fin p) (Fin n) ℝ) (D : ℝ → Matrix (Fin p) (Fin m) ℝ)
     (h : IsUniformlyBIBOStable A B C D) :
-    (IsUniformlyBIBOStable A B C D ↔ ∃ η : ℝ, ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ u : ℝ → Fin m → ℝ,
-      IsPiecewiseContinuousOn (Set.Ici t₀) u → ∀ M : ℝ, (∀ t, t₀ ≤ t → ‖u t‖ ≤ M) →
-        ∀ t, t₀ ≤ t → ‖ltvZeroStateOutput A B C D t₀ u t‖ ≤ η * M) ∧
-    ∃ g : ℝ, IsLeast {η | IsUniformBIBOGainBound A B C D (fun v => ‖v‖) (fun v => ‖v‖) η} g := by
-  refine ⟨Iff.rfl, ?_⟩
-  set S := {η | IsUniformBIBOGainBound A B C D (fun v => ‖v‖) (fun v => ‖v‖) η}
+    ∃ g : ℝ, IsLeast {η | IsUniformBIBOGainBound A B C D (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) η} g := by
+  set S := {η | IsUniformBIBOGainBound A B C D (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) η}
   have hne : S.Nonempty := h
   have hlb : ∀ η ∈ S, 0 ≤ η := fun η hη => by
     have := hη 0 le_rfl (fun _ => 0) (isPiecewiseContinuousOn_of_continuousOn continuousOn_const)
@@ -1014,7 +737,7 @@ private theorem exists_isLeast_uniformBIBOGainBound (A : ℝ → Matrix (Fin n) 
     simpa [ltvZeroStateOutput] using this
   refine ⟨sInf S, ?_, fun η hη => csInf_le ⟨0, hlb⟩ hη⟩
   intro t₀ ht₀ u hu M hM t ht
-  have hM0 : 0 ≤ M := (norm_nonneg _).trans (hM t₀ le_rfl)
+  have hM0 : 0 ≤ M := (apply_nonneg _ _).trans (hM t₀ le_rfl)
   obtain ⟨η, hη⟩ := hne
   rcases hM0.eq_or_lt with h0 | hpos
   · have := hη t₀ ht₀ u hu M hM t ht
@@ -1022,13 +745,6 @@ private theorem exists_isLeast_uniformBIBOGainBound (A : ℝ → Matrix (Fin n) 
     simpa using this
   · rw [← div_le_iff₀ hpos]
     exact le_csInf ⟨η, hη⟩ fun η' hη' => (div_le_iff₀ hpos).2 (hη' t₀ ht₀ u hu M hM t ht)
-
-/-- Helper (l12:thm:dtbibo): `‖M‖_∞ ≤ ∑ᵢ ∑ⱼ |mᵢⱼ|`. -/
-theorem matNormInf_le_sum {a b : ℕ} (M : Matrix (Fin a) (Fin b) ℝ) :
-    matNormInf M ≤ ∑ i, ∑ j, |M i j| :=
-  Real.iSup_le (fun i => Finset.single_le_sum (f := fun i => ∑ j, |M i j|)
-    (fun _ _ => Finset.sum_nonneg fun _ _ => abs_nonneg _) (Finset.mem_univ i))
-    (Finset.sum_nonneg fun _ _ => Finset.sum_nonneg fun _ _ => abs_nonneg _)
 
 /-- Helper (l12:thm:dtbibo): the sign vector of row `i` of `M`, `vⱼ = sgn mᵢⱼ` (`+1` at `0`). -/
 noncomputable def rowSign {a b : ℕ} (M : Matrix (Fin a) (Fin b) ℝ) (i : Fin a) : Fin b → ℝ :=
@@ -1048,44 +764,6 @@ theorem norm_rowSign_le {a b : ℕ} (M : Matrix (Fin a) (Fin b) ℝ) (i : Fin a)
     ‖rowSign M i‖ ≤ 1 :=
   (pi_norm_le_iff_of_nonneg zero_le_one).2 fun j => by
     by_cases h : 0 ≤ M i j <;> simp [rowSign, h]
-
-/-- Helper (l12:thm:biboltv): `‖M + N‖_∞ ≤ ‖M‖_∞ + ‖N‖_∞`. -/
-theorem matNormInf_add_le {a b : ℕ} (M N : Matrix (Fin a) (Fin b) ℝ) :
-    matNormInf (M + N) ≤ matNormInf M + matNormInf N :=
-  Real.iSup_le (fun i => by
-    calc ∑ j, |(M + N) i j| ≤ ∑ j, (|M i j| + |N i j|) :=
-          Finset.sum_le_sum fun j _ => abs_add_le _ _
-      _ = ∑ j, |M i j| + ∑ j, |N i j| := Finset.sum_add_distrib
-      _ ≤ matNormInf M + matNormInf N := add_le_add
-          (le_ciSup (f := fun i => ∑ j, |M i j|) (Set.finite_range _).bddAbove i)
-          (le_ciSup (f := fun i => ∑ j, |N i j|) (Set.finite_range _).bddAbove i))
-    (add_nonneg (matNormInf_nonneg M) (matNormInf_nonneg N))
-
-/-- Helper (l12:thm:biboltv): `M ↦ ‖M‖_∞` is continuous. -/
-theorem continuous_matNormInf {a b : ℕ} :
-    Continuous (fun M : Matrix (Fin a) (Fin b) ℝ => matNormInf M) := by
-  have hL : ∀ M N : Matrix (Fin a) (Fin b) ℝ,
-      matNormInf M - matNormInf N ≤ b * ‖Matrix.of.symm (M - N)‖ := fun M N => by
-    have h := matNormInf_add_le N (M - N)
-    rw [add_sub_cancel] at h
-    linarith [matNormInf_le_card_mul_norm (M - N)]
-  have hc : Continuous (fun x : Fin a → Fin b → ℝ => matNormInf (Matrix.of x)) := by
-    refine Metric.continuous_iff.2 fun x ε hε => ⟨ε / (b + 1), by positivity, fun y hy => ?_⟩
-    rw [Real.dist_eq, abs_lt, dist_eq_norm] at *
-    have h1 := hL (Matrix.of x) (Matrix.of y)
-    have h2 := hL (Matrix.of y) (Matrix.of x)
-    have e1 : ‖Matrix.of.symm (Matrix.of x - Matrix.of y)‖ = ‖y - x‖ := by
-      rw [norm_sub_rev]; rfl
-    have e2 : ‖Matrix.of.symm (Matrix.of y - Matrix.of x)‖ = ‖y - x‖ := rfl
-    rw [e1] at h1; rw [e2] at h2
-    have hb : (b : ℝ) * ‖y - x‖ < ε := by
-      have : (b : ℝ) * ‖y - x‖ ≤ (b + 1) * ‖y - x‖ :=
-        mul_le_mul_of_nonneg_right (by linarith) (norm_nonneg _)
-      have h3 : ((b : ℝ) + 1) * ‖y - x‖ < ε := by
-        rwa [lt_div_iff₀ (by positivity), mul_comm] at hy
-      linarith
-    constructor <;> linarith
-  exact hc
 
 /-- Helper (l12:thm:biboltv): the clamp `max(-1, min(1, kx))` has `x·clamp(kx) ≥ |x| - 1/k`. -/
 theorem abs_sub_inv_le_mul_clamp {k : ℝ} (hk : 0 < k) (x : ℝ) :
@@ -1124,13 +802,13 @@ private theorem isUniformlyBIBOStable_iff_kernel_bound (A : ℝ → Matrix (Fin 
     (hC : IsPiecewiseContinuousOn (Set.Ici 0) C) (hD : IsPiecewiseContinuousOn (Set.Ici 0) D) :
     (IsUniformlyBIBOStable A B C D ↔ ∃ β d : ℝ,
       (∀ t₀ t : ℝ, 0 ≤ t₀ → t₀ ≤ t →
-        (∫ τ in t₀..t, matNormInf (ltvImpulseResponse A B C t τ)) ≤ β) ∧
-      ∀ t : ℝ, 0 ≤ t → matNormInf (D t) ≤ d) ∧
+        (∫ τ in t₀..t, opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (ltvImpulseResponse A B C t τ)) ≤ β) ∧
+      ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (D t) ≤ d) ∧
     ∀ β d : ℝ,
       (∀ t₀ t : ℝ, 0 ≤ t₀ → t₀ ≤ t →
-        (∫ τ in t₀..t, matNormInf (ltvImpulseResponse A B C t τ)) ≤ β) →
-      (∀ t : ℝ, 0 ≤ t → matNormInf (D t) ≤ d) →
-      IsUniformBIBOGainBound A B C D (fun v => ‖v‖) (fun v => ‖v‖) (β + d) := by
+        (∫ τ in t₀..t, opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (ltvImpulseResponse A B C t τ)) ≤ β) →
+      (∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (D t) ≤ d) →
+      IsUniformBIBOGainBound A B C D (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (β + d) := by
   have _ := hC; have _ := hD
   -- `τ ↦ H(t, τ)` is piecewise continuous on `[t₀, ∞)`
   have hH : ∀ t₀ t : ℝ, 0 ≤ t₀ → t₀ ≤ t →
@@ -1144,36 +822,42 @@ private theorem isUniformlyBIBOStable_iff_kernel_bound (A : ℝ → Matrix (Fin 
       (by fun_prop)
   have hgain : ∀ β d : ℝ,
       (∀ t₀ t : ℝ, 0 ≤ t₀ → t₀ ≤ t →
-        (∫ τ in t₀..t, matNormInf (ltvImpulseResponse A B C t τ)) ≤ β) →
-      (∀ t : ℝ, 0 ≤ t → matNormInf (D t) ≤ d) →
-      IsUniformBIBOGainBound A B C D (fun v => ‖v‖) (fun v => ‖v‖) (β + d) := by
+        (∫ τ in t₀..t, opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (ltvImpulseResponse A B C t τ)) ≤ β) →
+      (∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (D t) ≤ d) →
+      IsUniformBIBOGainBound A B C D (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (β + d) := by
     intro β d hβ hd t₀ ht₀ u hu U hU t ht
+    simp only [lpNorm_top_eq_norm] at hU ⊢
     have hU0 : 0 ≤ U := (norm_nonneg _).trans (hU t₀ le_rfl)
-    have hd0 : 0 ≤ d := (matNormInf_nonneg _).trans (hd 0 le_rfl)
-    have hint : IntervalIntegrable (fun τ => matNormInf (ltvImpulseResponse A B C t τ) * U)
+    have hd0 : 0 ≤ d := (opNormFromTo_nonneg _ _ _).trans (hd 0 le_rfl)
+    have hint : IntervalIntegrable (fun τ => opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤)
+        (ltvImpulseResponse A B C t τ) * U)
         volume t₀ t :=
       ((hH t₀ t ht₀ ht).mono Set.Icc_subset_Ici_self).intervalIntegrable_comp ht
-        (g := fun M => matNormInf M * U) (continuous_matNormInf.mul continuous_const)
+        (g := fun M => opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) M *
+            U) ((continuous_opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤)).mul continuous_const)
     simp only [ltvZeroStateOutput]
     refine (norm_add_le _ _).trans ?_
     calc _ ≤ β * U + d * U := add_le_add ?_ ?_
       _ = (β + d) * U := by ring
     · refine (intervalIntegral.norm_integral_le_of_norm_le ht
-        (Eventually.of_forall fun τ hτ => (norm_mulVec_le_matNormInf _ _).trans
-          (mul_le_mul_of_nonneg_left (hU τ hτ.1.le) (matNormInf_nonneg _))) hint).trans ?_
+        (Eventually.of_forall fun τ hτ => (norm_mulVec_le_opNormFromTo_lpNorm_top _ _).trans
+          (mul_le_mul_of_nonneg_left (hU τ hτ.1.le) (opNormFromTo_nonneg _ _ _))) hint).trans ?_
       rw [intervalIntegral.integral_mul_const]
       exact mul_le_mul_of_nonneg_right (hβ t₀ t ht₀ ht) hU0
-    · exact (norm_mulVec_le_matNormInf _ _).trans
+    · exact (norm_mulVec_le_opNormFromTo_lpNorm_top _ _).trans
         (mul_le_mul (hd t (ht₀.trans ht)) (hU t ht) (norm_nonneg _) hd0)
   refine ⟨⟨fun ⟨η, hη⟩ => ?_, fun ⟨β, d, hβ, hd⟩ => ⟨β + d, hgain β d hβ hd⟩⟩, hgain⟩
   -- necessity
+  simp only [IsUniformBIBOGainBound, lpNorm_top_eq_norm] at hη
   have hη0 : 0 ≤ η := by
     have := hη 0 le_rfl (fun _ => 0) (isPiecewiseContinuousOn_of_continuousOn continuousOn_const)
       1 (fun _ _ => by simp) 0 le_rfl
     simpa using (norm_nonneg _).trans this
-  have hD : ∀ t : ℝ, 0 ≤ t → matNormInf (D t) ≤ η := by
+  have hD : ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (D t) ≤ η := by
     intro t ht
+    rw [opNormFromTo_lpNorm_top]
     refine Real.iSup_le (fun i => ?_) hη0
+    simp only [Real.norm_eq_abs]
     have hy := hη t ht (fun _ => rowSign (D t) i)
       (isPiecewiseContinuousOn_of_continuousOn continuousOn_const) 1
       (fun _ _ => norm_rowSign_le _ _) t le_rfl
@@ -1214,7 +898,7 @@ private theorem isUniformlyBIBOStable_iff_kernel_bound (A : ℝ → Matrix (Fin 
       simpa using this.symm
     have hsi : (∫ τ in t₀..t, (H τ *ᵥ u τ) i) ≤ 2 * η := by
       have hyD : |(D t *ᵥ u t) i| ≤ η :=
-        (norm_le_pi_norm _ i).trans ((norm_mulVec_le_matNormInf _ _).trans
+        (norm_le_pi_norm _ i).trans ((norm_mulVec_le_opNormFromTo_lpNorm_top _ _).trans
           ((mul_le_mul (hD t (ht₀.trans ht)) (hub t ht) (norm_nonneg _) hη0).trans
             (le_of_eq (mul_one η))))
       have hyi : |ltvZeroStateOutput A B C D t₀ u t i| ≤ η :=
@@ -1246,11 +930,12 @@ private theorem isUniformlyBIBOStable_iff_kernel_bound (A : ℝ → Matrix (Fin 
   -- sum over rows
   have hintR : ∀ i, IntervalIntegrable (fun τ => ∑ j, |H τ i j|) volume t₀ t := fun i =>
     hHI.intervalIntegrable_comp ht (g := fun M => ∑ j, |M i j|) (by fun_prop)
-  calc (∫ τ in t₀..t, matNormInf (H τ)) ≤ ∫ τ in t₀..t, ∑ i, ∑ j, |H τ i j| :=
+  calc (∫ τ in t₀..t, opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (H τ)) ≤
+      ∫ τ in t₀..t, ∑ i, ∑ j, |H τ i j| :=
         intervalIntegral.integral_mono_on ht
-          (hHI.intervalIntegrable_comp ht continuous_matNormInf)
+          (hHI.intervalIntegrable_comp ht (continuous_opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤)))
           (hHI.intervalIntegrable_comp ht (g := fun M => ∑ i, ∑ j, |M i j|) (by fun_prop))
-          fun τ _ => matNormInf_le_sum _
+          fun τ _ => opNormFromTo_lpNorm_top_le_sum _
     _ = ∑ i, ∫ τ in t₀..t, ∑ j, |H τ i j| := intervalIntegral.integral_finsetSum fun i _ => hintR i
     _ ≤ ∑ _i : Fin p, 2 * η := Finset.sum_le_sum fun i _ => hrow i
     _ = p * (2 * η) := by simp
@@ -1268,7 +953,7 @@ theorem intervalIntegrable_mulVec_of_integrableOn {k l : ℕ} {F : ℝ → Matri
     IntervalIntegrable (fun τ => F τ *ᵥ w τ) volume a b := by
   rw [intervalIntegrable_iff_integrableOn_Ioc_of_le hab]
   obtain ⟨K, hK⟩ := isCompact_Icc.exists_bound_of_continuousOn
-    ((continuous_matNormInf.comp hF).continuousOn (s := Set.Icc a b))
+    (((continuous_opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤)).comp hF).continuousOn (s := Set.Icc a b))
   have hmeas : AEStronglyMeasurable (fun τ => F τ *ᵥ w τ) (volume.restrict (Set.Ioc a b)) := by
     have hF' : Continuous fun τ => Matrix.of.symm (F τ) := hF
     have hg : Continuous fun q : (Fin k → Fin l → ℝ) × (Fin l → ℝ) => Matrix.of q.1 *ᵥ q.2 :=
@@ -1278,7 +963,8 @@ theorem intervalIntegrable_mulVec_of_integrableOn {k l : ℕ} {F : ℝ → Matri
     (ae_restrict_of_forall_mem measurableSet_Ioc fun τ hτ => ?_)
   have h1 := hK τ (Set.Ioc_subset_Icc_self hτ)
   rw [Function.comp_apply, Real.norm_eq_abs] at h1
-  calc ‖F τ *ᵥ w τ‖ ≤ matNormInf (F τ) * ‖w τ‖ := norm_mulVec_le_matNormInf _ _
+  calc ‖F τ *ᵥ w τ‖ ≤ opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (F τ) * ‖w τ‖ :=
+      norm_mulVec_le_opNormFromTo_lpNorm_top _ _
     _ ≤ K * ‖w τ‖ := mul_le_mul_of_nonneg_right ((le_abs_self _).trans h1) (norm_nonneg _)
 
 /-- Helper (l12:thm:bibo): the zero-state output as a convolution with the impulse response. -/
@@ -1324,37 +1010,45 @@ theorem integrableOn_Ioi_of_intervalIntegral_le {g : ℝ → ℝ} (hgc : Continu
 `∫_0^∞ ‖Ce^{At}B‖_∞ dt + ‖D‖_∞`. -/
 theorem isBIBOGainBound_of_integrableOn (A : Matrix (Fin n) (Fin n) ℝ)
     (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) (D : Matrix (Fin p) (Fin m) ℝ)
-    (hg : IntegrableOn (fun t => matNormInf (C * NormedSpace.exp ((t : ℝ) • A) * B)) (Set.Ioi 0)) :
-    IsBIBOGainBound A B C D ((∫ t in Set.Ioi 0, matNormInf (C * NormedSpace.exp ((t : ℝ) • A) * B))
-        + matNormInf D) := by
+    (hg : IntegrableOn (fun t => opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C *
+        NormedSpace.exp ((t : ℝ) • A) * B)) (Set.Ioi 0)) :
+    IsBIBOGainBound A B C D ((∫ t in Set.Ioi 0,
+        opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C * NormedSpace.exp ((t : ℝ) • A) * B))
+        + opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) D) := by
   intro u hu M hM t ht
   have hM0 : 0 ≤ M := (norm_nonneg _).trans (hM 0 le_rfl)
-  have hgc : Continuous fun s => matNormInf (C * NormedSpace.exp ((s : ℝ) • A) * B) :=
-    continuous_matNormInf.comp (continuous_impulse A B C)
+  have hgc : Continuous fun s => opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C *
+      NormedSpace.exp ((s : ℝ) • A) * B) :=
+    (continuous_opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤)).comp (continuous_impulse A B C)
   have hint := intervalIntegrable_mulVec_of_integrableOn (continuous_expm_shift_mul A B t) ht
     (admissible_integrableOn (hu t))
   rw [forcedOutput_zero_eq A B C D u t hint]
   have h1 : ‖∫ τ in (0)..t, (C * NormedSpace.exp (((t - τ) : ℝ) • A) * B) *ᵥ u τ‖ ≤
-      ∫ τ in (0)..t, matNormInf (C * NormedSpace.exp (((t - τ) : ℝ) • A) * B) * M :=
+      ∫ τ in (0)..t, opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C *
+          NormedSpace.exp (((t - τ) : ℝ) • A) * B) * M :=
     intervalIntegral.norm_integral_le_of_norm_le ht
-      (ae_of_all _ fun τ hτ => (norm_mulVec_le_matNormInf _ _).trans
-        (mul_le_mul_of_nonneg_left (hM τ hτ.1.le) (matNormInf_nonneg _)))
+      (ae_of_all _ fun τ hτ => (norm_mulVec_le_opNormFromTo_lpNorm_top _ _).trans
+        (mul_le_mul_of_nonneg_left (hM τ hτ.1.le) (opNormFromTo_nonneg _ _ _)))
       (((hgc.comp (continuous_const.sub continuous_id)).mul continuous_const).intervalIntegrable
         _ _)
-  have h2 : (∫ τ in (0)..t, matNormInf (C * NormedSpace.exp (((t - τ) : ℝ) • A) * B) * M) =
-      (∫ s in (0)..t, matNormInf (C * NormedSpace.exp ((s : ℝ) • A) * B)) * M := by
+  have h2 : (∫ τ in (0)..t, opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C *
+      NormedSpace.exp (((t - τ) : ℝ) • A) * B) * M) =
+      (∫ s in (0)..t, opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C * NormedSpace.exp ((s : ℝ) • A) *
+          B)) * M := by
     rw [intervalIntegral.integral_mul_const,
-      intervalIntegral.integral_comp_sub_left (fun s => matNormInf (C * NormedSpace.exp ((s : ℝ) •
-          A) * B)) t,
+      intervalIntegral.integral_comp_sub_left (fun s => opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C *
+          NormedSpace.exp ((s : ℝ) • A) * B)) t,
       sub_self, sub_zero]
-  have h3 := intervalIntegral_le_integral_Ioi_of_nonneg hg (fun s => matNormInf_nonneg _) ht
-  have h4 : ‖D *ᵥ u t‖ ≤ matNormInf D * M := (norm_mulVec_le_matNormInf _ _).trans
-    (mul_le_mul_of_nonneg_left (hM t ht) (matNormInf_nonneg _))
+  have h3 := intervalIntegral_le_integral_Ioi_of_nonneg hg (fun s => opNormFromTo_nonneg _ _ _) ht
+  have h4 : ‖D *ᵥ u t‖ ≤ opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) D * M :=
+      (norm_mulVec_le_opNormFromTo_lpNorm_top _ _).trans
+    (mul_le_mul_of_nonneg_left (hM t ht) (opNormFromTo_nonneg _ _ _))
   have h5 := mul_le_mul_of_nonneg_right h3 hM0
   calc ‖(∫ τ in (0)..t, (C * NormedSpace.exp (((t - τ) : ℝ) • A) * B) *ᵥ u τ) + D *ᵥ u t‖
       ≤ ‖∫ τ in (0)..t, (C * NormedSpace.exp (((t - τ) : ℝ) • A) * B) *ᵥ u τ‖ + ‖D *ᵥ u t‖ :=
           norm_add_le _ _
-    _ ≤ ((∫ t in Set.Ioi 0, matNormInf (C * NormedSpace.exp ((t : ℝ) • A) * B)) + matNormInf D) * M
+    _ ≤ ((∫ t in Set.Ioi 0, opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C *
+        NormedSpace.exp ((t : ℝ) • A) * B)) + opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) D) * M
         := by
       rw [h2] at h1; linarith
 
@@ -1416,10 +1110,11 @@ theorem integral_rowSum_add_le_of_isBIBOGainBound (A : Matrix (Fin n) (Fin n) �
   linarith [le_abs_self (y i)]
 
 /-- Helper (l12:thm:bibo): BIBO stability iff `‖Ce^{At}B‖_∞` is integrable on `(0, ∞)`. -/
-theorem isBIBOStable_iff_integrableOn_matNormInf (A : Matrix (Fin n) (Fin n) ℝ)
+theorem isBIBOStable_iff_integrableOn_opNorm_top (A : Matrix (Fin n) (Fin n) ℝ)
     (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) (D : Matrix (Fin p) (Fin m) ℝ) :
     IsBIBOStable A B C D ↔
-      IntegrableOn (fun t => matNormInf (C * NormedSpace.exp ((t : ℝ) • A) * B)) (Set.Ioi 0) := by
+      IntegrableOn (fun t => opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C *
+          NormedSpace.exp ((t : ℝ) • A) * B)) (Set.Ioi 0) := by
   refine ⟨fun ⟨η, hη⟩ => ?_, fun hg => ⟨_, isBIBOGainBound_of_integrableOn A B C D hg⟩⟩
   have hij : ∀ (i : Fin p) (k : Fin m), Continuous fun s => (C * NormedSpace.exp ((s : ℝ) • A) * B)
       i k :=
@@ -1427,14 +1122,17 @@ theorem isBIBOStable_iff_integrableOn_matNormInf (A : Matrix (Fin n) (Fin n) ℝ
   have hrow : ∀ i, Continuous fun s => ∑ j, |(C * NormedSpace.exp ((s : ℝ) • A) * B) i j| :=
     fun i => continuous_finsetSum _ fun j _ => (hij i j).abs
   refine integrableOn_Ioi_of_intervalIntegral_le
-    (continuous_matNormInf.comp (continuous_impulse A B C)) (fun s => matNormInf_nonneg _)
+    ((continuous_opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤)).comp (continuous_impulse A B C)) (fun s =>
+        opNormFromTo_nonneg _ _ _)
     (p * η) fun t ht => ?_
-  calc (∫ s in (0)..t, matNormInf (C * NormedSpace.exp ((s : ℝ) • A) * B))
+  calc (∫ s in (0)..t, opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C * NormedSpace.exp ((s : ℝ) • A) *
+      B))
       ≤ ∫ s in (0)..t, ∑ i, ∑ j, |(C * NormedSpace.exp ((s : ℝ) • A) * B) i j| :=
         intervalIntegral.integral_mono_on ht
-          ((continuous_matNormInf.comp (continuous_impulse A B C)).intervalIntegrable _ _)
+          (((continuous_opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤)).comp (continuous_impulse A B
+              C)).intervalIntegrable _ _)
           ((continuous_finsetSum _ fun i _ => hrow i).intervalIntegrable _ _)
-          fun s _ => matNormInf_le_sum _
+          fun s _ => opNormFromTo_lpNorm_top_le_sum _
     _ = ∑ i, ∫ s in (0)..t, ∑ j, |(C * NormedSpace.exp ((s : ℝ) • A) * B) i j| :=
         intervalIntegral.integral_finsetSum fun i _ => (hrow i).intervalIntegrable _ _
     _ ≤ ∑ _i : Fin p, η := Finset.sum_le_sum fun i _ => by
@@ -1469,7 +1167,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \int_{t_0}^t\lVert H(t, \tau)\rVert_\infty\,d\tau
     = \int_0^{t - t_0}\bigl\lVert Ce^{As}B\bigr\rVert_\infty\,ds
     \]
-    (\cref{def:ltvImpulseResponse}, \cref{def:matNormInf}). By
+    (\cref{def:ltvImpulseResponse}, \cref{ctds:eq:j-to-i-induced-norm}). By
     \cref{thm:isUniformlyBIBOStable-iff-exists-kernel-bound}, uniform BIBO stability holds if
     and only if these integrals are bounded uniformly in $t \ge t_0 \ge 0$ (the bound on
     $\lVert D\rVert_\infty$ holds with $d = \lVert D\rVert_\infty$). As the integrand is
@@ -1484,29 +1182,34 @@ theorem uniformlyBIBOStable_const_iff (A : Matrix (Fin n) (Fin n) ℝ) (B : Matr
   have hc : ∀ {k l : ℕ} (M : Matrix (Fin k) (Fin l) ℝ),
       IsPiecewiseContinuousOn (Set.Ici 0) (fun _ : ℝ => M) := fun M =>
     isPiecewiseContinuousOn_of_continuousOn continuousOn_const
-  have hgc : Continuous fun s => matNormInf (C * NormedSpace.exp ((s : ℝ) • A) * B) :=
-    continuous_matNormInf.comp (continuous_impulse A B C)
+  have hgc : Continuous fun s => opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C *
+      NormedSpace.exp ((s : ℝ) • A) * B) :=
+    (continuous_opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤)).comp (continuous_impulse A B C)
   have hint : ∀ t₀ t : ℝ, (∫ τ in t₀..t,
-      matNormInf (ltvImpulseResponse (fun _ => A) (fun _ => B) (fun _ => C) t τ)) =
-      ∫ s in (0)..(t - t₀), matNormInf (C * NormedSpace.exp ((s : ℝ) • A) * B) := by
+      opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (ltvImpulseResponse (fun _ => A) (fun _ => B) (fun _ =>
+          C) t τ)) =
+      ∫ s in (0)..(t - t₀), opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C *
+          NormedSpace.exp ((s : ℝ) • A) * B) := by
     intro t₀ t
     simp only [ltvImpulseResponse, stm_const_eq_expm]
-    rw [intervalIntegral.integral_comp_sub_left (fun s => matNormInf (C * NormedSpace.exp ((s : ℝ)
+    rw [intervalIntegral.integral_comp_sub_left (fun s => opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C
+        * NormedSpace.exp ((s : ℝ)
         • A) * B)) t,
       sub_self]
   rw [(isUniformlyBIBOStable_iff_kernel_bound (fun _ => A) (fun _ => B) (fun _ => C) (fun _ => D)
-    (hc A) (hc B) (hc C) (hc D)).1, isBIBOStable_iff_integrableOn_matNormInf]
+    (hc A) (hc B) (hc C) (hc D)).1, isBIBOStable_iff_integrableOn_opNorm_top]
   constructor
   · rintro ⟨β, d, hβ, -⟩
-    refine integrableOn_Ioi_of_intervalIntegral_le hgc (fun s => matNormInf_nonneg _) β
+    refine integrableOn_Ioi_of_intervalIntegral_le hgc (fun s => opNormFromTo_nonneg _ _ _) β
       fun t ht => ?_
     have := hβ 0 t le_rfl ht
     rwa [hint, sub_zero] at this
   · intro hg
-    refine ⟨∫ s in Set.Ioi 0, matNormInf (C * NormedSpace.exp ((s : ℝ) • A) * B), matNormInf D,
+    refine ⟨∫ s in Set.Ioi 0, opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C *
+        NormedSpace.exp ((s : ℝ) • A) * B), opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) D,
       fun t₀ t _ ht => ?_, fun _ _ => le_rfl⟩
     rw [hint]
-    exact intervalIntegral_le_integral_Ioi_of_nonneg hg (fun s => matNormInf_nonneg _)
+    exact intervalIntegral_le_integral_Ioi_of_nonneg hg (fun s => opNormFromTo_nonneg _ _ _)
       (sub_nonneg.2 ht)
 
 /-- `l12:pro:uesbibo` If `‖Φ(t, τ)‖_∞ ≤ Me^{-μ(t - τ)}` for `t ≥ τ ≥ 0` (uniform exponential
@@ -1520,23 +1223,26 @@ private theorem isUniformlyBIBOStable_of_stm_exp_bound (A : ℝ → Matrix (Fin 
     (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) (hB : IsPiecewiseContinuousOn (Set.Ici 0) B)
     (hC : IsPiecewiseContinuousOn (Set.Ici 0) C) (hD : IsPiecewiseContinuousOn (Set.Ici 0) D)
     (M μ b c d : ℝ) (hμ : 0 < μ)
-    (hΦ : ∀ t τ : ℝ, 0 ≤ τ → τ ≤ t → matNormInf (stm A t τ) ≤ M * Real.exp (-μ * (t - τ)))
-    (hb : ∀ t : ℝ, 0 ≤ t → matNormInf (B t) ≤ b) (hc : ∀ t : ℝ, 0 ≤ t → matNormInf (C t) ≤ c)
-    (hd : ∀ t : ℝ, 0 ≤ t → matNormInf (D t) ≤ d) :
+    (hΦ : ∀ t τ : ℝ, 0 ≤ τ → τ ≤ t → opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (stm A t τ) ≤
+        M * Real.exp (-μ * (t - τ)))
+    (hb : ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (B t) ≤ b) (hc : ∀ t : ℝ, 0 ≤
+        t → opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C t) ≤ c)
+    (hd : ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (D t) ≤ d) :
     IsUniformlyBIBOStable A B C D ∧
-    IsUniformBIBOGainBound A B C D (fun v => ‖v‖) (fun v => ‖v‖) (c * b * M / μ + d) := by
+    IsUniformBIBOGainBound A B C D (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (c * b * M / μ + d) := by
   have _ := hA; have _ := hB; have _ := hC; have _ := hD
-  have hb0 : 0 ≤ b := (matNormInf_nonneg _).trans (hb 0 le_rfl)
-  have hc0 : 0 ≤ c := (matNormInf_nonneg _).trans (hc 0 le_rfl)
-  have hd0 : 0 ≤ d := (matNormInf_nonneg _).trans (hd 0 le_rfl)
+  have hb0 : 0 ≤ b := (opNormFromTo_nonneg _ _ _).trans (hb 0 le_rfl)
+  have hc0 : 0 ≤ c := (opNormFromTo_nonneg _ _ _).trans (hc 0 le_rfl)
+  have hd0 : 0 ≤ d := (opNormFromTo_nonneg _ _ _).trans (hd 0 le_rfl)
   have hM0 : 0 ≤ M := by
     have := hΦ 0 0 le_rfl le_rfl
     simp only [sub_self, mul_zero, Real.exp_zero, mul_one] at this
-    exact (matNormInf_nonneg _).trans this
-  have hgain : IsUniformBIBOGainBound A B C D (fun v => ‖v‖) (fun v => ‖v‖)
+    exact (opNormFromTo_nonneg _ _ _).trans this
+  have hgain : IsUniformBIBOGainBound A B C D (lpNorm ℝ ⊤) (lpNorm ℝ ⊤)
       (c * b * M / μ + d) := by
     intro t₀ ht₀ u hu U hU t ht
     have _ := hu
+    simp only [lpNorm_top_eq_norm] at hU ⊢
     have hU0 : 0 ≤ U := (norm_nonneg _).trans (hU t₀ le_rfl)
     simp only [ltvZeroStateOutput]
     refine (norm_add_le _ _).trans ?_
@@ -1548,22 +1254,26 @@ private theorem isUniformlyBIBOStable_of_stm_exp_bound (A : ℝ → Matrix (Fin 
           c * b * M * U * Real.exp (-μ * (t - τ))).intervalIntegrable _ _)).trans ?_
       · have hτ0 : 0 ≤ τ := ht₀.trans hτ.1.le
         calc ‖ltvImpulseResponse A B C t τ *ᵥ u τ‖
-            ≤ matNormInf (C t * stm A t τ * B τ) * ‖u τ‖ := norm_mulVec_le_matNormInf _ _
-          _ ≤ matNormInf (C t) * matNormInf (stm A t τ) * matNormInf (B τ) * ‖u τ‖ := by
+            ≤ opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C t * stm A t τ * B τ) * ‖u τ‖ :=
+                norm_mulVec_le_opNormFromTo_lpNorm_top _ _
+          _ ≤ opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C t) *
+              opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (stm A t τ) *
+              opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (B τ) * ‖u τ‖ := by
               gcongr
-              exact (matNormInf_mul_le _ _).trans
-                (mul_le_mul_of_nonneg_right (matNormInf_mul_le _ _) (matNormInf_nonneg _))
+              exact (opNormFromTo_mul_le _ (lpNorm ℝ ⊤) _ _ _).trans
+                (mul_le_mul_of_nonneg_right (opNormFromTo_mul_le _ (lpNorm ℝ ⊤) _ _ _)
+                    (opNormFromTo_nonneg _ _ _))
           _ ≤ c * (M * Real.exp (-μ * (t - τ))) * b * U := by
               have he := (Real.exp_pos (-μ * (t - τ))).le
               exact mul_le_mul (mul_le_mul (mul_le_mul (hc t (hτ0.trans hτ.2)) (hΦ t τ hτ0 hτ.2)
-                (matNormInf_nonneg _) hc0) (hb τ hτ0) (matNormInf_nonneg _)
+                (opNormFromTo_nonneg _ _ _) hc0) (hb τ hτ0) (opNormFromTo_nonneg _ _ _)
                 (mul_nonneg hc0 (mul_nonneg hM0 he))) (hU τ hτ.1.le) (norm_nonneg _)
                 (mul_nonneg (mul_nonneg hc0 (mul_nonneg hM0 he)) hb0)
           _ = c * b * M * U * Real.exp (-μ * (t - τ)) := by ring
       · exact integral_exp_le (K := c * b * M * U)
           (mul_nonneg (mul_nonneg (mul_nonneg hc0 hb0) hM0) hU0) hμ ht
     have h2 : ‖D t *ᵥ u t‖ ≤ d * U :=
-      (norm_mulVec_le_matNormInf _ _).trans (mul_le_mul (hd t (ht₀.trans ht)) (hU t ht)
+      (norm_mulVec_le_opNormFromTo_lpNorm_top _ _).trans (mul_le_mul (hd t (ht₀.trans ht)) (hU t ht)
         (norm_nonneg _) hd0)
     calc _ ≤ c * b * M * U / μ + d * U := add_le_add h1 h2
       _ = (c * b * M / μ + d) * U := by ring
@@ -1572,37 +1282,38 @@ private theorem isUniformlyBIBOStable_of_stm_exp_bound (A : ℝ → Matrix (Fin 
 /-- `l12:thm:bibo` `ẋ = Ax + Bu`, `y = Cx + Du` is BIBO stable iff its impulse response is
 absolutely integrable, `∫_0^∞ ‖Ce^{At}B‖ dt < ∞`, in any matrix norm; in that case
 `‖y‖_∞ ≤ (∫_0^∞ ‖h(t)‖_∞ dt + ‖D‖_∞)‖u‖_∞` for every bounded input.
-DECISION: "in any matrix norm" quantifies over every `N` with `IsNorm N`; "`< ∞`" is
+DECISION: "in any matrix norm" quantifies over every `VectorNorm` `N`; "`< ∞`" is
 integrability of `N(Ce^{At}B)` on `(0, ∞)`; the bound is the gain-bound form, for every input of
 the approved `IsBIBOStable`. -/
 private theorem isBIBOStable_iff_integrableOn_impulse (A : Matrix (Fin n) (Fin n) ℝ)
     (B : Matrix (Fin n) (Fin m) ℝ)
     (C : Matrix (Fin p) (Fin n) ℝ) (D : Matrix (Fin p) (Fin m) ℝ) :
-    (∀ N : Matrix (Fin p) (Fin m) ℝ → ℝ, IsNorm N →
+    (∀ N : VectorNorm ℝ (Matrix (Fin p) (Fin m) ℝ),
       (IsBIBOStable A B C D ↔ IntegrableOn (fun t => N (C * NormedSpace.exp ((t : ℝ) • A) * B))
           (Set.Ioi 0))) ∧
     (IsBIBOStable A B C D →
       IsBIBOGainBound A B C D
-        ((∫ t in Set.Ioi 0, matNormInf (C * NormedSpace.exp ((t : ℝ) • A) * B)) + matNormInf D)) :=
+        ((∫ t in Set.Ioi 0, opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C *
+            NormedSpace.exp ((t : ℝ) • A) * B)) + opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) D)) :=
             by
-  refine ⟨fun N hN => ?_, fun hs => isBIBOGainBound_of_integrableOn A B C D
-    ((isBIBOStable_iff_integrableOn_matNormInf A B C D).1 hs)⟩
-  rw [isBIBOStable_iff_integrableOn_matNormInf]
-  have hgc : Continuous fun t => matNormInf (C * NormedSpace.exp ((t : ℝ) • A) * B) :=
-    continuous_matNormInf.comp (continuous_impulse A B C)
+  refine ⟨fun N => ?_, fun hs => isBIBOGainBound_of_integrableOn A B C D
+    ((isBIBOStable_iff_integrableOn_opNorm_top A B C D).1 hs)⟩
+  rw [isBIBOStable_iff_integrableOn_opNorm_top]
+  have hgc : Continuous fun t => opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C *
+      NormedSpace.exp ((t : ℝ) • A) * B) :=
+    (continuous_opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤)).comp (continuous_impulse A B C)
   have hNc : Continuous fun t => N (C * NormedSpace.exp ((t : ℝ) • A) * B) :=
-    (IsNorm.continuous_matrix hN).comp (continuous_impulse A B C)
-  obtain ⟨c₁, -, h₁⟩ := (IsNorm.exists_le_matNormInf hN)
-  obtain ⟨c₂, -, h₂⟩ := (IsNorm.exists_matNormInf_le hN)
+    (continuous_and_exists_le_opNorm_top N).1.comp (continuous_impulse A B C)
+  obtain ⟨-, c₁, c₂, hc⟩ := continuous_and_exists_le_opNorm_top N
   constructor
   · intro hg
     refine (hg.const_mul c₁).mono' hNc.aestronglyMeasurable (ae_of_all _ fun t => ?_)
-    rw [Real.norm_of_nonneg (hN.1 _)]
-    exact h₁ _
+    rw [Real.norm_of_nonneg (apply_nonneg _ _)]
+    exact (hc _).1
   · intro hg
     refine (hg.const_mul c₂).mono' hgc.aestronglyMeasurable (ae_of_all _ fun t => ?_)
-    rw [Real.norm_of_nonneg (matNormInf_nonneg _)]
-    exact h₂ _
+    rw [Real.norm_of_nonneg (opNormFromTo_nonneg _ _ _)]
+    exact (hc _).2
 
 /-- `l12:pro:gain` For `m = p = 1`, `h(t) = Ce^{At}B`, `d = D`, the gain of a BIBO stable LTI system
 is `η = ∫_0^∞ |h(t)| dt + |d|`. If `h` does not change sign and `d = 0`, the gain is
@@ -1618,15 +1329,16 @@ private theorem isLeast_bibo_gain_siso (A : Matrix (Fin n) (Fin n) ℝ) (B : Mat
       Tendsto (fun t => forcedOutput A B C D 0 (fun _ => ![1]) t 0) atTop
         (𝓝 (∫ t in Set.Ioi 0, h t))) := by
   intro h
-  have hmat : ∀ M : Matrix (Fin 1) (Fin 1) ℝ, matNormInf M = |M 0 0| := fun M => by
-    simp [matNormInf]
+  have hmat : ∀ M : Matrix (Fin 1) (Fin 1) ℝ, opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) M =
+      |M 0 0| := fun M => by
+    simp [opNormFromTo_lpNorm_top]
   have hhc : Continuous h :=
     (continuous_apply 0).comp ((continuous_apply 0).comp (continuous_impulse A B C))
   have hg : IntegrableOn (fun t => |h t|) (Set.Ioi 0) := by
-    have := (isBIBOStable_iff_integrableOn_matNormInf A B C D).1 hs
+    have := (isBIBOStable_iff_integrableOn_opNorm_top A B C D).1 hs
     simpa only [hmat] using this
   have hgain := isBIBOGainBound_of_integrableOn A B C D
-    ((isBIBOStable_iff_integrableOn_matNormInf A B C D).1 hs)
+    ((isBIBOStable_iff_integrableOn_opNorm_top A B C D).1 hs)
   simp only [hmat] at hgain
   have hleast : IsLeast {η | IsBIBOGainBound A B C D η} ((∫ t in Set.Ioi 0, |h t|) + |D 0 0|) := by
     refine ⟨hgain, fun η hη => ?_⟩
@@ -1680,41 +1392,29 @@ private theorem isLeast_bibo_gain_siso (A : Matrix (Fin n) (Fin n) ℝ) (B : Mat
       simp [h, mulVec, dotProduct]
     rw [e, intervalIntegral.integral_comp_sub_left h t, sub_self, sub_zero]
 
-/-- Helper (l12:cor:hurwitz): `|mᵢⱼ| ≤ ‖M‖₂` for a rectangular `M`. -/
-theorem abs_apply_le_matNorm2_rect {a b : ℕ} (M : Matrix (Fin a) (Fin b) ℝ) (i : Fin a)
-    (j : Fin b) : |M i j| ≤ matNorm2 M := by
-  have hcol : M *ᵥ Pi.single j 1 = fun k => M k j := by ext k; simp [mulVec_single]
-  calc |M i j| = √(M i j * M i j) := (Real.sqrt_mul_self_eq_abs _).symm
-    _ ≤ √((M *ᵥ Pi.single j 1) ⬝ᵥ (M *ᵥ Pi.single j 1)) := by
-        refine Real.sqrt_le_sqrt ?_
-        rw [hcol]
-        exact Finset.single_le_sum (f := fun k => M k j * M k j)
-          (fun _ _ => mul_self_nonneg _) (Finset.mem_univ i)
-    _ ≤ matNorm2 M * √((Pi.single j 1 : Fin b → ℝ) ⬝ᵥ Pi.single j 1) :=
-        sqrt_mulVec_le_matNorm2_rect _ _
-    _ = matNorm2 M := by simp
-
-/-- Helper (l12:cor:hurwitz): `‖M‖_∞ ≤ ab‖M‖₂`. -/
-theorem matNormInf_le_mul_matNorm2 {a b : ℕ} (M : Matrix (Fin a) (Fin b) ℝ) :
-    matNormInf M ≤ (a * b : ℝ) * matNorm2 M :=
-  (matNormInf_le_sum M).trans <| by
-    calc ∑ i, ∑ j, |M i j| ≤ ∑ _i : Fin a, ∑ _j : Fin b, matNorm2 M :=
-          Finset.sum_le_sum fun i _ => Finset.sum_le_sum fun j _ => abs_apply_le_matNorm2_rect M i j
-      _ = (a * b : ℝ) * matNorm2 M := by simp; ring
+/-- Helper (l12:cor:hurwitz): `‖M‖_∞ ≤ n²‖M‖₂`. -/
+theorem opNorm_top_le_mul_opNorm_two (M : Matrix (Fin n) (Fin n) ℝ) :
+    opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) M ≤ (n * n : ℝ) * (lpNorm ℝ 2).opNorm M := by
+  calc _ ≤ ∑ i, ∑ j, ‖M i j‖ := opNormFromTo_lpNorm_top_le_sum M
+    _ ≤ ∑ _i : Fin n, ∑ _j : Fin n, (lpNorm ℝ 2).opNorm M := by
+        gcongr with i _ j _
+        exact norm_apply_le_opNormFromTo_lpNorm 2 2 M i j
+    _ = (n * n : ℝ) * (lpNorm ℝ 2).opNorm M := by simp [mul_assoc]
 
 /-- Helper (l12:cor:hurwitz): a Hurwitz `A` has `‖e^{At}‖₂ ≤ Me^{-μt}`, `t ≥ 0`, with `M ≥ 1`,
 `μ > 0`. -/
-theorem exists_matNorm2_expm_le_of_isHurwitz (A : Matrix (Fin n) (Fin n) ℝ) (hA : IsHurwitz A) :
-    ∃ M μ : ℝ, 1 ≤ M ∧ 0 < μ ∧ ∀ t, 0 ≤ t → matNorm2 (NormedSpace.exp ((t : ℝ) • A)) ≤ M * Real.exp
-        (-μ * t) :=
+theorem exists_opNorm_two_expm_le_of_isHurwitz (A : Matrix (Fin n) (Fin n) ℝ) (hA : IsHurwitz A) :
+    ∃ M μ : ℝ, 1 ≤ M ∧ 0 < μ ∧ ∀ t, 0 ≤ t → (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • A)) ≤
+        M * Real.exp (-μ * t) :=
   (isGloballyExponentiallyStable_linear_of_asymptotic A
     (isAsymptoticallyStable_linear_of_isHurwitz A hA)).2
 
 set_option linter.flexible false in
 /-- Helper (l12:pro:converse): if `‖e^{At}‖_∞` is integrable on `(0, ∞)`, `A` is Hurwitz. -/
-theorem isHurwitz_of_integrableOn_matNormInf_expm (A : Matrix (Fin n) (Fin n) ℝ)
-    (h : IntegrableOn (fun t => matNormInf (NormedSpace.exp ((t : ℝ) • A))) (Set.Ioi 0)) :
-        IsHurwitz A := by
+theorem isHurwitz_of_integrableOn_opNorm_top_expm (A : Matrix (Fin n) (Fin n) ℝ)
+    (h : IntegrableOn (fun t => opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤)
+      (NormedSpace.exp ((t : ℝ) • A))) (Set.Ioi 0)) :
+    IsHurwitz A := by
   rw [isHurwitz_iff_forall_mem_spectrum]
   intro μ hμ
   by_contra hre
@@ -1733,7 +1433,8 @@ theorem isHurwitz_of_integrableOn_matNormInf_expm (A : Matrix (Fin n) (Fin n) �
   have hpos : 0 < ‖w i‖ := norm_pos_iff.2 hi
   have hWpos : 0 < W := hpos.trans_le
     (Finset.single_le_sum (f := fun j => ‖w j‖) (fun _ _ => norm_nonneg _) (Finset.mem_univ i))
-  have hbound : ∀ t : ℝ, 0 ≤ t → ‖w i‖ ≤ matNormInf (NormedSpace.exp ((t : ℝ) • A)) * W := by
+  have hbound : ∀ t : ℝ, 0 ≤ t → ‖w i‖ ≤
+      opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (NormedSpace.exp ((t : ℝ) • A)) * W := by
     intro t ht
     have h1 : 1 ≤ ‖Complex.exp (t * μ)‖ := by
       rw [Complex.norm_exp]
@@ -1744,21 +1445,18 @@ theorem isHurwitz_of_integrableOn_matNormInf_expm (A : Matrix (Fin n) (Fin n) �
     have h3 : (complexify (NormedSpace.exp ((t : ℝ) • A)) *ᵥ w) i = ∑ j, ((NormedSpace.exp ((t : ℝ)
         • A) i j : ℝ) : ℂ) * w j := by
       simp [mulVec, dotProduct, complexify]
-    have hrow : ∀ j, |NormedSpace.exp ((t : ℝ) • A) i j| ≤ matNormInf (NormedSpace.exp ((t : ℝ) •
-        A)) := fun j =>
-      (Finset.single_le_sum (f := fun j => |NormedSpace.exp ((t : ℝ) • A) i j|) (fun _ _ =>
-          abs_nonneg _)
-        (Finset.mem_univ j)).trans
-        (le_ciSup (f := fun i => ∑ j, |NormedSpace.exp ((t : ℝ) • A) i j|) (Set.finite_range
-            _).bddAbove i)
+    have hrow : ∀ j, |NormedSpace.exp ((t : ℝ) • A) i j| ≤
+        opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (NormedSpace.exp ((t : ℝ) • A)) :=
+      fun j => (Real.norm_eq_abs _).symm.trans_le (norm_apply_le_opNormFromTo_lpNorm ⊤ ⊤ _ i j)
     calc ‖w i‖ ≤ ‖(complexify (NormedSpace.exp ((t : ℝ) • A)) *ᵥ w) i‖ := h2
       _ ≤ ∑ j, ‖((NormedSpace.exp ((t : ℝ) • A) i j : ℝ) : ℂ) * w j‖ := by
           rw [h3]; exact norm_sum_le _ _
-      _ ≤ ∑ j, matNormInf (NormedSpace.exp ((t : ℝ) • A)) * ‖w j‖ :=
+      _ ≤ ∑ j, opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (NormedSpace.exp ((t : ℝ) • A)) * ‖w j‖ :=
           Finset.sum_le_sum fun j _ => by
           rw [norm_mul, Complex.norm_real, Real.norm_eq_abs]
           exact mul_le_mul_of_nonneg_right (hrow j) (norm_nonneg _)
-      _ = matNormInf (NormedSpace.exp ((t : ℝ) • A)) * W := by rw [hW, Finset.mul_sum]
+      _ = opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (NormedSpace.exp ((t : ℝ) • A)) * W :=
+          by rw [hW, Finset.mul_sum]
   have hc : IntegrableOn (fun _ : ℝ => ‖w i‖ / W) (Set.Ioi 0) := by
     refine h.mono' (continuous_const.aestronglyMeasurable)
       ((ae_restrict_mem measurableSet_Ioi).mono fun t ht => ?_)
@@ -1785,26 +1483,34 @@ private theorem isBIBOStable_of_isHurwitz (A : Matrix (Fin n) (Fin n) ℝ) :
   have key : IsHurwitz A → ∀ (m' p' : ℕ) (B : Matrix (Fin n) (Fin m') ℝ)
       (C : Matrix (Fin p') (Fin n) ℝ) (D : Matrix (Fin p') (Fin m') ℝ), IsBIBOStable A B C D := by
     intro hA m' p' B C D
-    obtain ⟨M, μ, hM, hμ, hb⟩ := exists_matNorm2_expm_le_of_isHurwitz A hA
-    rw [isBIBOStable_iff_integrableOn_matNormInf]
-    have hC0 := matNormInf_nonneg C
-    have hB0 := matNormInf_nonneg B
+    obtain ⟨M, μ, hM, hμ, hb⟩ := exists_opNorm_two_expm_le_of_isHurwitz A hA
+    rw [isBIBOStable_iff_integrableOn_opNorm_top]
+    have hC0 := opNormFromTo_nonneg (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) C
+    have hB0 := opNormFromTo_nonneg (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) B
     refine Integrable.mono' ((integrableOn_exp_mul_Ioi (neg_lt_zero.2 hμ) 0).const_mul
-      (matNormInf C * ((n * n : ℝ) * M) * matNormInf B))
-      (continuous_matNormInf.comp (continuous_impulse A B C)).aestronglyMeasurable
+      (opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) C * ((n * n : ℝ) * M) *
+          opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) B))
+      ((continuous_opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤)).comp (continuous_impulse A B
+          C)).aestronglyMeasurable
       ((ae_restrict_mem measurableSet_Ioi).mono fun t ht => ?_)
     have ht0 : (0 : ℝ) ≤ t := le_of_lt ht
-    rw [Real.norm_of_nonneg (matNormInf_nonneg _)]
-    have he : matNormInf (NormedSpace.exp ((t : ℝ) • A)) ≤ (n * n : ℝ) * (M * Real.exp (-μ * t)) :=
-      (matNormInf_le_mul_matNorm2 _).trans (mul_le_mul_of_nonneg_left (hb t ht0) (by positivity))
-    calc matNormInf (C * NormedSpace.exp ((t : ℝ) • A) * B) ≤ matNormInf (C * NormedSpace.exp ((t :
-        ℝ) • A)) * matNormInf B :=
-          matNormInf_mul_le _ _
-      _ ≤ matNormInf C * matNormInf (NormedSpace.exp ((t : ℝ) • A)) * matNormInf B :=
-          mul_le_mul_of_nonneg_right (matNormInf_mul_le _ _) hB0
-      _ ≤ matNormInf C * ((n * n : ℝ) * (M * Real.exp (-μ * t))) * matNormInf B :=
+    rw [Real.norm_of_nonneg (opNormFromTo_nonneg _ _ _)]
+    have he : opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (NormedSpace.exp ((t : ℝ) • A)) ≤
+        (n * n : ℝ) * (M * Real.exp (-μ * t)) :=
+      (opNorm_top_le_mul_opNorm_two _).trans (mul_le_mul_of_nonneg_left (hb t ht0) (by positivity))
+    calc opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C * NormedSpace.exp ((t : ℝ) • A) * B) ≤
+        opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C * NormedSpace.exp ((t : ℝ) • A)) *
+          opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) B :=
+          opNormFromTo_mul_le _ (lpNorm ℝ ⊤) _ _ _
+      _ ≤ opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) C *
+          opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (NormedSpace.exp ((t : ℝ) • A)) *
+          opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) B :=
+          mul_le_mul_of_nonneg_right (opNormFromTo_mul_le _ (lpNorm ℝ ⊤) _ _ _) hB0
+      _ ≤ opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) C * ((n * n : ℝ) * (M * Real.exp (-μ * t))) *
+          opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) B :=
           mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left he hC0) hB0
-      _ = matNormInf C * ((n * n : ℝ) * M) * matNormInf B * Real.exp (-μ * t) := by ring
+      _ = opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) C * ((n * n : ℝ) * M) *
+          opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) B * Real.exp (-μ * t) := by ring
   exact ⟨key, fun h => key (isHurwitz_of_isAsymptoticallyStable A h)⟩
 
 /-- With `B = I`, `C = I` and `D = 0`, the system `ẋ = Ax + u`, `y = x` is BIBO stable
@@ -1829,7 +1535,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 
     ($\Rightarrow$) With $B = C = I$ the impulse response is $e^{At}$, so by the
     impulse-response criterion (Theorem~12.2) $t \mapsto \lVert e^{At}\rVert_\infty$
-    (\cref{def:matNormInf}) is integrable on $(0, \infty)$. Suppose $A$ had an eigenvalue $\lambda$
+    (\cref{ctds:eq:j-to-i-induced-norm}) is integrable on $(0, \infty)$. Suppose $A$ had an
+    eigenvalue $\lambda$
     with $\operatorname{Re}\lambda \ge 0$ and eigenvector $w \in \mathbb{C}^n$, $w_i \ne 0$. Then
     $e^{At}w = e^{\lambda t}w$ and $\lvert e^{\lambda t}\rvert \ge 1$ for $t \ge 0$, so
     $\lvert w_i\rvert \le \lVert e^{At}\rVert_\infty \sum_j\lvert w_j\rvert$: the integrable
@@ -1838,9 +1545,9 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 theorem isHurwitz_of_isBIBOStable_minimal (A : Matrix (Fin n) (Fin n) ℝ) :
     IsBIBOStable A (1 : Matrix (Fin n) (Fin n) ℝ) (1 : Matrix (Fin n) (Fin n) ℝ) 0 ↔
       IsHurwitz A := by
-  refine ⟨fun hs => isHurwitz_of_integrableOn_matNormInf_expm A ?_, fun hA =>
+  refine ⟨fun hs => isHurwitz_of_integrableOn_opNorm_top_expm A ?_, fun hA =>
     (isBIBOStable_of_isHurwitz A).1 hA n n 1 1 0⟩
-  have h := (isBIBOStable_iff_integrableOn_matNormInf A 1 1 0).1 hs
+  have h := (isBIBOStable_iff_integrableOn_opNorm_top A 1 1 0).1 hs
   simpa only [Matrix.one_mul, Matrix.mul_one] using h
 
 /-- Helper (l12:pro:converse): integrability on `(0, ∞)` survives a shift `t ↦ t + s`, `s ≥ 0`. -/
@@ -2006,7 +1713,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (proof := /-- From $A_{\mathbb{C}} = V\operatorname{diag}(\lambda)V^{-1}$,
     $Ce^{At}B = \sum_i e^{\lambda_it}\,C_{\mathbb{C}}v_iw_i^{\mathsf{T}} B_{\mathbb{C}}$
     (Proposition~7.1(ii)). By the impulse-response criterion (Theorem~12.2) BIBO stability is
-    integrability of $\lVert Ce^{At}B\rVert_\infty$ (\cref{def:matNormInf}) on $(0, \infty)$.
+    integrability of $\lVert Ce^{At}B\rVert_\infty$ (\cref{ctds:eq:j-to-i-induced-norm}) on $(0,
+    \infty)$.
 
     ($\Leftarrow$) Each entry of $Ce^{At}B$ is bounded by
     $\sum_i e^{\operatorname{Re}(\lambda_i)t}\lVert (C_{\mathbb{C}}v_iw_i^{\mathsf{T}}
@@ -2034,7 +1742,7 @@ theorem isHurwitz_of_isBIBOStable_distinct (A : Matrix (Fin n) (Fin n) ℝ)
   have hc : Continuous fun t => C * NormedSpace.exp ((t : ℝ) • A) * B := continuous_impulse A B C
   have hcab : ∀ a b, Continuous fun t => (C * NormedSpace.exp ((t : ℝ) • A) * B) a b := fun a b =>
     (continuous_apply b).comp ((continuous_apply a).comp hc)
-  rw [isBIBOStable_iff_integrableOn_matNormInf]
+  rw [isBIBOStable_iff_integrableOn_opNorm_top]
   constructor
   · intro hint i hGi
     by_contra hre
@@ -2043,12 +1751,7 @@ theorem isHurwitz_of_isBIBOStable_distinct (A : Matrix (Fin n) (Fin n) ℝ)
     ext a b
     have hab : IntegrableOn (fun t => (C * NormedSpace.exp ((t : ℝ) • A) * B) a b) (Set.Ioi 0) := by
       refine Integrable.mono' hint (hcab a b).aestronglyMeasurable
-        (Filter.Eventually.of_forall fun t => ?_)
-      rw [Real.norm_eq_abs]
-      exact (Finset.single_le_sum (f := fun j => |(C * NormedSpace.exp ((t : ℝ) • A) * B) a j|)
-        (fun j _ => abs_nonneg _) (Finset.mem_univ b)).trans
-        (le_ciSup (f := fun i => ∑ j, |(C * NormedSpace.exp ((t : ℝ) • A) * B) i j|)
-            (Set.finite_range _).bddAbove a)
+        (Filter.Eventually.of_forall fun t => norm_apply_le_opNormFromTo_lpNorm ⊤ ⊤ _ a b)
     have hcx : IntegrableOn (fun t : ℝ => G i a b * Complex.exp (lam i * t) +
         ∑ k ∈ Finset.univ.erase i, G k a b * Complex.exp (lam k * t)) (Set.Ioi 0) := by
       refine hab.ofReal.congr_fun (fun t _ => ?_) measurableSet_Ioi
@@ -2066,21 +1769,18 @@ theorem isHurwitz_of_isBIBOStable_distinct (A : Matrix (Fin n) (Fin n) ℝ)
       · simp [hGi]
       · exact (integrableOn_exp_mul_Ioi (h i hGi) 0).mul_const _
     refine Integrable.mono' hdom
-      (continuous_matNormInf.comp hc).aestronglyMeasurable
+      ((continuous_opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤)).comp hc).aestronglyMeasurable
       (Filter.Eventually.of_forall fun t => ?_)
-    rw [Real.norm_of_nonneg (matNormInf_nonneg _)]
-    refine (matNormInf_le_sum _).trans (Finset.sum_le_sum fun a _ => Finset.sum_le_sum
+    rw [Real.norm_of_nonneg (opNormFromTo_nonneg _ _ _)]
+    refine (opNormFromTo_lpNorm_top_le_sum _).trans (Finset.sum_le_sum fun a _ => Finset.sum_le_sum
       fun b _ => ?_)
-    have h1 : |(C * NormedSpace.exp ((t : ℝ) • A) * B) a b| = ‖(((C * NormedSpace.exp ((t : ℝ) • A)
-        * B) a b : ℝ) : ℂ)‖ := by
-      rw [Complex.norm_real, Real.norm_eq_abs]
-    rw [h1, hent]
+    rw [← Complex.norm_real, hent]
     refine (norm_sum_le _ _).trans (Finset.sum_le_sum fun i _ => ?_)
     rw [norm_mul, modal_norm_cexp_mul]
 
 /-- The discrete-time system `x(t + 1) = A(t)x(t) + B(t)u(t)`, `y(t) = C(t)x(t) + D(t)u(t)` is
 uniformly BIBO stable (`IsUniformlyBIBOStableDT`) iff there are `β`, `d` with
-`∑_{τ=t₀}^{t-1} ‖H(t, τ)‖_∞ ≤ β` for all integers `t > t₀ ≥ 0` (`dtImpulseResponse`, `matNormInf`)
+`∑_{τ=t₀}^{t-1} ‖H(t, τ)‖_∞ ≤ β` for all integers `t > t₀ ≥ 0` (`dtImpulseResponse`)
 and `‖D(t)‖_∞ ≤ d` for all `t ≥ 0`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
@@ -2098,7 +1798,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \qquad\text{and}\qquad
     \lVert D(t)\rVert_\infty \le d \quad\text{for all } t \ge 0 ,
     \]
-    where $\lVert\cdot\rVert_\infty$ is the largest absolute row sum (\cref{def:matNormInf}).
+    where $\lVert\cdot\rVert_\infty$ is the largest absolute row sum
+    (\cref{ctds:eq:j-to-i-induced-norm}).
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Theorem~12.3.
@@ -2121,8 +1822,9 @@ theorem isUniformlyBIBOStableDT_iff_kernel_bound (A : ℤ → Matrix (Fin n) (Fi
     (C : ℤ → Matrix (Fin p) (Fin n) ℝ) (D : ℤ → Matrix (Fin p) (Fin m) ℝ) :
     IsUniformlyBIBOStableDT A B C D ↔ ∃ β d : ℝ,
       (∀ t₀ t : ℤ, 0 ≤ t₀ → t₀ < t →
-        ∑ τ ∈ Finset.Ico t₀ t, matNormInf (dtImpulseResponse A B C t τ) ≤ β) ∧
-      ∀ t : ℤ, 0 ≤ t → matNormInf (D t) ≤ d := by
+        ∑ τ ∈ Finset.Ico t₀ t, opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (dtImpulseResponse A B C t τ)
+            ≤ β) ∧
+      ∀ t : ℤ, 0 ≤ t → opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (D t) ≤ d := by
   constructor
   · rintro ⟨η, hη⟩
     have hη0 : 0 ≤ η := by
@@ -2150,14 +1852,17 @@ theorem isUniformlyBIBOStableDT_iff_kernel_bound (A : ℤ → Matrix (Fin n) (Fi
           _ ≤ ‖dtZeroStateOutput A B C D t₀ u t‖ := (Real.le_norm_self _).trans (norm_le_pi_norm _
               i)
           _ ≤ η := by simpa using hy
-      calc ∑ τ ∈ Finset.Ico t₀ t, matNormInf (dtImpulseResponse A B C t τ)
+      calc ∑ τ ∈ Finset.Ico t₀ t,
+          opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (dtImpulseResponse A B C t τ)
           ≤ ∑ τ ∈ Finset.Ico t₀ t, ∑ i, ∑ j, |dtImpulseResponse A B C t τ i j| :=
-            Finset.sum_le_sum fun τ _ => matNormInf_le_sum _
+            Finset.sum_le_sum fun τ _ => opNormFromTo_lpNorm_top_le_sum _
         _ = ∑ i, ∑ τ ∈ Finset.Ico t₀ t, ∑ j, |dtImpulseResponse A B C t τ i j| :=
             Finset.sum_comm
         _ ≤ ∑ _i : Fin p, η := Finset.sum_le_sum fun i _ => hrow i
         _ = p * η := by simp
-    · refine Real.iSup_le (fun i => ?_) hη0
+    · rw [opNormFromTo_lpNorm_top]
+      refine Real.iSup_le (fun i => ?_) hη0
+      simp only [Real.norm_eq_abs]
       set u : ℤ → Fin m → ℝ := fun τ => if τ = t then rowSign (D t) i else 0 with hu
       have hub : ∀ s, t ≤ s → ‖u s‖ ≤ 1 := fun s _ => by
         simp only [hu]
@@ -2171,12 +1876,13 @@ theorem isUniformlyBIBOStableDT_iff_kernel_bound (A : ℤ → Matrix (Fin n) (Fi
         _ ≤ ‖dtZeroStateOutput A B C D t u t‖ := (Real.le_norm_self _).trans (norm_le_pi_norm _ i)
         _ ≤ η := by simpa using hy
   · rintro ⟨β, d, hβ, hd⟩
-    have hβ0 : 0 ≤ β := (Finset.sum_nonneg fun τ _ => matNormInf_nonneg _).trans
+    have hβ0 : 0 ≤ β := (Finset.sum_nonneg fun τ _ => opNormFromTo_nonneg _ _ _).trans
       (hβ 0 1 le_rfl one_pos)
-    have hd0 : 0 ≤ d := (matNormInf_nonneg _).trans (hd 0 le_rfl)
+    have hd0 : 0 ≤ d := (opNormFromTo_nonneg _ _ _).trans (hd 0 le_rfl)
     refine ⟨β + d, fun t₀ ht₀ u M hM t ht => ?_⟩
     have hM0 : 0 ≤ M := (norm_nonneg _).trans (hM t₀ le_rfl)
-    have hsum : ∑ τ ∈ Finset.Ico t₀ t, matNormInf (dtImpulseResponse A B C t τ) ≤ β := by
+    have hsum : ∑ τ ∈ Finset.Ico t₀ t,
+        opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (dtImpulseResponse A B C t τ) ≤ β := by
       rcases ht.eq_or_lt with h | h
       · rw [h, Finset.Ico_self, Finset.sum_empty]; exact hβ0
       · exact hβ t₀ t ht₀ h
@@ -2186,13 +1892,15 @@ theorem isUniformlyBIBOStableDT_iff_kernel_bound (A : ℤ → Matrix (Fin n) (Fi
       _ = (β + d) * M := by ring
     · refine (norm_sum_le _ _).trans ?_
       calc ∑ τ ∈ Finset.Ico t₀ t, ‖dtImpulseResponse A B C t τ *ᵥ u τ‖
-          ≤ ∑ τ ∈ Finset.Ico t₀ t, matNormInf (dtImpulseResponse A B C t τ) * M :=
-            Finset.sum_le_sum fun τ hτ => (norm_mulVec_le_matNormInf _ _).trans
-              (mul_le_mul_of_nonneg_left (hM τ (Finset.mem_Ico.1 hτ).1) (matNormInf_nonneg _))
-        _ = (∑ τ ∈ Finset.Ico t₀ t, matNormInf (dtImpulseResponse A B C t τ)) * M :=
+          ≤ ∑ τ ∈ Finset.Ico t₀ t, opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (dtImpulseResponse A B C t
+              τ) * M :=
+            Finset.sum_le_sum fun τ hτ => (norm_mulVec_le_opNormFromTo_lpNorm_top _ _).trans
+              (mul_le_mul_of_nonneg_left (hM τ (Finset.mem_Ico.1 hτ).1) (opNormFromTo_nonneg _ _ _))
+        _ = (∑ τ ∈ Finset.Ico t₀ t,
+            opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (dtImpulseResponse A B C t τ)) * M :=
             (Finset.sum_mul _ _ _).symm
         _ ≤ β * M := mul_le_mul_of_nonneg_right hsum hM0
-    · exact (norm_mulVec_le_matNormInf _ _).trans
+    · exact (norm_mulVec_le_opNormFromTo_lpNorm_top _ _).trans
         (mul_le_mul (hd t (ht₀.trans ht)) (hM t ht) (norm_nonneg _) hd0)
 
 /-- Helper (l12:thm:dtbibo): the transition matrix of a constant `A` is a power of `A`. -/
@@ -2202,11 +1910,13 @@ theorem dtSTM_const (A : Matrix (Fin n) (Fin n) ℝ) (t τ : ℤ) :
 
 /-- Helper (l12:thm:dtbibo): for constant coefficients the kernel sum over `[t₀, t)` is the
 partial sum `∑_{k < t - t₀} ‖CA^kB‖_∞`. -/
-theorem sum_matNormInf_dtImpulseResponse_const (A : Matrix (Fin n) (Fin n) ℝ)
+theorem sum_opNorm_top_dtImpulseResponse_const (A : Matrix (Fin n) (Fin n) ℝ)
     (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) (t₀ t : ℤ) :
     ∑ τ ∈ Finset.Ico t₀ t,
-        matNormInf (dtImpulseResponse (fun _ => A) (fun _ => B) (fun _ => C) t τ) =
-      ∑ k ∈ Finset.range (t - t₀).toNat, matNormInf (C * A ^ k * B) := by
+        opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (dtImpulseResponse (fun _ => A) (fun _ => B) (fun _
+            => C) t τ) =
+      ∑ k ∈ Finset.range (t - t₀).toNat,
+          opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C * A ^ k * B) := by
   simp only [dtImpulseResponse, dtSTM_const]
   refine Finset.sum_nbij' (fun τ => (t - (τ + 1)).toNat) (fun k : ℕ => t - 1 - k)
     (fun τ hτ => ?_) (fun k hk => ?_) (fun τ hτ => ?_) (fun k hk => ?_) (fun τ _ => rfl)
@@ -2217,14 +1927,15 @@ theorem sum_matNormInf_dtImpulseResponse_const (A : Matrix (Fin n) (Fin n) ℝ)
 
 /-- Helper (l12:thm:dtbibo): the constant-coefficient discrete-time system is uniformly BIBO
 stable iff `∑_k ‖CA^kB‖_∞` converges. -/
-theorem isUniformlyBIBOStableDT_const_iff_summable_matNormInf (A : Matrix (Fin n) (Fin n) ℝ)
+theorem isUniformlyBIBOStableDT_const_iff_summable_opNorm_top (A : Matrix (Fin n) (Fin n) ℝ)
     (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
     (D : Matrix (Fin p) (Fin m) ℝ) :
     IsUniformlyBIBOStableDT (fun _ => A) (fun _ => B) (fun _ => C) (fun _ => D) ↔
-      Summable (fun k : ℕ => matNormInf (C * A ^ k * B)) := by
-  have hg0 : ∀ k : ℕ, 0 ≤ matNormInf (C * A ^ k * B) := fun k => matNormInf_nonneg _
+      Summable (fun k : ℕ => opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C * A ^ k * B)) := by
+  have hg0 : ∀ k : ℕ, 0 ≤ opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C * A ^ k * B) :=
+      fun k => opNormFromTo_nonneg _ _ _
   rw [isUniformlyBIBOStableDT_iff_kernel_bound]
-  simp only [sum_matNormInf_dtImpulseResponse_const]
+  simp only [sum_opNorm_top_dtImpulseResponse_const]
   constructor
   · rintro ⟨β, d, hβ, -⟩
     refine summable_of_sum_range_le (c := β) hg0 fun N => ?_
@@ -2235,47 +1946,54 @@ theorem isUniformlyBIBOStableDT_const_iff_summable_matNormInf (A : Matrix (Fin n
     · have := hβ 0 N le_rfl (by exact_mod_cast hN)
       simpa using this
   · intro hs
-    exact ⟨∑' k, matNormInf (C * A ^ k * B), matNormInf D,
+    exact ⟨∑' k, opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C * A ^ k * B),
+        opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) D,
       fun t₀ t _ _ => hs.sum_le_tsum _ fun k _ => hg0 k, fun _ _ => le_rfl⟩
 
 /-- `l12:thm:dtbibo` (part: LTI) For `x(t + 1) = Ax(t) + Bu(t)`, `y = Cx + Du` the criterion is
 `∑_{k ≥ 0} ‖CA^kB‖ < ∞`, which holds in particular whenever every eigenvalue of `A` lies in
 the open unit disk.
-DECISION: `‖·‖` is any fixed norm on `p × m` matrices (`∀ N, IsNorm N`, as in `bibo_lti`). DECISION:
+DECISION: `‖·‖` is any fixed norm on `p × m` matrices (every `VectorNorm`). DECISION:
 the LTI system is the time-varying one with constant
 coefficients; "`< ∞`" is `Summable`; the unit-disk condition is `IsSchur A` (approved). -/
 private theorem isUniformlyBIBOStableDT_const_iff (A : Matrix (Fin n) (Fin n) ℝ)
     (B : Matrix (Fin n) (Fin m) ℝ)
     (C : Matrix (Fin p) (Fin n) ℝ) (D : Matrix (Fin p) (Fin m) ℝ) :
-    ∀ N : Matrix (Fin p) (Fin m) ℝ → ℝ, IsNorm N →
+    ∀ N : VectorNorm ℝ (Matrix (Fin p) (Fin m) ℝ),
       (IsUniformlyBIBOStableDT (fun _ => A) (fun _ => B) (fun _ => C) (fun _ => D) ↔
         Summable (fun k : ℕ => N (C * A ^ k * B))) ∧
       (IsSchur A → Summable (fun k : ℕ => N (C * A ^ k * B))) := by
-  intro N hN
-  obtain ⟨c₁, hc₁, h₁⟩ := (IsNorm.exists_le_matNormInf hN)
-  obtain ⟨c₂, hc₂, h₂⟩ := (IsNorm.exists_matNormInf_le hN)
-  have hiff : Summable (fun k : ℕ => matNormInf (C * A ^ k * B)) ↔
+  intro N
+  obtain ⟨-, c₁, c₂, hc⟩ := continuous_and_exists_le_opNorm_top N
+  have hiff : Summable (fun k : ℕ => opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C * A ^ k * B)) ↔
       Summable (fun k : ℕ => N (C * A ^ k * B)) :=
-    ⟨fun h => (h.mul_left c₁).of_nonneg_of_le (fun k => hN.1 _) fun k => h₁ _,
-      fun h => (h.mul_left c₂).of_nonneg_of_le (fun k => matNormInf_nonneg _) fun k => h₂ _⟩
-  refine ⟨(isUniformlyBIBOStableDT_const_iff_summable_matNormInf A B C D).trans hiff,
+    ⟨fun h => (h.mul_left c₁).of_nonneg_of_le (fun k => apply_nonneg _ _) fun k => (hc _).1,
+      fun h => (h.mul_left c₂).of_nonneg_of_le (fun k => opNormFromTo_nonneg _ _ _) fun k => (hc
+          _).2⟩
+  refine ⟨(isUniformlyBIBOStableDT_const_iff_summable_opNorm_top A B C D).trans hiff,
     fun hA => hiff.1 ?_⟩
   obtain ⟨M, ρ, -, hρ0, hρ1, hb⟩ :=
-    matNorm2_pow_le_of_spectrum_lt_one A ((isSchur_iff_forall_mem_spectrum A).1 hA)
+    opNorm_two_pow_le_of_spectrum_lt_one A ((isSchur_iff_forall_mem_spectrum A).1 hA)
   refine (((summable_geometric_of_lt_one hρ0.le hρ1).mul_left
-    (matNormInf C * ((n * n : ℝ) * M) * matNormInf B))).of_nonneg_of_le
-    (fun k => matNormInf_nonneg _) fun k => ?_
-  have hC0 := matNormInf_nonneg C
-  have hB0 := matNormInf_nonneg B
-  have he : matNormInf (A ^ k) ≤ (n * n : ℝ) * (M * ρ ^ k) :=
-    (matNormInf_le_mul_matNorm2 _).trans (mul_le_mul_of_nonneg_left (hb k) (by positivity))
-  calc matNormInf (C * A ^ k * B) ≤ matNormInf (C * A ^ k) * matNormInf B :=
-        matNormInf_mul_le _ _
-    _ ≤ matNormInf C * matNormInf (A ^ k) * matNormInf B :=
-        mul_le_mul_of_nonneg_right (matNormInf_mul_le _ _) hB0
-    _ ≤ matNormInf C * ((n * n : ℝ) * (M * ρ ^ k)) * matNormInf B :=
+    (opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) C * ((n * n : ℝ) * M) *
+        opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) B))).of_nonneg_of_le
+    (fun k => opNormFromTo_nonneg _ _ _) fun k => ?_
+  have hC0 := opNormFromTo_nonneg (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) C
+  have hB0 := opNormFromTo_nonneg (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) B
+  have he : opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (A ^ k) ≤ (n * n : ℝ) * (M * ρ ^ k) :=
+    (opNorm_top_le_mul_opNorm_two _).trans (mul_le_mul_of_nonneg_left (hb k) (by positivity))
+  calc opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C * A ^ k * B) ≤
+      opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C * A ^ k) *
+      opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) B :=
+        opNormFromTo_mul_le _ (lpNorm ℝ ⊤) _ _ _
+    _ ≤ opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) C *
+        opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (A ^ k) * opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) B :=
+        mul_le_mul_of_nonneg_right (opNormFromTo_mul_le _ (lpNorm ℝ ⊤) _ _ _) hB0
+    _ ≤ opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) C * ((n * n : ℝ) * (M * ρ ^ k)) *
+        opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) B :=
         mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left he hC0) hB0
-    _ = matNormInf C * ((n * n : ℝ) * M) * matNormInf B * ρ ^ k := by ring
+    _ = opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) C * ((n * n : ℝ) * M) *
+        opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) B * ρ ^ k := by ring
 
 /-- `l12:thm:iss` (part: (i)–(iii)) For `ẋ = A(t)x + B(t)u` with `‖B(t)‖₂ ≤ b` for `t ≥ 0`:
 (i) if `‖Φ(t, τ)‖₂ ≤ Me^{-μ(t - τ)}` (UES), the system is ISS in the `2`-norm with the same `M`, `μ`
@@ -2288,34 +2006,36 @@ Euclidean norms and some `M ≥ 1`, `μ > 0`; the gain in (iii) is measured in t
 private theorem isISSWith_of_stm_exp_bound (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (B : ℝ → Matrix (Fin n) (Fin m) ℝ)
     (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) (hB : IsPiecewiseContinuousOn (Set.Ici 0) B)
-    (b : ℝ) (hb : ∀ t : ℝ, 0 ≤ t → matNorm2 (B t) ≤ b) :
+    (b : ℝ) (hb : ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (B t) ≤ b) :
     (∀ M μ : ℝ, 0 < μ →
-      (∀ t τ : ℝ, 0 ≤ τ → τ ≤ t → matNorm2 (stm A t τ) ≤ M * Real.exp (-μ * (t - τ))) →
-      IsISSWith A B (fun v => √(v ⬝ᵥ v)) (fun v => √(v ⬝ᵥ v)) M μ (M * b / μ)) ∧
+      (∀ t τ : ℝ, 0 ≤ τ → τ ≤ t → (lpNorm ℝ 2).opNorm (stm A t τ) ≤ M * Real.exp (-μ * (t - τ))) →
+      IsISSWith A B (lpNorm ℝ 2) (lpNorm ℝ 2) M μ (M * b / μ)) ∧
     (IsISS A B → ∃ M μ : ℝ, 0 < μ ∧
-      ∀ t τ : ℝ, 0 ≤ τ → τ ≤ t → matNorm2 (stm A t τ) ≤ M * Real.exp (-μ * (t - τ))) ∧
+      ∀ t τ : ℝ, 0 ≤ τ → τ ≤ t → (lpNorm ℝ 2).opNorm (stm A t τ) ≤ M * Real.exp (-μ * (t - τ))) ∧
     (∀ (C : ℝ → Matrix (Fin p) (Fin n) ℝ) (D : ℝ → Matrix (Fin p) (Fin m) ℝ) (M μ γ c d : ℝ),
       IsPiecewiseContinuousOn (Set.Ici 0) C → IsPiecewiseContinuousOn (Set.Ici 0) D →
-      1 ≤ M → 0 < μ → IsISSWith A B (fun v => √(v ⬝ᵥ v)) (fun v => √(v ⬝ᵥ v)) M μ γ →
-      (∀ t : ℝ, 0 ≤ t → matNorm2 (C t) ≤ c) → (∀ t : ℝ, 0 ≤ t → matNorm2 (D t) ≤ d) →
+      1 ≤ M → 0 < μ → IsISSWith A B (lpNorm ℝ 2) (lpNorm ℝ 2) M μ γ →
+      (∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (C t) ≤ c) → (∀ t : ℝ, 0 ≤
+          t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (D t) ≤ d) →
       IsUniformlyBIBOStable A B C D ∧
-      IsUniformBIBOGainBound A B C D (fun v => √(v ⬝ᵥ v)) (fun v => √(v ⬝ᵥ v)) (c * γ + d)) := by
-  have hb0 : 0 ≤ b := (matNorm2_nonneg_rect _).trans (hb 0 le_rfl)
+      IsUniformBIBOGainBound A B C D (lpNorm ℝ 2) (lpNorm ℝ 2) (c *
+          γ + d)) := by
+  have hb0 : 0 ≤ b := (opNormFromTo_nonneg _ _ _).trans (hb 0 le_rfl)
   have hsub : ∀ {t₀ : ℝ}, 0 ≤ t₀ → Set.Ici t₀ ⊆ Set.Ici (0 : ℝ) := fun h => Set.Ici_subset_Ici.2 h
   refine ⟨fun M μ hμ hΦ => ?_, fun hiss => ?_, fun C D M μ γ c d hC hD hM hμ hiss hc hd => ?_⟩
   · have hM0 : 0 ≤ M := by
       have := hΦ 0 0 le_rfl le_rfl
       simp only [sub_self, mul_zero, Real.exp_zero, mul_one] at this
-      exact (matNorm2_nonneg _).trans this
+      exact (opNorm_nonneg _ _).trans this
     intro t₀ ht₀ u hu U hU x hx t ht
-    have hU0 : 0 ≤ U := (Real.sqrt_nonneg _).trans (hU t₀ le_rfl)
+    have hU0 : 0 ≤ U := (apply_nonneg _ _).trans (hU t₀ le_rfl)
     rw [eq_stm_mulVec_add_integral_of_isLTVForcedSolutionOn (Set.Ici t₀) Set.ordConnected_Ici A B u
       (hA.mono (hsub ht₀)) (hB.mono (hsub ht₀)) hu t₀ Set.self_mem_Ici (x t₀) x
       (by rwa [Set.inter_self]) rfl t ht ht]
-    refine (sqrt_dotProduct_add_le _ _).trans (add_le_add ?_ ?_)
-    · exact (sqrt_mulVec_le_matNorm2 _ _).trans
-        (mul_le_mul_of_nonneg_right (hΦ t t₀ ht₀ ht) (Real.sqrt_nonneg _))
-    · have hI := sqrt_intervalIntegral_le ht (g := fun τ => stm A t τ *ᵥ (B τ *ᵥ u τ))
+    refine (map_add_le_add _ _ _).trans (add_le_add ?_ ?_)
+    · exact (le_opNorm _ _ _).trans
+        (mul_le_mul_of_nonneg_right (hΦ t t₀ ht₀ ht) (apply_nonneg _ _))
+    · have hI := lpNorm_two_intervalIntegral_le ht (g := fun τ => stm A t τ *ᵥ (B τ *ᵥ u τ))
         (h := fun τ => M * b * U * Real.exp (-μ * (t - τ))) (fun τ hτ => ?_)
         ((by fun_prop : Continuous fun τ =>
           M * b * U * Real.exp (-μ * (t - τ))).intervalIntegrable _ _)
@@ -2324,25 +2044,25 @@ private theorem isISSWith_of_stm_exp_bound (A : ℝ → Matrix (Fin n) (Fin n) �
         ring
       · have hτ0 : 0 ≤ τ := ht₀.trans hτ.1
         have he := (Real.exp_pos (-μ * (t - τ))).le
-        calc Real.sqrt ((stm A t τ *ᵥ (B τ *ᵥ u τ)) ⬝ᵥ (stm A t τ *ᵥ (B τ *ᵥ u τ)))
-            ≤ matNorm2 (stm A t τ) * Real.sqrt ((B τ *ᵥ u τ) ⬝ᵥ (B τ *ᵥ u τ)) :=
-              sqrt_mulVec_le_matNorm2 _ _
+        calc lpNorm ℝ 2 (stm A t τ *ᵥ (B τ *ᵥ u τ))
+            ≤ (lpNorm ℝ 2).opNorm (stm A t τ) * lpNorm ℝ 2 (B τ *ᵥ u τ) :=
+              le_opNorm _ _ _
           _ ≤ (M * Real.exp (-μ * (t - τ))) * (b * U) :=
-              mul_le_mul (hΦ t τ hτ0 hτ.2) ((sqrt_mulVec_le_matNorm2_rect _ _).trans
-                (mul_le_mul (hb τ hτ0) (hU τ hτ.1) (Real.sqrt_nonneg _) hb0))
-                (Real.sqrt_nonneg _) (mul_nonneg hM0 he)
+              mul_le_mul (hΦ t τ hτ0 hτ.2) ((le_opNormFromTo _ _ _ _).trans
+                (mul_le_mul (hb τ hτ0) (hU τ hτ.1) (apply_nonneg _ _) hb0))
+                (apply_nonneg _ _) (mul_nonneg hM0 he)
           _ = M * b * U * Real.exp (-μ * (t - τ)) := by ring
   · obtain ⟨M, μ, γ, hM, hμ, -, h⟩ := hiss
     refine ⟨M, μ, hμ, fun t τ hτ hτt =>
-      matNorm2_le_of_bound _ _ (by positivity) fun v => ?_⟩
+      opNorm_le_bound _ _ (by positivity) fun v => ?_⟩
     have hsol : IsLTVForcedSolutionOn (Set.Ici τ) A B (fun _ => 0) (fun s => stm A s τ *ᵥ v) := by
       obtain ⟨hc, S, hS, hd⟩ := isLTVSolutionOn_stm_mulVec_Ici hA hτ v
       exact ⟨hc, S, hS, fun s hs hsS => by simpa using hd s hs hsS⟩
     have := h τ hτ (fun _ => 0) (isPiecewiseContinuousOn_of_continuousOn continuousOn_const) 0
       (fun _ _ => by simp) _ hsol t hτt
     simpa [stm_self] using this
-  · have hc0 : 0 ≤ c := (matNorm2_nonneg_rect _).trans (hc 0 le_rfl)
-    have hd0 : 0 ≤ d := (matNorm2_nonneg_rect _).trans (hd 0 le_rfl)
+  · have hc0 : 0 ≤ c := (opNormFromTo_nonneg _ _ _).trans (hc 0 le_rfl)
+    have hd0 : 0 ≤ d := (opNormFromTo_nonneg _ _ _).trans (hd 0 le_rfl)
     have hγ0 : 0 ≤ γ := by
       have := hiss 0 le_rfl (fun _ => 0)
         (isPiecewiseContinuousOn_of_continuousOn continuousOn_const) 1 (fun _ _ => by simp)
@@ -2350,7 +2070,7 @@ private theorem isISSWith_of_stm_exp_bound (A : ℝ → Matrix (Fin n) (Fin n) �
         ⟨continuousOn_const, ∅, by simp, fun s _ _ => by simpa using hasDerivWithinAt_const _ _ _⟩
         0 le_rfl
       simpa using this
-    have hgain : IsUniformBIBOGainBound A B C D (fun v => √(v ⬝ᵥ v)) (fun v => √(v ⬝ᵥ v))
+    have hgain : IsUniformBIBOGainBound A B C D (lpNorm ℝ 2) (lpNorm ℝ 2)
         (c * γ + d) := by
       intro t₀ ht₀ u hu U hU t ht
       have hxf := isLTVForcedSolutionOn_stm_mulVec_add_integral (Set.Ici t₀) Set.ordConnected_Ici
@@ -2361,26 +2081,27 @@ private theorem isISSWith_of_stm_exp_bound (A : ℝ → Matrix (Fin n) (Fin n) �
       have key := (ltvZeroStateOutput_eq A B C D t₀ (hA.mono (hsub ht₀)) (hB.mono (hsub ht₀))
         (hC.mono (hsub ht₀)) (hD.mono (hsub ht₀)) u hu xf hxf hxf0').2 t ht
       have hx := hiss t₀ ht₀ u hu U hU xf hxf t ht
-      simp only [hxf0', dotProduct_zero, Real.sqrt_zero, mul_zero, zero_add] at hx
-      beta_reduce
+      simp only [hxf0', map_zero, mul_zero, zero_add] at hx
       simp only [ltvZeroStateOutput]
       rw [← key]
-      refine (sqrt_dotProduct_add_le _ _).trans ?_
-      calc _ ≤ c * √(xf t ⬝ᵥ xf t) + d * √(u t ⬝ᵥ u t) :=
-            add_le_add ((sqrt_mulVec_le_matNorm2_rect _ _).trans
-              (mul_le_mul_of_nonneg_right (hc t (ht₀.trans ht)) (Real.sqrt_nonneg _)))
-              ((sqrt_mulVec_le_matNorm2_rect _ _).trans
-              (mul_le_mul_of_nonneg_right (hd t (ht₀.trans ht)) (Real.sqrt_nonneg _)))
+      refine (map_add_le_add _ _ _).trans ?_
+      calc _ ≤ c * lpNorm ℝ 2 (xf t) + d * lpNorm ℝ 2 (u t) :=
+            add_le_add ((le_opNormFromTo _ _ _ _).trans
+              (mul_le_mul_of_nonneg_right (hc t (ht₀.trans ht)) (apply_nonneg _ _)))
+              ((le_opNormFromTo _ _ _ _).trans
+              (mul_le_mul_of_nonneg_right (hd t (ht₀.trans ht)) (apply_nonneg _ _)))
         _ ≤ c * (γ * U) + d * U :=
             add_le_add (mul_le_mul_of_nonneg_left hx hc0) (mul_le_mul_of_nonneg_left (hU t ht) hd0)
         _ = (c * γ + d) * U := by ring
     refine ⟨⟨(c * γ + d) * Real.sqrt m, fun t₀ ht₀ u hu U hU t ht => ?_⟩, hgain⟩
-    have hU' : ∀ s, t₀ ≤ s → √(u s ⬝ᵥ u s) ≤ Real.sqrt m * U := fun s hs =>
-      (sqrt_dotProduct_self_le_sqrt_card_mul_norm _).trans
+    simp only [lpNorm_top_eq_norm] at hU ⊢
+    have hU' : ∀ s, t₀ ≤ s → lpNorm ℝ 2 (u s) ≤ Real.sqrt m * U := fun s hs =>
+      (by simpa only [Fintype.card_fin] using lpNorm_two_le_sqrt_card_mul_norm (u s) :
+        lpNorm ℝ 2 (u s) ≤ Real.sqrt m * ‖u s‖).trans
         (mul_le_mul_of_nonneg_left (hU s hs) (Real.sqrt_nonneg _))
     calc ‖ltvZeroStateOutput A B C D t₀ u t‖
-        ≤ √(ltvZeroStateOutput A B C D t₀ u t ⬝ᵥ ltvZeroStateOutput A B C D t₀ u t) :=
-          norm_le_sqrt_dotProduct_self _
+        ≤ lpNorm ℝ 2 (ltvZeroStateOutput A B C D t₀ u t) :=
+          norm_le_lpNorm 2 _
       _ ≤ (c * γ + d) * (Real.sqrt m * U) := hgain t₀ ht₀ u hu _ hU' t ht
       _ = (c * γ + d) * Real.sqrt m * U := by ring
 
@@ -2394,32 +2115,36 @@ private theorem isISSWith_const_of_expm_bound (A : Matrix (Fin n) (Fin n) ℝ)
     isPiecewiseContinuousOn_of_continuousOn continuousOn_const
   have hcB : IsPiecewiseContinuousOn (Set.Ici 0) (fun _ : ℝ => B) :=
     isPiecewiseContinuousOn_of_continuousOn continuousOn_const
-  have hiss := isISSWith_of_stm_exp_bound (p := 0) (fun _ => A) (fun _ => B) hcA hcB (matNorm2 B)
+  have hiss := isISSWith_of_stm_exp_bound (p :=
+      0) (fun _ => A) (fun _ => B) hcA hcB (opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) B)
     (fun _ _ => le_rfl)
   have hH : IsHurwitz A → ∃ M μ : ℝ, 1 ≤ M ∧ 0 < μ ∧ IsISSWith (fun _ => A) (fun _ => B)
-      (fun v => √(v ⬝ᵥ v)) (fun v => √(v ⬝ᵥ v)) M μ (M * matNorm2 B / μ) := by
+      (lpNorm ℝ 2) (lpNorm ℝ 2) M μ
+        (M * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) B / μ) := by
     intro hA
-    obtain ⟨M, μ, hM, hμ, hb⟩ := exists_matNorm2_expm_le_of_isHurwitz A hA
+    obtain ⟨M, μ, hM, hμ, hb⟩ := exists_opNorm_two_expm_le_of_isHurwitz A hA
     exact ⟨M, μ, hM, hμ, hiss.1 M μ hμ fun t τ _ hτt => by
       rw [stm_const_eq_expm]; exact hb _ (sub_nonneg.2 hτt)⟩
   refine ⟨⟨fun hA => ?_, fun h => ?_⟩, fun hA => ?_⟩
   · obtain ⟨M, μ, hM, hμ, h⟩ := hH hA
     exact ⟨M, μ, _, hM, hμ,
-      div_nonneg (mul_nonneg (by linarith) (matNorm2_nonneg_rect B)) hμ.le, h⟩
+      div_nonneg (mul_nonneg (by linarith) (opNormFromTo_nonneg _ _ B)) hμ.le, h⟩
   · obtain ⟨M, μ, hμ, hb⟩ := hiss.2.1 h
     have hlim : Tendsto (fun t => M * Real.exp (-μ * t)) atTop (𝓝 0) := by
       have := (Real.tendsto_exp_neg_atTop_nhds_zero.comp
         (tendsto_id.const_mul_atTop hμ)).const_mul M
       simpa [neg_mul] using this
-    have ht : Tendsto (fun t => matNorm2 (NormedSpace.exp ((t : ℝ) • A))) atTop (𝓝 0) := by
-      refine squeeze_zero' (Eventually.of_forall fun t => matNorm2_nonneg _) ?_ hlim
+    have ht : Tendsto (fun t => (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • A))) atTop (𝓝 0) :=
+        by
+      refine squeeze_zero' (Eventually.of_forall fun t => opNorm_nonneg _ _) ?_ hlim
       filter_upwards [eventually_ge_atTop 0] with t ht
       have := hb t 0 le_rfl ht
       rwa [stm_const_eq_expm, sub_zero] at this
     exact isHurwitz_of_isAsymptoticallyStable A
-      (isAsymptoticallyStable_linear_of_tendsto_matNorm2_expm A ht)
+      (isAsymptoticallyStable_linear_of_tendsto_opNorm_two_expm A ht)
   · obtain ⟨M, μ, -, -, h⟩ := hH hA
-    refine ⟨M * matNorm2 B / μ, fun t₀ ht₀ u hu U hU x hx hx0 t ht => ?_⟩
+    refine ⟨M * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) B / μ,
+        fun t₀ ht₀ u hu U hU x hx hx0 t ht => ?_⟩
     have := h t₀ ht₀ u hu U hU x hx t ht
     rw [hx0] at this
     simpa using this
@@ -2435,9 +2160,11 @@ private theorem isISS_const_iff_isHurwitz (A : Matrix (Fin n) (Fin n) ℝ) (B : 
     (IsISS (fun _ => A) (fun _ => B) ↔
       ∀ (m' : ℕ) (B' : Matrix (Fin n) (Fin m') ℝ), IsISS (fun _ => A) (fun _ => B')) ∧
     ∀ M μ : ℝ, 0 < μ → IsHurwitz A →
-      (∀ t : ℝ, 0 ≤ t → matNorm2 (NormedSpace.exp ((t : ℝ) • A)) ≤ M * Real.exp (-μ * t)) →
+      (∀ t : ℝ, 0 ≤ t → (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • A)) ≤
+          M * Real.exp (-μ * t)) →
       ∃ M' μ' : ℝ, 1 ≤ M' ∧ 0 < μ' ∧ IsISSWith (fun _ => A) (fun _ => B)
-        (fun v => √(v ⬝ᵥ v)) (fun v => √(v ⬝ᵥ v)) M' μ' (M * matNorm2 B / μ) := by
+        (lpNorm ℝ 2) (lpNorm ℝ 2) M' μ'
+          (M * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) B / μ) := by
   have h3 := fun (B' : Matrix (Fin n) (Fin m) ℝ) => isISSWith_const_of_expm_bound A B'
   refine ⟨(h3 B).1, ⟨fun h m' B' => (isISSWith_const_of_expm_bound A B').1.1
     ((h3 B).1.2 h), fun h => h m B⟩, fun M μ hμ _ hb => ?_⟩
@@ -2445,15 +2172,18 @@ private theorem isISS_const_iff_isHurwitz (A : Matrix (Fin n) (Fin n) ℝ) (B : 
     isPiecewiseContinuousOn_of_continuousOn continuousOn_const
   have hcB : IsPiecewiseContinuousOn (Set.Ici 0) (fun _ : ℝ => B) :=
     isPiecewiseContinuousOn_of_continuousOn continuousOn_const
-  have h := (isISSWith_of_stm_exp_bound (p := 0) (fun _ => A) (fun _ => B) hcA hcB (matNorm2 B)
+  have h := (isISSWith_of_stm_exp_bound (p :=
+      0) (fun _ => A) (fun _ => B) hcA hcB (opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) B)
     (fun _ _ => le_rfl)).1 M μ hμ fun t τ _ hτt => by
       rw [stm_const_eq_expm]; exact hb _ (sub_nonneg.2 hτt)
   refine ⟨max M 1, μ, le_max_right _ _, hμ, fun t₀ ht₀ u hu U hU x hx t ht => ?_⟩
   have h' := h t₀ ht₀ u hu U hU x hx t ht
   beta_reduce at h' ⊢
-  calc √(x t ⬝ᵥ x t)
-      ≤ M * Real.exp (-μ * (t - t₀)) * √(x t₀ ⬝ᵥ x t₀) + M * matNorm2 B / μ * U := h'
-    _ ≤ max M 1 * Real.exp (-μ * (t - t₀)) * √(x t₀ ⬝ᵥ x t₀) + M * matNorm2 B / μ * U := by
+  calc lpNorm ℝ 2 (x t)
+      ≤ M * Real.exp (-μ * (t - t₀)) * lpNorm ℝ 2 (x t₀) +
+          M * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) B / μ * U := h'
+    _ ≤ max M 1 * Real.exp (-μ * (t - t₀)) * lpNorm ℝ 2 (x t₀) +
+        M * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) B / μ * U := by
       gcongr
       exact le_max_left _ _
 
@@ -2478,18 +2208,14 @@ theorem hasDerivWithinAt_dotProduct_mulVec_self {x : ℝ → Fin n → ℝ} {x' 
   rw [← hd]
   simpa only [dotProduct, Finset.sum_add_distrib] using h
 
-/-- Helper (l12:thm:isslyap): the Cauchy–Schwarz inequality `v ⬝ w ≤ ‖v‖₂‖w‖₂`. -/
-theorem dotProduct_le_sqrt_mul_sqrt {k : ℕ} (v w : Fin k → ℝ) :
-    v ⬝ᵥ w ≤ √(v ⬝ᵥ v) * √(w ⬝ᵥ w) := by
-  simpa only [dotProduct, sq] using Real.sum_mul_le_sqrt_mul_sqrt Finset.univ v w
-
 /-- Helper (l12:thm:isslyap): along `ẋ = Ax + Bu`, with `AᵀP + PA = -Q` and `q‖x‖₂² ≤ xᵀQx`,
 `2xᵀP(Ax + Bu) ≤ -q‖x‖₂² + 2‖PB‖₂‖x‖₂‖u‖₂`. -/
 theorem lyapunov_iss_pointwise (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
     (P Q : Matrix (Fin n) (Fin n) ℝ) (hPs : Pᵀ = P) (hlyap : Aᵀ * P + P * A = -Q) (q : ℝ)
-    (hq : ∀ x : Fin n → ℝ, q * (x ⬝ᵥ x) ≤ x ⬝ᵥ (Q *ᵥ x)) (x : Fin n → ℝ) (u : Fin m → ℝ) :
+    (hq : ∀ x : Fin n → ℝ, q * lpNorm ℝ 2 x ^ 2 ≤ x ⬝ᵥ (Q *ᵥ x)) (x : Fin n → ℝ) (u : Fin m → ℝ) :
     2 * (x ⬝ᵥ (P *ᵥ (A *ᵥ x + B *ᵥ u))) ≤
-      -q * (x ⬝ᵥ x) + 2 * matNorm2 (P * B) * √(x ⬝ᵥ x) * √(u ⬝ᵥ u) := by
+      -q * lpNorm ℝ 2 x ^ 2 + 2 * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (P * B) * lpNorm ℝ 2 x *
+          lpNorm ℝ 2 u := by
   have e1 : x ⬝ᵥ (Aᵀ *ᵥ (P *ᵥ x)) = x ⬝ᵥ (P *ᵥ (A *ᵥ x)) :=
     calc x ⬝ᵥ (Aᵀ *ᵥ (P *ᵥ x)) = (A *ᵥ x) ⬝ᵥ (P *ᵥ x) := by
           rw [dotProduct_mulVec, vecMul_transpose]
@@ -2501,13 +2227,15 @@ theorem lyapunov_iss_pointwise (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin
     simp only [add_mulVec, neg_mulVec, dotProduct_add, dotProduct_neg, ← mulVec_mulVec,
       e1] at h
     linarith
-  have hcs : x ⬝ᵥ (P *ᵥ (B *ᵥ u)) ≤ matNorm2 (P * B) * √(x ⬝ᵥ x) * √(u ⬝ᵥ u) := by
+  have hcs : x ⬝ᵥ (P *ᵥ (B *ᵥ u)) ≤
+      opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (P * B) * lpNorm ℝ 2 x * lpNorm ℝ 2 u := by
     rw [mulVec_mulVec]
     calc x ⬝ᵥ ((P * B) *ᵥ u)
-        ≤ √(x ⬝ᵥ x) * √(((P * B) *ᵥ u) ⬝ᵥ ((P * B) *ᵥ u)) := dotProduct_le_sqrt_mul_sqrt _ _
-      _ ≤ √(x ⬝ᵥ x) * (matNorm2 (P * B) * √(u ⬝ᵥ u)) := by
-          gcongr; exact sqrt_mulVec_le_matNorm2_rect _ _
-      _ = matNorm2 (P * B) * √(x ⬝ᵥ x) * √(u ⬝ᵥ u) := by ring
+        ≤ lpNorm ℝ 2 x * lpNorm ℝ 2 ((P * B) *ᵥ u) :=
+            (le_abs_self _).trans (abs_dotProduct_le_lpNorm_two _ _)
+      _ ≤ lpNorm ℝ 2 x * (opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (P * B) * lpNorm ℝ 2 u) := by
+          gcongr; exact le_opNormFromTo _ _ _ _
+      _ = opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (P * B) * lpNorm ℝ 2 x * lpNorm ℝ 2 u := by ring
   rw [mulVec_add, dotProduct_add]
   have := hq x
   linarith
@@ -2534,15 +2262,18 @@ private theorem isISSWith_of_lyapunov_eq (A : Matrix (Fin n) (Fin n) ℝ) (B : M
       IsLTVForcedSolutionOn (Set.Ici t₀) (fun _ => A) (fun _ => B) u x → ∀ t, t₀ ≤ t →
       HasDerivWithinAt x (A *ᵥ x t + B *ᵥ u t) (Set.Ici t₀) t →
       ∃ V' : ℝ, HasDerivWithinAt (fun s => x s ⬝ᵥ (P *ᵥ x s)) V' (Set.Ici t₀) t ∧
-        V' ≤ -q * (x t ⬝ᵥ x t) + 2 * matNorm2 (P * B) * √(x t ⬝ᵥ x t) * √(u t ⬝ᵥ u t)) ∧
+        V' ≤ -q * lpNorm ℝ 2 (x t) ^ 2 +
+            2 * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (P * B) * lpNorm ℝ 2 (x t) *
+            lpNorm ℝ 2 (u t)) ∧
     (∀ (t₀ U : ℝ) (u : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ), IsPiecewiseContinuousOn (Set.Ici t₀) u →
       IsLTVForcedSolutionOn (Set.Ici t₀) (fun _ => A) (fun _ => B) u x →
-      (∀ t, t₀ ≤ t → √(u t ⬝ᵥ u t) ≤ U) → ∀ t, t₀ ≤ t →
-        √(x t ⬝ᵥ x t) ≤ √(lmax / lmin) *
-          max (Real.exp (-(q / (4 * lmax)) * (t - t₀)) * √(x t₀ ⬝ᵥ x t₀))
-            (4 * matNorm2 (P * B) / q * U)) ∧
-    IsISSWith (fun _ => A) (fun _ => B) (fun v => √(v ⬝ᵥ v)) (fun v => √(v ⬝ᵥ v))
-      √(lmax / lmin) (q / (4 * lmax)) (√(lmax / lmin) * (4 * matNorm2 (P * B) / q)) := by
+      (∀ t, t₀ ≤ t → lpNorm ℝ 2 (u t) ≤ U) → ∀ t, t₀ ≤ t →
+        lpNorm ℝ 2 (x t) ≤ √(lmax / lmin) *
+          max (Real.exp (-(q / (4 * lmax)) * (t - t₀)) * lpNorm ℝ 2 (x t₀))
+            (4 * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (P * B) / q * U)) ∧
+    IsISSWith (fun _ => A) (fun _ => B) (lpNorm ℝ 2) (lpNorm ℝ 2)
+      √(lmax / lmin) (q / (4 * lmax)) (√(lmax / lmin) * (4 *
+          opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (P * B) / q)) := by
   intro lmin lmax q
   have _ := hA
   have hPs : Pᵀ = P := transpose_eq_of_posSemidef hP.posSemidef
@@ -2551,23 +2282,22 @@ private theorem isISSWith_of_lyapunov_eq (A : Matrix (Fin n) (Fin n) ℝ) (B : M
   have hbQ := quadForm_bounds_of_charpoly_eq_prod Q hQs lamQ hlamQ
   have hqi := (definite_eigenvalue_test Q hQs lamQ hlamQ).1.1 hQ
   have hq0 : 0 ≤ q := Real.iInf_nonneg fun i => (hqi i).le
-  set c := matNorm2 (P * B)
-  have hc0 : 0 ≤ c := matNorm2_nonneg_rect _
+  set c := opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (P * B)
+  have hc0 : 0 ≤ c := opNormFromTo_nonneg _ _ _
   have hpt : ∀ (x : Fin n → ℝ) (u : Fin m → ℝ), 2 * (x ⬝ᵥ (P *ᵥ (A *ᵥ x + B *ᵥ u))) ≤
-      -q * (x ⬝ᵥ x) + 2 * c * √(x ⬝ᵥ x) * √(u ⬝ᵥ u) :=
+      -q * lpNorm ℝ 2 x ^ 2 + 2 * c * lpNorm ℝ 2 x * lpNorm ℝ 2 u :=
     lyapunov_iss_pointwise A B P Q hPs hlyap q fun x => (hbQ x).1
   have part2 : ∀ (t₀ U : ℝ) (u : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ),
       IsPiecewiseContinuousOn (Set.Ici t₀) u →
       IsLTVForcedSolutionOn (Set.Ici t₀) (fun _ => A) (fun _ => B) u x →
-      (∀ t, t₀ ≤ t → √(u t ⬝ᵥ u t) ≤ U) → ∀ t, t₀ ≤ t →
-        √(x t ⬝ᵥ x t) ≤ √(lmax / lmin) *
-          max (Real.exp (-(q / (4 * lmax)) * (t - t₀)) * √(x t₀ ⬝ᵥ x t₀)) (4 * c / q * U) := by
+      (∀ t, t₀ ≤ t → lpNorm ℝ 2 (u t) ≤ U) → ∀ t, t₀ ≤ t →
+        lpNorm ℝ 2 (x t) ≤ √(lmax / lmin) *
+          max (Real.exp (-(q / (4 * lmax)) * (t - t₀)) * lpNorm ℝ 2 (x t₀)) (4 * c / q * U) := by
     intro t₀ U u x hu hx hU t ht
-    have hU0 : 0 ≤ U := (Real.sqrt_nonneg _).trans (hU t₀ le_rfl)
+    have hU0 : 0 ≤ U := (apply_nonneg _ _).trans (hU t₀ le_rfl)
     rcases Nat.eq_zero_or_pos n with hn | hn
     · have : IsEmpty (Fin n) := by rw [hn]; infer_instance
-      have h0 : x t ⬝ᵥ x t = 0 := by simp [dotProduct]
-      rw [h0, Real.sqrt_zero]
+      rw [Subsingleton.elim (x t) 0, map_zero]
       exact mul_nonneg (Real.sqrt_nonneg _) (le_max_of_le_left (by positivity))
     have hmin : 0 < lmin :=
       ciInf_pos_of_forall_pos hn lamP ((definite_eigenvalue_test P hPs lamP hlamP).1.1 hP)
@@ -2586,20 +2316,19 @@ private theorem isISSWith_of_lyapunov_eq (A : Matrix (Fin n) (Fin n) ℝ) (B : M
     have hneg : ∀ s, t₀ ≤ s → L < V s →
         k * V s + 2 * (x s ⬝ᵥ (P *ᵥ (A *ᵥ x s + B *ᵥ u s))) ≤ 0 := by
       intro s hs hLs
-      set w := √(x s ⬝ᵥ x s)
-      have hw0 : 0 ≤ w := Real.sqrt_nonneg _
-      have hww : w ^ 2 = x s ⬝ᵥ x s := Real.sq_sqrt (dotProduct_self_nonneg_real _)
+      set w := lpNorm ℝ 2 (x s)
+      have hw0 : 0 ≤ w := apply_nonneg _ _
       have h1 : 2 * (x s ⬝ᵥ (P *ᵥ (A *ᵥ x s + B *ᵥ u s))) ≤
-          -q * w ^ 2 + 2 * c * w * √(u s ⬝ᵥ u s) := by
-        rw [hww]; exact hpt (x s) (u s)
-      have h2 : V s ≤ lmax * w ^ 2 := by rw [hww]; exact (hb (x s)).2
+          -q * w ^ 2 + 2 * c * w * lpNorm ℝ 2 (u s) :=
+        hpt (x s) (u s)
+      have h2 : V s ≤ lmax * w ^ 2 := (hb (x s)).2
       have hrw : r < w := by
         by_contra h
         push Not at h
         have : w ^ 2 ≤ r ^ 2 := pow_le_pow_left₀ hw0 h 2
         have : lmax * w ^ 2 ≤ L := mul_le_mul_of_nonneg_left this hmax.le
         linarith
-      have h3 : 2 * c * w * √(u s ⬝ᵥ u s) ≤ 2 * c * w * U :=
+      have h3 : 2 * c * w * lpNorm ℝ 2 (u s) ≤ 2 * c * w * U :=
         mul_le_mul_of_nonneg_left (hU s hs) (by positivity)
       have h4 : 2 * c * w * U = q * r / 2 * w := by
         rw [hr]; field_simp; ring
@@ -2687,22 +2416,20 @@ private theorem isISSWith_of_lyapunov_eq (A : Matrix (Fin n) (Fin n) ℝ) (B : M
         have := le_of_mul_le_mul_left h2 (Real.exp_pos _)
         linarith
     -- back to `‖x‖₂`
-    set M := max (Real.exp (-(q / (4 * lmax)) * (t - t₀)) * √(x t₀ ⬝ᵥ x t₀)) r
+    set M := max (Real.exp (-(q / (4 * lmax)) * (t - t₀)) * lpNorm ℝ 2 (x t₀)) r
     have hM0 : 0 ≤ M := le_max_of_le_left (by positivity)
     have hE : Real.exp (-k * (t - t₀)) = Real.exp (-(q / (4 * lmax)) * (t - t₀)) ^ 2 := by
       rw [sq, ← Real.exp_add, hk]
       congr 1
       field_simp
       ring
-    have hx0 : x t₀ ⬝ᵥ x t₀ = √(x t₀ ⬝ᵥ x t₀) ^ 2 :=
-      (Real.sq_sqrt (dotProduct_self_nonneg_real _)).symm
     have hA1 : Real.exp (-k * (t - t₀)) * V t₀ ≤ lmax * M ^ 2 := by
-      have hV0 : V t₀ ≤ lmax * (x t₀ ⬝ᵥ x t₀) := (hb (x t₀)).2
+      have hV0 : V t₀ ≤ lmax * lpNorm ℝ 2 (x t₀) ^ 2 := (hb (x t₀)).2
       calc Real.exp (-k * (t - t₀)) * V t₀
-          ≤ Real.exp (-k * (t - t₀)) * (lmax * (x t₀ ⬝ᵥ x t₀)) :=
+          ≤ Real.exp (-k * (t - t₀)) * (lmax * lpNorm ℝ 2 (x t₀) ^ 2) :=
             mul_le_mul_of_nonneg_left hV0 (Real.exp_pos _).le
-        _ = lmax * (Real.exp (-(q / (4 * lmax)) * (t - t₀)) * √(x t₀ ⬝ᵥ x t₀)) ^ 2 := by
-            rw [hE, mul_pow, ← hx0]; ring
+        _ = lmax * (Real.exp (-(q / (4 * lmax)) * (t - t₀)) * lpNorm ℝ 2 (x t₀)) ^ 2 := by
+            rw [hE, mul_pow]; ring
         _ ≤ lmax * M ^ 2 := by
             gcongr
             exact le_max_left _ _
@@ -2710,29 +2437,27 @@ private theorem isISSWith_of_lyapunov_eq (A : Matrix (Fin n) (Fin n) ℝ) (B : M
       rw [hL]
       gcongr
       exact le_max_right _ _
-    have hxx : x t ⬝ᵥ x t ≤ lmax / lmin * M ^ 2 := by
-      have h1 : lmin * (x t ⬝ᵥ x t) ≤ V t := (hb (x t)).1
+    have hxx : lpNorm ℝ 2 (x t) ^ 2 ≤ lmax / lmin * M ^ 2 := by
+      have h1 : lmin * lpNorm ℝ 2 (x t) ^ 2 ≤ V t := (hb (x t)).1
       have h2 := hclaim.trans (max_le hA1 hA2)
       rw [div_mul_eq_mul_div, le_div_iff₀ hmin]
       linarith
-    calc √(x t ⬝ᵥ x t) ≤ √(lmax / lmin * M ^ 2) := Real.sqrt_le_sqrt hxx
-      _ = √(lmax / lmin) * M := by
-          rw [Real.sqrt_mul (by positivity), Real.sqrt_sq hM0]
+    rwa [← sq_le_sq₀ (by positivity) (by positivity), mul_pow,
+      Real.sq_sqrt (div_nonneg hmax.le hmin.le)]
   refine ⟨fun t₀ u x _ _ t _ hxd =>
     ⟨_, hasDerivWithinAt_dotProduct_mulVec_self P hPs hxd, hpt _ _⟩, part2,
     fun t₀ _ u hu U hU x hx t ht => ?_⟩
   have h := part2 t₀ U u x hu hx hU t ht
-  have hU0 : 0 ≤ U := (Real.sqrt_nonneg _).trans (hU t₀ le_rfl)
+  have hU0 : 0 ≤ U := (apply_nonneg _ _).trans (hU t₀ le_rfl)
   have hr0 : 0 ≤ 4 * c / q * U := mul_nonneg (div_nonneg (by linarith) hq0) hU0
-  have ha0 : 0 ≤ Real.exp (-(q / (4 * lmax)) * (t - t₀)) * √(x t₀ ⬝ᵥ x t₀) := by positivity
-  beta_reduce
-  calc √(x t ⬝ᵥ x t)
-      ≤ √(lmax / lmin) * max (Real.exp (-(q / (4 * lmax)) * (t - t₀)) * √(x t₀ ⬝ᵥ x t₀))
+  have ha0 : 0 ≤ Real.exp (-(q / (4 * lmax)) * (t - t₀)) * lpNorm ℝ 2 (x t₀) := by positivity
+  calc lpNorm ℝ 2 (x t)
+      ≤ √(lmax / lmin) * max (Real.exp (-(q / (4 * lmax)) * (t - t₀)) * lpNorm ℝ 2 (x t₀))
           (4 * c / q * U) := h
-    _ ≤ √(lmax / lmin) * (Real.exp (-(q / (4 * lmax)) * (t - t₀)) * √(x t₀ ⬝ᵥ x t₀) +
+    _ ≤ √(lmax / lmin) * (Real.exp (-(q / (4 * lmax)) * (t - t₀)) * lpNorm ℝ 2 (x t₀) +
           4 * c / q * U) :=
         mul_le_mul_of_nonneg_left (max_le_add_of_nonneg ha0 hr0) (Real.sqrt_nonneg _)
-    _ = √(lmax / lmin) * Real.exp (-(q / (4 * lmax)) * (t - t₀)) * √(x t₀ ⬝ᵥ x t₀) +
+    _ = √(lmax / lmin) * Real.exp (-(q / (4 * lmax)) * (t - t₀)) * lpNorm ℝ 2 (x t₀) +
           √(lmax / lmin) * (4 * c / q) * U := by ring
 
 /-- A finite-gain `L₂` stable system (`IsFiniteGainL2Stable`) has an `L₂` gain: the set of
@@ -2848,10 +2573,9 @@ theorem dotProduct_self_le_card_mul_sq {k : ℕ} (v : Fin k → ℝ) : v ⬝ᵥ 
 
 /-- Helper (l12:thm:boundedreal): `‖v‖² ≤ v ⬝ v` (sup norm below the Euclidean norm). -/
 theorem sq_norm_le_dotProduct_self {k : ℕ} (v : Fin k → ℝ) : ‖v‖ ^ 2 ≤ v ⬝ᵥ v := by
-  have h0 : 0 ≤ v ⬝ᵥ v := Finset.sum_nonneg fun i _ => mul_self_nonneg (v i)
-  calc ‖v‖ ^ 2 ≤ Real.sqrt (v ⬝ᵥ v) ^ 2 :=
-        pow_le_pow_left₀ (norm_nonneg v) (norm_le_sqrt_dotProduct_self v) 2
-    _ = v ⬝ᵥ v := Real.sq_sqrt h0
+  calc ‖v‖ ^ 2 ≤ lpNorm ℝ 2 v ^ 2 :=
+        pow_le_pow_left₀ (norm_nonneg v) (norm_le_lpNorm 2 v) 2
+    _ = v ⬝ᵥ v := lpNorm_two_sq_eq_dotProduct_self v
 
 /-- `l12:thm:boundedreal` For `ẋ = Ax + Bu`, `y = Cx`, `γ > 0`, and `P = Pᵀ ≥ 0` with
 `AᵀP + PA + CᵀC + γ⁻²PBBᵀP ≤ 0`: for every `x(t₀) = x₀`, every input and every `T ≥ t₀`,
@@ -3003,19 +2727,19 @@ private theorem ltvZeroStateOutput_truncation (A : ℝ → Matrix (Fin n) (Fin n
     (C : ℝ → Matrix (Fin p) (Fin n) ℝ) (D : ℝ → Matrix (Fin p) (Fin m) ℝ)
     (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) (hB : IsPiecewiseContinuousOn (Set.Ici 0) B)
     (hC : IsPiecewiseContinuousOn (Set.Ici 0) C) (hD : IsPiecewiseContinuousOn (Set.Ici 0) D)
-    (Nu : (Fin m → ℝ) → ℝ) (Ny : (Fin p → ℝ) → ℝ) (hNu : IsNorm Nu) (hNy : IsNorm Ny) (η : ℝ)
+    (Nu : VectorNorm ℝ (Fin m → ℝ)) (Ny : VectorNorm ℝ (Fin p → ℝ)) (η : ℝ)
     (hη : IsUniformBIBOGainBound A B C D Nu Ny η) (t₀ : ℝ) (ht₀ : 0 ≤ t₀) (u : ℝ → Fin m → ℝ)
     (hu : IsPiecewiseContinuousOn (Set.Ici t₀) u) (T : ℝ) (hT : t₀ ≤ T) (U : ℝ)
     (hU : ∀ t ∈ Set.Icc t₀ T, Nu (u t) ≤ U) :
     ∀ t ∈ Set.Icc t₀ T, Ny (ltvZeroStateOutput A B C D t₀ u t) ≤ η * U := by
-  have _ := hA; have _ := hB; have _ := hC; have _ := hD; have _ := hNy
+  have _ := hA; have _ := hB; have _ := hC; have _ := hD
   intro t ht
   set v : ℝ → Fin m → ℝ := fun s => if s ≤ T then u s else 0
-  have hU0 : 0 ≤ U := (hNu.1 _).trans (hU t₀ ⟨le_rfl, hT⟩)
+  have hU0 : 0 ≤ U := (apply_nonneg _ _).trans (hU t₀ ⟨le_rfl, hT⟩)
   have hbd : ∀ s, t₀ ≤ s → Nu (v s) ≤ U := fun s hs => by
     by_cases hsT : s ≤ T
     · simp only [v, hsT, ↓reduceIte]; exact hU s ⟨hs, hsT⟩
-    · simp only [v, hsT, ↓reduceIte]; rw [(hNu.2.1 0).2 rfl]; exact hU0
+    · simp only [v, hsT, ↓reduceIte]; rw [map_zero]; exact hU0
   have h1 := hη t₀ ht₀ v (hu.ite_le T 0) U hbd t ht.1
   have heq : ltvZeroStateOutput A B C D t₀ v t = ltvZeroStateOutput A B C D t₀ u t := by
     unfold ltvZeroStateOutput
@@ -3045,7 +2769,7 @@ private theorem small_gain {n₁ n₂ m₁ m₂ : ℕ} (A₁ : ℝ → Matrix (F
     (hC₁ : IsPiecewiseContinuousOn (Set.Ici 0) C₁) (hA₂ : IsPiecewiseContinuousOn (Set.Ici 0) A₂)
     (hB₂ : IsPiecewiseContinuousOn (Set.Ici 0) B₂) (hC₂ : IsPiecewiseContinuousOn (Set.Ici 0) C₂)
     (hD₂ : IsPiecewiseContinuousOn (Set.Ici 0) D₂)
-    (N₁ : (Fin m₁ → ℝ) → ℝ) (N₂ : (Fin m₂ → ℝ) → ℝ) (hN₁ : IsNorm N₁) (hN₂ : IsNorm N₂)
+    (N₁ : VectorNorm ℝ (Fin m₁ → ℝ)) (N₂ : VectorNorm ℝ (Fin m₂ → ℝ))
     (η₁ η₂ : ℝ) (h₁ : IsUniformBIBOGainBound A₁ B₁ C₁ (fun _ => 0) N₁ N₂ η₁)
     (h₂ : IsUniformBIBOGainBound A₂ B₂ C₂ D₂ N₂ N₁ η₂) (hsmall : η₁ * η₂ < 1) :
     ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (r₁ e₁ : ℝ → Fin m₁ → ℝ) (r₂ e₂ : ℝ → Fin m₂ → ℝ),
@@ -3061,33 +2785,33 @@ private theorem small_gain {n₁ n₂ m₁ m₂ : ℕ} (A₁ : ℝ → Matrix (F
           η₁ * ((R₁ + η₂ * R₂) / (1 - η₁ * η₂)) ∧
         N₁ (ltvZeroStateOutput A₂ B₂ C₂ D₂ t₀ e₂ t) ≤ η₂ * ((R₂ + η₁ * R₁) / (1 - η₁ * η₂)) := by
   intro t₀ ht₀ r₁ e₁ r₂ e₂ _ _ he₁ he₂ hl₁ hl₂ R₁ R₂ hR₁ hR₂ t ht
-  have hη₁ := h₁.nonneg hN₁ hN₂
-  have hη₂ := h₂.nonneg hN₂ hN₁
+  have hη₁ := h₁.nonneg
+  have hη₂ := h₂.nonneg
   have hsub : Set.Icc t₀ t ⊆ Set.Ici t₀ := fun s hs => hs.1
-  obtain ⟨K₁, hK₁⟩ := (IsNorm.exists_bound_of_pwc hN₁) he₁ hsub
-  obtain ⟨K₂, hK₂⟩ := (IsNorm.exists_bound_of_pwc hN₂) he₂ hsub
+  obtain ⟨K₁, hK₁⟩ := (he₁.comp N₁.continuous).exists_bound hsub
+  obtain ⟨K₂, hK₂⟩ := (he₂.comp N₂.continuous).exists_bound hsub
   have hne : (Set.Icc t₀ t).Nonempty := ⟨t₀, le_rfl, ht⟩
   set a := sSup ((fun s => N₁ (e₁ s)) '' Set.Icc t₀ t)
   set b := sSup ((fun s => N₂ (e₂ s)) '' Set.Icc t₀ t)
   have ha : ∀ s ∈ Set.Icc t₀ t, N₁ (e₁ s) ≤ a := fun s hs =>
-    le_csSup ⟨K₁, by rintro _ ⟨s, hs, rfl⟩; exact hK₁ s hs⟩ ⟨s, hs, rfl⟩
+    le_csSup ⟨K₁, by rintro _ ⟨s, hs, rfl⟩; exact (le_abs_self _).trans (hK₁ s hs)⟩ ⟨s, hs, rfl⟩
   have hb : ∀ s ∈ Set.Icc t₀ t, N₂ (e₂ s) ≤ b := fun s hs =>
-    le_csSup ⟨K₂, by rintro _ ⟨s, hs, rfl⟩; exact hK₂ s hs⟩ ⟨s, hs, rfl⟩
-  have hy₂ := ltvZeroStateOutput_truncation A₂ B₂ C₂ D₂ hA₂ hB₂ hC₂ hD₂ N₂ N₁ hN₂ hN₁ η₂ h₂
+    le_csSup ⟨K₂, by rintro _ ⟨s, hs, rfl⟩; exact (le_abs_self _).trans (hK₂ s hs)⟩ ⟨s, hs, rfl⟩
+  have hy₂ := ltvZeroStateOutput_truncation A₂ B₂ C₂ D₂ hA₂ hB₂ hC₂ hD₂ N₂ N₁ η₂ h₂
     t₀ ht₀ e₂ he₂ t ht b hb
   have hy₁ := ltvZeroStateOutput_truncation A₁ B₁ C₁ (fun _ => 0) hA₁ hB₁ hC₁
-    (isPiecewiseContinuousOn_of_continuousOn continuousOn_const) N₁ N₂ hN₁ hN₂ η₁ h₁
+    (isPiecewiseContinuousOn_of_continuousOn continuousOn_const) N₁ N₂ η₁ h₁
     t₀ ht₀ e₁ he₁ t ht a ha
   have hab : a ≤ R₁ + η₂ * b := csSup_le (hne.image _) (by
     rintro _ ⟨s, hs, rfl⟩
     change N₁ (e₁ s) ≤ _
     rw [hl₁ s hs.1]
-    exact (hN₁.2.2.2 _ _).trans (add_le_add (hR₁ s hs.1) (hy₂ s hs)))
+    exact (map_add_le_add _ _ _).trans (add_le_add (hR₁ s hs.1) (hy₂ s hs)))
   have hba : b ≤ R₂ + η₁ * a := csSup_le (hne.image _) (by
     rintro _ ⟨s, hs, rfl⟩
     change N₂ (e₂ s) ≤ _
     rw [hl₂ s hs.1]
-    exact (hN₂.2.2.2 _ _).trans (add_le_add (hR₂ s hs.1) (hy₁ s hs)))
+    exact (map_add_le_add _ _ _).trans (add_le_add (hR₂ s hs.1) (hy₁ s hs)))
   have hpos : 0 < 1 - η₁ * η₂ := by linarith
   have ha' : a ≤ (R₁ + η₂ * R₂) / (1 - η₁ * η₂) := by
     rw [le_div_iff₀ hpos]; nlinarith [mul_le_mul_of_nonneg_left hba hη₂]
@@ -3107,18 +2831,18 @@ DECISION: UES as its transition-matrix bound, `μ > 0`; `A`, `F` piecewise conti
 private theorem isBIBOStable_feedback_of_small_gain (A F : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) (hF : IsPiecewiseContinuousOn (Set.Ici 0) F)
     (M μ β : ℝ) (hμ : 0 < μ)
-    (hΦ : ∀ t τ : ℝ, 0 ≤ τ → τ ≤ t → matNorm2 (stm A t τ) ≤ M * Real.exp (-μ * (t - τ)))
-    (hFβ : ∀ t : ℝ, 0 ≤ t → matNorm2 (F t) ≤ β) (hβ : β < μ / M) :
+    (hΦ : ∀ t τ : ℝ, 0 ≤ τ → τ ≤ t → (lpNorm ℝ 2).opNorm (stm A t τ) ≤ M * Real.exp (-μ * (t - τ)))
+    (hFβ : ∀ t : ℝ, 0 ≤ t → (lpNorm ℝ 2).opNorm (F t) ≤ β) (hβ : β < μ / M) :
     IsUniformlyBIBOStable (fun t => A t + F t) (fun _ => (1 : Matrix (Fin n) (Fin n) ℝ))
       (fun _ => (1 : Matrix (Fin n) (Fin n) ℝ)) (fun _ => 0) ∧
     IsUniformBIBOGainBound (fun t => A t + F t) (fun _ => (1 : Matrix (Fin n) (Fin n) ℝ))
-      (fun _ => (1 : Matrix (Fin n) (Fin n) ℝ)) (fun _ => 0) (fun v => √(v ⬝ᵥ v))
-      (fun v => √(v ⬝ᵥ v)) ((M / μ) / (1 - β * M / μ)) := by
+      (fun _ => (1 : Matrix (Fin n) (Fin n) ℝ)) (fun _ => 0) (lpNorm ℝ 2)
+      (lpNorm ℝ 2) ((M / μ) / (1 - β * M / μ)) := by
   have hM0 : 0 ≤ M := by
     have := hΦ 0 0 le_rfl le_rfl
     simp only [sub_self, mul_zero, Real.exp_zero, mul_one] at this
-    exact (matNorm2_nonneg _).trans this
-  have hβ0 : 0 ≤ β := (matNorm2_nonneg _).trans (hFβ 0 le_rfl)
+    exact (opNorm_nonneg _ _).trans this
+  have hβ0 : 0 ≤ β := (opNorm_nonneg _ _).trans (hFβ 0 le_rfl)
   have hk : β * M / μ < 1 := by
     rcases hM0.eq_or_lt with h | h
     · rw [← h]; simp
@@ -3135,10 +2859,10 @@ private theorem isBIBOStable_feedback_of_small_gain (A F : ℝ → Matrix (Fin n
     isPiecewiseContinuousOn_of_continuousOn continuousOn_const
   have hgain : IsUniformBIBOGainBound (fun t => A t + F t)
       (fun _ => (1 : Matrix (Fin n) (Fin n) ℝ)) (fun _ => (1 : Matrix (Fin n) (Fin n) ℝ))
-      (fun _ => 0) (fun v => √(v ⬝ᵥ v)) (fun v => √(v ⬝ᵥ v)) g := by
+      (fun _ => 0) (lpNorm ℝ 2) (lpNorm ℝ 2) g := by
     intro t₀ ht₀ r hr R hR t ht
     have hsub : Set.Ici t₀ ⊆ Set.Ici (0 : ℝ) := Set.Ici_subset_Ici.2 ht₀
-    have hR0 : 0 ≤ R := (Real.sqrt_nonneg _).trans (hR t₀ le_rfl)
+    have hR0 : 0 ≤ R := (apply_nonneg _ _).trans (hR t₀ le_rfl)
     -- the closed-loop zero-state solution
     have hxs := isLTVForcedSolutionOn_stm_mulVec_add_integral (Set.Ici t₀) Set.ordConnected_Ici
       (fun t => A t + F t) (fun _ => (1 : Matrix (Fin n) (Fin n) ℝ)) r (hAF.mono hsub)
@@ -3171,31 +2895,31 @@ private theorem isBIBOStable_feedback_of_small_gain (A F : ℝ → Matrix (Fin n
       (Set.Ici t₀) Set.ordConnected_Ici A (fun _ => (1 : Matrix (Fin n) (Fin n) ℝ)) w
       (hA.mono hsub) (hI.mono hsub) hw t₀ Set.self_mem_Ici 0 x hxA hx0 s hs hs
     -- maximum of ‖x‖ on [t₀, t]
-    have hcont : ContinuousOn (fun s => √(x s ⬝ᵥ x s)) (Set.Icc t₀ t) :=
-      (by fun_prop : Continuous fun v : Fin n → ℝ => √(v ⬝ᵥ v)).comp_continuousOn
+    have hcont : ContinuousOn (fun s => lpNorm ℝ 2 (x s)) (Set.Icc t₀ t) :=
+      (lpNorm ℝ 2 (n := Fin n)).continuous.comp_continuousOn
         (hxs.1.mono Set.Icc_subset_Ici_self)
     obtain ⟨s, hs, hsmax⟩ := isCompact_Icc.exists_isMaxOn (Set.nonempty_Icc.2 ht) hcont
-    set S := √(x s ⬝ᵥ x s) with hSdef
-    have hS0 : 0 ≤ S := Real.sqrt_nonneg _
+    set S := lpNorm ℝ 2 (x s) with hSdef
+    have hS0 : 0 ≤ S := apply_nonneg _ _
     have hbound : S ≤ M / μ * (β * S + R) := by
       nth_rewrite 1 [hSdef]
       rw [hxeq s hs.1, mulVec_zero, zero_add]
       have hK : 0 ≤ M * (β * S + R) := mul_nonneg hM0 (by positivity)
-      refine (sqrt_intervalIntegral_le hs.1
+      refine (lpNorm_two_intervalIntegral_le hs.1
         (h := fun τ => M * (β * S + R) * Real.exp (-μ * (s - τ))) (fun τ hτ => ?_)
         ((by fun_prop : Continuous fun τ =>
           M * (β * S + R) * Real.exp (-μ * (s - τ))).intervalIntegrable _ _)).trans ?_
       · have hτ0 : 0 ≤ τ := ht₀.trans hτ.1
         have he := (Real.exp_pos (-μ * (s - τ))).le
-        have hxτ : √(x τ ⬝ᵥ x τ) ≤ S := hsmax ⟨hτ.1, hτ.2.trans hs.2⟩
+        have hxτ : lpNorm ℝ 2 (x τ) ≤ S := hsmax ⟨hτ.1, hτ.2.trans hs.2⟩
         rw [Matrix.one_mulVec]
-        calc √((stm A s τ *ᵥ w τ) ⬝ᵥ (stm A s τ *ᵥ w τ))
-            ≤ matNorm2 (stm A s τ) * √(w τ ⬝ᵥ w τ) := sqrt_mulVec_le_matNorm2 _ _
+        calc lpNorm ℝ 2 (stm A s τ *ᵥ w τ)
+            ≤ (lpNorm ℝ 2).opNorm (stm A s τ) * lpNorm ℝ 2 (w τ) := le_opNorm _ _ _
           _ ≤ (M * Real.exp (-μ * (s - τ))) * (β * S + R) := by
-              refine mul_le_mul (hΦ s τ hτ0 hτ.2) ((sqrt_dotProduct_add_le _ _).trans
-                (add_le_add ((sqrt_mulVec_le_matNorm2 _ _).trans
-                  (mul_le_mul (hFβ τ hτ0) hxτ (Real.sqrt_nonneg _) hβ0))
-                  (hR τ hτ.1))) (Real.sqrt_nonneg _) (mul_nonneg hM0 he)
+              refine mul_le_mul (hΦ s τ hτ0 hτ.2) ((map_add_le_add _ _ _).trans
+                (add_le_add ((le_opNorm _ _ _).trans
+                  (mul_le_mul (hFβ τ hτ0) hxτ (apply_nonneg _ _) hβ0))
+                  (hR τ hτ.1))) (apply_nonneg _ _) (mul_nonneg hM0 he)
           _ = M * (β * S + R) * Real.exp (-μ * (s - τ)) := by ring
       · exact (integral_exp_le hK hμ hs.1).trans (le_of_eq (by ring))
     have hSg : S ≤ g * R := by
@@ -3204,14 +2928,14 @@ private theorem isBIBOStable_feedback_of_small_gain (A F : ℝ → Matrix (Fin n
       nlinarith
     exact (hsmax ⟨ht, le_rfl⟩).trans hSg
   refine ⟨⟨g * Real.sqrt n, fun t₀ ht₀ r hr R hR t ht => ?_⟩, hgain⟩
-  have hR' : ∀ s, t₀ ≤ s → √(r s ⬝ᵥ r s) ≤ Real.sqrt n * R := fun s hs =>
-    (sqrt_dotProduct_self_le_sqrt_card_mul_norm _).trans
+  simp only [lpNorm_top_eq_norm] at hR ⊢
+  have hR' : ∀ s, t₀ ≤ s → lpNorm ℝ 2 (r s) ≤ Real.sqrt n * R := fun s hs =>
+    (by simpa only [Fintype.card_fin] using lpNorm_two_le_sqrt_card_mul_norm (r s) :
+      lpNorm ℝ 2 (r s) ≤ Real.sqrt n * ‖r s‖).trans
       (mul_le_mul_of_nonneg_left (hR s hs) (Real.sqrt_nonneg _))
-  calc ‖ltvZeroStateOutput _ _ _ _ t₀ r t‖ ≤ √(ltvZeroStateOutput (fun t => A t + F t)
+  calc ‖ltvZeroStateOutput _ _ _ _ t₀ r t‖ ≤ lpNorm ℝ 2 (ltvZeroStateOutput (fun t => A t + F t)
         (fun _ => (1 : Matrix (Fin n) (Fin n) ℝ)) (fun _ => (1 : Matrix (Fin n) (Fin n) ℝ))
-        (fun _ => 0) t₀ r t ⬝ᵥ ltvZeroStateOutput (fun t => A t + F t)
-        (fun _ => (1 : Matrix (Fin n) (Fin n) ℝ)) (fun _ => (1 : Matrix (Fin n) (Fin n) ℝ))
-        (fun _ => 0) t₀ r t) := norm_le_sqrt_dotProduct_self _
+        (fun _ => 0) t₀ r t) := norm_le_lpNorm 2 _
     _ ≤ g * (Real.sqrt n * R) := hgain t₀ ht₀ r hr _ hR' t ht
     _ = g * Real.sqrt n * R := by ring
 
@@ -3224,7 +2948,8 @@ proved from it. -/
 
 section PartsA
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix intervalIntegral Filter Topology VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
@@ -3263,14 +2988,14 @@ theorem exists_isLeast_isUniformBIBOGainBound (A : ℝ → Matrix (Fin n) (Fin n
     (B : ℝ → Matrix (Fin n) (Fin m) ℝ)
     (C : ℝ → Matrix (Fin p) (Fin n) ℝ) (D : ℝ → Matrix (Fin p) (Fin m) ℝ)
     (h : IsUniformlyBIBOStable A B C D) :
-    ∃ g : ℝ, IsLeast {η | IsUniformBIBOGainBound A B C D (fun v => ‖v‖) (fun v => ‖v‖) η} g :=
-  (exists_isLeast_uniformBIBOGainBound A B C D h).2
+    ∃ g : ℝ, IsLeast {η | IsUniformBIBOGainBound A B C D (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) η} g :=
+  exists_isLeast_uniformBIBOGainBound A B C D h
 
 -- Uniform BIBO stability: the kernel criterion
 /-- For `A`, `B`, `C`, `D` piecewise continuous on `[0, ∞)`, the system `ẋ = A(t)x + B(t)u`,
 `y = C(t)x + D(t)u` is uniformly BIBO stable iff there are `β`, `d` with
 `∫_{t₀}^t ‖H(t, τ)‖_∞ dτ ≤ β` for all `t ≥ t₀ ≥ 0` and `‖D(t)‖_∞ ≤ d` for all `t ≥ 0`, where
-`H` is the impulse response matrix `ltvImpulseResponse` and `‖·‖_∞` is `matNormInf`.
+`H` is the impulse response matrix `ltvImpulseResponse` and `‖·‖_∞` is the induced ∞-norm.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 12.1. -/
@@ -3290,7 +3015,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     &\lVert D(t)\rVert_\infty \le d \quad\text{for all } t \ge 0 ,
     \end{aligned}
     \]
-    where $\lVert\cdot\rVert_\infty$ is the maximum absolute row sum (\cref{def:matNormInf}).
+    where $\lVert\cdot\rVert_\infty$ is the maximum absolute row sum
+    (\cref{ctds:eq:j-to-i-induced-norm}).
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Theorem~12.1.
@@ -3323,8 +3049,8 @@ theorem isUniformlyBIBOStable_iff_exists_kernel_bound (A : ℝ → Matrix (Fin n
     (hC : IsPiecewiseContinuousOn (Set.Ici 0) C) (hD : IsPiecewiseContinuousOn (Set.Ici 0) D) :
     IsUniformlyBIBOStable A B C D ↔ ∃ β d : ℝ,
       (∀ t₀ t : ℝ, 0 ≤ t₀ → t₀ ≤ t →
-        (∫ τ in t₀..t, matNormInf (ltvImpulseResponse A B C t τ)) ≤ β) ∧
-      ∀ t : ℝ, 0 ≤ t → matNormInf (D t) ≤ d :=
+        (∫ τ in t₀..t, opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (ltvImpulseResponse A B C t τ)) ≤ β) ∧
+      ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (D t) ≤ d :=
   (isUniformlyBIBOStable_iff_kernel_bound A B C D hA hB hC hD).1
 
 -- Uniform BIBO stability: the gain is at most β + d
@@ -3347,7 +3073,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \qquad
     \lVert D(t)\rVert_\infty \le d \quad\text{for all } t \ge 0
     \]
-    (\cref{def:matNormInf}). Then $\beta + d$ is a uniform BIBO gain bound of
+    (\cref{ctds:eq:j-to-i-induced-norm}). Then $\beta + d$ is a uniform BIBO gain bound of
     $\dot x = A(t)x + B(t)u$, $y = C(t)x + D(t)u$ for the maximum norm on inputs and outputs
     (\cref{def:isUniformBIBOGainBound}).
 
@@ -3371,15 +3097,15 @@ theorem isUniformBIBOGainBound_of_kernel_bound (A : ℝ → Matrix (Fin n) (Fin 
     (hC : IsPiecewiseContinuousOn (Set.Ici 0) C) (hD : IsPiecewiseContinuousOn (Set.Ici 0) D)
     (β d : ℝ)
     (hβ : ∀ t₀ t : ℝ, 0 ≤ t₀ → t₀ ≤ t →
-      (∫ τ in t₀..t, matNormInf (ltvImpulseResponse A B C t τ)) ≤ β)
-    (hd : ∀ t : ℝ, 0 ≤ t → matNormInf (D t) ≤ d) :
-    IsUniformBIBOGainBound A B C D (fun v => ‖v‖) (fun v => ‖v‖) (β + d) :=
+      (∫ τ in t₀..t, opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (ltvImpulseResponse A B C t τ)) ≤ β)
+    (hd : ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (D t) ≤ d) :
+    IsUniformBIBOGainBound A B C D (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (β + d) :=
   (isUniformlyBIBOStable_iff_kernel_bound A B C D hA hB hC hD).2 β d hβ hd
 
 -- Uniform exponential stability implies uniform BIBO stability
 /-- If `‖Φ(t, τ)‖_∞ ≤ Me^{-μ(t - τ)}` for `t ≥ τ ≥ 0` with `μ > 0` (uniform exponential
 stability, in the form of `isUniformlyExponentiallyStableLTV_iff_exists_norm_stm_le`, whose
-`‖stm A t τ‖` is the same number as `matNormInf (stm A t τ)`), and `‖B(t)‖_∞ ≤ b`,
+`‖stm A t τ‖` is the induced ∞-norm), and `‖B(t)‖_∞ ≤ b`,
 `‖C(t)‖_∞ ≤ c`, `‖D(t)‖_∞ ≤ d` for `t ≥ 0`, then `cbM/μ + d` is a uniform BIBO gain bound; in
 particular the system is uniformly BIBO stable. ControlLib's
 `globallyExponentiallyStable_iff_decayingStateTransition` gives such a bound only for continuous
@@ -3395,7 +3121,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $D : \mathbb{R} \to \mathbb{R}^{p\times m}$ be piecewise continuous on $[0, \infty)$
     (\cref{def:isPiecewiseContinuousOn}), let $\Phi$ be the state transition matrix of
     $\dot x = A(t)x$ (\cref{def:stm}), and let $M, \mu, b, c, d \in \mathbb{R}$ with $\mu > 0$.
-    Suppose that, in the norm of \cref{def:matNormInf},
+    Suppose that, in the norm of \cref{ctds:eq:j-to-i-induced-norm},
     \[
     \lVert\Phi(t, \tau)\rVert_\infty \le Me^{-\mu(t - \tau)} \quad (t \ge \tau \ge 0)
     \]
@@ -3426,10 +3152,12 @@ theorem isUniformBIBOGainBound_of_stm_exp_bound (A : ℝ → Matrix (Fin n) (Fin
     (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) (hB : IsPiecewiseContinuousOn (Set.Ici 0) B)
     (hC : IsPiecewiseContinuousOn (Set.Ici 0) C) (hD : IsPiecewiseContinuousOn (Set.Ici 0) D)
     (M μ b c d : ℝ) (hμ : 0 < μ)
-    (hΦ : ∀ t τ : ℝ, 0 ≤ τ → τ ≤ t → matNormInf (stm A t τ) ≤ M * Real.exp (-μ * (t - τ)))
-    (hb : ∀ t : ℝ, 0 ≤ t → matNormInf (B t) ≤ b) (hc : ∀ t : ℝ, 0 ≤ t → matNormInf (C t) ≤ c)
-    (hd : ∀ t : ℝ, 0 ≤ t → matNormInf (D t) ≤ d) :
-    IsUniformBIBOGainBound A B C D (fun v => ‖v‖) (fun v => ‖v‖) (c * b * M / μ + d) :=
+    (hΦ : ∀ t τ : ℝ, 0 ≤ τ → τ ≤ t → opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (stm A t τ) ≤
+        M * Real.exp (-μ * (t - τ)))
+    (hb : ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (B t) ≤ b) (hc : ∀ t : ℝ, 0 ≤
+        t → opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C t) ≤ c)
+    (hd : ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (D t) ≤ d) :
+    IsUniformBIBOGainBound A B C D (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (c * b * M / μ + d) :=
   (isUniformlyBIBOStable_of_stm_exp_bound A B C D hA hB hC hD M μ b c d hμ hΦ hb hc hd).2
 
 -- BIBO stability of LTI systems: absolute integrability of the impulse response
@@ -3452,7 +3180,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Theorem~12.2.
   -/)
-  (proof := /-- First for the norm $\lVert\cdot\rVert_\infty$ of \cref{def:matNormInf}. Write
+  (proof := /-- First for the norm $\lVert\cdot\rVert_\infty$ of
+  \cref{ctds:eq:j-to-i-induced-norm}. Write
     $h(t) = Ce^{At}B$. If $\lVert h\rVert_\infty$ is integrable on $(0, \infty)$, then for an
     input $u$ bounded by $M$ the zero-state output (\cref{def:forcedOutput}) is
     $y(t) = \int_0^t h(t - \tau)u(\tau)\,d\tau + Du(t)$, so
@@ -3476,12 +3205,12 @@ theorem isBIBOStable_iff_integrableOn_norm_impulse (A : Matrix (Fin n) (Fin n) �
     (N : VectorNorm ℝ (Matrix (Fin p) (Fin m) ℝ)) :
     IsBIBOStable A B C D ↔
       IntegrableOn (fun t => N (C * NormedSpace.exp ((t : ℝ) • A) * B)) (Set.Ioi 0) :=
-  (isBIBOStable_iff_integrableOn_impulse A B C D).1 N (isNorm_vectorNorm N)
+  (isBIBOStable_iff_integrableOn_impulse A B C D).1 N
 
 -- BIBO stability of LTI systems: the gain bound
 /-- If `ẋ = Ax + Bu`, `y = Cx + Du` is BIBO stable, then
 `∫_0^∞ ‖Ce^{At}B‖_∞ dt + ‖D‖_∞` is a BIBO gain bound: `‖y‖_∞ ≤ (∫_0^∞ ‖h(t)‖_∞ dt + ‖D‖_∞)‖u‖_∞`
-for every bounded input, with `‖·‖_∞` on matrices the `matNormInf`.
+for every bounded input, with `‖·‖_∞` on matrices the induced ∞-norm.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 12.2. -/
@@ -3494,7 +3223,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \int_0^\infty\bigl\lVert Ce^{At}B\bigr\rVert_\infty\,dt + \lVert D\rVert_\infty
     \]
     is a BIBO gain bound (\cref{def:isBIBOGainBound}), with $\lVert\cdot\rVert_\infty$ the
-    maximum absolute row sum (\cref{def:matNormInf}).
+    maximum absolute row sum (\cref{ctds:eq:j-to-i-induced-norm}).
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Theorem~12.2.
@@ -3513,7 +3242,8 @@ theorem isBIBOGainBound_of_isBIBOStable (A : Matrix (Fin n) (Fin n) ℝ)
     (C : Matrix (Fin p) (Fin n) ℝ) (D : Matrix (Fin p) (Fin m) ℝ)
     (hs : IsBIBOStable A B C D) :
     IsBIBOGainBound A B C D
-      ((∫ t in Set.Ioi 0, matNormInf (C * NormedSpace.exp ((t : ℝ) • A) * B)) + matNormInf D) :=
+      ((∫ t in Set.Ioi 0, opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C *
+          NormedSpace.exp ((t : ℝ) • A) * B)) + opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) D) :=
   (isBIBOStable_iff_integrableOn_impulse A B C D).2 hs
 
 -- The gain of a SISO system
@@ -3630,14 +3360,15 @@ end PartsA
 /-! ## The chapter 12 results, one theorem per part
 
 Each theorem below is one part of one of George's results above, stated as he states it and
-proved from it. Norms on inputs, outputs and loop signals are ControlLib's `VectorNorm` in place
-of George's `IsNorm` hypotheses (discharged with `isNorm_vectorNorm`); for that reason Lemma 12.1
-is restated here rather than tagged. The Schur part of Theorem 12.3 drops George's feedthrough
+proved from it. Norms on inputs,
+    outputs and loop signals are ControlLib's `VectorNorm`. The Schur part of Theorem 12.3 drops
+    George's feedthrough
 `D`, which it does not involve. -/
 
 section PartsB
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix intervalIntegral Filter Topology VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 
 variable {n m p : ℕ}
@@ -3668,7 +3399,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (proof := /-- Since $A$ is Hurwitz, $\lVert e^{At}\rVert_2 \le Me^{-\mu t}$ for $t \ge 0$, with
     $M \ge 1$ and $\mu > 0$ (Proposition~10.1(iii)). As
     $\lVert N\rVert_\infty \le n^2\lVert N\rVert_2$ for $N \in \mathbb{R}^{n\times n}$
-    (\cref{def:matNormInf}, \cref{def:matNorm2}) and the $\infty$-norm is submultiplicative,
+    (\cref{ctds:eq:j-to-i-induced-norm}, \cref{def:vectorNorm-lpNorm}) and the $\infty$-norm is
+    submultiplicative,
     \[
     \lVert Ce^{At}B\rVert_\infty \le \lVert C\rVert_\infty\, n^2 M\, \lVert B\rVert_\infty\,
     e^{-\mu t} \qquad (t \ge 0) ,
@@ -3752,7 +3484,7 @@ theorem isUniformlyBIBOStableDT_const_iff_summable_vectorNorm (A : Matrix (Fin n
     (D : Matrix (Fin p) (Fin m) ℝ) (N : VectorNorm ℝ (Matrix (Fin p) (Fin m) ℝ)) :
     IsUniformlyBIBOStableDT (fun _ => A) (fun _ => B) (fun _ => C) (fun _ => D) ↔
       Summable (fun k : ℕ => N (C * A ^ k * B)) :=
-  (isUniformlyBIBOStableDT_const_iff A B C D N (isNorm_vectorNorm N)).1
+  (isUniformlyBIBOStableDT_const_iff A B C D N).1
 
 -- Schur implies a summable discrete-time impulse response
 /-- If `A` is Schur (every eigenvalue in the open unit disk), then `∑_{k ≥ 0} N(CA^kB)` converges
@@ -3786,7 +3518,7 @@ theorem IsSchur.summable_vectorNorm_mul_pow_mul {A : Matrix (Fin n) (Fin n) ℝ}
     (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
     (N : VectorNorm ℝ (Matrix (Fin p) (Fin m) ℝ)) :
     Summable (fun k : ℕ => N (C * A ^ k * B)) :=
-  (isUniformlyBIBOStableDT_const_iff A B C 0 N (isNorm_vectorNorm N)).2 hA
+  (isUniformlyBIBOStableDT_const_iff A B C 0 N).2 hA
 
 -- Causality and truncation
 /-- Let `η` be a uniform BIBO gain bound (`IsUniformBIBOGainBound`) of a piecewise continuous
@@ -3831,8 +3563,7 @@ theorem ltvZeroStateOutput_le_on_Icc (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (hu : IsPiecewiseContinuousOn (Set.Ici t₀) u) (T : ℝ) (hT : t₀ ≤ T) (U : ℝ)
     (hU : ∀ t ∈ Set.Icc t₀ T, Nu (u t) ≤ U) :
     ∀ t ∈ Set.Icc t₀ T, Ny (ltvZeroStateOutput A B C D t₀ u t) ≤ η * U :=
-  ltvZeroStateOutput_truncation A B C D hA hB hC hD Nu Ny (isNorm_vectorNorm Nu)
-    (isNorm_vectorNorm Ny) η hη t₀ ht₀ u hu T hT U hU
+  ltvZeroStateOutput_truncation A B C D hA hB hC hD Nu Ny η hη t₀ ht₀ u hu T hT U hU
 
 -- Small-gain theorem: the bound on e₁
 /-- Small-gain theorem, bound on `e₁`. Let `𝒢₁` (no feedthrough) and `𝒢₂` be piecewise continuous
@@ -3898,8 +3629,8 @@ theorem small_gain_e₁_le {n₁ n₂ m₁ m₂ : ℕ} (A₁ : ℝ → Matrix (F
     (hl₂ : ∀ t, t₀ ≤ t → e₂ t = r₂ t + ltvZeroStateOutput A₁ B₁ C₁ (fun _ => 0) t₀ e₁ t)
     (R₁ R₂ : ℝ) (hR₁ : ∀ t, t₀ ≤ t → N₁ (r₁ t) ≤ R₁) (hR₂ : ∀ t, t₀ ≤ t → N₂ (r₂ t) ≤ R₂) :
     ∀ t, t₀ ≤ t → N₁ (e₁ t) ≤ (R₁ + η₂ * R₂) / (1 - η₁ * η₂) := fun t ht =>
-  (small_gain A₁ B₁ C₁ A₂ B₂ C₂ D₂ hA₁ hB₁ hC₁ hA₂ hB₂ hC₂ hD₂ N₁ N₂ (isNorm_vectorNorm N₁)
-    (isNorm_vectorNorm N₂) η₁ η₂ h₁ h₂ hsmall t₀ ht₀ r₁ e₁ r₂ e₂ hr₁ hr₂ he₁ he₂ hl₁ hl₂ R₁ R₂
+  (small_gain A₁ B₁ C₁ A₂ B₂ C₂ D₂ hA₁ hB₁ hC₁ hA₂ hB₂ hC₂ hD₂ N₁ N₂
+    η₁ η₂ h₁ h₂ hsmall t₀ ht₀ r₁ e₁ r₂ e₂ hr₁ hr₂ he₁ he₂ hl₁ hl₂ R₁ R₂
     hR₁ hR₂ t ht).1
 
 -- Small-gain theorem: the bound on e₂
@@ -3939,8 +3670,8 @@ theorem small_gain_e₂_le {n₁ n₂ m₁ m₂ : ℕ} (A₁ : ℝ → Matrix (F
     (hl₂ : ∀ t, t₀ ≤ t → e₂ t = r₂ t + ltvZeroStateOutput A₁ B₁ C₁ (fun _ => 0) t₀ e₁ t)
     (R₁ R₂ : ℝ) (hR₁ : ∀ t, t₀ ≤ t → N₁ (r₁ t) ≤ R₁) (hR₂ : ∀ t, t₀ ≤ t → N₂ (r₂ t) ≤ R₂) :
     ∀ t, t₀ ≤ t → N₂ (e₂ t) ≤ (R₂ + η₁ * R₁) / (1 - η₁ * η₂) := fun t ht =>
-  (small_gain A₁ B₁ C₁ A₂ B₂ C₂ D₂ hA₁ hB₁ hC₁ hA₂ hB₂ hC₂ hD₂ N₁ N₂ (isNorm_vectorNorm N₁)
-    (isNorm_vectorNorm N₂) η₁ η₂ h₁ h₂ hsmall t₀ ht₀ r₁ e₁ r₂ e₂ hr₁ hr₂ he₁ he₂ hl₁ hl₂ R₁ R₂
+  (small_gain A₁ B₁ C₁ A₂ B₂ C₂ D₂ hA₁ hB₁ hC₁ hA₂ hB₂ hC₂ hD₂ N₁ N₂
+    η₁ η₂ h₁ h₂ hsmall t₀ ht₀ r₁ e₁ r₂ e₂ hr₁ hr₂ he₁ he₂ hl₁ hl₂ R₁ R₂
     hR₁ hR₂ t ht).2.1
 
 -- Small-gain theorem: the bound on y₁
@@ -3984,8 +3715,8 @@ theorem small_gain_y₁_le {n₁ n₂ m₁ m₂ : ℕ} (A₁ : ℝ → Matrix (F
     (R₁ R₂ : ℝ) (hR₁ : ∀ t, t₀ ≤ t → N₁ (r₁ t) ≤ R₁) (hR₂ : ∀ t, t₀ ≤ t → N₂ (r₂ t) ≤ R₂) :
     ∀ t, t₀ ≤ t → N₂ (ltvZeroStateOutput A₁ B₁ C₁ (fun _ => 0) t₀ e₁ t) ≤
       η₁ * ((R₁ + η₂ * R₂) / (1 - η₁ * η₂)) := fun t ht =>
-  (small_gain A₁ B₁ C₁ A₂ B₂ C₂ D₂ hA₁ hB₁ hC₁ hA₂ hB₂ hC₂ hD₂ N₁ N₂ (isNorm_vectorNorm N₁)
-    (isNorm_vectorNorm N₂) η₁ η₂ h₁ h₂ hsmall t₀ ht₀ r₁ e₁ r₂ e₂ hr₁ hr₂ he₁ he₂ hl₁ hl₂ R₁ R₂
+  (small_gain A₁ B₁ C₁ A₂ B₂ C₂ D₂ hA₁ hB₁ hC₁ hA₂ hB₂ hC₂ hD₂ N₁ N₂
+    η₁ η₂ h₁ h₂ hsmall t₀ ht₀ r₁ e₁ r₂ e₂ hr₁ hr₂ he₁ he₂ hl₁ hl₂ R₁ R₂
     hR₁ hR₂ t ht).2.2.1
 
 -- Small-gain theorem: the bound on y₂
@@ -4029,12 +3760,12 @@ theorem small_gain_y₂_le {n₁ n₂ m₁ m₂ : ℕ} (A₁ : ℝ → Matrix (F
     (R₁ R₂ : ℝ) (hR₁ : ∀ t, t₀ ≤ t → N₁ (r₁ t) ≤ R₁) (hR₂ : ∀ t, t₀ ≤ t → N₂ (r₂ t) ≤ R₂) :
     ∀ t, t₀ ≤ t → N₁ (ltvZeroStateOutput A₂ B₂ C₂ D₂ t₀ e₂ t) ≤
       η₂ * ((R₂ + η₁ * R₁) / (1 - η₁ * η₂)) := fun t ht =>
-  (small_gain A₁ B₁ C₁ A₂ B₂ C₂ D₂ hA₁ hB₁ hC₁ hA₂ hB₂ hC₂ hD₂ N₁ N₂ (isNorm_vectorNorm N₁)
-    (isNorm_vectorNorm N₂) η₁ η₂ h₁ h₂ hsmall t₀ ht₀ r₁ e₁ r₂ e₂ hr₁ hr₂ he₁ he₂ hl₁ hl₂ R₁ R₂
+  (small_gain A₁ B₁ C₁ A₂ B₂ C₂ D₂ hA₁ hB₁ hC₁ hA₂ hB₂ hC₂ hD₂ N₁ N₂
+    η₁ η₂ h₁ h₂ hsmall t₀ ht₀ r₁ e₁ r₂ e₂ hr₁ hr₂ he₁ he₂ hl₁ hl₂ R₁ R₂
     hR₁ hR₂ t ht).2.2.2
 
 -- Robustness by small gain: uniform BIBO stability
-/-- If `‖Φ(t, τ)‖₂ ≤ Me^{-μ(t - τ)}` for `0 ≤ τ ≤ t` (`stm`, `matNorm2`), `μ > 0`, and
+/-- If `‖Φ(t, τ)‖₂ ≤ Me^{-μ(t - τ)}` for `0 ≤ τ ≤ t` (`stm`, the induced 2-norm), `μ > 0`, and
 `‖F(t)‖₂ ≤ β` for `t ≥ 0` with `β < μ/M`, then `ẋ = (A(t) + F(t))x + r`, `y = x` is uniformly BIBO
 stable (`IsUniformlyBIBOStable`). ControlLib's
 `ContinuousSystem.IsInfinitesimallyContractingOn.of_perturbation` covers only `M = 1`
@@ -4056,7 +3787,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \qquad
     \beta < \mu/M ,
     \]
-    in the induced $2$-norm (\cref{def:matNorm2}). Then the system
+    in the induced $2$-norm (\cref{ctds:eq:j-to-i-induced-norm}). Then the system
     $\dot x = (A(t) + F(t))x + r$, $y = x$ is uniformly BIBO stable
     (\cref{def:isUniformlyBIBOStable}).
 
@@ -4072,8 +3803,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 theorem isUniformlyBIBOStable_add_of_small_gain (A F : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) (hF : IsPiecewiseContinuousOn (Set.Ici 0) F)
     (M μ β : ℝ) (hμ : 0 < μ)
-    (hΦ : ∀ t τ : ℝ, 0 ≤ τ → τ ≤ t → matNorm2 (stm A t τ) ≤ M * Real.exp (-μ * (t - τ)))
-    (hFβ : ∀ t : ℝ, 0 ≤ t → matNorm2 (F t) ≤ β) (hβ : β < μ / M) :
+    (hΦ : ∀ t τ : ℝ, 0 ≤ τ → τ ≤ t → (lpNorm ℝ 2).opNorm (stm A t τ) ≤ M * Real.exp (-μ * (t - τ)))
+    (hFβ : ∀ t : ℝ, 0 ≤ t → (lpNorm ℝ 2).opNorm (F t) ≤ β) (hβ : β < μ / M) :
     IsUniformlyBIBOStable (fun t => A t + F t) (fun _ => (1 : Matrix (Fin n) (Fin n) ℝ))
       (fun _ => (1 : Matrix (Fin n) (Fin n) ℝ)) (fun _ => 0) :=
   (isBIBOStable_feedback_of_small_gain A F hA hF M μ β hμ hΦ hFβ hβ).1
@@ -4081,7 +3812,7 @@ theorem isUniformlyBIBOStable_add_of_small_gain (A F : ℝ → Matrix (Fin n) (F
 -- Robustness by small gain: the gain bound
 /-- Under the hypotheses of `isUniformlyBIBOStable_add_of_small_gain`, `(M/μ)/(1 - βM/μ)` is a
 uniform BIBO gain bound (`IsUniformBIBOGainBound`) of `ẋ = (A(t) + F(t))x + r`, `y = x` in the
-Euclidean norm `√(vᵀv)` on inputs and outputs.
+Euclidean norm on inputs and outputs.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Corollary 12.3. -/
@@ -4115,18 +3846,19 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 theorem isUniformBIBOGainBound_add_of_small_gain (A F : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) (hF : IsPiecewiseContinuousOn (Set.Ici 0) F)
     (M μ β : ℝ) (hμ : 0 < μ)
-    (hΦ : ∀ t τ : ℝ, 0 ≤ τ → τ ≤ t → matNorm2 (stm A t τ) ≤ M * Real.exp (-μ * (t - τ)))
-    (hFβ : ∀ t : ℝ, 0 ≤ t → matNorm2 (F t) ≤ β) (hβ : β < μ / M) :
+    (hΦ : ∀ t τ : ℝ, 0 ≤ τ → τ ≤ t → (lpNorm ℝ 2).opNorm (stm A t τ) ≤ M * Real.exp (-μ * (t - τ)))
+    (hFβ : ∀ t : ℝ, 0 ≤ t → (lpNorm ℝ 2).opNorm (F t) ≤ β) (hβ : β < μ / M) :
     IsUniformBIBOGainBound (fun t => A t + F t) (fun _ => (1 : Matrix (Fin n) (Fin n) ℝ))
-      (fun _ => (1 : Matrix (Fin n) (Fin n) ℝ)) (fun _ => 0) (fun v => √(v ⬝ᵥ v))
-      (fun v => √(v ⬝ᵥ v)) ((M / μ) / (1 - β * M / μ)) :=
+      (fun _ => (1 : Matrix (Fin n) (Fin n) ℝ)) (fun _ => 0) (lpNorm ℝ 2)
+      (lpNorm ℝ 2) ((M / μ) / (1 - β * M / μ)) :=
   (isBIBOStable_feedback_of_small_gain A F hA hF M μ β hμ hΦ hFβ hβ).2
 
 end PartsB
 
 section PartsC
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix intervalIntegral Filter Topology VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 
 variable {n m p : ℕ}
@@ -4144,12 +3876,13 @@ the log-norm (`M = 1`) bound for continuous `A`, `B`, `u`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 12.4. -/
-@[blueprint "thm:isISSWith-of-matNorm2-stm-le"
+@[blueprint "thm:isISSWith-of-opNorm-two-stm-le"
   (title := "ISS from uniform exponential stability")
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ and
     $B : \mathbb{R} \to \mathbb{R}^{n\times m}$ be piecewise continuous on $[0, \infty)$
     (\cref{def:isPiecewiseContinuousOn}), and let $b \in \mathbb{R}$ with
-    $\lVert B(t)\rVert_2 \le b$ for all $t \ge 0$ (\cref{def:matNorm2}). Let $M, \mu \in
+    $\lVert B(t)\rVert_2 \le b$ for all $t \ge 0$ (\cref{ctds:eq:j-to-i-induced-norm}). Let $M, \mu
+    \in
     \mathbb{R}$ with $\mu > 0$, and suppose the state transition matrix $\Phi$ of
     $\dot x = A(t)x$ (\cref{def:stm}) satisfies
     \[
@@ -4169,12 +3902,14 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \le Me^{-\mu(t - t_0)}\lVert x(t_0)\rVert_2 + MbU\int_{t_0}^te^{-\mu(t - \tau)}\,d\tau ,
     \]
     and the last integral is $(1 - e^{-\mu(t - t_0)})/\mu \le 1/\mu$. -/)]
-theorem isISSWith_of_matNorm2_stm_le (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
+theorem isISSWith_of_opNorm_two_stm_le (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (B : ℝ → Matrix (Fin n) (Fin m) ℝ)
     (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) (hB : IsPiecewiseContinuousOn (Set.Ici 0) B)
-    (b : ℝ) (hb : ∀ t : ℝ, 0 ≤ t → matNorm2 (B t) ≤ b) (M μ : ℝ) (hμ : 0 < μ)
-    (hΦ : ∀ t τ : ℝ, 0 ≤ τ → τ ≤ t → matNorm2 (stm A t τ) ≤ M * Real.exp (-μ * (t - τ))) :
-    IsISSWith A B (fun v => √(v ⬝ᵥ v)) (fun v => √(v ⬝ᵥ v)) M μ (M * b / μ) :=
+    (b : ℝ) (hb : ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (B t) ≤
+        b) (M μ : ℝ) (hμ : 0 < μ)
+    (hΦ : ∀ t τ : ℝ, 0 ≤ τ → τ ≤ t → (lpNorm ℝ 2).opNorm (stm A t τ) ≤
+        M * Real.exp (-μ * (t - τ))) :
+    IsISSWith A B (lpNorm ℝ 2) (lpNorm ℝ 2) M μ (M * b / μ) :=
   (isISSWith_of_stm_exp_bound (p := 0) A B hA hB b hb).1 M μ hμ hΦ
 
 -- ISS implies uniform exponential stability
@@ -4187,12 +3922,12 @@ the same conclusion in two steps,
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 12.4. -/
-@[blueprint "thm:exists-matNorm2-stm-le-exp-of-isISS"
+@[blueprint "thm:exists-opNorm-two-stm-le-exp-of-isISS"
   (title := "ISS implies uniform exponential stability")
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ and
     $B : \mathbb{R} \to \mathbb{R}^{n\times m}$ be piecewise continuous on $[0, \infty)$
     (\cref{def:isPiecewiseContinuousOn}), and let $b \in \mathbb{R}$ with
-    $\lVert B(t)\rVert_2 \le b$ for all $t \ge 0$ (\cref{def:matNorm2}). If
+    $\lVert B(t)\rVert_2 \le b$ for all $t \ge 0$ (\cref{ctds:eq:j-to-i-induced-norm}). If
     $\dot x = A(t)x + B(t)u$ is input-to-state stable (\cref{def:isISS}), there are
     $M, \mu \in \mathbb{R}$ with $\mu > 0$ such that the state transition matrix $\Phi$ of
     $\dot x = A(t)x$ (\cref{def:stm}) satisfies
@@ -4208,12 +3943,13 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $x(t) = \Phi(t, \tau)v$ solves the system on $[\tau, \infty)$, so
     $\lVert \Phi(t, \tau)v\rVert_2 \le Me^{-\mu(t - \tau)}\lVert v\rVert_2$ for $t \ge \tau$,
     which bounds the induced norm. -/)]
-theorem exists_matNorm2_stm_le_exp_of_isISS (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
+theorem exists_opNorm_two_stm_le_exp_of_isISS (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (B : ℝ → Matrix (Fin n) (Fin m) ℝ)
     (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) (hB : IsPiecewiseContinuousOn (Set.Ici 0) B)
-    (b : ℝ) (hb : ∀ t : ℝ, 0 ≤ t → matNorm2 (B t) ≤ b) (h : IsISS A B) :
+    (b : ℝ) (hb : ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (B t) ≤
+        b) (h : IsISS A B) :
     ∃ M μ : ℝ, 0 < μ ∧
-      ∀ t τ : ℝ, 0 ≤ τ → τ ≤ t → matNorm2 (stm A t τ) ≤ M * Real.exp (-μ * (t - τ)) :=
+      ∀ t τ : ℝ, 0 ≤ τ → τ ≤ t → (lpNorm ℝ 2).opNorm (stm A t τ) ≤ M * Real.exp (-μ * (t - τ)) :=
   (isISSWith_of_stm_exp_bound (p := 0) A B hA hB b hb).2.1 h
 
 -- ISS with bounded output matrices implies uniform BIBO stability
@@ -4231,7 +3967,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $B : \mathbb{R} \to \mathbb{R}^{n\times m}$, $C : \mathbb{R} \to \mathbb{R}^{p\times n}$ and
     $D : \mathbb{R} \to \mathbb{R}^{p\times m}$ be piecewise continuous on $[0, \infty)$
     (\cref{def:isPiecewiseContinuousOn}), and let $b, M, \mu, \gamma, c, d \in \mathbb{R}$ with
-    $M \ge 1$, $\mu > 0$, and, for all $t \ge 0$ (\cref{def:matNorm2}),
+    $M \ge 1$, $\mu > 0$, and, for all $t \ge 0$ (\cref{ctds:eq:j-to-i-induced-norm}),
     \[
     \lVert B(t)\rVert_2 \le b , \qquad \lVert C(t)\rVert_2 \le c , \qquad
     \lVert D(t)\rVert_2 \le d .
@@ -4252,12 +3988,13 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 theorem isUniformlyBIBOStable_of_isISSWith (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (B : ℝ → Matrix (Fin n) (Fin m) ℝ)
     (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) (hB : IsPiecewiseContinuousOn (Set.Ici 0) B)
-    (b : ℝ) (hb : ∀ t : ℝ, 0 ≤ t → matNorm2 (B t) ≤ b)
+    (b : ℝ) (hb : ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (B t) ≤ b)
     (C : ℝ → Matrix (Fin p) (Fin n) ℝ) (D : ℝ → Matrix (Fin p) (Fin m) ℝ) (M μ γ c d : ℝ)
     (hC : IsPiecewiseContinuousOn (Set.Ici 0) C) (hD : IsPiecewiseContinuousOn (Set.Ici 0) D)
     (hM : 1 ≤ M) (hμ : 0 < μ)
-    (hiss : IsISSWith A B (fun v => √(v ⬝ᵥ v)) (fun v => √(v ⬝ᵥ v)) M μ γ)
-    (hc : ∀ t : ℝ, 0 ≤ t → matNorm2 (C t) ≤ c) (hd : ∀ t : ℝ, 0 ≤ t → matNorm2 (D t) ≤ d) :
+    (hiss : IsISSWith A B (lpNorm ℝ 2) (lpNorm ℝ 2) M μ γ)
+    (hc : ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (C t) ≤ c) (hd : ∀ t : ℝ, 0 ≤
+        t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (D t) ≤ d) :
     IsUniformlyBIBOStable A B C D :=
   ((isISSWith_of_stm_exp_bound A B hA hB b hb).2.2 C D M μ γ c d hC hD hM hμ hiss hc hd).1
 
@@ -4276,7 +4013,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $B : \mathbb{R} \to \mathbb{R}^{n\times m}$, $C : \mathbb{R} \to \mathbb{R}^{p\times n}$ and
     $D : \mathbb{R} \to \mathbb{R}^{p\times m}$ be piecewise continuous on $[0, \infty)$
     (\cref{def:isPiecewiseContinuousOn}), and let $b, M, \mu, \gamma, c, d \in \mathbb{R}$ with
-    $M \ge 1$, $\mu > 0$, and, for all $t \ge 0$ (\cref{def:matNorm2}),
+    $M \ge 1$, $\mu > 0$, and, for all $t \ge 0$ (\cref{ctds:eq:j-to-i-induced-norm}),
     \[
     \lVert B(t)\rVert_2 \le b , \qquad \lVert C(t)\rVert_2 \le c , \qquad
     \lVert D(t)\rVert_2 \le d .
@@ -4302,13 +4039,14 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 theorem isUniformBIBOGainBound_of_isISSWith (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (B : ℝ → Matrix (Fin n) (Fin m) ℝ)
     (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) (hB : IsPiecewiseContinuousOn (Set.Ici 0) B)
-    (b : ℝ) (hb : ∀ t : ℝ, 0 ≤ t → matNorm2 (B t) ≤ b)
+    (b : ℝ) (hb : ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (B t) ≤ b)
     (C : ℝ → Matrix (Fin p) (Fin n) ℝ) (D : ℝ → Matrix (Fin p) (Fin m) ℝ) (M μ γ c d : ℝ)
     (hC : IsPiecewiseContinuousOn (Set.Ici 0) C) (hD : IsPiecewiseContinuousOn (Set.Ici 0) D)
     (hM : 1 ≤ M) (hμ : 0 < μ)
-    (hiss : IsISSWith A B (fun v => √(v ⬝ᵥ v)) (fun v => √(v ⬝ᵥ v)) M μ γ)
-    (hc : ∀ t : ℝ, 0 ≤ t → matNorm2 (C t) ≤ c) (hd : ∀ t : ℝ, 0 ≤ t → matNorm2 (D t) ≤ d) :
-    IsUniformBIBOGainBound A B C D (fun v => √(v ⬝ᵥ v)) (fun v => √(v ⬝ᵥ v)) (c * γ + d) :=
+    (hiss : IsISSWith A B (lpNorm ℝ 2) (lpNorm ℝ 2) M μ γ)
+    (hc : ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (C t) ≤ c) (hd : ∀ t : ℝ, 0 ≤
+        t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (D t) ≤ d) :
+    IsUniformBIBOGainBound A B C D (lpNorm ℝ 2) (lpNorm ℝ 2) (c * γ + d) :=
   ((isISSWith_of_stm_exp_bound A B hA hB b hb).2.2 C D M μ γ c d hC hD hM hμ hiss hc hd).2
 
 -- LTI systems: Hurwitz iff ISS
@@ -4330,8 +4068,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)
   (proof := /-- If $A$ is Hurwitz, there are $M \ge 1$ and $\mu > 0$ with
     $\lVert e^{At}\rVert_2 \le Me^{-\mu t}$ for $t \ge 0$; since $\Phi(t, \tau) = e^{A(t - \tau)}$
-    (\cref{def:stm}), \cref{thm:isISSWith-of-matNorm2-stm-le} gives the input-to-state bound with
-    gain $M\lVert B\rVert_2/\mu \ge 0$. Conversely, \cref{thm:exists-matNorm2-stm-le-exp-of-isISS}
+    (\cref{def:stm}), \cref{thm:isISSWith-of-opNorm-two-stm-le} gives the input-to-state bound with
+    gain $M\lVert B\rVert_2/\mu \ge 0$. Conversely, \cref{thm:exists-opNorm-two-stm-le-exp-of-isISS}
     gives $\lVert e^{At}\rVert_2 \le Me^{-\mu t} \to 0$, so the origin of $\dot x = Ax$ is
     asymptotically stable and $A$ is Hurwitz. -/)]
 theorem isHurwitz_iff_isISS_const (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) :
@@ -4398,12 +4136,12 @@ with that gain and some `M' ≥ 1`, `μ' > 0`. ControlLib's
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Corollary 12.2. -/
-@[blueprint "thm:isISSWith-const-of-matNorm2-exp-le"
+@[blueprint "thm:isISSWith-const-of-opNorm-two-exp-le"
   (title := "LTI systems: an explicit ISS gain")
   (latexEnv := "corollary")
   (statement := /-- Let $A \in \mathbb{R}^{n\times n}$ be Hurwitz
     (\cref{def:stability-isHurwitz}), $B \in \mathbb{R}^{n\times m}$, and $M, \mu \in \mathbb{R}$
-    with $\mu > 0$ and (\cref{def:matNorm2})
+    with $\mu > 0$ and (\cref{ctds:eq:j-to-i-induced-norm})
     \[
     \lVert e^{At}\rVert_2 \le Me^{-\mu t} \qquad \text{for all } t \ge 0 .
     \]
@@ -4415,14 +4153,16 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Corollary~12.2.
   -/)
   (proof := /-- Since $\Phi(t, \tau) = e^{A(t - \tau)}$ (\cref{def:stm}),
-    \cref{thm:isISSWith-of-matNorm2-stm-le} with $b = \lVert B\rVert_2$ gives the bound with
+    \cref{thm:isISSWith-of-opNorm-two-stm-le} with $b = \lVert B\rVert_2$ gives the bound with
     constants $M$, $\mu$ and $\gamma = M\lVert B\rVert_2/\mu$; replacing $M$ by
     $M' = \max\{M, 1\}$ in the first term only weakens it. -/)]
-theorem isISSWith_const_of_matNorm2_exp_le (A : Matrix (Fin n) (Fin n) ℝ)
+theorem isISSWith_const_of_opNorm_two_exp_le (A : Matrix (Fin n) (Fin n) ℝ)
     (B : Matrix (Fin n) (Fin m) ℝ) (M μ : ℝ) (hμ : 0 < μ) (hA : IsHurwitz A)
-    (hb : ∀ t : ℝ, 0 ≤ t → matNorm2 (NormedSpace.exp ((t : ℝ) • A)) ≤ M * Real.exp (-μ * t)) :
+    (hb : ∀ t : ℝ, 0 ≤ t → (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • A)) ≤
+        M * Real.exp (-μ * t)) :
     ∃ M' ≥ (1 : ℝ), ∃ μ' > (0 : ℝ), IsISSWith (fun _ => A) (fun _ => B)
-      (fun v => √(v ⬝ᵥ v)) (fun v => √(v ⬝ᵥ v)) M' μ' (M * matNorm2 B / μ) := by
+      (lpNorm ℝ 2) (lpNorm ℝ 2) M' μ'
+        (M * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) B / μ) := by
   obtain ⟨M', μ', hM', hμ', h⟩ := (isISS_const_iff_isHurwitz A B).2.2 M μ hμ hA hb
   exact ⟨M', hM', μ', hμ', h⟩
 
@@ -4449,7 +4189,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     (\cref{def:isPiecewiseContinuousOn}), and let $x$ be a solution of $\dot x = Ax + Bu$ on
     $[t_0, \infty)$ (\cref{def:isLTVForcedSolutionOn}). If $t \ge t_0$ and $x$ has derivative
     $Ax(t) + Bu(t)$ within $[t_0, \infty)$ at $t$, then $V(s) = x(s)^{\mathsf T}Px(s)$ has a
-    derivative $\dot V(t)$ within $[t_0, \infty)$ at $t$ with (\cref{def:matNorm2})
+    derivative $\dot V(t)$ within $[t_0, \infty)$ at $t$ with (\cref{ctds:eq:j-to-i-induced-norm})
     \[
     \dot V(t) \le -q\lVert x(t)\rVert_2^2 + 2\lVert PB\rVert_2\lVert x(t)\rVert_2\lVert
     u(t)\rVert_2 .
@@ -4476,8 +4216,8 @@ theorem exists_hasDerivWithinAt_quadForm_le_of_lyapunov_eq (A : Matrix (Fin n) (
     (hx : IsLTVForcedSolutionOn (Set.Ici t₀) (fun _ => A) (fun _ => B) u x) (t : ℝ) (ht : t₀ ≤ t)
     (hxt : HasDerivWithinAt x (A *ᵥ x t + B *ᵥ u t) (Set.Ici t₀) t) :
     ∃ V' : ℝ, HasDerivWithinAt (fun s => x s ⬝ᵥ (P *ᵥ x s)) V' (Set.Ici t₀) t ∧
-      V' ≤ -(⨅ i, lamQ i) * (x t ⬝ᵥ x t) +
-        2 * matNorm2 (P * B) * √(x t ⬝ᵥ x t) * √(u t ⬝ᵥ u t) :=
+      V' ≤ -(⨅ i, lamQ i) * lpNorm ℝ 2 (x t) ^ 2 +
+        2 * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (P * B) * lpNorm ℝ 2 (x t) * lpNorm ℝ 2 (u t) :=
   (isISSWith_of_lyapunov_eq A B P Q hA hQ hP hlyap lamP lamQ hlamP hlamQ).1 t₀ u x hu hx t ht hxt
 
 -- ISS from a quadratic Lyapunov function: the bound on solutions
@@ -4490,7 +4230,7 @@ an inexplicit class-KL decay term.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 12.5. -/
-@[blueprint "thm:sqrt-dotProduct-le-max-of-lyapunov-eq"
+@[blueprint "thm:lpNorm-two-le-max-of-lyapunov-eq"
   (title := "ISS from a quadratic Lyapunov function: the bound on solutions")
   (statement := /-- Let $A \in \mathbb{R}^{n\times n}$ be Hurwitz
     (\cref{def:stability-isHurwitz}), $B \in \mathbb{R}^{n\times m}$, and let
@@ -4502,7 +4242,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $u : \mathbb{R} \to \mathbb{R}^m$ be piecewise continuous on $[t_0, \infty)$
     (\cref{def:isPiecewiseContinuousOn}) with $\lVert u(t)\rVert_2 \le U$ for $t \ge t_0$, and
     let $x$ be a solution of $\dot x = Ax + Bu$ on $[t_0, \infty)$
-    (\cref{def:isLTVForcedSolutionOn}). Then, for all $t \ge t_0$ (\cref{def:matNorm2}),
+    (\cref{def:isLTVForcedSolutionOn}). Then, for all $t \ge t_0$
+    (\cref{ctds:eq:j-to-i-induced-norm}),
     \[
     \lVert x(t)\rVert_2 \le \sqrt{\frac{\lambda_{\max}}{\lambda_{\min}}}\;
     \max\Bigl\{e^{-\frac{q}{4\lambda_{\max}}(t - t_0)}\lVert x(t_0)\rVert_2,\
@@ -4522,7 +4263,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $V(t) \le \max\{e^{-\frac{q}{2\lambda_{\max}}(t - t_0)}V(t_0), \lambda_{\max}r^2\}$, and
     $\lambda_{\min}\lVert x\rVert_2^2 \le V \le \lambda_{\max}\lVert x\rVert_2^2$ turns this into
     the stated bound on taking square roots. -/)]
-theorem sqrt_dotProduct_le_max_of_lyapunov_eq (A : Matrix (Fin n) (Fin n) ℝ)
+theorem lpNorm_two_le_max_of_lyapunov_eq (A : Matrix (Fin n) (Fin n) ℝ)
     (B : Matrix (Fin n) (Fin m) ℝ) (P Q : Matrix (Fin n) (Fin n) ℝ) (hA : IsHurwitz A)
     (hQ : Q.PosDef) (hP : P.PosDef) (hlyap : Aᵀ * P + P * A = -Q) (lamP lamQ : Fin n → ℝ)
     (hlamP : P.charpoly = ∏ i, (Polynomial.X - Polynomial.C (lamP i)))
@@ -4530,10 +4271,10 @@ theorem sqrt_dotProduct_le_max_of_lyapunov_eq (A : Matrix (Fin n) (Fin n) ℝ)
     (t₀ U : ℝ) (u : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ)
     (hu : IsPiecewiseContinuousOn (Set.Ici t₀) u)
     (hx : IsLTVForcedSolutionOn (Set.Ici t₀) (fun _ => A) (fun _ => B) u x)
-    (hU : ∀ t, t₀ ≤ t → √(u t ⬝ᵥ u t) ≤ U) (t : ℝ) (ht : t₀ ≤ t) :
-    √(x t ⬝ᵥ x t) ≤ √((⨆ i, lamP i) / (⨅ i, lamP i)) *
-      max (Real.exp (-((⨅ i, lamQ i) / (4 * ⨆ i, lamP i)) * (t - t₀)) * √(x t₀ ⬝ᵥ x t₀))
-        (4 * matNorm2 (P * B) / (⨅ i, lamQ i) * U) :=
+    (hU : ∀ t, t₀ ≤ t → lpNorm ℝ 2 (u t) ≤ U) (t : ℝ) (ht : t₀ ≤ t) :
+    lpNorm ℝ 2 (x t) ≤ √((⨆ i, lamP i) / (⨅ i, lamP i)) *
+      max (Real.exp (-((⨅ i, lamQ i) / (4 * ⨆ i, lamP i)) * (t - t₀)) * lpNorm ℝ 2 (x t₀))
+        (4 * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (P * B) / (⨅ i, lamQ i) * U) :=
   (isISSWith_of_lyapunov_eq A B P Q hA hQ hP hlyap lamP lamQ hlamP hlamQ).2.1 t₀ U u x hu hx hU
     t ht
 
@@ -4556,7 +4297,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     and $\chi_Q(s) = \prod_i (s - \nu_i)$, and put $\lambda_{\max} = \max_i \lambda_i$,
     $\lambda_{\min} = \min_i \lambda_i$ and $q = \min_i \nu_i$. Then $\dot x = Ax + Bu$ satisfies
     the input-to-state bound in the Euclidean norms on states and inputs (\cref{def:isISSWith})
-    with constants (\cref{def:matNorm2})
+    with constants (\cref{ctds:eq:j-to-i-induced-norm})
     \[
     M = \sqrt{\frac{\lambda_{\max}}{\lambda_{\min}}} , \qquad
     \mu = \frac{q}{4\lambda_{\max}} , \qquad
@@ -4566,16 +4307,17 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Theorem~12.5.
   -/)
-  (proof := /-- By \cref{thm:sqrt-dotProduct-le-max-of-lyapunov-eq}, using that a maximum of two
+  (proof := /-- By \cref{thm:lpNorm-two-le-max-of-lyapunov-eq}, using that a maximum of two
     nonnegative numbers is at most their sum. -/)]
 theorem isISSWith_const_of_lyapunov_eq (A : Matrix (Fin n) (Fin n) ℝ)
     (B : Matrix (Fin n) (Fin m) ℝ) (P Q : Matrix (Fin n) (Fin n) ℝ) (hA : IsHurwitz A)
     (hQ : Q.PosDef) (hP : P.PosDef) (hlyap : Aᵀ * P + P * A = -Q) (lamP lamQ : Fin n → ℝ)
     (hlamP : P.charpoly = ∏ i, (Polynomial.X - Polynomial.C (lamP i)))
     (hlamQ : Q.charpoly = ∏ i, (Polynomial.X - Polynomial.C (lamQ i))) :
-    IsISSWith (fun _ => A) (fun _ => B) (fun v => √(v ⬝ᵥ v)) (fun v => √(v ⬝ᵥ v))
+    IsISSWith (fun _ => A) (fun _ => B) (lpNorm ℝ 2) (lpNorm ℝ 2)
       (√((⨆ i, lamP i) / (⨅ i, lamP i))) ((⨅ i, lamQ i) / (4 * ⨆ i, lamP i))
-      (√((⨆ i, lamP i) / (⨅ i, lamP i)) * (4 * matNorm2 (P * B) / (⨅ i, lamQ i))) :=
+      (√((⨆ i, lamP i) / (⨅ i, lamP i)) * (4 * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (P *
+          B) / (⨅ i, lamQ i))) :=
   (isISSWith_of_lyapunov_eq A B P Q hA hQ hP hlyap lamP lamQ hlamP hlamQ).2.2
 
 -- The bounded-real inequality: the dissipation bound

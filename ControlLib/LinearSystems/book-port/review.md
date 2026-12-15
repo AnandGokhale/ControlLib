@@ -324,11 +324,11 @@ lemma dtState_eq_pow_mulVec_add_sum {ι : Type*} [Fintype ι] (A : Matrix (Fin n
 
 ### 25. If ‖exp(tA)‖ → 0 then the linear system is asymptotically stable
 
-- [ ] `lem:isAsymptoticallyStable-linear-of-tendsto-matNorm2-expm` · [LTIStability.lean:2452](../../LinearSystems/LTIStability.lean#L2452)
+- [ ] `lem:isAsymptoticallyStable-linear-of-tendsto-opNorm-two-expm` · [LTIStability.lean:2452](../../LinearSystems/LTIStability.lean#L2452)
 
 ```lean
-theorem isAsymptoticallyStable_linear_of_tendsto_matNorm2_expm (A : Matrix (Fin n) (Fin n) ℝ)
-    (h : Tendsto (fun t => matNorm2 (NormedSpace.exp ((t : ℝ) • A))) atTop (𝓝 0)) :
+theorem isAsymptoticallyStable_linear_of_tendsto_opNorm_two_expm (A : Matrix (Fin n) (Fin n) ℝ)
+    (h : Tendsto (fun t => (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • A))) atTop (𝓝 0)) :
     IsAsymptoticallyStable (fun y => A *ᵥ y) Set.univ
 ```
 
@@ -441,3 +441,42 @@ The full list:
   keeps its own proof.
 - **Comments.** Some module comments still use names from the original project that never existed here
   (`wrapped by bellman`, `ihlqr_spec`).
+
+## 7. Norms
+
+`matNorm2`, `matNormInf`, `frobNorm`, `IsNorm` and `√(x ⬝ᵥ x)` are gone. The chapters use `lpNorm ℝ 2 x`, `opNorm` and
+`opNormFromTo`, and Mathlib's Frobenius norm. The chapters needed these general lemmas about norms:
+
+- [ ] `continuous` · [Defs.lean:454](../../Contraction/Norms/Defs.lean#L454): every norm of a finite-dimensional space is continuous
+- [ ] `tendsto_zero_iff` · [Defs.lean:468](../../Contraction/Norms/Defs.lean#L468): `N (f a) → 0` iff `f a → 0`
+- [ ] `isCompact_le` · [Defs.lean:483](../../Contraction/Norms/Defs.lean#L483): the closed balls of any norm are compact
+- [ ] `lpNorm_top_eq_norm` · [Defs.lean:529](../../Contraction/Norms/Defs.lean#L529): `‖x‖_∞` is Mathlib's norm of `x`
+- [ ] `norm_apply_le_lpNorm` · [Defs.lean:541](../../Contraction/Norms/Defs.lean#L541): `|xᵢ| ≤ ‖x‖_p`
+- [ ] `norm_le_lpNorm` · [Defs.lean:553](../../Contraction/Norms/Defs.lean#L553): `‖x‖_∞ ≤ ‖x‖_p`
+- [ ] `lpNorm_of_unique` · [Defs.lean:564](../../Contraction/Norms/Defs.lean#L564): with one entry, `‖x‖_p` is its modulus
+- [ ] `opNormFromTo_zero` · [Defs.lean:769](../../Contraction/Norms/Defs.lean#L769): `‖0‖ = 0`
+- [ ] `opNormFromTo_add_le` · [Defs.lean:785](../../Contraction/Norms/Defs.lean#L785): `‖A + B‖ ≤ ‖A‖ + ‖B‖`, rectangular
+- [ ] `opNormFromTo_mul_le` · [Defs.lean:807](../../Contraction/Norms/Defs.lean#L807): `‖A B‖ ≤ ‖A‖ ‖B‖`, rectangular, any three norms
+- [ ] `continuous_opNormFromTo` · [Defs.lean:826](../../Contraction/Norms/Defs.lean#L826): the induced norm is continuous in the matrix
+- [ ] `opNorm_zero` · [Defs.lean:905](../../Contraction/Norms/Defs.lean#L905): square case
+- [ ] `continuous_opNorm` · [Defs.lean:909](../../Contraction/Norms/Defs.lean#L909): square case
+- [ ] `lpNorm_two_le_sqrt_card_mul_norm` · [WeightedNorm.lean:761](../../Contraction/Norms/WeightedNorm.lean#L761): `‖x‖₂ ≤ √n ‖x‖_∞`
+- [ ] `norm_apply_le_opNormFromTo_lpNorm` · [WeightedNorm.lean:784](../../Contraction/Norms/WeightedNorm.lean#L784): `|bᵢⱼ| ≤ ‖B‖_{p→q}`
+- [ ] `opNormFromTo_lpNorm_top` · [WeightedNorm.lean:804](../../Contraction/Norms/WeightedNorm.lean#L804): `‖B‖_∞` is the largest absolute row sum, rectangular
+- [ ] `norm_mulVec_le_opNormFromTo_lpNorm_top` · [WeightedNorm.lean:850](../../Contraction/Norms/WeightedNorm.lean#L850): `‖B y‖_∞ ≤ ‖B‖_∞ ‖y‖_∞` with Mathlib's norm of vectors
+- [ ] `opNormFromTo_lpNorm_top_le_sum` · [WeightedNorm.lean:864](../../Contraction/Norms/WeightedNorm.lean#L864): `‖B‖_∞ ≤ ∑ |bᵢⱼ|`
+- [ ] `opNormFromTo_lpNorm_two_le` · [WeightedNorm.lean:882](../../Contraction/Norms/WeightedNorm.lean#L882): `‖B‖₂` is at most the Frobenius norm
+- [ ] `opNorm_lpNorm_two_le_card_mul` · [WeightedNorm.lean:902](../../Contraction/Norms/WeightedNorm.lean#L902): `|aᵢⱼ| ≤ c` gives `‖A‖₂ ≤ n c`
+
+Results whose statement changed by more than the notation:
+
+- [ ] `svd_lpNorm_two_first_col` (was `svd_first_col_ne_zero`): the first column of `V` has norm 1, not only `≠ 0`.
+- [ ] `summable_norm_apply_of_opNorm_two_lt_powRadius` and `isMatFunDefined_of_opNorm_two_lt_powRadius`: one statement over
+  `ℝ` or `ℂ` each, in place of a real and a complex one.
+- [ ] The Lyapunov bounds of the LTV chapter read `c₁ * lpNorm ℝ 2 x ^ 2 ≤ xᵀ P x ≤ c₂ * lpNorm ℝ 2 x ^ 2`.
+- [ ] `IsISSWith` and `IsUniformBIBOGainBound` take norms (`VectorNorm`), no longer arbitrary functions. The sup-norm cases
+  use `lpNorm ℝ ⊤`.
+- [ ] `isCTSolutionOn_const_exp_bound` (OutputRegulation): same statement, but the constant in the proof is now `‖C‖₂`, not `∑ |cᵢⱼ|`.
+
+Other names changed only in their norm part: `matNorm2` → `opNorm_two`, `matNormInf` → `opNorm_top`,
+`sqrt_dotProduct` → `lpNorm_two`, and the blueprint labels with them.

@@ -443,6 +443,49 @@ theorem _root_.VectorNorm.le_mul_norm (x : V) :
     N x ≤ ‖(continuousLinearEquiv N : V →L[𝕜] WithVectorNorm N)‖ * ‖x‖ :=
   (continuousLinearEquiv N : V →L[𝕜] WithVectorNorm N).le_opNorm x
 
+/-- **Any norm of a finite-dimensional normed space is continuous.** -/
+@[blueprint "lem:vectorNorm-continuous"
+  (title := "Any norm of a finite-dimensional space is continuous")
+  (latexEnv := "lemma")
+  (statement := /-- Let $V$ be a finite-dimensional normed space and $N$ a norm on $V$
+    (\cref{def:vectorNorm}).  Then $x \mapsto N(x)$ is continuous on $V$. -/)
+  (proof := /-- $N(x) = \|e x\|$, where $e$ is the identity of $V$ onto $V$ carrying $N$, a
+    homeomorphism (\cref{def:withVectorNorm-continuousLinearEquiv}). -/)]
+theorem _root_.VectorNorm.continuous : Continuous N :=
+  (continuousLinearEquiv N).continuous.norm
+
+/-- **A norm of a finite-dimensional space detects convergence to zero**: `N (f a) → 0` if and
+only if `f a → 0`. -/
+@[blueprint "lem:vectorNorm-tendsto-zero-iff"
+  (title := "Any norm of a finite-dimensional space detects convergence to zero")
+  (latexEnv := "lemma")
+  (statement := /-- Let $V$ be a finite-dimensional normed space, $N$ a norm on $V$
+    (\cref{def:vectorNorm}) and $f$ a function into $V$.  Then $N(f(a)) \to 0$ along a filter if
+    and only if $f(a) \to 0$ along it. -/)
+  (proof := /-- The norm of $V$ is at most a constant times $N$ (\cref{lem:vectorNorm-norm-le-mul}),
+    which gives one direction; the other is the continuity of $N$ at $0$
+    (\cref{lem:vectorNorm-continuous}). -/)]
+theorem _root_.VectorNorm.tendsto_zero_iff {α : Type*} {l : Filter α} {f : α → V} :
+    Filter.Tendsto (fun a => N (f a)) l (nhds 0) ↔ Filter.Tendsto f l (nhds 0) := by
+  refine ⟨fun h => squeeze_zero_norm (fun a => N.norm_le_mul (f a)) ?_, fun h => ?_⟩
+  · simpa using h.const_mul ‖((continuousLinearEquiv N).symm : WithVectorNorm N →L[𝕜] V)‖
+  · simpa [Function.comp_def] using (N.continuous.tendsto 0).comp h
+
+/-- **The closed balls of any norm of a finite-dimensional normed space are compact.** -/
+@[blueprint "lem:vectorNorm-isCompact-le"
+  (title := "The closed balls of any norm are compact")
+  (latexEnv := "lemma")
+  (statement := /-- Let $V$ be a finite-dimensional normed space, $N$ a norm on $V$
+    (\cref{def:vectorNorm}) and $r \in \mathbb{R}$.  Then $\{x \in V : N(x) \le r\}$ is
+    compact. -/)
+  (proof := /-- The set is closed, since $N$ is continuous (\cref{lem:vectorNorm-continuous}), and
+    bounded, by \cref{lem:vectorNorm-norm-le-mul}. -/)]
+theorem _root_.VectorNorm.isCompact_le (r : ℝ) : IsCompact {x | N x ≤ r} := by
+  have : ProperSpace V := FiniteDimensional.proper 𝕜 V
+  exact Metric.isCompact_of_isClosed_isBounded (isClosed_le N.continuous continuous_const)
+    (isBounded_iff_forall_norm_le.2 ⟨_, fun x hx => (N.norm_le_mul x).trans
+      (mul_le_mul_of_nonneg_left hx (norm_nonneg _))⟩)
+
 end WithVectorNorm
 
 namespace VectorNorm
@@ -474,6 +517,57 @@ omit [DecidableEq n] in
 /-- The ℓ∞ norm is the largest modulus of an entry. -/
 lemma lpNorm_top_apply (x : n → 𝕜) : lpNorm 𝕜 ⊤ x = ⨆ i, ‖x i‖ := by
   simp [PiLp.norm_eq_ciSup]
+
+omit [DecidableEq n] in
+/-- **The ℓ∞ norm is the sup norm** of `𝕜ⁿ`. -/
+@[blueprint "lem:vectorNorm-lpNorm-top-eq-norm"
+  (title := "The $\\ell_\\infty$ norm is the sup norm")
+  (latexEnv := "lemma")
+  (statement := /-- For $x \in \mathbb{K}^n$, $\|x\|_\infty$ (\cref{def:vectorNorm-lpNorm}) is the
+    norm of $x$ in the product space $\mathbb{K}^n$. -/)
+  (proof := /-- Both are $\max_i |x_i|$, and $0$ for $n = 0$. -/)]
+theorem lpNorm_top_eq_norm (x : n → 𝕜) : lpNorm 𝕜 ⊤ x = ‖x‖ :=
+  PiLp.norm_toLp x
+
+omit [DecidableEq n] in
+/-- **Every entry of a vector is at most its ℓᵖ norm**: `‖xᵢ‖ ≤ ‖x‖ₚ`. -/
+@[blueprint "lem:vectorNorm-norm-apply-le-lpNorm"
+  (title := "Every entry is at most the $\\ell_p$ norm")
+  (latexEnv := "lemma")
+  (statement := /-- For $p \in [1, \infty]$, $x \in \mathbb{K}^n$ and every $i$,
+    $|x_i| \le \|x\|_p$ (\cref{def:vectorNorm-lpNorm}). -/)
+  (proof := /-- For $p < \infty$, $|x_i|^p \le \sum_j |x_j|^p$; for $p = \infty$ the norm is the
+    largest modulus. -/)]
+theorem norm_apply_le_lpNorm (p : ENNReal) [Fact (1 ≤ p)] (x : n → 𝕜) (i : n) :
+    ‖x i‖ ≤ lpNorm 𝕜 p x := by
+  simpa using PiLp.norm_apply_le (WithLp.toLp p x) i
+
+omit [DecidableEq n] in
+/-- **The sup norm is at most every ℓᵖ norm**: `‖x‖ ≤ ‖x‖ₚ`. -/
+@[blueprint "lem:vectorNorm-norm-le-lpNorm"
+  (title := "The sup norm is at most every $\\ell_p$ norm")
+  (latexEnv := "lemma")
+  (statement := /-- For $p \in [1, \infty]$ and $x \in \mathbb{K}^n$, the norm of $x$ in the
+    product space $\mathbb{K}^n$ is at most $\|x\|_p$ (\cref{def:vectorNorm-lpNorm}). -/)
+  (proof := /-- It is the largest $|x_i|$; apply \cref{lem:vectorNorm-norm-apply-le-lpNorm}. -/)]
+theorem norm_le_lpNorm (p : ENNReal) [Fact (1 ≤ p)] (x : n → 𝕜) : ‖x‖ ≤ lpNorm 𝕜 p x :=
+  (pi_norm_le_iff_of_nonneg (apply_nonneg _ _)).2 (norm_apply_le_lpNorm p x)
+
+omit [DecidableEq n] in
+/-- **The ℓᵖ norm of a vector with one entry is the modulus of that entry.** -/
+@[blueprint "lem:vectorNorm-lpNorm-of-unique"
+  (title := "The $\\ell_p$ norm of a vector with one entry")
+  (latexEnv := "lemma")
+  (statement := /-- For $p \in [1, \infty]$ and $x \in \mathbb{K}^1$, $\|x\|_p = |x_1|$
+    (\cref{def:vectorNorm-lpNorm}). -/)
+  (proof := /-- $x = x_1 e_1$ and $\|e_1\|_p = 1$. -/)]
+theorem lpNorm_of_unique [Unique n] (p : ENNReal) [Fact (1 ≤ p)] (x : n → 𝕜) :
+    lpNorm 𝕜 p x = ‖x default‖ := by
+  classical
+  have hx : x = Pi.single default (x default) := by
+    ext i
+    rw [Subsingleton.elim i default, Pi.single_eq_same]
+  rw [hx, lpNorm_apply, PiLp.toLp_single, PiLp.norm_single, Pi.single_eq_same]
 
 omit [DecidableEq n] in
 /-- The `ℓ_∞` norm is at most every bound on the entries. -/
@@ -664,6 +758,82 @@ theorem opNormFromTo_le_bound {m k : Type*} [Fintype m] [DecidableEq m]
     opNormFromTo N₁ N₂ B ≤ C :=
   ContinuousLinearMap.opNorm_le_bound _ hC fun y => h y.vec
 
+/-- The norm of the zero matrix induced by two norms is `0`. -/
+@[blueprint "lem:vectorNorm-opNormFromTo-zero"
+  (title := "The induced norm of the zero matrix")
+  (latexEnv := "lemma")
+  (statement := /-- For norms $N_1$ on $\mathbb{K}^m$ and $N_2$ on $\mathbb{K}^k$,
+    $\|0\|_{N_1 \to N_2} = 0$ (\cref{ctds:eq:j-to-i-induced-norm}). -/)
+  (proof := /-- $0$ is a bound (\cref{lem:vectorNorm-opNormFromTo-le-bound}), and the norm is
+    nonnegative. -/), simp]
+theorem opNormFromTo_zero {m k : Type*} [Fintype m] [DecidableEq m]
+    (N₁ : VectorNorm 𝕜 (m → 𝕜)) (N₂ : VectorNorm 𝕜 (k → 𝕜)) :
+    opNormFromTo N₁ N₂ (0 : Matrix k m 𝕜) = 0 :=
+  le_antisymm (opNormFromTo_le_bound _ _ _ le_rfl fun y => by simp) (opNormFromTo_nonneg _ _ _)
+
+/-- **The triangle inequality** for the norm induced by two norms. -/
+@[blueprint "lem:vectorNorm-opNormFromTo-add-le"
+  (title := "The triangle inequality for the norm induced by two norms")
+  (latexEnv := "lemma")
+  (statement := /-- For norms $N_1$ on $\mathbb{K}^m$ and $N_2$ on $\mathbb{K}^k$ and
+    $A, B \in \mathbb{K}^{k \times m}$,
+    $\|A + B\|_{N_1 \to N_2} \le \|A\|_{N_1 \to N_2} + \|B\|_{N_1 \to N_2}$
+    (\cref{ctds:eq:j-to-i-induced-norm}). -/)
+  (proof := /-- $N_2(A y + B y) \le N_2(A y) + N_2(B y)$; bound each term by
+    \cref{lem:vectorNorm-le-opNormFromTo} and apply
+    \cref{lem:vectorNorm-opNormFromTo-le-bound}. -/)]
+theorem opNormFromTo_add_le {m k : Type*} [Fintype m] [DecidableEq m]
+    (N₁ : VectorNorm 𝕜 (m → 𝕜)) (N₂ : VectorNorm 𝕜 (k → 𝕜)) (A B : Matrix k m 𝕜) :
+    opNormFromTo N₁ N₂ (A + B) ≤ opNormFromTo N₁ N₂ A + opNormFromTo N₁ N₂ B :=
+  opNormFromTo_le_bound _ _ _ (add_nonneg (opNormFromTo_nonneg _ _ _) (opNormFromTo_nonneg _ _ _))
+    fun y => by
+      rw [add_mulVec, add_mul]
+      exact (map_add_le_add N₂ _ _).trans
+        (add_le_add (le_opNormFromTo _ _ _ _) (le_opNormFromTo _ _ _ _))
+
+/-- **The norm induced by two norms is submultiplicative**:
+`‖A B‖_{N₁→N₃} ≤ ‖A‖_{N₂→N₃} ‖B‖_{N₁→N₂}`. -/
+@[blueprint "lem:vectorNorm-opNormFromTo-mul-le"
+  (title := "The norm induced by two norms is submultiplicative")
+  (latexEnv := "lemma")
+  (statement := /-- For norms $N_1$ on $\mathbb{K}^m$, $N_2$ on $\mathbb{K}^l$ and $N_3$ on
+    $\mathbb{K}^k$, $A \in \mathbb{K}^{k \times l}$ and $B \in \mathbb{K}^{l \times m}$,
+    $\|A B\|_{N_1 \to N_3} \le \|A\|_{N_2 \to N_3} \, \|B\|_{N_1 \to N_2}$
+    (\cref{ctds:eq:j-to-i-induced-norm}). -/)
+  (proof := /-- $N_3(A B y) \le \|A\|_{N_2 \to N_3} N_2(B y)
+    \le \|A\|_{N_2 \to N_3} \|B\|_{N_1 \to N_2} N_1(y)$ by
+    \cref{lem:vectorNorm-le-opNormFromTo}; apply
+    \cref{lem:vectorNorm-opNormFromTo-le-bound}. -/)]
+theorem opNormFromTo_mul_le {m l k : Type*} [Fintype m] [DecidableEq m] [Fintype l]
+    [DecidableEq l] (N₁ : VectorNorm 𝕜 (m → 𝕜)) (N₂ : VectorNorm 𝕜 (l → 𝕜))
+    (N₃ : VectorNorm 𝕜 (k → 𝕜)) (A : Matrix k l 𝕜) (B : Matrix l m 𝕜) :
+    opNormFromTo N₁ N₃ (A * B) ≤ opNormFromTo N₂ N₃ A * opNormFromTo N₁ N₂ B :=
+  opNormFromTo_le_bound _ _ _ (mul_nonneg (opNormFromTo_nonneg _ _ _) (opNormFromTo_nonneg _ _ _))
+    fun y => by
+      rw [← mulVec_mulVec, mul_assoc]
+      exact (le_opNormFromTo _ _ _ _).trans
+        (mul_le_mul_of_nonneg_left (le_opNormFromTo _ _ _ _) (opNormFromTo_nonneg _ _ _))
+
+/-- **The norm induced by two norms is a continuous function of the matrix.** -/
+@[blueprint "lem:vectorNorm-continuous-opNormFromTo"
+  (title := "The norm induced by two norms is continuous")
+  (latexEnv := "lemma")
+  (statement := /-- For norms $N_1$ on $\mathbb{K}^m$ and $N_2$ on $\mathbb{K}^k$, the function
+    $B \mapsto \|B\|_{N_1 \to N_2}$ is continuous on $\mathbb{K}^{k \times m}$
+    (\cref{ctds:eq:j-to-i-induced-norm}). -/)
+  (proof := /-- The map from $B$ to the operator $y \mapsto B y$ is linear on a
+    finite-dimensional space, hence continuous, and the operator norm is continuous. -/)]
+theorem continuous_opNormFromTo {m k : Type*} [Fintype m] [DecidableEq m] [Finite k]
+    (N₁ : VectorNorm 𝕜 (m → 𝕜)) (N₂ : VectorNorm 𝕜 (k → 𝕜)) :
+    Continuous fun B : Matrix k m 𝕜 => opNormFromTo N₁ N₂ B := by
+  -- the matrix as an operator, linearly in the matrix
+  let T : Matrix k m 𝕜 →ₗ[𝕜] WithVectorNorm N₁ →L[𝕜] WithVectorNorm N₂ :=
+    { toFun := fun B => LinearMap.toContinuousLinearMap ((WithVectorNorm.equiv N₂).toLinearMap ∘ₗ
+        B.toLin' ∘ₗ (WithVectorNorm.equiv N₁).symm.toLinearMap)
+      map_add' := fun A B => by ext x : 1; simp
+      map_smul' := fun c A => by ext x : 1; simp }
+  exact T.continuous_of_finiteDimensional.norm
+
 /-- **The norm of a `1 × 1` matrix between absolute values**: with the norms `|·|` on `ℝ¹`,
 `‖B‖_{N₁→N₂} = |B₀₀|`, the absolute value of the one entry. -/
 @[blueprint "lem:vectorNorm-opNormFromTo-eq-abs"
@@ -729,6 +899,15 @@ lemma opNorm_le_iff (N : VectorNorm 𝕜 (n → 𝕜)) (A : Matrix n n 𝕜) {b 
 lemma opNorm_smul (N : VectorNorm 𝕜 (n → 𝕜)) (c : 𝕜) (A : Matrix n n 𝕜) :
     N.opNorm (c • A) = ‖c‖ * N.opNorm A := by
   rw [opNorm_def, opNorm_def, map_smul, norm_smul]
+
+/-- The induced norm of the zero matrix is `0`. -/
+@[simp]
+lemma opNorm_zero (N : VectorNorm 𝕜 (n → 𝕜)) : N.opNorm 0 = 0 :=
+  opNormFromTo_zero N N
+
+/-- The induced norm is a continuous function of the matrix. -/
+lemma continuous_opNorm (N : VectorNorm 𝕜 (n → 𝕜)) : Continuous N.opNorm :=
+  continuous_opNormFromTo N N
 
 /-- The triangle inequality for the induced norm. -/
 lemma opNorm_add_le (N : VectorNorm 𝕜 (n → 𝕜)) (A B : Matrix n n 𝕜) :

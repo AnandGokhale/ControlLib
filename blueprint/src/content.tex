@@ -1852,8 +1852,6 @@ singular values (Pappas, Chapter 4).
 
 \inputleannode{def:rectDiag}
 \inputleannode{def:isSVD}
-\inputleannode{def:matNorm2}
-\inputleannode{def:frobNorm}
 \inputleannode{thm:exists-svd}
 \inputleannode{thm:svd-lt-rank-iff}
 \inputleannode{thm:svd-charpoly-transpose-mul-self}
@@ -1861,10 +1859,10 @@ singular values (Pappas, Chapter 4).
 \inputleannode{thm:svd-rank-eq}
 \inputleannode{thm:svd-range-eq}
 \inputleannode{thm:svd-ker-eq}
-\inputleannode{thm:svd-matNorm2-eq}
-\inputleannode{thm:svd-frobNorm-eq}
-\inputleannode{thm:svd-first-col-ne-zero}
-\inputleannode{thm:svd-matNorm2-attained}
+\inputleannode{thm:svd-opNorm-two-eq}
+\inputleannode{thm:svd-frobenius-norm-eq}
+\inputleannode{thm:svd-lpNorm-two-first-col}
+\inputleannode{thm:svd-opNorm-two-attained}
 
 \subsection{Block matrices and quadratic forms}
 
@@ -3654,13 +3652,9 @@ exponential, sine and cosine.
 
 \inputleannode{thm:complexify-matFun}
 
-\inputleannode{thm:summable-abs-apply-of-matNorm2-lt-powRadius}
+\inputleannode{thm:summable-norm-apply-of-opNorm-two-lt-powRadius}
 
-\inputleannode{thm:isMatFunDefined-of-matNorm2-lt-powRadius}
-
-\inputleannode{thm:summable-norm-apply-of-complex-opNorm-lt-powRadius}
-
-\inputleannode{thm:isMatFunDefined-of-complex-opNorm-lt-powRadius}
+\inputleannode{thm:isMatFunDefined-of-opNorm-two-lt-powRadius}
 
 \inputleannode{thm:isMatFunDefined-of-powRadius-eq-top}
 
@@ -4267,9 +4261,9 @@ The derivative $\dot V$ along trajectories, Lyapunov's stability theorem, and ex
 
 \inputleannode{thm:isExponentiallyStable-of-quadratic-bounds}
 
-\inputleannode{thm:exists-nhds-sqrt-dotProduct-le-of-quadratic-bounds}
+\inputleannode{thm:exists-nhds-lpNorm-two-le-of-quadratic-bounds}
 
-\inputleannode{thm:sqrt-dotProduct-le-of-quadratic-bounds-univ}
+\inputleannode{thm:lpNorm-two-le-of-quadratic-bounds-univ}
 
 \inputleannode{thm:isGloballyExponentiallyStable-of-quadratic-bounds}
 
@@ -4298,13 +4292,13 @@ Stability of $\dot x = Ax$ and $x(t+1) = Ax(t)$, the Lyapunov equation, LaSalle'
 The spectrum form of Hurwitz and Schur matrices; asymptotic stability of a linear system is global; the growth bound $\lVert e^{At}\rVert_2 \le p(t)e^{\alpha t}$; semisimple eigenvalues; stability exactly when every eigenvalue has $\operatorname{Re}\lambda \le 0$ and those on the imaginary axis are semisimple.
 
 \inputleannode{thm:isHurwitz-iff-forall-mem-spectrum}
-\inputleannode{lem:isAsymptoticallyStable-linear-of-tendsto-matNorm2-expm}
+\inputleannode{lem:isAsymptoticallyStable-linear-of-tendsto-opNorm-two-expm}
 
 \inputleannode{thm:isSchur-iff-forall-mem-spectrum}
 
 \inputleannode{thm:isGloballyAsymptoticallyStable-linear-of-isAsymptoticallyStable}
 
-\inputleannode{thm:exists-poly-matNorm2-exp-smul-le}
+\inputleannode{thm:exists-poly-opNorm-two-exp-smul-le}
 
 \inputleannode{thm:isSemisimpleEigenvalue-iff-geoMult-eq-algMult}
 
@@ -4318,9 +4312,9 @@ Quadratic Lyapunov functions for $\dot x = Ax$; the solution $P = \int_0^\infty 
 
 \inputleannode{thm:isLyapunovStable-linear-of-lyapunov-posSemidef}
 
-\inputleannode{thm:sqrt-dotProduct-le-of-lyapunov-posSemidef}
+\inputleannode{thm:lpNorm-two-le-of-lyapunov-posSemidef}
 
-\inputleannode{thm:sqrt-dotProduct-le-exp-of-lyapunov-posDef}
+\inputleannode{thm:lpNorm-two-le-exp-of-lyapunov-posDef}
 
 \inputleannode{thm:integrableOn-exp-transpose-mul-mul-exp-apply}
 
@@ -4372,7 +4366,7 @@ If the Jacobian of $f$ at the origin is Hurwitz, the origin of $\dot x = f(x)$ i
 
 \inputleannode{thm:exists-ball-lieDeriv-quadForm-le-of-isHurwitz-jacX}
 
-\inputleannode{thm:exists-nhds-sqrt-dotProduct-le-of-isHurwitz-jacX}
+\inputleannode{thm:exists-nhds-lpNorm-two-le-of-isHurwitz-jacX}
 
 \section{Stability of linear time-varying systems}
 
@@ -4402,23 +4396,23 @@ Stability, uniform stability, (uniform) asymptotic stability and (uniform) expon
 
 \inputleannode{thm:isUniformlyAsymptoticallyStableLTV-iff-exponential}
 
-\inputleannode{thm:isUniformlyStableLTV-iff-matNorm2-stm-le}
+\inputleannode{thm:isUniformlyStableLTV-iff-opNorm-two-stm-le}
 
-\inputleannode{thm:sqrt-ltvSolution-le-mul-of-matNorm2-stm-le}
+\inputleannode{thm:lpNorm-two-ltvSolution-le-mul-of-opNorm-two-stm-le}
 
-\inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-matNorm2-stm-le}
+\inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-opNorm-two-stm-le}
 
-\inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-exists-matNorm2-stm-le}
+\inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-exists-opNorm-two-stm-le}
 
 \inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-exists-norm-stm-le}
 
-\inputleannode{thm:intervalIntegrable-matNorm2-stm}
+\inputleannode{thm:intervalIntegrable-opNorm-two-stm}
 
-\inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-integral-matNorm2-stm-le}
+\inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-integral-opNorm-two-stm-le}
 
-\inputleannode{thm:isUniformlyExponentiallyStableLTV-const-iff-integrableOn-matNorm2-exp}
+\inputleannode{thm:isUniformlyExponentiallyStableLTV-const-iff-integrableOn-opNorm-two-exp}
 
-\inputleannode{thm:isExponentiallyStableLTV-const-iff-integrableOn-matNorm2-exp}
+\inputleannode{thm:isExponentiallyStableLTV-const-iff-integrableOn-opNorm-two-exp}
 
 \subsection{Time-varying Lyapunov functions and robustness}
 
@@ -4438,11 +4432,11 @@ Uniformly bounded positive definite matrix functions; the derivative of $x^{\mat
 
 \inputleannode{thm:isUniformlyStableLTV-of-lyapunov-nonpos}
 
-\inputleannode{thm:sqrt-dotProduct-le-of-lyapunov-nonpos}
+\inputleannode{thm:lpNorm-two-le-of-lyapunov-nonpos}
 
 \inputleannode{thm:isUniformlyExponentiallyStableLTV-of-lyapunov-le-neg}
 
-\inputleannode{thm:sqrt-dotProduct-le-exp-of-lyapunov-le-neg}
+\inputleannode{thm:lpNorm-two-le-exp-of-lyapunov-le-neg}
 
 \inputleannode{thm:integrableOn-stm-transpose-mul-mul-stm-apply}
 
@@ -4464,11 +4458,11 @@ Uniformly bounded positive definite matrix functions; the derivative of $x^{\mat
 
 \inputleannode{thm:iInf-sub-two-mul-mul-iSup-pos-of-lt-div}
 
-\inputleannode{thm:isUniformlyExponentiallyStableLTV-const-add-of-matNorm2-le}
+\inputleannode{thm:isUniformlyExponentiallyStableLTV-const-add-of-opNorm-two-le}
 
-\inputleannode{thm:sqrt-dotProduct-le-exp-of-const-add-of-matNorm2-le}
+\inputleannode{thm:lpNorm-two-le-exp-of-const-add-of-opNorm-two-le}
 
-\inputleannode{thm:matNorm2-stm-add-le-of-matNorm2-le}
+\inputleannode{thm:opNorm-two-stm-add-le-of-opNorm-two-le}
 
 \inputleannode{thm:isUniformlyExponentiallyStableLTV-add-of-lt-div}
 
@@ -4498,13 +4492,13 @@ Uniform and uniform exponential stability of $x(t+1) = A(t)x(t)$, and Lyapunov's
 
 \inputleannode{thm:isUniformlyStableDTLTV-of-dtLyapunov-nonpos}
 
-\inputleannode{thm:matNorm2-dtSTM-le-sqrt-of-dtLyapunov-nonpos}
+\inputleannode{thm:opNorm-two-dtSTM-le-sqrt-of-dtLyapunov-nonpos}
 
 \inputleannode{thm:le-of-dtLyapunov-le-neg}
 
 \inputleannode{thm:isUniformlyExponentiallyStableDTLTV-of-dtLyapunov-le-neg}
 
-\inputleannode{thm:sqrt-dotProduct-le-rpow-of-dtLyapunov-le-neg}
+\inputleannode{thm:lpNorm-two-le-rpow-of-dtLyapunov-le-neg}
 
 \section{Input--output stability}
 
@@ -4514,7 +4508,6 @@ Bounded-input bounded-output stability of $\dot x = A(t)x + B(t)u$, $y = C(t)x +
 
 The impulse response, the zero-state output, uniform BIBO stability and its gain; the kernel characterization for time-varying systems, the impulse-response characterization for time-invariant systems, and the SISO gain.
 
-\inputleannode{def:matNormInf}
 
 \inputleannode{def:forcedOutput}
 
@@ -4606,9 +4599,9 @@ Input-to-state stability with exponential decay and linear gain, its Lyapunov ch
 
 \inputleannode{thm:exists-isLeast-l2GainBound}
 
-\inputleannode{thm:isISSWith-of-matNorm2-stm-le}
+\inputleannode{thm:isISSWith-of-opNorm-two-stm-le}
 
-\inputleannode{thm:exists-matNorm2-stm-le-exp-of-isISS}
+\inputleannode{thm:exists-opNorm-two-stm-le-exp-of-isISS}
 
 \inputleannode{thm:isUniformlyBIBOStable-of-isISSWith}
 
@@ -4620,11 +4613,11 @@ Input-to-state stability with exponential decay and linear gain, its Lyapunov ch
 
 \inputleannode{thm:isISS-const-iff-forall-isISS-const}
 
-\inputleannode{thm:isISSWith-const-of-matNorm2-exp-le}
+\inputleannode{thm:isISSWith-const-of-opNorm-two-exp-le}
 
 \inputleannode{thm:exists-hasDerivWithinAt-quadForm-le-of-lyapunov-eq}
 
-\inputleannode{thm:sqrt-dotProduct-le-max-of-lyapunov-eq}
+\inputleannode{thm:lpNorm-two-le-max-of-lyapunov-eq}
 
 \inputleannode{thm:isISSWith-const-of-lyapunov-eq}
 
@@ -5551,7 +5544,7 @@ The closed loop under state feedback, eigenvalue placement for controllable pair
 
 \inputleannode{thm:hasDerivWithinAt-quadForm-inv-slidingGramian}
 
-\inputleannode{thm:sqrt-ltvSolution-le-of-isUniformlyControllable}
+\inputleannode{thm:lpNorm-two-ltvSolution-le-of-isUniformlyControllable}
 
 \subsection{Stabilizability and deadbeat control}
 
@@ -5612,7 +5605,7 @@ State observers and the Luenberger observer, eigenvalue placement for observers 
 
 \inputleannode{thm:observableOn-iff-forall-isConjClosed-exists-charpoly-sub-mul-eq-prod}
 
-\inputleannode{thm:exists-sqrt-exp-sub-mul-mulVec-le-of-observableOn}
+\inputleannode{thm:exists-lpNorm-two-exp-sub-mul-mulVec-le-of-observableOn}
 
 \inputleannode{thm:observer-ackermann-charpoly-eq}
 
@@ -5638,7 +5631,7 @@ State observers and the Luenberger observer, eigenvalue placement for observers 
 
 \inputleannode{thm:posDef-obsSlidingGramian-iff-ltvObservableOn}
 
-\inputleannode{thm:sqrt-ltvSolution-le-obsSlidingGramian-observer}
+\inputleannode{thm:lpNorm-two-ltvSolution-le-obsSlidingGramian-observer}
 
 \inputleannode{thm:antitoneOn-quadForm-obsSlidingGramian-observer}
 
@@ -7475,7 +7468,14 @@ its operator and log norms relate to the unweighted ones.
 \inputleannode{def:withVectorNorm-continuousLinearEquiv}
 \inputleannode{lem:vectorNorm-norm-le-mul}
 \inputleannode{lem:vectorNorm-le-mul-norm}
+\inputleannode{lem:vectorNorm-continuous}
+\inputleannode{lem:vectorNorm-tendsto-zero-iff}
+\inputleannode{lem:vectorNorm-isCompact-le}
 \inputleannode{def:vectorNorm-lpNorm}
+\inputleannode{lem:vectorNorm-lpNorm-top-eq-norm}
+\inputleannode{lem:vectorNorm-norm-apply-le-lpNorm}
+\inputleannode{lem:vectorNorm-norm-le-lpNorm}
+\inputleannode{lem:vectorNorm-lpNorm-of-unique}
 \inputleannode{lem:vectorNorm-lpNorm-top-le}
 \inputleannode{lem:vectorNorm-lpNorm-two-sq-eq-dotProduct-self}
 \inputleannode{def:vectorNorm-weighted}
@@ -7485,6 +7485,10 @@ its operator and log norms relate to the unweighted ones.
 \inputleannode{lem:vectorNorm-opNormFromTo-nonneg}
 \inputleannode{lem:vectorNorm-le-opNormFromTo}
 \inputleannode{lem:vectorNorm-opNormFromTo-le-bound}
+\inputleannode{lem:vectorNorm-opNormFromTo-zero}
+\inputleannode{lem:vectorNorm-opNormFromTo-add-le}
+\inputleannode{lem:vectorNorm-opNormFromTo-mul-le}
+\inputleannode{lem:vectorNorm-continuous-opNormFromTo}
 \inputleannode{lem:vectorNorm-opNormFromTo-eq-abs}
 \inputleannode{def:vectorNorm-opNorm}
 \inputleannode{def:vectorNorm-logNorm}
@@ -7546,6 +7550,13 @@ other with constants depending on $n$.
 \inputleannode{ctds:eq:equivalent-ellp-norms:ii}
 \inputleannode{ctds:eq:equivalent-ellp-norms:iii}
 \inputleannode{ctds:eq:equivalent-ellp-norms:iv}
+\inputleannode{lem:vectorNorm-lpNorm-two-le-sqrt-card-mul-norm}
+\inputleannode{lem:vectorNorm-norm-apply-le-opNormFromTo-lpNorm}
+\inputleannode{thm:vectorNorm-opNormFromTo-lpNorm-top}
+\inputleannode{lem:vectorNorm-norm-mulVec-le-opNormFromTo-lpNorm-top}
+\inputleannode{lem:vectorNorm-opNormFromTo-lpNorm-top-le-sum}
+\inputleannode{lem:vectorNorm-opNormFromTo-lpNorm-two-le}
+\inputleannode{lem:vectorNorm-opNorm-lpNorm-two-le-card-mul}
 \inputleannode{lem:vectorNorm-abs-dotProduct-le-lpNorm-mul}
 \inputleannode{lem:vectorNorm-exists-dotProduct-eq-lpNorm}
 

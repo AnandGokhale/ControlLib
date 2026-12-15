@@ -3490,7 +3490,8 @@ end S23
 
 section SChap
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix intervalIntegral Filter Topology VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 attribute [-simp] Matrix.transpose_of
@@ -3920,13 +3921,12 @@ theorem trb_forcedOutput_bound {k : ℕ} (A : Matrix (Fin k) (Fin k) ℝ)
       ∀ t ∈ Set.Icc 0 T, forcedOutput A B C 0 0 w t ⬝ᵥ forcedOutput A B C 0 0 w t ≤
         K * ∫ τ in Set.Ioc 0 T, w τ ⬝ᵥ w τ := by
   obtain ⟨M, hM⟩ := isCompact_Icc.exists_bound_of_continuousOn
-    ((continuous_matNormInf.comp (continuous_impulse A B C)).continuousOn (s := Set.Icc 0 T))
+    (((continuous_opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤)).comp (continuous_impulse A B
+        C)).continuousOn (s := Set.Icc 0 T))
   have hM0 : 0 ≤ M := (norm_nonneg _).trans (hM 0 ⟨le_rfl, hT⟩)
-  have hMb : ∀ s ∈ Set.Icc 0 T, matNormInf (C * NormedSpace.exp ((s : ℝ) • A) * B) ≤ M := fun s hs
-      => by
-    have h := hM s hs
-    rw [Function.comp_apply, Real.norm_eq_abs] at h
-    exact (le_abs_self _).trans h
+  have hMb : ∀ s ∈ Set.Icc 0 T,
+      opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C * NormedSpace.exp ((s : ℝ) • A) * B) ≤ M :=
+    fun s hs => (le_abs_self _).trans (hM s hs)
   refine ⟨p * M ^ 2 * T, by positivity, fun w hw t ht => ?_⟩
   have : IsFiniteMeasure (volume.restrict (Set.Ioc (0 : ℝ) T)) :=
     isFiniteMeasure_restrict.2 measure_Ioc_lt_top.ne
@@ -3943,7 +3943,7 @@ theorem trb_forcedOutput_bound {k : ℕ} (A : Matrix (Fin k) (Fin k) ℝ)
       (intervalIntegrable_iff_integrableOn_Ioc_of_le ht.1).2 (hwt.norm.const_mul M)
     calc ‖y‖ ≤ ∫ τ in (0)..t, M * ‖w τ‖ :=
           intervalIntegral.norm_integral_le_of_norm_le ht.1 (Eventually.of_forall fun τ hτ =>
-            (norm_mulVec_le_matNormInf _ _).trans (mul_le_mul_of_nonneg_right
+            (norm_mulVec_le_opNormFromTo_lpNorm_top _ _).trans (mul_le_mul_of_nonneg_right
               (hMb (t - τ) ⟨by linarith [hτ.2], by linarith [hτ.1, ht.2]⟩) (norm_nonneg _))) hb
       _ = M * ∫ τ in Set.Ioc 0 t, ‖w τ‖ := by
           rw [intervalIntegral.integral_const_mul, intervalIntegral.integral_of_le ht.1]

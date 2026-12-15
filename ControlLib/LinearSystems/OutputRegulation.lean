@@ -115,7 +115,8 @@ end S10
 
 section S15
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix intervalIntegral Filter Topology VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
@@ -129,7 +130,7 @@ theorem tfae_isAsymptoticallyStable_linear (A : Matrix (Fin n) (Fin n) ℝ) :
     List.TFAE
       [IsAsymptoticallyStable (fun y => A *ᵥ y) Set.univ,
         IsGloballyExponentiallyStable (fun y => A *ᵥ y) Set.univ,
-        Tendsto (fun t => matNorm2 (NormedSpace.exp ((t : ℝ) • A))) atTop (𝓝 0),
+        Tendsto (fun t => (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • A))) atTop (𝓝 0),
         ∀ lam ∈ spectrum ℂ (complexify A), lam.re < 0,
         ∀ Q : Matrix (Fin n) (Fin n) ℝ, Q.PosDef →
           ∃ P : Matrix (Fin n) (Fin n) ℝ, (Pᵀ = P ∧ Aᵀ * P + P * A = -Q) ∧ P.PosDef ∧
@@ -138,19 +139,20 @@ theorem tfae_isAsymptoticallyStable_linear (A : Matrix (Fin n) (Fin n) ℝ) :
   tfae_have 1 → 2 := fun h => (isGloballyExponentiallyStable_linear_of_asymptotic A h).1
   tfae_have 2 → 3 := by
     rintro ⟨M, μ, hM, hμ, h⟩
-    have hb : ∀ t, 0 ≤ t → matNorm2 (NormedSpace.exp ((t : ℝ) • A)) ≤ M * Real.exp (-μ * t) := fun
+    have hb : ∀ t, 0 ≤ t → (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • A)) ≤
+        M * Real.exp (-μ * t) := fun
         t ht =>
-      matNorm2_le_of_bound _ _ (by positivity) fun v => by
+      opNorm_le_bound _ _ (by positivity) fun v => by
         have := (h v).2 _ (isODESolutionOn_expm_mulVec A v) (by simp) t ht
         simpa [expm_zero] using this
     have h1 : Tendsto (fun t : ℝ => M * Real.exp (-μ * t)) atTop (𝓝 0) := by
       simpa using (Real.tendsto_exp_atBot.comp
         (tendsto_id.const_mul_atTop_of_neg (by linarith : -μ < 0))).const_mul M
     refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds h1
-      (Eventually.of_forall fun t => matNorm2_nonneg _) ?_
+      (Eventually.of_forall fun t => opNorm_nonneg _ _) ?_
     filter_upwards [eventually_ge_atTop 0] with t ht
     exact hb t ht
-  tfae_have 3 → 1 := isAsymptoticallyStable_linear_of_tendsto_matNorm2_expm A
+  tfae_have 3 → 1 := isAsymptoticallyStable_linear_of_tendsto_opNorm_two_expm A
   tfae_have 1 ↔ 4 := by
     rw [← isHurwitz_iff_forall_mem_spectrum]
     exact ⟨isHurwitz_of_isAsymptoticallyStable A, isAsymptoticallyStable_linear_of_isHurwitz A⟩
@@ -176,7 +178,8 @@ end S15
 
 section S29
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix intervalIntegral Filter Topology VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 open Polynomial
 variable {n m p : ℕ}
@@ -313,54 +316,17 @@ def exoClass {s : ℕ} (S : Matrix (Fin s) (Fin s) ℝ) (Q : Matrix (Fin p) (Fin
     Set (ℝ → Fin p → ℝ) :=
   {r | ∃ w₀ : Fin s → ℝ, ∀ t, r t = Q *ᵥ (NormedSpace.exp ((t : ℝ) • S) *ᵥ w₀)}
 
-/-- Helper (no book label, l19:thm:feedforward): the Euclidean norm `√(v ⬝ v)` is at most `∑ |vᵢ|`.
--/
-lemma sqrt_dotProduct_le_sum_abs {k : ℕ} (v : Fin k → ℝ) :
-    Real.sqrt (v ⬝ᵥ v) ≤ ∑ i, |v i| := by
-  rw [Real.sqrt_le_left (Finset.sum_nonneg fun i _ => abs_nonneg _)]
-  have := Finset.sum_sq_le_sq_sum_of_nonneg (s := Finset.univ) (f := fun i => |v i|)
-    (fun i _ => abs_nonneg _)
-  simpa [dotProduct, sq_abs, ← sq] using this
-
-/-- Helper (no book label, l19:thm:feedforward): `|vᵢ| ≤ √(v ⬝ v)`. -/
-lemma abs_le_sqrt_dotProduct {k : ℕ} (v : Fin k → ℝ) (i : Fin k) : |v i| ≤ Real.sqrt (v ⬝ᵥ v) :=
-  Real.abs_le_sqrt (by
-    simp only [dotProduct, sq]
-    exact Finset.single_le_sum (f := fun j => v j * v j)
-      (fun j _ => mul_self_nonneg _) (Finset.mem_univ i))
-
-/-- Helper (no book label, l19:thm:feedforward): `√((Cv) ⬝ (Cv)) ≤ (∑ᵢⱼ |Cᵢⱼ|) √(v ⬝ v)`. -/
-lemma sqrt_mulVec_le_sum {a b : ℕ} (C : Matrix (Fin a) (Fin b) ℝ) (v : Fin b → ℝ) :
-    Real.sqrt ((C *ᵥ v) ⬝ᵥ (C *ᵥ v)) ≤ (∑ i, ∑ j, |C i j|) * Real.sqrt (v ⬝ᵥ v) := by
-  refine (sqrt_dotProduct_le_sum_abs _).trans ?_
-  simp only [Finset.sum_mul]
-  gcongr with i
-  rw [show (C *ᵥ v) i = ∑ j, C i j * v j from rfl]
-  refine (Finset.abs_sum_le_sum_abs (fun j => C i j * v j) Finset.univ).trans ?_
-  gcongr with j
-  rw [abs_mul]
-  exact mul_le_mul_of_nonneg_left (abs_le_sqrt_dotProduct v j) (abs_nonneg _)
-
 /-- Helper (no book label, l19:thm:feedforward): for Hurwitz `M`, `‖e^{Mt}c‖₂` decays exponentially.
 -/
 lemma expm_mulVec_exp_bound {k : ℕ} (M : Matrix (Fin k) (Fin k) ℝ) (hM : IsHurwitz M)
     (c : Fin k → ℝ) : ∃ K α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
-      Real.sqrt ((NormedSpace.exp ((t : ℝ) • M) *ᵥ c) ⬝ᵥ (NormedSpace.exp ((t : ℝ) • M) *ᵥ c)) ≤ K
+      lpNorm ℝ 2 (NormedSpace.exp ((t : ℝ) • M) *ᵥ c) ≤ K
           * Real.exp (-α * t) := by
-  obtain ⟨K, β, hβ, hK⟩ := expm_decay M hM
-  refine ⟨∑ i : Fin k, ∑ j : Fin k, K * |c j|, β, hβ, fun t ht => ?_⟩
-  refine (sqrt_dotProduct_le_sum_abs _).trans ?_
-  simp only [Finset.sum_mul]
-  gcongr with i
-  rw [show (NormedSpace.exp ((t : ℝ) • M) *ᵥ c) i = ∑ j, NormedSpace.exp ((t : ℝ) • M) i j * c j
-      from rfl]
-  refine (Finset.abs_sum_le_sum_abs (fun j => NormedSpace.exp ((t : ℝ) • M) i j * c j)
-      Finset.univ).trans ?_
-  gcongr with j
-  rw [abs_mul]
-  calc |NormedSpace.exp ((t : ℝ) • M) i j| * |c j| ≤ K * Real.exp (-β * t) * |c j| :=
-        mul_le_mul_of_nonneg_right (hK t ht i j) (abs_nonneg _)
-    _ = K * |c j| * Real.exp (-β * t) := by ring
+  obtain ⟨K, α, -, hα, hK⟩ := opNorm_two_expm_exp_bound_of_tendsto M
+    (tendsto_opNorm_two_expm_of_isAsymptoticallyStable M
+      (isAsymptoticallyStable_linear_of_isHurwitz M hM))
+  exact ⟨K * lpNorm ℝ 2 c, α, hα, fun t ht =>
+    (lpNorm_two_expm_mulVec_le M _ hK c t ht).trans_eq (by ring)⟩
 
 /-- Helper (no book label, l19:def:integral): `Fin.append x y` is `Sum.elim x y` read through
 `finSumFinEquiv`. -/
@@ -471,22 +437,22 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $x(t) - x_{ss} = e^{Mt}\bigl(x(0) - x_{ss}\bigr)$ for $t \ge 0$. Since $M$ is Hurwitz,
     $e^{Mt}$ decays exponentially (\cref{thm:isHurwitz-exists-norm-toEuclideanCLM-exp-le}),
     so $\lVert e^{Mt}(x(0) - x_{ss})\rVert_2 \le K_0 e^{-\alpha t}$, and
-    $\lVert Cw\rVert_2 \le \bigl(\sum_{i,j}|C_{ij}|\bigr)\lVert w\rVert_2$ gives the bound with
-    $K = \bigl(\sum_{i,j}|C_{ij}|\bigr)K_0$. -/)]
+    $\lVert Cw\rVert_2 \le \lVert C\rVert_2\lVert w\rVert_2$
+    (\cref{lem:vectorNorm-le-opNormFromTo}) gives the bound with
+    $K = \lVert C\rVert_2K_0$. -/)]
 lemma isCTSolutionOn_const_exp_bound {k : ℕ} {ι : Type*} [Fintype ι]
     (M : Matrix (Fin k) (Fin k) ℝ) (hM : IsHurwitz M) (B : Matrix (Fin k) ι ℝ) (v : ι → ℝ)
     (x : ℝ → Fin k → ℝ) (hx : IsCTSolutionOn M B 0 (fun _ => v) x) {a : ℕ}
     (C : Matrix (Fin a) (Fin k) ℝ) :
     ∃ K α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
-      Real.sqrt ((C *ᵥ (x t - -(M⁻¹ *ᵥ (B *ᵥ v)))) ⬝ᵥ (C *ᵥ (x t - -(M⁻¹ *ᵥ (B *ᵥ v))))) ≤
+      lpNorm ℝ 2 (C *ᵥ (x t - -(M⁻¹ *ᵥ (B *ᵥ v)))) ≤
         K * Real.exp (-α * t) := by
   obtain ⟨K, α, hα, hK⟩ := expm_mulVec_exp_bound M hM (x 0 - -(M⁻¹ *ᵥ (B *ᵥ v)))
-  refine ⟨(∑ i, ∑ j, |C i j|) * K, α, hα, fun t ht => ?_⟩
+  refine ⟨opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) C * K, α, hα, fun t ht => ?_⟩
   rw [isCTSolutionOn_const_eq M (isUnit_det_of_isHurwitz hM) B v x hx t ht]
-  refine (sqrt_mulVec_le_sum C _).trans ?_
+  refine (le_opNormFromTo (lpNorm ℝ 2) _ C _).trans ?_
   rw [mul_assoc]
-  exact mul_le_mul_of_nonneg_left (hK t ht)
-    (Finset.sum_nonneg fun i _ => Finset.sum_nonneg fun j _ => abs_nonneg _)
+  exact mul_le_mul_of_nonneg_left (hK t ht) (opNormFromTo_nonneg _ _ C)
 
 /-- Helper (no book label, l19:thm:feedforward): if a solution and its input converge, the limits
 are an equilibrium. -/
@@ -804,9 +770,9 @@ private theorem feedforward_regulation (A : Matrix (Fin n) (Fin n) ℝ) (B : Mat
       ∀ (r : Fin m → ℝ) (x : ℝ → Fin n → ℝ), IsCTSolutionOn (A + B * K) B 0 (fun _ => N *ᵥ r) x →
         let xss := -((A + B * K)⁻¹ * B * N) *ᵥ r
         (∃ c α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
-          Real.sqrt ((x t - xss) ⬝ᵥ (x t - xss)) ≤ c * Real.exp (-α * t)) ∧
+          lpNorm ℝ 2 (x t - xss) ≤ c * Real.exp (-α * t)) ∧
         ∃ c α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
-          Real.sqrt ((C *ᵥ x t - r) ⬝ᵥ (C *ᵥ x t - r)) ≤ c * Real.exp (-α * t)) ∧
+          lpNorm ℝ 2 (C *ᵥ x t - r) ≤ c * Real.exp (-α * t)) ∧
     (¬ IsUnit (regMatrix A B C).det → ∃ r : Fin m → ℝ,
       (¬ ∃ (xb : Fin n → ℝ) (ub : Fin m → ℝ), A *ᵥ xb + B *ᵥ ub = 0 ∧ C *ᵥ xb = r) ∧
       ¬ ∃ (u : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ) (xb : Fin n → ℝ) (ub : Fin m → ℝ),
@@ -1227,13 +1193,12 @@ private theorem integral_action_regulation (A A' : Matrix (Fin n) (Fin n) ℝ)
           IsCTSolutionOn (Abar A' C' + Bbar B' * Kb) (Matrix.fromCols Eb Rb) 0
             (fun _ => Sum.elim d r) xb →
           (∃ c α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
-            Real.sqrt ((xb t - xbss) ⬝ᵥ (xb t - xbss)) ≤ c * Real.exp (-α * t)) ∧
+            lpNorm ℝ 2 (xb t - xbss) ≤ c * Real.exp (-α * t)) ∧
           (∃ c α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
-            Real.sqrt ((Kb *ᵥ xb t - Kb *ᵥ xbss) ⬝ᵥ (Kb *ᵥ xb t - Kb *ᵥ xbss)) ≤
+            lpNorm ℝ 2 (Kb *ᵥ xb t - Kb *ᵥ xbss) ≤
               c * Real.exp (-α * t)) ∧
           ∃ c α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
-            Real.sqrt ((C' *ᵥ (fun i => xb t (Fin.castAdd p i)) - r) ⬝ᵥ
-              (C' *ᵥ (fun i => xb t (Fin.castAdd p i)) - r)) ≤ c * Real.exp (-α * t)) ∧
+            lpNorm ℝ 2 (C' *ᵥ (fun i => xb t (Fin.castAdd p i)) - r) ≤ c * Real.exp (-α * t)) ∧
     ((∃ Kb : Matrix (Fin m) (Fin (n + p)) ℝ, IsHurwitz (Abar A C + Bbar B * Kb)) ↔
       IsStabilizable A B ∧ (regMatrix A B C).rank = n + p) ∧
     ((∀ μ : Fin (n + p) → ℂ, IsConjClosed μ → ∃ Kb : Matrix (Fin m) (Fin (n + p)) ℝ,
@@ -2478,9 +2443,9 @@ private theorem francis_regulation {s : ℕ} (A : Matrix (Fin n) (Fin n) ℝ) (B
         IsCTSolutionOn A (Matrix.fromCols B E) 0
           (fun t => Sum.elim (K *ᵥ (x t - X *ᵥ w t) + U *ᵥ w t) (F *ᵥ w t)) x →
         (∃ c α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
-          Real.sqrt ((x t - X *ᵥ w t) ⬝ᵥ (x t - X *ᵥ w t)) ≤ c * Real.exp (-α * t)) ∧
+          lpNorm ℝ 2 (x t - X *ᵥ w t) ≤ c * Real.exp (-α * t)) ∧
         ∃ c α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
-          Real.sqrt ((C *ᵥ x t - Q *ᵥ w t) ⬝ᵥ (C *ᵥ x t - Q *ᵥ w t)) ≤ c * Real.exp (-α * t)) ∧
+          lpNorm ℝ 2 (C *ᵥ x t - Q *ᵥ w t) ≤ c * Real.exp (-α * t)) ∧
     ∀ C : Matrix (Fin m) (Fin n) ℝ,
       (∀ (Q : Matrix (Fin m) (Fin s) ℝ) (F : Matrix (Fin q) (Fin s) ℝ),
         ∃! XU : Matrix (Fin n) (Fin s) ℝ × Matrix (Fin m) (Fin s) ℝ,
@@ -2632,7 +2597,8 @@ end S29
 
 section PartsA
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix intervalIntegral Filter Topology
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 
 variable {n m p : ℕ}
@@ -2642,7 +2608,8 @@ open Polynomial
 
 section PartsA
 
-open Matrix MeasureTheory intervalIntegral Filter Topology Polynomial
+open Matrix intervalIntegral Filter Topology Polynomial VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 
 variable {n m q : ℕ}
@@ -2667,7 +2634,7 @@ Conventions: `p = m`, so that `Π` (`regMatrix A B C`) is square; "invertible" i
 the feedforward gain is `N = -(C(A + BK)⁻¹B)⁻¹`; a pair `(x, u)` is `Sum.elim x u`, and the
 blocks `x_ss`, `u_ss` of `Π⁻¹(0, r)` are read off with `Sum.inl`, `Sum.inr`; solutions are the
 classical `IsCTSolutionOn` from `0`; "`f(t) → f_ss` exponentially" is
-`∃ c α, 0 < α ∧ ∀ t ≥ 0, ‖f(t) - f_ss‖₂ ≤ c e^{-αt}`, with `‖v‖₂` written `√(v ⬝ v)`. -/
+`∃ c α, 0 < α ∧ ∀ t ≥ 0, ‖f(t) - f_ss‖₂ ≤ c e^{-αt}`, with `‖v‖₂` written `lpNorm ℝ 2 v`. -/
 
 /-! ### The regulator matrix (Proposition 19.1) -/
 
@@ -2821,7 +2788,7 @@ theorem feedforward_output_tendsto_exp (A : Matrix (Fin n) (Fin n) ℝ)
     let N := -(C * (A + B * K)⁻¹ * B)⁻¹
     ∀ (r : Fin m → ℝ) (x : ℝ → Fin n → ℝ), IsCTSolutionOn (A + B * K) B 0 (fun _ => N *ᵥ r) x →
       ∃ c α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
-        Real.sqrt ((C *ᵥ x t - r) ⬝ᵥ (C *ᵥ x t - r)) ≤ c * Real.exp (-α * t) := by
+        lpNorm ℝ 2 (C *ᵥ x t - r) ≤ c * Real.exp (-α * t) := by
   intro N r x hx
   exact ((feedforward_regulation A B C hs).1 hP K hH r x hx).2
 
@@ -3033,7 +3000,8 @@ end PartsA
 
 section PartsB
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix intervalIntegral Filter Topology
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 
 variable {n m p : ℕ}
@@ -3066,13 +3034,14 @@ Conventions: `Ā = [A 0; C 0]`, `B̄ = [B; 0]`, `Ē = [E; 0]`, `R̄ = [0; -I]`
 from `Fin n ⊕ Fin p` to `Fin (n + p)` (`finSumFinEquiv`), and `x̄ = (x, σ)` is
 `Fin.append x σ`; `Π = [A B; C 0]` is `regMatrix A B C`. "Controllable" is `ControllableOn` on
 every horizon `T > 0`. Solutions are classical solutions on `[0, ∞)` (`IsCTSolutionOn`) and
-`‖v‖₂ = √(v ⬝ v)`. Spectra are complex (`complexify`). The convergence parts of Theorem 19.3 are
+`‖v‖₂ = lpNorm ℝ 2 v`. Spectra are complex (`complexify`). The convergence parts of Theorem 19.3 are
 stated for an arbitrary plant `(A, B, C, E)`, so they also give the book's robustness claim
 (any plant `(A', B', C', E')` with `Ā' + B̄'K̄` Hurwitz); the nominal plant plays no role there. -/
 
 section PartsB
 
-open Matrix MeasureTheory intervalIntegral Filter Topology Polynomial
+open Matrix intervalIntegral Filter Topology Polynomial VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
@@ -3394,7 +3363,7 @@ theorem exists_exp_bound_integralAction_state {q : ℕ} (A : Matrix (Fin n) (Fin
         ∀ xb : ℝ → Fin (n + p) → ℝ,
           IsCTSolutionOn (Ab + Bb * Kb) (Matrix.fromCols Eb Rb) 0 (fun _ => Sum.elim d r) xb →
           ∃ c α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
-            Real.sqrt ((xb t - xbss) ⬝ᵥ (xb t - xbss)) ≤ c * Real.exp (-α * t) := by
+            lpNorm ℝ 2 (xb t - xbss) ≤ c * Real.exp (-α * t) := by
   intro Ab Bb Eb Rb hH r d xbss hxbss xb hxb
   exact (((integral_action_regulation A A B B C C E).1 Kb hH r d).2 xbss hxbss xb hxb).1
 
@@ -3450,7 +3419,7 @@ theorem exists_exp_bound_integralAction_input {q : ℕ} (A : Matrix (Fin n) (Fin
         ∀ xb : ℝ → Fin (n + p) → ℝ,
           IsCTSolutionOn (Ab + Bb * Kb) (Matrix.fromCols Eb Rb) 0 (fun _ => Sum.elim d r) xb →
           ∃ c α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
-            Real.sqrt ((Kb *ᵥ xb t - Kb *ᵥ xbss) ⬝ᵥ (Kb *ᵥ xb t - Kb *ᵥ xbss)) ≤
+            lpNorm ℝ 2 (Kb *ᵥ xb t - Kb *ᵥ xbss) ≤
               c * Real.exp (-α * t) := by
   intro Ab Bb Eb Rb hH r d xbss hxbss xb hxb
   exact (((integral_action_regulation A A B B C C E).1 Kb hH r d).2 xbss hxbss xb hxb).2.1
@@ -3509,8 +3478,7 @@ theorem exists_exp_bound_integralAction_output {q : ℕ} (A : Matrix (Fin n) (Fi
         ∀ xb : ℝ → Fin (n + p) → ℝ,
           IsCTSolutionOn (Ab + Bb * Kb) (Matrix.fromCols Eb Rb) 0 (fun _ => Sum.elim d r) xb →
           ∃ c α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
-            Real.sqrt ((C *ᵥ (fun i => xb t (Fin.castAdd p i)) - r) ⬝ᵥ
-              (C *ᵥ (fun i => xb t (Fin.castAdd p i)) - r)) ≤ c * Real.exp (-α * t) := by
+            lpNorm ℝ 2 (C *ᵥ (fun i => xb t (Fin.castAdd p i)) - r) ≤ c * Real.exp (-α * t) := by
   intro Ab Bb Eb Rb hH r d xbss hxbss xb hxb
   exact (((integral_action_regulation A A B B C C E).1 Kb hH r d).2 xbss hxbss xb hxb).2.2
 
@@ -4597,7 +4565,8 @@ end PartsC
 
 section PartsD
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix intervalIntegral Filter Topology
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 
 variable {n m p : ℕ}
@@ -4607,7 +4576,8 @@ open Polynomial
 
 section PartsD
 
-open Matrix MeasureTheory intervalIntegral Filter Topology Polynomial
+open Matrix intervalIntegral Filter Topology Polynomial VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 
 variable {n m p : ℕ}
@@ -4623,7 +4593,7 @@ are `exoClass S Q`, `exoClass S F`) are the definition of `exoClass` and get no 
 Conventions: the exosystem is `ẇ = Sw`, `w ∈ ℝˢ`, with solutions `w(t) = e^{St}w(0)`
 (`NormedSpace.exp (t • S)`); the plant is `ẋ = Ax + Bu + Ed`, `y = Cx`, with input `(u, d)`
 through `[B E]` (`Matrix.fromCols`, `Sum.elim`) and solutions `IsCTSolutionOn` from `0`; the
-Euclidean norm is `√(v ⬝ v)`; `Π(μ) = [A - μI, B; C, 0]` is taken over `ℂ` (`complexify`). -/
+Euclidean norm is `lpNorm ℝ 2 v`; `Π(μ) = [A - μI, B; C, 0]` is taken over `ℂ` (`complexify`). -/
 
 /-! ### Exosystems (Definition 19.6) -/
 
@@ -4823,7 +4793,7 @@ theorem francis_state_error_exp_bound {q s : ℕ} (A : Matrix (Fin n) (Fin n) �
     IsCTSolutionOn A (Matrix.fromCols B E) 0
         (fun t => Sum.elim (K *ᵥ (x t - X *ᵥ w t) + U *ᵥ w t) (F *ᵥ w t)) x →
       ∃ c α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
-        Real.sqrt ((x t - X *ᵥ w t) ⬝ᵥ (x t - X *ᵥ w t)) ≤ c * Real.exp (-α * t) := by
+        lpNorm ℝ 2 (x t - X *ᵥ w t) ≤ c * Real.exp (-α * t) := by
   intro w hx
   exact ((francis_regulation (p := 0) A B E S).1 0 0 F X U K hXS (Matrix.zero_mul X) hK w₀ x
     hx).1
@@ -4874,7 +4844,7 @@ theorem francis_tracking_error_exp_bound {q s : ℕ} (A : Matrix (Fin n) (Fin n)
     IsCTSolutionOn A (Matrix.fromCols B E) 0
         (fun t => Sum.elim (K *ᵥ (x t - X *ᵥ w t) + U *ᵥ w t) (F *ᵥ w t)) x →
       ∃ c α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
-        Real.sqrt ((C *ᵥ x t - Q *ᵥ w t) ⬝ᵥ (C *ᵥ x t - Q *ᵥ w t)) ≤ c * Real.exp (-α * t) := by
+        lpNorm ℝ 2 (C *ᵥ x t - Q *ᵥ w t) ≤ c * Real.exp (-α * t) := by
   intro w hx
   exact ((francis_regulation A B E S).1 C Q F X U K hXS hCX hK w₀ x hx).2
 

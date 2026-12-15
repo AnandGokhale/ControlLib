@@ -6,6 +6,7 @@ Authors: George J. Pappas, Anand Gokhale
 module
 
 public import ControlLib.LinearSystems.LyapunovStability
+public import ControlLib.Contraction.Norms.WeightedNorm
 public import ControlLib.LinearSystems.Stability.Continuous.Hurwitz
 public import ControlLib.LinearSystems.Stability.Continuous.LyapunovEquation
 public import ControlLib.LinearSystems.Stability.DefsStability
@@ -40,7 +41,8 @@ namespace LinearSystems
 
 section S0
 
-open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
+open Matrix intervalIntegral Filter Topology ProbabilityTheory VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
@@ -62,7 +64,8 @@ end S0
 
 section S1
 
-open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
+open Matrix intervalIntegral Filter Topology ProbabilityTheory VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
@@ -103,7 +106,8 @@ end S1
 
 section S2
 
-open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
+open Matrix intervalIntegral Filter Topology ProbabilityTheory VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
@@ -236,8 +240,8 @@ The book states the bounds when `P > 0` (`Stability/Lyapunov`, `isPosDefFun_quad
 they hold for every symmetric `P`. -/
 theorem quadForm_bounds_of_charpoly_eq_prod (P : Matrix (Fin n) (Fin n) ℝ) (hP : Pᵀ = P)
     (lam : Fin n → ℝ) (hlam : P.charpoly = ∏ i, (Polynomial.X - Polynomial.C (lam i))) :
-    ∀ x : Fin n → ℝ, (⨅ i, lam i) * (x ⬝ᵥ x) ≤ x ⬝ᵥ (P *ᵥ x) ∧
-      x ⬝ᵥ (P *ᵥ x) ≤ (⨆ i, lam i) * (x ⬝ᵥ x) := by
+    ∀ x : Fin n → ℝ, (⨅ i, lam i) * lpNorm ℝ 2 x ^ 2 ≤ x ⬝ᵥ (P *ᵥ x) ∧
+      x ⬝ᵥ (P *ᵥ x) ≤ (⨆ i, lam i) * lpNorm ℝ 2 x ^ 2 := by
   obtain ⟨q, e, hqo, heig⟩ := exists_orthonormal_eigenvectors_of_symm P hP
   set M : Matrix (Fin n) (Fin n) ℝ := Matrix.of fun r j => q j r with hM
   have hMM : Mᵀ * M = 1 := (cols_transpose_mul_self_eq_one_iff q).mpr hqo
@@ -253,7 +257,9 @@ theorem quadForm_bounds_of_charpoly_eq_prod (P : Matrix (Fin n) (Fin n) ℝ) (hP
   have hform := dotProduct_mulVec_eq_sum_eigen P q e hqo heig
   have hnorm := dotProduct_mulVec_eq_sum_eigen 1 q (fun _ => 1) hqo (fun i => by simp)
   intro x
-  have hn : x ⬝ᵥ x = ∑ i, (q i ⬝ᵥ x) ^ 2 := by simpa using hnorm x
+  have hn : lpNorm ℝ 2 x ^ 2 = ∑ i, (q i ⬝ᵥ x) ^ 2 := by
+    rw [lpNorm_two_sq_eq_dotProduct_self]
+    simpa using hnorm x
   rw [hform, hn, Finset.mul_sum, Finset.mul_sum]
   exact ⟨Finset.sum_le_sum fun j _ => mul_le_mul_of_nonneg_right (he j).1 (sq_nonneg _),
     Finset.sum_le_sum fun j _ => mul_le_mul_of_nonneg_right (he j).2 (sq_nonneg _)⟩
@@ -494,7 +500,8 @@ end S2
 
 section S3
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix intervalIntegral Filter Topology VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
@@ -575,35 +582,6 @@ lemma exists_eval_mul_exp_le (p : Polynomial ℝ) (hp : ∀ k, 0 ≤ p.coeff k) 
   rw [div_mul_eq_mul_div, le_div_iff₀ hpos]
   linarith
 
-/-- Helper (no book label, l10:lem:growth): `‖M‖₂ ≤ nc` when every entry has `|mᵢⱼ| ≤ c`. -/
-lemma matNorm2_le_of_abs_apply_le (M : Matrix (Fin n) (Fin n) ℝ) (c : ℝ) (hc : 0 ≤ c)
-    (h : ∀ i j, |M i j| ≤ c) : matNorm2 M ≤ n * c := by
-  refine Real.iSup_le (fun x => ?_) (by positivity)
-  have hx : 0 < x.1 ⬝ᵥ x.1 := by
-    obtain ⟨j, hj⟩ := Function.ne_iff.1 x.2
-    exact lt_of_lt_of_le (mul_self_pos.2 hj)
-      (Finset.single_le_sum (f := fun j => x.1 j * x.1 j) (fun j _ => mul_self_nonneg _)
-        (Finset.mem_univ j))
-  have hs : ∑ i, ∑ j, M i j ^ 2 ≤ (n * c) ^ 2 := by
-    calc ∑ i, ∑ j, M i j ^ 2 ≤ ∑ _i : Fin n, ∑ _j : Fin n, c ^ 2 :=
-          Finset.sum_le_sum fun i _ => Finset.sum_le_sum fun j _ => by
-            rw [← sq_abs]; exact pow_le_pow_left₀ (abs_nonneg _) (h i j) 2
-      _ = (n * c) ^ 2 := by
-          simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]; ring
-  have hcs : (M *ᵥ x.1) ⬝ᵥ (M *ᵥ x.1) ≤ (∑ i, ∑ j, M i j ^ 2) * (x.1 ⬝ᵥ x.1) := by
-    simp only [dotProduct, mulVec, Finset.sum_mul]
-    refine Finset.sum_le_sum fun i _ => ?_
-    have h := Finset.sum_mul_sq_le_sq_mul_sq Finset.univ (fun j => M i j) x.1
-    simpa [sq, Finset.sum_mul] using h
-  rw [div_le_iff₀ (Real.sqrt_pos.2 hx)]
-  calc Real.sqrt ((M *ᵥ x.1) ⬝ᵥ (M *ᵥ x.1))
-      ≤ Real.sqrt ((∑ i, ∑ j, M i j ^ 2) * (x.1 ⬝ᵥ x.1)) :=
-        Real.sqrt_le_sqrt hcs
-    _ ≤ Real.sqrt ((n * c) ^ 2 * (x.1 ⬝ᵥ x.1)) :=
-        Real.sqrt_le_sqrt (mul_le_mul_of_nonneg_right hs hx.le)
-    _ = n * c * Real.sqrt (x.1 ⬝ᵥ x.1) := by
-        rw [Real.sqrt_mul (sq_nonneg _), Real.sqrt_sq (by positivity)]
-
 /-- `l10:lem:growth` Let `A ∈ ℝⁿˣⁿ` and `α = maxᵢ Re λᵢ` over its distinct eigenvalues. There is a
 polynomial `p` with nonnegative coefficients and degree less than `n` such that
 `‖e^{At}‖₂ ≤ p(t)e^{αt}` for all `t ≥ 0`. In particular, for every `β > α` there is `M_β` with
@@ -611,12 +589,12 @@ polynomial `p` with nonnegative coefficients and degree less than `n` such that
 DECISION: `α` is the greatest real part over `spectrum ℂ (complexify A)` (`IsGreatest`; the book's
 `n ≥ 1`
 makes it exist); "degree less than `n`" is `p.degree < n` (the zero polynomial allowed). -/
-private theorem matNorm2_expm_le_poly_mul_exp (A : Matrix (Fin n) (Fin n) ℝ) (α : ℝ)
+private theorem opNorm_two_expm_le_poly_mul_exp (A : Matrix (Fin n) (Fin n) ℝ) (α : ℝ)
     (hα : IsGreatest ((fun lam : ℂ => lam.re) '' spectrum ℂ (complexify A)) α) :
-    (∃ p : Polynomial ℝ, (∀ k, 0 ≤ p.coeff k) ∧ p.degree < n ∧
-      ∀ t, 0 ≤ t → matNorm2 (NormedSpace.exp ((t : ℝ) • A)) ≤ p.eval t * Real.exp (α * t)) ∧
-    ∀ β : ℝ, α < β → ∃ M : ℝ, ∀ t, 0 ≤ t → matNorm2 (NormedSpace.exp ((t : ℝ) • A)) ≤ M * Real.exp
-        (β * t) := by
+    (∃ p : Polynomial ℝ, (∀ k, 0 ≤ p.coeff k) ∧ p.degree < n ∧ ∀ t, 0 ≤ t →
+      (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • A)) ≤ p.eval t * Real.exp (α * t)) ∧
+    ∀ β : ℝ, α < β → ∃ M : ℝ, ∀ t, 0 ≤ t →
+      (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • A)) ≤ M * Real.exp (β * t) := by
   have hα' : ∀ μ ∈ spectrum ℂ (complexify A), μ.re ≤ α := fun μ hμ => hα.2 ⟨μ, hμ, rfl⟩
   choose p hp0 hpd hp using fun j : Fin n =>
     norm_exp_smul_mulVec_le_poly (complexify A) α hα' (Pi.single j 1)
@@ -630,11 +608,9 @@ private theorem matNorm2_expm_le_poly_mul_exp (A : Matrix (Fin n) (Fin n) ℝ) (
     intro m hm
     rw [Polynomial.coeff_C_mul, Polynomial.finsetSum_coeff, Finset.sum_eq_zero fun j _ =>
       (Polynomial.degree_lt_iff_coeff_zero _ _).1 (hpd j) m hm, mul_zero]
-  have hbound : ∀ t, 0 ≤ t → matNorm2 (NormedSpace.exp ((t : ℝ) • A)) ≤ q.eval t * Real.exp (α * t)
-      := by
+  have hbound : ∀ t, 0 ≤ t →
+      (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • A)) ≤ q.eval t * Real.exp (α * t) := by
     intro t ht
-    have hc : 0 ≤ (∑ j, p j).eval t * Real.exp (α * t) :=
-      mul_nonneg (eval_nonneg_of_coeff_nonneg _ hs0 ht) (Real.exp_pos _).le
     have hent : ∀ i j, |NormedSpace.exp ((t : ℝ) • A) i j| ≤ (∑ j, p j).eval t * Real.exp (α * t)
         := by
       intro i j
@@ -648,21 +624,12 @@ private theorem matNorm2_expm_le_poly_mul_exp (A : Matrix (Fin n) (Fin n) ℝ) (
       exact Finset.single_le_sum (f := fun j => (p j).eval t * Real.exp (α * t))
         (fun k _ => mul_nonneg (eval_nonneg_of_coeff_nonneg _ (hp0 k) ht) (Real.exp_pos _).le)
         (Finset.mem_univ j)
-    refine (matNorm2_le_of_abs_apply_le _ _ hc hent).trans (le_of_eq ?_)
-    simp only [q, Polynomial.eval_mul, Polynomial.eval_C]
+    refine (opNorm_lpNorm_two_le_card_mul hent).trans (le_of_eq ?_)
+    simp only [Fintype.card_fin, q, Polynomial.eval_mul, Polynomial.eval_C]
     ring
   refine ⟨⟨q, hq0, hqd, hbound⟩, fun β hβ => ?_⟩
   obtain ⟨M, hM⟩ := exists_eval_mul_exp_le q hq0 α β hβ
   exact ⟨M, fun t ht => (hbound t ht).trans (hM t ht)⟩
-
-/-- Library lemma (bridge, l04:def:matnorm): `‖Ax‖₂² ≤ (∑ᵢⱼ aᵢⱼ²)‖x‖₂²` (Cauchy–Schwarz on each
-row), so the ratios in `matNorm2` are bounded. -/
-theorem mulVec_dotProduct_self_le {m k : ℕ} (A : Matrix (Fin m) (Fin k) ℝ) (x : Fin k → ℝ) :
-    (A *ᵥ x) ⬝ᵥ (A *ᵥ x) ≤ (∑ i, ∑ j, A i j ^ 2) * (x ⬝ᵥ x) := by
-  simp only [dotProduct, mulVec, Finset.sum_mul]
-  refine Finset.sum_le_sum fun i _ => ?_
-  have h := Finset.sum_mul_sq_le_sq_mul_sq Finset.univ (fun j => A i j) x
-  simpa [sq, Finset.sum_mul] using h
 
 end S3
 
@@ -670,7 +637,8 @@ end S3
 
 section S4
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix intervalIntegral Filter Topology VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
@@ -714,52 +682,14 @@ theorem jacX_mulVec_eq_fderiv {ι : Type*} (f : (Fin n → ℝ) → (ι → ℝ)
   rw [this, LinearMap.toMatrix'_mulVec]
   rfl
 
-/-- Helper (no book label, l05:thm:linearization): the sup norm is at most the Euclidean norm. -/
-theorem norm_le_sqrt_dotProduct_self {k : ℕ} (v : Fin k → ℝ) : ‖v‖ ≤ Real.sqrt (v ⬝ᵥ v) := by
-  refine (pi_norm_le_iff_of_nonneg (Real.sqrt_nonneg _)).2 fun i => ?_
-  rw [Real.norm_eq_abs, ← Real.sqrt_sq_eq_abs]
-  refine Real.sqrt_le_sqrt ?_
-  rw [sq]
-  exact Finset.single_le_sum (f := fun j => v j * v j) (fun j _ => mul_self_nonneg (v j))
-    (Finset.mem_univ i)
-
-/-- Helper (no book label, l05:thm:linearization): the Euclidean norm is at most `√k` times the
-sup norm. -/
-theorem sqrt_dotProduct_self_le_sqrt_card_mul_norm {k : ℕ} (v : Fin k → ℝ) :
-    Real.sqrt (v ⬝ᵥ v) ≤ Real.sqrt k * ‖v‖ := by
-  rw [← Real.sqrt_sq (norm_nonneg v), ← Real.sqrt_mul (Nat.cast_nonneg k)]
-  refine Real.sqrt_le_sqrt ?_
-  calc v ⬝ᵥ v = ∑ i, v i * v i := rfl
-    _ ≤ ∑ _i : Fin k, ‖v‖ ^ 2 := Finset.sum_le_sum fun i _ => by
-        rw [← sq, ← sq_abs, ← Real.norm_eq_abs]
-        exact pow_le_pow_left₀ (norm_nonneg _) (norm_le_pi_norm v i) 2
-    _ = k * ‖v‖ ^ 2 := by simp
-
 end S4
-
-/-! ## From `Stability/LyapunovSolutions.lean` -/
-
-section S5
-
-open Set Metric Filter Topology Matrix
-variable {n : ℕ}
-
-/-- Helper (no book label, l09:thm:dt): every neighborhood of the origin contains a Euclidean
-ball. -/
-lemma exists_sqrt_dotProduct_lt_subset {U : Set (Fin n → ℝ)} (hU : U ∈ 𝓝 (0 : Fin n → ℝ)) :
-    ∃ ρ > 0, ∀ x : Fin n → ℝ, Real.sqrt (x ⬝ᵥ x) < ρ → x ∈ U := by
-  obtain ⟨ρ, hρ, hρU⟩ := Metric.mem_nhds_iff.1 hU
-  refine ⟨ρ, hρ, fun x hx => hρU ?_⟩
-  rw [Metric.mem_ball, dist_zero_right]
-  exact (norm_le_sqrt_dotProduct x).trans_lt hx
-
-end S5
 
 /-! ## From `Stability/Lyapunov.lean` -/
 
 section S6
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix intervalIntegral Filter Topology VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
@@ -787,8 +717,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Section~9.7 (Definition~9.2 with $t \in \{0, 1, 2, \dots\}$).
   -/)]
 def IsLyapunovStableDT (f : (Fin n → ℝ) → Fin n → ℝ) (D : Set (Fin n → ℝ)) : Prop :=
-  ∀ ε : ℝ, 0 < ε → ∃ δ : ℝ, 0 < δ ∧ ∀ x₀ : Fin n → ℝ, Real.sqrt (x₀ ⬝ᵥ x₀) < δ →
-    ∀ t : ℕ, f^[t] x₀ ∈ D ∧ Real.sqrt (f^[t] x₀ ⬝ᵥ f^[t] x₀) < ε
+  ∀ ε : ℝ, 0 < ε → ∃ δ : ℝ, 0 < δ ∧ ∀ x₀ : Fin n → ℝ, lpNorm ℝ 2 x₀ < δ →
+    ∀ t : ℕ, f^[t] x₀ ∈ D ∧ lpNorm ℝ 2 (f^[t] x₀) < ε
 
 /-- The origin of the discrete-time system `x(t+1) = f(x(t))` on `D` is asymptotically stable: it
 is stable (`IsLyapunovStableDT`) and there is `δ₀ > 0` such that, whenever `‖x₀‖₂ < δ₀`, every
@@ -811,9 +741,9 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Section~9.7 (Definition~9.3 with $t \in \{0, 1, 2, \dots\}$).
   -/)]
 def IsAsymptoticallyStableDT (f : (Fin n → ℝ) → Fin n → ℝ) (D : Set (Fin n → ℝ)) : Prop :=
-  IsLyapunovStableDT f D ∧ ∃ δ₀ : ℝ, 0 < δ₀ ∧ ∀ x₀ : Fin n → ℝ, Real.sqrt (x₀ ⬝ᵥ x₀) < δ₀ →
+  IsLyapunovStableDT f D ∧ ∃ δ₀ : ℝ, 0 < δ₀ ∧ ∀ x₀ : Fin n → ℝ, lpNorm ℝ 2 x₀ < δ₀ →
     (∀ t : ℕ, f^[t] x₀ ∈ D) ∧
-      Tendsto (fun t : ℕ => Real.sqrt (f^[t] x₀ ⬝ᵥ f^[t] x₀)) atTop (𝓝 0)
+      Tendsto (fun t : ℕ => lpNorm ℝ 2 (f^[t] x₀)) atTop (𝓝 0)
 
 /-- Helper: the quadratic form `y ↦ yᵀPy` is differentiable. -/
 lemma differentiable_quadForm (P : Matrix (Fin n) (Fin n) ℝ) :
@@ -881,14 +811,14 @@ lemma hasDerivWithinAt_quadForm_linear (A P : Matrix (Fin n) (Fin n) ℝ) (hP : 
 solutions of `ẋ = Ax` gives stability. -/
 lemma isLyapunovStable_linear_of_sol_bound (A : Matrix (Fin n) (Fin n) ℝ) (K : ℝ) (hK : 0 ≤ K)
     (h : ∀ x : ℝ → Fin n → ℝ, IsODESolutionOn (fun y => A *ᵥ y) Set.univ (Set.Ici 0) x →
-      ∀ t, 0 ≤ t → Real.sqrt (x t ⬝ᵥ x t) ≤ K * Real.sqrt (x 0 ⬝ᵥ x 0)) :
+      ∀ t, 0 ≤ t → lpNorm ℝ 2 (x t) ≤ K * lpNorm ℝ 2 (x 0)) :
     IsLyapunovStable (fun y => A *ᵥ y) Set.univ := by
   intro ε hε
   have hK1 : 0 < K + 1 := by linarith
   refine ⟨ε / (K + 1), div_pos hε hK1, fun x₀ hx₀ => ⟨⟨_, isODESolutionOn_expm_mulVec A x₀,
     by simp⟩, fun x hx h0 t ht => ?_⟩⟩
   rw [← h0] at hx₀
-  calc Real.sqrt (x t ⬝ᵥ x t) ≤ K * Real.sqrt (x 0 ⬝ᵥ x 0) := h x hx t ht
+  calc lpNorm ℝ 2 (x t) ≤ K * lpNorm ℝ 2 (x 0) := h x hx t ht
     _ ≤ K * (ε / (K + 1)) := mul_le_mul_of_nonneg_left hx₀.le hK
     _ < (K + 1) * (ε / (K + 1)) := mul_lt_mul_of_pos_right (by linarith) (div_pos hε hK1)
     _ = ε := by field_simp
@@ -911,10 +841,6 @@ lemma ciInf_le_ciSup_fin (hn : 0 < n) (lam : Fin n → ℝ) : (⨅ i, lam i) ≤
   (ciInf_le (Set.finite_range lam).bddBelow ⟨0, hn⟩).trans
     (le_ciSup (Set.finite_range lam).bddAbove ⟨0, hn⟩)
 
-/-- Helper (no book label, l10:thm:quadratic): every vector of `ℝ⁰` has norm `0`. -/
-lemma sqrt_dotProduct_fin_zero (x : Fin 0 → ℝ) : Real.sqrt (x ⬝ᵥ x) = 0 := by
-  simp [dotProduct]
-
 open Polynomial (X C) in
 /-- `l10:thm:quadratic` (part: (i)) Let `P = Pᵀ > 0` and `Q = -(AᵀP + PA)`. If `Q ≥ 0` the
 origin of `ẋ = Ax` is stable, and `‖x(t)‖₂ ≤ √(λ_max(P)/λ_min(P)) ‖x₀‖₂` for all `t ≥ 0` and all
@@ -927,19 +853,20 @@ private theorem isLyapunovStable_linear_of_lyapunov_eq (A P Q : Matrix (Fin n) (
     (hlamP : P.charpoly = ∏ i, (X - C (lamP i))) (hQ : Q.PosSemidef) :
     IsLyapunovStable (fun y => A *ᵥ y) Set.univ ∧
     ∀ x : ℝ → Fin n → ℝ, IsODESolutionOn (fun y => A *ᵥ y) Set.univ (Set.Ici 0) x →
-      ∀ t, 0 ≤ t → Real.sqrt (x t ⬝ᵥ x t) ≤
-        Real.sqrt ((⨆ i, lamP i) / (⨅ i, lamP i)) * Real.sqrt (x 0 ⬝ᵥ x 0) := by
+      ∀ t, 0 ≤ t → lpNorm ℝ 2 (x t) ≤
+        √((⨆ i, lamP i) / (⨅ i, lamP i)) * lpNorm ℝ 2 (x 0) := by
   have hPs : Pᵀ = P := transpose_eq_of_posSemidef hP.posSemidef
   have hb := quadForm_bounds_of_charpoly_eq_prod P hPs lamP hlamP
   have hlpos := (definite_eigenvalue_test P hPs lamP hlamP).1.1 hP
   have hQx : ∀ y : Fin n → ℝ, 0 ≤ y ⬝ᵥ (Q *ᵥ y) := fun y => by
     simpa using (posSemidef_iff_dotProduct_mulVec.1 hQ).2 y
   have hbound : ∀ x : ℝ → Fin n → ℝ, IsODESolutionOn (fun y => A *ᵥ y) Set.univ (Set.Ici 0) x →
-      ∀ t, 0 ≤ t → Real.sqrt (x t ⬝ᵥ x t) ≤
-        Real.sqrt ((⨆ i, lamP i) / (⨅ i, lamP i)) * Real.sqrt (x 0 ⬝ᵥ x 0) := by
+      ∀ t, 0 ≤ t → lpNorm ℝ 2 (x t) ≤
+        √((⨆ i, lamP i) / (⨅ i, lamP i)) * lpNorm ℝ 2 (x 0) := by
     intro x hx t ht
     rcases Nat.eq_zero_or_pos n with rfl | hn
-    · rw [sqrt_dotProduct_fin_zero, sqrt_dotProduct_fin_zero, mul_zero]
+    · rw [Subsingleton.elim (x t) 0, map_zero]
+      positivity
     have hmin := ciInf_pos_of_forall_pos hn lamP hlpos
     have hmax : 0 < ⨆ i, lamP i := hmin.trans_le (ciInf_le_ciSup_fin hn lamP)
     have hV : x t ⬝ᵥ (P *ᵥ x t) ≤ x 0 ⬝ᵥ (P *ᵥ x 0) := by
@@ -952,10 +879,9 @@ private theorem isLyapunovStable_linear_of_lyapunov_eq (A P Q : Matrix (Fin n) (
       simpa using this
     have h1 := (hb (x t)).1
     have h2 := (hb (x 0)).2
-    have key : x t ⬝ᵥ x t ≤ (⨆ i, lamP i) / (⨅ i, lamP i) * (x 0 ⬝ᵥ x 0) := by
-      rw [div_mul_eq_mul_div, le_div_iff₀ hmin]; nlinarith
-    rw [← Real.sqrt_mul (div_pos hmax hmin).le]
-    exact Real.sqrt_le_sqrt key
+    rw [← sq_le_sq₀ (by positivity) (by positivity), mul_pow, Real.sq_sqrt (div_pos hmax hmin).le,
+      div_mul_eq_mul_div, le_div_iff₀ hmin]
+    nlinarith
   refine ⟨isLyapunovStable_linear_of_sol_bound A _ (Real.sqrt_nonneg _) hbound, hbound⟩
 
 open Polynomial (X C) in
@@ -971,9 +897,9 @@ private theorem isGloballyExponentiallyStable_linear_of_lyapunov_eq (A P Q : Mat
     (hlamQ : Q.charpoly = ∏ i, (X - C (lamQ i))) (hQ : Q.PosDef) :
     IsGloballyExponentiallyStable (fun y => A *ᵥ y) Set.univ ∧
     ∀ x : ℝ → Fin n → ℝ, IsODESolutionOn (fun y => A *ᵥ y) Set.univ (Set.Ici 0) x →
-      ∀ t, 0 ≤ t → Real.sqrt (x t ⬝ᵥ x t) ≤
-        Real.sqrt ((⨆ i, lamP i) / (⨅ i, lamP i)) *
-          Real.exp (-((⨅ i, lamQ i) / (2 * ⨆ i, lamP i)) * t) * Real.sqrt (x 0 ⬝ᵥ x 0) := by
+      ∀ t, 0 ≤ t → lpNorm ℝ 2 (x t) ≤
+        √((⨆ i, lamP i) / (⨅ i, lamP i)) *
+          Real.exp (-((⨅ i, lamQ i) / (2 * ⨆ i, lamP i)) * t) * lpNorm ℝ 2 (x 0) := by
   have hPs : Pᵀ = P := transpose_eq_of_posSemidef hP.posSemidef
   have hQs : Qᵀ = Q := transpose_eq_of_posSemidef hQ.posSemidef
   have hb := quadForm_bounds_of_charpoly_eq_prod P hPs lamP hlamP
@@ -981,12 +907,13 @@ private theorem isGloballyExponentiallyStable_linear_of_lyapunov_eq (A P Q : Mat
   have hlpos := (definite_eigenvalue_test P hPs lamP hlamP).1.1 hP
   have hlqpos := (definite_eigenvalue_test Q hQs lamQ hlamQ).1.1 hQ
   have hbound : ∀ x : ℝ → Fin n → ℝ, IsODESolutionOn (fun y => A *ᵥ y) Set.univ (Set.Ici 0) x →
-      ∀ t, 0 ≤ t → Real.sqrt (x t ⬝ᵥ x t) ≤
-        Real.sqrt ((⨆ i, lamP i) / (⨅ i, lamP i)) *
-          Real.exp (-((⨅ i, lamQ i) / (2 * ⨆ i, lamP i)) * t) * Real.sqrt (x 0 ⬝ᵥ x 0) := by
+      ∀ t, 0 ≤ t → lpNorm ℝ 2 (x t) ≤
+        √((⨆ i, lamP i) / (⨅ i, lamP i)) *
+          Real.exp (-((⨅ i, lamQ i) / (2 * ⨆ i, lamP i)) * t) * lpNorm ℝ 2 (x 0) := by
     intro x hx t ht
     rcases Nat.eq_zero_or_pos n with rfl | hn
-    · rw [sqrt_dotProduct_fin_zero, sqrt_dotProduct_fin_zero, mul_zero]
+    · rw [Subsingleton.elim (x t) 0, map_zero]
+      positivity
     have hmin := ciInf_pos_of_forall_pos hn lamP hlpos
     have hmax : 0 < ⨆ i, lamP i := hmin.trans_le (ciInf_le_ciSup_fin hn lamP)
     have hqmin := ciInf_pos_of_forall_pos hn lamQ hlqpos
@@ -999,7 +926,7 @@ private theorem isGloballyExponentiallyStable_linear_of_lyapunov_eq (A P Q : Mat
       simp only [hPQ, neg_mulVec, dotProduct_neg]
       have hq := (hbQ (x s)).1
       have hp := (hb (x s)).2
-      have : k * (x s ⬝ᵥ (P *ᵥ x s)) ≤ (⨅ i, lamQ i) * (x s ⬝ᵥ x s) := by
+      have : k * (x s ⬝ᵥ (P *ᵥ x s)) ≤ (⨅ i, lamQ i) * lpNorm ℝ 2 (x s) ^ 2 := by
         simp only [k]
         rw [div_mul_eq_mul_div, div_le_iff₀ hmax]
         nlinarith
@@ -1010,23 +937,22 @@ private theorem isGloballyExponentiallyStable_linear_of_lyapunov_eq (A P Q : Mat
     set E := Real.exp (-((⨅ i, lamQ i) / (2 * ⨆ i, lamP i)) * t)
     have hE2 : E ^ 2 = Real.exp (-k * t) := by
       simp only [E, k, ← Real.exp_nat_mul]; congr 1; field_simp; ring
-    have key : x t ⬝ᵥ x t ≤ (⨆ i, lamP i) / (⨅ i, lamP i) * E ^ 2 * (x 0 ⬝ᵥ x 0) := by
-      rw [hE2, div_mul_eq_mul_div, div_mul_eq_mul_div, le_div_iff₀ hmin]
-      have := mul_le_mul_of_nonneg_left h2 hE.le
-      nlinarith
     have hE0 : 0 ≤ E := (Real.exp_pos _).le
-    rw [← Real.sqrt_sq hE0, ← Real.sqrt_mul (div_pos hmax hmin).le,
-      ← Real.sqrt_mul (by positivity)]
-    exact Real.sqrt_le_sqrt key
+    rw [← sq_le_sq₀ (by positivity) (by positivity), mul_pow, mul_pow,
+      Real.sq_sqrt (div_pos hmax hmin).le, hE2, div_mul_eq_mul_div, div_mul_eq_mul_div,
+      le_div_iff₀ hmin]
+    have := mul_le_mul_of_nonneg_left h2 hE.le
+    nlinarith
   refine ⟨?_, hbound⟩
   rcases Nat.eq_zero_or_pos n with rfl | hn
   · refine ⟨1, 1, le_rfl, one_pos, fun x₀ => ⟨⟨_, isODESolutionOn_expm_mulVec A x₀,
       by simp⟩, fun x _ _ t _ => ?_⟩⟩
-    rw [sqrt_dotProduct_fin_zero, sqrt_dotProduct_fin_zero, mul_zero]
+    rw [Subsingleton.elim (x t) 0, map_zero]
+    positivity
   have hmin := ciInf_pos_of_forall_pos hn lamP hlpos
   have hmax : 0 < ⨆ i, lamP i := hmin.trans_le (ciInf_le_ciSup_fin hn lamP)
   have hqmin := ciInf_pos_of_forall_pos hn lamQ hlqpos
-  refine ⟨Real.sqrt ((⨆ i, lamP i) / (⨅ i, lamP i)), (⨅ i, lamQ i) / (2 * ⨆ i, lamP i), ?_,
+  refine ⟨√((⨆ i, lamP i) / (⨅ i, lamP i)), (⨅ i, lamQ i) / (2 * ⨆ i, lamP i), ?_,
     by positivity, fun x₀ => ⟨⟨_, isODESolutionOn_expm_mulVec A x₀, by simp⟩,
     fun x hx h0 t ht => ?_⟩⟩
   · rw [Real.one_le_sqrt, one_le_div hmin]
@@ -1042,21 +968,16 @@ lemma tendsto_expm_apply_of_isAsymptoticallyStable (A : Matrix (Fin n) (Fin n) �
   set c := δ / 2
   have hc : 0 < c := by positivity
   set x₀ : Fin n → ℝ := c • Pi.single j 1
-  have hx₀ : Real.sqrt (x₀ ⬝ᵥ x₀) < δ := by
-    have : x₀ ⬝ᵥ x₀ = c * c := by simp [x₀]
-    rw [this, Real.sqrt_mul_self hc.le]; simp only [c]; linarith
+  have hx₀ : lpNorm ℝ 2 x₀ < δ := by
+    have : lpNorm ℝ 2 (Pi.single j 1 : Fin n → ℝ) = 1 := by simp
+    rw [map_smul_eq_mul, this, Real.norm_of_nonneg hc.le]; simp only [c]; linarith
   have hb := (h x₀ hx₀).2 _ (isODESolutionOn_expm_mulVec A x₀) (by simp)
   refine squeeze_zero_norm' ?_ (by simpa using hb.div_const c)
   refine Eventually.of_forall fun t => ?_
   have he : (NormedSpace.exp ((t : ℝ) • A) *ᵥ x₀) i = c * NormedSpace.exp ((t : ℝ) • A) i j := by
       simp [x₀, mulVec_smul]
-  rw [Real.norm_eq_abs, le_div_iff₀ hc, mul_comm, ← abs_of_pos hc, ← abs_mul, ← he,
-    ← Real.sqrt_sq_eq_abs]
-  refine Real.sqrt_le_sqrt ?_
-  rw [sq, dotProduct]
-  exact Finset.single_le_sum (f := fun k => (NormedSpace.exp ((t : ℝ) • A) *ᵥ x₀) k *
-      (NormedSpace.exp ((t : ℝ) • A) *ᵥ x₀) k)
-    (fun _ _ => mul_self_nonneg _) (Finset.mem_univ i)
+  rw [le_div_iff₀ hc, mul_comm, ← Real.norm_of_nonneg hc.le, ← norm_mul, ← he]
+  exact norm_apply_le_lpNorm 2 _ i
 
 /-- Helper (no book label, l10:thm:lyapunov): if the origin of `ẋ = Ax` is asymptotically stable,
 `A` is Hurwitz. -/
@@ -1296,24 +1217,24 @@ lemma isAsymptoticallyStable_linear_of_lyapunov_aux (A P : Matrix (Fin n) (Fin n
   obtain ⟨⟨M, μ, hM, hμ, hb⟩, -⟩ :=
     isGloballyExponentiallyStable_linear_of_lyapunov_eq A P 1 hP hPQ eP e1 heP he1 Matrix.PosDef.one
   have hb' : ∀ x : ℝ → Fin n → ℝ, IsODESolutionOn (fun y => A *ᵥ y) Set.univ (Set.Ici 0) x →
-      ∀ t, 0 ≤ t → Real.sqrt (x t ⬝ᵥ x t) ≤
-        M * Real.exp (-μ * t) * Real.sqrt (x 0 ⬝ᵥ x 0) := fun x hx t ht =>
+      ∀ t, 0 ≤ t → lpNorm ℝ 2 (x t) ≤
+        M * Real.exp (-μ * t) * lpNorm ℝ 2 (x 0) := fun x hx t ht =>
     (hb (x 0)).2 x hx rfl t ht
   refine ⟨isLyapunovStable_linear_of_sol_bound A M (by linarith) fun x hx t ht => ?_, 1, one_pos,
     fun x₀ _ => ⟨(hb x₀).1, fun x hx h0 => ?_⟩⟩
   · have he : Real.exp (-μ * t) ≤ 1 := Real.exp_le_one_iff.2 (by nlinarith)
-    have hn := Real.sqrt_nonneg (x 0 ⬝ᵥ x 0)
-    calc _ ≤ M * Real.exp (-μ * t) * Real.sqrt (x 0 ⬝ᵥ x 0) := hb' x hx t ht
-      _ ≤ M * 1 * Real.sqrt (x 0 ⬝ᵥ x 0) :=
+    have hn : 0 ≤ lpNorm ℝ 2 (x 0) := apply_nonneg _ _
+    calc _ ≤ M * Real.exp (-μ * t) * lpNorm ℝ 2 (x 0) := hb' x hx t ht
+      _ ≤ M * 1 * lpNorm ℝ 2 (x 0) :=
           mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left he (by linarith)) hn
-      _ = M * Real.sqrt (x 0 ⬝ᵥ x 0) := by ring
-  · have hlim : Tendsto (fun t => M * Real.exp (-μ * t) * Real.sqrt (x 0 ⬝ᵥ x 0)) atTop
+      _ = M * lpNorm ℝ 2 (x 0) := by ring
+  · have hlim : Tendsto (fun t => M * Real.exp (-μ * t) * lpNorm ℝ 2 (x 0)) atTop
         (𝓝 0) := by
       have h1 : Tendsto (fun t : ℝ => Real.exp (-μ * t)) atTop (𝓝 0) :=
         Real.tendsto_exp_atBot.comp (tendsto_id.const_mul_atTop_of_neg (by linarith))
-      simpa using (h1.const_mul M).mul_const (Real.sqrt (x 0 ⬝ᵥ x 0))
+      simpa only [mul_zero, zero_mul] using (h1.const_mul M).mul_const (lpNorm ℝ 2 (x 0))
     refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hlim
-      (Eventually.of_forall fun t => Real.sqrt_nonneg _) ?_
+      (Eventually.of_forall fun t => apply_nonneg _ _) ?_
     filter_upwards [eventually_ge_atTop 0] with t ht
     exact hb' x hx t ht
 
@@ -1366,10 +1287,10 @@ private theorem not_isLyapunovStable_linear_of_lyapunov_eq (A P Q : Matrix (Fin 
     (hPQ : Aᵀ * P + P * A = -Q)
     (hneg : ∃ μ : ℝ, μ < 0 ∧ (μ : ℂ) ∈ spectrum ℂ (complexify P)) :
     ¬ IsLyapunovStable (fun y => A *ᵥ y) Set.univ ∧
-    ∀ δ : ℝ, 0 < δ → ∃ x₀ : Fin n → ℝ, Real.sqrt (x₀ ⬝ᵥ x₀) < δ ∧
+    ∀ δ : ℝ, 0 < δ → ∃ x₀ : Fin n → ℝ, lpNorm ℝ 2 x₀ < δ ∧
       (∃ x, IsODESolutionOn (fun y => A *ᵥ y) Set.univ (Set.Ici 0) x ∧ x 0 = x₀) ∧
       ∀ x, IsODESolutionOn (fun y => A *ᵥ y) Set.univ (Set.Ici 0) x → x 0 = x₀ →
-        Tendsto (fun t => Real.sqrt (x t ⬝ᵥ x t)) atTop atTop := by
+        Tendsto (fun t => lpNorm ℝ 2 (x t)) atTop atTop := by
   obtain ⟨μ, hμ, hspec⟩ := hneg
   obtain ⟨v, hv0, hv⟩ := exists_eigvec_of_ofReal_mem_spectrum P μ hspec
   have hn : 0 < n := by
@@ -1384,16 +1305,16 @@ private theorem not_isLyapunovStable_linear_of_lyapunov_eq (A P Q : Matrix (Fin 
   have hqmin := ciInf_pos_of_forall_pos hn eQ ((definite_eigenvalue_test Q hQs eQ heQ).1.1 hQ)
   set K := |⨅ i, eP i| + 1
   have hK : 0 < K := by positivity
-  have hVK : ∀ y : Fin n → ℝ, -(y ⬝ᵥ (P *ᵥ y)) ≤ K * (y ⬝ᵥ y) := fun y => by
+  have hVK : ∀ y : Fin n → ℝ, -(y ⬝ᵥ (P *ᵥ y)) ≤ K * lpNorm ℝ 2 y ^ 2 := fun y => by
     have h1 := (hbP y).1
-    have h2 := dotProduct_self_nonneg_real y
+    have h2 := sq_nonneg (lpNorm ℝ 2 y)
     have h3 := neg_abs_le (⨅ i, eP i)
     nlinarith
   set c := (⨅ i, eQ i) / K
   have hc : 0 < c := div_pos hqmin hK
   -- every solution from a state with `V < 0` grows without bound
   have hgrow : ∀ x : ℝ → Fin n → ℝ, IsODESolutionOn (fun y => A *ᵥ y) Set.univ (Set.Ici 0) x →
-      x 0 ⬝ᵥ (P *ᵥ x 0) < 0 → Tendsto (fun t => Real.sqrt (x t ⬝ᵥ x t)) atTop atTop := by
+      x 0 ⬝ᵥ (P *ᵥ x 0) < 0 → Tendsto (fun t => lpNorm ℝ 2 (x t)) atTop atTop := by
     intro x hx hV0
     have hV : ∀ t, 0 ≤ t → x t ⬝ᵥ (P *ᵥ x t) ≤ Real.exp (-(-c) * t) * (x 0 ⬝ᵥ (P *ᵥ x 0)) := by
       refine le_exp_mul_of_deriv_le_neg_mul (fun s => x s ⬝ᵥ (P *ᵥ x s))
@@ -1402,13 +1323,16 @@ private theorem not_isLyapunovStable_linear_of_lyapunov_eq (A P Q : Matrix (Fin 
       simp only [hPQ, neg_mulVec, dotProduct_neg, neg_neg]
       have hq := (hbQ (x s)).1
       have hk := hVK (x s)
-      have : c * (K * (x s ⬝ᵥ x s)) = (⨅ i, eQ i) * (x s ⬝ᵥ x s) := by
+      have : c * (K * lpNorm ℝ 2 (x s) ^ 2) = (⨅ i, eQ i) * lpNorm ℝ 2 (x s) ^ 2 := by
         simp only [c]; field_simp
       nlinarith
     have hlow : Tendsto (fun t => Real.exp (c * t) * (-(x 0 ⬝ᵥ (P *ᵥ x 0))) / K) atTop atTop :=
       ((Real.tendsto_exp_atTop.comp (tendsto_id.const_mul_atTop hc)).atTop_mul_const
         (by linarith)).atTop_div_const hK
-    refine Real.tendsto_sqrt_atTop.comp (tendsto_atTop_mono' _ ?_ hlow)
+    suffices h : Tendsto (fun t => lpNorm ℝ 2 (x t) ^ 2) atTop atTop by
+      simpa only [Function.comp_def, Real.sqrt_sq (apply_nonneg (lpNorm ℝ 2) _)] using
+        Real.tendsto_sqrt_atTop.comp h
+    refine tendsto_atTop_mono' _ ?_ hlow
     filter_upwards [eventually_ge_atTop 0] with t ht
     have h1 := hV t ht
     have h2 := hVK (x t)
@@ -1419,19 +1343,18 @@ private theorem not_isLyapunovStable_linear_of_lyapunov_eq (A P Q : Matrix (Fin 
     rcases (dotProduct_self_nonneg_real v).lt_or_eq with h | h
     · exact h
     · exact absurd (dotProduct_self_eq_zero.1 h.symm) hv0
-  have hsmall : ∀ δ : ℝ, 0 < δ → ∃ x₀ : Fin n → ℝ, Real.sqrt (x₀ ⬝ᵥ x₀) < δ ∧
+  have hsmall : ∀ δ : ℝ, 0 < δ → ∃ x₀ : Fin n → ℝ, lpNorm ℝ 2 x₀ < δ ∧
       (∃ x, IsODESolutionOn (fun y => A *ᵥ y) Set.univ (Set.Ici 0) x ∧ x 0 = x₀) ∧
       ∀ x, IsODESolutionOn (fun y => A *ᵥ y) Set.univ (Set.Ici 0) x → x 0 = x₀ →
-        Tendsto (fun t => Real.sqrt (x t ⬝ᵥ x t)) atTop atTop := by
+        Tendsto (fun t => lpNorm ℝ 2 (x t)) atTop atTop := by
     intro δ hδ
-    have hr := Real.sqrt_pos.2 hvv
-    set s := δ / (2 * Real.sqrt (v ⬝ᵥ v))
+    have hr : 0 < lpNorm ℝ 2 v := map_pos_of_ne_zero _ hv0
+    set s := δ / (2 * lpNorm ℝ 2 v)
     have hs : 0 < s := by positivity
     refine ⟨s • v, ?_, ⟨_, isODESolutionOn_expm_mulVec A (s • v), by simp⟩,
       fun x hx h0 => hgrow x hx ?_⟩
-    · rw [smul_dotProduct, dotProduct_smul, smul_eq_mul, smul_eq_mul, ← mul_assoc,
-        Real.sqrt_mul (mul_self_nonneg s), Real.sqrt_mul_self hs.le]
-      have : s * Real.sqrt (v ⬝ᵥ v) = δ / 2 := by simp only [s]; field_simp
+    · rw [map_smul_eq_mul, Real.norm_of_nonneg hs.le]
+      have : s * lpNorm ℝ 2 v = δ / 2 := by simp only [s]; field_simp
       linarith
     · have : s * (s * (μ * (v ⬝ᵥ v))) < 0 :=
         mul_neg_of_pos_of_neg hs (mul_neg_of_pos_of_neg hs (mul_neg_of_neg_of_pos hμ hvv))
@@ -1496,20 +1419,20 @@ open Set in
 /-- Helper (no book label, l10:thm:indirect): a local trap. If `V̇ ≤ 0` on an open `B` containing
 the closed Euclidean ball of radius `ρ`, `V ≥ m` on the sphere of radius `ρ`, and a solution in `D`
 starts inside the ball with `V < m`, it stays inside the open ball of radius `ρ` for all `t ≥ 0`. -/
-lemma sqrt_dotProduct_lt_of_lyapunov_local {f : (Fin n → ℝ) → Fin n → ℝ}
+lemma lpNorm_two_lt_of_lyapunov_local {f : (Fin n → ℝ) → Fin n → ℝ}
     {D B : Set (Fin n → ℝ)} {V : (Fin n → ℝ) → ℝ} (hB : IsOpen B)
     (hV : DifferentiableOn ℝ V B) (hVdot : ∀ x ∈ B, fderiv ℝ V x (f x) ≤ 0) {ρ m : ℝ}
-    (hρB : ∀ x : Fin n → ℝ, Real.sqrt (x ⬝ᵥ x) ≤ ρ → x ∈ B)
-    (hm : ∀ x : Fin n → ℝ, Real.sqrt (x ⬝ᵥ x) = ρ → m ≤ V x) {x : ℝ → Fin n → ℝ}
+    (hρB : ∀ x : Fin n → ℝ, lpNorm ℝ 2 x ≤ ρ → x ∈ B)
+    (hm : ∀ x : Fin n → ℝ, lpNorm ℝ 2 x = ρ → m ≤ V x) {x : ℝ → Fin n → ℝ}
     (hx : IsODESolutionOn f D (Ici 0) x) (hx0 : V (x 0) < m)
-    (hx0' : Real.sqrt (x 0 ⬝ᵥ x 0) < ρ) :
-    ∀ t, 0 ≤ t → Real.sqrt (x t ⬝ᵥ x t) < ρ := by
-  set e : (Fin n → ℝ) → ℝ := fun y => Real.sqrt (y ⬝ᵥ y)
+    (hx0' : lpNorm ℝ 2 (x 0) < ρ) :
+    ∀ t, 0 ≤ t → lpNorm ℝ 2 (x t) < ρ := by
+  set e : VectorNorm ℝ (Fin n → ℝ) := lpNorm ℝ 2
   intro t ht
   by_contra hlt
   replace hlt : ρ ≤ e (x t) := le_of_not_gt hlt
   have hxc : ContinuousOn (fun s => e (x s)) (Icc 0 t) :=
-    continuous_sqrt_dotProduct.comp_continuousOn fun s hs =>
+    e.continuous.comp_continuousOn fun s hs =>
       ((hx s hs.1).2.continuousWithinAt).mono Icc_subset_Ici_self
   set S := {s ∈ Icc 0 t | ρ ≤ e (x s)}
   have hSc : IsCompact S :=
@@ -1541,8 +1464,8 @@ lemma exists_lieDeriv_quadForm_le_of_linearization {D : Set (Fin n → ℝ)}
     (h0 : (0 : Fin n → ℝ) ∈ D) (hf : ContDiffOn ℝ 1 f D) (hf0 : f 0 = 0)
     (hA : A = jacX (fun x (_ : Fin 0 → ℝ) => f x) 0 0) (hP : Pᵀ = P)
     (hPA : Aᵀ * P + P * A = -1) :
-    ∃ η : ℝ, 0 < η ∧ ∀ x : Fin n → ℝ, Real.sqrt (x ⬝ᵥ x) < η →
-      x ∈ D ∧ lieDeriv (fun y => y ⬝ᵥ (P *ᵥ y)) f x ≤ -(1 / 2) * (x ⬝ᵥ x) := by
+    ∃ η : ℝ, 0 < η ∧ ∀ x : Fin n → ℝ, lpNorm ℝ 2 x < η →
+      x ∈ D ∧ lieDeriv (fun y => y ⬝ᵥ (P *ᵥ y)) f x ≤ -(1 / 2) * lpNorm ℝ 2 x ^ 2 := by
   have hdiff : HasFDerivAt f (fderiv ℝ f 0) 0 :=
     (((hf 0 h0).contDiffAt (hD.mem_nhds h0)).differentiableAt one_ne_zero).hasFDerivAt
   have hAv : ∀ v, A *ᵥ v = fderiv ℝ f 0 v := fun v => by
@@ -1555,35 +1478,33 @@ lemma exists_lieDeriv_quadForm_le_of_linearization {D : Set (Fin n → ℝ)}
   obtain ⟨r, hr, hrP⟩ := Metric.eventually_nhds_iff.1 hev
   refine ⟨r, hr, fun x hx => ?_⟩
   have hxr : dist x 0 < r := by
-    rw [dist_zero_right]; exact (norm_le_sqrt_dotProduct x).trans_lt hx
+    rw [dist_zero_right]; exact (norm_le_lpNorm 2 x).trans_lt hx
   obtain ⟨hgx, hxD⟩ := hrP hxr
   refine ⟨hxD, ?_⟩
   set g := f x - A *ᵥ x
-  have hg : ‖g‖ ≤ ε * Real.sqrt (x ⬝ᵥ x) := by
+  have hg : ‖g‖ ≤ ε * lpNorm ℝ 2 x := by
     have : g = f x - f 0 - fderiv ℝ f 0 (x - 0) := by
       simp only [g, hf0, sub_zero, hAv]
     rw [this]
     refine hgx.trans ?_
     rw [sub_zero]
-    exact mul_le_mul_of_nonneg_left (norm_le_sqrt_dotProduct x) hε.le
+    exact mul_le_mul_of_nonneg_left (norm_le_lpNorm 2 x) hε.le
   have hfx : f x = A *ᵥ x + g := by simp [g]
-  have hxx : 0 ≤ x ⬝ᵥ x := Finset.sum_nonneg fun i _ => mul_self_nonneg (x i)
-  set e := Real.sqrt (x ⬝ᵥ x)
-  have he2 : e * e = x ⬝ᵥ x := Real.mul_self_sqrt hxx
+  set e := lpNorm ℝ 2 x
   have hge : ∀ i, |g i| ≤ ε * e := fun i => (norm_le_pi_norm g i).trans hg
-  have hxe : ∀ i, |x i| ≤ e := abs_apply_le_sqrt_dotProduct x
+  have hxe : ∀ i, |x i| ≤ e := norm_apply_le_lpNorm 2 x
   have h1 := abs_dotProduct_mulVec_le P g x (ε * e) e hge hxe
   have h2 := abs_dotProduct_mulVec_le P x g e (ε * e) hxe hge
-  have hlin : (A *ᵥ x) ⬝ᵥ (P *ᵥ x) + x ⬝ᵥ (P *ᵥ (A *ᵥ x)) = -(x ⬝ᵥ x) := by
+  have hlin : (A *ᵥ x) ⬝ᵥ (P *ᵥ x) + x ⬝ᵥ (P *ᵥ (A *ᵥ x)) = -e ^ 2 := by
     have := (lieDeriv_quadForm_linear A P hP).1 x
     rw [lieDeriv_quadForm, hPA] at this
-    rw [this, neg_mulVec, one_mulVec, dotProduct_neg]
+    rw [this, neg_mulVec, one_mulVec, dotProduct_neg, ← lpNorm_two_sq_eq_dotProduct_self]
   rw [lieDeriv_quadForm, hfx, add_dotProduct, mulVec_add, dotProduct_add]
   have hCε : C * ε ≤ 1 / 4 := by
     simp only [ε]
     rw [mul_one_div, div_le_div_iff₀ (by positivity) (by norm_num)]
     nlinarith
-  have hsum : g ⬝ᵥ (P *ᵥ x) + x ⬝ᵥ (P *ᵥ g) ≤ 1 / 2 * (x ⬝ᵥ x) := by
+  have hsum : g ⬝ᵥ (P *ᵥ x) + x ⬝ᵥ (P *ᵥ g) ≤ 1 / 2 * e ^ 2 := by
     have e1 := (le_abs_self _).trans h1
     have e2 := (le_abs_self _).trans h2
     have : C * (ε * e) * e + C * e * (ε * e) = 2 * (C * ε) * (e * e) := by ring
@@ -1613,23 +1534,23 @@ private theorem lyapunov_indirect_method (D : Set (Fin n → ℝ)) (f : (Fin n �
     IsExponentiallyStable f D ∧
     ∀ (P : Matrix (Fin n) (Fin n) ℝ) (lamP : Fin n → ℝ), P.PosDef → Aᵀ * P + P * A = -1 →
       P.charpoly = ∏ i, (X - C (lamP i)) →
-      (∃ η : ℝ, 0 < η ∧ ∀ x : Fin n → ℝ, Real.sqrt (x ⬝ᵥ x) < η →
-        x ∈ D ∧ lieDeriv (fun y => y ⬝ᵥ (P *ᵥ y)) f x ≤ -(1 / 2) * (x ⬝ᵥ x)) ∧
+      (∃ η : ℝ, 0 < η ∧ ∀ x : Fin n → ℝ, lpNorm ℝ 2 x < η →
+        x ∈ D ∧ lieDeriv (fun y => y ⬝ᵥ (P *ᵥ y)) f x ≤ -(1 / 2) * lpNorm ℝ 2 x ^ 2) ∧
       ∃ U ∈ 𝓝 (0 : Fin n → ℝ), ∀ x₀ ∈ U,
         (∃ x, IsODESolutionOn f D (Set.Ici 0) x ∧ x 0 = x₀) ∧
         ∀ x, IsODESolutionOn f D (Set.Ici 0) x → x 0 = x₀ → ∀ t, 0 ≤ t →
-          Real.sqrt (x t ⬝ᵥ x t) ≤ Real.sqrt ((⨆ i, lamP i) / (⨅ i, lamP i)) *
-            Real.exp (-(t / (4 * ⨆ i, lamP i))) * Real.sqrt (x₀ ⬝ᵥ x₀) := by
+          lpNorm ℝ 2 (x t) ≤ √((⨆ i, lamP i) / (⨅ i, lamP i)) *
+            Real.exp (-(t / (4 * ⨆ i, lamP i))) * lpNorm ℝ 2 x₀ := by
   have hfL : LocallyLipschitzOn D f := locallyLipschitzOn_of_contDiffOn hD hf
   have key : ∀ (P : Matrix (Fin n) (Fin n) ℝ) (lamP : Fin n → ℝ), P.PosDef →
       Aᵀ * P + P * A = -1 → P.charpoly = ∏ i, (X - C (lamP i)) →
-      ((∃ η : ℝ, 0 < η ∧ ∀ x : Fin n → ℝ, Real.sqrt (x ⬝ᵥ x) < η →
-        x ∈ D ∧ lieDeriv (fun y => y ⬝ᵥ (P *ᵥ y)) f x ≤ -(1 / 2) * (x ⬝ᵥ x)) ∧
+      ((∃ η : ℝ, 0 < η ∧ ∀ x : Fin n → ℝ, lpNorm ℝ 2 x < η →
+        x ∈ D ∧ lieDeriv (fun y => y ⬝ᵥ (P *ᵥ y)) f x ≤ -(1 / 2) * lpNorm ℝ 2 x ^ 2) ∧
       ∃ U ∈ 𝓝 (0 : Fin n → ℝ), ∀ x₀ ∈ U,
         (∃ x, IsODESolutionOn f D (Set.Ici 0) x ∧ x 0 = x₀) ∧
         ∀ x, IsODESolutionOn f D (Set.Ici 0) x → x 0 = x₀ → ∀ t, 0 ≤ t →
-          Real.sqrt (x t ⬝ᵥ x t) ≤ Real.sqrt ((⨆ i, lamP i) / (⨅ i, lamP i)) *
-            Real.exp (-(t / (4 * ⨆ i, lamP i))) * Real.sqrt (x₀ ⬝ᵥ x₀)) ∧
+          lpNorm ℝ 2 (x t) ≤ √((⨆ i, lamP i) / (⨅ i, lamP i)) *
+            Real.exp (-(t / (4 * ⨆ i, lamP i))) * lpNorm ℝ 2 x₀) ∧
       IsExponentiallyStable f D := by
     intro P lamP hP hPA hlam
     have hPs : Pᵀ = P := transpose_eq_of_posSemidef hP.posSemidef
@@ -1640,61 +1561,59 @@ private theorem lyapunov_indirect_method (D : Set (Fin n → ℝ)) (f : (Fin n �
           rw [Subsingleton.elim (f x₀) 0]; exact hasDerivWithinAt_const _ _ _⟩
       refine ⟨⟨hηex, univ, univ_mem, fun x₀ _ => ⟨⟨_, hconst x₀, rfl⟩, fun x _ _ t _ => ?_⟩⟩,
         1, 1, 1, le_rfl, one_pos, one_pos, fun x₀ _ => ⟨⟨_, hconst x₀, rfl⟩, fun x _ _ t _ => ?_⟩⟩
-      · rw [sqrt_dotProduct_fin_zero, sqrt_dotProduct_fin_zero, mul_zero]
-      · rw [sqrt_dotProduct_fin_zero, sqrt_dotProduct_fin_zero, mul_zero]
+      · rw [Subsingleton.elim (x t) 0, map_zero]
+        positivity
+      · rw [Subsingleton.elim (x t) 0, map_zero]
+        positivity
     obtain ⟨η, hη, hηP⟩ := hηex
     have hb := quadForm_bounds_of_charpoly_eq_prod P hPs lamP hlam
     have hlpos := (definite_eigenvalue_test P hPs lamP hlam).1.1 hP
     have hmin := ciInf_pos_of_forall_pos hn lamP hlpos
     have hmax : 0 < ⨆ i, lamP i := hmin.trans_le (ciInf_le_ciSup_fin hn lamP)
     set V : (Fin n → ℝ) → ℝ := fun y => y ⬝ᵥ (P *ᵥ y) with hVdef
-    set e : (Fin n → ℝ) → ℝ := fun y => Real.sqrt (y ⬝ᵥ y) with hedef
+    set e : VectorNorm ℝ (Fin n → ℝ) := lpNorm ℝ 2
     set D' := {x : Fin n → ℝ | e x < η}
-    have hD' : IsOpen D' := isOpen_lt continuous_sqrt_dotProduct continuous_const
+    have hD' : IsOpen D' := isOpen_lt e.continuous continuous_const
     have hD'D : D' ⊆ D := fun x hx => (hηP x hx).1
-    have h0' : (0 : Fin n → ℝ) ∈ D' := by simp [D', e, hη]
+    have h0' : (0 : Fin n → ℝ) ∈ D' := show e 0 < η by rwa [map_zero]
     have hVc : ContDiff ℝ 1 V := by simp only [V, dotProduct, mulVec]; fun_prop
-    have hxx : ∀ x : Fin n → ℝ, 0 ≤ x ⬝ᵥ x := fun x =>
-      Finset.sum_nonneg fun i _ => mul_self_nonneg (x i)
-    have hpos : ∀ x : Fin n → ℝ, x ≠ 0 → 0 < x ⬝ᵥ x := fun x hx =>
-      lt_of_le_of_ne (hxx x) fun h => hx (dotProduct_self_eq_zero.1 h.symm)
-    have hVdotD' : ∀ x ∈ D', lieDeriv V f x ≤ -(1 / 2) * (x ⬝ᵥ x) := fun x hx => (hηP x hx).2
+    have hpos : ∀ x : Fin n → ℝ, x ≠ 0 → 0 < e x ^ 2 := fun x hx =>
+      pow_pos (map_pos_of_ne_zero e hx) 2
+    have hVdotD' : ∀ x ∈ D', lieDeriv V f x ≤ -(1 / 2) * lpNorm ℝ 2 x ^ 2 :=
+      fun x hx => (hηP x hx).2
     have hVdot0 : ∀ x ∈ D', lieDeriv V f x ≤ 0 := fun x hx =>
-      (hVdotD' x hx).trans (by nlinarith [hxx x])
+      (hVdotD' x hx).trans (by nlinarith [sq_nonneg (lpNorm ℝ 2 x)])
     have hES' := isExponentiallyStable_of_quadratic_bounds D' f V hD' h0'
       (hfL.mono hD'D) hf0 hVc.contDiffOn (by simp [V])
       (fun x _ hx => lt_of_lt_of_le (mul_pos hmin (hpos x hx)) (hb x).1) hVdot0
       (⨅ i, lamP i) (⨆ i, lamP i) (1 / 2) hmin hmax (by norm_num) (fun x _ => hb x) hVdotD'
-    obtain ⟨U'', hU'', hU''b⟩ := exists_nhds_sqrt_dotProduct_le_of_quadratic_bounds D' f V hD' h0'
+    obtain ⟨U'', hU'', hU''b⟩ := exists_nhds_lpNorm_two_le_of_quadratic_bounds D' f V hD' h0'
       (hfL.mono hD'D) hf0 hVc.contDiffOn (by simp [V])
       (fun x _ hx => lt_of_lt_of_le (mul_pos hmin (hpos x hx)) (hb x).1) hVdot0
       (⨅ i, lamP i) (⨆ i, lamP i) (1 / 2) hmin hmax (by norm_num) (fun x _ => hb x) hVdotD'
     obtain ⟨_M, _μ, δ₀, _hM, _hμ, hδ₀, hδ₀sol⟩ := id hES'
-    set U' := U'' ∩ {x : Fin n → ℝ | Real.sqrt (x ⬝ᵥ x) < δ₀} with hU'def
+    set U' := U'' ∩ {x : Fin n → ℝ | e x < δ₀} with hU'def
     have hU' : U' ∈ 𝓝 (0 : Fin n → ℝ) := inter_mem hU''
-      ((isOpen_lt continuous_sqrt_dotProduct continuous_const).mem_nhds (by simpa using hδ₀))
+      ((isOpen_lt e.continuous continuous_const).mem_nhds (show e 0 < δ₀ by rwa [map_zero]))
     have hU'sol := fun x₀ (hx₀ : x₀ ∈ U') => And.intro (hδ₀sol x₀ hx₀.2).1 (hU''b x₀ hx₀.1)
     set ρ := η / 2
     set m := (⨅ i, lamP i) * ρ ^ 2
-    have hρB : ∀ x : Fin n → ℝ, Real.sqrt (x ⬝ᵥ x) ≤ ρ → x ∈ D' := fun x hx =>
+    have hρB : ∀ x : Fin n → ℝ, lpNorm ℝ 2 x ≤ ρ → x ∈ D' := fun x hx =>
       show e x < η by
         have : ρ < η := by simp only [ρ]; linarith
-        simp only [e]; linarith
-    have hm : ∀ x : Fin n → ℝ, Real.sqrt (x ⬝ᵥ x) = ρ → m ≤ V x := fun x hx => by
-      have : x ⬝ᵥ x = ρ ^ 2 := by rw [← hx, Real.sq_sqrt (hxx x)]
-      have := (hb x).1
-      simp only [m, V]
-      nlinarith
+        exact hx.trans_lt this
+    have hm : ∀ x : Fin n → ℝ, lpNorm ℝ 2 x = ρ → m ≤ V x := fun x hx => by
+      simpa only [m, V, ← hx] using (hb x).1
     have hstay : ∀ x, IsODESolutionOn f D (Ici 0) x → V (x 0) < m → e (x 0) < ρ →
         IsODESolutionOn f D' (Ici 0) x := fun x hx hV0 he0 t ht =>
-      ⟨hρB _ (sqrt_dotProduct_lt_of_lyapunov_local hD'
+      ⟨hρB _ (lpNorm_two_lt_of_lyapunov_local hD'
         (hVc.differentiable one_ne_zero).differentiableOn hVdot0 hρB hm hx hV0 he0 t ht).le,
         (hx t ht).2⟩
     have hW : {x | V x < m} ∩ {x | e x < ρ} ∈ 𝓝 (0 : Fin n → ℝ) :=
       ((isOpen_lt hVc.continuous continuous_const).inter
-        (isOpen_lt continuous_sqrt_dotProduct continuous_const)).mem_nhds
+        (isOpen_lt e.continuous continuous_const)).mem_nhds
           ⟨by simp only [mem_ofPred_eq, V, m, mulVec_zero, dotProduct_zero]; positivity,
-            by simp only [mem_ofPred_eq, dotProduct_zero, Real.sqrt_zero, ρ]; positivity⟩
+            by simp only [mem_ofPred_eq, map_zero, ρ]; positivity⟩
     have hsol : ∀ x₀ ∈ {x | V x < m} ∩ {x | e x < ρ}, ∀ x, IsODESolutionOn f D (Ici 0) x →
         x 0 = x₀ → IsODESolutionOn f D' (Ici 0) x := fun x₀ hx₀ x hx hx0 =>
       hstay x hx (by rw [hx0]; exact hx₀.1) (by rw [hx0]; exact hx₀.2)
@@ -1709,10 +1628,11 @@ private theorem lyapunov_indirect_method (D : Set (Fin n → ℝ)) (f : (Fin n �
     · have := (hU'sol x₀ hx₀.1).2 x (hsol x₀ hx₀.2 x hx hx0) hx0 t ht
       rwa [hexp] at this
     · obtain ⟨M, μ, δ₀, hM, hμ, hδ₀, hES⟩ := hES'
-      obtain ⟨ρ', hρ', hρ'W⟩ := exists_sqrt_dotProduct_lt_subset hW
+      obtain ⟨ρ', hρ', hρ'W⟩ := Metric.mem_nhds_iff.1 hW
       refine ⟨M, μ, min δ₀ ρ', hM, hμ, lt_min hδ₀ hρ', fun x₀ hx₀ => ?_⟩
       have h1 := hES x₀ (hx₀.trans_le (min_le_left _ _))
-      have hW0 := hρ'W x₀ (hx₀.trans_le (min_le_right _ _))
+      have hW0 := hρ'W (mem_ball_zero_iff.2
+        ((norm_le_lpNorm 2 x₀).trans_lt (hx₀.trans_le (min_le_right _ _))))
       refine ⟨?_, fun x hx hx0 t ht => h1.2 x (hsol x₀ hW0 x hx hx0) hx0 t ht⟩
       obtain ⟨x, hx, hx0⟩ := h1.1
       exact ⟨x, hmonoD x hx, hx0⟩
@@ -1728,7 +1648,8 @@ end S6
 
 section S7
 
-open Set Filter Topology Matrix MeasureTheory intervalIntegral
+open Set Filter Topology Matrix intervalIntegral VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n : ℕ}
 
@@ -1825,8 +1746,8 @@ theorem isAsymptoticallyStable_linear_iff_lasalle (A P Q : Matrix (Fin n) (Fin n
       constant_of_has_deriv_right_zero (hc.mono Set.Icc_subset_Ici_self)
         (fun r hr => hd r hr.1) s ⟨hs, le_rfl⟩
     -- the scaled solution `c • x` starts in the ball of attraction
-    set r := Real.sqrt (x 0 ⬝ᵥ x 0)
-    have hr := Real.sqrt_nonneg (x 0 ⬝ᵥ x 0)
+    set r := lpNorm ℝ 2 (x 0)
+    have hr : 0 ≤ r := apply_nonneg _ _
     set c := δ / (2 * (r + 1))
     have hc0 : 0 < c := by positivity
     have hy : IsODESolutionOn (fun y => A *ᵥ y) Set.univ (Set.Ici 0) (fun s => c • x s) :=
@@ -1834,9 +1755,8 @@ theorem isAsymptoticallyStable_linear_iff_lasalle (A P Q : Matrix (Fin n) (Fin n
         have := (hx s hs).2.const_smul c
         change HasDerivWithinAt _ (A *ᵥ (c • x s)) _ _
         rw [mulVec_smul]; exact this⟩
-    have hy0 : Real.sqrt ((c • x 0) ⬝ᵥ (c • x 0)) < δ := by
-      rw [smul_dotProduct, dotProduct_smul, smul_eq_mul, smul_eq_mul, ← mul_assoc,
-        Real.sqrt_mul (mul_self_nonneg c), Real.sqrt_mul_self hc0.le]
+    have hy0 : lpNorm ℝ 2 (c • x 0) < δ := by
+      rw [map_smul_eq_mul, Real.norm_of_nonneg hc0.le]
       calc c * r < c * (2 * (r + 1)) := mul_lt_mul_of_pos_left (by linarith) hc0
         _ = δ := by
           have : r + 1 ≠ 0 := by positivity
@@ -1844,14 +1764,15 @@ theorem isAsymptoticallyStable_linear_iff_lasalle (A P Q : Matrix (Fin n) (Fin n
     have htend := (hatt _ hy0).2 _ hy rfl
     obtain ⟨e, he⟩ := exists_charpoly_eq_prod_of_symm P hPs
     have hb := quadForm_bounds_of_charpoly_eq_prod P hPs e he
-    have hlim : Tendsto (fun s => (⨆ i, e i) * Real.sqrt ((c • x s) ⬝ᵥ (c • x s)) ^ 2) atTop
-        (𝓝 0) := by simpa using (htend.pow 2).const_mul (⨆ i, e i)
+    have hlim : Tendsto (fun s => (⨆ i, e i) * lpNorm ℝ 2 (c • x s) ^ 2) atTop
+        (𝓝 0) := by simpa only [ne_eq, two_ne_zero, not_false_eq_true, zero_pow, mul_zero] using
+          (htend.pow 2).const_mul (⨆ i, e i)
     have hV0 : c * c * (x 0 ⬝ᵥ (P *ᵥ x 0)) ≤ 0 := by
       refine ge_of_tendsto hlim ?_
       filter_upwards [eventually_ge_atTop 0] with s hs
-      rw [Real.sq_sqrt (dotProduct_self_nonneg_real _), ← hconst s hs]
-      have := (hb (c • x s)).2
-      simpa [mulVec_smul, smul_dotProduct, dotProduct_smul, mul_assoc] using this
+      rw [← hconst s hs]
+      refine le_trans (le_of_eq ?_) (hb (c • x s)).2
+      simp only [mulVec_smul, smul_dotProduct, dotProduct_smul, smul_eq_mul, mul_assoc]
     by_contra hxt
     have h1 := hPpos _ hxt
     rw [hconst t ht] at h1
@@ -1929,7 +1850,8 @@ end S7
 
 section S11
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix intervalIntegral Filter Topology VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
@@ -1953,32 +1875,20 @@ lemma eq_expm_mulVec_of_isODESolutionOn {A : Matrix (Fin n) (Fin n) ℝ} {x : �
     (fun s _ => (hE.1 s).hasDerivWithinAt) (fun _ _ => trivial) hE.2.symm
   exact h ⟨ht, le_rfl⟩
 
-/-- Helper: `‖c • v‖₂ = |c| ‖v‖₂` for Euclidean norms written as dot products. -/
-lemma sqrt_dotProduct_smul (c : ℝ) (v : Fin n → ℝ) :
-    Real.sqrt ((c • v) ⬝ᵥ (c • v)) = |c| * Real.sqrt (v ⬝ᵥ v) := by
-  rw [smul_dotProduct, dotProduct_smul, smul_eq_mul, smul_eq_mul, ← mul_assoc,
-    Real.sqrt_mul (mul_self_nonneg c), Real.sqrt_mul_self_eq_abs]
-
-/-- Helper: the Euclidean norm `√(v ⬝ᵥ v)` is nonnegative and vanishes only at `0`. -/
-lemma sqrt_dotProduct_self_pos {v : Fin n → ℝ} (hv : v ≠ 0) : 0 < Real.sqrt (v ⬝ᵥ v) :=
-  Real.sqrt_pos.2 (lt_of_le_of_ne (dotProduct_self_nonneg_real v)
-    (Ne.symm (mt dotProduct_self_eq_zero.1 hv)))
-
 /-- Helper: if `‖e^{At}x₀‖₂ ≤ M‖x₀‖₂` for all `x₀` and `t ≥ 0`, the origin of `ẋ = Ax` is
 stable. -/
 lemma isLyapunovStable_linear_of_bound (A : Matrix (Fin n) (Fin n) ℝ) (M : ℝ)
-    (hM : ∀ x₀ : Fin n → ℝ, ∀ t, 0 ≤ t → Real.sqrt ((NormedSpace.exp ((t : ℝ) • A) *ᵥ x₀) ⬝ᵥ
-        (NormedSpace.exp ((t : ℝ) • A) *ᵥ x₀)) ≤
-      M * Real.sqrt (x₀ ⬝ᵥ x₀)) :
+    (hM : ∀ x₀ : Fin n → ℝ, ∀ t, 0 ≤ t → lpNorm ℝ 2 (NormedSpace.exp ((t : ℝ) • A) *ᵥ x₀) ≤
+      M * lpNorm ℝ 2 x₀) :
     IsLyapunovStable (fun y => A *ᵥ y) Set.univ := by
   intro ε hε
   have hK : 0 < |M| + 1 := by positivity
   refine ⟨ε / (|M| + 1), div_pos hε hK, fun x₀ hx₀ => ⟨⟨_, isODESolutionOn_expm_mulVec A x₀,
     by simp⟩, fun x hx h0 t ht => ?_⟩⟩
   rw [eq_expm_mulVec_of_isODESolutionOn hx t ht, h0]
-  have hn := Real.sqrt_nonneg (x₀ ⬝ᵥ x₀)
-  calc _ ≤ M * Real.sqrt (x₀ ⬝ᵥ x₀) := hM x₀ t ht
-    _ ≤ (|M| + 1) * Real.sqrt (x₀ ⬝ᵥ x₀) :=
+  have hn : 0 ≤ lpNorm ℝ 2 x₀ := apply_nonneg _ _
+  calc _ ≤ M * lpNorm ℝ 2 x₀ := hM x₀ t ht
+    _ ≤ (|M| + 1) * lpNorm ℝ 2 x₀ :=
         mul_le_mul_of_nonneg_right ((le_abs_self M).trans (by linarith)) hn
     _ < (|M| + 1) * (ε / (|M| + 1)) := mul_lt_mul_of_pos_left hx₀ hK
     _ = ε := by field_simp
@@ -1987,226 +1897,127 @@ lemma isLyapunovStable_linear_of_bound (A : Matrix (Fin n) (Fin n) ℝ) (M : ℝ
 `ẋ = Ax` is asymptotically stable. -/
 lemma isAsymptoticallyStable_linear_of_bound (A : Matrix (Fin n) (Fin n) ℝ) (M μ : ℝ)
     (hμ : 0 < μ)
-    (hM : ∀ x₀ : Fin n → ℝ, ∀ t, 0 ≤ t → Real.sqrt ((NormedSpace.exp ((t : ℝ) • A) *ᵥ x₀) ⬝ᵥ
-        (NormedSpace.exp ((t : ℝ) • A) *ᵥ x₀)) ≤
-      M * Real.exp (-μ * t) * Real.sqrt (x₀ ⬝ᵥ x₀)) :
+    (hM : ∀ x₀ : Fin n → ℝ, ∀ t, 0 ≤ t → lpNorm ℝ 2 (NormedSpace.exp ((t : ℝ) • A) *ᵥ x₀) ≤
+      M * Real.exp (-μ * t) * lpNorm ℝ 2 x₀) :
     IsAsymptoticallyStable (fun y => A *ᵥ y) Set.univ := by
   refine ⟨isLyapunovStable_linear_of_bound A |M| fun x₀ t ht => ?_, 1, one_pos, fun x₀ _ =>
     ⟨⟨_, isODESolutionOn_expm_mulVec A x₀, by simp⟩, fun x hx h0 => ?_⟩⟩
   · have he : Real.exp (-μ * t) ≤ 1 := Real.exp_le_one_iff.2 (by nlinarith)
-    have hn := Real.sqrt_nonneg (x₀ ⬝ᵥ x₀)
-    calc _ ≤ M * Real.exp (-μ * t) * Real.sqrt (x₀ ⬝ᵥ x₀) := hM x₀ t ht
-      _ ≤ |M| * Real.sqrt (x₀ ⬝ᵥ x₀) := by
+    have hn : 0 ≤ lpNorm ℝ 2 x₀ := apply_nonneg _ _
+    calc _ ≤ M * Real.exp (-μ * t) * lpNorm ℝ 2 x₀ := hM x₀ t ht
+      _ ≤ |M| * lpNorm ℝ 2 x₀ := by
         refine mul_le_mul_of_nonneg_right ?_ hn
         calc M * Real.exp (-μ * t) ≤ |M| * Real.exp (-μ * t) :=
               mul_le_mul_of_nonneg_right (le_abs_self M) (Real.exp_pos _).le
           _ ≤ |M| * 1 := mul_le_mul_of_nonneg_left he (abs_nonneg M)
           _ = |M| := mul_one _
-  · have hlim : Tendsto (fun t => M * Real.exp (-μ * t) * Real.sqrt (x₀ ⬝ᵥ x₀)) atTop (𝓝 0) := by
+  · have hlim : Tendsto (fun t => M * Real.exp (-μ * t) * lpNorm ℝ 2 x₀) atTop (𝓝 0) := by
       have h1 : Tendsto (fun t : ℝ => Real.exp (-μ * t)) atTop (𝓝 0) :=
         Real.tendsto_exp_atBot.comp (tendsto_id.const_mul_atTop_of_neg (by linarith))
-      simpa using (h1.const_mul M).mul_const (Real.sqrt (x₀ ⬝ᵥ x₀))
+      simpa only [mul_zero, zero_mul] using (h1.const_mul M).mul_const (lpNorm ℝ 2 x₀)
     refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hlim
-      (Eventually.of_forall fun t => Real.sqrt_nonneg _) ?_
+      (Eventually.of_forall fun t => apply_nonneg _ _) ?_
     filter_upwards [eventually_ge_atTop 0] with t ht
     rw [eq_expm_mulVec_of_isODESolutionOn hx t ht, h0]
     exact hM x₀ t ht
-
-/-- Helper: an entrywise bound `|Fᵢⱼ| ≤ c` gives `‖Fx‖₂ ≤ √n(nc)‖x‖₂`. -/
-lemma sqrt_mulVec_le_of_abs_le {n : ℕ} (F : Matrix (Fin n) (Fin n) ℝ) (c : ℝ)
-    (hF : ∀ i j, |F i j| ≤ c) (x : Fin n → ℝ) :
-    Real.sqrt ((F *ᵥ x) ⬝ᵥ (F *ᵥ x)) ≤ Real.sqrt n * (n * c) * Real.sqrt (x ⬝ᵥ x) := by
-  have hx := norm_le_sqrt_dotProduct_self x
-  have hc : ∀ i : Fin n, 0 ≤ c := fun i => (abs_nonneg _).trans (hF i i)
-  have hsup : ‖F *ᵥ x‖ ≤ n * c * Real.sqrt (x ⬝ᵥ x) := by
-    refine (pi_norm_le_iff_of_nonneg (by
-      rcases Nat.eq_zero_or_pos n with h | h
-      · subst h; simp
-      · have := hc ⟨0, h⟩; positivity)).2 fun i => ?_
-    rw [Real.norm_eq_abs, mulVec, dotProduct]
-    calc |∑ j, F i j * x j| ≤ ∑ j, |F i j * x j| := Finset.abs_sum_le_sum_abs _ _
-      _ ≤ ∑ _j : Fin n, c * Real.sqrt (x ⬝ᵥ x) := Finset.sum_le_sum fun j _ => by
-          rw [abs_mul]
-          exact mul_le_mul (hF i j) (((Real.norm_eq_abs _).symm ▸ norm_le_pi_norm x j).trans hx)
-            (abs_nonneg _) (hc i)
-      _ = n * c * Real.sqrt (x ⬝ᵥ x) := by simp; ring
-  calc _ ≤ Real.sqrt n * ‖F *ᵥ x‖ := sqrt_dotProduct_self_le_sqrt_card_mul_norm _
-    _ ≤ Real.sqrt n * (n * c * Real.sqrt (x ⬝ᵥ x)) :=
-        mul_le_mul_of_nonneg_left hsup (Real.sqrt_nonneg _)
-    _ = _ := by ring
 
 /-- Helper: under a bound `‖e^{At}x₀‖₂ ≤ Me^{-μt}‖x₀‖₂` (`μ > 0`), every solution of `ẋ = Ax` on
 `[0, ∞)` tends to the origin. -/
 lemma tendsto_zero_of_isODESolutionOn_of_bound (A : Matrix (Fin n) (Fin n) ℝ) (M μ : ℝ)
     (hμ : 0 < μ)
-    (hM : ∀ x₀ : Fin n → ℝ, ∀ t, 0 ≤ t → Real.sqrt ((NormedSpace.exp ((t : ℝ) • A) *ᵥ x₀) ⬝ᵥ
-        (NormedSpace.exp ((t : ℝ) • A) *ᵥ x₀)) ≤
-      M * Real.exp (-μ * t) * Real.sqrt (x₀ ⬝ᵥ x₀))
+    (hM : ∀ x₀ : Fin n → ℝ, ∀ t, 0 ≤ t → lpNorm ℝ 2 (NormedSpace.exp ((t : ℝ) • A) *ᵥ x₀) ≤
+      M * Real.exp (-μ * t) * lpNorm ℝ 2 x₀)
     {x : ℝ → Fin n → ℝ} (hx : IsODESolutionOn (fun y => A *ᵥ y) Set.univ (Set.Ici 0) x) :
     Tendsto x atTop (𝓝 0) := by
-  have hlim : Tendsto (fun t => M * Real.exp (-μ * t) * Real.sqrt (x 0 ⬝ᵥ x 0)) atTop (𝓝 0) := by
+  have hlim : Tendsto (fun t => M * Real.exp (-μ * t) * lpNorm ℝ 2 (x 0)) atTop (𝓝 0) := by
     have h1 : Tendsto (fun t : ℝ => Real.exp (-μ * t)) atTop (𝓝 0) :=
       Real.tendsto_exp_atBot.comp (tendsto_id.const_mul_atTop_of_neg (by linarith))
-    simpa using (h1.const_mul M).mul_const (Real.sqrt (x 0 ⬝ᵥ x 0))
+    simpa only [mul_zero, zero_mul] using (h1.const_mul M).mul_const (lpNorm ℝ 2 (x 0))
   rw [tendsto_zero_iff_norm_tendsto_zero]
   refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hlim
     (Eventually.of_forall fun t => norm_nonneg _) ?_
   filter_upwards [eventually_ge_atTop 0] with t ht
-  refine (norm_le_sqrt_dotProduct_self _).trans ?_
+  refine (norm_le_lpNorm 2 _).trans ?_
   rw [eq_expm_mulVec_of_isODESolutionOn hx t ht]
   exact hM (x 0) t ht
 
-/-- Helper: the induced norm bounds the gain, `‖Mv‖₂ ≤ ‖M‖₂‖v‖₂`. -/
-lemma sqrt_mulVec_le_matNorm2 (M : Matrix (Fin n) (Fin n) ℝ) (v : Fin n → ℝ) :
-    Real.sqrt ((M *ᵥ v) ⬝ᵥ (M *ᵥ v)) ≤ matNorm2 M * Real.sqrt (v ⬝ᵥ v) := by
-  by_cases hv : v = 0
-  · subst hv; simp
-  have hs := sqrt_dotProduct_self_pos hv
-  set c := ∑ i, ∑ j, |M i j|
-  have hc : ∀ i j, |M i j| ≤ c := fun i j =>
-    (Finset.single_le_sum (f := fun j => |M i j|) (fun _ _ => abs_nonneg _)
-      (Finset.mem_univ j)).trans (Finset.single_le_sum (f := fun i => ∑ j, |M i j|)
-      (fun _ _ => Finset.sum_nonneg fun _ _ => abs_nonneg _) (Finset.mem_univ i))
-  have hb : BddAbove (Set.range fun x : {x : Fin n → ℝ // x ≠ 0} =>
-      Real.sqrt ((M *ᵥ x.1) ⬝ᵥ (M *ᵥ x.1)) / Real.sqrt (x.1 ⬝ᵥ x.1)) := by
-    refine ⟨Real.sqrt n * (n * c), ?_⟩
-    rintro _ ⟨x, rfl⟩
-    rw [div_le_iff₀ (sqrt_dotProduct_self_pos x.2)]
-    exact sqrt_mulVec_le_of_abs_le M c hc x.1
-  have h := le_ciSup hb ⟨v, hv⟩
-  rw [div_le_iff₀ hs] at h
-  exact h
-
-/-- Helper (no book label, l10:pro:exponential): `‖M‖₂ ≥ 0`. -/
-lemma matNorm2_nonneg (M : Matrix (Fin n) (Fin n) ℝ) : 0 ≤ matNorm2 M :=
-  Real.iSup_nonneg fun _ => div_nonneg (Real.sqrt_nonneg _) (Real.sqrt_nonneg _)
-
-/-- Helper (no book label, l10:pro:exponential): `‖M‖₂ ≤ c` when `‖Mv‖₂ ≤ c‖v‖₂` for all `v`
-and `c ≥ 0`. -/
-lemma matNorm2_le_of_bound (M : Matrix (Fin n) (Fin n) ℝ) (c : ℝ) (hc : 0 ≤ c)
-    (h : ∀ v : Fin n → ℝ, Real.sqrt ((M *ᵥ v) ⬝ᵥ (M *ᵥ v)) ≤ c * Real.sqrt (v ⬝ᵥ v)) :
-    matNorm2 M ≤ c :=
-  Real.iSup_le (fun x => by
-    rw [div_le_iff₀ (sqrt_dotProduct_self_pos x.2)]; exact h x.1) hc
-
-/-- Helper (no book label, l10:pro:exponential): `‖M‖₂ ≤ (∑ᵢⱼ mᵢⱼ²)^{1/2}`. -/
-lemma matNorm2_le_frob (M : Matrix (Fin n) (Fin n) ℝ) :
-    matNorm2 M ≤ Real.sqrt (∑ i, ∑ j, M i j ^ 2) :=
-  matNorm2_le_of_bound M _ (Real.sqrt_nonneg _) fun v => by
-    rw [← Real.sqrt_mul' _ (dotProduct_self_nonneg_real v)]
-    exact Real.sqrt_le_sqrt (mulVec_dotProduct_self_le M v)
-
-/-- Helper (no book label, l10:pro:exponential): `‖MN‖₂ ≤ ‖M‖₂‖N‖₂`. -/
-lemma matNorm2_mul_le (M N : Matrix (Fin n) (Fin n) ℝ) :
-    matNorm2 (M * N) ≤ matNorm2 M * matNorm2 N :=
-  matNorm2_le_of_bound _ _ (mul_nonneg (matNorm2_nonneg M) (matNorm2_nonneg N)) fun v => by
-    rw [← mulVec_mulVec, mul_assoc]
-    exact (sqrt_mulVec_le_matNorm2 M _).trans
-      (mul_le_mul_of_nonneg_left (sqrt_mulVec_le_matNorm2 N v) (matNorm2_nonneg M))
-
-/-- Helper (no book label, l10:pro:exponential): `|mᵢⱼ| ≤ ‖M‖₂`. -/
-lemma abs_apply_le_matNorm2 (M : Matrix (Fin n) (Fin n) ℝ) (i j : Fin n) :
-    |M i j| ≤ matNorm2 M := by
-  have h := sqrt_mulVec_le_matNorm2 M (Pi.single j 1)
-  have h1 : Real.sqrt ((Pi.single j (1 : ℝ) : Fin n → ℝ) ⬝ᵥ Pi.single j 1) = 1 := by simp
-  rw [h1, mul_one] at h
-  refine le_trans ?_ h
-  rw [← Real.sqrt_sq_eq_abs]
-  refine Real.sqrt_le_sqrt ?_
-  have : (M *ᵥ Pi.single j 1) i = M i j := by simp
-  rw [← this, sq, dotProduct]
-  exact Finset.single_le_sum (f := fun k => (M *ᵥ Pi.single j 1) k * (M *ᵥ Pi.single j 1) k)
-    (fun _ _ => mul_self_nonneg _) (Finset.mem_univ i)
-
 /-- Helper (no book label, l10:pro:exponential): `‖e^{As}‖₂` is bounded on `[0, T]`. -/
-lemma matNorm2_expm_bddOn (A : Matrix (Fin n) (Fin n) ℝ) (T : ℝ) :
-    ∃ B : ℝ, 1 ≤ B ∧ ∀ s ∈ Set.Icc 0 T, matNorm2 (NormedSpace.exp ((s : ℝ) • A)) ≤ B := by
-  have hc : Continuous fun s => Real.sqrt (∑ i, ∑ j, NormedSpace.exp ((s : ℝ) • A) i j ^ 2) := by
-    have := continuous_expm A
-    fun_prop
+lemma opNorm_two_expm_bddOn (A : Matrix (Fin n) (Fin n) ℝ) (T : ℝ) :
+    ∃ B : ℝ, 1 ≤ B ∧ ∀ s ∈ Set.Icc 0 T,
+      (lpNorm ℝ 2).opNorm (NormedSpace.exp ((s : ℝ) • A)) ≤ B := by
+  have hc : Continuous fun s : ℝ => (lpNorm ℝ 2).opNorm (NormedSpace.exp (s • A)) :=
+    (lpNorm ℝ 2).continuous_opNorm.comp (continuous_expm A)
   obtain ⟨B, hB⟩ := (isCompact_Icc (a := (0 : ℝ)) (b := T)).bddAbove_image hc.continuousOn
-  refine ⟨max B 1, le_max_right _ _, fun s hs => (matNorm2_le_frob _).trans
-    ((hB ⟨s, hs, rfl⟩).trans (le_max_left _ _))⟩
+  refine ⟨max B 1, le_max_right _ _, fun s hs =>
+    (hB ⟨s, hs, rfl⟩).trans (le_max_left _ _)⟩
 
 /-- Helper (no book label, l10:pro:exponential): if `‖e^{At}‖₂ → 0` then
 `‖e^{At}‖₂ ≤ Me^{-μt}` for some `M ≥ 1`, `μ > 0`. -/
-lemma matNorm2_expm_exp_bound_of_tendsto (A : Matrix (Fin n) (Fin n) ℝ)
-    (h : Tendsto (fun t => matNorm2 (NormedSpace.exp ((t : ℝ) • A))) atTop (𝓝 0)) :
-    ∃ M μ : ℝ, 1 ≤ M ∧ 0 < μ ∧ ∀ t, 0 ≤ t → matNorm2 (NormedSpace.exp ((t : ℝ) • A)) ≤ M * Real.exp
-        (-μ * t) := by
+lemma opNorm_two_expm_exp_bound_of_tendsto (A : Matrix (Fin n) (Fin n) ℝ)
+    (h : Tendsto (fun t => (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • A))) atTop (𝓝 0)) :
+    ∃ M μ : ℝ, 1 ≤ M ∧ 0 < μ ∧ ∀ t, 0 ≤ t →
+      (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • A)) ≤ M * Real.exp (-μ * t) := by
   have hA : IsHurwitz A := isHurwitz_of_tendsto_exp A <| tendsto_pi_nhds.2 fun i =>
-    tendsto_pi_nhds.2 fun j => squeeze_zero_norm (fun t => abs_apply_le_matNorm2 _ i j) h
+    tendsto_pi_nhds.2 fun j =>
+      squeeze_zero_norm (fun t => norm_apply_le_opNormFromTo_lpNorm 2 2 _ i j) h
   obtain ⟨C, β, hβ, hC⟩ := expm_decay A hA
   refine ⟨max 1 (n * |C|), β, le_max_left _ _, hβ, fun t ht => ?_⟩
   have hent : ∀ i j, |NormedSpace.exp ((t : ℝ) • A) i j| ≤ |C| * Real.exp (-β * t) := fun i j =>
     (hC t ht i j).trans (mul_le_mul_of_nonneg_right (le_abs_self C) (Real.exp_pos _).le)
-  refine (matNorm2_le_of_abs_apply_le _ _ (by positivity) hent).trans ?_
-  rw [← mul_assoc]
+  refine (opNorm_lpNorm_two_le_card_mul hent).trans ?_
+  rw [Fintype.card_fin, ← mul_assoc]
   exact mul_le_mul_of_nonneg_right (le_max_right _ _) (Real.exp_pos _).le
-
-/-- Helper (no book label, l10:pro:exponential): `|yᵢ| ≤ ‖y‖₂`. -/
-lemma abs_le_sqrt_dotProduct_self (y : Fin n → ℝ) (i : Fin n) : |y i| ≤ Real.sqrt (y ⬝ᵥ y) := by
-  rw [← Real.sqrt_sq_eq_abs]
-  refine Real.sqrt_le_sqrt ?_
-  rw [sq, dotProduct]
-  exact Finset.single_le_sum (f := fun k => y k * y k) (fun _ _ => mul_self_nonneg _)
-    (Finset.mem_univ i)
 
 /-- Helper (no book label, l10:pro:exponential): a bound `‖e^{At}‖₂ ≤ g(t)` gives
 `‖e^{At}x₀‖₂ ≤ g(t)‖x₀‖₂`. -/
-lemma sqrt_mulVec_expm_le (A : Matrix (Fin n) (Fin n) ℝ) (g : ℝ → ℝ)
-    (hg : ∀ t, 0 ≤ t → matNorm2 (NormedSpace.exp ((t : ℝ) • A)) ≤ g t) (x₀ : Fin n → ℝ) (t : ℝ) (ht
-        : 0 ≤ t) :
-    Real.sqrt ((NormedSpace.exp ((t : ℝ) • A) *ᵥ x₀) ⬝ᵥ (NormedSpace.exp ((t : ℝ) • A) *ᵥ x₀)) ≤ g
-        t * Real.sqrt (x₀ ⬝ᵥ x₀) :=
-  (sqrt_mulVec_le_matNorm2 _ _).trans (mul_le_mul_of_nonneg_right (hg t ht) (Real.sqrt_nonneg _))
+lemma lpNorm_two_expm_mulVec_le (A : Matrix (Fin n) (Fin n) ℝ) (g : ℝ → ℝ)
+    (hg : ∀ t, 0 ≤ t → (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • A)) ≤ g t) (x₀ : Fin n → ℝ)
+    (t : ℝ) (ht : 0 ≤ t) :
+    lpNorm ℝ 2 (NormedSpace.exp ((t : ℝ) • A) *ᵥ x₀) ≤ g t * lpNorm ℝ 2 x₀ :=
+  (le_opNorm _ _ _).trans (mul_le_mul_of_nonneg_right (hg t ht) (apply_nonneg _ _))
 
 /-- Helper (no book label, l10:pro:exponential): asymptotic stability of
 `ẋ = Ax` gives `‖e^{At}‖₂ → 0`. -/
-lemma tendsto_matNorm2_expm_of_isAsymptoticallyStable (A : Matrix (Fin n) (Fin n) ℝ)
+lemma tendsto_opNorm_two_expm_of_isAsymptoticallyStable (A : Matrix (Fin n) (Fin n) ℝ)
     (h : IsAsymptoticallyStable (fun y => A *ᵥ y) Set.univ) :
-    Tendsto (fun t => matNorm2 (NormedSpace.exp ((t : ℝ) • A))) atTop (𝓝 0) := by
-  have hfrob : Tendsto (fun t => Real.sqrt (∑ i, ∑ j, NormedSpace.exp ((t : ℝ) • A) i j ^ 2)) atTop
-      (𝓝 0) := by
-    have : Tendsto (fun t => Real.sqrt (∑ i, ∑ j, NormedSpace.exp ((t : ℝ) • A) i j ^ 2)) atTop
-        (𝓝 (Real.sqrt (∑ i : Fin n, ∑ j : Fin n, (0 : ℝ) ^ 2))) :=
-      (tendsto_finsetSum _ fun i _ => tendsto_finsetSum _ fun j _ =>
-        (tendsto_expm_apply_of_isAsymptoticallyStable A h i j).pow 2).sqrt
-    simpa using this
-  exact squeeze_zero (fun t => matNorm2_nonneg _) (fun t => matNorm2_le_frob _) hfrob
+    Tendsto (fun t => (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • A))) atTop (𝓝 0) := by
+  have h0 : Tendsto (fun t : ℝ => NormedSpace.exp (t • A)) atTop (𝓝 0) :=
+    tendsto_pi_nhds.2 fun i => tendsto_pi_nhds.2 fun j =>
+      tendsto_expm_apply_of_isAsymptoticallyStable A h i j
+  simpa only [Function.comp_def, opNorm_zero] using
+    ((lpNorm ℝ 2).continuous_opNorm.tendsto 0).comp h0
 
 /-- `l10:pro:exponential` (part: (i)) The origin of `ẋ = Ax` is stable iff `‖e^{At}‖₂ ≤ M` for
 some constant `M` and all `t ≥ 0`; in that case `‖x(t)‖₂ ≤ M‖x₀‖₂` for every `x₀`.
 DECISION: "`x(t)`" is any solution on `[0, ∞)`; "in that case" is: for every such `M`. -/
 private theorem isLyapunovStable_linear_iff_expm_bounded (A : Matrix (Fin n) (Fin n) ℝ) :
     let f : (Fin n → ℝ) → Fin n → ℝ := fun y => A *ᵥ y
-    (IsLyapunovStable f Set.univ ↔ ∃ M : ℝ, ∀ t, 0 ≤ t → matNorm2 (NormedSpace.exp ((t : ℝ) • A)) ≤
-        M) ∧
-    ∀ M : ℝ, (∀ t, 0 ≤ t → matNorm2 (NormedSpace.exp ((t : ℝ) • A)) ≤ M) →
+    (IsLyapunovStable f Set.univ ↔
+      ∃ M : ℝ, ∀ t, 0 ≤ t → (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • A)) ≤ M) ∧
+    ∀ M : ℝ, (∀ t, 0 ≤ t → (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • A)) ≤ M) →
       ∀ x : ℝ → Fin n → ℝ, IsODESolutionOn f Set.univ (Set.Ici 0) x → ∀ t, 0 ≤ t →
-        Real.sqrt (x t ⬝ᵥ x t) ≤ M * Real.sqrt (x 0 ⬝ᵥ x 0) := by
+        lpNorm ℝ 2 (x t) ≤ M * lpNorm ℝ 2 (x 0) := by
   intro f
   refine ⟨⟨fun hs => ?_, fun ⟨M, hM⟩ => isLyapunovStable_linear_of_bound A M fun x₀ t ht =>
-    sqrt_mulVec_expm_le A (fun _ => M) hM x₀ t ht⟩, fun M hM x hx t ht => ?_⟩
+    lpNorm_two_expm_mulVec_le A (fun _ => M) hM x₀ t ht⟩, fun M hM x hx t ht => ?_⟩
   · obtain ⟨δ, hδ, h⟩ := hs 1 one_pos
-    refine ⟨2 / δ, fun t ht => matNorm2_le_of_bound _ _ (by positivity) fun v => ?_⟩
+    refine ⟨2 / δ, fun t ht => opNorm_le_bound _ _ (by positivity) fun v => ?_⟩
     by_cases hv : v = 0
     · subst hv; simp
-    have hr := sqrt_dotProduct_self_pos hv
-    set r := Real.sqrt (v ⬝ᵥ v)
+    set r := lpNorm ℝ 2 v
+    have hr : 0 < r := map_pos_of_ne_zero _ hv
     set c := δ / (2 * r)
     have hc : 0 < c := by positivity
     have hcr : c * (2 * r) = δ := by simp only [c]; field_simp
-    have hx₀ : Real.sqrt ((c • v) ⬝ᵥ (c • v)) < δ := by
-      rw [sqrt_dotProduct_smul, abs_of_pos hc]; nlinarith
+    have hx₀ : lpNorm ℝ 2 (c • v) < δ := by
+      rw [map_smul_eq_mul, Real.norm_of_nonneg hc.le]; nlinarith
     have hb := (h _ hx₀).2 _ (isODESolutionOn_expm_mulVec A (c • v)) (by simp) t ht
     simp only [mulVec_smul] at hb
-    rw [sqrt_dotProduct_smul, abs_of_pos hc] at hb
+    rw [map_smul_eq_mul, Real.norm_of_nonneg hc.le] at hb
     rw [div_mul_eq_mul_div, le_div_iff₀ hδ]
-    nlinarith [Real.sqrt_nonneg ((NormedSpace.exp ((t : ℝ) • A) *ᵥ v) ⬝ᵥ (NormedSpace.exp ((t : ℝ)
-        • A) *ᵥ v))]
+    nlinarith [apply_nonneg (lpNorm ℝ 2 (n := Fin n)) (NormedSpace.exp ((t : ℝ) • A) *ᵥ v)]
   · rw [eq_expm_mulVec_of_isODESolutionOn hx t ht]
-    exact sqrt_mulVec_expm_le A (fun _ => M) hM _ t ht
+    exact lpNorm_two_expm_mulVec_le A (fun _ => M) hM _ t ht
 
 /-- `l10:pro:exponential` (part: (ii)) The origin is asymptotically stable iff
 `‖e^{At}‖₂ → 0`; in that case every trajectory converges to the origin, so asymptotic stability
@@ -2215,27 +2026,27 @@ DECISION: "global" is `IsGloballyAsymptoticallyStable` on `D = ℝⁿ`. -/
 private theorem isAsymptoticallyStable_linear_iff_expm_tendsto (A : Matrix (Fin n) (Fin n) ℝ) :
     let f : (Fin n → ℝ) → Fin n → ℝ := fun y => A *ᵥ y
     (IsAsymptoticallyStable f Set.univ ↔
-      Tendsto (fun t => matNorm2 (NormedSpace.exp ((t : ℝ) • A))) atTop (𝓝 0)) ∧
+      Tendsto (fun t => (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • A))) atTop (𝓝 0)) ∧
     (IsAsymptoticallyStable f Set.univ →
       (∀ x : ℝ → Fin n → ℝ, IsODESolutionOn f Set.univ (Set.Ici 0) x →
         Tendsto x atTop (𝓝 0)) ∧
       IsGloballyAsymptoticallyStable f Set.univ) := by
   intro f
-  have hback : Tendsto (fun t => matNorm2 (NormedSpace.exp ((t : ℝ) • A))) atTop (𝓝 0) →
+  have hback : Tendsto (fun t => (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • A))) atTop (𝓝 0) →
       IsAsymptoticallyStable f Set.univ ∧ (∀ x : ℝ → Fin n → ℝ,
         IsODESolutionOn f Set.univ (Set.Ici 0) x → Tendsto x atTop (𝓝 0)) ∧
       IsGloballyAsymptoticallyStable f Set.univ := by
     intro h
-    obtain ⟨M, μ, -, hμ, hb⟩ := matNorm2_expm_exp_bound_of_tendsto A h
-    have hb := sqrt_mulVec_expm_le A _ hb
+    obtain ⟨M, μ, -, hμ, hb⟩ := opNorm_two_expm_exp_bound_of_tendsto A h
+    have hb := lpNorm_two_expm_mulVec_le A _ hb
     have has := isAsymptoticallyStable_linear_of_bound A M μ hμ fun x₀ t ht => hb x₀ t ht
     have htend : ∀ x : ℝ → Fin n → ℝ, IsODESolutionOn f Set.univ (Set.Ici 0) x →
         Tendsto x atTop (𝓝 0) := fun x hx =>
       tendsto_zero_of_isODESolutionOn_of_bound A M μ hμ (fun x₀ t ht => hb x₀ t ht) hx
     exact ⟨has, htend, has, Set.eq_univ_of_forall fun x₀ =>
       ⟨⟨_, isODESolutionOn_expm_mulVec A x₀, by simp⟩, fun x hx _ => htend x hx⟩⟩
-  exact ⟨⟨tendsto_matNorm2_expm_of_isAsymptoticallyStable A, fun h => (hback h).1⟩,
-    fun h => (hback (tendsto_matNorm2_expm_of_isAsymptoticallyStable A h)).2⟩
+  exact ⟨⟨tendsto_opNorm_two_expm_of_isAsymptoticallyStable A, fun h => (hback h).1⟩,
+    fun h => (hback (tendsto_opNorm_two_expm_of_isAsymptoticallyStable A h)).2⟩
 
 /-- `l10:thm:eigen` The origin of `ẋ = Ax` is asymptotically stable iff every eigenvalue `λ` of `A`
 has `Re λ < 0`. In that case, for every `μ` with `0 < μ < -maxᵢ Re λᵢ` there is `M` with
@@ -2248,17 +2059,17 @@ private theorem isAsymptoticallyStable_linear_iff_re_neg (A : Matrix (Fin n) (Fi
       ∀ α : ℝ, IsGreatest ((fun lam : ℂ => lam.re) '' spectrum ℂ (complexify A)) α →
         ∀ μ : ℝ, 0 < μ → μ < -α → ∃ M : ℝ, ∀ x : ℝ → Fin n → ℝ,
           IsODESolutionOn f Set.univ (Set.Ici 0) x → ∀ t, 0 ≤ t →
-            Real.sqrt (x t ⬝ᵥ x t) ≤ M * Real.exp (-μ * t) * Real.sqrt (x 0 ⬝ᵥ x 0)) := by
+            lpNorm ℝ 2 (x t) ≤ M * Real.exp (-μ * t) * lpNorm ℝ 2 (x 0)) := by
   intro f
   refine ⟨⟨fun h => (isHurwitz_iff_forall_mem_spectrum A).1 (isHurwitz_of_isAsymptoticallyStable A
       h),
     fun h => isAsymptoticallyStable_linear_of_isHurwitz A ((isHurwitz_iff_forall_mem_spectrum A).2
         h)⟩,
     fun _ α hα μ _ hμα => ?_⟩
-  obtain ⟨M, hM⟩ := (matNorm2_expm_le_poly_mul_exp A α hα).2 (-μ) (by linarith)
+  obtain ⟨M, hM⟩ := (opNorm_two_expm_le_poly_mul_exp A α hα).2 (-μ) (by linarith)
   refine ⟨M, fun x hx t ht => ?_⟩
   rw [eq_expm_mulVec_of_isODESolutionOn hx t ht]
-  exact sqrt_mulVec_expm_le A (fun t => M * Real.exp (-μ * t)) hM (x 0) t ht
+  exact lpNorm_two_expm_mulVec_le A (fun t => M * Real.exp (-μ * t)) hM (x 0) t ht
 
 /-- `l10:thm:marginal` For `A ∈ ℝⁿˣⁿ` the origin of `ẋ = Ax` is (i) asymptotically stable iff
 `Re λ < 0` for every eigenvalue; (ii) stable iff `Re λ ≤ 0` for every eigenvalue and every
@@ -2277,9 +2088,10 @@ private theorem linear_stability_classification (A : Matrix (Fin n) (Fin n) ℝ)
       ∀ lam ∈ spectrum ℂ (complexify A), lam.re = 0 → IsSemisimpleEigenvalue (complexify A) lam :=
           by
     rw [(isLyapunovStable_linear_iff_expm_bounded A).1, ← Matrix.exists_bound_exp_smul_iff]
-    exact ⟨fun ⟨M, hM⟩ => ⟨M, fun t ht i j => (abs_apply_le_matNorm2 _ i j).trans (hM t ht)⟩,
-      fun ⟨B, hB⟩ => ⟨n * |B|, fun t ht => matNorm2_le_of_abs_apply_le _ _ (abs_nonneg B)
-        fun i j => (hB t ht i j).trans (le_abs_self B)⟩⟩
+    exact ⟨fun ⟨M, hM⟩ => ⟨M, fun t ht i j =>
+        (norm_apply_le_opNormFromTo_lpNorm 2 2 _ i j).trans (hM t ht)⟩,
+      fun ⟨B, hB⟩ => ⟨Fintype.card (Fin n) * B, fun t ht =>
+        opNorm_lpNorm_two_le_card_mul fun i j => hB t ht i j⟩⟩
   refine ⟨(isAsymptoticallyStable_linear_iff_re_neg A).1, hii, ?_⟩
   rw [hii]
   simp only [not_and_or, not_forall, not_le, exists_prop]
@@ -2302,14 +2114,14 @@ lemma isLyapunovStableDT_linear_iff_pow_bounded (A : Matrix (Fin n) (Fin n) ℝ)
     refine ⟨2 / δ, fun t i j => ?_⟩
     set c := δ / 2
     have hc : 0 < c := by positivity
-    have hx₀ : Real.sqrt ((c • Pi.single j 1 : Fin n → ℝ) ⬝ᵥ (c • Pi.single j 1)) < δ := by
-      have : (c • Pi.single j 1 : Fin n → ℝ) ⬝ᵥ (c • Pi.single j 1) = c * c := by simp
-      rw [this, Real.sqrt_mul_self hc.le]; simp only [c]; linarith
+    have hx₀ : lpNorm ℝ 2 (c • Pi.single j 1 : Fin n → ℝ) < δ := by
+      have : lpNorm ℝ 2 (Pi.single j 1 : Fin n → ℝ) = 1 := by simp
+      rw [map_smul_eq_mul, this, Real.norm_of_nonneg hc.le]; simp only [c]; linarith
     have h1 := (hb _ hx₀ t).2
     rw [iterate_mulVec_eq_pow_mulVec] at h1
-    have h2 := abs_le_sqrt_dotProduct_self ((A ^ t) *ᵥ (c • Pi.single j 1)) i
+    have h2 := norm_apply_le_lpNorm 2 ((A ^ t) *ᵥ (c • Pi.single j 1)) i
     have he : ((A ^ t) *ᵥ (c • Pi.single j 1)) i = c * (A ^ t) i j := by simp [mulVec_smul]
-    rw [he, abs_mul, abs_of_pos hc] at h2
+    rw [he, Real.norm_eq_abs, abs_mul, abs_of_pos hc] at h2
     rw [le_div_iff₀ hδ]
     simp only [c] at h2
     nlinarith [abs_nonneg ((A ^ t) i j)]
@@ -2318,20 +2130,20 @@ lemma isLyapunovStableDT_linear_iff_pow_bounded (A : Matrix (Fin n) (Fin n) ℝ)
     have hK : 0 < K := by positivity
     refine ⟨ε / K, by positivity, fun x₀ hx₀ t => ⟨Set.mem_univ _, ?_⟩⟩
     rw [iterate_mulVec_eq_pow_mulVec]
-    have hm := matNorm2_le_of_abs_apply_le (A ^ t) |B| (abs_nonneg B) fun i j =>
-      (hB t i j).trans (le_abs_self B)
-    have hs := Real.sqrt_nonneg (x₀ ⬝ᵥ x₀)
-    calc Real.sqrt ((A ^ t *ᵥ x₀) ⬝ᵥ (A ^ t *ᵥ x₀))
-        ≤ matNorm2 (A ^ t) * Real.sqrt (x₀ ⬝ᵥ x₀) := sqrt_mulVec_le_matNorm2 _ _
-      _ ≤ K * Real.sqrt (x₀ ⬝ᵥ x₀) := mul_le_mul_of_nonneg_right (by linarith) hs
+    have hm : (lpNorm ℝ 2).opNorm (A ^ t) ≤ n * |B| := by
+      simpa only [Fintype.card_fin] using opNorm_lpNorm_two_le_card_mul (𝕜 := ℝ) fun i j =>
+        (hB t i j).trans (le_abs_self B)
+    calc lpNorm ℝ 2 (A ^ t *ᵥ x₀)
+        ≤ (lpNorm ℝ 2).opNorm (A ^ t) * lpNorm ℝ 2 x₀ := le_opNorm _ _ _
+      _ ≤ K * lpNorm ℝ 2 x₀ := mul_le_mul_of_nonneg_right (by linarith) (apply_nonneg _ _)
       _ < K * (ε / K) := mul_lt_mul_of_pos_left hx₀ hK
       _ = ε := by field_simp
 
 /-- Helper (no book label, l10:thm:dtmain): if every eigenvalue has `|λ| < 1`, then
 `‖Aᵗ‖₂ ≤ Mρᵗ` for some `M ≥ 1`, `ρ ∈ (0, 1)`. -/
-lemma matNorm2_pow_le_of_spectrum_lt_one (A : Matrix (Fin n) (Fin n) ℝ)
+lemma opNorm_two_pow_le_of_spectrum_lt_one (A : Matrix (Fin n) (Fin n) ℝ)
     (h : ∀ lam ∈ spectrum ℂ (complexify A), ‖lam‖ < 1) :
-    ∃ M ρ : ℝ, 1 ≤ M ∧ 0 < ρ ∧ ρ < 1 ∧ ∀ t : ℕ, matNorm2 (A ^ t) ≤ M * ρ ^ t := by
+    ∃ M ρ : ℝ, 1 ≤ M ∧ 0 < ρ ∧ ρ < 1 ∧ ∀ t : ℕ, (lpNorm ℝ 2).opNorm (A ^ t) ≤ M * ρ ^ t := by
   obtain ⟨C, hC, ρ, hρ0, hρ1, hb⟩ :=
     ((isSchur_iff_forall_mem_spectrum A).2 h).exists_norm_pow_mulVec_le
   refine ⟨max 1 (n * C), max ρ (1 / 2), le_max_left _ _, by positivity,
@@ -2340,56 +2152,53 @@ lemma matNorm2_pow_le_of_spectrum_lt_one (A : Matrix (Fin n) (Fin n) ℝ)
     have h1 : |(A ^ t) i j| ≤ C * ρ ^ t := by
       simpa [Pi.norm_single] using (norm_le_pi_norm _ i).trans (hb t (Pi.single j 1))
     exact h1.trans (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ hρ0 (le_max_left _ _) t) hC.le)
-  refine (matNorm2_le_of_abs_apply_le _ _ (by positivity) hent).trans ?_
-  rw [← mul_assoc]
+  refine (opNorm_lpNorm_two_le_card_mul hent).trans ?_
+  rw [Fintype.card_fin, ← mul_assoc]
   exact mul_le_mul_of_nonneg_right (le_max_right _ _) (by positivity)
 
 /-- Helper (no book label, l10:thm:dtmain): `‖Aᵗ‖₂ → 0` forces every eigenvalue to have
 `|λ| < 1`. -/
-lemma spectrum_lt_one_of_tendsto_matNorm2_pow (A : Matrix (Fin n) (Fin n) ℝ)
-    (h : Tendsto (fun t : ℕ => matNorm2 (A ^ t)) atTop (𝓝 0)) :
+lemma spectrum_lt_one_of_tendsto_opNorm_two_pow (A : Matrix (Fin n) (Fin n) ℝ)
+    (h : Tendsto (fun t : ℕ => (lpNorm ℝ 2).opNorm (A ^ t)) atTop (𝓝 0)) :
     ∀ lam ∈ spectrum ℂ (complexify A), ‖lam‖ < 1 := by
   rw [← isSchur_iff_forall_mem_spectrum, isSchur_iff_tendsto_pow]
   exact tendsto_pi_nhds.2 fun i => tendsto_pi_nhds.2 fun j =>
-    squeeze_zero_norm (fun t => abs_apply_le_matNorm2 _ i j) h
+    squeeze_zero_norm (fun t => norm_apply_le_opNormFromTo_lpNorm 2 2 _ i j) h
 
 /-- Helper (no book label, l10:thm:dtmain): the origin of `x(t+1) = Ax(t)` is asymptotically
 stable iff `‖Aᵗ‖₂ → 0`. -/
 lemma isAsymptoticallyStableDT_linear_iff_tendsto (A : Matrix (Fin n) (Fin n) ℝ) :
     IsAsymptoticallyStableDT (fun y => A *ᵥ y) Set.univ ↔
-      Tendsto (fun t : ℕ => matNorm2 (A ^ t)) atTop (𝓝 0) := by
+      Tendsto (fun t : ℕ => (lpNorm ℝ 2).opNorm (A ^ t)) atTop (𝓝 0) := by
   constructor
   · rintro ⟨_, δ, hδ, h⟩
     set c := δ / 2
     have hc : 0 < c := by positivity
     have hent : ∀ i j : Fin n, Tendsto (fun t : ℕ => (A ^ t) i j) atTop (𝓝 0) := fun i j => by
-      have hx₀ : Real.sqrt ((c • (Pi.single j 1 : Fin n → ℝ)) ⬝ᵥ (c • Pi.single j 1)) < δ := by
-        rw [sqrt_dotProduct_smul, abs_of_pos hc]; simp [c]; linarith
+      have hx₀ : lpNorm ℝ 2 (c • Pi.single j 1 : Fin n → ℝ) < δ := by
+        have : lpNorm ℝ 2 (Pi.single j 1 : Fin n → ℝ) = 1 := by simp
+        rw [map_smul_eq_mul, this, Real.norm_of_nonneg hc.le]; simp only [c]; linarith
       have hb := (h _ hx₀).2
-      simp only [iterate_mulVec_eq_pow_mulVec, mulVec_smul, sqrt_dotProduct_smul,
-        abs_of_pos hc] at hb
+      simp only [iterate_mulVec_eq_pow_mulVec, mulVec_smul, map_smul_eq_mul,
+        Real.norm_of_nonneg hc.le] at hb
       have hb' := hb.const_mul c⁻¹
       simp only [mul_zero, ← mul_assoc, inv_mul_cancel₀ hc.ne', one_mul] at hb'
       refine squeeze_zero_norm (fun t => ?_) hb'
       have : (A ^ t *ᵥ Pi.single j 1) i = (A ^ t) i j := by simp
-      rw [Real.norm_eq_abs, ← this]
-      exact abs_le_sqrt_dotProduct_self _ i
-    have hfrob : Tendsto (fun t : ℕ => Real.sqrt (∑ i, ∑ j, (A ^ t) i j ^ 2)) atTop (𝓝 0) := by
-      have : Tendsto (fun t : ℕ => Real.sqrt (∑ i, ∑ j, (A ^ t) i j ^ 2)) atTop
-          (𝓝 (Real.sqrt (∑ i : Fin n, ∑ j : Fin n, (0 : ℝ) ^ 2))) :=
-        (tendsto_finsetSum _ fun i _ => tendsto_finsetSum _ fun j _ =>
-          (hent i j).pow 2).sqrt
-      simpa using this
-    exact squeeze_zero (fun t => matNorm2_nonneg _) (fun t => matNorm2_le_frob _) hfrob
+      rw [← this]
+      exact norm_apply_le_lpNorm 2 _ i
+    simpa only [Function.comp_def, opNorm_zero] using
+      ((lpNorm ℝ 2).continuous_opNorm.tendsto 0).comp
+        (tendsto_pi_nhds.2 fun i => tendsto_pi_nhds.2 fun j => hent i j)
   · intro h
     obtain ⟨B, hB⟩ := h.bddAbove_range
     refine ⟨(isLyapunovStableDT_linear_iff_pow_bounded A).2 ⟨B, fun t i j =>
-      (abs_apply_le_matNorm2 _ i j).trans (hB ⟨t, rfl⟩)⟩, 1, one_pos, fun x₀ _ =>
+      (norm_apply_le_opNormFromTo_lpNorm 2 2 _ i j).trans (hB ⟨t, rfl⟩)⟩, 1, one_pos, fun x₀ _ =>
         ⟨fun _ => Set.mem_univ _, ?_⟩⟩
     simp only [iterate_mulVec_eq_pow_mulVec]
-    have h1 : Tendsto (fun t : ℕ => matNorm2 (A ^ t) * Real.sqrt (x₀ ⬝ᵥ x₀)) atTop (𝓝 0) := by
-      simpa using h.mul_const (Real.sqrt (x₀ ⬝ᵥ x₀))
-    exact squeeze_zero (fun t => Real.sqrt_nonneg _) (fun t => sqrt_mulVec_le_matNorm2 _ _) h1
+    have h1 : Tendsto (fun t : ℕ => (lpNorm ℝ 2).opNorm (A ^ t) * lpNorm ℝ 2 x₀) atTop (𝓝 0) := by
+      simpa only [zero_mul] using h.mul_const (lpNorm ℝ 2 x₀)
+    exact squeeze_zero (fun t => apply_nonneg _ _) (fun t => le_opNorm _ _ _) h1
 
 /-- Marginal stability in discrete time: the origin of `x(t+1) = Ax(t)` is stable iff every
 eigenvalue of `A` has `|λ| ≤ 1` and every eigenvalue with `|λ| = 1` is semisimple. The spectral
@@ -2426,7 +2235,8 @@ end S11
 
 section PartsA
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix intervalIntegral Filter Topology VectorNorm
+open MeasureTheory hiding lpNorm
 
 variable {n : ℕ}
 
@@ -2437,20 +2247,20 @@ proved from it. -/
 
 -- Decay of the exponential gives asymptotic stability
 /-- If `‖e^{At}‖₂ → 0` as `t → ∞`, the origin of `ẋ = Ax` is asymptotically stable. The converse
-is `tendsto_matNorm2_expm_of_isAsymptoticallyStable`. -/
-@[blueprint "lem:isAsymptoticallyStable-linear-of-tendsto-matNorm2-expm"
+is `tendsto_opNorm_two_expm_of_isAsymptoticallyStable`. -/
+@[blueprint "lem:isAsymptoticallyStable-linear-of-tendsto-opNorm-two-expm"
   (title := "Decay of the matrix exponential gives asymptotic stability")
   (latexEnv := "lemma")
   (statement := /-- Let $A \in \mathbb{R}^{n\times n}$. If $\lVert e^{At}\rVert_2 \to 0$
-    (\cref{def:matNorm2}) as $t \to \infty$, then the origin of $\dot x = Ax$ on $\mathbb{R}^n$ is
-    asymptotically stable (\cref{def:isAsymptoticallyStable}). -/)
+    (\cref{def:vectorNorm-opNorm}) as $t \to \infty$, then the origin of $\dot x = Ax$ on
+    $\mathbb{R}^n$ is asymptotically stable (\cref{def:isAsymptoticallyStable}). -/)
   (proof := /-- Pick $T > 0$ with $\lVert e^{AT}\rVert_2 \le \tfrac12$. Writing $t = kT + s$ with
     $0 \le s < T$ gives $\lVert e^{At}\rVert_2 \le Me^{-\mu t}$ for some $M \ge 1$ and $\mu > 0$.
     Every solution is $x(t) = e^{At}x(0)$, so
     $\lVert x(t)\rVert_2 \le Me^{-\mu t}\lVert x(0)\rVert_2$, which gives both stability and
     convergence to the origin. -/)]
-theorem isAsymptoticallyStable_linear_of_tendsto_matNorm2_expm (A : Matrix (Fin n) (Fin n) ℝ)
-    (h : Tendsto (fun t => matNorm2 (NormedSpace.exp ((t : ℝ) • A))) atTop (𝓝 0)) :
+theorem isAsymptoticallyStable_linear_of_tendsto_opNorm_two_expm (A : Matrix (Fin n) (Fin n) ℝ)
+    (h : Tendsto (fun t => (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • A))) atTop (𝓝 0)) :
     IsAsymptoticallyStable (fun y => A *ᵥ y) Set.univ :=
   (isAsymptoticallyStable_linear_iff_expm_tendsto A).1.2 h
 
@@ -2473,7 +2283,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (proof := /-- Asymptotic stability gives $\delta_0 > 0$ with $e^{At}x_0 \to 0$ whenever
     $\lVert x_0\rVert_2 < \delta_0$. Applied to $x_0 = (\delta_0/2)e_j$ for the standard basis
     vectors $e_j$, every column of $e^{At}$ tends to zero, so
-    $\lVert e^{At}\rVert_2 \to 0$ (\cref{def:matNorm2}), and hence
+    $\lVert e^{At}\rVert_2 \to 0$ (\cref{def:vectorNorm-opNorm}), and hence
     $\lVert e^{At}\rVert_2 \le Me^{-\mu t}$ for some $M$ and $\mu > 0$. For every
     $x_0 \in \mathbb{R}^n$, $t \mapsto e^{At}x_0$ is a solution on $[0, \infty)$
     (\cref{def:isODESolutionOn}), and every solution with $x(0) = x_0$ satisfies
@@ -2506,7 +2316,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Theorem~10.1(i).
   -/)
   (proof := /-- Every solution satisfies the bound
-    \cref{thm:sqrt-dotProduct-le-of-lyapunov-posSemidef},
+    \cref{thm:lpNorm-two-le-of-lyapunov-posSemidef},
     $\lVert x(t)\rVert_2 \le K\lVert x(0)\rVert_2$ with $K = \sqrt{\lambda_{\max}(P) /
     \lambda_{\min}(P)}$, and $t \mapsto e^{At}x_0$ is a solution on $[0, \infty)$ from every
     $x_0$. Given $\varepsilon > 0$, $\delta = \varepsilon/(K + 1)$ then works in the definition of
@@ -2524,7 +2334,7 @@ theorem isLyapunovStable_linear_of_lyapunov_posSemidef (A P Q : Matrix (Fin n) (
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 10.1. -/
-@[blueprint "thm:sqrt-dotProduct-le-of-lyapunov-posSemidef"
+@[blueprint "thm:lpNorm-two-le-of-lyapunov-posSemidef"
   (title := "Quadratic Lyapunov function: bound on trajectories")
   (statement := /-- Let $A, P, Q \in \mathbb{R}^{n\times n}$ with $P = P^{\mathsf T}$ positive
     definite, $Q = Q^{\mathsf T}$ positive semidefinite and $A^{\mathsf T}P + PA = -Q$. Let
@@ -2546,12 +2356,12 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $\lambda_{\min}(P)\lVert x\rVert_2^2 \le V(x) \le \lambda_{\max}(P)\lVert x\rVert_2^2$, with
     $\lambda_{\min}(P) > 0$, give $\lambda_{\min}(P)\lVert x(t)\rVert_2^2 \le
     \lambda_{\max}(P)\lVert x(0)\rVert_2^2$; take square roots. -/)]
-theorem sqrt_dotProduct_le_of_lyapunov_posSemidef (A P Q : Matrix (Fin n) (Fin n) ℝ)
+theorem lpNorm_two_le_of_lyapunov_posSemidef (A P Q : Matrix (Fin n) (Fin n) ℝ)
     (hP : P.PosDef) (hPQ : Aᵀ * P + P * A = -Q) (lamP : Fin n → ℝ)
     (hlamP : P.charpoly = ∏ i, (Polynomial.X - Polynomial.C (lamP i))) (hQ : Q.PosSemidef) :
     ∀ x : ℝ → Fin n → ℝ, IsODESolutionOn (fun y => A *ᵥ y) Set.univ (Set.Ici 0) x →
-      ∀ t, 0 ≤ t → Real.sqrt (x t ⬝ᵥ x t) ≤
-        Real.sqrt ((⨆ i, lamP i) / (⨅ i, lamP i)) * Real.sqrt (x 0 ⬝ᵥ x 0) :=
+      ∀ t, 0 ≤ t → lpNorm ℝ 2 (x t) ≤
+        √((⨆ i, lamP i) / (⨅ i, lamP i)) * lpNorm ℝ 2 (x 0) :=
   (isLyapunovStable_linear_of_lyapunov_eq A P Q hP hPQ lamP hlamP hQ).2
 
 -- Quadratic Lyapunov function: the exponential bound
@@ -2563,7 +2373,7 @@ with `locallyExponentiallyStable_iff_isHurwitz`; this part adds the explicit con
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 10.1. -/
-@[blueprint "thm:sqrt-dotProduct-le-exp-of-lyapunov-posDef"
+@[blueprint "thm:lpNorm-two-le-exp-of-lyapunov-posDef"
   (title := "Quadratic Lyapunov function: exponential bound on trajectories")
   (statement := /-- Let $A, P, Q \in \mathbb{R}^{n\times n}$ with $P = P^{\mathsf T}$ and
     $Q = Q^{\mathsf T}$ positive definite and $A^{\mathsf T}P + PA = -Q$. Let
@@ -2589,14 +2399,14 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     -\frac{\lambda_{\min}(Q)}{\lambda_{\max}(P)}V(x(t))$, so
     $V(x(t)) \le e^{-2\mu t}V(x(0))$, and the two quadratic bounds turn this into the stated
     estimate on taking square roots. -/)]
-theorem sqrt_dotProduct_le_exp_of_lyapunov_posDef (A P Q : Matrix (Fin n) (Fin n) ℝ)
+theorem lpNorm_two_le_exp_of_lyapunov_posDef (A P Q : Matrix (Fin n) (Fin n) ℝ)
     (hP : P.PosDef) (hPQ : Aᵀ * P + P * A = -Q) (lamP lamQ : Fin n → ℝ)
     (hlamP : P.charpoly = ∏ i, (Polynomial.X - Polynomial.C (lamP i)))
     (hlamQ : Q.charpoly = ∏ i, (Polynomial.X - Polynomial.C (lamQ i))) (hQ : Q.PosDef) :
     ∀ x : ℝ → Fin n → ℝ, IsODESolutionOn (fun y => A *ᵥ y) Set.univ (Set.Ici 0) x →
-      ∀ t, 0 ≤ t → Real.sqrt (x t ⬝ᵥ x t) ≤
-        Real.sqrt ((⨆ i, lamP i) / (⨅ i, lamP i)) *
-          Real.exp (-((⨅ i, lamQ i) / (2 * ⨆ i, lamP i)) * t) * Real.sqrt (x 0 ⬝ᵥ x 0) :=
+      ∀ t, 0 ≤ t → lpNorm ℝ 2 (x t) ≤
+        √((⨆ i, lamP i) / (⨅ i, lamP i)) *
+          Real.exp (-((⨅ i, lamQ i) / (2 * ⨆ i, lamP i)) * t) * lpNorm ℝ 2 (x 0) :=
   (isGloballyExponentiallyStable_linear_of_lyapunov_eq A P Q hP hPQ lamP lamQ hlamP hlamQ hQ).2
 
 -- Polynomial-times-exponential growth bound on e^{At}
@@ -2607,7 +2417,7 @@ with nonnegative coefficients and degree less than `n` such that `‖e^{At}‖�
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Lemma 10.1. -/
-@[blueprint "thm:exists-poly-matNorm2-exp-smul-le"
+@[blueprint "thm:exists-poly-opNorm-two-exp-smul-le"
   (title := "Growth bound on the exponential")
   (latexEnv := "lemma")
   (statement := /-- Let $A \in \mathbb{R}^{n\times n}$ and let $\alpha$ be the largest real part
@@ -2615,7 +2425,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     and $\operatorname{Re}\lambda \le \alpha$ for every $\lambda \in \sigma(A)$, the spectrum of
     the complexification of $A$ (\cref{def:matrix-complexify}). Then there is a real polynomial
     $p$ with nonnegative coefficients and degree less than $n$ (the zero polynomial allowed) such
-    that (\cref{def:matNorm2})
+    that (\cref{def:vectorNorm-opNorm})
     \[
     \lVert e^{At}\rVert_2 \le p(t)\,e^{\alpha t} \qquad \text{for all } t \ge 0 .
     \]
@@ -2632,11 +2442,11 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $e^{At}$ is then at most $\sum_j p_j(t)e^{\alpha t}$ in absolute value, and the induced
     $2$-norm is at most $n$ times a bound on the entries, so
     $p = n\sum_j p_j$ works. -/)]
-theorem exists_poly_matNorm2_exp_smul_le (A : Matrix (Fin n) (Fin n) ℝ) (α : ℝ)
+theorem exists_poly_opNorm_two_exp_smul_le (A : Matrix (Fin n) (Fin n) ℝ) (α : ℝ)
     (hα : IsGreatest ((fun lam : ℂ => lam.re) '' spectrum ℂ (complexify A)) α) :
-    ∃ p ∈ Polynomial.degreeLT ℝ n, (∀ k, 0 ≤ p.coeff k) ∧
-      ∀ t, 0 ≤ t → matNorm2 (NormedSpace.exp ((t : ℝ) • A)) ≤ p.eval t * Real.exp (α * t) := by
-  obtain ⟨p, hc, hd, hb⟩ := (matNorm2_expm_le_poly_mul_exp A α hα).1
+    ∃ p ∈ Polynomial.degreeLT ℝ n, (∀ k, 0 ≤ p.coeff k) ∧ ∀ t, 0 ≤ t →
+      (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • A)) ≤ p.eval t * Real.exp (α * t) := by
+  obtain ⟨p, hc, hd, hb⟩ := (opNorm_two_expm_le_poly_mul_exp A α hα).1
   exact ⟨p, Polynomial.mem_degreeLT.2 hd, hc, hb⟩
 
 -- Semisimple eigenvalues: geometric multiplicity equals algebraic multiplicity
@@ -2728,7 +2538,8 @@ end PartsA
 
 section PartsB
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix intervalIntegral Filter Topology VectorNorm
+open MeasureTheory hiding lpNorm
 
 variable {n : ℕ}
 
@@ -3054,9 +2865,9 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 theorem exists_near_zero_tendsto_atTop_of_lyapunov_eq (A P Q : Matrix (Fin n) (Fin n) ℝ)
     (hP : Pᵀ = P) (hQ : Q.PosDef) (hPQ : Aᵀ * P + P * A = -Q) (μ : ℝ) (hμ : μ < 0)
     (hμP : (μ : ℂ) ∈ spectrum ℂ (complexify P)) (δ : ℝ) (hδ : 0 < δ) :
-    ∃ x₀ : Fin n → ℝ, Real.sqrt (x₀ ⬝ᵥ x₀) < δ ∧
+    ∃ x₀ : Fin n → ℝ, lpNorm ℝ 2 x₀ < δ ∧
       ∀ x, IsODESolutionOn (fun y => A *ᵥ y) Set.univ (Set.Ici 0) x → x 0 = x₀ →
-        Tendsto (fun t => Real.sqrt (x t ⬝ᵥ x t)) atTop atTop := by
+        Tendsto (fun t => lpNorm ℝ 2 (x t)) atTop atTop := by
   obtain ⟨x₀, hx₀, -, hesc⟩ :=
     (not_isLyapunovStable_linear_of_lyapunov_eq A P Q hP hQ hPQ ⟨μ, hμ, hμP⟩).2 δ hδ
   exact ⟨x₀, hx₀, hesc⟩
@@ -3192,7 +3003,7 @@ proved from it. -/
 
 section PartsC
 
-open Matrix Filter Topology
+open Matrix Filter Topology VectorNorm
 
 variable {n : ℕ}
 
@@ -3295,8 +3106,8 @@ theorem exists_ball_lieDeriv_quadForm_le_of_isHurwitz_jacX (D : Set (Fin n → �
     (hA : A = jacX (fun x (_ : Fin 0 → ℝ) => f x) 0 0) (hHur : IsHurwitz A)
     (P : Matrix (Fin n) (Fin n) ℝ) (lamP : Fin n → ℝ) (hP : P.PosDef)
     (hPA : Aᵀ * P + P * A = -1) (hlam : P.charpoly = ∏ i, (X - C (lamP i))) :
-    ∃ η > 0, ∀ x : Fin n → ℝ, Real.sqrt (x ⬝ᵥ x) < η →
-      x ∈ D ∧ lieDeriv (fun y => y ⬝ᵥ (P *ᵥ y)) f x ≤ -(1 / 2) * (x ⬝ᵥ x) :=
+    ∃ η > 0, ∀ x : Fin n → ℝ, lpNorm ℝ 2 x < η →
+      x ∈ D ∧ lieDeriv (fun y => y ⬝ᵥ (P *ᵥ y)) f x ≤ -(1 / 2) * lpNorm ℝ 2 x ^ 2 :=
   ((lyapunov_indirect_method D f A hD h0 hf hf0 hA
     ((isHurwitz_iff_forall_mem_spectrum A).1 hHur)).2 P lamP hP hPA hlam).1
 
@@ -3308,7 +3119,7 @@ every solution starting in some neighbourhood of the origin obeys
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 10.8. -/
-@[blueprint "thm:exists-nhds-sqrt-dotProduct-le-of-isHurwitz-jacX"
+@[blueprint "thm:exists-nhds-lpNorm-two-le-of-isHurwitz-jacX"
   (title := "The explicit exponential bound of the indirect method")
   (statement := /-- Under the hypotheses of \cref{thm:isExponentiallyStable-of-isHurwitz-jacX},
     let $P = P^{\mathsf{T}} > 0$ satisfy $A^{\mathsf{T}} P + PA = -I$, with characteristic
@@ -3328,10 +3139,10 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (proof := /-- On the ball of \cref{thm:exists-ball-lieDeriv-quadForm-le-of-isHurwitz-jacX},
     $V(x) = x^{\mathsf{T}} P x$ satisfies $\lambda_{\min}(P)\lVert x\rVert_2^2 \le V(x) \le
     \lambda_{\max}(P)\lVert x\rVert_2^2$ and $\dot V(x) \le -\tfrac12\lVert x\rVert_2^2$, so
-    \cref{thm:exists-nhds-sqrt-dotProduct-le-of-quadratic-bounds} applies with
+    \cref{thm:exists-nhds-lpNorm-two-le-of-quadratic-bounds} applies with
     $c_1 = \lambda_{\min}(P)$, $c_2 = \lambda_{\max}(P)$, $c_3 = \tfrac12$, giving the rate
     $c_3/(2c_2) = 1/(4\lambda_{\max}(P))$. -/)]
-theorem exists_nhds_sqrt_dotProduct_le_of_isHurwitz_jacX (D : Set (Fin n → ℝ))
+theorem exists_nhds_lpNorm_two_le_of_isHurwitz_jacX (D : Set (Fin n → ℝ))
     (f : (Fin n → ℝ) → Fin n → ℝ) (A : Matrix (Fin n) (Fin n) ℝ) (hD : IsOpen D)
     (h0 : (0 : Fin n → ℝ) ∈ D) (hf : ContDiffOn ℝ 1 f D) (hf0 : f 0 = 0)
     (hA : A = jacX (fun x (_ : Fin 0 → ℝ) => f x) 0 0) (hHur : IsHurwitz A)
@@ -3339,8 +3150,8 @@ theorem exists_nhds_sqrt_dotProduct_le_of_isHurwitz_jacX (D : Set (Fin n → ℝ
     (hPA : Aᵀ * P + P * A = -1) (hlam : P.charpoly = ∏ i, (X - C (lamP i))) :
     ∃ U ∈ 𝓝 (0 : Fin n → ℝ), ∀ x₀ ∈ U,
       ∀ x, IsODESolutionOn f D (Set.Ici 0) x → x 0 = x₀ → ∀ t, 0 ≤ t →
-        Real.sqrt (x t ⬝ᵥ x t) ≤ Real.sqrt ((⨆ i, lamP i) / (⨅ i, lamP i)) *
-          Real.exp (-(t / (4 * ⨆ i, lamP i))) * Real.sqrt (x₀ ⬝ᵥ x₀) := by
+        lpNorm ℝ 2 (x t) ≤ √((⨆ i, lamP i) / (⨅ i, lamP i)) *
+          Real.exp (-(t / (4 * ⨆ i, lamP i))) * lpNorm ℝ 2 x₀ := by
   obtain ⟨U, hU, h⟩ := ((lyapunov_indirect_method D f A hD h0 hf hf0 hA
     ((isHurwitz_iff_forall_mem_spectrum A).1 hHur)).2 P lamP hP hPA hlam).2
   exact ⟨U, hU, fun x₀ hx₀ => (h x₀ hx₀).2⟩

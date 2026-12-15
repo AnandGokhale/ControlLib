@@ -183,7 +183,8 @@ end S19
 
 section S28
 
-open Matrix MeasureTheory intervalIntegral Filter Topology Polynomial
+open Matrix intervalIntegral Filter Topology Polynomial VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
@@ -227,21 +228,7 @@ def IsStateObserver (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m)
     (G : Matrix (Fin n) (Fin m ⊕ Fin p) ℝ) : Prop :=
   ∀ (u : ℝ → Fin m → ℝ) (x xh : ℝ → Fin n → ℝ), IsPiecewiseContinuous 0 u →
     IsCTSolutionOn A B 0 u x → IsCTSolutionOn F G 0 (fun t => Sum.elim (u t) (C *ᵥ x t)) xh →
-      Tendsto (fun t => Real.sqrt ((xh t - x t) ⬝ᵥ (xh t - x t))) atTop (𝓝 0)
-
-/-- Helper: `‖f‖₂ → 0` (as a dot product) gives `f → 0`. -/
-lemma tendsto_zero_of_sqrt_dotProduct {α : Type*} {l : Filter α} {f : α → Fin n → ℝ}
-    (h : Tendsto (fun a => Real.sqrt (f a ⬝ᵥ f a)) l (𝓝 0)) : Tendsto f l (𝓝 0) := by
-  rw [tendsto_pi_nhds]
-  intro i
-  exact squeeze_zero_norm
-    (fun a => by rw [Real.norm_eq_abs]; exact abs_le_sqrt_dotProduct_self _ i) h
-
-/-- Helper: `f → 0` gives `‖f‖₂ → 0` (as a dot product). -/
-lemma sqrt_dotProduct_tendsto_zero {α : Type*} {l : Filter α} {f : α → Fin n → ℝ}
-    (h : Tendsto f l (𝓝 0)) : Tendsto (fun a => Real.sqrt (f a ⬝ᵥ f a)) l (𝓝 0) := by
-  have hc : Continuous fun v : Fin n → ℝ => Real.sqrt (v ⬝ᵥ v) := by fun_prop
-  simpa [Function.comp_def] using (hc.tendsto 0).comp h
+      Tendsto (fun t => lpNorm ℝ 2 (xh t - x t)) atTop (𝓝 0)
 
 /-- Helper (l18:pro:error): `F` is Hurwitz iff `e^{Ft}v → 0` for every `v`. -/
 lemma isHurwitz_iff_tendsto_expm_mulVec (F : Matrix (Fin n) (Fin n) ℝ) :
@@ -483,10 +470,10 @@ private theorem luenberger_error_dynamics (A : Matrix (Fin n) (Fin n) ℝ) (B : 
         ⟨((continuous_expm _).matrix_mulVec continuous_const).continuousOn, fun t ht _ =>
           ((isODESolutionOn_expm_mulVec (A - L * C) v t ht).2).congr_deriv (by simp)⟩
       have := hobs _ _ _ (isPiecewiseContinuous_zero 0) hx hxh
-      exact tendsto_zero_of_sqrt_dotProduct (by simpa using this)
+      exact (lpNorm ℝ 2 (n := Fin n)).tendsto_zero_iff.1 (by simpa only [sub_zero] using this)
     · intro h u x xh hu hx hxh
       have he := luenberger_error_eq_expm hu hx hxh
-      refine sqrt_dotProduct_tendsto_zero ((h (xh 0 - x 0)).congr' ?_)
+      refine (lpNorm ℝ 2 (n := Fin n)).tendsto_zero_iff.2 ((h (xh 0 - x 0)).congr' ?_)
       filter_upwards [eventually_ge_atTop 0] with t ht
       exact (he t ht).symm
 
@@ -552,9 +539,8 @@ private theorem observer_eigenvalue_placement (A : Matrix (Fin n) (Fin n) ℝ)
         (complexify (A - L * C)).charpoly = ∏ i, (X - Polynomial.C (μ i))) ∧
     ((∀ T, 0 < T → ObservableOn A C T) → ∀ μ : ℝ, 0 < μ →
       ∃ (L : Matrix (Fin n) (Fin p) ℝ) (M : ℝ), ∀ (e₀ : Fin n → ℝ) (t : ℝ), 0 ≤ t →
-        Real.sqrt ((NormedSpace.exp ((t : ℝ) • (A - L * C)) *ᵥ e₀) ⬝ᵥ (NormedSpace.exp ((t : ℝ) •
-            (A - L * C)) *ᵥ e₀)) ≤
-          M * Real.exp (-μ * t) * Real.sqrt (e₀ ⬝ᵥ e₀)) := by
+        lpNorm ℝ 2 (NormedSpace.exp ((t : ℝ) • (A - L * C)) *ᵥ e₀) ≤
+          M * Real.exp (-μ * t) * lpNorm ℝ 2 e₀) := by
   have hct : ∀ M : Matrix (Fin n) (Fin n) ℝ, (complexify Mᵀ).charpoly = (complexify M).charpoly :=
       fun M => by
     rw [complexify_transpose, charpoly_transpose]
@@ -579,7 +565,7 @@ private theorem observer_eigenvalue_placement (A : Matrix (Fin n) (Fin n) ℝ)
     rcases Nat.eq_zero_or_pos n with hn | hn
     · subst hn
       refine ⟨0, fun e₀ t _ => ?_⟩
-      simp [dotProduct]
+      simp
     have hspec := obsp_spectrum (A - L * C) (μ + 1) hn.ne' hL
     have hg : IsGreatest ((fun lam : ℂ => lam.re) '' spectrum ℂ (complexify (A - L * C))) (-(μ +
         1)) := by
@@ -587,9 +573,9 @@ private theorem observer_eigenvalue_placement (A : Matrix (Fin n) (Fin n) ℝ)
       refine ⟨by simp, fun x hx => ?_⟩
       rw [Set.mem_singleton_iff.1 hx]
       simp
-    obtain ⟨q, -, hq0, hq⟩ := exists_poly_matNorm2_exp_smul_le (A - L * C) _ hg
+    obtain ⟨q, -, hq0, hq⟩ := exists_poly_opNorm_two_exp_smul_le (A - L * C) _ hg
     obtain ⟨M, hM⟩ := exists_eval_mul_exp_le q hq0 (-(μ + 1)) (-μ) (by linarith)
-    exact ⟨M, fun e₀ t ht => sqrt_mulVec_expm_le (A - L * C) (fun t => M * Real.exp (-μ * t))
+    exact ⟨M, fun e₀ t ht => lpNorm_two_expm_mulVec_le (A - L * C) (fun t => M * Real.exp (-μ * t))
       (fun t ht => (hq t ht).trans (hM t ht)) e₀ t ht⟩
 
 open Polynomial (X) in
@@ -1228,7 +1214,7 @@ private theorem obsSlidingGramian_observer_gain (A : ℝ → Matrix (Fin n) (Fin
       ∀ t₁, t₀ + T ≤ t₁ → ∀ e : ℝ → Fin n → ℝ,
         IsLTVSolutionOn (Set.Ici t₁) (fun t => A t - L t * C t) e →
         (∀ t, t₁ ≤ t →
-          Real.sqrt (e t ⬝ᵥ e t) ≤ Real.sqrt (ρ / η) * Real.sqrt (e t₁ ⬝ᵥ e t₁)) ∧
+          lpNorm ℝ 2 (e t) ≤ Real.sqrt (ρ / η) * lpNorm ℝ 2 (e t₁)) ∧
         AntitoneOn (fun t => e t ⬝ᵥ (W t *ᵥ e t)) (Set.Ici t₁) := by
   intro W E
   set W' : ℝ → Matrix (Fin n) (Fin n) ℝ :=
@@ -1312,8 +1298,10 @@ private theorem obsSlidingGramian_observer_gain (A : ℝ → Matrix (Fin n) (Fin
       rw [div_mul_eq_mul_div, le_div_iff₀ hη]
       simp only at hV
       linarith
-    rw [← Real.sqrt_mul' _ (dotProduct_self_nonneg' _)]
-    exact Real.sqrt_le_sqrt h3
+    rw [← Real.sqrt_sq (apply_nonneg (lpNorm ℝ 2 (n := Fin n)) (e t₁)),
+      ← Real.sqrt_mul' _ (sq_nonneg _)]
+    refine Real.le_sqrt_of_sq_le ?_
+    rwa [lpNorm_two_sq_eq_dotProduct_self, lpNorm_two_sq_eq_dotProduct_self]
 
 /-- For continuous `A(·)`, the weighted window observability Gramian `W̄_{o,γ}` of `(A, C)`
 (`weightedObsSlidingGramian`) is the window observability Gramian (`obsSlidingGramian`) of
@@ -1475,7 +1463,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $t \ge t_0 + T$. If $\dot e = (A(t) - L_\gamma(t)C(t))e$, then
     $z(t) = e^{\gamma(t - t_1)}e(t)$ solves $\dot z = (A(t) + \gamma I - L_\gamma(t)C(t))z$
     with $z(t_1) = e(t_1)$. Applied to the shifted pair,
-    \cref{thm:sqrt-ltvSolution-le-obsSlidingGramian-observer} gives
+    \cref{thm:lpNorm-two-ltvSolution-le-obsSlidingGramian-observer} gives
     $\lVert z(t)\rVert_2 \le \sqrt{\rho/(e^{-2\gamma T}\eta)}\,\lVert z(t_1)\rVert_2
     = e^{\gamma T}\sqrt{\rho/\eta}\,\lVert e(t_1)\rVert_2$, and
     $\lVert e(t)\rVert_2 = e^{-\gamma(t - t_1)}\lVert z(t)\rVert_2$. -/)]
@@ -1490,9 +1478,9 @@ theorem weightedObsSlidingGramian_observer_gain (A : ℝ → Matrix (Fin n) (Fin
       fun t => (weightedObsSlidingGramian A C T γ t)⁻¹ * (C t)ᵀ
     ∀ t₁, t₀ + T ≤ t₁ → ∀ e : ℝ → Fin n → ℝ,
       IsLTVSolutionOn (Set.Ici t₁) (fun t => A t - L t * C t) e →
-      ∀ t, t₁ ≤ t → Real.sqrt (e t ⬝ᵥ e t) ≤
+      ∀ t, t₁ ≤ t → lpNorm ℝ 2 (e t) ≤
         Real.exp (γ * T) * Real.sqrt (ρ / η) * Real.exp (-γ * (t - t₁)) *
-          Real.sqrt (e t₁ ⬝ᵥ e t₁) := by
+          lpNorm ℝ 2 (e t₁) := by
   intro L t₁ ht₁ e he
   set W := weightedObsSlidingGramian A C T γ with hWd
   set c := Real.exp (-2 * γ * T) with hcd
@@ -1551,7 +1539,6 @@ theorem weightedObsSlidingGramian_observer_gain (A : ℝ → Matrix (Fin n) (Fin
   have hV := hdec t ht
   have h1 := hlow t ht (e t)
   have h2 := hup t₁ le_rfl (e t₁)
-  have he1 := dotProduct_self_nonneg' (e t₁)
   have hd' := Real.exp_pos (-(2 * γ) * (t - t₁))
   have hkey : e t ⬝ᵥ e t ≤
       Real.exp (2 * γ * T) * (ρ / η) * Real.exp (-(2 * γ) * (t - t₁)) * (e t₁ ⬝ᵥ e t₁) := by
@@ -1569,11 +1556,13 @@ theorem weightedObsSlidingGramian_observer_gain (A : ℝ → Matrix (Fin n) (Fin
   have hsq : ∀ a : ℝ, Real.sqrt (Real.exp (2 * a)) = Real.exp a := fun a => by
     rw [show 2 * a = a + a by ring, Real.exp_add,
       Real.sqrt_mul_self (Real.exp_pos a).le]
-  calc Real.sqrt (e t ⬝ᵥ e t) ≤ Real.sqrt
-        (Real.exp (2 * γ * T) * (ρ / η) * Real.exp (-(2 * γ) * (t - t₁)) * (e t₁ ⬝ᵥ e t₁)) :=
-        Real.sqrt_le_sqrt hkey
+  calc lpNorm ℝ 2 (e t) ≤ Real.sqrt (Real.exp (2 * γ * T) * (ρ / η) *
+        Real.exp (-(2 * γ) * (t - t₁)) * lpNorm ℝ 2 (e t₁) ^ 2) :=
+        Real.le_sqrt_of_sq_le (by rwa [lpNorm_two_sq_eq_dotProduct_self,
+            lpNorm_two_sq_eq_dotProduct_self])
     _ = _ := by
-        rw [Real.sqrt_mul' _ he1, Real.sqrt_mul' _ hd'.le,
+        rw [Real.sqrt_mul' _ (sq_nonneg _), Real.sqrt_sq (apply_nonneg _ _),
+            Real.sqrt_mul' _ hd'.le,
           Real.sqrt_mul (Real.exp_pos _).le, show 2 * γ * T = 2 * (γ * T) by ring,
           show -(2 * γ) * (t - t₁) = 2 * (-γ * (t - t₁)) by ring, hsq, hsq]
 
@@ -1781,7 +1770,8 @@ end S28
 
 section S29
 
-open Matrix MeasureTheory intervalIntegral Filter Topology Polynomial
+open Matrix intervalIntegral Filter Topology Polynomial VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
@@ -1826,8 +1816,8 @@ def IsStabilizingObserverController (A : Matrix (Fin n) (Fin n) ℝ)
     (L : Matrix (Fin n) (Fin p) ℝ) : Prop :=
   ∀ x xh : ℝ → Fin n → ℝ, IsCTSolutionOn A B 0 (fun t => K *ᵥ xh t) x →
     IsCTSolutionOn (A + B * K - L * C) L 0 (fun t => C *ᵥ x t) xh →
-      Tendsto (fun t => Real.sqrt (x t ⬝ᵥ x t)) atTop (𝓝 0) ∧
-        Tendsto (fun t => Real.sqrt ((xh t - x t) ⬝ᵥ (xh t - x t))) atTop (𝓝 0)
+      Tendsto (fun t => lpNorm ℝ 2 (x t)) atTop (𝓝 0) ∧
+        Tendsto (fun t => lpNorm ℝ 2 (xh t - x t)) atTop (𝓝 0)
 
 /-- The observer-based controller (state estimate feedback) `x̂' = Ax̂ + Bu + L(y - Cx̂)`,
 `u = Kx̂`, with `u` eliminated, is the linear system `x̂' = (A + BK - LC)x̂ + Ly`: for every `y`,
@@ -2050,8 +2040,8 @@ private theorem separation_principle (A : Matrix (Fin n) (Fin n) ℝ) (B : Matri
       abel
     obtain ⟨h1, h2⟩ := hst x (fun t => x t + e t) hsx hsxh
     simp only [add_sub_cancel_left] at h2
-    have hx0 := tendsto_zero_of_sqrt_dotProduct h1
-    have he0 := tendsto_zero_of_sqrt_dotProduct h2
+    have hx0 := (lpNorm ℝ 2 (n := Fin n)).tendsto_zero_iff.1 h1
+    have he0 := (lpNorm ℝ 2 (n := Fin n)).tendsto_zero_iff.1 h2
     have hZ0 : Tendsto Z atTop (𝓝 0) := by
       refine tendsto_pi_nhds.2 ?_
       rintro (i | i)
@@ -2089,7 +2079,8 @@ private theorem separation_principle (A : Matrix (Fin n) (Fin n) ℝ) (B : Matri
       have := hcomp (finSumFinEquiv (Sum.inr i))
       simp only [z, Function.comp_apply, Equiv.symm_apply_apply, Sum.elim_inr] at this
       exact this
-    exact ⟨sqrt_dotProduct_tendsto_zero hx0, sqrt_dotProduct_tendsto_zero he0⟩
+    exact ⟨(lpNorm ℝ 2 (n := Fin n)).tendsto_zero_iff.2 hx0,
+      (lpNorm ℝ 2 (n := Fin n)).tendsto_zero_iff.2 he0⟩
   · -- response formulas
     have he := herr x xh hx hxh
     refine ⟨?_, he t ht⟩
@@ -2311,7 +2302,8 @@ end S29
 
 section PartsA
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix intervalIntegral Filter Topology
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 
 variable {n m p : ℕ}
@@ -2321,7 +2313,8 @@ open Polynomial
 
 section PartsA
 
-open Matrix MeasureTheory intervalIntegral Filter Topology Polynomial
+open Matrix intervalIntegral Filter Topology Polynomial VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 
 variable {n m p : ℕ}
@@ -2340,8 +2333,8 @@ Proposition 18.1 is George's `luenberger_error_eq_expm`.
 
 Conventions: "observable" without a horizon is `∀ T, 0 < T → ObservableOn A C T`; the
 Luenberger observer with gain `L` is the system `x̂' = (A - LC)x̂ + [B L](u, y)`
-(`Matrix.fromCols B L`, input `Sum.elim (u t) (y t)`); the Euclidean norm `‖v‖₂` is written
-`√(v ⬝ v)`; a single output `cᵀ` is the row `c : Matrix (Fin 1) (Fin n) ℝ`, and `e_n` is
+(`Matrix.fromCols B L`, input `Sum.elim (u t) (y t)`); the Euclidean norm `‖v‖₂` is
+`lpNorm ℝ 2 v`; a single output `cᵀ` is the row `c : Matrix (Fin 1) (Fin n) ℝ`, and `e_n` is
 `ccfB 1`. -/
 
 /-! ### Error dynamics of the Luenberger observer (Proposition 18.1) -/
@@ -2507,7 +2500,7 @@ of the Luenberger observer with gain `L`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 18.1. -/
-@[blueprint "thm:exists-sqrt-exp-sub-mul-mulVec-le-of-observableOn"
+@[blueprint "thm:exists-lpNorm-two-exp-sub-mul-mulVec-le-of-observableOn"
   (title := "Observers with prescribed error decay rate")
   (latexEnv := "corollary")
   (statement := /-- Let $A \in \mathbb{R}^{n\times n}$ and $C \in \mathbb{R}^{p\times n}$, with
@@ -2527,17 +2520,16 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (proof := /-- By \cref{thm:observableOn-iff-forall-monic-exists-charpoly-sub-mul-eq} some $L$
     has $\det(\lambda I - A + LC) = (\lambda + \mu + 1)^n$. If $n = 0$ the bound holds with
     $M = 0$. Otherwise the spectrum of $A - LC$ is $\{-(\mu + 1)\}$, so the largest real part of
-    an eigenvalue is $-(\mu + 1)$, and \cref{thm:exists-poly-matNorm2-exp-smul-le} gives a
+    an eigenvalue is $-(\mu + 1)$, and \cref{thm:exists-poly-opNorm-two-exp-smul-le} gives a
     polynomial $q$ with $\lVert e^{(A - LC)t}\rVert_2 \le q(t)e^{-(\mu + 1)t}$ for $t \ge 0$.
     Since $q(t)e^{-t}$ is bounded on $[0, \infty)$, say by $M$,
     $\lVert e^{(A - LC)t}\rVert_2 \le Me^{-\mu t}$, and
     $\lVert e^{(A - LC)t}e_0\rVert_2 \le \lVert e^{(A - LC)t}\rVert_2\lVert e_0\rVert_2$. -/)]
-theorem exists_sqrt_exp_sub_mul_mulVec_le_of_observableOn (A : Matrix (Fin n) (Fin n) ℝ)
+theorem exists_lpNorm_two_exp_sub_mul_mulVec_le_of_observableOn (A : Matrix (Fin n) (Fin n) ℝ)
     (C : Matrix (Fin p) (Fin n) ℝ) (ho : ∀ T, 0 < T → ObservableOn A C T) (μ : ℝ) (hμ : 0 < μ) :
     ∃ (L : Matrix (Fin n) (Fin p) ℝ) (M : ℝ), ∀ (e₀ : Fin n → ℝ) (t : ℝ), 0 ≤ t →
-      Real.sqrt ((NormedSpace.exp ((t : ℝ) • (A - L * C)) *ᵥ e₀) ⬝ᵥ
-          (NormedSpace.exp ((t : ℝ) • (A - L * C)) *ᵥ e₀)) ≤
-        M * Real.exp (-μ * t) * Real.sqrt (e₀ ⬝ᵥ e₀) :=
+      lpNorm ℝ 2 (NormedSpace.exp ((t : ℝ) • (A - L * C)) *ᵥ e₀) ≤
+        M * Real.exp (-μ * t) * lpNorm ℝ 2 e₀ :=
   (observer_eigenvalue_placement A C).2.2 ho μ hμ
 
 /-! ### Ackermann's formula for observers (Corollary 18.1) -/
@@ -2625,7 +2617,8 @@ end PartsA
 
 section PartsB
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix intervalIntegral Filter Topology
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 
 variable {n m p : ℕ}
@@ -2635,7 +2628,8 @@ open Polynomial
 
 section PartsB
 
-open Matrix MeasureTheory intervalIntegral Filter Topology Polynomial
+open Matrix intervalIntegral Filter Topology Polynomial VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 
 variable {n m p : ℕ}
@@ -2662,7 +2656,7 @@ basis matrix of the observability decomposition (`IsObsvBasis`; `x = Pz`), `r = 
 `A₁₁` and `A₂₂` are the diagonal blocks of `P⁻¹AP` on the index ranges `0, …, r - 1` and
 `r, …, n - 1` (`blk`, `idxSet`), `C₁` the first `r` columns of `CP` (`colsOf`) and `L₁` the
 first `r` rows of `P⁻¹L` (`rowsOf`); spectra are complex (`complexify`); the Euclidean norm
-`‖v‖₂` is written `√(v ⬝ v)`. -/
+`‖v‖₂` is `lpNorm ℝ 2 v`. -/
 
 /-! ### Observers and detectability (Theorem 18.2) -/
 
@@ -3035,7 +3029,7 @@ all `t ≥ t₁`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 18.4. -/
-@[blueprint "thm:sqrt-ltvSolution-le-obsSlidingGramian-observer"
+@[blueprint "thm:lpNorm-two-ltvSolution-le-obsSlidingGramian-observer"
   (title := "Gramian observer gain, time-varying case")
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ and
     $C : \mathbb{R} \to \mathbb{R}^{p\times n}$ be continuous, let $t_0 \in \mathbb{R}$,
@@ -3072,7 +3066,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Hence $\dot V = -e^{\mathsf{T}}(C^{\mathsf{T}} C + E)e \le 0$ on $[t_1, \infty)$, so $V$ is
     nonincreasing there, and
     $\eta\lVert e(t)\rVert_2^2 \le V(t) \le V(t_1) \le \rho\lVert e(t_1)\rVert_2^2$. -/)]
-theorem sqrt_ltvSolution_le_obsSlidingGramian_observer (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
+theorem lpNorm_two_ltvSolution_le_obsSlidingGramian_observer (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (C : ℝ → Matrix (Fin p) (Fin n) ℝ) (hA : Continuous A) (hC : Continuous C)
     (t₀ T : ℝ) (hT : 0 < T) (η ρ : ℝ) (hη : 0 < η)
     (hW : ∀ t, t₀ + T ≤ t →
@@ -3082,12 +3076,12 @@ theorem sqrt_ltvSolution_le_obsSlidingGramian_observer (A : ℝ → Matrix (Fin 
     ∀ t₁, t₀ + T ≤ t₁ → ∀ e : ℝ → Fin n → ℝ,
       IsLTVSolutionOn (Set.Ici t₁) (fun t => A t - L t * C t) e →
       ∀ t, t₁ ≤ t →
-        Real.sqrt (e t ⬝ᵥ e t) ≤ Real.sqrt (ρ / η) * Real.sqrt (e t₁ ⬝ᵥ e t₁) := by
+        lpNorm ℝ 2 (e t) ≤ Real.sqrt (ρ / η) * lpNorm ℝ 2 (e t₁) := by
   intro L t₁ ht₁ e he
   exact ((obsSlidingGramian_observer_gain A C hA hC t₀ T hT).2 η ρ hη hW t₁ ht₁ e he).1
 
 -- The window Gramian Lyapunov function is nonincreasing along the error
-/-- Under the hypotheses of `sqrt_ltvSolution_le_obsSlidingGramian_observer`, with the gain
+/-- Under the hypotheses of `lpNorm_two_ltvSolution_le_obsSlidingGramian_observer`, with the gain
 `L(t) = W̄_o(t)⁻¹C(t)ᵀ` (`obsSlidingGramian`), `V(t) = e(t)ᵀW̄_o(t)e(t)` is nonincreasing on
 `[t₁, ∞)` along every solution `e` of `ė = (A(t) - L(t)C(t))e` on `[t₁, ∞)`
 (`IsLTVSolutionOn`), for any `t₁ ≥ t₀ + T`.
@@ -3113,7 +3107,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Theorem~18.4.
   -/)
-  (proof := /-- As in the proof of \cref{thm:sqrt-ltvSolution-le-obsSlidingGramian-observer},
+  (proof := /-- As in the proof of \cref{thm:lpNorm-two-ltvSolution-le-obsSlidingGramian-observer},
     $\dot V = -e^{\mathsf{T}}(C^{\mathsf{T}} C + E)e \le 0$ on $[t_1, \infty)$, where the
     derivative is one-sided at $t_1$ and $V$ is continuous; so $V$ is nonincreasing there. -/)]
 theorem antitoneOn_quadForm_obsSlidingGramian_observer (A : ℝ → Matrix (Fin n) (Fin n) ℝ)

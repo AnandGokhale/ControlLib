@@ -7,6 +7,7 @@ module
 
 public import ControlLib.LinearSystems.LTVSolutions
 public import ControlLib.Analysis.PositiveDefinite
+public import ControlLib.Contraction.Norms.Defs
 public import Mathlib.Analysis.ODE.Gronwall
 public import Mathlib.Analysis.SpecialFunctions.Sqrt
 public import Architect
@@ -378,33 +379,8 @@ end S2
 
 section S3
 
-open Set Metric Filter Topology Matrix
+open Set Metric Filter Topology Matrix VectorNorm
 variable {n : ℕ}
-
-/-- Helper (no book label, l09:thm:dt): a coordinate is bounded by the Euclidean norm. -/
-lemma abs_apply_le_sqrt_dotProduct (x : Fin n → ℝ) (i : Fin n) : |x i| ≤ Real.sqrt (x ⬝ᵥ x) :=
-  Real.abs_le_sqrt (by
-    rw [dotProduct, sq]
-    exact Finset.single_le_sum (f := fun j => x j * x j) (fun j _ => mul_self_nonneg (x j))
-      (Finset.mem_univ i))
-
-/-- Helper (no book label, l09:thm:dt): the sup norm is bounded by the Euclidean norm. -/
-lemma norm_le_sqrt_dotProduct (x : Fin n → ℝ) : ‖x‖ ≤ Real.sqrt (x ⬝ᵥ x) :=
-  (pi_norm_le_iff_of_nonneg (Real.sqrt_nonneg _)).2 fun i => by
-    rw [Real.norm_eq_abs]; exact abs_apply_le_sqrt_dotProduct x i
-
-/-- Helper (no book label, l09:thm:dt): the Euclidean norm is continuous. -/
-lemma continuous_sqrt_dotProduct : Continuous fun x : Fin n → ℝ => Real.sqrt (x ⬝ᵥ x) := by
-  simp only [dotProduct]
-  fun_prop
-
-/-- Helper (no book label, l09:thm:dt): closed Euclidean balls are compact. -/
-lemma isCompact_sqrt_dotProduct_le (r : ℝ) :
-    IsCompact {x : Fin n → ℝ | Real.sqrt (x ⬝ᵥ x) ≤ r} := by
-  refine Metric.isCompact_of_isClosed_isBounded
-    (isClosed_le continuous_sqrt_dotProduct continuous_const) ?_
-  rw [isBounded_iff_forall_norm_le]
-  exact ⟨r, fun x hx => (norm_le_sqrt_dotProduct x).trans hx⟩
 
 /-- Helper (no book label, l09:thm:dt): a function continuous and positive on a compact set has a
 positive lower bound there. -/
@@ -456,12 +432,12 @@ theorem exists_lyapunov_trap {f : (Fin n → ℝ) → Fin n → ℝ} {D : Set (F
     (hVpos : ∀ x ∈ D, x ≠ 0 → 0 < V x) (hVdot : ∀ x ∈ D, fderiv ℝ V x (f x) ≤ 0)
     {ε : ℝ} (hε : 0 < ε) :
     ∃ r δ : ℝ, 0 < δ ∧ δ ≤ r ∧ r ≤ ε ∧ ∃ Ω : Set (Fin n → ℝ), IsCompact Ω ∧ Ω ⊆ D ∧
-      (∀ x ∈ Ω, Real.sqrt (x ⬝ᵥ x) < r) ∧
-      (∀ x₀ : Fin n → ℝ, Real.sqrt (x₀ ⬝ᵥ x₀) < δ → x₀ ∈ Ω) ∧
+      (∀ x ∈ Ω, lpNorm ℝ 2 x < r) ∧
+      (∀ x₀ : Fin n → ℝ, lpNorm ℝ 2 x₀ < δ → x₀ ∈ Ω) ∧
       ∀ x₀ ∈ Ω, (∃ x, IsODESolutionOn f D (Ici 0) x ∧ x 0 = x₀) ∧
         ∀ x, IsODESolutionOn f D (Ici 0) x → x 0 = x₀ → ∀ t, 0 ≤ t → x t ∈ Ω := by
-  set e : (Fin n → ℝ) → ℝ := fun x => Real.sqrt (x ⬝ᵥ x)
-  have he : Continuous e := continuous_sqrt_dotProduct
+  set e : VectorNorm ℝ (Fin n → ℝ) := lpNorm ℝ 2
+  have he : Continuous e := e.continuous
   have hVd : DifferentiableOn ℝ V D := hV.differentiableOn one_ne_zero
   have hVc : ContinuousOn V D := hV.continuousOn
   obtain ⟨ρ, hρ, hρD⟩ := Metric.isOpen_iff.1 hD 0 h0
@@ -469,16 +445,16 @@ theorem exists_lyapunov_trap {f : (Fin n → ℝ) → Fin n → ℝ} {D : Set (F
   have hr : 0 < r := lt_min hε (by positivity)
   have hBD : {x | e x ≤ r} ⊆ D := fun x hx => hρD (by
     rw [mem_ball, dist_zero_right]
-    exact ((norm_le_sqrt_dotProduct x).trans hx).trans_lt
+    exact ((norm_le_lpNorm 2 x).trans hx).trans_lt
       ((min_le_right _ _).trans_lt (by linarith)))
-  have hB : IsCompact {x | e x ≤ r} := isCompact_sqrt_dotProduct_le r
+  have hB : IsCompact {x | e x ≤ r} := e.isCompact_le r
   -- `V` is bounded below by `2β > 0` on the sphere `e x = r`
   have hS : IsCompact {x | e x = r} :=
     hB.of_isClosed_subset (isClosed_eq he continuous_const) fun x hx => le_of_eq hx
   obtain ⟨m, hm, hmS⟩ := exists_pos_le_of_isCompact hS
     (hVc.mono fun x hx => hBD (le_of_eq hx)) fun x hx => hVpos x (hBD (le_of_eq hx)) (by
       rintro rfl
-      simp [e] at hx
+      simp only [mem_ofPred_eq, map_zero] at hx
       linarith)
   set β := m / 2
   have hβ : 0 < β := by positivity
@@ -522,7 +498,7 @@ theorem exists_lyapunov_trap {f : (Fin n → ℝ) → Fin n → ℝ} {D : Set (F
     refine ⟨show e x₀ ≤ r from hlt.le, show V x₀ ≤ β from ?_⟩
     have := hδ'V (x := x₀) (by
       rw [dist_zero_right]
-      exact (norm_le_sqrt_dotProduct x₀).trans_lt (hx₀.trans_le (min_le_left _ _)))
+      exact (norm_le_lpNorm 2 x₀).trans_lt (hx₀.trans_le (min_le_left _ _)))
     rw [hV0, Real.dist_eq, sub_zero] at this
     exact (le_abs_self _).trans this.le
   · -- existence: `Ω` is a compact sublevel set of `V` in `D ∩ {e < r}`
@@ -539,14 +515,14 @@ theorem exists_lyapunov_trap {f : (Fin n → ℝ) → Fin n → ℝ} {D : Set (F
 
 /-- **Exponential bound.** If `c₁‖x‖₂² ≤ V(x) ≤ c₂‖x‖₂²` and `V̇(x) ≤ -c₃‖x‖₂²` on `D`, every
 solution on `[0, ∞)` inside `D` satisfies `‖x(t)‖₂ ≤ √(c₂/c₁) e^{-(c₃/(2c₂))t} ‖x(0)‖₂`. -/
-theorem sqrt_dotProduct_le_of_lyapunov_decay {f : (Fin n → ℝ) → Fin n → ℝ}
+theorem lpNorm_two_le_of_lyapunov_decay {f : (Fin n → ℝ) → Fin n → ℝ}
     {D : Set (Fin n → ℝ)} {V : (Fin n → ℝ) → ℝ} (hD : IsOpen D) (hV : DifferentiableOn ℝ V D)
     {c₁ c₂ c₃ : ℝ} (hc₁ : 0 < c₁) (hc₂ : 0 < c₂) (hc₃ : 0 ≤ c₃)
-    (hbounds : ∀ x ∈ D, c₁ * (x ⬝ᵥ x) ≤ V x ∧ V x ≤ c₂ * (x ⬝ᵥ x))
-    (hdecay : ∀ x ∈ D, fderiv ℝ V x (f x) ≤ -c₃ * (x ⬝ᵥ x)) {x : ℝ → Fin n → ℝ}
+    (hbounds : ∀ x ∈ D, c₁ * lpNorm ℝ 2 x ^ 2 ≤ V x ∧ V x ≤ c₂ * lpNorm ℝ 2 x ^ 2)
+    (hdecay : ∀ x ∈ D, fderiv ℝ V x (f x) ≤ -c₃ * lpNorm ℝ 2 x ^ 2) {x : ℝ → Fin n → ℝ}
     (hx : IsODESolutionOn f D (Ici 0) x) :
-    ∀ t, 0 ≤ t → Real.sqrt (x t ⬝ᵥ x t) ≤
-      Real.sqrt (c₂ / c₁) * Real.exp (-(c₃ / (2 * c₂)) * t) * Real.sqrt (x 0 ⬝ᵥ x 0) := by
+    ∀ t, 0 ≤ t → lpNorm ℝ 2 (x t) ≤
+      √(c₂ / c₁) * Real.exp (-(c₃ / (2 * c₂)) * t) * lpNorm ℝ 2 (x 0) := by
   intro t ht
   have hw := le_exp_mul_of_deriv_le_neg_mul (fun s => V (x s))
     (fun s => fderiv ℝ V (x s) (f (x s))) (c₃ / c₂)
@@ -554,7 +530,7 @@ theorem sqrt_dotProduct_le_of_lyapunov_decay {f : (Fin n → ℝ) → Fin n → 
     (fun s hs => by
       have h1 := hdecay _ (hx s (mem_Ici.2 hs)).1
       have h2 := (hbounds _ (hx s (mem_Ici.2 hs)).1).2
-      have h3 : c₃ / c₂ * V (x s) ≤ c₃ * (x s ⬝ᵥ x s) := by
+      have h3 : c₃ / c₂ * V (x s) ≤ c₃ * lpNorm ℝ 2 (x s) ^ 2 := by
         rw [div_mul_eq_mul_div, div_le_iff₀ hc₂]
         nlinarith
       change fderiv ℝ V (x s) (f (x s)) ≤ -(c₃ / c₂) * V (x s)
@@ -563,7 +539,7 @@ theorem sqrt_dotProduct_le_of_lyapunov_decay {f : (Fin n → ℝ) → Fin n → 
   have hhi := (hbounds _ (hx 0 (mem_Ici.2 le_rfl)).1).2
   set E := Real.exp (-(c₃ / c₂) * t)
   have hE : 0 < E := Real.exp_pos _
-  have hq : x t ⬝ᵥ x t ≤ c₂ / c₁ * E * (x 0 ⬝ᵥ x 0) := by
+  have hq : lpNorm ℝ 2 (x t) ^ 2 ≤ c₂ / c₁ * E * lpNorm ℝ 2 (x 0) ^ 2 := by
     rw [div_mul_eq_mul_div, div_mul_eq_mul_div, le_div_iff₀ hc₁]
     nlinarith
   have hsqE : Real.sqrt E = Real.exp (-(c₃ / (2 * c₂)) * t) := by
@@ -572,9 +548,9 @@ theorem sqrt_dotProduct_le_of_lyapunov_decay {f : (Fin n → ℝ) → Fin n → 
     congr 1
     field_simp
     ring
-  calc Real.sqrt (x t ⬝ᵥ x t) ≤ Real.sqrt (c₂ / c₁ * E * (x 0 ⬝ᵥ x 0)) := Real.sqrt_le_sqrt hq
-    _ = Real.sqrt (c₂ / c₁) * Real.exp (-(c₃ / (2 * c₂)) * t) * Real.sqrt (x 0 ⬝ᵥ x 0) := by
-      rw [Real.sqrt_mul (by positivity), Real.sqrt_mul (by positivity), hsqE]
+  rw [← hsqE, ← Real.sqrt_mul (by positivity), ← sq_le_sq₀ (by positivity) (by positivity), mul_pow,
+    Real.sq_sqrt (by positivity)]
+  exact hq
 
 end S3
 
@@ -582,7 +558,7 @@ end S3
 
 section S4
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix Filter Topology VectorNorm
 open scoped Matrix
 variable {n m p : ℕ}
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
@@ -593,8 +569,7 @@ such that from every `x₀` with `‖x₀‖₂ < δ` a solution exists on `[0, 
 solution satisfies `‖x(t)‖₂ < ε` for all `t ≥ 0`. "Unstable" is `¬ IsLyapunovStable f D`.
 DECISION: the book's "the solution `x(t)`, for all `t ≥ 0`" is read as "a solution exists on
 `[0, ∞)`, and every solution on `[0, ∞)` obeys the bound" (under the standing local Lipschitz
-assumption solutions are unique, so this is "the" solution). Euclidean norm `√(x ⬝ᵥ x)`
-(`conv-norms-Rn`). -/
+assumption solutions are unique, so this is "the" solution). -/
 @[blueprint "def:isLyapunovStable"
   (title := "Stability")
   (statement := /-- Let $f : \mathbb{R}^n \to \mathbb{R}^n$ and $D \subseteq \mathbb{R}^n$. The
@@ -611,10 +586,10 @@ assumption solutions are unique, so this is "the" solution). Euclidean norm `√
     Definition~9.2.
   -/)]
 def IsLyapunovStable (f : (Fin n → ℝ) → Fin n → ℝ) (D : Set (Fin n → ℝ)) : Prop :=
-  ∀ ε : ℝ, 0 < ε → ∃ δ : ℝ, 0 < δ ∧ ∀ x₀ : Fin n → ℝ, Real.sqrt (x₀ ⬝ᵥ x₀) < δ →
+  ∀ ε : ℝ, 0 < ε → ∃ δ : ℝ, 0 < δ ∧ ∀ x₀ : Fin n → ℝ, lpNorm ℝ 2 x₀ < δ →
     (∃ x, IsODESolutionOn f D (Set.Ici 0) x ∧ x 0 = x₀) ∧
     ∀ x, IsODESolutionOn f D (Set.Ici 0) x → x 0 = x₀ →
-      ∀ t, 0 ≤ t → Real.sqrt (x t ⬝ᵥ x t) < ε
+      ∀ t, 0 ≤ t → lpNorm ℝ 2 (x t) < ε
 
 /-- Dictionary entry `IsAsymptoticallyStable` (book l09:def:as; module `Stability/Lyapunov`):
 the origin of `ẋ = f(x)` on `D` is asymptotically stable: it is stable and there is `δ₀ > 0` such
@@ -632,10 +607,10 @@ that from every `x₀` with `‖x₀‖₂ < δ₀` a solution exists on `[0, �
     Definition~9.3.
   -/)]
 def IsAsymptoticallyStable (f : (Fin n → ℝ) → Fin n → ℝ) (D : Set (Fin n → ℝ)) : Prop :=
-  IsLyapunovStable f D ∧ ∃ δ₀ : ℝ, 0 < δ₀ ∧ ∀ x₀ : Fin n → ℝ, Real.sqrt (x₀ ⬝ᵥ x₀) < δ₀ →
+  IsLyapunovStable f D ∧ ∃ δ₀ : ℝ, 0 < δ₀ ∧ ∀ x₀ : Fin n → ℝ, lpNorm ℝ 2 x₀ < δ₀ →
     (∃ x, IsODESolutionOn f D (Set.Ici 0) x ∧ x 0 = x₀) ∧
     ∀ x, IsODESolutionOn f D (Set.Ici 0) x → x 0 = x₀ →
-      Tendsto (fun t => Real.sqrt (x t ⬝ᵥ x t)) atTop (𝓝 0)
+      Tendsto (fun t => lpNorm ℝ 2 (x t)) atTop (𝓝 0)
 
 /-- Dictionary entry `regionOfAttraction` (book l09:def:roa; module `Stability/Lyapunov`): the
 region of attraction of the origin of `ẋ = f(x)` on `D`: the initial states `x₀` from which a
@@ -690,10 +665,10 @@ decay rate, `M` an overshoot bound). Solutions read as in `IsLyapunovStable`. -/
     Definition~9.5.
   -/)]
 def IsExponentiallyStable (f : (Fin n → ℝ) → Fin n → ℝ) (D : Set (Fin n → ℝ)) : Prop :=
-  ∃ M μ δ₀ : ℝ, 1 ≤ M ∧ 0 < μ ∧ 0 < δ₀ ∧ ∀ x₀ : Fin n → ℝ, Real.sqrt (x₀ ⬝ᵥ x₀) < δ₀ →
+  ∃ M μ δ₀ : ℝ, 1 ≤ M ∧ 0 < μ ∧ 0 < δ₀ ∧ ∀ x₀ : Fin n → ℝ, lpNorm ℝ 2 x₀ < δ₀ →
     (∃ x, IsODESolutionOn f D (Set.Ici 0) x ∧ x 0 = x₀) ∧
     ∀ x, IsODESolutionOn f D (Set.Ici 0) x → x 0 = x₀ → ∀ t, 0 ≤ t →
-      Real.sqrt (x t ⬝ᵥ x t) ≤ M * Real.exp (-μ * t) * Real.sqrt (x₀ ⬝ᵥ x₀)
+      lpNorm ℝ 2 (x t) ≤ M * Real.exp (-μ * t) * lpNorm ℝ 2 x₀
 
 /-- Dictionary entry `IsGloballyExponentiallyStable` (book l09:def:es; module
 `Stability/Lyapunov`): the bound of `IsExponentiallyStable` holds, with one pair `M ≥ 1`, `μ > 0`,
@@ -712,7 +687,7 @@ def IsGloballyExponentiallyStable (f : (Fin n → ℝ) → Fin n → ℝ) (D : S
   ∃ M μ : ℝ, 1 ≤ M ∧ 0 < μ ∧ ∀ x₀ : Fin n → ℝ,
     (∃ x, IsODESolutionOn f D (Set.Ici 0) x ∧ x 0 = x₀) ∧
     ∀ x, IsODESolutionOn f D (Set.Ici 0) x → x 0 = x₀ → ∀ t, 0 ≤ t →
-      Real.sqrt (x t ⬝ᵥ x t) ≤ M * Real.exp (-μ * t) * Real.sqrt (x₀ ⬝ᵥ x₀)
+      lpNorm ℝ 2 (x t) ≤ M * Real.exp (-μ * t) * lpNorm ℝ 2 x₀
 
 /-- Dictionary entry `IsRadiallyUnbounded` (book l09:def:pdf; module `Stability/Lyapunov`):
 `V : ℝⁿ → ℝ` is radially unbounded: `V(x) → ∞` as `‖x‖₂ → ∞`, i.e. for every `M` there is `R` with
@@ -728,7 +703,7 @@ hypothesis `D = Set.univ` of the statements that use it. -/
     Definition~9.6.
   -/)]
 def IsRadiallyUnbounded (V : (Fin n → ℝ) → ℝ) : Prop :=
-  ∀ M : ℝ, ∃ R : ℝ, ∀ x : Fin n → ℝ, R ≤ Real.sqrt (x ⬝ᵥ x) → M ≤ V x
+  ∀ M : ℝ, ∃ R : ℝ, ∀ x : Fin n → ℝ, R ≤ lpNorm ℝ 2 x → M ≤ V x
 
 /-- Dictionary entry `lieDeriv` (book l09:def:lie; module `Stability/Lyapunov`): the derivative
 of `V` along the trajectories of `ẋ = f(x)`, `V̇(x) = (∂V/∂x)(x) f(x) = ∇V(x) · f(x)`: the Fréchet
@@ -784,24 +759,19 @@ private theorem stability_hierarchy (D : Set (Fin n → ℝ)) (f : (Fin n → �
       (min_le_left _ _))).1, fun x hx hx0 t ht => ?_⟩⟩
     have hb := (h x₀ (hx₀.trans_le (min_le_left _ _))).2 x hx hx0 t ht
     have he : Real.exp (-μ * t) ≤ 1 := Real.exp_le_one_iff.2 (by nlinarith)
-    have hn := Real.sqrt_nonneg (x₀ ⬝ᵥ x₀)
-    have h1 : Real.sqrt (x₀ ⬝ᵥ x₀) < ε / M := hx₀.trans_le (min_le_right _ _)
-    calc _ ≤ M * Real.exp (-μ * t) * Real.sqrt (x₀ ⬝ᵥ x₀) := hb
-      _ ≤ M * 1 * Real.sqrt (x₀ ⬝ᵥ x₀) := by gcongr
+    have h1 : lpNorm ℝ 2 x₀ < ε / M := hx₀.trans_le (min_le_right _ _)
+    calc _ ≤ M * Real.exp (-μ * t) * lpNorm ℝ 2 x₀ := hb
+      _ ≤ M * 1 * lpNorm ℝ 2 x₀ := by gcongr
       _ < M * 1 * (ε / M) := by gcongr
       _ = ε := by field_simp
-  · have hlim : Tendsto (fun t => M * Real.exp (-μ * t) * Real.sqrt (x₀ ⬝ᵥ x₀)) atTop (𝓝 0) := by
+  · have hlim : Tendsto (fun t => M * Real.exp (-μ * t) * lpNorm ℝ 2 x₀) atTop (𝓝 0) := by
       have h1 : Tendsto (fun t : ℝ => Real.exp (-μ * t)) atTop (𝓝 0) :=
         Real.tendsto_exp_atBot.comp (tendsto_id.const_mul_atTop_of_neg (by linarith))
-      simpa using (h1.const_mul M).mul_const (Real.sqrt (x₀ ⬝ᵥ x₀))
+      simpa only [mul_zero, zero_mul] using (h1.const_mul M).mul_const (lpNorm ℝ 2 x₀)
     refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hlim
-      (Eventually.of_forall fun t => Real.sqrt_nonneg _) ?_
+      (Eventually.of_forall fun t => apply_nonneg _ _) ?_
     filter_upwards [eventually_ge_atTop 0] with t ht
     exact (h x₀ hx₀).2 x hx hx0 t ht
-
-/-- Helper (no book label, l09:ex:scalar): the Euclidean norm of a scalar state. -/
-lemma sqrt_dotProduct_fin_one (x : Fin 1 → ℝ) : Real.sqrt (x ⬝ᵥ x) = |x 0| := by
-  simp [dotProduct, Real.sqrt_mul_self_eq_abs]
 
 /-- Helper (no book label, l09:ex:scalar): a scalar state solves `ẋ = φ(x)` on `[0, ∞)` iff its
 coordinate does. -/
@@ -881,7 +851,7 @@ lemma isLyapunovStable_cubic :
   intro ε hε
   refine ⟨ε, hε, fun x₀ hx₀ => ⟨⟨_, isODESolutionOn_cubic (x₀ 0), ?_⟩, fun x hx h0 t ht => ?_⟩⟩
   · ext i; fin_cases i; simp
-  · rw [sqrt_dotProduct_fin_one] at hx₀ ⊢
+  · rw [lpNorm_of_unique, Fin.default_eq_zero] at hx₀ ⊢
     rw [eq_cubic_of_isODESolutionOn hx t ht, h0]
     exact (abs_cubic_sol_le _ t ht).trans_lt hx₀
 
@@ -920,7 +890,7 @@ lemma isGloballyAsymptoticallyStable_cubic :
   · have := (tendsto_zero_cubic hx).norm
     simp only [norm_zero] at this
     refine this.congr fun t => ?_
-    rw [sqrt_dotProduct_fin_one, Pi.norm_def]
+    rw [lpNorm_of_unique, Pi.norm_def]
     simp
   · exact Set.eq_univ_of_forall fun x₀ => ⟨hex x₀, fun x hx _ => tendsto_zero_cubic hx⟩
 
@@ -947,9 +917,8 @@ lemma not_isExponentiallyStable_cubic :
     have h1 : a ≤ Real.sqrt μ / 2 := min_le_right _ _
     have h2 := Real.sq_sqrt hμ.le
     nlinarith [Real.sqrt_nonneg μ]
-  have hx₀ : Real.sqrt (![a] ⬝ᵥ ![a]) < δ₀ := by
-    rw [sqrt_dotProduct_fin_one]
-    simp only [Matrix.cons_val_zero, abs_of_pos ha]
+  have hx₀ : lpNorm ℝ 2 ![a] < δ₀ := by
+    rw [lpNorm_of_unique, Fin.default_eq_zero, cons_val_zero, Real.norm_of_nonneg ha.le]
     linarith [min_le_left (δ₀ / 2) (Real.sqrt μ / 2)]
   have hb := (h ![a] hx₀).2 _ (isODESolutionOn_cubic a) (by ext i; fin_cases i; simp)
   -- `e^{-(μ - a²)t} → 0`, so eventually it is below `1/M`.
@@ -959,7 +928,8 @@ lemma not_isExponentiallyStable_cubic :
   obtain ⟨t, ht, ht0⟩ := ((hlim.eventually (gt_mem_nhds (by positivity : (0 : ℝ) < 1 / M))).and
     (eventually_ge_atTop 0)).exists
   have hbt := hb t ht0
-  simp only [sqrt_dotProduct_fin_one, Matrix.cons_val_zero, abs_of_pos ha] at hbt
+  simp only [lpNorm_of_unique, Fin.default_eq_zero, cons_val_zero, Real.norm_eq_abs,
+    abs_of_pos ha] at hbt
   rw [abs_div, abs_of_pos ha, abs_of_pos (Real.sqrt_pos.2 (by positivity))] at hbt
   have hw : 0 < 1 + 2 * a ^ 2 * t := by positivity
   have hs := Real.sqrt_pos.2 hw
@@ -1018,9 +988,10 @@ lemma eq_rotation_of_isODESolutionOn {x : ℝ → Fin 2 → ℝ}
       ext i; fin_cases i <;> simp [mulVec, dotProduct, Fin.sum_univ_two])
 
 /-- Helper (no book label, l09:ex:oscstable): rotations preserve the Euclidean norm. -/
-lemma rotation_dotProduct (t : ℝ) (v : Fin 2 → ℝ) :
-    (!![Real.cos t, Real.sin t; -Real.sin t, Real.cos t] *ᵥ v) ⬝ᵥ
-      (!![Real.cos t, Real.sin t; -Real.sin t, Real.cos t] *ᵥ v) = v ⬝ᵥ v := by
+lemma lpNorm_two_rotation (t : ℝ) (v : Fin 2 → ℝ) :
+    lpNorm ℝ 2 (!![Real.cos t, Real.sin t; -Real.sin t, Real.cos t] *ᵥ v) = lpNorm ℝ 2 v := by
+  rw [← sq_eq_sq₀ (apply_nonneg _ _) (apply_nonneg _ _), lpNorm_two_sq_eq_dotProduct_self,
+    lpNorm_two_sq_eq_dotProduct_self]
   simp only [mulVec, dotProduct, Fin.sum_univ_two, of_apply, cons_val', cons_val_zero,
     cons_val_one, empty_val', cons_val_fin_one]
   linear_combination (v 0 ^ 2 + v 1 ^ 2) * Real.sin_sq_add_cos_sq t
@@ -1044,7 +1015,7 @@ lemma isLyapunovStable_rotation :
   intro ε hε
   refine ⟨ε, hε, fun x₀ hx₀ => ⟨⟨_, isODESolutionOn_rotation x₀, ?_⟩, fun x hx h0 t ht => ?_⟩⟩
   · ext i; fin_cases i <;> simp [mulVec, dotProduct, Fin.sum_univ_two]
-  · rw [eq_rotation_of_isODESolutionOn hx t ht, rotation_dotProduct, h0]
+  · rw [eq_rotation_of_isODESolutionOn hx t ht, lpNorm_two_rotation, h0]
     exact hx₀
 
 /-- Helper (no book label, l09:ex:oscstable, l09:pro:hierarchy): the origin of the harmonic
@@ -1065,17 +1036,17 @@ oscillator is not asymptotically stable. -/
 lemma not_isAsymptoticallyStable_rotation :
     ¬ IsAsymptoticallyStable (fun y => !![(0 : ℝ), 1; -1, 0] *ᵥ y) Set.univ := by
   rintro ⟨_, δ, hδ, h⟩
-  have hv : Real.sqrt (![δ / 2, 0] ⬝ᵥ ![δ / 2, 0]) = δ / 2 := by
-    simp [dotProduct, Fin.sum_univ_two, Real.sqrt_mul_self (by linarith : (0 : ℝ) ≤ δ / 2)]
+  have hv : lpNorm ℝ 2 ![δ / 2, 0] = δ / 2 := by
+    rw [lpNorm_two_apply]
+    simp [Real.sqrt_sq (half_pos hδ).le]
   have hx0 : (fun t => !![Real.cos t, Real.sin t; -Real.sin t, Real.cos t] *ᵥ ![δ / 2, 0]) 0 =
       ![δ / 2, 0] := by
     ext i; fin_cases i <;> simp [mulVec, dotProduct, Fin.sum_univ_two]
   have hb := (h ![δ / 2, 0] (by rw [hv]; linarith)).2 _ (isODESolutionOn_rotation _) hx0
-  have hc : Tendsto (fun t => Real.sqrt
-      ((!![Real.cos t, Real.sin t; -Real.sin t, Real.cos t] *ᵥ ![δ / 2, 0]) ⬝ᵥ
-        (!![Real.cos t, Real.sin t; -Real.sin t, Real.cos t] *ᵥ ![δ / 2, 0]))) atTop
+  have hc : Tendsto (fun t => lpNorm ℝ 2
+      (!![Real.cos t, Real.sin t; -Real.sin t, Real.cos t] *ᵥ ![δ / 2, 0])) atTop
       (𝓝 (δ / 2)) := by
-    simp only [rotation_dotProduct, hv, tendsto_const_nhds]
+    simp only [lpNorm_two_rotation, hv, tendsto_const_nhds]
   have := tendsto_nhds_unique hb hc
   linarith
 
@@ -1150,38 +1121,38 @@ stable.
 DECISION: "a neighborhood of the origin" is a set `U ∈ 𝓝 0`, on which every initial state has a
 solution on `[0, ∞)`, and every such solution obeys the bound.
 Proof: existence from the trap of `l09:thm:stable` (globally: from the compact sublevel sets
-`{V ≤ V(x₀)}`), the bound along every solution from `sqrt_dotProduct_le_of_lyapunov_decay`. -/
+`{V ≤ V(x₀)}`), the bound along every solution from `lpNorm_two_le_of_lyapunov_decay`. -/
 private theorem isExponentiallyStable_of_lyapunov (D : Set (Fin n → ℝ)) (f : (Fin n → ℝ) → Fin n →
     ℝ)
     (V : (Fin n → ℝ) → ℝ) (hD : IsOpen D) (h0 : (0 : Fin n → ℝ) ∈ D)
     (hf : LocallyLipschitzOn D f) (hf0 : f 0 = 0) (hV : ContDiffOn ℝ 1 V D) (hV0 : V 0 = 0)
     (hVpos : ∀ x ∈ D, x ≠ 0 → 0 < V x) (hVdot : ∀ x ∈ D, lieDeriv V f x ≤ 0)
     (c₁ c₂ c₃ : ℝ) (hc₁ : 0 < c₁) (hc₂ : 0 < c₂) (hc₃ : 0 < c₃)
-    (hbounds : ∀ x ∈ D, c₁ * (x ⬝ᵥ x) ≤ V x ∧ V x ≤ c₂ * (x ⬝ᵥ x))
-    (hdecay : ∀ x ∈ D, lieDeriv V f x ≤ -c₃ * (x ⬝ᵥ x)) :
+    (hbounds : ∀ x ∈ D, c₁ * lpNorm ℝ 2 x ^ 2 ≤ V x ∧ V x ≤ c₂ * lpNorm ℝ 2 x ^ 2)
+    (hdecay : ∀ x ∈ D, lieDeriv V f x ≤ -c₃ * lpNorm ℝ 2 x ^ 2) :
     IsExponentiallyStable f D ∧
     (∃ U ∈ 𝓝 (0 : Fin n → ℝ), ∀ x₀ ∈ U,
       (∃ x, IsODESolutionOn f D (Set.Ici 0) x ∧ x 0 = x₀) ∧
       ∀ x, IsODESolutionOn f D (Set.Ici 0) x → x 0 = x₀ → ∀ t, 0 ≤ t →
-        Real.sqrt (x t ⬝ᵥ x t) ≤
-          Real.sqrt (c₂ / c₁) * Real.exp (-(c₃ / (2 * c₂)) * t) * Real.sqrt (x₀ ⬝ᵥ x₀)) ∧
+        lpNorm ℝ 2 (x t) ≤
+          √(c₂ / c₁) * Real.exp (-(c₃ / (2 * c₂)) * t) * lpNorm ℝ 2 x₀) ∧
     (D = Set.univ →
       (∀ x₀ : Fin n → ℝ, (∃ x, IsODESolutionOn f D (Set.Ici 0) x ∧ x 0 = x₀) ∧
         ∀ x, IsODESolutionOn f D (Set.Ici 0) x → x 0 = x₀ → ∀ t, 0 ≤ t →
-          Real.sqrt (x t ⬝ᵥ x t) ≤
-            Real.sqrt (c₂ / c₁) * Real.exp (-(c₃ / (2 * c₂)) * t) * Real.sqrt (x₀ ⬝ᵥ x₀)) ∧
+          lpNorm ℝ 2 (x t) ≤
+            √(c₂ / c₁) * Real.exp (-(c₃ / (2 * c₂)) * t) * lpNorm ℝ 2 x₀) ∧
       IsGloballyExponentiallyStable f D) := by
   have _ := hf0
   have hVd : DifferentiableOn ℝ V D := hV.differentiableOn one_ne_zero
   have hbound : ∀ x, IsODESolutionOn f D (Set.Ici 0) x → ∀ x₀, x 0 = x₀ → ∀ t, 0 ≤ t →
-      Real.sqrt (x t ⬝ᵥ x t) ≤
-        Real.sqrt (c₂ / c₁) * Real.exp (-(c₃ / (2 * c₂)) * t) * Real.sqrt (x₀ ⬝ᵥ x₀) := by
+      lpNorm ℝ 2 (x t) ≤
+        √(c₂ / c₁) * Real.exp (-(c₃ / (2 * c₂)) * t) * lpNorm ℝ 2 x₀ := by
     rintro x hx _ rfl t ht
-    exact sqrt_dotProduct_le_of_lyapunov_decay hD hVd hc₁ hc₂ hc₃.le hbounds hdecay hx t ht
-  set M := max 1 (Real.sqrt (c₂ / c₁))
+    exact lpNorm_two_le_of_lyapunov_decay hD hVd hc₁ hc₂ hc₃.le hbounds hdecay hx t ht
+  set M := max 1 √(c₂ / c₁)
   have hM : ∀ t : ℝ, ∀ x₀ : Fin n → ℝ,
-      Real.sqrt (c₂ / c₁) * Real.exp (-(c₃ / (2 * c₂)) * t) * Real.sqrt (x₀ ⬝ᵥ x₀) ≤
-        M * Real.exp (-(c₃ / (2 * c₂)) * t) * Real.sqrt (x₀ ⬝ᵥ x₀) := fun t x₀ => by
+      √(c₂ / c₁) * Real.exp (-(c₃ / (2 * c₂)) * t) * lpNorm ℝ 2 x₀ ≤
+        M * Real.exp (-(c₃ / (2 * c₂)) * t) * lpNorm ℝ 2 x₀ := fun t x₀ => by
     gcongr
     exact le_max_right _ _
   have hμ : 0 < c₃ / (2 * c₂) := by positivity
@@ -1190,17 +1161,18 @@ private theorem isExponentiallyStable_of_lyapunov (D : Set (Fin n → ℝ)) (f :
   refine ⟨⟨M, c₃ / (2 * c₂), δ, le_max_left _ _, hμ, hδ, fun x₀ hx₀ =>
       ⟨(htrap x₀ (hball x₀ hx₀)).1, fun x hx hx0 t ht =>
         (hbound x hx x₀ hx0 t ht).trans (hM t x₀)⟩⟩,
-    ⟨{x | Real.sqrt (x ⬝ᵥ x) < δ},
-      (isOpen_lt continuous_sqrt_dotProduct continuous_const).mem_nhds (by simpa using hδ),
+    ⟨{x : Fin n → ℝ | lpNorm ℝ 2 x < δ},
+      (isOpen_lt (lpNorm ℝ 2 (n := Fin n)).continuous continuous_const).mem_nhds
+        (by simpa using hδ),
       fun x₀ hx₀ => ⟨(htrap x₀ (hball x₀ hx₀)).1, fun x hx hx0 => hbound x hx x₀ hx0⟩⟩, ?_⟩
   rintro rfl
   have hVc : Continuous V := continuousOn_univ.1 hV.continuousOn
   have hglob : ∀ x₀ : Fin n → ℝ, ∃ x, IsODESolutionOn f Set.univ (Set.Ici 0) x ∧ x 0 = x₀ := by
     intro x₀
     have hS : IsCompact {x ∈ (Set.univ : Set (Fin n → ℝ)) | V x ≤ V x₀} :=
-      (isCompact_sqrt_dotProduct_le (Real.sqrt (V x₀ / c₁))).of_isClosed_subset
+      ((lpNorm ℝ 2).isCompact_le √(V x₀ / c₁)).of_isClosed_subset
         (isClosed_univ.inter (isClosed_le hVc continuous_const)) fun x hx =>
-          Real.sqrt_le_sqrt ((le_div_iff₀ hc₁).2
+          Real.le_sqrt_of_sq_le ((le_div_iff₀ hc₁).2
             (by linarith [(hbounds x (Set.mem_univ _)).1, hx.2]))
     exact exists_isODESolutionOn_of_isCompact_sublevel isOpen_univ hf hVd hVdot hS
       (Set.mem_univ _) le_rfl
@@ -1230,7 +1202,7 @@ end S4
 
 section S5
 
-open Set Filter Topology Matrix MeasureTheory intervalIntegral
+open Set Filter Topology Matrix VectorNorm
 open scoped Matrix
 variable {n : ℕ}
 
@@ -1392,7 +1364,7 @@ private theorem lasalle_invariance (D : Set (Fin n → ℝ)) (f : (Fin n → ℝ
     refine ⟨δ, hδ, fun x₀ hx₀ => ⟨(htrap x₀ (hball x₀ hx₀)).1, fun x hx hx0 => ?_⟩⟩
     have := tendsto_zero_of_invariance hD hf hV hV0 hVpos hVdot hZ hΩc hΩD htrap hx
       (by rw [hx0]; exact hball x₀ hx₀)
-    simpa [Function.comp_def] using (continuous_sqrt_dotProduct.tendsto (0 : Fin n → ℝ)).comp this
+    simpa only [Function.comp_def, map_zero] using ((lpNorm ℝ 2).continuous.tendsto 0).comp this
   refine ⟨hAS, hii, ?_⟩
   rintro rfl hRU
   refine ⟨hAS, Set.eq_univ_of_forall fun x₀ => ?_⟩
@@ -1400,7 +1372,7 @@ private theorem lasalle_invariance (D : Set (Fin n → ℝ)) (f : (Fin n → ℝ
   have hVc : Continuous V := continuousOn_univ.1 hV.continuousOn
   obtain ⟨R, hR⟩ := hRU (V x₀ + 1)
   set S := {x ∈ (Set.univ : Set (Fin n → ℝ)) | V x ≤ V x₀}
-  have hS : IsCompact S := (isCompact_sqrt_dotProduct_le R).of_isClosed_subset
+  have hS : IsCompact S := ((lpNorm ℝ 2).isCompact_le R).of_isClosed_subset
     (isClosed_univ.inter (isClosed_le hVc continuous_const)) fun x hx => by
       by_contra h
       have := hR x (le_of_lt (lt_of_not_ge h))
@@ -1418,7 +1390,7 @@ proved from it. -/
 
 section Parts
 
-open Matrix Filter Topology
+open Matrix Filter Topology VectorNorm
 
 variable {n : ℕ}
 
@@ -1541,8 +1513,8 @@ theorem isExponentiallyStable_of_quadratic_bounds (D : Set (Fin n → ℝ))
     (h0 : (0 : Fin n → ℝ) ∈ D) (hf : LocallyLipschitzOn D f) (hf0 : f 0 = 0)
     (hV : ContDiffOn ℝ 1 V D) (hV0 : V 0 = 0) (hVpos : ∀ x ∈ D, x ≠ 0 → 0 < V x)
     (hVdot : ∀ x ∈ D, lieDeriv V f x ≤ 0) (c₁ c₂ c₃ : ℝ) (hc₁ : 0 < c₁) (hc₂ : 0 < c₂)
-    (hc₃ : 0 < c₃) (hbounds : ∀ x ∈ D, c₁ * (x ⬝ᵥ x) ≤ V x ∧ V x ≤ c₂ * (x ⬝ᵥ x))
-    (hdecay : ∀ x ∈ D, lieDeriv V f x ≤ -c₃ * (x ⬝ᵥ x)) :
+    (hc₃ : 0 < c₃) (hbounds : ∀ x ∈ D, c₁ * lpNorm ℝ 2 x ^ 2 ≤ V x ∧ V x ≤ c₂ * lpNorm ℝ 2 x ^ 2)
+    (hdecay : ∀ x ∈ D, lieDeriv V f x ≤ -c₃ * lpNorm ℝ 2 x ^ 2) :
     IsExponentiallyStable f D :=
   (isExponentiallyStable_of_lyapunov D f V hD h0 hf hf0 hV hV0 hVpos hVdot c₁ c₂ c₃ hc₁ hc₂ hc₃
     hbounds hdecay).1
@@ -1554,7 +1526,7 @@ some neighbourhood of the origin obeys the explicit bound
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 9.3. -/
-@[blueprint "thm:exists-nhds-sqrt-dotProduct-le-of-quadratic-bounds"
+@[blueprint "thm:exists-nhds-lpNorm-two-le-of-quadratic-bounds"
   (title := "The explicit exponential bound")
   (statement := /-- Under the hypotheses of \cref{thm:isExponentiallyStable-of-quadratic-bounds},
     there is a neighbourhood $U$ of the origin such that for every $x_0 \in U$, every solution $x$
@@ -1569,17 +1541,17 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)
   (proof := /-- As in \cref{thm:isExponentiallyStable-of-quadratic-bounds}: take for $U$ a ball
     whose solutions stay in $D$, and compare $V(x(t))$ with $e^{-(c_3/c_2)t}V(x_0)$. -/)]
-theorem exists_nhds_sqrt_dotProduct_le_of_quadratic_bounds (D : Set (Fin n → ℝ))
+theorem exists_nhds_lpNorm_two_le_of_quadratic_bounds (D : Set (Fin n → ℝ))
     (f : (Fin n → ℝ) → Fin n → ℝ) (V : (Fin n → ℝ) → ℝ) (hD : IsOpen D)
     (h0 : (0 : Fin n → ℝ) ∈ D) (hf : LocallyLipschitzOn D f) (hf0 : f 0 = 0)
     (hV : ContDiffOn ℝ 1 V D) (hV0 : V 0 = 0) (hVpos : ∀ x ∈ D, x ≠ 0 → 0 < V x)
     (hVdot : ∀ x ∈ D, lieDeriv V f x ≤ 0) (c₁ c₂ c₃ : ℝ) (hc₁ : 0 < c₁) (hc₂ : 0 < c₂)
-    (hc₃ : 0 < c₃) (hbounds : ∀ x ∈ D, c₁ * (x ⬝ᵥ x) ≤ V x ∧ V x ≤ c₂ * (x ⬝ᵥ x))
-    (hdecay : ∀ x ∈ D, lieDeriv V f x ≤ -c₃ * (x ⬝ᵥ x)) :
+    (hc₃ : 0 < c₃) (hbounds : ∀ x ∈ D, c₁ * lpNorm ℝ 2 x ^ 2 ≤ V x ∧ V x ≤ c₂ * lpNorm ℝ 2 x ^ 2)
+    (hdecay : ∀ x ∈ D, lieDeriv V f x ≤ -c₃ * lpNorm ℝ 2 x ^ 2) :
     ∃ U ∈ 𝓝 (0 : Fin n → ℝ), ∀ x₀ ∈ U,
       ∀ x, IsODESolutionOn f D (Set.Ici 0) x → x 0 = x₀ → ∀ t, 0 ≤ t →
-        Real.sqrt (x t ⬝ᵥ x t) ≤
-          Real.sqrt (c₂ / c₁) * Real.exp (-(c₃ / (2 * c₂)) * t) * Real.sqrt (x₀ ⬝ᵥ x₀) := by
+        lpNorm ℝ 2 (x t) ≤
+          √(c₂ / c₁) * Real.exp (-(c₃ / (2 * c₂)) * t) * lpNorm ℝ 2 x₀ := by
   obtain ⟨U, hU, h⟩ := (isExponentiallyStable_of_lyapunov D f V hD h0 hf hf0 hV hV0 hVpos hVdot
     c₁ c₂ c₃ hc₁ hc₂ hc₃ hbounds hdecay).2.1
   exact ⟨U, hU, fun x₀ hx₀ => (h x₀ hx₀).2⟩
@@ -1590,7 +1562,7 @@ solution obeys `‖x(t)‖₂ ≤ √(c₂/c₁) e^{-(c₃/(2c₂))t} ‖x(0)‖
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 9.3. -/
-@[blueprint "thm:sqrt-dotProduct-le-of-quadratic-bounds-univ"
+@[blueprint "thm:lpNorm-two-le-of-quadratic-bounds-univ"
   (title := "The explicit exponential bound, global case")
   (statement := /-- Under the hypotheses of \cref{thm:isExponentiallyStable-of-quadratic-bounds},
     if $D = \mathbb{R}^n$ then for every $x_0 \in \mathbb{R}^n$, every solution $x$ on
@@ -1604,17 +1576,17 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Theorem~9.3.
   -/)
   (proof := /-- With $D = \mathbb{R}^n$ no solution can leave $D$, and the comparison of
-    \cref{thm:exists-nhds-sqrt-dotProduct-le-of-quadratic-bounds} applies from every $x_0$. -/)]
-theorem sqrt_dotProduct_le_of_quadratic_bounds_univ (D : Set (Fin n → ℝ))
+    \cref{thm:exists-nhds-lpNorm-two-le-of-quadratic-bounds} applies from every $x_0$. -/)]
+theorem lpNorm_two_le_of_quadratic_bounds_univ (D : Set (Fin n → ℝ))
     (f : (Fin n → ℝ) → Fin n → ℝ) (V : (Fin n → ℝ) → ℝ) (hD : IsOpen D)
     (h0 : (0 : Fin n → ℝ) ∈ D) (hf : LocallyLipschitzOn D f) (hf0 : f 0 = 0)
     (hV : ContDiffOn ℝ 1 V D) (hV0 : V 0 = 0) (hVpos : ∀ x ∈ D, x ≠ 0 → 0 < V x)
     (hVdot : ∀ x ∈ D, lieDeriv V f x ≤ 0) (c₁ c₂ c₃ : ℝ) (hc₁ : 0 < c₁) (hc₂ : 0 < c₂)
-    (hc₃ : 0 < c₃) (hbounds : ∀ x ∈ D, c₁ * (x ⬝ᵥ x) ≤ V x ∧ V x ≤ c₂ * (x ⬝ᵥ x))
-    (hdecay : ∀ x ∈ D, lieDeriv V f x ≤ -c₃ * (x ⬝ᵥ x)) (hDu : D = Set.univ) :
+    (hc₃ : 0 < c₃) (hbounds : ∀ x ∈ D, c₁ * lpNorm ℝ 2 x ^ 2 ≤ V x ∧ V x ≤ c₂ * lpNorm ℝ 2 x ^ 2)
+    (hdecay : ∀ x ∈ D, lieDeriv V f x ≤ -c₃ * lpNorm ℝ 2 x ^ 2) (hDu : D = Set.univ) :
     ∀ x₀ : Fin n → ℝ, ∀ x, IsODESolutionOn f D (Set.Ici 0) x → x 0 = x₀ → ∀ t, 0 ≤ t →
-      Real.sqrt (x t ⬝ᵥ x t) ≤
-        Real.sqrt (c₂ / c₁) * Real.exp (-(c₃ / (2 * c₂)) * t) * Real.sqrt (x₀ ⬝ᵥ x₀) :=
+      lpNorm ℝ 2 (x t) ≤
+        √(c₂ / c₁) * Real.exp (-(c₃ / (2 * c₂)) * t) * lpNorm ℝ 2 x₀ :=
   fun x₀ => (((isExponentiallyStable_of_lyapunov D f V hD h0 hf hf0 hV hV0 hVpos hVdot c₁ c₂ c₃
     hc₁ hc₂ hc₃ hbounds hdecay).2.2 hDu).1 x₀).2
 
@@ -1636,15 +1608,15 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)
   (proof := /-- Sublevel sets of $V$ are compact by the lower quadratic bound, so solutions exist
     for all $t \ge 0$ from every $x_0$; the bound of
-    \cref{thm:sqrt-dotProduct-le-of-quadratic-bounds-univ} gives $M = \sqrt{c_2/c_1}$ and
+    \cref{thm:lpNorm-two-le-of-quadratic-bounds-univ} gives $M = \sqrt{c_2/c_1}$ and
     $\mu = c_3/(2c_2)$. -/)]
 theorem isGloballyExponentiallyStable_of_quadratic_bounds (D : Set (Fin n → ℝ))
     (f : (Fin n → ℝ) → Fin n → ℝ) (V : (Fin n → ℝ) → ℝ) (hD : IsOpen D)
     (h0 : (0 : Fin n → ℝ) ∈ D) (hf : LocallyLipschitzOn D f) (hf0 : f 0 = 0)
     (hV : ContDiffOn ℝ 1 V D) (hV0 : V 0 = 0) (hVpos : ∀ x ∈ D, x ≠ 0 → 0 < V x)
     (hVdot : ∀ x ∈ D, lieDeriv V f x ≤ 0) (c₁ c₂ c₃ : ℝ) (hc₁ : 0 < c₁) (hc₂ : 0 < c₂)
-    (hc₃ : 0 < c₃) (hbounds : ∀ x ∈ D, c₁ * (x ⬝ᵥ x) ≤ V x ∧ V x ≤ c₂ * (x ⬝ᵥ x))
-    (hdecay : ∀ x ∈ D, lieDeriv V f x ≤ -c₃ * (x ⬝ᵥ x)) (hDu : D = Set.univ) :
+    (hc₃ : 0 < c₃) (hbounds : ∀ x ∈ D, c₁ * lpNorm ℝ 2 x ^ 2 ≤ V x ∧ V x ≤ c₂ * lpNorm ℝ 2 x ^ 2)
+    (hdecay : ∀ x ∈ D, lieDeriv V f x ≤ -c₃ * lpNorm ℝ 2 x ^ 2) (hDu : D = Set.univ) :
     IsGloballyExponentiallyStable f D :=
   ((isExponentiallyStable_of_lyapunov D f V hD h0 hf hf0 hV hV0 hVpos hVdot c₁ c₂ c₃ hc₁ hc₂ hc₃
     hbounds hdecay).2.2 hDu).2

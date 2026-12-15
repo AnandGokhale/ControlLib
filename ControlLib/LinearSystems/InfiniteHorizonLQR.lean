@@ -31,7 +31,8 @@ namespace LinearSystems
 
 section S14
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix intervalIntegral Filter Topology VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
@@ -41,9 +42,9 @@ attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebr
 `Stability/Lyapunov`): there are `M ≥ 1`, `μ > 0`, `δ₀ > 0` such that for `‖x₀‖₂ < δ₀` every
 iterate lies in `D` and `‖f^t(x₀)‖₂ ≤ M e^{-μt} ‖x₀‖₂` for all `t ∈ ℕ`. -/
 def IsExponentiallyStableDT (f : (Fin n → ℝ) → Fin n → ℝ) (D : Set (Fin n → ℝ)) : Prop :=
-  ∃ M μ δ₀ : ℝ, 1 ≤ M ∧ 0 < μ ∧ 0 < δ₀ ∧ ∀ x₀ : Fin n → ℝ, Real.sqrt (x₀ ⬝ᵥ x₀) < δ₀ →
+  ∃ M μ δ₀ : ℝ, 1 ≤ M ∧ 0 < μ ∧ 0 < δ₀ ∧ ∀ x₀ : Fin n → ℝ, lpNorm ℝ 2 x₀ < δ₀ →
     ∀ t : ℕ, f^[t] x₀ ∈ D ∧
-      Real.sqrt (f^[t] x₀ ⬝ᵥ f^[t] x₀) ≤ M * Real.exp (-μ * t) * Real.sqrt (x₀ ⬝ᵥ x₀)
+      lpNorm ℝ 2 (f^[t] x₀) ≤ M * Real.exp (-μ * t) * lpNorm ℝ 2 x₀
 
 end S14
 
@@ -95,7 +96,8 @@ end S32
 
 section S34
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix intervalIntegral Filter Topology VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
@@ -716,15 +718,15 @@ lemma isSchur_of_dare_detectable {p : ℕ} {A : Matrix (Fin n) (Fin n) ℝ}
 lemma isExponentiallyStableDT_of_isSchur {M : Matrix (Fin n) (Fin n) ℝ} (hM : IsSchur M) :
     IsExponentiallyStableDT (fun y => M *ᵥ y) Set.univ := by
   obtain ⟨K, ρ, hK, hρ0, hρ1, hb⟩ :=
-    matNorm2_pow_le_of_spectrum_lt_one M ((isSchur_iff_forall_mem_spectrum _).1 hM)
+    opNorm_two_pow_le_of_spectrum_lt_one M ((isSchur_iff_forall_mem_spectrum _).1 hM)
   refine ⟨K, -Real.log ρ, 1, hK, by linarith [Real.log_neg hρ0 hρ1], one_pos, fun x₀ _ t =>
     ⟨Set.mem_univ _, ?_⟩⟩
   rw [iterate_mulVec_eq_pow_mulVec]
   have he : Real.exp (-(-Real.log ρ) * t) = ρ ^ t := by
     rw [neg_neg, mul_comm, ← Real.log_pow, Real.exp_log (pow_pos hρ0 t)]
   rw [he]
-  exact (sqrt_mulVec_le_matNorm2 _ _).trans
-    (mul_le_mul_of_nonneg_right (hb t) (Real.sqrt_nonneg _))
+  exact (le_opNorm _ _ _).trans
+    (mul_le_mul_of_nonneg_right (hb t) (apply_nonneg _ _))
 
 /-- Helper (no book label, l21:thm:stability): along any trajectory, a DARE solution `P'`
 satisfies `x(0)ᵀP'x(0) - x(N)ᵀP'x(N) ≤ ∑_{t<N} (xᵀQx + uᵀRu)`. -/

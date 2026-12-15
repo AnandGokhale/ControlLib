@@ -496,7 +496,8 @@ end S19
 
 section S25
 
-open Matrix MeasureTheory intervalIntegral Filter Topology Polynomial
+open Matrix intervalIntegral Filter Topology Polynomial VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
@@ -1379,7 +1380,7 @@ private theorem gramian_feedback_ltv (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
         HasDerivWithinAt (fun s => x s ⬝ᵥ (H s *ᵥ x s)) (-(w₁ ⬝ᵥ w₁) - w₂ ⬝ᵥ w₂)
           (Set.Ici t₀) t ∧
         -(w₁ ⬝ᵥ w₁) - w₂ ⬝ᵥ w₂ ≤ 0 ∧
-        Real.sqrt (x t ⬝ᵥ x t) ≤ Real.sqrt (c₂ / c₁) * Real.sqrt (x t₀ ⬝ᵥ x t₀) := by
+        lpNorm ℝ 2 (x t) ≤ Real.sqrt (c₂ / c₁) * lpNorm ℝ 2 (x t₀) := by
   intro H K t₀ x hx
   obtain ⟨hc₁, hc₁₂, hUb⟩ := hU
   set W := slidingGramian A B T with hWdef
@@ -1475,8 +1476,10 @@ private theorem gramian_feedback_ltv (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     rw [div_mul_eq_mul_div, le_div_iff₀ hc₁]
     have hc₂ : 0 ≤ c₂ := hc₁.le.trans hc₁₂
     nlinarith [mul_le_mul_of_nonneg_left hle hc₂]
-  rw [← Real.sqrt_mul (div_nonneg (hc₁.le.trans hc₁₂) hc₁.le)]
-  exact Real.sqrt_le_sqrt hfin
+  rw [← Real.sqrt_sq (apply_nonneg (lpNorm ℝ 2 (n := Fin n)) (x t₀)),
+    ← Real.sqrt_mul' _ (sq_nonneg _)]
+  refine Real.le_sqrt_of_sq_le ?_
+  rwa [lpNorm_two_sq_eq_dotProduct_self, lpNorm_two_sq_eq_dotProduct_self]
 
 /-- Helper (no book label, l17:cor:rate): `(c • I)⁻¹ = c⁻¹ • I` for `c ≠ 0`. -/
 lemma inv_smul_one_of_ne {c : ℝ} (hc : c ≠ 0) :
@@ -1701,7 +1704,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $e^{-2\gamma T}c_1$ and $c_2$, and $K_\gamma$ is its Gramian gain. Let $x$ solve the closed
     loop and put $z(t) = e^{\gamma(t - t_0)}x(t)$; then
     $\dot z = (A(t) + \gamma I + B(t)K_\gamma(t))z$ and $z(t_0) = x(t_0)$.
-    Applied to the shifted pair, \cref{thm:sqrt-ltvSolution-le-of-isUniformlyControllable} gives
+    Applied to the shifted pair, \cref{thm:lpNorm-two-ltvSolution-le-of-isUniformlyControllable}
+    gives
     $\lVert z(t)\rVert_2 \le \sqrt{c_2/(e^{-2\gamma T}c_1)}\,\lVert z(t_0)\rVert_2
     = e^{\gamma T}\sqrt{c_2/c_1}\,\lVert x(t_0)\rVert_2$, and
     $\lVert x(t)\rVert_2 = e^{-\gamma(t - t_0)}\lVert z(t)\rVert_2$. -/)]
@@ -1712,9 +1716,9 @@ theorem gramian_feedback_rate (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     let K : ℝ → Matrix (Fin m) (Fin n) ℝ :=
       fun t => -((B t)ᵀ * (weightedSlidingGramian A B T γ t)⁻¹)
     ∀ (t₀ : ℝ) (x : ℝ → Fin n → ℝ), IsLTVSolutionOn (Set.Ici t₀) (fun t => A t + B t * K t) x →
-      ∀ t, t₀ ≤ t → Real.sqrt (x t ⬝ᵥ x t) ≤
+      ∀ t, t₀ ≤ t → lpNorm ℝ 2 (x t) ≤
         Real.exp (γ * T) * Real.sqrt (c₂ / c₁) * Real.exp (-γ * (t - t₀)) *
-          Real.sqrt (x t₀ ⬝ᵥ x t₀) := by
+          lpNorm ℝ 2 (x t₀) := by
   intro K t₀ x hx t ht
   have ⟨hc₁, hc₁₂, _⟩ := hU
   set A' : ℝ → Matrix (Fin n) (Fin n) ℝ := fun s => A s + γ • (1 : Matrix (Fin n) (Fin n) ℝ)
@@ -1750,9 +1754,8 @@ theorem gramian_feedback_rate (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     abel
   have key := (gramian_feedback_ltv A' B hA' hB hAb' hBb T _ c₂ hT hU' t₀ z hz t ht).2.2
   have hz0 : z t₀ = x t₀ := by simp [z, e]
-  have hzt : Real.sqrt (z t ⬝ᵥ z t) = e t * Real.sqrt (x t ⬝ᵥ x t) := by
-    simp only [z, dotProduct_smul, smul_dotProduct, smul_eq_mul, ← mul_assoc]
-    rw [Real.sqrt_mul (mul_self_nonneg _), Real.sqrt_mul_self (Real.exp_pos _).le]
+  have hzt : lpNorm ℝ 2 (z t) = e t * lpNorm ℝ 2 (x t) := by
+    rw [map_smul_eq_mul, Real.norm_of_nonneg (Real.exp_pos _).le]
   have hcst : Real.sqrt (c₂ / (Real.exp (-2 * γ * T) * c₁)) =
       Real.exp (γ * T) * Real.sqrt (c₂ / c₁) := by
     have : c₂ / (Real.exp (-2 * γ * T) * c₁) = Real.exp (γ * T) * Real.exp (γ * T) * (c₂ / c₁) := by
@@ -1762,14 +1765,14 @@ theorem gramian_feedback_rate (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
   rw [hzt, hz0, hcst] at key
   have hinv : Real.exp (-γ * (t - t₀)) * e t = 1 := by
     rw [← Real.exp_add, show -γ * (t - t₀) + γ * (t - t₀) = 0 by ring, Real.exp_zero]
-  calc Real.sqrt (x t ⬝ᵥ x t) = Real.exp (-γ * (t - t₀)) * (e t * Real.sqrt (x t ⬝ᵥ x t)) := by
+  calc lpNorm ℝ 2 (x t) = Real.exp (-γ * (t - t₀)) * (e t * lpNorm ℝ 2 (x t)) := by
         rw [← mul_assoc, hinv, one_mul]
     _ ≤ Real.exp (-γ * (t - t₀)) *
-        (Real.exp (γ * T) * Real.sqrt (c₂ / c₁) * Real.sqrt (x t₀ ⬝ᵥ x t₀)) :=
+        (Real.exp (γ * T) * Real.sqrt (c₂ / c₁) * lpNorm ℝ 2 (x t₀)) :=
         mul_le_mul_of_nonneg_left key (Real.exp_pos _).le
     _ = _ := by ring
 
-/-- Under the hypotheses of `sqrt_ltvSolution_le_of_isUniformlyControllable`, the Gramian
+/-- Under the hypotheses of `lpNorm_two_ltvSolution_le_of_isUniformlyControllable`, the Gramian
 feedback closed loop `ẋ = (A(t) - B(t)B(t)ᵀW̄_T(t)⁻¹)x` (`slidingGramian`) is uniformly stable in
 the sense of Ch. 11 (`IsUniformlyStableLTV`).
 
@@ -1792,7 +1795,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)
   (proof := /-- Given $\varepsilon > 0$, take $\delta = \varepsilon/\sqrt{c_2/c_1}$. If
     $\lVert x(t_0)\rVert_2 \le \delta$, then
-    \cref{thm:sqrt-ltvSolution-le-of-isUniformlyControllable} gives
+    \cref{thm:lpNorm-two-ltvSolution-le-of-isUniformlyControllable} gives
     $\lVert x(t)\rVert_2 \le \sqrt{c_2/c_1}\,\delta = \varepsilon$ for all $t \ge t_0$. -/)]
 theorem isUniformlyStableLTV_gramian_feedback (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (B : ℝ → Matrix (Fin n) (Fin m) ℝ) (hA : Continuous A) (hB : Continuous B)
@@ -1804,7 +1807,7 @@ theorem isUniformlyStableLTV_gramian_feedback (A : ℝ → Matrix (Fin n) (Fin n
     Real.sqrt_pos.2 (div_pos (hU.1.trans_le hU.2.1) hU.1)
   refine ⟨ε / Real.sqrt (c₂ / c₁), div_pos hε hs, fun t₀ _ x hx h0 t ht => ?_⟩
   have := (gramian_feedback_ltv A B hA hB hAb hBb T c₁ c₂ hT hU t₀ x hx t ht).2.2
-  calc Real.sqrt (x t ⬝ᵥ x t) ≤ Real.sqrt (c₂ / c₁) * Real.sqrt (x t₀ ⬝ᵥ x t₀) := this
+  calc lpNorm ℝ 2 (x t) ≤ Real.sqrt (c₂ / c₁) * lpNorm ℝ 2 (x t₀) := this
     _ ≤ Real.sqrt (c₂ / c₁) * (ε / Real.sqrt (c₂ / c₁)) := mul_le_mul_of_nonneg_left h0 hs.le
     _ = ε := by field_simp
 
@@ -2953,7 +2956,8 @@ end PartsB
 
 section PartsC
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix intervalIntegral Filter Topology
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 
 variable {n m p : ℕ}
@@ -2963,7 +2967,8 @@ open Polynomial
 
 section PartsC
 
-open Matrix MeasureTheory intervalIntegral Filter Topology
+open Matrix intervalIntegral Filter Topology VectorNorm
+open MeasureTheory hiding lpNorm
 open scoped Matrix
 
 variable {n m p : ℕ}
@@ -3220,7 +3225,7 @@ controllable with horizon `T > 0` and constants `c₁`, `c₂` (`IsUniformlyCont
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 17.5. -/
-@[blueprint "thm:sqrt-ltvSolution-le-of-isUniformlyControllable"
+@[blueprint "thm:lpNorm-two-ltvSolution-le-of-isUniformlyControllable"
   (title := "Gramian feedback for LTV systems")
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ and
     $B : \mathbb{R} \to \mathbb{R}^{n\times m}$ be continuous with bounded entries, let
@@ -3248,14 +3253,14 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     c_2^{-1}\lVert x(t)\rVert_2^2 \le V(t) \le V(t_0) \le c_1^{-1}\lVert x(t_0)\rVert_2^2 ,
     \]
     which is the bound. -/)]
-theorem sqrt_ltvSolution_le_of_isUniformlyControllable (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
+theorem lpNorm_two_ltvSolution_le_of_isUniformlyControllable (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (B : ℝ → Matrix (Fin n) (Fin m) ℝ) (hA : Continuous A) (hB : Continuous B)
     (hAb : ∃ M : ℝ, ∀ t i j, |A t i j| ≤ M) (hBb : ∃ M : ℝ, ∀ t i j, |B t i j| ≤ M)
     (T c₁ c₂ : ℝ) (hT : 0 < T) (hU : IsUniformlyControllable A B T c₁ c₂) :
     let K : ℝ → Matrix (Fin m) (Fin n) ℝ := fun t => -((B t)ᵀ * (slidingGramian A B T t)⁻¹)
     ∀ (t₀ : ℝ) (x : ℝ → Fin n → ℝ), IsLTVSolutionOn (Set.Ici t₀) (fun t => A t + B t * K t) x →
       ∀ t, t₀ ≤ t →
-        Real.sqrt (x t ⬝ᵥ x t) ≤ Real.sqrt (c₂ / c₁) * Real.sqrt (x t₀ ⬝ᵥ x t₀) := by
+        lpNorm ℝ 2 (x t) ≤ Real.sqrt (c₂ / c₁) * lpNorm ℝ 2 (x t₀) := by
   intro K t₀ x hx t ht
   exact (gramian_feedback_ltv A B hA hB hAb hBb T c₁ c₂ hT hU t₀ x hx t ht).2.2
 

@@ -6,6 +6,7 @@ Authors: George J. Pappas, Anand Gokhale
 module
 
 public import ControlLib.LinearSystems.MatrixDecompositions
+public import ControlLib.Contraction.Norms.Defs
 public import Mathlib.Analysis.InnerProductSpace.SingularValues
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import Mathlib.LinearAlgebra.UnitaryGroup
@@ -28,13 +29,12 @@ and proofs are George Pappas's, from his LinearSystems library.
 @[expose] public section
 
 open Matrix
-open scoped Matrix
+open scoped Matrix Matrix.Norms.Frobenius
+open VectorNorm
 
 namespace LinearSystems
 
 variable {n m p : ℕ}
-
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- Dictionary entry `rectDiag` (book l04:thm:svd; module `Foundations/SVD`): the `m × n` matrix
 with `σ₁, …, σ_{min(m,n)}` on its diagonal and `0` elsewhere. -/
@@ -68,39 +68,6 @@ singular value decomposition: `U`, `V` orthogonal (`UᵀU = I`, `VᵀV = I`), `�
 def IsSVD {m k : ℕ} (A : Matrix (Fin m) (Fin k) ℝ) (U : Matrix (Fin m) (Fin m) ℝ)
     (σ : Fin (min m k) → ℝ) (V : Matrix (Fin k) (Fin k) ℝ) : Prop :=
   Uᵀ * U = 1 ∧ Vᵀ * V = 1 ∧ Antitone σ ∧ (∀ i, 0 ≤ σ i) ∧ A = U * rectDiag σ * Vᵀ
-
-/-- Dictionary entry `matNorm2` (book l04:def:matnorm; module `Foundations/SVD`): the induced
-Euclidean norm `‖A‖₂ = sup_{x ≠ 0} ‖Ax‖₂ / ‖x‖₂`, Euclidean norms as dot products (a real
-`⨆`; `0` when there is no `x ≠ 0`). -/
-@[blueprint "def:matNorm2"
-  (title := "Induced 2-norm of a matrix")
-  (statement := /-- The \emph{induced 2-norm} of $A \in \mathbb{R}^{m \times n}$ is
-    \[
-    \|A\|_2 = \sup_{x \ne 0} \frac{\|Ax\|_2}{\|x\|_2},
-    \]
-    where $\|x\|_2 = (x^\top x)^{1/2}$ is the Euclidean norm; it is $0$ when $n = 0$.
-
-    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Definition~4.7.
-  -/)]
-noncomputable def matNorm2 {m k : ℕ} (A : Matrix (Fin m) (Fin k) ℝ) : ℝ :=
-  ⨆ x : {x : Fin k → ℝ // x ≠ 0},
-    Real.sqrt ((A *ᵥ x.1) ⬝ᵥ (A *ᵥ x.1)) / Real.sqrt (x.1 ⬝ᵥ x.1)
-
-/-- Dictionary entry `frobNorm` (book l04:def:matnorm; module `Foundations/SVD`): the Frobenius
-norm `‖A‖_F = (∑ᵢ ∑ⱼ a_{ij}²)^{1/2}`. -/
-@[blueprint "def:frobNorm"
-  (title := "Frobenius norm of a matrix")
-  (statement := /-- The \emph{Frobenius norm} of $A = (a_{ij}) \in \mathbb{R}^{m \times n}$ is
-    \[
-    \|A\|_F = \Bigl(\sum_{i=1}^{m} \sum_{j=1}^{n} a_{ij}^2\Bigr)^{1/2}.
-    \]
-
-    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Definition~4.7.
-  -/)]
-noncomputable def frobNorm {m k : ℕ} (A : Matrix (Fin m) (Fin k) ℝ) : ℝ :=
-  Real.sqrt (∑ i, ∑ j, A i j ^ 2)
 
 /-- Helper (no book label, l04:thm:svd): the columns of `M * rectDiag σ`. -/
 theorem mul_rectDiag_apply {k : ℕ} (M : Matrix (Fin p) (Fin m) ℝ)
@@ -585,63 +552,38 @@ theorem mulVec_dotProduct_self_le_of_isSVD {k : ℕ} {A : Matrix (Fin m) (Fin k)
   exact h3.trans (mul_le_mul_of_nonneg_left h4 (sq_nonneg _))
 
 /-- `l04:pro:svdnorms` For every `A` with SVD `UΣVᵀ`: `‖A‖₂ = σ₁`, `‖A‖_F = (∑_{i ≤ r} σᵢ²)^{1/2}`,
-and the supremum defining `‖A‖₂` is attained at `x = v₁`.
+and the supremum defining `‖A‖₂` is attained at the unit vector `x = v₁`.
 DECISION: stated for any SVD (the singular values do not depend on it, `svd`); `min(m,n) ≥ 1`
 so that `σ₁` and `v₁` exist (singular values `σ₁, …, σ_{min(m,n)}` per `l04:thm:svd`). -/
 private theorem svd_norms {m : ℕ} (A : Matrix (Fin m) (Fin n) ℝ) (U : Matrix (Fin m) (Fin m) ℝ)
     (σ : Fin (min m n) → ℝ) (V : Matrix (Fin n) (Fin n) ℝ) (h : IsSVD A U σ V)
     (h0 : 0 < min m n) :
-    matNorm2 A = σ ⟨0, h0⟩ ∧
-    frobNorm A = Real.sqrt (∑ i ∈ Finset.univ.filter (fun i : Fin (min m n) => (i : ℕ) < A.rank),
-      σ i ^ 2) ∧
-    (fun r => V r ⟨0, (lt_min_iff.mp h0).2⟩) ≠ 0 ∧
-    Real.sqrt ((A *ᵥ fun r => V r ⟨0, (lt_min_iff.mp h0).2⟩) ⬝ᵥ
-        (A *ᵥ fun r => V r ⟨0, (lt_min_iff.mp h0).2⟩)) /
-      Real.sqrt ((fun r => V r ⟨0, (lt_min_iff.mp h0).2⟩) ⬝ᵥ
-        (fun r => V r ⟨0, (lt_min_iff.mp h0).2⟩)) = matNorm2 A := by
+    opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) A = σ ⟨0, h0⟩ ∧
+    ‖A‖ = √(∑ i ∈ Finset.univ.filter (fun i : Fin (min m n) => (i : ℕ) < A.rank), σ i ^ 2) ∧
+    lpNorm ℝ 2 (fun r => V r ⟨0, (lt_min_iff.mp h0).2⟩) = 1 ∧
+    lpNorm ℝ 2 (A *ᵥ fun r => V r ⟨0, (lt_min_iff.mp h0).2⟩) =
+      opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) A := by
   have hmn := lt_min_iff.mp h0
   have hnn0 := h.2.2.2.1 ⟨0, h0⟩
-  have hv0 : (fun r => V r ⟨0, hmn.2⟩) ⬝ᵥ (fun r => V r ⟨0, hmn.2⟩) = 1 := by
-    have := congrFun (congrFun h.2.1 ⟨0, hmn.2⟩) ⟨0, hmn.2⟩
-    rw [Matrix.mul_apply, one_apply_eq] at this
-    rw [← this, dotProduct]
-    rfl
-  have hu0 : (fun r => U r ⟨0, hmn.1⟩) ⬝ᵥ (fun r => U r ⟨0, hmn.1⟩) = 1 := by
-    have := congrFun (congrFun h.1 ⟨0, hmn.1⟩) ⟨0, hmn.1⟩
-    rw [Matrix.mul_apply, one_apply_eq] at this
-    rw [← this, dotProduct]
-    rfl
-  have hv0ne : (fun r => V r ⟨0, hmn.2⟩) ≠ 0 := by
-    intro h'
-    rw [h', zero_dotProduct] at hv0
-    exact zero_ne_one hv0
-  have hAv0 : A *ᵥ (fun r => V r ⟨0, hmn.2⟩) = σ ⟨0, h0⟩ • fun r => U r ⟨0, hmn.1⟩ := by
-    rw [mulVec_col_of_isSVD h]
-    funext a
-    simp [h0, mul_comm]
-  have hratio : Real.sqrt ((A *ᵥ fun r => V r ⟨0, hmn.2⟩) ⬝ᵥ (A *ᵥ fun r => V r ⟨0, hmn.2⟩)) /
-      Real.sqrt ((fun r => V r ⟨0, hmn.2⟩) ⬝ᵥ (fun r => V r ⟨0, hmn.2⟩)) = σ ⟨0, h0⟩ := by
-    rw [hAv0, hv0, smul_dotProduct, dotProduct_smul, hu0, Real.sqrt_one, div_one, smul_eq_mul,
-      smul_eq_mul, mul_one, Real.sqrt_mul_self hnn0]
-  have hnorm : matNorm2 A = σ ⟨0, h0⟩ := by
-    unfold matNorm2
-    have hle : ∀ x : {x : Fin n → ℝ // x ≠ 0},
-        Real.sqrt ((A *ᵥ x.1) ⬝ᵥ (A *ᵥ x.1)) / Real.sqrt (x.1 ⬝ᵥ x.1) ≤ σ ⟨0, h0⟩ := by
-      rintro ⟨x, hx⟩
-      have hpos : 0 < x ⬝ᵥ x :=
-        lt_of_le_of_ne (dotProduct_self_nonneg_real x) (Ne.symm (mt dotProduct_self_eq_zero.mp hx))
-      rw [div_le_iff₀ (Real.sqrt_pos.mpr hpos)]
-      calc Real.sqrt ((A *ᵥ x) ⬝ᵥ (A *ᵥ x)) ≤ Real.sqrt (σ ⟨0, h0⟩ ^ 2 * (x ⬝ᵥ x)) :=
-            Real.sqrt_le_sqrt (mulVec_dotProduct_self_le_of_isSVD h h0 x)
-        _ = σ ⟨0, h0⟩ * Real.sqrt (x ⬝ᵥ x) := by
-            rw [Real.sqrt_mul (sq_nonneg _), Real.sqrt_sq hnn0]
-    have : Nonempty {x : Fin n → ℝ // x ≠ 0} := ⟨⟨_, hv0ne⟩⟩
-    refine le_antisymm (ciSup_le hle) ?_
-    calc σ ⟨0, h0⟩ = _ := hratio.symm
-      _ ≤ _ := le_ciSup (f := fun x : {x : Fin n → ℝ // x ≠ 0} =>
-          Real.sqrt ((A *ᵥ x.1) ⬝ᵥ (A *ᵥ x.1)) / Real.sqrt (x.1 ⬝ᵥ x.1))
-          ⟨σ ⟨0, h0⟩, Set.forall_mem_range.mpr hle⟩ ⟨_, hv0ne⟩
-  refine ⟨hnorm, ?_, hv0ne, by rw [hratio, hnorm]⟩
+  -- the columns of an orthogonal matrix are unit vectors
+  have hcol {k : ℕ} {W : Matrix (Fin k) (Fin k) ℝ} (hW : Wᵀ * W = 1) (j : Fin k) :
+      lpNorm ℝ 2 (fun r => W r j) = 1 := by
+    rw [← sq_eq_sq₀ (apply_nonneg _ _) zero_le_one, lpNorm_two_sq_eq_dotProduct_self, one_pow]
+    simpa [Matrix.mul_apply, dotProduct] using congrFun (congrFun hW j) j
+  have hAv0 : lpNorm ℝ 2 (A *ᵥ fun r => V r ⟨0, hmn.2⟩) = σ ⟨0, h0⟩ := by
+    have : A *ᵥ (fun r => V r ⟨0, hmn.2⟩) = σ ⟨0, h0⟩ • fun r => U r ⟨0, hmn.1⟩ := by
+      rw [mulVec_col_of_isSVD h]
+      funext a
+      simp [h0, mul_comm]
+    rw [this, map_smul_eq_mul, hcol h.1, mul_one, Real.norm_of_nonneg hnn0]
+  have hnorm : opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) A = σ ⟨0, h0⟩ := by
+    refine le_antisymm (opNormFromTo_le_bound _ _ _ hnn0 fun x => ?_) ?_
+    · rw [← sq_le_sq₀ (apply_nonneg _ _) (mul_nonneg hnn0 (apply_nonneg _ _)), mul_pow,
+        lpNorm_two_sq_eq_dotProduct_self, lpNorm_two_sq_eq_dotProduct_self]
+      exact mulVec_dotProduct_self_le_of_isSVD h h0 x
+    · simpa only [hAv0, hcol h.2.1, mul_one] using
+        le_opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) A fun r => V r ⟨0, hmn.2⟩
+  refine ⟨hnorm, ?_, hcol h.2.1 _, hAv0.trans hnorm.symm⟩
   have hfrob : ∑ i, ∑ j, A i j ^ 2 = ∑ i, σ i ^ 2 := by
     have e1 : ∑ i, ∑ j, A i j ^ 2 = (Aᵀ * A).trace := by
       rw [Matrix.trace, Finset.sum_comm]
@@ -650,7 +592,8 @@ private theorem svd_norms {m : ℕ} (A : Matrix (Fin m) (Fin n) ℝ) (U : Matrix
     rw [e1, (isSVD_matrix_identities h).2.2.2.2, trace_mul_comm, ← Matrix.mul_assoc, h.2.1,
       Matrix.one_mul, transpose_rectDiag_mul_rectDiag, trace_diagonal,
       sum_dite_lt_eq_sum (min_le_right m n) (fun l => σ l ^ 2)]
-  unfold frobNorm
+  rw [frobenius_norm_def, ← Real.sqrt_eq_rpow]
+  simp only [Real.norm_eq_abs, Real.rpow_two, sq_abs]
   rw [hfrob]
   congr 1
   symm
@@ -862,11 +805,12 @@ theorem svd_ker_eq {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ) (U : Matrix (Fin
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Proposition 4.4. -/
-@[blueprint "thm:svd-matNorm2-eq"
+@[blueprint "thm:svd-opNorm-two-eq"
   (title := "The 2-norm is the largest singular value")
   (statement := /-- Let $A = U \Sigma V^\top$ be a singular value decomposition of
-    $A \in \mathbb{R}^{m \times n}$ with $\min(m, n) \ge 1$. Then $\|A\|_2 = \sigma_{1}$
-    (\cref{def:matNorm2}).
+    $A \in \mathbb{R}^{m \times n}$ with $\min(m, n) \ge 1$. Then $\|A\|_2 = \sigma_{1}$, where
+    $\|A\|_2$ is the norm induced by the Euclidean norms (\cref{ctds:eq:j-to-i-induced-norm},
+    \cref{def:vectorNorm-lpNorm}).
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Proposition~4.4.
@@ -877,11 +821,11 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     because $U$ and $V$ are orthogonal and every $\sigma_{i} \le \sigma_{1}$; so
     $\|A\|_2 \le \sigma_{1}$. The bound is reached at the unit vector $v_{1}$, since
     $Av_{1} = \sigma_{1} u_{1}$ with $\|u_{1}\|_2 = 1$. -/)]
-theorem svd_matNorm2_eq {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ) (U : Matrix (Fin m) (Fin m) ℝ)
-    (σ : Fin (min m n) → ℝ) (V : Matrix (Fin n) (Fin n) ℝ)
+theorem svd_opNorm_two_eq {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ)
+    (U : Matrix (Fin m) (Fin m) ℝ) (σ : Fin (min m n) → ℝ) (V : Matrix (Fin n) (Fin n) ℝ)
     (h : IsSVD A U σ V)
     (h0 : 0 < min m n) :
-    matNorm2 A = σ ⟨0, h0⟩ :=
+    opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) A = σ ⟨0, h0⟩ :=
   (svd_norms A U σ V h h0).1
 
 -- The Frobenius norm from the singular values
@@ -889,15 +833,15 @@ theorem svd_matNorm2_eq {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ) (U : Matrix
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Proposition 4.4. -/
-@[blueprint "thm:svd-frobNorm-eq"
+@[blueprint "thm:svd-frobenius-norm-eq"
   (title := "The Frobenius norm from the singular values")
   (statement := /-- Let $A = U \Sigma V^\top$ be a singular value decomposition of
     $A \in \mathbb{R}^{m \times n}$ with $\min(m, n) \ge 1$, and let $r = \operatorname{rank} A$.
     Then
     \[
-    \|A\|_F = \Bigl(\sum_{i=1}^{r} \sigma_{i}^2\Bigr)^{1/2}
+    \Bigl(\sum_{i=1}^{m} \sum_{j=1}^{n} a_{ij}^2\Bigr)^{1/2} = \|A\|_F
+    = \Bigl(\sum_{i=1}^{r} \sigma_{i}^2\Bigr)^{1/2}.
     \]
-    (\cref{def:frobNorm}).
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Proposition~4.4.
@@ -906,65 +850,60 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \Sigma V^\top$, which equals the trace of $\Sigma^\top \Sigma$, that is
     $\sum_{i} \sigma_{i}^2$. The terms with $i > r$ vanish because $\sigma_{i} > 0$ exactly for
     $i \le \operatorname{rank} A$ (\cref{thm:svd-lt-rank-iff}). -/)]
-theorem svd_frobNorm_eq {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ) (U : Matrix (Fin m) (Fin m) ℝ)
-    (σ : Fin (min m n) → ℝ) (V : Matrix (Fin n) (Fin n) ℝ)
+theorem svd_frobenius_norm_eq {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ)
+    (U : Matrix (Fin m) (Fin m) ℝ) (σ : Fin (min m n) → ℝ) (V : Matrix (Fin n) (Fin n) ℝ)
     (h : IsSVD A U σ V)
     (h0 : 0 < min m n) :
-    frobNorm A = Real.sqrt (∑ i ∈ Finset.univ.filter (fun i : Fin (min m n) => (i : ℕ) < A.rank),
-      σ i ^ 2) :=
+    ‖A‖ = √(∑ i ∈ Finset.univ.filter (fun i : Fin (min m n) => (i : ℕ) < A.rank), σ i ^ 2) :=
   (svd_norms A U σ V h h0).2.1
 
--- The first right singular vector is nonzero
-/-- For every SVD `A = UΣVᵀ`, the first column `v₁` of `V` is nonzero.
+-- The first right singular vector is a unit vector
+/-- For every SVD `A = UΣVᵀ`, the first column `v₁` of `V` is a unit vector.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Proposition 4.4. -/
-@[blueprint "thm:svd-first-col-ne-zero"
-  (title := "The first right singular vector is nonzero")
+@[blueprint "thm:svd-lpNorm-two-first-col"
+  (title := "The first right singular vector is a unit vector")
   (statement := /-- Let $A = U \Sigma V^\top$ be a singular value decomposition of
     $A \in \mathbb{R}^{m \times n}$ with $\min(m, n) \ge 1$. Then the first column $v_{1}$ of
-    $V$ is nonzero.
+    $V$ satisfies $\|v_{1}\|_2 = 1$.
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Proposition~4.4.
   -/)
-  (proof := /-- Since $V^\top V = I$, $v_{1}^\top v_{1} = 1$, so $v_{1} \ne 0$. -/)]
-theorem svd_first_col_ne_zero {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ)
+  (proof := /-- Since $V^\top V = I$, $\|v_{1}\|_2^2 = v_{1}^\top v_{1} = 1$. -/)]
+theorem svd_lpNorm_two_first_col {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ)
     (U : Matrix (Fin m) (Fin m) ℝ) (σ : Fin (min m n) → ℝ) (V : Matrix (Fin n) (Fin n) ℝ)
     (h : IsSVD A U σ V)
     (h0 : 0 < min m n) :
-    (fun r => V r ⟨0, (lt_min_iff.mp h0).2⟩) ≠ 0 :=
+    lpNorm ℝ 2 (fun r => V r ⟨0, (lt_min_iff.mp h0).2⟩) = 1 :=
   (svd_norms A U σ V h h0).2.2.1
 
 -- The 2-norm is attained at the first right singular vector
 /-- For every SVD `A = UΣVᵀ`, the supremum defining `‖A‖₂` is attained at `x = v₁`, the first
-column of `V`.
+column of `V`, a unit vector (`svd_lpNorm_two_first_col`).
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Proposition 4.4. -/
-@[blueprint "thm:svd-matNorm2-attained"
+@[blueprint "thm:svd-opNorm-two-attained"
   (title := "The 2-norm is attained at the first right singular vector")
   (statement := /-- Let $A = U \Sigma V^\top$ be a singular value decomposition of
     $A \in \mathbb{R}^{m \times n}$ with $\min(m, n) \ge 1$, and let $v_{1}$ be the first column
-    of $V$. Then the supremum defining $\|A\|_2$ is attained at $x = v_{1}$:
-    \[
-    \frac{\|Av_{1}\|_2}{\|v_{1}\|_2} = \|A\|_2 .
-    \]
+    of $V$, a unit vector (\cref{thm:svd-lpNorm-two-first-col}). Then the supremum defining
+    $\|A\|_2$ is attained at $x = v_{1}$: $\|Av_{1}\|_2 = \|A\|_2$.
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Proposition~4.4.
   -/)
   (proof := /-- From $AV = U\Sigma$, $Av_{1} = \sigma_{1} u_{1}$ with
-    $\|u_{1}\|_2 = \|v_{1}\|_2 = 1$, so the ratio equals $\sigma_{1}$, which is $\|A\|_2$ by
-    \cref{thm:svd-matNorm2-eq}. -/)]
-theorem svd_matNorm2_attained {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ)
+    $\|u_{1}\|_2 = 1$, so $\|Av_{1}\|_2 = \sigma_{1}$, which is $\|A\|_2$ by
+    \cref{thm:svd-opNorm-two-eq}. -/)]
+theorem svd_opNorm_two_attained {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ)
     (U : Matrix (Fin m) (Fin m) ℝ) (σ : Fin (min m n) → ℝ) (V : Matrix (Fin n) (Fin n) ℝ)
     (h : IsSVD A U σ V)
     (h0 : 0 < min m n) :
-    Real.sqrt ((A *ᵥ fun r => V r ⟨0, (lt_min_iff.mp h0).2⟩) ⬝ᵥ
-        (A *ᵥ fun r => V r ⟨0, (lt_min_iff.mp h0).2⟩)) /
-      Real.sqrt ((fun r => V r ⟨0, (lt_min_iff.mp h0).2⟩) ⬝ᵥ
-        (fun r => V r ⟨0, (lt_min_iff.mp h0).2⟩)) = matNorm2 A :=
+    lpNorm ℝ 2 (A *ᵥ fun r => V r ⟨0, (lt_min_iff.mp h0).2⟩) =
+      opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) A :=
   (svd_norms A U σ V h h0).2.2.2
 
 end LinearSystems
