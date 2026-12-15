@@ -271,7 +271,7 @@ and the `r/η` penalty (strictness and blow-up at `0⁺`). Every `W_fn_*` lemma 
 **The axiom route was considered and rejected — do not re-propose it.** Building time → radius
 directly and majorizing with a two-parameter analogue of `exists_strictMono_upper_bound` would
 delete ~500 lines, but that axiom *is* the Massera/Sontag majorization — the hard direction of
-Khalil 4.5 itself, which `CONTRIBUTING.md` §4 forbids axiomatizing. Keep the constructive proof.
+Khalil 4.5 itself, which `CONTRIBUTING.md` forbids axiomatizing. Keep the constructive proof.
 
 What is open is readability, in descending value:
 
