@@ -5838,6 +5838,102 @@ The discrete-time finite-horizon LQR problem and its value function, dynamic pro
 
 \inputleannode{thm:lqrCost-tracking-eq-value-iff}
 
+\section{Infinite-horizon linear quadratic regulation}
+
+The discrete-time infinite-horizon LQR problem and its value function, finiteness of the optimal cost, the cost of a stabilizing feedback, the Bellman equation, the discrete algebraic Riccati equation and convergence of the Riccati iterates, the stabilizing solution and closed-loop stability, the Lyapunov property, optimality of the LQR gain, and receding-horizon control (Pappas, Chapter 21).
+
+\subsection{Definitions and auxiliary results}
+
+\inputleannode{def:isDARESolution}
+
+\inputleannode{def:ihlqrCost}
+
+\inputleannode{def:ihlqrValue}
+
+\inputleannode{def:isStabilizingDARESolution}
+
+\inputleannode{def:isRecedingHorizonLaw}
+
+\inputleannode{thm:ihlqr-stage-nonneg}
+
+\inputleannode{thm:dare-telescope}
+
+\inputleannode{thm:ihlqrValue-lt-top-of-stabilizable}
+
+\inputleannode{thm:stabilizable-of-ihlqrValue-lt-top}
+
+\subsection{The cost and its finiteness}
+
+\inputleannode{thm:ihlqrCost-eq-tsum}
+
+\inputleannode{thm:ihlqrCost-eq-top-of-not-summable}
+
+\inputleannode{thm:exists-ihlqrCost-lt-top-of-controllable}
+
+\inputleannode{thm:exists-ihlqrValue-le-quad-of-controllable}
+
+\inputleannode{thm:existsUnique-stein-stateFeedback}
+
+\inputleannode{thm:posSemidef-stein-stateFeedback}
+
+\inputleannode{thm:ihlqrCost-stateFeedback-eq}
+
+\subsection{The Bellman equation and the DARE}
+
+\inputleannode{thm:ihlqrValue-eq-add-iInf}
+
+\inputleannode{thm:ihlqrCost-eq-ihlqrValue-iff}
+
+\inputleannode{thm:lqrValue-eq-iterate-riccatiStep}
+
+\inputleannode{thm:iterate-riccatiStep-succ-sub-posSemidef}
+
+\inputleannode{thm:sub-iterate-riccatiStep-posSemidef-of-isSchur}
+
+\inputleannode{thm:exists-tendsto-iterate-riccatiStep}
+
+\inputleannode{thm:posSemidef-of-tendsto-iterate-riccatiStep}
+
+\inputleannode{thm:isDARESolution-of-tendsto-iterate-riccatiStep}
+
+\inputleannode{thm:ihlqrValue-eq-of-tendsto-iterate-riccatiStep}
+
+\inputleannode{thm:ihlqrCost-lqrGain-eq-ihlqrValue}
+
+\inputleannode{thm:eq-lqrGain-mulVec-of-ihlqrCost-eq-ihlqrValue}
+
+\subsection{The stabilizing solution}
+
+\inputleannode{thm:isStabilizingDARESolution-of-tendsto-riccati}
+
+\inputleannode{thm:isExponentiallyStableDT-of-tendsto-riccati}
+
+\inputleannode{thm:eq-of-isDARESolution-of-posSemidef-of-tendsto-riccati}
+
+\inputleannode{thm:eq-of-isStabilizingDARESolution-of-tendsto-riccati}
+
+\inputleannode{thm:posDef-iff-rank-observabilityMatrix-of-tendsto-riccati}
+
+\inputleannode{thm:tendsto-iterate-riccatiStep-of-posSemidef}
+
+\inputleannode{thm:dotProduct-mulVec-succ-sub-eq-of-tendsto-riccati}
+
+\inputleannode{thm:posDef-of-tendsto-riccati-of-posDef}
+
+\inputleannode{thm:posDef-neg-discreteLyapunovResidual-of-tendsto-riccati}
+
+\subsection{Optimal gains and receding horizon}
+
+\inputleannode{thm:posSemidef-stein-sub-riccatiLimit}
+
+\inputleannode{thm:stein-eq-riccatiLimit-iff}
+
+\inputleannode{thm:isRecedingHorizonLaw-iff}
+
+\inputleannode{thm:recedingHorizon-gain-eq-lqrGain-iterate}
+
+\inputleannode{thm:recedingHorizon-gain-eq-lqrGain-iterate-pred}
+
 \section{Continuous-time solutions}
 
 The state transition matrix of the ODE chapter (\cref{def:stateTransitionMatrix}) gives the

@@ -145,6 +145,7 @@ public import ControlLib.LinearSystems.Realization
 public import ControlLib.LinearSystems.LTIStability
 public import ControlLib.LinearSystems.LTVStability
 public import ControlLib.LinearSystems.IOStability
+public import ControlLib.LinearSystems.InfiniteHorizonLQR
 public import ControlLib.LinearSystems.Observability.Defs
 public import ControlLib.LinearSystems.Observability.Gramian
 public import ControlLib.LinearSystems.Observability.Hautus
