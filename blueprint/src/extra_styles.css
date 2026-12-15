@@ -1,25 +1,143 @@
-/* This file contains CSS tweaks for this blueprint.
- * As an example, we included CSS rules that put
- * a vertical line on the left of theorem statements
- * and proofs.
- * */
+/* Styles of the web blueprint, loaded after plasTeX's theme-white.css. Colours and type are those
+ * of the home page: home_page/assets/css/style.scss. The dependency graph page (dep-graph.html)
+ * loads this file too, for its header. */
 
-div.theorem_thmcontent {
-	border-left: .15rem solid black;
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap");
+
+:root {
+  --ink: #16191d;
+  --muted: #565d66;
+  --line: #d9dde1;
+  --band: #f5f6f7;
+  --accent: #14508f;
+  --accent-dark: #0d3a6a;
+  --sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
 }
 
-div.proposition_thmcontent {
-	border-left: .15rem solid black;
+body { color: var(--ink); font-family: var(--sans); -webkit-text-size-adjust: 100%; }
+::selection { background: #cfe0f3; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+
+/* Header: the site navigation is added by extra.js, or written out in dep-graph.html */
+
+body > header {
+  flex-shrink: 0; display: flex; align-items: center; justify-content: flex-start; gap: 0 12px;
+  height: auto; min-height: 56px; padding: 4px 20px; background: #fff; border-bottom: 1px solid var(--line);
+}
+body > header h1#doc_title { position: static; margin: 0 auto 0 0; font: 600 20px/1.2 var(--sans); color: var(--ink); }
+body > header a, body > header a:visited, #doc_title a, #doc_title a:visited { margin: 0; color: var(--ink); text-decoration: none; }
+.site-nav { display: flex; flex-wrap: wrap; gap: 0 24px; font: 15px/1.4 var(--sans); }
+.site-nav a { padding: 8px 0; }
+.site-nav a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.site-nav a[aria-current] { font-weight: 600; }
+svg#toc-toggle { flex: none; width: 36px; height: 36px; margin: 0 0 0 -8px; padding: 9px; border-radius: 6px; cursor: pointer; }
+svg#toc-toggle:hover { background: var(--band); }
+
+/* Contents */
+
+nav.toc { margin: 0; padding: 0 0 32px; background: var(--band); border-right: 1px solid var(--line); }
+nav.toc ul, nav.toc ul li, nav.toc ul li.current { background: transparent; }
+nav.toc ul { font-size: 15px; }
+nav.toc ul a { max-width: calc(100% - 32px); padding: 5px 8px 5px 0; font-size: 15px; line-height: 1.4; color: var(--ink); }
+nav.toc ul a:hover { background: transparent; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+nav.toc .toc_ref { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 4px; }
+nav.toc ul.sub-toc-0 > li { padding-left: 16px; }
+nav.toc ul.sub-toc-1 > li, nav.toc ul.sub-toc-2 > li { padding-left: 14px; }
+nav.toc ul.sub-toc-0 > li > a { font-weight: 500; }
+nav.toc ul li.current { font-weight: 400; }
+nav.toc li.current > a { color: var(--accent); font-weight: 600; }
+nav.toc span.expand-toc { width: 28px; height: 28px; padding: 0; line-height: 28px; font-size: 11px; color: var(--muted); }
+nav.toc span.expand-toc:hover { color: var(--accent); }
+nav.toc .toc-filter { position: sticky; top: 0; z-index: 1; padding: 14px 16px 10px; background: var(--band); }
+nav.toc .toc-filter input {
+  width: 100%; height: 38px; padding: 0 12px; border: 1px solid #b9c0c7; border-radius: 6px;
+  background: #fff; color: var(--ink); font: 16px var(--sans);
+}
+nav.toc .toc-none { padding: 6px 16px; color: var(--muted); font-size: 15px; }
+nav.toc.filtering ul { display: block !important; }
+nav.toc.filtering li.no-match, nav.toc.filtering span.expand-toc { display: none; }
+@media (min-width: 1024px) { nav.toc { width: 320px; max-width: none; } }
+
+/* Text */
+
+div.content { padding: 12px 20px 96px; margin: 0; font-size: 17px; line-height: 1.6; }
+div.content-wrapper { width: 100%; max-width: 780px; }
+div.content p { font-size: inherit; margin: .7em 0; }
+div.content li > p { margin: .3em 0; }
+div.content ol, div.content ul { font-size: inherit; }
+div.content a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+div.content a:hover { color: var(--accent-dark); }
+div.content h1, div.content h2, div.content h3, div.content h4 { font-family: var(--sans); font-weight: 600; line-height: 1.25; color: var(--ink); text-wrap: balance; }
+div.main-text > h1 { font-size: 26px; margin: 56px 0 16px; }
+div.main-text > h1:first-child { font-size: 34px; letter-spacing: -.01em; margin-top: 28px; }
+div.main-text > h2 { font-size: 21px; margin: 44px 0 12px; }
+div.main-text > h3, div.main-text > h4 { font-size: 18px; margin: 32px 0 10px; }
+div.content code, div.content .texttt, div.content .ttfamily { font-family: var(--mono); font-size: .88em; }
+div.displaymath { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+.titlepage { margin-top: 32px; text-align: left; }
+.titlepage h1 { font-size: 40px; font-weight: 600; line-height: 1.1; margin: 0 0 12px; }
+.titlepage p, .titlepage small { font-size: 17px; }
+nav.local_toc ul { padding-left: 0; }
+nav.local_toc ul ul { padding-left: 24px; }
+nav.local_toc ul ul ul { display: none; }
+nav.local_toc > ul > li { margin-top: 18px; }
+nav.local_toc > ul > li > a { font-weight: 600; }
+nav.local_toc a:not(:hover) { text-decoration: none; }
+
+/* Theorems: a rule on the left, in the accent colour for results and grey for definitions */
+
+div[class*="_thmwrapper"] { margin: 28px 0 0; padding: 2px 0 2px 20px; border-left: 3px solid var(--accent); scroll-margin-top: 16px; }
+div.definition_thmwrapper, div.remark_thmwrapper, div.example_thmwrapper { border-left-color: #aab2bb; }
+div[class*="_thmwrapper"] div[class$="_thmheading"] { flex-wrap: wrap; align-items: baseline; gap: 0 6px; font-weight: 600; line-height: 1.5; }
+div[class*="_thmwrapper"] span[class$="_thmlabel"] { margin: 0; }
+div[class*="_thmwrapper"] span[class$="_thmtitle"] { font-weight: 500; }
+div[class*="_thmwrapper"] span[class$="_thmtitle"]::before, div[class*="_thmwrapper"] span[class$="_thmtitle"]::after { content: none; }
+div[class*="theorem-style-"] div[class$="_thmcontent"] { margin: 0; padding: 0; border: 0; font-style: normal; }
+div.thm_header_extras { color: #1a7f37; }
+div.thm_header_hidden_extras, div[class$="_thmheading"]:hover div.thm_header_hidden_extras {
+  display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-size: 13px; font-weight: 500;
+}
+div.thm_header_hidden_extras > a.icon, div.thm_header_hidden_extras > button.modal {
+  display: inline-flex; align-items: center; justify-content: center; width: auto; min-width: 30px; height: 28px; padding: 0 7px;
+  border-radius: 5px; background: transparent; color: var(--muted); font: 500 13px/1 var(--sans); text-decoration: none;
+}
+div.thm_header_hidden_extras > button.modal.lean { color: var(--accent); }
+div.thm_header_hidden_extras > a.icon:hover, div.thm_header_hidden_extras > button.modal:hover { background: #e9edf1; color: var(--accent); }
+
+div.proof_wrapper { margin: 8px 0 0; padding-left: 23px; }
+div.proof_wrapper div.proof_heading { display: inline-block; padding: 4px 0; font-weight: 500; font-size: 16px; line-height: 1.4; color: var(--muted); }
+div.proof_wrapper div.proof_heading:hover { color: var(--accent); }
+span.expand-proof { margin-left: 2px; font-size: 11px; }
+div.proof_wrapper div.proof_content { margin: 0; padding: 0 0 0 16px; border-left: 1px solid var(--line); font-size: 16px; }
+
+/* Lists of uses and of Lean declarations */
+
+div.modal-container { z-index: 10; align-items: center; justify-content: center; padding: 20px; background: rgba(15, 20, 26, .4); }
+div.modal-content { flex: none; width: 100%; max-width: 560px; max-height: 80vh; margin: 0; border: 0; border-radius: 10px; box-shadow: 0 12px 40px rgba(0, 0, 0, .25); font-size: 16px; }
+div.modal-content header { position: sticky; top: 0; align-items: center; padding: 12px 12px 12px 20px; background: #fff; border-bottom: 1px solid var(--line); }
+div.modal-content header h1 { margin: 0; padding: 0; font-size: 17px; color: var(--ink); }
+div.modal-content header button.closebtn { display: inline-flex; margin: 0; padding: 10px; border-radius: 6px; font-size: 14px; }
+div.modal-content header button.closebtn:hover { background: var(--band); }
+div.modal-content ul { margin: 0; padding: 10px 20px 18px; }
+div.modal-content li { padding: 5px 0; overflow-wrap: anywhere; }
+div.modal-content a.lean_decl { font-family: var(--mono); font-size: 14px; }
+
+/* Previous, up, next, and how much to show */
+
+nav.prev_up_next { right: 16px; bottom: 16px; height: auto; align-items: center; padding: 3px; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 2px 10px rgba(0, 0, 0, .1); }
+nav.prev_up_next a, nav.prev_up_next svg.showmore { display: inline-flex; width: 38px; min-width: 38px; height: 38px; margin: 0; padding: 11px; font-size: 16px; color: var(--ink); border-radius: 6px; text-shadow: none; cursor: pointer; }
+nav.prev_up_next a:hover, nav.prev_up_next svg.showmore:hover { background: var(--band); color: var(--accent); }
+
+@media (max-width: 700px) {
+  body > header { padding: 6px 14px; flex-wrap: wrap; }
+  .site-nav { gap: 0 16px; font-size: 14px; }
+  .site-nav a[href$=".pdf"] { display: none; }
+  div.content { padding: 4px 16px 88px; font-size: 16px; }
+  div.main-text > h1:first-child { font-size: 28px; }
+  div[class*="_thmwrapper"] { padding-left: 14px; }
+  div.proof_wrapper { padding-left: 17px; }
 }
 
-div.lemma_thmcontent {
-	border-left: .1rem solid black;
-}
-
-div.corollary_thmcontent {
-	border-left: .1rem solid black;
-}
-
-div.proof_content {
-	border-left: .08rem solid grey;
-}
+@media print { body > header, nav.toc, nav.prev_up_next, div.thm_header_hidden_extras { display: none !important; } }

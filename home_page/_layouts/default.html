@@ -1,50 +1,46 @@
 <!DOCTYPE html>
-<html lang="{{ site.lang | default: 'en-US' }}">
+<html lang="en">
 
 <head>
-  <meta charset="UTF-8">
-
-  {% seo %}
-  <link rel="preconnect" href="https://fonts.gstatic.com">
-  <link rel="preload" href="https://fonts.googleapis.com/css?family=Open+Sans:400,700&display=swap" as="style"
-    type="text/css" crossorigin>
+  <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#157878">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  {% if jekyll.environment == "production" %}
-  <link rel="stylesheet"
-    href="{{ site.github.repository_name | append: '/assets/css/style.css?v=' | append: site.github.build_revision | relative_url }}">
-  {% else %}
-  <link rel="stylesheet" href="{{ 'assets/css/style.css?v=' | append: site.github.build_revision | relative_url }}">
-  {% endif %}
-  {% include head-custom.html %}
+  {% seo %}
+  <link rel="icon" href="{{ '/assets/favicon.svg' | relative_url }}" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+  <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}?v={{ site.time | date: '%s' }}">
 </head>
 
 <body>
-  <a id="skip-to-content" href="#content">Skip to the content.</a>
+  <a class="skip" href="#content">Skip to content</a>
 
-  <header class="page-header" role="banner">
-    <h1 class="project-name">{{ page.title | default: site.title | default: site.github.repository_name }}</h1>
-    <h2 class="project-tagline">{{ page.description | default: site.description | default: site.github.project_tagline
-      }}</h2>
-    <a href="blueprint" class="btn">Blueprint (web)</a>
-    <a href="blueprint.pdf" class="btn">Blueprint (pdf)</a>
-    <a href="docs" class="btn">Documentation</a>
-    {% if site.github.is_project_page %}
-    <a href="{{ site.github.repository_url }}" class="btn">GitHub</a>
-    {% endif %}
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="{{ '/' | relative_url }}">ControlLib</a>
+      <nav aria-label="Main">
+        <a href="{{ '/blueprint/' | relative_url }}">Blueprint</a>
+        <a href="{{ '/blueprint/dep_graph_document.html' | relative_url }}">Dependency graph</a>
+        <a href="{{ '/docs/' | relative_url }}">API docs</a>
+        <a href="https://github.com/{{ site.repository }}">GitHub</a>
+      </nav>
+    </div>
   </header>
 
-  <main id="content" class="main-content" role="main">
+  <main id="content">
     {{ content }}
-
-    <footer class="site-footer">
-      {% if site.github.is_project_page %}
-      <span class="site-footer-owner"><a href="{{ site.github.repository_url }}">{{ site.github.repository_name }}</a>
-	is maintained by Anand Gokhale and Francesco Bullo. Thanks to Titus Quah for useful discussions. Visit the GitHub repository for more information.</span>
-      {% endif %}
-    </footer>
   </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>ControlLib is maintained by Anand Gokhale and Francesco Bullo, University of California,
+        Santa Barbara. Thanks to Titus Quah for useful discussions.</p>
+      <p><a href="https://github.com/{{ site.repository }}/blob/main/CONTRIBUTING.md">Contributing</a>
+        <a href="https://github.com/{{ site.repository }}/issues">Issues</a>
+        <a href="https://leanprover.zulipchat.com/">Lean Zulip</a>
+        <a href="https://github.com/{{ site.repository }}/blob/main/LICENSE">Apache 2.0 license</a></p>
+    </div>
+  </footer>
 </body>
 
 </html>

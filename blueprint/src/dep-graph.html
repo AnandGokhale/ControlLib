@@ -10,7 +10,7 @@
     </div>
 {% endmacro %}
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <title>{{ context.terms.get('Dependency graph', 'Dependency graph') }}</title>
   <meta name="generator" content="plasTeX" />
@@ -40,17 +40,12 @@
   html, body { margin: 0; padding: 0; height: 100%; }
   body { display: flex; flex-direction: column; overflow: hidden; }
 
-  header {
-    height: auto; display: flex; align-items: center; justify-content: flex-start;
-    gap: 16px; padding: 8px 16px; background: #f5f6f8; border-bottom: 1px solid #d8dee4; flex-shrink: 0;
-  }
-  header a.toc, header a.toc:visited { margin-right: 0; text-decoration: none; color: #0969da; font-weight: 500; font-size: 0.92rem; }
-  header h1#doc_title { position: static; margin: 0; font-size: 1.1rem; font-weight: 600; color: #1f2328; }
+  /* The header is styled in extra_styles.css, with the rest of the blueprint. */
 
   #dep-toolbar {
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 7px 16px;
     background: #fff; border-bottom: 1px solid #d8dee4; flex-shrink: 0;
-    font: 0.85rem/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font: 0.85rem/1.2 var(--sans);
   }
   #dep-toolbar label { display: inline-flex; align-items: center; gap: 5px; color: #24292f; cursor: pointer; margin: 0; }
   #dep-toolbar label.dep-status-wrap { display: none; }
@@ -74,7 +69,7 @@
     position: absolute; top: 10px; left: 12px; z-index: 20; max-width: 380px; max-height: calc(100% - 24px);
     overflow-y: auto; padding: 7px 12px; background: rgba(255, 255, 255, 0.96);
     border: 1px solid #d0d7de; border-radius: 8px; box-shadow: 0 3px 12px rgba(0, 0, 0, 0.08);
-    font: 0.82rem/1.25 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font: 0.82rem/1.25 var(--sans);
   }
   #Legend span.title {
     font-size: 0.86rem; font-weight: 600; display: flex; align-items: center; justify-content: space-between;
@@ -99,20 +94,20 @@
     padding: 4rem 5vw; box-sizing: border-box; background: rgba(0, 0, 0, 0.35); overflow-y: auto;
   }
   div.dep-modal-content { position: relative; max-width: 720px; max-height: 82vh; margin: 0 auto; padding: 1rem 1.4rem 0.9rem; border-radius: 8px; }
-  .dep-modal-breadcrumb { font: 0.78rem -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0969da; margin-bottom: 4px; }
+  .dep-modal-breadcrumb { font: 0.78rem var(--sans); color: var(--accent); margin-bottom: 4px; }
   .node.search-match ellipse, .node.search-match polygon { stroke: #d97706 !important; stroke-width: 4px !important; }
-  div.dep-modal-content a.dep-ref { color: #0969da; text-decoration: underline dotted; cursor: pointer; }
+  div.dep-modal-content a.dep-ref { color: var(--accent); text-decoration: underline dotted; cursor: pointer; }
   #dep-modal-focus { display: none; }
   .dep-modal-content #dep-modal-focus {
     display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #eaeef2;
-    font: 0.82rem -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #57606a;
+    font: 0.82rem var(--sans); color: #57606a;
   }
   #dep-modal-focus button { padding: 3px 10px; border: 1px solid #d0d7de; border-radius: 6px; background: #f6f8fa; color: #24292f; cursor: pointer; font: inherit; }
   #dep-modal-focus button:hover { background: #eaeef2; }
   #node-actions {
     position: absolute; z-index: 25; display: none; flex-direction: column; gap: 3px; padding: 4px; background: #fff;
     border: 1px solid #d0d7de; border-radius: 6px; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12);
-    font: 0.78rem -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font: 0.78rem var(--sans);
   }
   #node-actions button { text-align: left; padding: 3px 8px; border: 1px solid #d0d7de; border-radius: 4px; background: #f6f8fa; color: #24292f; cursor: pointer; font: inherit; }
   #node-actions button:hover { background: #eaeef2; }
@@ -130,8 +125,14 @@
 
 <body>
 <header>
-  <a class="toc" href="index.html">Home</a>
-  <h1 id="doc_title">{{ title }}</h1>
+  <h1 id="doc_title"><a href="../">ControlLib</a></h1>
+  <nav class="site-nav" aria-label="Site">
+    <a href="index.html">Blueprint</a>
+    <a href="dep_graph_document.html" aria-current="page">Dependency graph</a>
+    <a href="../docs/">API docs</a>
+    <a href="../blueprint.pdf">PDF</a>
+    <a href="https://github.com/AnandGokhale/ControlLib">GitHub</a>
+  </nav>
 </header>
 
 <div id="dep-toolbar">
