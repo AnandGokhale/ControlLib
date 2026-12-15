@@ -5328,7 +5328,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (title := "Independent vectors are uncorrelated")
   (latexEnv := "lemma")
   (statement := /-- Let $\Omega$ be a probability space and let
-    $x, y : \Omega \to \mathbb{R}^n$ have finite second moments
+    $x : \Omega \to \mathbb{R}^n$, $y : \Omega \to \mathbb{R}^m$ have finite second moments
     (\cref{def:hasFiniteSecondMoments}) and be independent. Then $x$ and $y$ are uncorrelated:
     their cross-covariance (\cref{def:crossCovMat}) is $0$.
 
@@ -5339,10 +5339,19 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $y_j - \mu_{y,j}$ are measurable functions of $x$ and of $y$, hence independent, so the
     expectation of their product is the product of their expectations, $0 \cdot 0 = 0$. -/)]
 theorem crossCovMat_eq_zero_of_indepFun [IsProbabilityMeasure (volume : Measure Ω)]
-    (x y : Ω → Fin n → ℝ) (hx : HasFiniteSecondMoments x) (hy : HasFiniteSecondMoments y)
-    (hxy : IndepFun x y) :
-    crossCovMat x y = 0 :=
-  (covMat_add_of_uncorrelated x y hx hy).2 hxy
+    {x : Ω → Fin n → ℝ} {y : Ω → Fin m → ℝ} (hx : HasFiniteSecondMoments x)
+    (hy : HasFiniteSecondMoments y) (hind : IndepFun x y) : crossCovMat x y = 0 := by
+  ext i j
+  rw [Matrix.zero_apply]
+  simp only [crossCovMat, of_apply]
+  have hij : IndepFun (fun ω => x ω i - meanVec x i) (fun ω => y ω j - meanVec y j) :=
+    hind.comp (φ := fun v : Fin n → ℝ => v i - meanVec x i)
+      (ψ := fun v : Fin m → ℝ => v j - meanVec y j)
+      (by fun_prop) (by fun_prop)
+  rw [hij.integral_fun_mul_eq_mul_integral ((hx i).sub (memLp_const _)).aestronglyMeasurable
+    ((hy j).sub (memLp_const _)).aestronglyMeasurable]
+  rw [integral_sub ((hx i).integrable one_le_two) (integrable_const _)]
+  simp [meanVec]
 
 end PartsA
 
