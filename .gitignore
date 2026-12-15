@@ -66,3 +66,6 @@ CTDS-LaTeX-*/
 
 # Personal planning for the CTDS formalization; kept locally, not tracked.
 /CTDS/
+
+# Working notes of the linear systems book port; kept locally, not tracked.
+/ControlLib/LinearSystems/book-port/

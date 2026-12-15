@@ -18,8 +18,7 @@ multi-input case; stabilization by the Gramian feedback for time-invariant and t
 systems, with a prescribed decay rate; stabilizability as stabilization by feedback; eigenvalue
 placement and deadbeat control in discrete time.
 
-George Pappas's statements and proofs, copied from LinearSystems. See the book-port
-technical-debt notes.
+George Pappas's statements and proofs, copied from LinearSystems.
 -/
 
 @[expose] public section

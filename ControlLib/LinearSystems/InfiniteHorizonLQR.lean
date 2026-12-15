@@ -19,8 +19,7 @@ squares and convergence of the Riccati iterates; the stabilizing solution of the
 stability of the optimal closed loop; the Lyapunov property; optimality of the LQR gain among
 stabilizing gains; receding-horizon control.
 
-George Pappas's statements and proofs, copied from LinearSystems. See the book-port
-technical-debt notes.
+George Pappas's statements and proofs, copied from LinearSystems.
 -/
 
 @[expose] public section

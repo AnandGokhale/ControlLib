@@ -18,8 +18,7 @@ differential equation; the infinite-horizon cost and the cost of a stabilizing f
 the Lyapunov equation; the continuous algebraic Riccati equation as the limit of the Riccati
 differential equation; the stabilizing solution; gain margins; Kleinman's policy iteration.
 
-George Pappas's statements and proofs, copied from LinearSystems. See the book-port
-technical-debt notes.
+George Pappas's statements and proofs, copied from LinearSystems.
 -/
 
 @[expose] public section

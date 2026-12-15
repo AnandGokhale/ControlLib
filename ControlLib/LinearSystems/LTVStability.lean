@@ -26,8 +26,7 @@ results (`LinearSystems/Stability/Continuous/LyapunovLTV.lean`,
 `DifferentialLyapunovEquation.lean`) assume `A` continuous on all of `ℝ` and state the Lyapunov
 equation as an equality; George's need only piecewise continuity on `[0, ∞)` and a Lyapunov
 inequality, so his are ported. Solutions are George's classical solutions `IsLTVSolutionOn` and
-his state transition matrix `stateTransitionMatrix` (chapter 8). See the book-port technical-debt
-    notes.
+his state transition matrix `stateTransitionMatrix` (chapter 8).
 -/
 
 @[expose] public section

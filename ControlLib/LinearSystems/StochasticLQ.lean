@@ -20,8 +20,7 @@ systems, the propagation of mean and covariance and its steady state under a Sch
 stochastic LQ control: admissible policies, the Bellman recursion, the optimal state feedback
 through the Riccati recursion, average cost and the value of information.
 
-George Pappas's statements and proofs, copied from LinearSystems. See the book-port
-technical-debt notes.
+George Pappas's statements and proofs, copied from LinearSystems.
 -/
 
 @[expose] public section

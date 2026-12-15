@@ -29,8 +29,7 @@ George Pappas's statements and proofs, copied from LinearSystems, for the result
 ControlLib's own versions (`LinearSystems/Stability/`) are weaker or missing. Stability notions are
 those of chapter 9 (`LinearSystems/LyapunovStability.lean`); Hurwitz and Schur matrices are
 ControlLib's `IsHurwitz` and `IsSchur`, with George's spectrum form proved as
-`isHurwitz_iff_forall_mem_spectrum` and `isSchur_iff_forall_mem_spectrum`. See the book-port
-technical-debt notes.
+`isHurwitz_iff_forall_mem_spectrum` and `isSchur_iff_forall_mem_spectrum`.
 -/
 
 @[expose] public section

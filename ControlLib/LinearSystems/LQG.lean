@@ -18,8 +18,7 @@ distributions under feedback; the cost in terms of the filtered estimate; the es
 dynamic programming on the estimate and the separation principle; the three-term cost; the
 stationary LQG controller, its closed loop, the optimal average cost and pole placement.
 
-George Pappas's statements and proofs, copied from LinearSystems. See the book-port
-technical-debt notes.
+George Pappas's statements and proofs, copied from LinearSystems.
 -/
 
 @[expose] public section

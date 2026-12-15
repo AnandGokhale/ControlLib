@@ -17,8 +17,7 @@ the discrete-time finite-horizon LQR problem, its cost and value function; dynam
 and the Bellman equation; minimization of a quadratic; the backward Riccati recursion and the
 optimal feedback gain; the Joseph form; time-varying data; tracking.
 
-George Pappas's statements and proofs, copied from LinearSystems. See the book-port
-technical-debt notes.
+George Pappas's statements and proofs, copied from LinearSystems.
 -/
 
 @[expose] public section

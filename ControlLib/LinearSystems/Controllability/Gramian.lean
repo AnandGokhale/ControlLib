@@ -29,8 +29,7 @@ George Pappas's statements and proofs, copied from LinearSystems. ControlLib's `
 (`Controllability/Defs.lean`) is the algebraic rank condition; George's `ControllableOn` is the
 continuous-time notion (every state can be steered to every state by an admissible input), and
 the results here connect the two. The controllability matrix is ControlLib's
-`controllabilityMatrix`, the companion matrix Mathlib's `Matrix.companion`. See the book-port
-technical-debt notes.
+`controllabilityMatrix`, the companion matrix Mathlib's `Matrix.companion`.
 -/
 
 @[expose] public section

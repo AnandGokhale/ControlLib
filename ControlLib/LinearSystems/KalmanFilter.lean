@@ -18,8 +18,7 @@ measurement and time updates; the Kalman filter and its Riccati recursion; the J
 observer form and the innovations; the filter algebraic Riccati equation, the steady-state
 filter and its error.
 
-George Pappas's statements and proofs, copied from LinearSystems. See the book-port
-technical-debt notes.
+George Pappas's statements and proofs, copied from LinearSystems.
 -/
 
 @[expose] public section

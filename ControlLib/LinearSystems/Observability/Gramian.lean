@@ -25,7 +25,7 @@ George Pappas's statements and proofs, copied from LinearSystems. ControlLib's `
 (`Observability/Defs.lean`) is the algebraic rank condition; George's `ObservableOn` is the
 continuous-time notion (the output on `[0, T]` determines the initial state), and the results
 here connect the two. Duality goes through the chapter 13 port
-(`Controllability/Gramian.lean`). See the book-port technical-debt notes.
+(`Controllability/Gramian.lean`).
 -/
 
 @[expose] public section

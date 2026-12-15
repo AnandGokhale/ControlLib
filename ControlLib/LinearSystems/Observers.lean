@@ -21,8 +21,7 @@ detectable systems; Gramian-based observers for time-invariant and time-varying 
 prescribed decay rate; observer-based compensators and the separation principle, with hidden
 modes; observers and deadbeat observers in discrete time.
 
-George Pappas's statements and proofs, copied from LinearSystems. See the book-port
-technical-debt notes.
+George Pappas's statements and proofs, copied from LinearSystems.
 -/
 
 @[expose] public section

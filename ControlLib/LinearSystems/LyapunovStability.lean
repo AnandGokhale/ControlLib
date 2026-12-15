@@ -25,7 +25,7 @@ ControlLib's own versions (`Stability/Continuous/`) are weaker: here every stabi
 includes the existence of solutions on `[0, ∞)` inside `D`, so the Lyapunov theorems also give
 existence, the hierarchy needs no forward completeness, and LaSalle needs only local Lipschitz
 continuity. Solutions are classical solutions inside `D` (`IsODESolutionOn`); ControlLib's
-notions use Carathéodory trajectories. See the book-port technical-debt notes.
+notions use Carathéodory trajectories.
 -/
 
 @[expose] public section

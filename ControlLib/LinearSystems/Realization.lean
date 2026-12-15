@@ -20,8 +20,7 @@ truncation with its Lyapunov, stability and minimality properties and its error 
 
 George Pappas's statements and proofs, copied from LinearSystems. ControlLib has no realization
 theory; George's definitions (`IsRealization`, `markov`, `hankel`, `hankelRank`,
-`IsMinimalRealization`, `IsHSV`, `IsBalanced`, …) are kept. See the book-port technical-debt
-notes.
+`IsMinimalRealization`, `IsHSV`, `IsBalanced`, …) are kept.
 -/
 
 @[expose] public section

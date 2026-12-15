@@ -28,7 +28,7 @@ similarity, and sampled-data systems with a zero-order hold.
 
 George Pappas's statements and proofs, copied from LinearSystems. Solutions here are George's
 classical solutions (`IsCTSolutionOn`), not ControlLib's Carathéodory trajectories
-(`ContinuousLTI.IsTrajectoryOn`); see the book-port technical-debt notes.
+(`ContinuousLTI.IsTrajectoryOn`).
 -/
 
 open Matrix MeasureTheory intervalIntegral Filter Topology

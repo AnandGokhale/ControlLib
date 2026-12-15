@@ -27,8 +27,7 @@ ridge regression as limits; Gaussian random vectors, their affine images and con
 ellipsoids; the minimum mean-square-error estimator as the conditional mean; Gaussian
 conditioning; sequential estimation.
 
-George Pappas's statements and proofs, copied from LinearSystems. See the book-port
-technical-debt notes.
+George Pappas's statements and proofs, copied from LinearSystems.
 -/
 
 @[expose] public section

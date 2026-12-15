@@ -18,8 +18,7 @@ system, with observer-based integral control; disturbance observers and disturba
 integral action in discrete time; exosystems, the Francis equations and the internal model
 principle.
 
-George Pappas's statements and proofs, copied from LinearSystems. See the book-port
-technical-debt notes.
+George Pappas's statements and proofs, copied from LinearSystems.
 -/
 
 @[expose] public section

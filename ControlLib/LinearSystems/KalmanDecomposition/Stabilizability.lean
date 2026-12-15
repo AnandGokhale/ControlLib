@@ -25,8 +25,7 @@ their PBH tests and duality, in continuous and discrete time.
 George Pappas's statements and proofs, copied from LinearSystems. ControlLib's
 `KalmanDecomposition` (`KalmanDecomposition/Defs.lean`) works over `ℂ` with abstract
 complements; George's form here is over `ℝ`, with a real basis matrix `P` and orthogonal
-complements, and keeps his real unobservable subspace `unobsSub`. See the book-port
-technical-debt notes.
+complements, and keeps his real unobservable subspace `unobsSub`.
 -/
 
 @[expose] public section
