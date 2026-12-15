@@ -43,8 +43,7 @@ the port before this cleanup.
 
 **Medium**
 - 3: `matFun` = conditional `tsum`, then `abbrev` (breaks unfolding proofs; low value).
-- 8: `matIntegral M a b = ∫ s in a..b, M s`; reconcile ℤ-time `dtSTM` with ℕ-time
-  `discStateTransitionMatrix`.
+- 8: reconcile ℤ-time `dtSTM` with ℕ-time `discStateTransitionMatrix`.
 - 10: `jacX` → `fderiv`/`HasJacobianAt`.
 - 12 (LTI): restate the LTI chapters on `ContinuousLTI`/`DiscreteLTI`; mechanical per chapter but
   touches every public statement and node.
@@ -153,31 +152,23 @@ duplicate under a different name and with no note in the chapter files would not
 
 ## 8. LTV state transition matrices and solutions (chapter 8, 2026-12-14)
 
-**What:** `LinearSystems/LTVSolutions.lean` keeps George's chapter 8 definitions, because
-ControlLib's LTV theory needed `Continuous A` on all of `ℝ` and George's takes `A` piecewise
-continuous on an interval:
+**What:** `LinearSystems/LTVSolutions.lean` keeps some of George's chapter 8 definitions:
 
 - A third solution notion (after item 1): `IsLTVSolutionOn`, `IsLTVForcedSolutionOn`,
   `IsLTVMatSolutionOn` (classical, on a set `I`), next to `IsCTSolutionOn` (chapter 7) and
   ControlLib's Carathéodory `ContinuousLTV.IsTrajectoryOn`.
-- `stm` / `peanoBaker` / `matPeanoBakerTerm` are the same series as ControlLib's
-  `stateTransitionMatrix` / `peanoBakerTerm` (`ODEs/DefsPeanoBaker.lean`). George's helpers
-  `stm_self`, `peanoBaker_self`, `stm_mul_stm`, … repeat `stateTransitionMatrix_self`,
-  `stateTransitionMatrix_mul`, … in the stronger setting.
 - `dtSTM` (ℤ time) vs ControlLib's `discStateTransitionMatrix` (ℕ time).
 - `IsPiecewiseContinuousOn` (any set, any codomain) vs chapter 7's `IsPiecewiseContinuous` (a ray,
   vector values); the latter is the special case.
-- `matIntegral` (entrywise) vs Mathlib's `∫ s in a..b, M s`.
-- `exists_Icc_mem_nhdsWithin_real` vs ControlLib's `exists_Icc_mem_nhdsWithin`.
 
 **Done (2026-12-15):** ControlLib's `stateTransitionMatrix` lemmas hold for locally integrable `A`
 on an interval, and `ContinuousSystem` has the lemmas relating classical solutions with jumps to
 trajectories (`isTrajectoryOn_of_hasDerivWithinAt_off_countable`, `IsTrajectoryOn.hasDerivWithinAt`).
 The linear theory (`Solutions/CtsLTV.lean`, `LogNormBounds.lean`, `Stability/Continuous/LyapunovLTV.lean`)
-assumes the same.
+assumes the same. George's second state transition matrix (`stm`, `peanoBaker`, `matPeanoBakerTerm`) and his
+entrywise integral `matIntegral` are gone; everything uses `stateTransitionMatrix` and Mathlib's integral.
 
-**To fix:** replace `stm` by `stateTransitionMatrix` everywhere and delete George's copies of its lemmas. Prove `matIntegral M a b =
-∫ s in a..b, M s` for interval-integrable `M` and drop `matIntegral`. Reindex `dtSTM` to ℕ or
+**To fix:** reindex `dtSTM` to ℕ or
 generalize `discStateTransitionMatrix` to ℤ. State `IsPiecewiseContinuous` as
 `IsPiecewiseContinuousOn (Ici t₀)`. Merge the solution notions with item 1.
 

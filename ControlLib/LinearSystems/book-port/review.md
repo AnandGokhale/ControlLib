@@ -551,3 +551,23 @@ Statements that changed:
 Deleted, being special cases: `isTrajectory_homogeneousResponse`, `isTrajectory_forcedResponse` (the interval `ℝ`), and
 `isIntegralCurve_forcedResponse` (with continuous data a trajectory is a classical solution, `isTrajectory_iff_isIntegralCurve`).
 The differential Lyapunov equation keeps continuous `A` and `Q`, because it states a derivative at every time.
+
+## 10. One state transition matrix
+
+George's second copy of the state transition matrix is gone: `stm`, `peanoBaker`, `matPeanoBakerTerm` and the entrywise
+integral `matIntegral`. Everything uses `stateTransitionMatrix`, `peanoBakerTerm` and `∫ s in a..b, A s`. New or more general:
+
+- [ ] `tendstoUniformlyOn_sum_peanoBakerTerm` · [PeanoBaker.lean:171](../../ODEs/PeanoBaker.lean#L171): the Peano–Baker series converges uniformly between `t₀` and `t₁`, for `A` integrable there (was: piecewise continuous, `t₀ ≤ t₁`)
+- [ ] `commute_intervalIntegral` · [Integrals.lean:232](../../Analysis/Integrals.lean#L232): an element commuting with every value of `f` commutes with `∫ f`, in a Banach algebra
+- [ ] `IsPiecewiseContinuousOn.locallyIntegrableOn` · [LTVSolutions.lean:225](../LTVSolutions.lean#L225): piecewise continuous on an interval ⇒ locally integrable there
+- [ ] `isPiecewiseContinuousOn_sum` · [LTVSolutions.lean:1292](../LTVSolutions.lean#L1292): finite sums of piecewise continuous functions
+- [ ] `peanoBakerTerm_eq_pow_of_commute` · [LTVSolutions.lean:1380](../LTVSolutions.lean#L1380): in the commuting case `P_k(t, t₀) = (∫ A)^k / k!`, now in a Banach algebra
+- [ ] `eq_of_hasDerivWithinAt_zero` · [LTVSolutions.lean:984](../LTVSolutions.lean#L984), `integral_pwc_local` · [LTVSolutions.lean:1163](../LTVSolutions.lean#L1163): values in a Banach space, were real-valued
+
+Statements that changed: `isUnit_det_stateTransitionMatrix` and `inv_stateTransitionMatrix` (were `isUnit_det_stm`, `inv_stm`) take
+the interval and the times as implicit arguments. Every other name with `stm` or `matIntegral` in it now has `stateTransitionMatrix` or
+`integral`; the eight theorems about `∫_t^∞ Φᵀ Q Φ` are named `lyapunovIntegral…` / `lyapunovIntegrand…`.
+
+Deleted: `exp_matIntegral_self_mulVec` (`e^0 x₀ = x₀`), and the copies of `stateTransitionMatrix_self`, `stateTransitionMatrix_mul`,
+`hasDerivWithinAt_stateTransitionMatrix`, `continuousOn_stateTransitionMatrix_snd`, `hasDerivWithinAt_stateTransitionMatrix_snd` and
+`stateTransitionMatrix_const`.

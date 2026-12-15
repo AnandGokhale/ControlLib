@@ -127,6 +127,8 @@ class $\mathcal{KL}$ construction of the chapter on comparison functions.
 
 \inputleannode{lem:hasDerivWithinAt-integral-of-continuousWithinAt}
 
+\inputleannode{lem:commute-intervalIntegral}
+
 \inputleannode{lem:hasDerivAt-integral}
 
 \inputleannode{lem:continuousOn-hasDerivAt-integral-left}
@@ -2155,6 +2157,8 @@ equation in integral form, and it is differentiable at every time at which $A$ i
 
 \inputleannode{lem:summable-peanoBakerTerm}
 
+\inputleannode{thm:tendstoUniformlyOn-sum-peanoBakerTerm}
+
 \inputleannode{thm:isIntegralSolution-stateTransitionMatrix}
 
 \inputleannode{thm:stateTransitionMatrix-self}
@@ -4035,8 +4039,6 @@ matrices, responses, Lyapunov transformations and periodic systems (Pappas, Chap
 
 The discrete-time state transition matrix $\Phi(k, k_0) = A(k-1)\cdots A(k_0)$ and the discrete-time response, and the case where $A(t)$ commutes with $\int_{t_0}^t A(s)\,ds$, in which $\Phi(t,t_0) = e^{\int_{t_0}^t A(s)\,ds}$.
 
-\inputleannode{def:matIntegral}
-
 \inputleannode{def:dtSTM}
 
 \inputleannode{thm:dtSTM-self}
@@ -4067,29 +4069,27 @@ The discrete-time state transition matrix $\Phi(k, k_0) = A(k-1)\cdots A(k_0)$ a
 
 \inputleannode{thm:dtSTM-extended-mul}
 
-\inputleannode{thm:isLTVSolutionOn-exp-matIntegral-mulVec}
+\inputleannode{thm:isLTVSolutionOn-exp-integral-mulVec}
 
-\inputleannode{thm:exp-matIntegral-self-mulVec}
+\inputleannode{thm:eq-exp-integral-mulVec-of-isLTVSolutionOn}
 
-\inputleannode{thm:eq-exp-matIntegral-mulVec-of-isLTVSolutionOn}
+\inputleannode{thm:stateTransitionMatrix-eq-exp-integral}
 
-\inputleannode{thm:stm-eq-exp-matIntegral}
+\inputleannode{thm:commute-smul-one-integral}
 
-\inputleannode{thm:commute-smul-one-matIntegral}
+\inputleannode{thm:commute-const-integral}
 
-\inputleannode{thm:commute-const-matIntegral}
+\inputleannode{thm:commute-smul-integral}
 
-\inputleannode{thm:commute-smul-matIntegral}
+\inputleannode{thm:commute-add-smul-integral}
 
-\inputleannode{thm:commute-add-smul-matIntegral}
+\inputleannode{thm:commute-sum-smul-integral}
 
-\inputleannode{thm:commute-sum-smul-matIntegral}
+\inputleannode{thm:commute-integral-of-forall-commute}
 
-\inputleannode{thm:commute-matIntegral-of-forall-commute}
+\inputleannode{thm:stateTransitionMatrix-smul-eq-exp}
 
-\inputleannode{thm:stm-smul-eq-exp}
-
-\inputleannode{thm:stm-add-smul-eq-exp-mul-exp}
+\inputleannode{thm:stateTransitionMatrix-add-smul-eq-exp-mul-exp}
 
 \subsection{Fundamental matrices and the Peano--Baker series}
 
@@ -4100,16 +4100,6 @@ Matrix solutions of $\dot X = A(t)X$, fundamental matrices, the Jacobi--Liouvill
 \inputleannode{def:isLTVMatSolutionOn}
 
 \inputleannode{def:isFundamentalMatrix}
-
-\inputleannode{def:matPeanoBakerTerm}
-
-\inputleannode{def:peanoBaker}
-
-\inputleannode{def:stm}
-
-\inputleannode{thm:isLTVMatSolutionOn-peanoBaker-mul}
-
-\inputleannode{thm:tendstoUniformlyOn-sum-matPeanoBakerTerm}
 
 \inputleannode{thm:isFundamentalMatrix-iff-det-ne-zero}
 
@@ -4135,11 +4125,11 @@ Matrix solutions of $\dot X = A(t)X$, fundamental matrices, the Jacobi--Liouvill
 
 \inputleannode{thm:exists-isFundamentalMatrix}
 
-\inputleannode{thm:stm-eq-mul-inv-of-isFundamentalMatrix}
+\inputleannode{thm:stateTransitionMatrix-eq-mul-inv-of-isFundamentalMatrix}
 
 \inputleannode{thm:mul-inv-eq-mul-inv-of-isFundamentalMatrix}
 
-\inputleannode{thm:eq-stm-of-isLTVMatSolutionOn}
+\inputleannode{thm:eq-stateTransitionMatrix-of-isLTVMatSolutionOn}
 
 \subsection{Responses of LTV systems and Lyapunov transformations}
 
@@ -4153,31 +4143,23 @@ Zero-input and forced responses of $\dot x = A(t)x + B(t)u$ for piecewise-contin
 
 \inputleannode{def:isLyapunovTransformation}
 
-\inputleannode{thm:stm-isLTVMatSolutionOn}
+\inputleannode{thm:stateTransitionMatrix-isLTVMatSolutionOn}
 
-\inputleannode{thm:stm-mul-stm}
+\inputleannode{thm:det-stateTransitionMatrix-eq-exp}
 
-\inputleannode{thm:det-stm-eq-exp}
+\inputleannode{thm:stateTransitionMatrix-change-of-variables}
 
-\inputleannode{thm:stm-hasDerivWithinAt-matrix}
+\inputleannode{thm:isLTVSolutionOn-stateTransitionMatrix-mulVec}
 
-\inputleannode{thm:stm-change-of-variables}
+\inputleannode{thm:eq-stateTransitionMatrix-mulVec-of-isLTVSolutionOn}
 
-\inputleannode{thm:isLTVSolutionOn-stm-mulVec}
+\inputleannode{thm:isUnit-det-stateTransitionMatrix}
 
-\inputleannode{thm:eq-stm-mulVec-of-isLTVSolutionOn}
+\inputleannode{thm:inv-stateTransitionMatrix}
 
-\inputleannode{thm:isUnit-det-stm}
+\inputleannode{thm:isLTVForcedSolutionOn-stateTransitionMatrix-mulVec-add-integral}
 
-\inputleannode{thm:inv-stm}
-
-\inputleannode{thm:continuousOn-stm-snd}
-
-\inputleannode{thm:hasDerivWithinAt-stm-snd}
-
-\inputleannode{thm:isLTVForcedSolutionOn-stm-mulVec-add-integral}
-
-\inputleannode{thm:eq-stm-mulVec-add-integral-of-isLTVForcedSolutionOn}
+\inputleannode{thm:eq-stateTransitionMatrix-mulVec-add-integral-of-isLTVForcedSolutionOn}
 
 \inputleannode{thm:output-eq-of-isLTVForcedSolutionOn}
 
@@ -4191,9 +4173,9 @@ Zero-input and forced responses of $\dot x = A(t)x + B(t)u$ for piecewise-contin
 
 \inputleannode{thm:not-isTimeInvariantResponse-dtSTM-factorial}
 
-\inputleannode{thm:stm-triangular-shift-ne}
+\inputleannode{thm:stateTransitionMatrix-triangular-shift-ne}
 
-\inputleannode{thm:not-isTimeInvariantResponse-stm-triangular}
+\inputleannode{thm:not-isTimeInvariantResponse-stateTransitionMatrix-triangular}
 
 \inputleannode{thm:isLTVForcedSolutionOn-mulVec-of-changeOfVariables}
 
@@ -4217,17 +4199,17 @@ Systems with $A(t+T) = A(t)$: the monodromy matrix, the matrix logarithm, Floque
 
 \inputleannode{def:monodromy}
 
-\inputleannode{thm:stm-add-add-of-isPeriodicLTV}
+\inputleannode{thm:stateTransitionMatrix-add-add-of-isPeriodicLTV}
 
-\inputleannode{thm:stm-add-nat-mul-of-isPeriodicLTV}
+\inputleannode{thm:stateTransitionMatrix-add-nat-mul-of-isPeriodicLTV}
 
 \inputleannode{thm:ltvSolution-nat-mul-eq-monodromy-pow-mulVec}
 
-\inputleannode{thm:stm-add-period-eq-conj-monodromy}
+\inputleannode{thm:stateTransitionMatrix-add-period-eq-conj-monodromy}
 
-\inputleannode{thm:charpoly-complexify-stm-add-period}
+\inputleannode{thm:charpoly-complexify-stateTransitionMatrix-add-period}
 
-\inputleannode{thm:spectrum-complexify-stm-add-period}
+\inputleannode{thm:spectrum-complexify-stateTransitionMatrix-add-period}
 
 \inputleannode{thm:prod-eq-det-monodromy}
 
@@ -4235,7 +4217,7 @@ Systems with $A(t+T) = A(t)$: the monodromy matrix, the matrix logarithm, Floque
 
 \inputleannode{thm:det-monodromy-ne-zero}
 
-\inputleannode{thm:floquet-stm-eq-mul-exp}
+\inputleannode{thm:floquet-stateTransitionMatrix-eq-mul-exp}
 
 \inputleannode{thm:floquet-periodic}
 
@@ -4409,7 +4391,7 @@ If the Jacobian of $f$ at the origin is Hurwitz, the origin of $\dot x = f(x)$ i
 
 \section{Stability of linear time-varying systems}
 
-Stability notions for $\dot x = A(t)x$ with $A$ piecewise continuous on $[0, \infty)$, their characterizations through the state transition matrix $\Phi(t, t_0)$ (\cref{def:stm}), time-varying Lyapunov functions, robustness, periodic systems and discrete-time LTV systems (Pappas, Chapter 11).
+Stability notions for $\dot x = A(t)x$ with $A$ piecewise continuous on $[0, \infty)$, their characterizations through the state transition matrix $\Phi(t, t_0)$ (\cref{def:stateTransitionMatrix}), time-varying Lyapunov functions, robustness, periodic systems and discrete-time LTV systems (Pappas, Chapter 11).
 
 \subsection{Stability notions and the state transition matrix}
 
@@ -4427,27 +4409,27 @@ Stability, uniform stability, (uniform) asymptotic stability and (uniform) expon
 
 \inputleannode{def:isExponentiallyStableLTV}
 
-\inputleannode{thm:isLyapunovStableLTV-iff-stm-bounded}
+\inputleannode{thm:isLyapunovStableLTV-iff-stateTransitionMatrix-bounded}
 
-\inputleannode{thm:isAsymptoticallyStableLTV-iff-stm-tendsto}
+\inputleannode{thm:isAsymptoticallyStableLTV-iff-stateTransitionMatrix-tendsto}
 
-\inputleannode{thm:isUniformlyAsymptoticallyStableLTV-iff-stm}
+\inputleannode{thm:isUniformlyAsymptoticallyStableLTV-iff-stateTransitionMatrix}
 
 \inputleannode{thm:isUniformlyAsymptoticallyStableLTV-iff-exponential}
 
-\inputleannode{thm:isUniformlyStableLTV-iff-opNorm-two-stm-le}
+\inputleannode{thm:isUniformlyStableLTV-iff-opNorm-two-stateTransitionMatrix-le}
 
-\inputleannode{thm:lpNorm-two-ltvSolution-le-mul-of-opNorm-two-stm-le}
+\inputleannode{thm:lpNorm-two-ltvSolution-le-mul-of-opNorm-two-stateTransitionMatrix-le}
 
-\inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-opNorm-two-stm-le}
+\inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-opNorm-two-stateTransitionMatrix-le}
 
-\inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-exists-opNorm-two-stm-le}
+\inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-exists-opNorm-two-stateTransitionMatrix-le}
 
-\inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-exists-norm-stm-le}
+\inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-exists-norm-stateTransitionMatrix-le}
 
-\inputleannode{thm:intervalIntegrable-opNorm-two-stm}
+\inputleannode{thm:intervalIntegrable-opNorm-two-stateTransitionMatrix}
 
-\inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-integral-opNorm-two-stm-le}
+\inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-integral-opNorm-two-stateTransitionMatrix-le}
 
 \inputleannode{thm:isUniformlyExponentiallyStableLTV-const-iff-integrableOn-opNorm-two-exp}
 
@@ -4477,21 +4459,21 @@ Uniformly bounded positive definite matrix functions; the derivative of $x^{\mat
 
 \inputleannode{thm:lpNorm-two-le-exp-of-lyapunov-le-neg}
 
-\inputleannode{thm:integrableOn-stm-transpose-mul-mul-stm-apply}
+\inputleannode{thm:integrableOn-lyapunovIntegrand-apply}
 
-\inputleannode{thm:exists-hasDerivWithinAt-integral-stm-transpose-mul-mul-stm}
+\inputleannode{thm:exists-hasDerivWithinAt-lyapunovIntegral}
 
-\inputleannode{thm:continuousOn-of-hasDerivWithinAt-integral-stm-transpose-mul-mul-stm}
+\inputleannode{thm:continuousOn-of-hasDerivWithinAt-lyapunovIntegral}
 
-\inputleannode{thm:integral-stm-transpose-mul-mul-stm-solves-lyapunov}
+\inputleannode{thm:lyapunovIntegral-solves-lyapunov}
 
-\inputleannode{thm:integral-stm-transpose-mul-mul-stm-lyapunov-le-neg}
+\inputleannode{thm:lyapunovIntegral-lyapunov-le-neg}
 
-\inputleannode{thm:quadForm-integral-stm-transpose-mul-mul-stm-ge}
+\inputleannode{thm:quadForm-lyapunovIntegral-ge}
 
-\inputleannode{thm:quadForm-integral-stm-transpose-mul-mul-stm-le}
+\inputleannode{thm:quadForm-lyapunovIntegral-le}
 
-\inputleannode{thm:isUniformlyBoundedPosDef-integral-stm-transpose-mul-mul-stm}
+\inputleannode{thm:isUniformlyBoundedPosDef-lyapunovIntegral}
 
 \inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-exists-lyapunov}
 
@@ -4501,7 +4483,7 @@ Uniformly bounded positive definite matrix functions; the derivative of $x^{\mat
 
 \inputleannode{thm:lpNorm-two-le-exp-of-const-add-of-opNorm-two-le}
 
-\inputleannode{thm:opNorm-two-stm-add-le-of-opNorm-two-le}
+\inputleannode{thm:opNorm-two-stateTransitionMatrix-add-le-of-opNorm-two-le}
 
 \inputleannode{thm:isUniformlyExponentiallyStableLTV-add-of-lt-div}
 
@@ -4570,7 +4552,7 @@ The impulse response, the zero-state output, uniform BIBO stability and its gain
 
 \inputleannode{thm:isUniformBIBOGainBound-of-kernel-bound}
 
-\inputleannode{thm:isUniformBIBOGainBound-of-stm-exp-bound}
+\inputleannode{thm:isUniformBIBOGainBound-of-stateTransitionMatrix-exp-bound}
 
 \inputleannode{thm:isBIBOStable-iff-integrableOn-norm-impulse}
 
@@ -4638,9 +4620,9 @@ Input-to-state stability with exponential decay and linear gain, its Lyapunov ch
 
 \inputleannode{thm:exists-isLeast-l2GainBound}
 
-\inputleannode{thm:isISSWith-of-opNorm-two-stm-le}
+\inputleannode{thm:isISSWith-of-opNorm-two-stateTransitionMatrix-le}
 
-\inputleannode{thm:exists-opNorm-two-stm-le-exp-of-isISS}
+\inputleannode{thm:exists-opNorm-two-stateTransitionMatrix-le-exp-of-isISS}
 
 \inputleannode{thm:isUniformlyBIBOStable-of-isISSWith}
 

@@ -168,7 +168,8 @@ variable {ι κ : Type*} [Fintype ι] [Fintype κ]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- The sliding-window Gramian of `ẋ = A(t)x + B(t)u` with horizon `T`:
-`W̄_T(t) = ∫_t^{t+T} Φ(t, τ)B(τ)B(τ)ᵀΦ(t, τ)ᵀ dτ`, integrated entrywise, with `Φ = stm A`. It
+`W̄_T(t) = ∫_t^{t+T} Φ(t, τ)B(τ)B(τ)ᵀΦ(t, τ)ᵀ dτ`, integrated entrywise, with `Φ =
+    stateTransitionMatrix A`. It
 differs from `ltvGramian A B t (t + T)`, which uses `Φ(t + T, τ)`: the book's `W̄_T(t)` is that
 Gramian carried back to time `t` by `Φ(t, t + T)`. Defined for every real `T` and `t`.
 
@@ -178,7 +179,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (title := "Sliding-window Gramian")
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ and
     $B : \mathbb{R} \to \mathbb{R}^{n\times m}$, with state transition matrix $\Phi$
-    (\cref{def:stm}), and let $T, t \in \mathbb{R}$. The \emph{sliding-window Gramian} with
+    (\cref{def:stateTransitionMatrix}), and let $T,
+        t \in \mathbb{R}$. The \emph{sliding-window Gramian} with
     horizon $T$ at time $t$ is
     \[
     \bar W_T(t) = \int_t^{t+T}\Phi(t, \tau)B(\tau)B(\tau)^{\mathsf{T}}\Phi(t, \tau)^{\mathsf{T}}
@@ -192,11 +194,13 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)]
 noncomputable def slidingGramian (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (B : ℝ → Matrix (Fin n) (Fin m) ℝ) (T t : ℝ) : Matrix (Fin n) (Fin n) ℝ :=
-  Matrix.of fun i j => ∫ τ in t..(t + T), (stm A t τ * B τ * (B τ)ᵀ * (stm A t τ)ᵀ) i j
+  Matrix.of fun i j => ∫ τ in t..(t + T),
+      (stateTransitionMatrix A t τ * B τ * (B τ)ᵀ * (stateTransitionMatrix A t τ)ᵀ) i j
 
 /-- The weighted sliding-window Gramian of `ẋ = A(t)x + B(t)u` with horizon `T` and weight `γ`:
 `W̄_T^{(γ)}(t) = ∫_t^{t+T} e^{2γ(t - τ)}Φ(t, τ)B(τ)B(τ)ᵀΦ(t, τ)ᵀ dτ`, integrated entrywise, with
-`Φ = stm A`. Defined for every real `T`, `γ` and `t`; for `γ = 0` it is `slidingGramian`.
+`Φ = stateTransitionMatrix A`. Defined for every real `T`, `γ` and `t`; for `γ =
+    0` it is `slidingGramian`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Section 17.6.1, before Corollary 17.2. -/
@@ -204,7 +208,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (title := "Weighted sliding-window Gramian")
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ and
     $B : \mathbb{R} \to \mathbb{R}^{n\times m}$, with state transition matrix $\Phi$
-    (\cref{def:stm}), and let $T, \gamma, t \in \mathbb{R}$. The \emph{weighted sliding-window
+    (\cref{def:stateTransitionMatrix}), and let $T, \gamma,
+        t \in \mathbb{R}$. The \emph{weighted sliding-window
     Gramian} is
     \[
     \bar W_T^{(\gamma)}(t) = \int_t^{t+T}e^{2\gamma(t - \tau)}\,\Phi(t, \tau)B(\tau)
@@ -219,7 +224,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 noncomputable def weightedSlidingGramian (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (B : ℝ → Matrix (Fin n) (Fin m) ℝ) (T γ t : ℝ) : Matrix (Fin n) (Fin n) ℝ :=
   Matrix.of fun i j => ∫ τ in t..(t + T),
-    Real.exp (2 * γ * (t - τ)) * (stm A t τ * B τ * (B τ)ᵀ * (stm A t τ)ᵀ) i j
+    Real.exp (2 * γ * (t - τ)) *
+        (stateTransitionMatrix A t τ * B τ * (B τ)ᵀ * (stateTransitionMatrix A t τ)ᵀ) i j
 
 /-- `IsUniformlyControllable A B T c₁ c₂`: the system `ẋ = A(t)x + B(t)u` is uniformly
 controllable with horizon `T` and constants `c₁`, `c₂`, that is, `0 < c₁ ≤ c₂` and
@@ -295,7 +301,8 @@ private theorem hasDerivAt_slidingGramian (A : ℝ → Matrix (Fin n) (Fin n) �
     (B : ℝ → Matrix (Fin n) (Fin m) ℝ) (hA : Continuous A) (hB : Continuous B)
     (hAb : ∃ M : ℝ, ∀ t i j, |A t i j| ≤ M) (hBb : ∃ M : ℝ, ∀ t i j, |B t i j| ≤ M)
     (T : ℝ) (hT : 0 < T) (t : ℝ) :
-    let E := stm A t (t + T) * B (t + T) * (B (t + T))ᵀ * (stm A t (t + T))ᵀ
+    let E := stateTransitionMatrix A t (t + T) * B (t + T) * (B (t + T))ᵀ *
+        (stateTransitionMatrix A t (t + T))ᵀ
     HasDerivAt (slidingGramian A B T)
       (A t * slidingGramian A B T t + slidingGramian A B T t * (A t)ᵀ + E - B t * (B t)ᵀ) t ∧
     E.PosSemidef := by
@@ -305,24 +312,34 @@ private theorem hasDerivAt_slidingGramian (A : ℝ → Matrix (Fin n) (Fin n) �
   intro E
   have hpc : IsPiecewiseContinuousOn Set.univ A :=
     isPiecewiseContinuousOn_of_continuousOn hA.continuousOn
-  have hmul : ∀ a b c : ℝ, stm A a b * stm A b c = stm A a c := fun a b c =>
-    stm_mul_stm Set.ordConnected_univ hpc trivial trivial trivial
-  have hd0 : ∀ s, HasDerivAt (fun u => stm A u 0) (A s * stm A s 0) s := fun s =>
-    hasDerivWithinAt_univ.1 (stm_hasDerivWithinAt_matrix Set.ordConnected_univ hpc trivial
-      trivial hA.continuousWithinAt)
-  have hc0 : Continuous fun τ => stm A 0 τ :=
-    continuousOn_univ.1 (stm_snd Set.ordConnected_univ hpc trivial).1
-  set h : ℝ → Matrix (Fin n) (Fin n) ℝ := fun τ => stm A 0 τ * (B τ * (B τ)ᵀ) * (stm A 0 τ)ᵀ
+  have hmul : ∀ a b c : ℝ, stateTransitionMatrix A a b * stateTransitionMatrix A b c =
+      stateTransitionMatrix A a c := fun a b c =>
+    stateTransitionMatrix_mul
+        (hpc.intervalIntegrable (Set.ordConnected_univ.uIcc_subset trivial trivial))
+            (hpc.intervalIntegrable (Set.ordConnected_univ.uIcc_subset trivial trivial))
+  have hd0 : ∀ s,
+      HasDerivAt (fun u => stateTransitionMatrix A u 0) (A s * stateTransitionMatrix A s 0) s :=
+          fun s =>
+    hasDerivWithinAt_univ.1
+        (hasDerivWithinAt_stateTransitionMatrix Set.ordConnected_univ
+            (hpc.locallyIntegrableOn Set.ordConnected_univ) trivial trivial hA.continuousWithinAt)
+  have hc0 : Continuous fun τ => stateTransitionMatrix A 0 τ :=
+    continuousOn_univ.1
+        (continuousOn_stateTransitionMatrix_snd Set.ordConnected_univ
+            (hpc.locallyIntegrableOn Set.ordConnected_univ) trivial)
+  set h : ℝ → Matrix (Fin n) (Fin n) ℝ := fun τ => stateTransitionMatrix A 0 τ * (B τ * (B τ)ᵀ) *
+      (stateTransitionMatrix A 0 τ)ᵀ
   have hhc : Continuous h :=
     (hc0.matrix_mul (hB.matrix_mul hB.matrix_transpose)).matrix_mul hc0.matrix_transpose
   set G : ℝ → Matrix (Fin n) (Fin n) ℝ :=
     fun u => Matrix.of fun k l => ∫ τ in u..(u + T), h τ k l
-  have hconj : ∀ a τ : ℝ, stm A a 0 * h τ * (stm A a 0)ᵀ =
-      stm A a τ * B τ * (B τ)ᵀ * (stm A a τ)ᵀ := by
+  have hconj : ∀ a τ : ℝ, stateTransitionMatrix A a 0 * h τ * (stateTransitionMatrix A a 0)ᵀ =
+      stateTransitionMatrix A a τ * B τ * (B τ)ᵀ * (stateTransitionMatrix A a τ)ᵀ := by
     intro a τ
     rw [← hmul a 0 τ]
     simp only [h, Matrix.transpose_mul, Matrix.mul_assoc]
-  have hW : slidingGramian A B T = fun u => stm A u 0 * G u * (stm A u 0)ᵀ := by
+  have hW : slidingGramian A B T = fun u => stateTransitionMatrix A u 0 * G u *
+      (stateTransitionMatrix A u 0)ᵀ := by
     funext u
     ext i j
     rw [← intervalIntegral_mul_mul_entry _ _ h hhc]
@@ -330,20 +347,25 @@ private theorem hasDerivAt_slidingGramian (A : ℝ → Matrix (Fin n) (Fin n) �
   have hG : HasDerivAt G (h (t + T) - h t) t := by
     refine hasDerivAt_pi.2 fun k => hasDerivAt_pi.2 fun l => ?_
     exact hasDerivAt_integral_sliding (hhc.matrix_elem k l) T t
-  have hT' : HasDerivAt (fun u => (stm A u 0)ᵀ) ((A t * stm A t 0)ᵀ) t :=
+  have hT' : HasDerivAt (fun u => (stateTransitionMatrix A u 0)ᵀ)
+      ((A t * stateTransitionMatrix A t 0)ᵀ) t :=
     transposeCLM.hasFDerivAt.comp_hasDerivAt t (hd0 t)
   have hder := ((hd0 t).mul hG).mul hT'
   refine ⟨?_, ?_⟩
   · rw [hW]
     convert hder using 1
     all_goals try rfl
-    have h1 : stm A t 0 * h (t + T) * (stm A t 0)ᵀ = E := hconj t (t + T)
-    have h2 : stm A t 0 * h t * (stm A t 0)ᵀ = B t * (B t)ᵀ := by
-      rw [hconj t t, stm_self, Matrix.one_mul, Matrix.transpose_one, Matrix.mul_one]
+    have h1 : stateTransitionMatrix A t 0 * h (t + T) * (stateTransitionMatrix A t 0)ᵀ = E :=
+        hconj t (t + T)
+    have h2 : stateTransitionMatrix A t 0 * h t * (stateTransitionMatrix A t 0)ᵀ = B t * (B t)ᵀ :=
+        by
+      rw [hconj t t, stateTransitionMatrix_self, Matrix.one_mul, Matrix.transpose_one,
+          Matrix.mul_one]
     rw [← h1, ← h2, Matrix.transpose_mul]
     simp only [Pi.mul_apply, Matrix.mul_sub, Matrix.sub_mul, Matrix.add_mul, Matrix.mul_assoc]
     abel
-  · have hE : E = (stm A t (t + T) * B (t + T)) * (stm A t (t + T) * B (t + T))ᴴ := by
+  · have hE : E = (stateTransitionMatrix A t (t + T) * B (t + T)) *
+      (stateTransitionMatrix A t (t + T) * B (t + T))ᴴ := by
       rw [Matrix.conjTranspose_eq_transpose_of_trivial, Matrix.transpose_mul]
       simp only [E, Matrix.mul_assoc]
     rw [hE]
@@ -1338,7 +1360,8 @@ lemma slidingGramian_transpose (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
   simp only [Matrix.transpose_apply, slidingGramian, Matrix.of_apply]
   congr 1
   funext τ
-  rw [← Matrix.transpose_apply (stm A t τ * B τ * (B τ)ᵀ * (stm A t τ)ᵀ) i j]
+  rw [← Matrix.transpose_apply (stateTransitionMatrix A t τ * B τ * (B τ)ᵀ *
+      (stateTransitionMatrix A t τ)ᵀ) i j]
   simp only [Matrix.transpose_mul, Matrix.transpose_transpose, Matrix.mul_assoc]
 
 /-- Helper (no book label, l17:thm:ltv): a solution of `ẋ = A(t)x` on `[t₀, ∞)` with `A`
@@ -1349,13 +1372,15 @@ lemma IsLTVSolutionOn.hasDerivWithinAt_of_continuous {A : ℝ → Matrix (Fin n)
   have hpc : IsPiecewiseContinuousOn (Set.Ici t₀) A :=
     isPiecewiseContinuousOn_of_continuousOn hA.continuousOn
   have hI := Set.ordConnected_Ici (a := t₀)
-  have hd := stm_hasDerivWithinAt_matrix hI hpc Set.self_mem_Ici (Set.mem_Ici.2 ht)
-    hA.continuousWithinAt
+  have hd := hasDerivWithinAt_stateTransitionMatrix hI (hpc.locallyIntegrableOn hI)
+      Set.self_mem_Ici (Set.mem_Ici.2 ht) hA.continuousWithinAt
   have hd' := hasDerivWithinAt_mulVec hd (hasDerivWithinAt_const t (Set.Ici t₀) (x t₀))
   rw [Matrix.mulVec_zero, add_zero, ← mulVec_mulVec,
-    ← ltvSolution_eq_stm_mulVec hI hpc Set.self_mem_Ici hx (Set.mem_Ici.2 ht)] at hd'
-  exact hd'.congr (fun s hs => ltvSolution_eq_stm_mulVec hI hpc Set.self_mem_Ici hx hs)
-    (ltvSolution_eq_stm_mulVec hI hpc Set.self_mem_Ici hx (Set.mem_Ici.2 ht))
+    ← ltvSolution_eq_stateTransitionMatrix_mulVec hI hpc Set.self_mem_Ici hx
+      (Set.mem_Ici.2 ht)] at hd'
+  exact hd'.congr
+      (fun s hs => ltvSolution_eq_stateTransitionMatrix_mulVec hI hpc Set.self_mem_Ici hx hs)
+    (ltvSolution_eq_stateTransitionMatrix_mulVec hI hpc Set.self_mem_Ici hx (Set.mem_Ici.2 ht))
 
 /-- `l17:thm:ltv` Let `A(·)`, `B(·)` be continuous (and bounded, §17.6.1), let
 `ẋ = A(t)x + B(t)u` be uniformly controllable with horizon `T` (constants `c₁`, `c₂`), and
@@ -1376,7 +1401,7 @@ private theorem gramian_feedback_ltv (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     ∀ (t₀ : ℝ) (x : ℝ → Fin n → ℝ), IsLTVSolutionOn (Set.Ici t₀) (fun t => A t + B t * K t) x →
       ∀ t, t₀ ≤ t →
         let w₁ := (B t)ᵀ *ᵥ (H t *ᵥ x t)
-        let w₂ := (B (t + T))ᵀ *ᵥ ((stm A t (t + T))ᵀ *ᵥ (H t *ᵥ x t))
+        let w₂ := (B (t + T))ᵀ *ᵥ ((stateTransitionMatrix A t (t + T))ᵀ *ᵥ (H t *ᵥ x t))
         HasDerivWithinAt (fun s => x s ⬝ᵥ (H s *ᵥ x s)) (-(w₁ ⬝ᵥ w₁) - w₂ ⬝ᵥ w₂)
           (Set.Ici t₀) t ∧
         -(w₁ ⬝ᵥ w₁) - w₂ ⬝ᵥ w₂ ≤ 0 ∧
@@ -1386,7 +1411,8 @@ private theorem gramian_feedback_ltv (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
   set W := slidingGramian A B T with hWdef
   set Acl : ℝ → Matrix (Fin n) (Fin n) ℝ := fun t => A t + B t * K t
   set E : ℝ → Matrix (Fin n) (Fin n) ℝ :=
-    fun s => stm A s (s + T) * B (s + T) * (B (s + T))ᵀ * (stm A s (s + T))ᵀ
+    fun s => stateTransitionMatrix A s (s + T) * B (s + T) * (B (s + T))ᵀ *
+        (stateTransitionMatrix A s (s + T))ᵀ
   have hWs : ∀ s, (W s)ᵀ = W s := slidingGramian_transpose A B T
   have hdd : ∀ {k : ℕ} (z : Fin k → ℝ), 0 ≤ z ⬝ᵥ z := fun z => by
     simpa using dotProduct_self_star_nonneg z
@@ -1437,10 +1463,11 @@ private theorem gramian_feedback_ltv (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     rw [dotProduct_mulVec, ← mulVec_transpose, hHs]
   have hval : ∀ s, x s ⬝ᵥ (((Acl s)ᵀ * H s + H s * Acl s + H' s) *ᵥ x s) =
       -(((B s)ᵀ *ᵥ (H s *ᵥ x s)) ⬝ᵥ ((B s)ᵀ *ᵥ (H s *ᵥ x s))) -
-        ((B (s + T))ᵀ *ᵥ ((stm A s (s + T))ᵀ *ᵥ (H s *ᵥ x s))) ⬝ᵥ
-          ((B (s + T))ᵀ *ᵥ ((stm A s (s + T))ᵀ *ᵥ (H s *ᵥ x s))) := by
+        ((B (s + T))ᵀ *ᵥ ((stateTransitionMatrix A s (s + T))ᵀ *ᵥ (H s *ᵥ x s))) ⬝ᵥ
+          ((B (s + T))ᵀ *ᵥ ((stateTransitionMatrix A s (s + T))ᵀ *ᵥ (H s *ᵥ x s))) := by
     intro s
-    have hE : E s = (stm A s (s + T) * B (s + T)) * (stm A s (s + T) * B (s + T))ᵀ := by
+    have hE : E s = (stateTransitionMatrix A s (s + T) * B (s + T)) *
+        (stateTransitionMatrix A s (s + T) * B (s + T))ᵀ := by
       simp only [E, Matrix.transpose_mul, Matrix.mul_assoc]
     have key : ∀ G : Matrix (Fin n) (Fin n) ℝ, x s ⬝ᵥ ((H s * G * H s) *ᵥ x s) =
         (H s *ᵥ x s) ⬝ᵥ (G *ᵥ (H s *ᵥ x s)) := fun G => by
@@ -1457,7 +1484,7 @@ private theorem gramian_feedback_ltv (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
   have hneg : ∀ s, x s ⬝ᵥ (((Acl s)ᵀ * H s + H s * Acl s + H' s) *ᵥ x s) ≤ 0 := fun s => by
     rw [hval]
     nlinarith [hdd ((B s)ᵀ *ᵥ (H s *ᵥ x s)),
-      hdd ((B (s + T))ᵀ *ᵥ ((stm A s (s + T))ᵀ *ᵥ (H s *ᵥ x s)))]
+      hdd ((B (s + T))ᵀ *ᵥ ((stateTransitionMatrix A s (s + T))ᵀ *ᵥ (H s *ᵥ x s)))]
   intro t ht w₁ w₂
   have hVt := hV t ht
   rw [hval] at hVt
@@ -1488,9 +1515,10 @@ lemma inv_smul_one_of_ne {c : ℝ} (hc : c ≠ 0) :
 
 /-- Helper (no book label, l17:cor:rate): shifting `A` by `γI` scales the transition matrix,
 `Φ_{A+γI}(t, τ) = e^{γ(t - τ)}Φ_A(t, τ)`. -/
-lemma stm_add_smul_one (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (hA : Continuous A) (γ t τ : ℝ) :
-    stm (fun s => A s + γ • (1 : Matrix (Fin n) (Fin n) ℝ)) t τ =
-      Real.exp (γ * (t - τ)) • stm A t τ := by
+lemma stateTransitionMatrix_add_smul_one
+    (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (hA : Continuous A) (γ t τ : ℝ) :
+    stateTransitionMatrix (fun s => A s + γ • (1 : Matrix (Fin n) (Fin n) ℝ)) t τ =
+      Real.exp (γ * (t - τ)) • stateTransitionMatrix A t τ := by
   have hpc : IsPiecewiseContinuousOn Set.univ A :=
     isPiecewiseContinuousOn_of_continuousOn hA.continuousOn
   set e : ℝ → ℝ := fun s => Real.exp (γ * s)
@@ -1509,7 +1537,8 @@ lemma stm_add_smul_one (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (hA : Continuous
       have h1 : HasDerivAt e (e s * (γ * 1)) s :=
         (Real.hasDerivAt_exp _).comp s ((hasDerivAt_id s).const_mul γ)
       exact (h1.smul_const (1 : Matrix (Fin n) (Fin n) ℝ)).hasDerivWithinAt
-  have h := stm_change_of_variables Set.univ Set.ordConnected_univ A hpc P P' hPc.continuousOn
+  have h := stateTransitionMatrix_change_of_variables Set.univ Set.ordConnected_univ A hpc P P'
+      hPc.continuousOn
     hPinv ∅ (by simp) hP' (isPiecewiseContinuousOn_of_continuousOn hP'c.continuousOn) t trivial
     τ trivial
   have hfun : (fun s => P' s * (P s)⁻¹ + P s * A s * (P s)⁻¹) =
@@ -1550,10 +1579,13 @@ lemma dotProduct_of_integral_mulVec (g : ℝ → Matrix (Fin n) (Fin n) ℝ) (hg
 `τ`. -/
 lemma continuous_slidingGramian_integrand (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (B : ℝ → Matrix (Fin n) (Fin m) ℝ) (hA : Continuous A) (hB : Continuous B) (t : ℝ) :
-    Continuous fun τ => stm A t τ * B τ * (B τ)ᵀ * (stm A t τ)ᵀ := by
-  have hc : Continuous fun τ => stm A t τ :=
-    continuousOn_univ.1 (stm_snd Set.ordConnected_univ
-      (isPiecewiseContinuousOn_of_continuousOn hA.continuousOn) trivial).1
+    Continuous fun τ => stateTransitionMatrix A t τ * B τ * (B τ)ᵀ *
+        (stateTransitionMatrix A t τ)ᵀ := by
+  have hc : Continuous fun τ => stateTransitionMatrix A t τ :=
+    continuousOn_univ.1
+        (continuousOn_stateTransitionMatrix_snd Set.ordConnected_univ
+            ((isPiecewiseContinuousOn_of_continuousOn hA.continuousOn).locallyIntegrableOn
+                Set.ordConnected_univ) trivial)
   exact ((hc.matrix_mul hB).matrix_mul hB.matrix_transpose).matrix_mul hc.matrix_transpose
 
 /-- Helper (no book label, l17:cor:rate): `W̄_T^{(γ)}` for `(A, B)` is the sliding Gramian of
@@ -1563,7 +1595,8 @@ lemma weightedSlidingGramian_eq (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     weightedSlidingGramian A B T γ t =
       slidingGramian (fun s => A s + γ • (1 : Matrix (Fin n) (Fin n) ℝ)) B T t := by
   ext i j
-  simp only [weightedSlidingGramian, slidingGramian, Matrix.of_apply, stm_add_smul_one A hA]
+  simp only [weightedSlidingGramian, slidingGramian, Matrix.of_apply,
+      stateTransitionMatrix_add_smul_one A hA]
   congr 1
   funext τ
   simp only [Matrix.smul_mul, Matrix.mul_smul, Matrix.transpose_smul, Matrix.smul_apply,
@@ -1619,16 +1652,17 @@ lemma isUniformlyControllable_shift (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
   have hE1 : Real.exp (-2 * γ * T) ≤ 1 := Real.exp_le_one_iff.2 (by nlinarith)
   refine isUniformlyControllable_of_quad_bounds (mul_pos (Real.exp_pos _) hc₁)
     ((mul_le_of_le_one_left hc₁.le hE1).trans hc₁₂) fun t v => ?_
-  set M : ℝ → Matrix (Fin n) (Fin n) ℝ := fun τ => stm A t τ * B τ * (B τ)ᵀ * (stm A t τ)ᵀ
+  set M : ℝ → Matrix (Fin n) (Fin n) ℝ := fun τ => stateTransitionMatrix A t τ * B τ * (B τ)ᵀ *
+      (stateTransitionMatrix A t τ)ᵀ
   have hMc : Continuous M := continuous_slidingGramian_integrand A B hA hB t
   set q : ℝ → ℝ := fun τ => v ⬝ᵥ (M τ *ᵥ v)
   have hqc : Continuous q := continuous_const.dotProduct (hMc.matrix_mulVec continuous_const)
   have hq0 : ∀ τ, 0 ≤ q τ := fun τ => by
-    have : M τ = (stm A t τ * B τ) * (stm A t τ * B τ)ᵀ := by
+    have : M τ = (stateTransitionMatrix A t τ * B τ) * (stateTransitionMatrix A t τ * B τ)ᵀ := by
       simp only [M, Matrix.transpose_mul, Matrix.mul_assoc]
     simp only [q]
     rw [this, dotProduct_mul_transpose_mulVec]
-    simpa using dotProduct_self_star_nonneg ((stm A t τ * B τ)ᵀ *ᵥ v)
+    simpa using dotProduct_self_star_nonneg ((stateTransitionMatrix A t τ * B τ)ᵀ *ᵥ v)
   set w : ℝ → ℝ := fun τ => Real.exp (2 * γ * (t - τ))
   have hwc : Continuous w := Real.continuous_exp.comp (continuous_const.mul
     (continuous_const.sub continuous_id))
@@ -3104,7 +3138,8 @@ theorem isHurwitz_gramian_feedback (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix 
 /-- For continuous `A(·)`, `B(·)` with bounded entries and a horizon `T > 0`, the sliding-window
 Gramian `W̄_T(t)` (`slidingGramian`) is differentiable at every `t`, with
 `(d/dt)W̄_T(t) = A(t)W̄_T(t) + W̄_T(t)A(t)ᵀ + E(t) - B(t)B(t)ᵀ`, where
-`E(t) = Φ(t, t + T)B(t + T)B(t + T)ᵀΦ(t, t + T)ᵀ` and `Φ = stm A`. The derivative is taken in
+`E(t) = Φ(t, t + T)B(t + T)B(t + T)ᵀΦ(t, t + T)ᵀ` and `Φ =
+    stateTransitionMatrix A`. The derivative is taken in
 the `linftyOp` norm on matrices.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
@@ -3114,7 +3149,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (latexEnv := "lemma")
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ and
     $B : \mathbb{R} \to \mathbb{R}^{n\times m}$ be continuous with bounded entries, with state
-    transition matrix $\Phi$ (\cref{def:stm}), let $T > 0$ and $t \in \mathbb{R}$, and let
+    transition matrix $\Phi$ (\cref{def:stateTransitionMatrix}),
+        let $T > 0$ and $t \in \mathbb{R}$, and let
     $\bar W_T$ be the sliding-window Gramian (\cref{def:slidingGramian}). Then $\bar W_T$ is
     differentiable at $t$ and
     \[
@@ -3136,7 +3172,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     h(\tau) = \Phi(0, \tau)B(\tau)B(\tau)^{\mathsf{T}}\Phi(0, \tau)^{\mathsf{T}} ,
     \]
     with $h$ continuous. Then $\dot G(t) = h(t + T) - h(t)$, and
-    $\partial_t\Phi(t, 0) = A(t)\Phi(t, 0)$ (\cref{thm:stm-hasDerivWithinAt-matrix}). The
+    $\partial_t\Phi(t, 0) = A(t)\Phi(t, 0)$ (\cref{thm:hasDerivWithinAt-stateTransitionMatrix}). The
     product rule gives
     $\dot{\bar W}_T(t) = A(t)\bar W_T(t) + \bar W_T(t)A(t)^{\mathsf{T}}
     + \Phi(t, 0)(h(t + T) - h(t))\Phi(t, 0)^{\mathsf{T}}$, and the last term is
@@ -3145,7 +3181,8 @@ theorem hasDerivAt_slidingGramian_of_continuous (A : ℝ → Matrix (Fin n) (Fin
     (B : ℝ → Matrix (Fin n) (Fin m) ℝ) (hA : Continuous A) (hB : Continuous B)
     (hAb : ∃ M : ℝ, ∀ t i j, |A t i j| ≤ M) (hBb : ∃ M : ℝ, ∀ t i j, |B t i j| ≤ M)
     (T : ℝ) (hT : 0 < T) (t : ℝ) :
-    let E := stm A t (t + T) * B (t + T) * (B (t + T))ᵀ * (stm A t (t + T))ᵀ
+    let E := stateTransitionMatrix A t (t + T) * B (t + T) * (B (t + T))ᵀ *
+        (stateTransitionMatrix A t (t + T))ᵀ
     HasDerivAt (slidingGramian A B T)
       (A t * slidingGramian A B T t + slidingGramian A B T t * (A t)ᵀ + E - B t * (B t)ᵀ) t := by
   intro E
@@ -3168,7 +3205,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (latexEnv := "lemma")
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ and
     $B : \mathbb{R} \to \mathbb{R}^{n\times m}$ be continuous with bounded entries, with state
-    transition matrix $\Phi$ (\cref{def:stm}), let $T > 0$, and let $\dot x = A(t)x + B(t)u$ be
+    transition matrix $\Phi$ (\cref{def:stateTransitionMatrix}), let $T > 0$, and let $\dot x =
+        A(t)x + B(t)u$ be
     uniformly controllable with horizon $T$ and constants $c_1$, $c_2$
     (\cref{def:isUniformlyControllable}). Put $H(t) = \bar W_T(t)^{-1}$
     (\cref{def:slidingGramian}) and
@@ -3193,7 +3231,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \dot H = -HA - A^{\mathsf{T}} H - HEH + HBB^{\mathsf{T}} H ,
     \]
     with $E$ as there. With $A_K = A - BB^{\mathsf{T}} H$ and
-    $\dot x = A_Kx$ (\cref{thm:stm-hasDerivWithinAt-matrix}),
+    $\dot x = A_Kx$ (\cref{thm:hasDerivWithinAt-stateTransitionMatrix}),
     \[
     \dot V = x^{\mathsf{T}}(A_K^{\mathsf{T}} H + HA_K + \dot H)x
     = -x^{\mathsf{T}} HBB^{\mathsf{T}} Hx - x^{\mathsf{T}} HEHx ,
@@ -3209,7 +3247,7 @@ theorem hasDerivWithinAt_quadForm_inv_slidingGramian (A : ℝ → Matrix (Fin n)
     ∀ (t₀ : ℝ) (x : ℝ → Fin n → ℝ), IsLTVSolutionOn (Set.Ici t₀) (fun t => A t + B t * K t) x →
       ∀ t, t₀ ≤ t →
         let w₁ := (B t)ᵀ *ᵥ (H t *ᵥ x t)
-        let w₂ := (B (t + T))ᵀ *ᵥ ((stm A t (t + T))ᵀ *ᵥ (H t *ᵥ x t))
+        let w₂ := (B (t + T))ᵀ *ᵥ ((stateTransitionMatrix A t (t + T))ᵀ *ᵥ (H t *ᵥ x t))
         HasDerivWithinAt (fun s => x s ⬝ᵥ (H s *ᵥ x s)) (-(w₁ ⬝ᵥ w₁) - w₂ ⬝ᵥ w₂)
           (Set.Ici t₀) t := by
   intro H K t₀ x hx t ht w₁ w₂

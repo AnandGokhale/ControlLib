@@ -3321,9 +3321,11 @@ theorem controllability_tfae_jordan (A : Matrix (Fin n) (Fin n) ℝ)
     exact (controllableOn_iff_linearIndependent_jordanLastRows A B M hM hJ hT).2 (H M hM hJ)
 
 /-- The state at time `t₁` of `ẋ = A(t)x + B(t)u` from `x(t₀) = x₀`, by the variation-of-constants
-formula `Φ(t₁, t₀)x₀ + ∫_{t₀}^{t₁} Φ(t₁, τ)B(τ)u(τ) dτ`, with `Φ = stm A`. For `A`, `B`, `u`
+formula `Φ(t₁, t₀)x₀ + ∫_{t₀}^{t₁} Φ(t₁, τ)B(τ)u(τ) dτ`, with `Φ =
+    stateTransitionMatrix A`. For `A`, `B`, `u`
 piecewise continuous it is the value at `t₁` of the solution (Theorem 8.7,
-`isLTVForcedSolutionOn_stm_mulVec_add_integral`). ControlLib's `ContinuousLTV.forcedResponse` is
+`isLTVForcedSolutionOn_stateTransitionMatrix_mulVec_add_integral`). ControlLib's
+    `ContinuousLTV.forcedResponse` is
 the same formula for operator-valued, continuous `A`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
@@ -3332,7 +3334,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (title := "Final state of a time-varying system")
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ and
     $B : \mathbb{R} \to \mathbb{R}^{n\times m}$, with state transition matrix $\Phi$
-    (\cref{def:stm}), let $t_0, t_1 \in \mathbb{R}$, $x_0 \in \mathbb{R}^n$ and
+    (\cref{def:stateTransitionMatrix}), let $t_0, t_1 \in \mathbb{R}$, $x_0 \in \mathbb{R}^n$ and
     $u : \mathbb{R} \to \mathbb{R}^m$. The \emph{final state} at $t_1$ from $x(t_0) = x_0$ under
     $u$ is
     \[
@@ -3340,7 +3342,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \]
     For $A$, $B$, $u$ piecewise continuous it is the value at $t_1$ of the solution of
     $\dot x = A(t)x + B(t)u$, $x(t_0) = x_0$
-    (\cref{thm:isLTVForcedSolutionOn-stm-mulVec-add-integral}).
+    (\cref{thm:isLTVForcedSolutionOn-stateTransitionMatrix-mulVec-add-integral}).
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Definition~13.4 and Theorem~8.7.
@@ -3348,7 +3350,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 noncomputable def ltvFinalState (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (B : ℝ → Matrix (Fin n) (Fin m) ℝ) (t₀ t₁ : ℝ) (x₀ : Fin n → ℝ) (u : ℝ → Fin m → ℝ) :
     Fin n → ℝ :=
-  stm A t₁ t₀ *ᵥ x₀ + ∫ τ in t₀..t₁, stm A t₁ τ *ᵥ (B τ *ᵥ u τ)
+  stateTransitionMatrix A t₁ t₀ *ᵥ x₀ + ∫ τ in t₀..t₁, stateTransitionMatrix A t₁ τ *ᵥ (B τ *ᵥ u τ)
 
 /-- `ẋ = A(t)x + B(t)u` is controllable on `[t₀, t₁]`: for every `x(t₀)` and every `x(t₁)` some
 input piecewise continuous on `[t₀, t₁]` steers the one to the other (`ltvFinalState`). The book's
@@ -3382,7 +3384,7 @@ def LTVControllableOn (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (B : ℝ → Matr
 
 /-- The controllability Gramian of `ẋ = A(t)x + B(t)u` on `[t₀, t₁]`:
 `W_c(t₀, t₁) = ∫_{t₀}^{t₁} Φ(t₁, τ)B(τ)B(τ)ᵀΦ(t₁, τ)ᵀ dτ`, integrated entrywise, with
-`Φ = stm A`.
+`Φ = stateTransitionMatrix A`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 13.5. -/
@@ -3390,7 +3392,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (title := "Controllability Gramian of a time-varying system")
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ and
     $B : \mathbb{R} \to \mathbb{R}^{n\times m}$, with state transition matrix $\Phi$
-    (\cref{def:stm}), and $t_0, t_1 \in \mathbb{R}$. The \emph{controllability Gramian} on
+    (\cref{def:stateTransitionMatrix}), and $t_0,
+        t_1 \in \mathbb{R}$. The \emph{controllability Gramian} on
     $[t_0, t_1]$ is
     \[
     W_c(t_0, t_1) = \int_{t_0}^{t_1}\Phi(t_1, \tau)B(\tau)B(\tau)^{\mathsf T}
@@ -3403,7 +3406,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)]
 noncomputable def ltvGramian (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (B : ℝ → Matrix (Fin n) (Fin m) ℝ) (t₀ t₁ : ℝ) : Matrix (Fin n) (Fin n) ℝ :=
-  Matrix.of fun i j => ∫ τ in t₀..t₁, (stm A t₁ τ * B τ * (B τ)ᵀ * (stm A t₁ τ)ᵀ) i j
+  Matrix.of fun i j => ∫ τ in t₀..t₁,
+      (stateTransitionMatrix A t₁ τ * B τ * (B τ)ᵀ * (stateTransitionMatrix A t₁ τ)ᵀ) i j
 
 open Set in
 /-- Helper (no book label, l13:thm:ltv, l14:thm:ltv): for piecewise continuous `u`, `v` on
@@ -3435,12 +3439,14 @@ open Set in
 theorem ltv_pwc_pair (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (B : ℝ → Matrix (Fin n) (Fin m) ℝ)
     {t₀ t₁ : ℝ} (ht : t₀ ≤ t₁) (hA : IsPiecewiseContinuousOn (Icc t₀ t₁) A)
     (hB : IsPiecewiseContinuousOn (Icc t₀ t₁) B) :
-    IsPiecewiseContinuousOn (Icc t₀ t₁) (fun τ => (stm A t₁ τ, B τ)) :=
+    IsPiecewiseContinuousOn (Icc t₀ t₁) (fun τ => (stateTransitionMatrix A t₁ τ, B τ)) :=
   (isPiecewiseContinuousOn_of_continuousOn
-    (stm_snd ordConnected_Icc hA ⟨ht, le_rfl⟩).1).prodMk hB
+    (continuousOn_stateTransitionMatrix_snd ordConnected_Icc
+        (hA.locallyIntegrableOn ordConnected_Icc) ⟨ht, le_rfl⟩)).prodMk hB
 
 /-- Helper (no book label, l13:thm:ltv): `vᵀΦBu = (BᵀΦᵀv)ᵀu`. -/
-theorem dotProduct_stm_mulVec (Φ : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
+theorem dotProduct_stateTransitionMatrix_mulVec (Φ : Matrix (Fin n) (Fin n) ℝ)
+    (B : Matrix (Fin n) (Fin m) ℝ)
     (v : Fin n → ℝ) (u : Fin m → ℝ) :
     v ⬝ᵥ (Φ *ᵥ (B *ᵥ u)) = (Bᵀ *ᵥ (Φᵀ *ᵥ v)) ⬝ᵥ u := by
   rw [dotProduct_mulVec, dotProduct_mulVec, mulVec_transpose, mulVec_transpose, vecMul_vecMul]
@@ -3452,17 +3458,23 @@ theorem ltvGramian_mulVec (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (B : ℝ → 
     {t₀ t₁ : ℝ} (ht : t₀ ≤ t₁) (hA : IsPiecewiseContinuousOn (Icc t₀ t₁) A)
     (hB : IsPiecewiseContinuousOn (Icc t₀ t₁) B) (w : Fin n → ℝ) :
     ltvGramian A B t₀ t₁ *ᵥ w =
-      ∫ τ in t₀..t₁, stm A t₁ τ *ᵥ (B τ *ᵥ ((B τ)ᵀ *ᵥ ((stm A t₁ τ)ᵀ *ᵥ w))) := by
+      ∫ τ in t₀..t₁, stateTransitionMatrix A t₁ τ *ᵥ
+          (B τ *ᵥ ((B τ)ᵀ *ᵥ ((stateTransitionMatrix A t₁ τ)ᵀ *ᵥ w))) := by
   have hp := ltv_pwc_pair A B ht hA hB
   ext i
   have hM : ∀ j, IntervalIntegrable
-      (fun τ => (stm A t₁ τ * B τ * (B τ)ᵀ * (stm A t₁ τ)ᵀ) i j) volume t₀ t₁ := fun j =>
+      (fun τ => (stateTransitionMatrix A t₁ τ * B τ * (B τ)ᵀ *
+          (stateTransitionMatrix A t₁ τ)ᵀ) i j) volume t₀ t₁ := fun j =>
     hp.intervalIntegrable_comp ht
       (g := fun q : Matrix (Fin n) (Fin n) ℝ × Matrix (Fin n) (Fin m) ℝ =>
         (q.1 * q.2 * q.2ᵀ * q.1ᵀ) i j) (by fun_prop)
   calc (ltvGramian A B t₀ t₁ *ᵥ w) i
-      = ∑ j, (∫ τ in t₀..t₁, (stm A t₁ τ * B τ * (B τ)ᵀ * (stm A t₁ τ)ᵀ) i j) * w j := rfl
-    _ = ∫ τ in t₀..t₁, ∑ j, (stm A t₁ τ * B τ * (B τ)ᵀ * (stm A t₁ τ)ᵀ) i j * w j := by
+      = ∑ j, (∫ τ in t₀..t₁,
+          (stateTransitionMatrix A t₁ τ * B τ * (B τ)ᵀ * (stateTransitionMatrix A t₁ τ)ᵀ) i j) *
+              w j := rfl
+    _ = ∫ τ in t₀..t₁, ∑ j,
+        (stateTransitionMatrix A t₁ τ * B τ * (B τ)ᵀ * (stateTransitionMatrix A t₁ τ)ᵀ) i j *
+            w j := by
       rw [intervalIntegral.integral_finsetSum fun j _ => (hM j).mul_const (w j)]
       simp only [intervalIntegral.integral_mul_const]
     _ = _ := by
@@ -3480,13 +3492,13 @@ theorem ltv_dotProduct_integral (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (B : ℝ → Matrix (Fin n) (Fin m) ℝ) {t₀ t₁ : ℝ} (ht : t₀ ≤ t₁)
     (hA : IsPiecewiseContinuousOn (Icc t₀ t₁) A) (hB : IsPiecewiseContinuousOn (Icc t₀ t₁) B)
     {u : ℝ → Fin m → ℝ} (hu : IsPiecewiseContinuousOn (Icc t₀ t₁) u) (v : Fin n → ℝ) :
-    v ⬝ᵥ (∫ τ in t₀..t₁, stm A t₁ τ *ᵥ (B τ *ᵥ u τ)) =
-      ∫ τ in t₀..t₁, ((B τ)ᵀ *ᵥ ((stm A t₁ τ)ᵀ *ᵥ v)) ⬝ᵥ u τ := by
+    v ⬝ᵥ (∫ τ in t₀..t₁, stateTransitionMatrix A t₁ τ *ᵥ (B τ *ᵥ u τ)) =
+      ∫ τ in t₀..t₁, ((B τ)ᵀ *ᵥ ((stateTransitionMatrix A t₁ τ)ᵀ *ᵥ v)) ⬝ᵥ u τ := by
   have hp := (ltv_pwc_pair A B ht hA hB).prodMk hu
   rw [dotProduct_intervalIntegral v (hp.intervalIntegrable_vec ht
     (g := fun q : (Matrix (Fin n) (Fin n) ℝ × Matrix (Fin n) (Fin m) ℝ) × (Fin m → ℝ) =>
       q.1.1 *ᵥ (q.1.2 *ᵥ q.2)) (by fun_prop))]
-  exact intervalIntegral.integral_congr fun τ _ => dotProduct_stm_mulVec _ _ _ _
+  exact intervalIntegral.integral_congr fun τ _ => dotProduct_stateTransitionMatrix_mulVec _ _ _ _
 
 open Set in
 /-- Helper (no book label, l13:thm:ltv): if `W_c(t₀, t₁)` is invertible, the input
@@ -3495,13 +3507,13 @@ theorem ltv_uStar_spec (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (B : ℝ → Mat
     {t₀ t₁ : ℝ} (ht : t₀ ≤ t₁) (hA : IsPiecewiseContinuousOn (Icc t₀ t₁) A)
     (hB : IsPiecewiseContinuousOn (Icc t₀ t₁) B) (hW : IsUnit (ltvGramian A B t₀ t₁).det)
     (x₀ x₁ : Fin n → ℝ) :
-    IsPiecewiseContinuousOn (Icc t₀ t₁) (fun t => (B t)ᵀ *ᵥ ((stm A t₁ t)ᵀ *ᵥ
-      ((ltvGramian A B t₀ t₁)⁻¹ *ᵥ (x₁ - stm A t₁ t₀ *ᵥ x₀)))) ∧
-    ltvFinalState A B t₀ t₁ x₀ (fun t => (B t)ᵀ *ᵥ ((stm A t₁ t)ᵀ *ᵥ
-      ((ltvGramian A B t₀ t₁)⁻¹ *ᵥ (x₁ - stm A t₁ t₀ *ᵥ x₀)))) = x₁ := by
+    IsPiecewiseContinuousOn (Icc t₀ t₁) (fun t => (B t)ᵀ *ᵥ ((stateTransitionMatrix A t₁ t)ᵀ *ᵥ
+      ((ltvGramian A B t₀ t₁)⁻¹ *ᵥ (x₁ - stateTransitionMatrix A t₁ t₀ *ᵥ x₀)))) ∧
+    ltvFinalState A B t₀ t₁ x₀ (fun t => (B t)ᵀ *ᵥ ((stateTransitionMatrix A t₁ t)ᵀ *ᵥ
+      ((ltvGramian A B t₀ t₁)⁻¹ *ᵥ (x₁ - stateTransitionMatrix A t₁ t₀ *ᵥ x₀)))) = x₁ := by
   refine ⟨(ltv_pwc_pair A B ht hA hB).comp
     (g := fun q : Matrix (Fin n) (Fin n) ℝ × Matrix (Fin n) (Fin m) ℝ => q.2ᵀ *ᵥ (q.1ᵀ *ᵥ
-      ((ltvGramian A B t₀ t₁)⁻¹ *ᵥ (x₁ - stm A t₁ t₀ *ᵥ x₀)))) (by fun_prop), ?_⟩
+      ((ltvGramian A B t₀ t₁)⁻¹ *ᵥ (x₁ - stateTransitionMatrix A t₁ t₀ *ᵥ x₀)))) (by fun_prop), ?_⟩
   rw [ltvFinalState, ← ltvGramian_mulVec A B ht hA hB, mulVec_mulVec, mul_nonsing_inv _ hW,
     one_mulVec]
   abel
@@ -3514,8 +3526,8 @@ theorem ltv_uStar_dot (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (B : ℝ → Matr
     (hB : IsPiecewiseContinuousOn (Icc t₀ t₁) B) (x₀ x₁ w : Fin n → ℝ)
     {u : ℝ → Fin m → ℝ} (hu : IsPiecewiseContinuousOn (Icc t₀ t₁) u)
     (hux : ltvFinalState A B t₀ t₁ x₀ u = x₁) :
-    ∫ t in t₀..t₁, ((B t)ᵀ *ᵥ ((stm A t₁ t)ᵀ *ᵥ w)) ⬝ᵥ u t =
-      (x₁ - stm A t₁ t₀ *ᵥ x₀) ⬝ᵥ w := by
+    ∫ t in t₀..t₁, ((B t)ᵀ *ᵥ ((stateTransitionMatrix A t₁ t)ᵀ *ᵥ w)) ⬝ᵥ u t =
+      (x₁ - stateTransitionMatrix A t₁ t₀ *ᵥ x₀) ⬝ᵥ w := by
   rw [← ltv_dotProduct_integral A B ht hA hB hu w, dotProduct_comm, ← hux, ltvFinalState,
     add_sub_cancel_left]
 
@@ -3563,7 +3575,7 @@ theorem ltvControllableOn_iff_ltvGramian (A : ℝ → Matrix (Fin n) (Fin n) ℝ
       rwa [isUnit_iff_ne_zero, not_not] at hW
     obtain ⟨v, hv, hWv⟩ := exists_mulVec_eq_zero_iff.2 hdet
     obtain ⟨u, hu, hux⟩ := hc 0 v
-    set g : ℝ → Fin m → ℝ := fun τ => (B τ)ᵀ *ᵥ ((stm A t₁ τ)ᵀ *ᵥ v) with hgdef
+    set g : ℝ → Fin m → ℝ := fun τ => (B τ)ᵀ *ᵥ ((stateTransitionMatrix A t₁ τ)ᵀ *ᵥ v) with hgdef
     have hg : IsPiecewiseContinuousOn (Set.Icc t₀ t₁) g := (ltv_pwc_pair A B ht.le hA hB).comp
       (g := fun q : Matrix (Fin n) (Fin n) ℝ × Matrix (Fin n) (Fin m) ℝ => q.2ᵀ *ᵥ (q.1ᵀ *ᵥ v))
       (by fun_prop)
@@ -3573,7 +3585,7 @@ theorem ltvControllableOn_iff_ltvGramian (A : ℝ → Matrix (Fin n) (Fin n) ℝ
     obtain ⟨S, hS⟩ := (hg.comp (g := fun x : Fin m → ℝ => x ⬝ᵥ x)
       (by fun_prop)).eq_zero_of_integral_eq_zero ht
       (fun t _ => dotProduct_self_nonneg' (g t)) h1
-    have hL : ∫ τ in t₀..t₁, stm A t₁ τ *ᵥ (B τ *ᵥ u τ) = v := by
+    have hL : ∫ τ in t₀..t₁, stateTransitionMatrix A t₁ τ *ᵥ (B τ *ᵥ u τ) = v := by
       simpa [ltvFinalState] using hux
     have h2 : v ⬝ᵥ v = 0 := by
       conv_lhs => arg 2; rw [← hL]
@@ -3599,8 +3611,8 @@ private theorem ltv_minEnergy (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (B : ℝ 
     (hB : IsPiecewiseContinuousOn (Set.Icc t₀ t₁) B) (hc : LTVControllableOn A B t₀ t₁)
     (x₀ x₁ : Fin n → ℝ) :
     let W := ltvGramian A B t₀ t₁
-    let z := x₁ - stm A t₁ t₀ *ᵥ x₀
-    let uStar : ℝ → Fin m → ℝ := fun t => (B t)ᵀ *ᵥ ((stm A t₁ t)ᵀ *ᵥ (W⁻¹ *ᵥ z))
+    let z := x₁ - stateTransitionMatrix A t₁ t₀ *ᵥ x₀
+    let uStar : ℝ → Fin m → ℝ := fun t => (B t)ᵀ *ᵥ ((stateTransitionMatrix A t₁ t)ᵀ *ᵥ (W⁻¹ *ᵥ z))
     let E : (ℝ → Fin m → ℝ) → ℝ := fun u => ∫ t in t₀..t₁, u t ⬝ᵥ u t
     IsPiecewiseContinuousOn (Set.Icc t₀ t₁) uStar ∧ ltvFinalState A B t₀ t₁ x₀ uStar = x₁ ∧
       E uStar = z ⬝ᵥ (W⁻¹ *ᵥ z) ∧
@@ -3633,7 +3645,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ and
     $B : \mathbb{R} \to \mathbb{R}^{n\times m}$ be piecewise continuous on $[t_0, t_1]$
     (\cref{def:isPiecewiseContinuousOn}), $t_0 < t_1$, let $\Phi$ be the state transition matrix
-    of $A$ (\cref{def:stm}) and $W = W_c(t_0, t_1)$ the controllability Gramian
+    of $A$ (\cref{def:stateTransitionMatrix}) and $W = W_c(t_0, t_1)$ the controllability Gramian
     (\cref{def:ltvGramian}), and suppose $\dot x = A(t)x + B(t)u$ is controllable on
     $[t_0, t_1]$ (\cref{def:ltvControllableOn}). For $x_0, x_1 \in \mathbb{R}^n$ let
     $z = x_1 - \Phi(t_1, t_0)x_0$,
@@ -3660,8 +3672,8 @@ theorem ltv_minEnergy_unique (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (hB : IsPiecewiseContinuousOn (Set.Icc t₀ t₁) B) (hc : LTVControllableOn A B t₀ t₁)
     (x₀ x₁ : Fin n → ℝ) :
     let W := ltvGramian A B t₀ t₁
-    let z := x₁ - stm A t₁ t₀ *ᵥ x₀
-    let uStar : ℝ → Fin m → ℝ := fun t => (B t)ᵀ *ᵥ ((stm A t₁ t)ᵀ *ᵥ (W⁻¹ *ᵥ z))
+    let z := x₁ - stateTransitionMatrix A t₁ t₀ *ᵥ x₀
+    let uStar : ℝ → Fin m → ℝ := fun t => (B t)ᵀ *ᵥ ((stateTransitionMatrix A t₁ t)ᵀ *ᵥ (W⁻¹ *ᵥ z))
     let E : (ℝ → Fin m → ℝ) → ℝ := fun u => ∫ t in t₀..t₁, u t ⬝ᵥ u t
     ∀ u : ℝ → Fin m → ℝ, IsPiecewiseContinuousOn (Set.Icc t₀ t₁) u →
       ltvFinalState A B t₀ t₁ x₀ u = x₁ → E u = E uStar →
@@ -5183,7 +5195,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ and
     $B : \mathbb{R} \to \mathbb{R}^{n\times m}$ be piecewise continuous on $[t_0, t_1]$
     (\cref{def:isPiecewiseContinuousOn}), $t_0 < t_1$, let $\Phi$ be the state transition matrix
-    of $A$ (\cref{def:stm}) and $W = W_c(t_0, t_1)$ the controllability Gramian
+    of $A$ (\cref{def:stateTransitionMatrix}) and $W = W_c(t_0, t_1)$ the controllability Gramian
     (\cref{def:ltvGramian}), and suppose $\dot x = A(t)x + B(t)u$ is controllable on
     $[t_0, t_1]$ (\cref{def:ltvControllableOn}). For $x_0, x_1 \in \mathbb{R}^n$ let
     $z = x_1 - \Phi(t_1, t_0)x_0$ and
@@ -5204,8 +5216,8 @@ theorem ltv_minEnergy_isPiecewiseContinuousOn {m : ℕ} (A : ℝ → Matrix (Fin
     (hB : IsPiecewiseContinuousOn (Set.Icc t₀ t₁) B) (hc : LTVControllableOn A B t₀ t₁)
     (x₀ x₁ : Fin n → ℝ) :
     let W := ltvGramian A B t₀ t₁
-    let z := x₁ - stm A t₁ t₀ *ᵥ x₀
-    let uStar : ℝ → Fin m → ℝ := fun t => (B t)ᵀ *ᵥ ((stm A t₁ t)ᵀ *ᵥ (W⁻¹ *ᵥ z))
+    let z := x₁ - stateTransitionMatrix A t₁ t₀ *ᵥ x₀
+    let uStar : ℝ → Fin m → ℝ := fun t => (B t)ᵀ *ᵥ ((stateTransitionMatrix A t₁ t)ᵀ *ᵥ (W⁻¹ *ᵥ z))
     IsPiecewiseContinuousOn (Set.Icc t₀ t₁) uStar :=
   (ltv_minEnergy A B ht hA hB hc x₀ x₁).1
 
@@ -5222,7 +5234,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ and
     $B : \mathbb{R} \to \mathbb{R}^{n\times m}$ be piecewise continuous on $[t_0, t_1]$
     (\cref{def:isPiecewiseContinuousOn}), $t_0 < t_1$, let $\Phi$ be the state transition matrix
-    of $A$ (\cref{def:stm}) and $W = W_c(t_0, t_1)$ the controllability Gramian
+    of $A$ (\cref{def:stateTransitionMatrix}) and $W = W_c(t_0, t_1)$ the controllability Gramian
     (\cref{def:ltvGramian}), and suppose $\dot x = A(t)x + B(t)u$ is controllable on
     $[t_0, t_1]$ (\cref{def:ltvControllableOn}). For $x_0, x_1 \in \mathbb{R}^n$ let
     $z = x_1 - \Phi(t_1, t_0)x_0$ and
@@ -5245,8 +5257,8 @@ theorem ltv_minEnergy_ltvFinalState {m : ℕ} (A : ℝ → Matrix (Fin n) (Fin n
     (hB : IsPiecewiseContinuousOn (Set.Icc t₀ t₁) B) (hc : LTVControllableOn A B t₀ t₁)
     (x₀ x₁ : Fin n → ℝ) :
     let W := ltvGramian A B t₀ t₁
-    let z := x₁ - stm A t₁ t₀ *ᵥ x₀
-    let uStar : ℝ → Fin m → ℝ := fun t => (B t)ᵀ *ᵥ ((stm A t₁ t)ᵀ *ᵥ (W⁻¹ *ᵥ z))
+    let z := x₁ - stateTransitionMatrix A t₁ t₀ *ᵥ x₀
+    let uStar : ℝ → Fin m → ℝ := fun t => (B t)ᵀ *ᵥ ((stateTransitionMatrix A t₁ t)ᵀ *ᵥ (W⁻¹ *ᵥ z))
     ltvFinalState A B t₀ t₁ x₀ uStar = x₁ :=
   (ltv_minEnergy A B ht hA hB hc x₀ x₁).2.1
 
@@ -5263,7 +5275,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ and
     $B : \mathbb{R} \to \mathbb{R}^{n\times m}$ be piecewise continuous on $[t_0, t_1]$
     (\cref{def:isPiecewiseContinuousOn}), $t_0 < t_1$, let $\Phi$ be the state transition matrix
-    of $A$ (\cref{def:stm}) and $W = W_c(t_0, t_1)$ the controllability Gramian
+    of $A$ (\cref{def:stateTransitionMatrix}) and $W = W_c(t_0, t_1)$ the controllability Gramian
     (\cref{def:ltvGramian}), and suppose $\dot x = A(t)x + B(t)u$ is controllable on
     $[t_0, t_1]$ (\cref{def:ltvControllableOn}). For $x_0, x_1 \in \mathbb{R}^n$ let
     $z = x_1 - \Phi(t_1, t_0)x_0$ and
@@ -5290,8 +5302,8 @@ theorem ltv_minEnergy_energy_eq {m : ℕ} (A : ℝ → Matrix (Fin n) (Fin n) �
     (hB : IsPiecewiseContinuousOn (Set.Icc t₀ t₁) B) (hc : LTVControllableOn A B t₀ t₁)
     (x₀ x₁ : Fin n → ℝ) :
     let W := ltvGramian A B t₀ t₁
-    let z := x₁ - stm A t₁ t₀ *ᵥ x₀
-    let uStar : ℝ → Fin m → ℝ := fun t => (B t)ᵀ *ᵥ ((stm A t₁ t)ᵀ *ᵥ (W⁻¹ *ᵥ z))
+    let z := x₁ - stateTransitionMatrix A t₁ t₀ *ᵥ x₀
+    let uStar : ℝ → Fin m → ℝ := fun t => (B t)ᵀ *ᵥ ((stateTransitionMatrix A t₁ t)ᵀ *ᵥ (W⁻¹ *ᵥ z))
     let E : (ℝ → Fin m → ℝ) → ℝ := fun u => ∫ t in t₀..t₁, u t ⬝ᵥ u t
     E uStar = z ⬝ᵥ (W⁻¹ *ᵥ z) :=
   (ltv_minEnergy A B ht hA hB hc x₀ x₁).2.2.1
@@ -5308,7 +5320,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ and
     $B : \mathbb{R} \to \mathbb{R}^{n\times m}$ be piecewise continuous on $[t_0, t_1]$
     (\cref{def:isPiecewiseContinuousOn}), $t_0 < t_1$, let $\Phi$ be the state transition matrix
-    of $A$ (\cref{def:stm}) and $W = W_c(t_0, t_1)$ the controllability Gramian
+    of $A$ (\cref{def:stateTransitionMatrix}) and $W = W_c(t_0, t_1)$ the controllability Gramian
     (\cref{def:ltvGramian}), and suppose $\dot x = A(t)x + B(t)u$ is controllable on
     $[t_0, t_1]$ (\cref{def:ltvControllableOn}). For $x_0, x_1 \in \mathbb{R}^n$ let
     $z = x_1 - \Phi(t_1, t_0)x_0$,
@@ -5336,8 +5348,8 @@ theorem ltv_minEnergy_energy_le {m : ℕ} (A : ℝ → Matrix (Fin n) (Fin n) �
     (hB : IsPiecewiseContinuousOn (Set.Icc t₀ t₁) B) (hc : LTVControllableOn A B t₀ t₁)
     (x₀ x₁ : Fin n → ℝ) :
     let W := ltvGramian A B t₀ t₁
-    let z := x₁ - stm A t₁ t₀ *ᵥ x₀
-    let uStar : ℝ → Fin m → ℝ := fun t => (B t)ᵀ *ᵥ ((stm A t₁ t)ᵀ *ᵥ (W⁻¹ *ᵥ z))
+    let z := x₁ - stateTransitionMatrix A t₁ t₀ *ᵥ x₀
+    let uStar : ℝ → Fin m → ℝ := fun t => (B t)ᵀ *ᵥ ((stateTransitionMatrix A t₁ t)ᵀ *ᵥ (W⁻¹ *ᵥ z))
     let E : (ℝ → Fin m → ℝ) → ℝ := fun u => ∫ t in t₀..t₁, u t ⬝ᵥ u t
     ∀ u : ℝ → Fin m → ℝ, IsPiecewiseContinuousOn (Set.Icc t₀ t₁) u →
       ltvFinalState A B t₀ t₁ x₀ u = x₁ → E uStar ≤ E u :=

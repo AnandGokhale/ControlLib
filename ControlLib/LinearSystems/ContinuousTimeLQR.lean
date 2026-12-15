@@ -782,11 +782,12 @@ lemma exists_ltv_solution (F : ℝ → Matrix (Fin n) (Fin n) ℝ) (hF : Continu
     (z : Fin n → ℝ) : ∃ x : ℝ → Fin n → ℝ, x t = z ∧ ∀ r, HasDerivAt x (F r *ᵥ x r) r := by
   have hpc : IsPiecewiseContinuousOn univ F := isPiecewiseContinuousOn_of_continuousOn
     hF.continuousOn
-  obtain ⟨-, -, hd⟩ := stm_global ordConnected_univ hpc (mem_univ t)
-  refine ⟨fun r => stm F r t *ᵥ z, by simp [stm_self], fun r => ?_⟩
-  have hX : HasDerivWithinAt (fun r => stm F r t) (F r * stm F r t) univ r :=
-    hasDerivWithinAt_matrix_of_entries fun i j => by
-      simpa [Matrix.mul_apply] using hd r (mem_univ r) hF.continuousWithinAt i j
+  refine ⟨fun r => stateTransitionMatrix F r t *ᵥ z, by simp [stateTransitionMatrix_self],
+      fun r => ?_⟩
+  have hX : HasDerivWithinAt (fun r => stateTransitionMatrix F r t) (F r *
+      stateTransitionMatrix F r t) univ r :=
+    hasDerivWithinAt_stateTransitionMatrix ordConnected_univ
+      (hpc.locallyIntegrableOn ordConnected_univ) (mem_univ t) (mem_univ r) hF.continuousWithinAt
   have := hasDerivWithinAt_mulVec hX (hasDerivWithinAt_const r univ z)
   rw [hasDerivWithinAt_univ] at this
   simpa [Matrix.mulVec_mulVec] using this

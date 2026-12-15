@@ -122,7 +122,8 @@ attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebr
 
 /-- The window observability Gramian of `ẋ = A(t)x`, `y = C(t)x` with horizon `T`, transported
 to the present instant: `W̄_o(t) = ∫_{t-T}^t Φ(τ, t)ᵀC(τ)ᵀC(τ)Φ(τ, t) dτ`, integrated entrywise,
-with `Φ = stm A`. It equals `Φ(t - T, t)ᵀW_o(t - T, t)Φ(t - T, t)` (`obsl_W_eq`, with
+with `Φ = stateTransitionMatrix A`. It equals `Φ(t - T, t)ᵀW_o(t - T, t)Φ(t - T, t)` (`obsl_W_eq`,
+    with
 `ltvObsGramian`). The dual of `slidingGramian`, whose window `[t, t + T]` looks forward.
 Defined for every real `T` and `t`.
 
@@ -132,7 +133,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (title := "Window observability Gramian")
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ and
     $C : \mathbb{R} \to \mathbb{R}^{p\times n}$, with state transition matrix $\Phi$
-    (\cref{def:stm}), and let $T, t \in \mathbb{R}$. The \emph{window observability Gramian}
+    (\cref{def:stateTransitionMatrix}), and let $T,
+        t \in \mathbb{R}$. The \emph{window observability Gramian}
     with horizon $T$ at time $t$ is
     \[
     \bar W_o(t) = \int_{t-T}^{t}\Phi(\tau, t)^{\mathsf{T}} C(\tau)^{\mathsf{T}} C(\tau)
@@ -147,11 +149,13 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)]
 noncomputable def obsSlidingGramian (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (C : ℝ → Matrix (Fin p) (Fin n) ℝ) (T t : ℝ) : Matrix (Fin n) (Fin n) ℝ :=
-  Matrix.of fun i j => ∫ τ in (t - T)..t, ((stm A τ t)ᵀ * (C τ)ᵀ * C τ * stm A τ t) i j
+  Matrix.of fun i j => ∫ τ in (t - T)..t,
+      ((stateTransitionMatrix A τ t)ᵀ * (C τ)ᵀ * C τ * stateTransitionMatrix A τ t) i j
 
 /-- The weighted window observability Gramian of `ẋ = A(t)x`, `y = C(t)x` with horizon `T` and
 weight `γ`: `W̄_{o,γ}(t) = ∫_{t-T}^t e^{2γ(τ - t)}Φ(τ, t)ᵀC(τ)ᵀC(τ)Φ(τ, t) dτ`, integrated
-entrywise, with `Φ = stm A`. Defined for every real `T`, `γ` and `t`; for `γ = 0` it is
+entrywise, with `Φ = stateTransitionMatrix A`. Defined for every real `T`, `γ` and `t`; for `γ =
+    0` it is
 `obsSlidingGramian`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
@@ -160,7 +164,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (title := "Weighted window observability Gramian")
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ and
     $C : \mathbb{R} \to \mathbb{R}^{p\times n}$, with state transition matrix $\Phi$
-    (\cref{def:stm}), and let $T, \gamma, t \in \mathbb{R}$. The \emph{weighted window
+    (\cref{def:stateTransitionMatrix}), and let $T, \gamma,
+        t \in \mathbb{R}$. The \emph{weighted window
     observability Gramian} is
     \[
     \bar W_{o,\gamma}(t) = \int_{t-T}^{t}e^{2\gamma(\tau - t)}\,\Phi(\tau, t)^{\mathsf{T}}
@@ -175,7 +180,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 noncomputable def weightedObsSlidingGramian (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (C : ℝ → Matrix (Fin p) (Fin n) ℝ) (T γ t : ℝ) : Matrix (Fin n) (Fin n) ℝ :=
   Matrix.of fun i j => ∫ τ in (t - T)..t,
-    Real.exp (2 * γ * (τ - t)) * ((stm A τ t)ᵀ * (C τ)ᵀ * C τ * stm A τ t) i j
+    Real.exp (2 * γ * (τ - t)) *
+        ((stateTransitionMatrix A τ t)ᵀ * (C τ)ᵀ * C τ * stateTransitionMatrix A τ t) i j
 
 end S19
 
@@ -929,20 +935,27 @@ private theorem observer_gramian_gain (A : Matrix (Fin n) (Fin n) ℝ) (C : Matr
     linarith [dotProduct_self_nonneg' (C *ᵥ e t)]
 
 /-- Helper (l18:thm:ltv): `t ↦ Φ(t, τ)` is continuous for continuous `A`. -/
-theorem obsl_continuous_stm {A : ℝ → Matrix (Fin n) (Fin n) ℝ} (hA : Continuous A) (τ : ℝ) :
-    Continuous fun u => stm A u τ :=
-  continuousOn_univ.1 (stm_continuousOn_fst Set.ordConnected_univ
-    (isPiecewiseContinuousOn_of_continuousOn hA.continuousOn) (Set.mem_univ τ))
+theorem obsl_continuous_stateTransitionMatrix
+    {A : ℝ → Matrix (Fin n) (Fin n) ℝ} (hA : Continuous A) (τ : ℝ) :
+    Continuous fun u => stateTransitionMatrix A u τ :=
+  continuousOn_univ.1
+      (continuousOn_stateTransitionMatrix Set.ordConnected_univ
+          ((isPiecewiseContinuousOn_of_continuousOn hA.continuousOn).locallyIntegrableOn
+              Set.ordConnected_univ) (Set.mem_univ τ))
 
 /-- Helper (l18:thm:ltv): `Φ(τ, s) = Φ(τ, r)Φ(r, s)` for continuous `A`. -/
-theorem obsl_stm_split {A : ℝ → Matrix (Fin n) (Fin n) ℝ} (hA : Continuous A) (τ r s : ℝ) :
-    stm A τ s = stm A τ r * stm A r s :=
-  (stm_mul_stm Set.ordConnected_univ (isPiecewiseContinuousOn_of_continuousOn hA.continuousOn)
-    (Set.mem_univ τ) (Set.mem_univ r) (Set.mem_univ s)).symm
+theorem obsl_stateTransitionMatrix_split
+    {A : ℝ → Matrix (Fin n) (Fin n) ℝ} (hA : Continuous A) (τ r s : ℝ) :
+    stateTransitionMatrix A τ s = stateTransitionMatrix A τ r * stateTransitionMatrix A r s :=
+  (stateTransitionMatrix_mul
+      ((isPiecewiseContinuousOn_of_continuousOn hA.continuousOn).intervalIntegrable
+          (Set.ordConnected_univ.uIcc_subset (Set.mem_univ s) (Set.mem_univ r)))
+              ((isPiecewiseContinuousOn_of_continuousOn hA.continuousOn).intervalIntegrable
+                  (Set.ordConnected_univ.uIcc_subset (Set.mem_univ r) (Set.mem_univ τ)))).symm
 
 /-- For continuous `A(·)`, `C(·)` and all real `T`, `t`, the window observability Gramian
 (`obsSlidingGramian`) is the observability Gramian of the window carried to its right end:
-`W̄_o(t) = Φ(t - T, t)ᵀW_o(t - T, t)Φ(t - T, t)` (`ltvObsGramian`, `Φ = stm A`).
+`W̄_o(t) = Φ(t - T, t)ᵀW_o(t - T, t)Φ(t - T, t)` (`ltvObsGramian`, `Φ = stateTransitionMatrix A`).
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 18.4. -/
@@ -951,7 +964,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (latexEnv := "lemma")
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ and
     $C : \mathbb{R} \to \mathbb{R}^{p\times n}$ be continuous, with state transition matrix
-    $\Phi$ (\cref{def:stm}), and let $T, t \in \mathbb{R}$. Then the window observability
+    $\Phi$ (\cref{def:stateTransitionMatrix}), and let $T,
+        t \in \mathbb{R}$. Then the window observability
     Gramian (\cref{def:obsSlidingGramian}) satisfies
     \[
     \bar W_o(t) = \Phi(t - T, t)^{\mathsf{T}}\,W_o(t - T, t)\,\Phi(t - T, t) ,
@@ -963,22 +977,24 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Theorem~18.4.
   -/)
   (proof := /-- By the composition rule $\Phi(\tau, t) = \Phi(\tau, t - T)\Phi(t - T, t)$
-    (\cref{thm:stm-mul-stm}) the integrand is
+    (\cref{thm:stateTransitionMatrix-mul}) the integrand is
     $\Phi(t - T, t)^{\mathsf{T}}\,\Phi(\tau, t - T)^{\mathsf{T}} C(\tau)^{\mathsf{T}}
     C(\tau)\Phi(\tau, t - T)\,\Phi(t - T, t)$; the outer factors do not depend on $\tau$ and
     come out of the integral, and what remains is the integrand of $W_o(t - T, t)$. -/)]
 theorem obsl_W_eq {A : ℝ → Matrix (Fin n) (Fin n) ℝ} {C : ℝ → Matrix (Fin p) (Fin n) ℝ}
     (hA : Continuous A) (hC : Continuous C) (T t : ℝ) :
     obsSlidingGramian A C T t =
-      (stm A (t - T) t)ᵀ * ltvObsGramian A C (t - T) t * stm A (t - T) t := by
-  have hS := obsl_continuous_stm hA (t - T)
-  have hM : Continuous fun τ => (stm A τ (t - T))ᵀ * (C τ)ᵀ * C τ * stm A τ (t - T) :=
+      (stateTransitionMatrix A (t - T) t)ᵀ * ltvObsGramian A C (t - T) t *
+          stateTransitionMatrix A (t - T) t := by
+  have hS := obsl_continuous_stateTransitionMatrix hA (t - T)
+  have hM : Continuous fun τ => (stateTransitionMatrix A τ (t - T))ᵀ * (C τ)ᵀ * C τ *
+      stateTransitionMatrix A τ (t - T) :=
     ((hS.matrix_transpose.matrix_mul hC.matrix_transpose).matrix_mul hC).matrix_mul hS
   rw [ltvObsGramian, ← intervalIntegral_conj _ _ _ hM]
   ext i j
   simp only [obsSlidingGramian, of_apply]
   refine intervalIntegral.integral_congr fun τ _ => ?_
-  simp only [obsl_stm_split hA τ (t - T) t, transpose_mul, Matrix.mul_assoc]
+  simp only [obsl_stateTransitionMatrix_split hA τ (t - T) t, transpose_mul, Matrix.mul_assoc]
 
 /-- The window observability Gramian `W̄_o(t)` (`obsSlidingGramian`) is symmetric, for all real
 `T`, `t` and any `A(·)`, `C(·)`.
@@ -1006,8 +1022,8 @@ theorem obsl_W_symm (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (C : ℝ → Matrix
   ext i j
   simp only [obsSlidingGramian, transpose_apply, of_apply]
   refine intervalIntegral.integral_congr fun τ _ => ?_
-  have h : ((stm A τ t)ᵀ * (C τ)ᵀ * C τ * stm A τ t)ᵀ =
-      (stm A τ t)ᵀ * (C τ)ᵀ * C τ * stm A τ t := by
+  have h : ((stateTransitionMatrix A τ t)ᵀ * (C τ)ᵀ * C τ * stateTransitionMatrix A τ t)ᵀ =
+      (stateTransitionMatrix A τ t)ᵀ * (C τ)ᵀ * C τ * stateTransitionMatrix A τ t := by
     simp only [transpose_mul, transpose_transpose, Matrix.mul_assoc]
   simpa only [transpose_apply] using congrFun (congrFun h i) j
 
@@ -1027,7 +1043,7 @@ theorem obsl_W_psd {A : ℝ → Matrix (Fin n) (Fin n) ℝ} {C : ℝ → Matrix 
 /-- For continuous `A(·)`, `C(·)` and all real `T`, `t`, the window observability Gramian
 `W̄_o` (`obsSlidingGramian`) is differentiable at `t`, with
 `(d/dt)W̄_o(t) = C(t)ᵀC(t) - E(t) - A(t)ᵀW̄_o(t) - W̄_o(t)A(t)`, where
-`E(t) = Φ(t - T, t)ᵀC(t - T)ᵀC(t - T)Φ(t - T, t)` and `Φ = stm A`; that is,
+`E(t) = Φ(t - T, t)ᵀC(t - T)ᵀC(t - T)Φ(t - T, t)` and `Φ = stateTransitionMatrix A`; that is,
 `AᵀW̄_o + W̄_oA + (d/dt)W̄_o = CᵀC - E`. The derivative is taken in the `linftyOp` norm on
 matrices.
 
@@ -1038,7 +1054,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (latexEnv := "lemma")
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ and
     $C : \mathbb{R} \to \mathbb{R}^{p\times n}$ be continuous, with state transition matrix
-    $\Phi$ (\cref{def:stm}), let $T, t \in \mathbb{R}$, and let $\bar W_o$ be the window
+    $\Phi$ (\cref{def:stateTransitionMatrix}), let $T, t \in \mathbb{R}$,
+        and let $\bar W_o$ be the window
     observability Gramian (\cref{def:obsSlidingGramian}). Then $\bar W_o$ is differentiable at
     $t$ and
     \[
@@ -1056,7 +1073,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Theorem~18.4.
   -/)
-  (proof := /-- Since $\Phi(\tau, s) = \Phi(\tau, 0)\Phi(0, s)$ (\cref{thm:stm-mul-stm}),
+  (proof := /-- Since $\Phi(\tau, s) =
+      \Phi(\tau, 0)\Phi(0, s)$ (\cref{thm:stateTransitionMatrix-mul}),
     \[
     \bar W_o(s) = \Phi(0, s)^{\mathsf{T}}\,G(s)\,\Phi(0, s), \qquad
     G(s) = \int_{s-T}^{s} h(\tau)\,d\tau, \quad
@@ -1070,14 +1088,16 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 theorem obsl_hasDerivAt {A : ℝ → Matrix (Fin n) (Fin n) ℝ} {C : ℝ → Matrix (Fin p) (Fin n) ℝ}
     (hA : Continuous A) (hC : Continuous C) (T t : ℝ) :
     HasDerivAt (obsSlidingGramian A C T)
-      ((C t)ᵀ * C t - (stm A (t - T) t)ᵀ * (C (t - T))ᵀ * C (t - T) * stm A (t - T) t -
+      ((C t)ᵀ * C t - (stateTransitionMatrix A (t - T) t)ᵀ * (C (t - T))ᵀ * C (t - T) *
+          stateTransitionMatrix A (t - T) t -
         (A t)ᵀ * obsSlidingGramian A C T t - obsSlidingGramian A C T t * A t) t := by
   have hpc : IsPiecewiseContinuousOn Set.univ A :=
     isPiecewiseContinuousOn_of_continuousOn hA.continuousOn
-  set X : ℝ → Matrix (Fin n) (Fin n) ℝ := fun τ => stm A τ 0 with hXd
-  set Y : ℝ → Matrix (Fin n) (Fin n) ℝ := fun s => stm A 0 s with hYd
-  have hXc : Continuous X := obsl_continuous_stm hA 0
-  have hsplit : ∀ τ s, stm A τ s = X τ * Y s := fun τ s => obsl_stm_split hA τ 0 s
+  set X : ℝ → Matrix (Fin n) (Fin n) ℝ := fun τ => stateTransitionMatrix A τ 0 with hXd
+  set Y : ℝ → Matrix (Fin n) (Fin n) ℝ := fun s => stateTransitionMatrix A 0 s with hYd
+  have hXc : Continuous X := obsl_continuous_stateTransitionMatrix hA 0
+  have hsplit : ∀ τ s, stateTransitionMatrix A τ s = X τ * Y s :=
+      fun τ s => obsl_stateTransitionMatrix_split hA τ 0 s
   set h : ℝ → Matrix (Fin n) (Fin n) ℝ := fun τ => (X τ)ᵀ * (C τ)ᵀ * C τ * X τ with hhd
   have hhc : Continuous h :=
     ((hXc.matrix_transpose.matrix_mul hC.matrix_transpose).matrix_mul hC).matrix_mul hXc
@@ -1107,18 +1127,21 @@ theorem obsl_hasDerivAt {A : ℝ → Matrix (Fin n) (Fin n) ℝ} {C : ℝ → Ma
     exact hasDerivWithinAt_univ.1
       (hasDerivWithinAt_matrix_of_entries fun i j => (hent i j).hasDerivWithinAt)
   have hY : HasDerivAt Y (-(Y t * A t)) t :=
-    hasDerivWithinAt_univ.1 ((stm_snd Set.ordConnected_univ hpc (Set.mem_univ 0)).2 t
-      (Set.mem_univ t) hA.continuousWithinAt)
+    hasDerivWithinAt_univ.1
+        (hasDerivWithinAt_stateTransitionMatrix_snd Set.ordConnected_univ
+            (hpc.locallyIntegrableOn Set.ordConnected_univ) (Set.mem_univ 0) (Set.mem_univ t)
+                hA.continuousWithinAt)
   have hYT : HasDerivAt (fun s => (Y s)ᵀ) ((-(Y t * A t))ᵀ) t :=
     transposeCLM.hasFDerivAt.comp_hasDerivAt t hY
   have hprod := (hYT.mul hG).mul hY
-  have h1 : X t * Y t = 1 := by rw [← hsplit, stm_self]
+  have h1 : X t * Y t = 1 := by rw [← hsplit, stateTransitionMatrix_self]
   have hh1 : (Y t)ᵀ * h t * Y t = (C t)ᵀ * C t := by
     calc (Y t)ᵀ * h t * Y t = (X t * Y t)ᵀ * (C t)ᵀ * C t * (X t * Y t) := by
           simp only [hhd, transpose_mul, Matrix.mul_assoc]
       _ = _ := by rw [h1, transpose_one, Matrix.one_mul, Matrix.mul_one]
   have hh2 : (Y t)ᵀ * h (t - T) * Y t =
-      (stm A (t - T) t)ᵀ * (C (t - T))ᵀ * C (t - T) * stm A (t - T) t := by
+      (stateTransitionMatrix A (t - T) t)ᵀ * (C (t - T))ᵀ * C (t - T) *
+          stateTransitionMatrix A (t - T) t := by
     rw [hsplit (t - T) t]
     simp only [hhd, transpose_mul, Matrix.mul_assoc]
   rw [hWeq]
@@ -1200,9 +1223,11 @@ private theorem obsSlidingGramian_observer_gain (A : ℝ → Matrix (Fin n) (Fin
     (t₀ T : ℝ) (hT : 0 < T) :
     let W := obsSlidingGramian A C T
     let E : ℝ → Matrix (Fin n) (Fin n) ℝ :=
-      fun t => (stm A (t - T) t)ᵀ * (C (t - T))ᵀ * C (t - T) * stm A (t - T) t
+      fun t => (stateTransitionMatrix A (t - T) t)ᵀ * (C (t - T))ᵀ * C (t - T) *
+          stateTransitionMatrix A (t - T) t
     (∀ t, t₀ + T ≤ t →
-      W t = (stm A (t - T) t)ᵀ * ltvObsGramian A C (t - T) t * stm A (t - T) t ∧
+      W t = (stateTransitionMatrix A (t - T) t)ᵀ * ltvObsGramian A C (t - T) t *
+          stateTransitionMatrix A (t - T) t ∧
       (W t)ᵀ = W t ∧ ((W t).PosDef ↔ LTVObservableOn A C (t - T) t) ∧
       (∃ W' : Matrix (Fin n) (Fin n) ℝ, HasDerivAt W W' t ∧
         (A t)ᵀ * W t + W t * A t + W' = (C t)ᵀ * C t - E t) ∧
@@ -1224,13 +1249,14 @@ private theorem obsSlidingGramian_observer_gain (A : ℝ → Matrix (Fin n) (Fin
     simp only [hW'd]
     abel
   have hsym : ∀ t, (W t)ᵀ = W t := fun t => obsl_W_symm A C T t
-  have hEq : ∀ t, E t = (C (t - T) * stm A (t - T) t)ᵀ * (C (t - T) * stm A (t - T) t) :=
+  have hEq : ∀ t, E t = (C (t - T) * stateTransitionMatrix A (t - T) t)ᵀ *
+      (C (t - T) * stateTransitionMatrix A (t - T) t) :=
     fun t => by simp only [E, transpose_mul, Matrix.mul_assoc]
   refine ⟨fun t ht => ⟨obsl_W_eq hA hC T t, hsym t, ?_, ⟨W' t, hW' t, hLy t⟩, ?_⟩, ?_⟩
   · -- positive definite iff observable
-    have hP0 : (stm A (t - T) t).det ≠ 0 := by
-      have h1 : stm A (t - T) t * stm A t (t - T) = 1 := by
-        rw [← obsl_stm_split hA, stm_self]
+    have hP0 : (stateTransitionMatrix A (t - T) t).det ≠ 0 := by
+      have h1 : stateTransitionMatrix A (t - T) t * stateTransitionMatrix A t (t - T) = 1 := by
+        rw [← obsl_stateTransitionMatrix_split hA, stateTransitionMatrix_self]
       have h2 := congrArg Matrix.det h1
       rw [det_mul, det_one] at h2
       exact left_ne_zero_of_mul_eq_one h2
@@ -1246,7 +1272,7 @@ private theorem obsSlidingGramian_observer_gain (A : ℝ → Matrix (Fin n) (Fin
       exact mul_ne_zero (mul_ne_zero hP0 h) hP0
   · rw [hEq t]
     simpa [conjTranspose_eq_transpose_of_trivial] using
-      posSemidef_conjTranspose_mul_self (C (t - T) * stm A (t - T) t)
+      posSemidef_conjTranspose_mul_self (C (t - T) * stateTransitionMatrix A (t - T) t)
   · intro η ρ hη hsand L t₁ ht₁ e he
     have hge : ∀ t, t₁ ≤ t → t₀ + T ≤ t := fun t ht => ht₁.trans ht
     have hlow : ∀ t, t₁ ≤ t → ∀ x, η * (x ⬝ᵥ x) ≤ x ⬝ᵥ (W t *ᵥ x) := fun t ht =>
@@ -1323,7 +1349,8 @@ theorem weightedObsSlidingGramian_eq {A : ℝ → Matrix (Fin n) (Fin n) ℝ} (h
     weightedObsSlidingGramian A C T γ t =
       obsSlidingGramian (fun s => A s + γ • (1 : Matrix (Fin n) (Fin n) ℝ)) C T t := by
   ext i j
-  simp only [weightedObsSlidingGramian, obsSlidingGramian, of_apply, stm_add_smul_one A hA]
+  simp only [weightedObsSlidingGramian, obsSlidingGramian, of_apply,
+      stateTransitionMatrix_add_smul_one A hA]
   congr 1
   funext τ
   simp only [Matrix.smul_mul, Matrix.mul_smul, transpose_smul, Matrix.smul_apply, smul_eq_mul]
@@ -1336,7 +1363,8 @@ theorem obsw_hasDerivAt {A : ℝ → Matrix (Fin n) (Fin n) ℝ} {C : ℝ → Ma
     (hA : Continuous A) (hC : Continuous C) (T γ t : ℝ) :
     HasDerivAt (weightedObsSlidingGramian A C T γ)
       ((C t)ᵀ * C t - Real.exp (-2 * γ * T) •
-          ((stm A (t - T) t)ᵀ * (C (t - T))ᵀ * C (t - T) * stm A (t - T) t) -
+          ((stateTransitionMatrix A (t - T) t)ᵀ * (C (t - T))ᵀ * C (t - T) *
+              stateTransitionMatrix A (t - T) t) -
         (A t)ᵀ * weightedObsSlidingGramian A C T γ t -
         weightedObsSlidingGramian A C T γ t * A t -
         (2 * γ) • weightedObsSlidingGramian A C T γ t) t := by
@@ -1348,7 +1376,7 @@ theorem obsw_hasDerivAt {A : ℝ → Matrix (Fin n) (Fin n) ℝ} {C : ℝ → Ma
   have he : Real.exp (γ * (t - T - t)) * Real.exp (γ * (t - T - t)) = Real.exp (-2 * γ * T) := by
     rw [← Real.exp_add]
     ring_nf
-  simp only [stm_add_smul_one A hA, transpose_smul, transpose_add, transpose_one,
+  simp only [stateTransitionMatrix_add_smul_one A hA, transpose_smul, transpose_add, transpose_one,
     Matrix.smul_mul, Matrix.mul_smul, smul_smul, he, Matrix.add_mul, Matrix.mul_add,
     Matrix.one_mul, Matrix.mul_one]
   module
@@ -1360,11 +1388,11 @@ theorem obsw_W_symm (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (C : ℝ → Matrix
   ext i j
   simp only [weightedObsSlidingGramian, transpose_apply, of_apply]
   refine intervalIntegral.integral_congr fun τ _ => ?_
-  have h : ((stm A τ t)ᵀ * (C τ)ᵀ * C τ * stm A τ t)ᵀ =
-      (stm A τ t)ᵀ * (C τ)ᵀ * C τ * stm A τ t := by
+  have h : ((stateTransitionMatrix A τ t)ᵀ * (C τ)ᵀ * C τ * stateTransitionMatrix A τ t)ᵀ =
+      (stateTransitionMatrix A τ t)ᵀ * (C τ)ᵀ * C τ * stateTransitionMatrix A τ t := by
     simp only [transpose_mul, transpose_transpose, Matrix.mul_assoc]
-  rw [show ((stm A τ t)ᵀ * (C τ)ᵀ * C τ * stm A τ t) j i =
-    ((stm A τ t)ᵀ * (C τ)ᵀ * C τ * stm A τ t)ᵀ i j from rfl, h]
+  rw [show ((stateTransitionMatrix A τ t)ᵀ * (C τ)ᵀ * C τ * stateTransitionMatrix A τ t) j i =
+    ((stateTransitionMatrix A τ t)ᵀ * (C τ)ᵀ * C τ * stateTransitionMatrix A τ t)ᵀ i j from rfl, h]
 
 /-- Helper (l18:cor:rate): the quadratic form of an entrywise interval integral. -/
 theorem obsw_quad {f : ℝ → Matrix (Fin n) (Fin n) ℝ} (hf : Continuous f) {a b : ℝ}
@@ -1383,15 +1411,15 @@ theorem obsw_quad_bounds {A : ℝ → Matrix (Fin n) (Fin n) ℝ} {C : ℝ → M
       x ⬝ᵥ (weightedObsSlidingGramian A C T γ t *ᵥ x) ≤
         x ⬝ᵥ (obsSlidingGramian A C T t *ᵥ x) := by
   set M : ℝ → Matrix (Fin n) (Fin n) ℝ :=
-    fun τ => (stm A τ t)ᵀ * (C τ)ᵀ * C τ * stm A τ t with hMd
-  have hS := obsl_continuous_stm hA t
+    fun τ => (stateTransitionMatrix A τ t)ᵀ * (C τ)ᵀ * C τ * stateTransitionMatrix A τ t with hMd
+  have hS := obsl_continuous_stateTransitionMatrix hA t
   have hMc : Continuous M :=
     ((hS.matrix_transpose.matrix_mul hC.matrix_transpose).matrix_mul hC).matrix_mul hS
   have hwc : Continuous fun τ => Real.exp (2 * γ * (τ - t)) • M τ :=
     (by fun_prop : Continuous fun τ => Real.exp (2 * γ * (τ - t))).smul hMc
   have hab : t - T ≤ t := by linarith
   have hq : ∀ τ, 0 ≤ x ⬝ᵥ (M τ *ᵥ x) := fun τ => by
-    have : M τ = (C τ * stm A τ t)ᵀ * (C τ * stm A τ t) := by
+    have : M τ = (C τ * stateTransitionMatrix A τ t)ᵀ * (C τ * stateTransitionMatrix A τ t) := by
       simp only [hMd, transpose_mul, Matrix.mul_assoc]
     rw [this, obsg_quad_gram]
     exact dotProduct_self_nonneg' _
@@ -1486,7 +1514,8 @@ theorem weightedObsSlidingGramian_observer_gain (A : ℝ → Matrix (Fin n) (Fin
   set c := Real.exp (-2 * γ * T) with hcd
   have hc : 0 < c := Real.exp_pos _
   set E : ℝ → Matrix (Fin n) (Fin n) ℝ :=
-    fun t => (stm A (t - T) t)ᵀ * (C (t - T))ᵀ * C (t - T) * stm A (t - T) t with hEd
+    fun t => (stateTransitionMatrix A (t - T) t)ᵀ * (C (t - T))ᵀ * C (t - T) *
+        stateTransitionMatrix A (t - T) t with hEd
   set W' : ℝ → Matrix (Fin n) (Fin n) ℝ :=
     fun t => (C t)ᵀ * C t - c • E t - (A t)ᵀ * W t - W t * A t - (2 * γ) • W t with hW'd
   have hW' : ∀ t, HasDerivAt W (W' t) t := fun t => obsw_hasDerivAt hA hC T γ t
@@ -1512,7 +1541,8 @@ theorem weightedObsSlidingGramian_observer_gain (A : ℝ → Matrix (Fin n) (Fin
     have h2 := dotProduct_self_nonneg' (x - y)
     have h3 : (x - y) ⬝ᵥ (x - y) = 0 := by nlinarith [mul_pos hc hη]
     exact sub_eq_zero.1 (dotProduct_self_eq_zero.1 h3)
-  have hEq : ∀ t, E t = (C (t - T) * stm A (t - T) t)ᵀ * (C (t - T) * stm A (t - T) t) :=
+  have hEq : ∀ t, E t = (C (t - T) * stateTransitionMatrix A (t - T) t)ᵀ *
+      (C (t - T) * stateTransitionMatrix A (t - T) t) :=
     fun t => by simp only [hEd, transpose_mul, Matrix.mul_assoc]
   have hneg : ∀ t, 2 * γ * (e t ⬝ᵥ (W t *ᵥ e t)) ≤
       e t ⬝ᵥ (((C t)ᵀ * C t + ((2 * γ) • W t + c • E t)) *ᵥ e t) := fun t => by
@@ -1520,7 +1550,7 @@ theorem weightedObsSlidingGramian_observer_gain (A : ℝ → Matrix (Fin n) (Fin
       dotProduct_smul, dotProduct_smul, smul_eq_mul, smul_eq_mul, obsg_quad_gram, hEq t,
       obsg_quad_gram]
     nlinarith [dotProduct_self_nonneg' (C t *ᵥ e t),
-      dotProduct_self_nonneg' ((C (t - T) * stm A (t - T) t) *ᵥ e t)]
+      dotProduct_self_nonneg' ((C (t - T) * stateTransitionMatrix A (t - T) t) *ᵥ e t)]
   have hWc : Continuous W := continuous_iff_continuousAt.2 fun t => (hW' t).continuousAt
   have hVc : ContinuousOn (fun s => e s ⬝ᵥ (W s *ᵥ e s)) (Set.Ici t₁) := by
     have h1 := continuousOn_sq_mulVec hWc.continuousOn he.1
@@ -3009,7 +3039,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)
   (proof := /-- By \cref{thm:obsl-W-eq},
     $\bar W_o(t) = \Phi(t - T, t)^{\mathsf{T}}\,W_o(t - T, t)\,\Phi(t - T, t)$
-    (\cref{def:ltvObsGramian}), and $\Phi(t - T, t)$ is invertible (\cref{thm:stm-mul-stm}).
+    (\cref{def:ltvObsGramian}),
+        and $\Phi(t - T, t)$ is invertible (\cref{thm:stateTransitionMatrix-mul}).
     So $\bar W_o(t)$ is positive definite exactly when $W_o(t - T, t)$ is, which by
     \cref{thm:ltvObservableOn-iff-ltvObsGramian} is observability on $[t - T, t]$ ($W_o$ is
     positive semidefinite, so it is positive definite iff it is invertible). -/)]

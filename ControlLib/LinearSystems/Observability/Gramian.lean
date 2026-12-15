@@ -2041,7 +2041,8 @@ theorem observability_tfae_jordan (A : Matrix (Fin n) (Fin n) ℝ)
 
 /-- `LTVObservableOn A C t₀ t₁`: the time-varying system `ẋ = A(t)x`, `y = C(t)x` is observable on
 `[t₀, t₁]`, that is, `x(t₀)` is determined by the output `y(t) = C(t)Φ(t, t₀)x(t₀)`,
-`t₀ ≤ t ≤ t₁`, where `Φ` is the state transition matrix (`stm`). Outputs that differ only at
+`t₀ ≤ t ≤ t₁`,
+    where `Φ` is the state transition matrix (`stateTransitionMatrix`). Outputs that differ only at
 finitely many instants are identified, as the book does after its definition: two initial states
 whose outputs agree on `[t₀, t₁]` outside a finite set are equal. The piecewise continuity of
 `A` and `C` is a hypothesis of each theorem.
@@ -2052,7 +2053,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (title := "Observability of a time-varying system")
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$,
     $C : \mathbb{R} \to \mathbb{R}^{p\times n}$ and $t_0, t_1 \in \mathbb{R}$, and let $\Phi$
-    be the state transition matrix of $A$ (\cref{def:stm}). The system $\dot x = A(t)x$,
+    be the state transition matrix of $A$ (\cref{def:stateTransitionMatrix}). The system $\dot x =
+        A(t)x$,
     $y = C(t)x$ is \emph{observable on $[t_0, t_1]$} if for all $x, \hat x \in \mathbb{R}^n$:
     whenever there is a finite set $S \subset \mathbb{R}$ with
     \[
@@ -2069,11 +2071,12 @@ def LTVObservableOn (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (C : ℝ → Matrix
     (t₀ t₁ : ℝ) : Prop :=
   ∀ x x' : Fin n → ℝ,
     (∃ S : Finset ℝ, ∀ t ∈ Set.Icc t₀ t₁, t ∉ S →
-      C t *ᵥ (stm A t t₀ *ᵥ x) = C t *ᵥ (stm A t t₀ *ᵥ x')) → x = x'
+      C t *ᵥ (stateTransitionMatrix A t t₀ *ᵥ x) = C t *ᵥ (stateTransitionMatrix A t t₀ *ᵥ x')) →
+          x = x'
 
 /-- The observability Gramian of a time-varying system,
 `W_o(t₀, t₁) = ∫_{t₀}^{t₁} Φ(t, t₀)ᵀC(t)ᵀC(t)Φ(t, t₀) dt`, integrated entry by entry, with `Φ`
-the state transition matrix (`stm`).
+the state transition matrix (`stateTransitionMatrix`).
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 14.5. -/
@@ -2081,7 +2084,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (title := "Observability Gramian of a time-varying system")
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$,
     $C : \mathbb{R} \to \mathbb{R}^{p\times n}$ and $t_0, t_1 \in \mathbb{R}$, and let $\Phi$
-    be the state transition matrix of $A$ (\cref{def:stm}). The \emph{observability Gramian}
+    be the state transition matrix of $A$ (\cref{def:stateTransitionMatrix}). The
+        \emph{observability Gramian}
     of $\dot x = A(t)x$, $y = C(t)x$ on $[t_0, t_1]$ is the $n\times n$ matrix
     \[
     W_o(t_0, t_1) = \int_{t_0}^{t_1} \Phi(t, t_0)^{\mathsf T} C(t)^{\mathsf T} C(t)
@@ -2094,7 +2098,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)]
 noncomputable def ltvObsGramian (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (C : ℝ → Matrix (Fin p) (Fin n) ℝ) (t₀ t₁ : ℝ) : Matrix (Fin n) (Fin n) ℝ :=
-  Matrix.of fun i j => ∫ t in t₀..t₁, ((stm A t t₀)ᵀ * (C t)ᵀ * C t * stm A t t₀) i j
+  Matrix.of fun i j => ∫ t in t₀..t₁,
+      ((stateTransitionMatrix A t t₀)ᵀ * (C t)ᵀ * C t * stateTransitionMatrix A t t₀) i j
 
 open Set in
 /-- Helper (no book label, l14:thm:ltv): `t ↦ (Φ(t, t₀), C(t))` is piecewise continuous on
@@ -2102,9 +2107,10 @@ open Set in
 theorem ltvObs_pwc_pair (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (C : ℝ → Matrix (Fin p) (Fin n) ℝ)
     {t₀ t₁ : ℝ} (ht : t₀ ≤ t₁) (hA : IsPiecewiseContinuousOn (Icc t₀ t₁) A)
     (hC : IsPiecewiseContinuousOn (Icc t₀ t₁) C) :
-    IsPiecewiseContinuousOn (Icc t₀ t₁) (fun t => (stm A t t₀, C t)) :=
+    IsPiecewiseContinuousOn (Icc t₀ t₁) (fun t => (stateTransitionMatrix A t t₀, C t)) :=
   (isPiecewiseContinuousOn_of_continuousOn
-    (stm_continuousOn_fst ordConnected_Icc hA ⟨le_rfl, ht⟩)).prodMk hC
+    (continuousOn_stateTransitionMatrix ordConnected_Icc (hA.locallyIntegrableOn ordConnected_Icc)
+        ⟨le_rfl, ht⟩)).prodMk hC
 
 open Set in
 /-- Helper (no book label, l14:thm:ltv): `wᵀ𝓛_o^*y = ∫ (𝓛_o w)(t)ᵀy(t) dt`, with
@@ -2113,14 +2119,14 @@ theorem ltvObs_dotProduct_integral (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (C : ℝ → Matrix (Fin p) (Fin n) ℝ) {t₀ t₁ : ℝ} (ht : t₀ ≤ t₁)
     (hA : IsPiecewiseContinuousOn (Icc t₀ t₁) A) (hC : IsPiecewiseContinuousOn (Icc t₀ t₁) C)
     {y : ℝ → Fin p → ℝ} (hy : IsPiecewiseContinuousOn (Icc t₀ t₁) y) (w : Fin n → ℝ) :
-    w ⬝ᵥ (∫ t in t₀..t₁, (stm A t t₀)ᵀ *ᵥ ((C t)ᵀ *ᵥ y t)) =
-      ∫ t in t₀..t₁, (C t *ᵥ (stm A t t₀ *ᵥ w)) ⬝ᵥ y t := by
+    w ⬝ᵥ (∫ t in t₀..t₁, (stateTransitionMatrix A t t₀)ᵀ *ᵥ ((C t)ᵀ *ᵥ y t)) =
+      ∫ t in t₀..t₁, (C t *ᵥ (stateTransitionMatrix A t t₀ *ᵥ w)) ⬝ᵥ y t := by
   have hp := (ltvObs_pwc_pair A C ht hA hC).prodMk hy
   rw [dotProduct_intervalIntegral w (hp.intervalIntegrable_vec ht
     (g := fun q : (Matrix (Fin n) (Fin n) ℝ × Matrix (Fin p) (Fin n) ℝ) × (Fin p → ℝ) =>
       q.1.1ᵀ *ᵥ (q.1.2ᵀ *ᵥ q.2)) (by fun_prop))]
   refine intervalIntegral.integral_congr fun t _ => ?_
-  simp only [dotProduct_stm_mulVec, transpose_transpose]
+  simp only [dotProduct_stateTransitionMatrix_mulVec, transpose_transpose]
 
 open Set in
 /-- Helper (no book label, l14:thm:ltv): `W_o(t₀, t₁)x = ∫ Φ(t, t₀)ᵀC(t)ᵀC(t)Φ(t, t₀)x dt`
@@ -2130,17 +2136,23 @@ theorem ltvObsGramian_mulVec (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (hA : IsPiecewiseContinuousOn (Icc t₀ t₁) A) (hC : IsPiecewiseContinuousOn (Icc t₀ t₁) C)
     (x : Fin n → ℝ) :
     ltvObsGramian A C t₀ t₁ *ᵥ x =
-      ∫ t in t₀..t₁, (stm A t t₀)ᵀ *ᵥ ((C t)ᵀ *ᵥ (C t *ᵥ (stm A t t₀ *ᵥ x))) := by
+      ∫ t in t₀..t₁, (stateTransitionMatrix A t t₀)ᵀ *ᵥ
+          ((C t)ᵀ *ᵥ (C t *ᵥ (stateTransitionMatrix A t t₀ *ᵥ x))) := by
   have hp := ltvObs_pwc_pair A C ht hA hC
   ext i
   have hM : ∀ j, IntervalIntegrable
-      (fun t => ((stm A t t₀)ᵀ * (C t)ᵀ * C t * stm A t t₀) i j) volume t₀ t₁ := fun j =>
+      (fun t => ((stateTransitionMatrix A t t₀)ᵀ * (C t)ᵀ * C t *
+          stateTransitionMatrix A t t₀) i j) volume t₀ t₁ := fun j =>
     hp.intervalIntegrable_comp ht
       (g := fun q : Matrix (Fin n) (Fin n) ℝ × Matrix (Fin p) (Fin n) ℝ =>
         (q.1ᵀ * q.2ᵀ * q.2 * q.1) i j) (by fun_prop)
   calc (ltvObsGramian A C t₀ t₁ *ᵥ x) i
-      = ∑ j, (∫ t in t₀..t₁, ((stm A t t₀)ᵀ * (C t)ᵀ * C t * stm A t t₀) i j) * x j := rfl
-    _ = ∫ t in t₀..t₁, ∑ j, ((stm A t t₀)ᵀ * (C t)ᵀ * C t * stm A t t₀) i j * x j := by
+      = ∑ j, (∫ t in t₀..t₁,
+          ((stateTransitionMatrix A t t₀)ᵀ * (C t)ᵀ * C t * stateTransitionMatrix A t t₀) i j) *
+              x j := rfl
+    _ = ∫ t in t₀..t₁, ∑ j,
+        ((stateTransitionMatrix A t t₀)ᵀ * (C t)ᵀ * C t * stateTransitionMatrix A t t₀) i j *
+            x j := by
       rw [intervalIntegral.integral_finsetSum fun j _ => (hM j).mul_const (x j)]
       simp only [intervalIntegral.integral_mul_const]
     _ = _ := by
@@ -2158,7 +2170,9 @@ theorem dotProduct_ltvObsGramian_mulVec (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (hA : IsPiecewiseContinuousOn (Icc t₀ t₁) A) (hC : IsPiecewiseContinuousOn (Icc t₀ t₁) C)
     (w x : Fin n → ℝ) :
     w ⬝ᵥ (ltvObsGramian A C t₀ t₁ *ᵥ x) =
-      ∫ t in t₀..t₁, (C t *ᵥ (stm A t t₀ *ᵥ w)) ⬝ᵥ (C t *ᵥ (stm A t t₀ *ᵥ x)) := by
+      ∫ t in t₀..t₁,
+          (C t *ᵥ (stateTransitionMatrix A t t₀ *ᵥ w)) ⬝ᵥ (C t *ᵥ
+              (stateTransitionMatrix A t t₀ *ᵥ x)) := by
   rw [ltvObsGramian_mulVec A C ht hA hC x]
   exact ltvObs_dotProduct_integral A C ht hA hC ((ltvObs_pwc_pair A C ht hA hC).comp
     (g := fun q : Matrix (Fin n) (Fin n) ℝ × Matrix (Fin p) (Fin n) ℝ => q.2 *ᵥ (q.1 *ᵥ x))
@@ -2173,8 +2187,8 @@ theorem ltvObsGramian_mulVec_eq_zero_iff (A : ℝ → Matrix (Fin n) (Fin n) ℝ
     (hA : IsPiecewiseContinuousOn (Icc t₀ t₁) A) (hC : IsPiecewiseContinuousOn (Icc t₀ t₁) C)
     (x : Fin n → ℝ) :
     (x ⬝ᵥ (ltvObsGramian A C t₀ t₁ *ᵥ x) = 0 →
-      ∃ S : Finset ℝ, ∀ t ∈ Icc t₀ t₁, t ∉ S → C t *ᵥ (stm A t t₀ *ᵥ x) = 0) ∧
-    ((∃ S : Finset ℝ, ∀ t ∈ Icc t₀ t₁, t ∉ S → C t *ᵥ (stm A t t₀ *ᵥ x) = 0) →
+      ∃ S : Finset ℝ, ∀ t ∈ Icc t₀ t₁, t ∉ S → C t *ᵥ (stateTransitionMatrix A t t₀ *ᵥ x) = 0) ∧
+    ((∃ S : Finset ℝ, ∀ t ∈ Icc t₀ t₁, t ∉ S → C t *ᵥ (stateTransitionMatrix A t t₀ *ᵥ x) = 0) →
       ltvObsGramian A C t₀ t₁ *ᵥ x = 0) := by
   constructor
   · intro h
@@ -2253,37 +2267,43 @@ private theorem ltv_reconstruct (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (C : �
     {t₀ t₁ : ℝ} (ht : t₀ < t₁) (hA : IsPiecewiseContinuousOn (Set.Icc t₀ t₁) A)
     (hC : IsPiecewiseContinuousOn (Set.Icc t₀ t₁) C) (ho : LTVObservableOn A C t₀ t₁) :
     let xh : (ℝ → Fin p → ℝ) → Fin n → ℝ := fun y =>
-      (ltvObsGramian A C t₀ t₁)⁻¹ *ᵥ ∫ t in t₀..t₁, (stm A t t₀)ᵀ *ᵥ ((C t)ᵀ *ᵥ y t)
-    (∀ x₀ : Fin n → ℝ, xh (fun t => C t *ᵥ (stm A t t₀ *ᵥ x₀)) = x₀) ∧
+      (ltvObsGramian A C t₀ t₁)⁻¹ *ᵥ ∫ t in t₀..t₁, (stateTransitionMatrix A t t₀)ᵀ *ᵥ
+          ((C t)ᵀ *ᵥ y t)
+    (∀ x₀ : Fin n → ℝ, xh (fun t => C t *ᵥ (stateTransitionMatrix A t t₀ *ᵥ x₀)) = x₀) ∧
     ∀ y : ℝ → Fin p → ℝ, IsPiecewiseContinuousOn (Set.Icc t₀ t₁) y →
       let J : (Fin n → ℝ) → ℝ := fun x =>
-        ∫ t in t₀..t₁, (y t - C t *ᵥ (stm A t t₀ *ᵥ x)) ⬝ᵥ (y t - C t *ᵥ (stm A t t₀ *ᵥ x))
+        ∫ t in t₀..t₁,
+            (y t - C t *ᵥ (stateTransitionMatrix A t t₀ *ᵥ x)) ⬝ᵥ (y t - C t *ᵥ
+                (stateTransitionMatrix A t t₀ *ᵥ x))
       (∀ x : Fin n → ℝ, J (xh y) ≤ J x) ∧ ∀ x : Fin n → ℝ, J x = J (xh y) → x = xh y := by
   intro xh
   have hW := (ltvObservableOn_iff_ltvObsGramian A C ht hA hC).1 ho
   set W := ltvObsGramian A C t₀ t₁ with hWdef
   have hp := ltvObs_pwc_pair A C ht.le hA hC
   have hG : ∀ x : Fin n → ℝ, IsPiecewiseContinuousOn (Set.Icc t₀ t₁)
-      (fun t => C t *ᵥ (stm A t t₀ *ᵥ x)) := fun x => hp.comp
+      (fun t => C t *ᵥ (stateTransitionMatrix A t t₀ *ᵥ x)) := fun x => hp.comp
     (g := fun q : Matrix (Fin n) (Fin n) ℝ × Matrix (Fin p) (Fin n) ℝ => q.2 *ᵥ (q.1 *ᵥ x))
     (by fun_prop)
   refine ⟨fun x₀ => ?_, fun y hy => ?_⟩
-  · change W⁻¹ *ᵥ (∫ t in t₀..t₁, (stm A t t₀)ᵀ *ᵥ ((C t)ᵀ *ᵥ (C t *ᵥ (stm A t t₀ *ᵥ x₀)))) = x₀
+  · change W⁻¹ *ᵥ
+      (∫ t in t₀..t₁, (stateTransitionMatrix A t t₀)ᵀ *ᵥ
+          ((C t)ᵀ *ᵥ (C t *ᵥ (stateTransitionMatrix A t t₀ *ᵥ x₀)))) = x₀
     rw [← ltvObsGramian_mulVec A C ht.le hA hC, mulVec_mulVec, nonsing_inv_mul _ hW, one_mulVec]
   intro J
-  set r := ∫ t in t₀..t₁, (stm A t t₀)ᵀ *ᵥ ((C t)ᵀ *ᵥ y t) with hr
+  set r := ∫ t in t₀..t₁, (stateTransitionMatrix A t t₀)ᵀ *ᵥ ((C t)ᵀ *ᵥ y t) with hr
   have hxh : xh y = W⁻¹ *ᵥ r := rfl
-  set a : ℝ → Fin p → ℝ := fun t => y t - C t *ᵥ (stm A t t₀ *ᵥ xh y) with ha
+  set a : ℝ → Fin p → ℝ := fun t => y t - C t *ᵥ (stateTransitionMatrix A t t₀ *ᵥ xh y) with ha
   have hpa : IsPiecewiseContinuousOn (Set.Icc t₀ t₁) a := (hy.prodMk (hG (xh y))).comp
     (g := fun q : (Fin p → ℝ) × (Fin p → ℝ) => q.1 - q.2) (by fun_prop)
   -- the residual is orthogonal to every output: `𝓛_o^* a = 0`
-  have hra : ∫ t in t₀..t₁, (stm A t t₀)ᵀ *ᵥ ((C t)ᵀ *ᵥ a t) = 0 := by
-    have i1 : IntervalIntegrable (fun t => (stm A t t₀)ᵀ *ᵥ ((C t)ᵀ *ᵥ y t)) volume t₀ t₁ :=
+  have hra : ∫ t in t₀..t₁, (stateTransitionMatrix A t t₀)ᵀ *ᵥ ((C t)ᵀ *ᵥ a t) = 0 := by
+    have i1 : IntervalIntegrable (fun t => (stateTransitionMatrix A t t₀)ᵀ *ᵥ
+        ((C t)ᵀ *ᵥ y t)) volume t₀ t₁ :=
       (hp.prodMk hy).intervalIntegrable_vec ht.le
         (g := fun q : (Matrix (Fin n) (Fin n) ℝ × Matrix (Fin p) (Fin n) ℝ) × (Fin p → ℝ) =>
           q.1.1ᵀ *ᵥ (q.1.2ᵀ *ᵥ q.2)) (by fun_prop)
-    have i2 : IntervalIntegrable (fun t => (stm A t t₀)ᵀ *ᵥ ((C t)ᵀ *ᵥ
-        (C t *ᵥ (stm A t t₀ *ᵥ xh y)))) volume t₀ t₁ :=
+    have i2 : IntervalIntegrable (fun t => (stateTransitionMatrix A t t₀)ᵀ *ᵥ ((C t)ᵀ *ᵥ
+        (C t *ᵥ (stateTransitionMatrix A t t₀ *ᵥ xh y)))) volume t₀ t₁ :=
       hp.intervalIntegrable_vec ht.le
         (g := fun q : Matrix (Fin n) (Fin n) ℝ × Matrix (Fin p) (Fin n) ℝ =>
           q.1ᵀ *ᵥ (q.2ᵀ *ᵥ (q.2 *ᵥ (q.1 *ᵥ xh y)))) (by fun_prop)
@@ -2292,19 +2312,25 @@ private theorem ltv_reconstruct (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (C : �
       mulVec_mulVec, mul_nonsing_inv _ hW, one_mulVec, sub_self]
   -- `J(x) = J(x̂) + ∫ ‖C(t)Φ(t, t₀)(x - x̂)‖²`
   have hJ : ∀ x, J x = J (xh y) + ∫ t in t₀..t₁,
-      (C t *ᵥ (stm A t t₀ *ᵥ (x - xh y))) ⬝ᵥ (C t *ᵥ (stm A t t₀ *ᵥ (x - xh y))) := by
+      (C t *ᵥ (stateTransitionMatrix A t t₀ *ᵥ (x - xh y))) ⬝ᵥ (C t *ᵥ
+          (stateTransitionMatrix A t t₀ *ᵥ (x - xh y))) := by
     intro x
-    have e : ∀ t, y t - C t *ᵥ (stm A t t₀ *ᵥ x) = a t - C t *ᵥ (stm A t t₀ *ᵥ (x - xh y)) := by
+    have e : ∀ t, y t - C t *ᵥ (stateTransitionMatrix A t t₀ *ᵥ x) = a t - C t *ᵥ
+        (stateTransitionMatrix A t t₀ *ᵥ (x - xh y)) := by
       intro t; simp only [ha, mulVec_sub]; abel
-    have hcross : ∫ t in t₀..t₁, (C t *ᵥ (stm A t t₀ *ᵥ (x - xh y))) ⬝ᵥ a t = 0 := by
+    have hcross : ∫ t in t₀..t₁, (C t *ᵥ (stateTransitionMatrix A t t₀ *ᵥ (x - xh y))) ⬝ᵥ a t =
+        0 := by
       rw [← ltvObs_dotProduct_integral A C ht.le hA hC hpa, hra, dotProduct_zero]
-    change (∫ t in t₀..t₁, (y t - C t *ᵥ (stm A t t₀ *ᵥ x)) ⬝ᵥ (y t - C t *ᵥ (stm A t t₀ *ᵥ x))) =
+    change (∫ t in t₀..t₁,
+        (y t - C t *ᵥ (stateTransitionMatrix A t t₀ *ᵥ x)) ⬝ᵥ (y t - C t *ᵥ
+            (stateTransitionMatrix A t t₀ *ᵥ x))) =
       (∫ t in t₀..t₁, a t ⬝ᵥ a t) + _
     simp only [e]
     rw [intervalIntegral_dotProduct_sub_self ht.le hpa (hG _), hcross]
     ring
   have hnn : ∀ x, 0 ≤ ∫ t in t₀..t₁,
-      (C t *ᵥ (stm A t t₀ *ᵥ (x - xh y))) ⬝ᵥ (C t *ᵥ (stm A t t₀ *ᵥ (x - xh y))) := fun x =>
+      (C t *ᵥ (stateTransitionMatrix A t t₀ *ᵥ (x - xh y))) ⬝ᵥ (C t *ᵥ
+          (stateTransitionMatrix A t t₀ *ᵥ (x - xh y))) := fun x =>
     intervalIntegral.integral_nonneg ht.le fun t _ => dotProduct_self_nonneg' _
   refine ⟨fun x => by rw [hJ x]; linarith [hnn x], fun x hx => ?_⟩
   rw [hJ x, add_eq_left] at hx
@@ -2318,7 +2344,7 @@ private theorem ltv_reconstruct (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (C : �
 `y = C(t)x` is observable on `[t₀, t₁]` (`LTVObservableOn`) iff it is reconstructible there: two
 initial states whose outputs agree on `[t₀, t₁]` outside a finite set have the same final state
 `x(t₁) = Φ(t₁, t₀)x(t₀)`. That a solution has `x(t) = Φ(t, t₀)x(t₀)` is ControlLib's
-`ltvSolution_eq_stm_mulVec`.
+`ltvSolution_eq_stateTransitionMatrix_mulVec`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 14.5. -/
@@ -2327,7 +2353,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ and
     $C : \mathbb{R} \to \mathbb{R}^{p\times n}$ be piecewise continuous on $[t_0, t_1]$
     (\cref{def:isPiecewiseContinuousOn}), $t_0 < t_1$, and let $\Phi$ be the state transition
-    matrix of $A$ (\cref{def:stm}). The system $\dot x = A(t)x$, $y = C(t)x$ is observable on
+    matrix of $A$ (\cref{def:stateTransitionMatrix}). The system $\dot x = A(t)x$, $y =
+        C(t)x$ is observable on
     $[t_0, t_1]$ (\cref{def:ltvObservableOn}) if and only if for all
     $x, \hat x \in \mathbb{R}^n$: whenever there is a finite set $S \subset \mathbb{R}$ with
     $C(t)\Phi(t, t_0)x = C(t)\Phi(t, t_0)\hat x$ for every $t \in [t_0, t_1] \setminus S$, then
@@ -2348,17 +2375,21 @@ theorem ltvObservableOn_iff_reconstructible (A : ℝ → Matrix (Fin n) (Fin n) 
     LTVObservableOn A C t₀ t₁ ↔
       ∀ x x' : Fin n → ℝ,
         (∃ S : Finset ℝ, ∀ t ∈ Set.Icc t₀ t₁, t ∉ S →
-          C t *ᵥ (stm A t t₀ *ᵥ x) = C t *ᵥ (stm A t t₀ *ᵥ x')) →
-        stm A t₁ t₀ *ᵥ x = stm A t₁ t₀ *ᵥ x' := by
+          C t *ᵥ (stateTransitionMatrix A t t₀ *ᵥ x) = C t *ᵥ
+              (stateTransitionMatrix A t t₀ *ᵥ x')) →
+        stateTransitionMatrix A t₁ t₀ *ᵥ x = stateTransitionMatrix A t₁ t₀ *ᵥ x' := by
   have _ := hC
-  have h01 : stm A t₀ t₁ * stm A t₁ t₀ = 1 := by
-    rw [stm_mul_stm Set.ordConnected_Icc hA ⟨le_rfl, ht.le⟩ ⟨ht.le, le_rfl⟩ ⟨le_rfl, ht.le⟩,
-      stm_self]
+  have h01 : stateTransitionMatrix A t₀ t₁ * stateTransitionMatrix A t₁ t₀ = 1 := by
+    rw [stateTransitionMatrix_mul
+        (hA.intervalIntegrable (Set.ordConnected_Icc.uIcc_subset ⟨le_rfl, ht.le⟩ ⟨ht.le, le_rfl⟩))
+            (hA.intervalIntegrable
+                (Set.ordConnected_Icc.uIcc_subset ⟨ht.le, le_rfl⟩ ⟨le_rfl, ht.le⟩)),
+      stateTransitionMatrix_self]
   constructor
   · intro ho x x' h
     rw [ho x x' h]
   · intro h x x' hxx
-    have := congrArg (fun v => stm A t₀ t₁ *ᵥ v) (h x x' hxx)
+    have := congrArg (fun v => stateTransitionMatrix A t₀ t₁ *ᵥ v) (h x x' hxx)
     simpa only [mulVec_mulVec, h01, one_mulVec] using this
 
 end S10
@@ -4797,7 +4828,8 @@ theorem obsOp_injective_iff_image_reachOp_transpose_eq_univ (A : Matrix (Fin n) 
 -- Time-varying reconstruction recovers the initial state
 /-- If `ẋ = A(t)x`, `y = C(t)x` (`A`, `C` piecewise continuous on `[t₀, t₁]`, `t₀ < t₁`) is
 observable on `[t₀, t₁]` (`LTVObservableOn`), then
-`W_o(t₀, t₁)⁻¹ ∫_{t₀}^{t₁} Φ(t, t₀)ᵀC(t)ᵀy(t) dt` (`ltvObsGramian`, `stm`) recovers `x(t₀) = x₀`
+`W_o(t₀, t₁)⁻¹ ∫_{t₀}^{t₁} Φ(t, t₀)ᵀC(t)ᵀy(t) dt` (`ltvObsGramian`,
+    `stateTransitionMatrix`) recovers `x(t₀) = x₀`
 from the output `y(t) = C(t)Φ(t, t₀)x₀`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
@@ -4807,7 +4839,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ and
     $C : \mathbb{R} \to \mathbb{R}^{p\times n}$ be piecewise continuous on $[t_0, t_1]$
     (\cref{def:isPiecewiseContinuousOn}), $t_0 < t_1$, let $\Phi$ be the state transition matrix
-    of $A$ (\cref{def:stm}) and $W_o(t_0, t_1)$ the observability Gramian
+    of $A$ (\cref{def:stateTransitionMatrix}) and $W_o(t_0, t_1)$ the observability Gramian
     (\cref{def:ltvObsGramian}), and suppose $\dot x = A(t)x$, $y = C(t)x$ is observable on
     $[t_0, t_1]$ (\cref{def:ltvObservableOn}). Then for every $x_0 \in \mathbb{R}^n$,
     \[
@@ -4826,7 +4858,8 @@ theorem ltv_reconstruct_output (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (hC : IsPiecewiseContinuousOn (Set.Icc t₀ t₁) C) (ho : LTVObservableOn A C t₀ t₁)
     (x₀ : Fin n → ℝ) :
     (ltvObsGramian A C t₀ t₁)⁻¹ *ᵥ
-        ∫ t in t₀..t₁, (stm A t t₀)ᵀ *ᵥ ((C t)ᵀ *ᵥ (C t *ᵥ (stm A t t₀ *ᵥ x₀))) = x₀ :=
+        ∫ t in t₀..t₁, (stateTransitionMatrix A t t₀)ᵀ *ᵥ
+            ((C t)ᵀ *ᵥ (C t *ᵥ (stateTransitionMatrix A t t₀ *ᵥ x₀))) = x₀ :=
   (ltv_reconstruct A C ht hA hC ho).1 x₀
 
 -- Time-varying reconstruction is a least-squares estimate
@@ -4842,7 +4875,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ and
     $C : \mathbb{R} \to \mathbb{R}^{p\times n}$ be piecewise continuous on $[t_0, t_1]$
     (\cref{def:isPiecewiseContinuousOn}), $t_0 < t_1$, let $\Phi$ be the state transition matrix
-    of $A$ (\cref{def:stm}) and $W_o(t_0, t_1)$ the observability Gramian
+    of $A$ (\cref{def:stateTransitionMatrix}) and $W_o(t_0, t_1)$ the observability Gramian
     (\cref{def:ltvObsGramian}), and suppose $\dot x = A(t)x$, $y = C(t)x$ is observable on
     $[t_0, t_1]$ (\cref{def:ltvObservableOn}). Let $y : \mathbb{R} \to \mathbb{R}^p$ be
     piecewise continuous on $[t_0, t_1]$, and let
@@ -4871,9 +4904,12 @@ theorem ltv_reconstruct_le (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (C : ℝ →
     (hC : IsPiecewiseContinuousOn (Set.Icc t₀ t₁) C) (ho : LTVObservableOn A C t₀ t₁)
     {y : ℝ → Fin p → ℝ} (hy : IsPiecewiseContinuousOn (Set.Icc t₀ t₁) y) :
     let xh : Fin n → ℝ :=
-      (ltvObsGramian A C t₀ t₁)⁻¹ *ᵥ ∫ t in t₀..t₁, (stm A t t₀)ᵀ *ᵥ ((C t)ᵀ *ᵥ y t)
+      (ltvObsGramian A C t₀ t₁)⁻¹ *ᵥ ∫ t in t₀..t₁, (stateTransitionMatrix A t t₀)ᵀ *ᵥ
+          ((C t)ᵀ *ᵥ y t)
     let J : (Fin n → ℝ) → ℝ := fun x =>
-      ∫ t in t₀..t₁, (y t - C t *ᵥ (stm A t t₀ *ᵥ x)) ⬝ᵥ (y t - C t *ᵥ (stm A t t₀ *ᵥ x))
+      ∫ t in t₀..t₁,
+          (y t - C t *ᵥ (stateTransitionMatrix A t t₀ *ᵥ x)) ⬝ᵥ (y t - C t *ᵥ
+              (stateTransitionMatrix A t t₀ *ᵥ x))
     ∀ x : Fin n → ℝ, J xh ≤ J x :=
   ((ltv_reconstruct A C ht hA hC ho).2 y hy).1
 
@@ -4890,7 +4926,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ and
     $C : \mathbb{R} \to \mathbb{R}^{p\times n}$ be piecewise continuous on $[t_0, t_1]$
     (\cref{def:isPiecewiseContinuousOn}), $t_0 < t_1$, let $\Phi$ be the state transition matrix
-    of $A$ (\cref{def:stm}) and $W_o(t_0, t_1)$ the observability Gramian
+    of $A$ (\cref{def:stateTransitionMatrix}) and $W_o(t_0, t_1)$ the observability Gramian
     (\cref{def:ltvObsGramian}), and suppose $\dot x = A(t)x$, $y = C(t)x$ is observable on
     $[t_0, t_1]$ (\cref{def:ltvObservableOn}). Let $y : \mathbb{R} \to \mathbb{R}^p$ be
     piecewise continuous on $[t_0, t_1]$, and let $\hat x$ and $J$ be as in
@@ -4912,9 +4948,12 @@ theorem ltv_reconstruct_unique (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (hC : IsPiecewiseContinuousOn (Set.Icc t₀ t₁) C) (ho : LTVObservableOn A C t₀ t₁)
     {y : ℝ → Fin p → ℝ} (hy : IsPiecewiseContinuousOn (Set.Icc t₀ t₁) y) :
     let xh : Fin n → ℝ :=
-      (ltvObsGramian A C t₀ t₁)⁻¹ *ᵥ ∫ t in t₀..t₁, (stm A t t₀)ᵀ *ᵥ ((C t)ᵀ *ᵥ y t)
+      (ltvObsGramian A C t₀ t₁)⁻¹ *ᵥ ∫ t in t₀..t₁, (stateTransitionMatrix A t t₀)ᵀ *ᵥ
+          ((C t)ᵀ *ᵥ y t)
     let J : (Fin n → ℝ) → ℝ := fun x =>
-      ∫ t in t₀..t₁, (y t - C t *ᵥ (stm A t t₀ *ᵥ x)) ⬝ᵥ (y t - C t *ᵥ (stm A t t₀ *ᵥ x))
+      ∫ t in t₀..t₁,
+          (y t - C t *ᵥ (stateTransitionMatrix A t t₀ *ᵥ x)) ⬝ᵥ (y t - C t *ᵥ
+              (stateTransitionMatrix A t t₀ *ᵥ x))
     ∀ x : Fin n → ℝ, J x = J xh → x = xh :=
   ((ltv_reconstruct A C ht hA hC ho).2 y hy).2
 

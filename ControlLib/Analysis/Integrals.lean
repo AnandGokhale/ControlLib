@@ -219,6 +219,25 @@ lemma hasDerivWithinAt_integral_of_continuousWithinAt {E : Type*} [NormedAddComm
     ⟨Icc a b, self_mem_nhdsWithin, h_int.aestronglyMeasurable⟩
     (hgt.mono (hI.out ha hb))).mono_of_mem_nhdsWithin h_near
 
+/-- An element of a Banach algebra that commutes with every value of an integrable function
+commutes with its integral. -/
+@[blueprint "lem:commute-intervalIntegral"
+  (title := "Commuting with every value implies commuting with the integral")
+  (latexEnv := "lemma")
+  (statement := /-- Let $f$ be integrable between $a$ and $b$, with values in a Banach algebra, and
+    let $x$ commute with $f(s)$ for every $s$ between $a$ and $b$.  Then $x$ commutes with
+    $\int_a^b f(s)\,\mathrm{d}s$. -/)
+  (proof := /-- Left and right multiplication by $x$ are bounded linear maps, so both pass under
+    the integral. -/)]
+lemma commute_intervalIntegral {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℝ 𝔸] [CompleteSpace 𝔸]
+    {f : ℝ → 𝔸} {x : 𝔸} {a b : ℝ} (hf : IntervalIntegrable f volume a b)
+    (h : ∀ s ∈ uIcc a b, Commute x (f s)) : Commute x (∫ s in a..b, f s) := by
+  have hl := (ContinuousLinearMap.mul ℝ 𝔸 x).intervalIntegral_comp_comm hf
+  have hr := ((ContinuousLinearMap.mul ℝ 𝔸).flip x).intervalIntegral_comp_comm hf
+  simp only [ContinuousLinearMap.mul_apply', ContinuousLinearMap.flip_apply] at hl hr
+  rw [commute_iff_eq, ← hl, ← hr]
+  exact intervalIntegral.integral_congr fun s hs => (h s hs).eq
+
 /-- The primitive `x ↦ ∫ τ in a..x, μ τ` of a continuous `μ` has derivative `μ t` at every
     interior point of `[a, b]`. A packaging of the fundamental theorem of calculus that supplies
     the three side conditions from a single `ContinuousOn` hypothesis. -/

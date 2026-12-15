@@ -151,6 +151,36 @@ theorem summable_peanoBakerTerm {t₀ t : ℝ} (hA : IntervalIntegrable A volume
     Summable (fun k => peanoBakerTerm A k t t₀) :=
   ((Real.summable_pow_div_factorial _).mul_left _).of_norm_bounded (norm_peanoBakerTerm_le hA)
 
+/-- **The Peano-Baker series converges uniformly** on the segment between `t₀` and `t₁`, for `A`
+integrable there.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Theorem 8.3. -/
+@[blueprint "thm:tendstoUniformlyOn-sum-peanoBakerTerm"
+  (title := "The Peano-Baker series converges uniformly")
+  (statement := /-- Let $A$ be integrable between $t_0$ and $t_1$, in either order.  Then
+    $\sum_{k < N} P_k(t, t_0) \to \Phi(t, t_0)$ as $N \to \infty$, uniformly in $t$ between
+    $t_0$ and $t_1$.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Theorem~8.3.
+  -/)
+  (proof := /-- By \cref{lem:norm-peanoBakerTerm-le} the terms are bounded on the whole segment by
+    $\|I\|\, c^k / k!$ with $c = \bigl|\int_{t_0}^{t_1} \|A\|\bigr|$, and these bounds are
+    summable. -/)]
+theorem tendstoUniformlyOn_sum_peanoBakerTerm {t₀ t₁ : ℝ}
+    (hA : IntervalIntegrable A volume t₀ t₁) :
+    TendstoUniformlyOn (fun N t => ∑ k ∈ Finset.range N, peanoBakerTerm A k t t₀)
+      (fun t => stateTransitionMatrix A t t₀) Filter.atTop (Set.uIcc t₀ t₁) := by
+  set c := |∫ s in t₀..t₁, ‖A s‖|
+  refine tendstoUniformlyOn_tsum_nat (u := fun k => ‖(1 : 𝔸)‖ * (c ^ k / (k)!))
+    ((Real.summable_pow_div_factorial _).mul_left _) fun k t ht => ?_
+  have hsub := Set.uIcc_subset_uIcc_left ht
+  refine (norm_peanoBakerTerm_le (hA.mono_set hsub) k).trans ?_
+  gcongr
+  exact abs_integral_mono_interval (Set.uIoc_subset_uIoc_of_uIcc_subset_uIcc hsub)
+    (Filter.Eventually.of_forall fun _ => norm_nonneg _) hA.norm
+
 /-- **The state transition matrix is an integral solution of `Ẋ = A(t) X` from `1`**: for `A`
 integrable between `t₀` and `t₁`, in either order, `Φ(t, t₀) = 1 + ∫ s in t₀..t, A(s) Φ(s, t₀)` at
 every `t` between them.
