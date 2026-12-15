@@ -5550,6 +5550,118 @@ The closed loop under state feedback, eigenvalue placement for controllable pair
 
 \inputleannode{thm:exists-isNilpotent-add-mul-of-rank-eq}
 
+\section{Observers and output feedback}
+
+State observers and the Luenberger observer, eigenvalue placement for observers and Ackermann's formula, observers for detectable systems, Gramian-based observers for time-invariant and time-varying systems, observer-based compensators and the separation principle, hidden modes, and observers and deadbeat observers in discrete time (Pappas, Chapter 18).
+
+\subsection{Definitions and auxiliary results}
+
+\inputleannode{def:obsSlidingGramian}
+
+\inputleannode{def:weightedObsSlidingGramian}
+
+\inputleannode{def:isStateObserver}
+
+\inputleannode{thm:tendsto-of-rec-iff-isSchur}
+
+\inputleannode{thm:luenberger-error-eq-expm}
+
+\inputleannode{thm:isCTSolutionOn-luenberger-iff}
+
+\inputleannode{thm:obsd-spectrum}
+
+\inputleannode{thm:obsl-W-eq}
+
+\inputleannode{thm:obsl-W-symm}
+
+\inputleannode{thm:obsl-hasDerivAt}
+
+\inputleannode{thm:weightedObsSlidingGramian-observer-gain}
+
+\inputleannode{thm:deadbeat-observer-single-output}
+
+\inputleannode{def:isStabilizingObserverController}
+
+\inputleannode{thm:isCTSolution-observer-controller-iff}
+
+\subsection{The Luenberger observer and observer placement}
+
+\inputleannode{thm:luenberger-error-hasDerivWithinAt}
+
+\inputleannode{thm:isStateObserver-luenberger-iff-isHurwitz}
+
+\inputleannode{thm:observableOn-iff-forall-monic-exists-charpoly-sub-mul-eq}
+
+\inputleannode{thm:observableOn-iff-forall-isConjClosed-exists-charpoly-sub-mul-eq-prod}
+
+\inputleannode{thm:exists-sqrt-exp-sub-mul-mulVec-le-of-observableOn}
+
+\inputleannode{thm:observer-ackermann-charpoly-eq}
+
+\inputleannode{thm:observer-ackermann-unique}
+
+\subsection{Detectability and Gramian observers}
+
+\inputleannode{thm:exists-charpoly-A11-sub-mul-C1-eq-prod-of-isObsvBasis}
+
+\inputleannode{thm:spectrum-blk-subset-spectrum-sub-mul-of-isObsvBasis}
+
+\inputleannode{thm:exists-isHurwitz-sub-mul-iff-isDetectable}
+
+\inputleannode{thm:obsGramian-neg-eq-transpose-mul-obsGramian-mul}
+
+\inputleannode{thm:posDef-obsGramian-neg}
+
+\inputleannode{thm:lyap-obsGramian-neg}
+
+\inputleannode{thm:isHurwitz-obsGramian-observer}
+
+\inputleannode{thm:hasDerivAt-quadForm-obsGramian-neg}
+
+\inputleannode{thm:posDef-obsSlidingGramian-iff-ltvObservableOn}
+
+\inputleannode{thm:sqrt-ltvSolution-le-obsSlidingGramian-observer}
+
+\inputleannode{thm:antitoneOn-quadForm-obsSlidingGramian-observer}
+
+\subsection{Observer-based compensators and the separation principle}
+
+\inputleannode{thm:hasDerivWithinAt-observerController-closedLoop}
+
+\inputleannode{thm:spectrum-observerController-closedLoop}
+
+\inputleannode{thm:isStabilizingObserverController-iff-isHurwitz}
+
+\inputleannode{thm:observerController-state-eq-exp-add-integral}
+
+\inputleannode{thm:observerController-error-eq-exp-mulVec}
+
+\inputleannode{thm:exists-isStabilizingObserverController}
+
+\inputleannode{thm:exists-observerController-charpoly-eq-prod}
+
+\inputleannode{thm:mem-spectrum-dynamicOutputFeedback-of-rank-fromCols-lt}
+
+\inputleannode{thm:mem-spectrum-dynamicOutputFeedback-of-rank-fromRows-lt}
+
+\inputleannode{thm:exists-isHurwitz-dynamicOutputFeedback-iff}
+
+\subsection{Discrete-time and deadbeat observers}
+
+\inputleannode{thm:predictionObserver-update-eq}
+
+\inputleannode{thm:currentObserver-update-eq}
+
+\inputleannode{thm:predictionObserver-error-succ}
+
+\inputleannode{thm:currentObserver-error-succ}
+
+\inputleannode{thm:eq-zero-of-isNilpotent-sub-mul-of-le}
+
+\inputleannode{thm:exists-isNilpotent-sub-mul-iff-forall-rank-fromRows-lt}
+
+\inputleannode{thm:exists-isNilpotent-sub-mul-of-rank-eq}
+
 \section{Continuous-time solutions}
 
 The state transition matrix of the ODE chapter (\cref{def:stateTransitionMatrix}) gives the
