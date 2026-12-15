@@ -47,7 +47,7 @@ Reference: Hespanha, *Linear Systems Theory* (2nd ed.), Chapter 8, Theorem 8.1.
 
 namespace LinearSystems
 
-open Matrix Set Filter Topology NormedSpace ContinuousLTV
+open Matrix Set Filter Topology NormedSpace ContinuousLTV MeasureTheory
 
 variable {X U Y : Type*} [Fintype X] [DecidableEq X] [Fintype U] [DecidableEq U] [Fintype Y]
 
@@ -85,30 +85,28 @@ Reference: Hespanha, *Linear Systems Theory* (2nd ed.), Chapter 8, Theorem 8.1(2
     If the response converges then $A$ is Hurwitz
     (\cref{thm:isHurwitz-of-tendsto-exp-mulVec}).  Conversely a Hurwitz $A$ gives an
     exponentially decaying envelope for $\|e^{At}x_0\|$
-    (\cref{thm:isHurwitz-exists-norm-toEuclideanCLM-exp-le}); the envelope is bounded by $k\|x_0\|$,
+    (\cref{thm:isHurwitz-exists-norm-toCLM-exp-le}); the envelope is bounded by $k\|x_0\|$,
     which supplies the stability half, and tends to zero
     (\cref{lem:tendsto-const-mul-exp-neg}), which supplies the attractivity half. -/)]
 theorem locallyAsymptoticallyStable_iff_isHurwitz
     (sys : ContinuousLTI X U Y ℝ) :
-    sys.toContinuousSystem.zeroInput.LocallyAsymptoticallyStable (0 : EuclideanSpace ℝ X) ↔
+    sys.toContinuousSystem.zeroInput.LocallyAsymptoticallyStable (0 : X → ℝ) ↔
       IsHurwitz sys.A := by
   rw [locallyAsymptoticallyStable_iff_decayingHomogeneousResponse _
-    continuous_const]
-  simp only [stateTransition_toLTV]
+    (locallyIntegrableOn_const _)]
+  simp only [stateTransition_toLTV, toCLM_apply]
   constructor
   · rintro ⟨-, hconv⟩
-    refine isHurwitz_of_tendsto_exp_mulVec sys.A fun x => ?_
-    simpa [ofLp_toEuclideanCLM, Function.comp_def] using
-      ((PiLp.continuous_ofLp 2 _).tendsto 0).comp (hconv 0 le_rfl (WithLp.toLp 2 x))
+    exact isHurwitz_of_tendsto_exp_mulVec sys.A fun x => by simpa using hconv 0 le_rfl x
   · intro hA
-    obtain ⟨k, -, γ, hγ, hbd⟩ := hA.exists_norm_toEuclideanCLM_exp_le
-    have hbound : ∀ t₀ t : ℝ, t₀ ≤ t → ∀ x₀ : EuclideanSpace ℝ X,
-        ‖exp ((t - t₀) • sys.A) • x₀‖ ≤
+    obtain ⟨k, -, γ, hγ, hbd⟩ := hA.exists_norm_toCLM_exp_le
+    have hbound : ∀ t₀ t : ℝ, t₀ ≤ t → ∀ x₀ : X → ℝ,
+        ‖exp ((t - t₀) • sys.A) *ᵥ x₀‖ ≤
           k * Real.exp (-γ * (t - t₀)) * ‖x₀‖ := fun t₀ t ht x₀ =>
-      (ContinuousLinearMap.le_opNorm _ _).trans
+      ((exp ((t - t₀) • sys.A)).toCLM.le_opNorm x₀).trans
         (mul_le_mul_of_nonneg_right (hbd _ (sub_nonneg.2 ht)) (norm_nonneg _))
     refine ⟨fun t₀ _ x₀ => ⟨k * ‖x₀‖, fun t ht => ?_⟩, fun t₀ _ x₀ => ?_⟩
-    · calc ‖exp ((t - t₀) • sys.A) • x₀‖
+    · calc ‖exp ((t - t₀) • sys.A) *ᵥ x₀‖
           ≤ k * Real.exp (-γ * (t - t₀)) * ‖x₀‖ := hbound t₀ t ht x₀
         _ ≤ k * 1 * ‖x₀‖ := by
             have hk : 0 ≤ k := le_trans (norm_nonneg _) ((hbd 0 le_rfl).trans (by simp))
@@ -146,25 +144,21 @@ Reference: Hespanha, *Linear Systems Theory* (2nd ed.), Chapter 8, Theorem 8.1(3
     which already asks for an exponential envelope.  The forward direction squeezes
     $\|e^{At}x\|$ to zero under that envelope and applies
     \cref{thm:isHurwitz-of-tendsto-exp-mulVec}; the converse is
-    \cref{thm:isHurwitz-exists-norm-toEuclideanCLM-exp-le} re-anchored from $0$ to $t_0$. -/)]
+    \cref{thm:isHurwitz-exists-norm-toCLM-exp-le} re-anchored from $0$ to $t_0$. -/)]
 theorem locallyExponentiallyStable_iff_isHurwitz
     (sys : ContinuousLTI X U Y ℝ) :
-    sys.toContinuousSystem.zeroInput.LocallyExponentiallyStable (0 : EuclideanSpace ℝ X) ↔
+    sys.toContinuousSystem.zeroInput.LocallyExponentiallyStable (0 : X → ℝ) ↔
       IsHurwitz sys.A := by
-  rw [locallyExponentiallyStable_iff_decayingStateTransition _ continuous_const]
-  simp only [stateTransition_toLTV]
+  rw [locallyExponentiallyStable_iff_decayingStateTransition _ (locallyIntegrableOn_const _)]
+  simp only [stateTransition_toLTV, toCLM_apply]
   constructor
   · rintro ⟨k, hk, γ, hγ, hbd⟩
     refine isHurwitz_of_tendsto_exp_mulVec sys.A fun x => ?_
-    have h : Tendsto (fun t : ℝ => toEuclideanCLM (n := X) (𝕜 := ℝ)
-        (exp ((t - 0) • sys.A)) (WithLp.toLp 2 x)) atTop (𝓝 0) :=
-      tendsto_zero_of_norm_le_envelope k ‖WithLp.toLp 2 x‖ 0 hγ
-        ((eventually_ge_atTop 0).mono fun t ht => hbd 0 le_rfl t ht _)
-    simpa [ofLp_toEuclideanCLM, Function.comp_def] using
-      ((PiLp.continuous_ofLp 2 _).tendsto 0).comp h
+    simpa using tendsto_zero_of_norm_le_envelope k ‖x‖ 0 hγ
+      ((eventually_ge_atTop 0).mono fun t ht => hbd 0 le_rfl t ht x)
   · intro hA
-    obtain ⟨k, hk, γ, hγ, hbd⟩ := hA.exists_norm_toEuclideanCLM_exp_le
-    exact ⟨k, hk, γ, hγ, fun t₀ _ t ht x => (ContinuousLinearMap.le_opNorm _ _).trans
+    obtain ⟨k, hk, γ, hγ, hbd⟩ := hA.exists_norm_toCLM_exp_le
+    exact ⟨k, hk, γ, hγ, fun t₀ _ t ht x => ((exp ((t - t₀) • sys.A)).toCLM.le_opNorm x).trans
       (mul_le_mul_of_nonneg_right (hbd _ (sub_nonneg.2 ht)) (norm_nonneg _))⟩
 
 /-! ## Theorem 8.2: Lyapunov stability -/
@@ -220,8 +214,8 @@ Reference: Hespanha, *Linear Systems Theory* (2nd ed.), Chapter 8, Theorem 8.2. 
     $3 \Leftrightarrow 6$ is \cref{thm:isHurwitz-iff-exists-posDef-lyapunovRate}. -/)]
 theorem lyapunovStability_tfae
     (sys : ContinuousLTI X U Y ℝ) :
-    [ sys.toContinuousSystem.zeroInput.LocallyAsymptoticallyStable (0 : EuclideanSpace ℝ X),
-      sys.toContinuousSystem.zeroInput.LocallyExponentiallyStable (0 : EuclideanSpace ℝ X),
+    [ sys.toContinuousSystem.zeroInput.LocallyAsymptoticallyStable (0 : X → ℝ),
+      sys.toContinuousSystem.zeroInput.LocallyExponentiallyStable (0 : X → ℝ),
       IsHurwitz sys.A,
       ∀ R : Matrix X X ℝ, R.PosDef →
         ∃ S : Matrix X X ℝ, S.PosDef ∧ ContinuousLyapunovEquation sys.A S R ∧

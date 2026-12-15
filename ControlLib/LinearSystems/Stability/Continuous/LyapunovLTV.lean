@@ -17,7 +17,8 @@ Hespanha's four stability conditions for `ẋ = A(t) x` (Definition 8.1), stated
 response `Φ(t, t₀) x₀`, proved *equivalent* to the stability predicates of
 `Stability/Continuous/Defs.lean` for the unforced system `s.toContinuousSystem.zeroInput`: nothing
 is re-defined, so a result proved on either side is available on the other.  The state space is
-any complete real normed space, and each result needs only `Continuous s.A`.
+any complete real normed space, and each result needs only that `A` is locally integrable on
+`[0, ∞)`.
 
 ## Main results
 
@@ -47,7 +48,7 @@ Every equivalence is two facts.
   This is why a linear system has no nontrivial region of attraction.
 
 The predicates quantify over trajectory segments; local asymptotic stability also asks for forward
-completeness, which a linear system has (`ContinuousLTV.isForwardComplete_zeroInput`).  Some
+completeness, which a linear system has (`ContinuousLTV.isForwardCompleteOn`).  Some
 printings of Hespanha write the estimate with `e^{λ(t-t₀)}`, a typo for `e^{-λ(t-t₀)}`.
 
 Reference: Hespanha, *Linear Systems Theory* (2nd ed.), Chapter 8, Definition 8.1; Khalil,
@@ -58,8 +59,7 @@ Reference: Hespanha, *Linear Systems Theory* (2nd ed.), Chapter 8, Definition 8.
 
 namespace LinearSystems
 
-open Matrix Set Filter Topology ContinuousLTV
-open scoped Matrix.Norms.Operator
+open Matrix Set Filter Topology ContinuousLTV MeasureTheory
 
 variable {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
   [NormedAddCommGroup U] [NormedSpace ℝ U] [NormedAddCommGroup Y] [NormedSpace ℝ Y]
@@ -78,8 +78,8 @@ at `t₀` is within `ε` of the origin from time `a` on, then `‖Φ(t, t₀) x�
 Apply the margin to the homogeneous response from each `x` in the `δ`-ball, and let homogeneity
 scale that to every `x`.  With `a = t₀` and `ε = 1` this is a stability margin; with `a = t₀ + T`
 it is a convergence time. -/
-private lemma bound_of_margin (s : ContinuousLTV E U Y) (hA : Continuous s.A)
-    {t₀ a δ ε : ℝ} (hδ : 0 < δ) (hε : 0 < ε)
+private lemma bound_of_margin (s : ContinuousLTV E U Y) {t₀ a δ ε : ℝ}
+    (hA : LocallyIntegrableOn s.A (Ici t₀)) (hta : t₀ ≤ a) (hδ : 0 < δ) (hε : 0 < ε)
     (hstab : ∀ (t₁ : ℝ) (φ : ℝ → E),
       s.toContinuousSystem.zeroInput.IsTrajectoryOn (fun _ => ()) φ (Icc t₀ t₁) →
         ‖φ t₀ - 0‖ < δ → ∀ t ∈ Icc a t₁, ‖φ t - 0‖ < ε) :
@@ -90,8 +90,8 @@ private lemma bound_of_margin (s : ContinuousLTV E U Y) (hA : Continuous s.A)
   have hball : ∀ y : E, ‖y‖ < δ → ‖s.stateTransition t t₀ y‖ ≤ ε := by
     intro y hy
     have hy' : ‖s.stateTransition t₀ t₀ y - 0‖ < δ := by simpa using hy
-    simpa using (hstab t _ ((isTrajectoryOn_homogeneousResponse s hA t₀ y).mono
-      (Icc_subset_Ici_self : Icc t₀ t ⊆ Ici t₀)) hy' t ⟨ht, le_rfl⟩).le
+    simpa using (hstab t _ (s.isTrajectoryOn_homogeneousResponse ordConnected_Icc
+      (hA.mono_set Icc_subset_Ici_self) (left_mem_Icc.2 (hta.trans ht)) y) hy' t ⟨ht, le_rfl⟩).le
   -- On the shell `δ / 2 ≤ ‖y‖ < δ` that is a bound by `(2ε / δ) ‖y‖`, which scales everywhere.
   have hop := ContinuousLinearMap.opNorm_le_of_shell
     (f := s.stateTransition t t₀) hδ
@@ -107,8 +107,8 @@ private lemma bound_of_margin (s : ContinuousLTV E U Y) (hA : Continuous s.A)
 Every trajectory is its own homogeneous response, so the bound applies to it directly; the
 margin `ε/(C+1)` is then real arithmetic. No positivity hypothesis on `ε` is needed: for
 `ε ≤ 0` the margin hypothesis is already impossible. -/
-private lemma margin_of_bound (s : ContinuousLTV E U Y) (hA : Continuous s.A)
-    {t₀ C : ℝ} (hC0 : 0 ≤ C)
+private lemma margin_of_bound (s : ContinuousLTV E U Y) {t₀ C : ℝ}
+    (hA : LocallyIntegrableOn s.A (Ici t₀)) (hC0 : 0 ≤ C)
     (hC : ∀ t ≥ t₀, ∀ x : E, ‖s.stateTransition t t₀ x‖ ≤ C * ‖x‖)
     {ε : ℝ} :
     ∀ (t₁ : ℝ) (φ : ℝ → E),
@@ -117,7 +117,9 @@ private lemma margin_of_bound (s : ContinuousLTV E U Y) (hA : Continuous s.A)
   intro t₁ φ hφ hφ0 t ht
   rw [sub_zero] at hφ0 ⊢
   have h1 : ‖φ t‖ ≤ C * ‖φ t₀‖ := by
-    rw [eq_homogeneousResponse_of_isTrajectoryOn s hA hφ ht]; exact hC t ht.1 (φ t₀)
+    rw [s.eq_homogeneousResponse_of_isTrajectoryOn ordConnected_Icc
+      (hA.mono_set Icc_subset_Ici_self) hφ (left_mem_Icc.2 (ht.1.trans ht.2)) ht]
+    exact hC t ht.1 (φ t₀)
   have h2 : ‖φ t₀‖ * (C + 1) < ε := (lt_div_iff₀ (by linarith)).1 hφ0
   have h3 : C * ‖φ t₀‖ + ‖φ t₀‖ < ε := by
     calc C * ‖φ t₀‖ + ‖φ t₀‖ = ‖φ t₀‖ * (C + 1) := by ring
@@ -139,8 +141,8 @@ because the bound on every state, not the per-initial-condition one, is what lat
     \[
       \dot x = A(t)\,x,
     \]
-    with $A$ continuous, and write $\Phi(t,t_{0})$ for its state transition matrix
-    (\cref{def:stateTransitionMatrix}).
+    with $A$ locally integrable on $[0, \infty)$, and write $\Phi(t,t_{0})$ for its state
+    transition matrix (\cref{def:stateTransitionMatrix}).
 
     The origin is a stable equilibrium (\cref{def:continuousSystem-stable}) of this system if and
     only if for every $t_{0} \ge 0$ there is $C$ with
@@ -158,7 +160,7 @@ because the bound on every state, not the per-initial-condition one, is what lat
     own response (\cref{thm:eq-homogeneousResponse-of-isTrajectoryOn}), so
     $\|\varphi(t)\| \le C\|\varphi(t_{0})\| < \varepsilon$. -/)]
 theorem stable_iff_boundedStateTransition (s : ContinuousLTV E U Y)
-    (hA : Continuous s.A) :
+    (hA : LocallyIntegrableOn s.A (Ici 0)) :
     s.toContinuousSystem.zeroInput.Stable (0 : E) ↔
       ∀ t₀ : ℝ, 0 ≤ t₀ → ∃ C ≥ (0 : ℝ), ∀ t ≥ t₀, ∀ x : E,
         ‖s.stateTransition t t₀ x‖ ≤ C * ‖x‖ := by
@@ -166,11 +168,13 @@ theorem stable_iff_boundedStateTransition (s : ContinuousLTV E U Y)
   · intro hS t₀ ht₀
     obtain ⟨δ, hδ, hstab⟩ := hS 1 one_pos t₀ ht₀
     exact ⟨2 * 1 / δ, by positivity,
-      bound_of_margin s hA hδ one_pos fun t₁ φ hφ => hstab t₁ φ hφ trivial⟩
+      bound_of_margin s (hA.mono_set (Ici_subset_Ici.2 ht₀)) le_rfl hδ one_pos
+        fun t₁ φ hφ => hstab t₁ φ hφ trivial⟩
   · intro hbd ε hε t₀ ht₀
     obtain ⟨C, hC0, hC⟩ := hbd t₀ ht₀
     exact ⟨ε / (C + 1), div_pos hε (by linarith),
-      fun t₁ φ hφ _ => margin_of_bound s hA hC0 hC t₁ φ hφ⟩
+      fun t₁ φ hφ _ =>
+        margin_of_bound s (hA.mono_set (Ici_subset_Ici.2 ht₀)) hC0 hC t₁ φ hφ⟩
 
 /-- The system `ẋ = A(t) x` is (marginally) stable in the sense of Lyapunov — for every
 initial condition `x(t₀) = x₀` the homogeneous state response
@@ -186,8 +190,8 @@ norm-bounded. -/
     \[
       \dot x = A(t)\,x,
     \]
-    with $A$ continuous, and write $\Phi(t,t_{0})$ for its state transition matrix
-    (\cref{def:stateTransitionMatrix}).
+    with $A$ locally integrable on $[0, \infty)$, and write $\Phi(t,t_{0})$ for its state
+    transition matrix (\cref{def:stateTransitionMatrix}).
 
     The origin is a stable equilibrium (\cref{def:continuousSystem-stable}) of this system if and
     only if, for every $t_{0} \ge 0$ and every initial condition $x_{0}$, the homogeneous state
@@ -201,7 +205,7 @@ norm-bounded. -/
     the response bound $C\|x_{0}\|$; conversely a family of operators bounded at every point of
     a Banach space is norm-bounded, by the uniform boundedness principle. -/)]
 theorem stable_iff_boundedHomogeneousResponse (s : ContinuousLTV E U Y)
-    (hA : Continuous s.A) :
+    (hA : LocallyIntegrableOn s.A (Ici 0)) :
     s.toContinuousSystem.zeroInput.Stable (0 : E) ↔
       ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ x₀ : E, ∃ C : ℝ, ∀ t ≥ t₀,
         ‖s.stateTransition t t₀ x₀‖ ≤ C := by
@@ -232,8 +236,8 @@ response may depend on `t₀`. -/
     \[
       \dot x = A(t)\,x,
     \]
-    with $A$ continuous, and write $\Phi(t,t_{0})$ for its state transition matrix
-    (\cref{def:stateTransitionMatrix}).
+    with $A$ locally integrable on $[0, \infty)$, and write $\Phi(t,t_{0})$ for its state
+    transition matrix (\cref{def:stateTransitionMatrix}).
 
     The origin is a uniformly stable equilibrium (\cref{def:continuousSystem-uniformlyStable}) of
     this system if and only if there is a single $C$ with
@@ -247,7 +251,7 @@ response may depend on `t₀`. -/
   (proof := /-- Identical to \cref{lem:continuousLTV-stable-iff-boundedStateTransition}, with the
     margin $\delta$ and the bound $C$ both carried outside the quantifier on $t_{0}$. -/)]
 theorem uniformlyStable_iff_uniformlyBoundedStateTransition (s : ContinuousLTV E U Y)
-    (hA : Continuous s.A) :
+    (hA : LocallyIntegrableOn s.A (Ici 0)) :
     s.toContinuousSystem.zeroInput.UniformlyStable (0 : E) ↔
       ∃ C ≥ (0 : ℝ), ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ t ≥ t₀, ∀ x : E,
         ‖s.stateTransition t t₀ x‖ ≤ C * ‖x‖ := by
@@ -255,11 +259,12 @@ theorem uniformlyStable_iff_uniformlyBoundedStateTransition (s : ContinuousLTV E
   · intro hS
     obtain ⟨δ, hδ, hstab⟩ := hS 1 one_pos
     exact ⟨2 * 1 / δ, by positivity,
-      fun t₀ ht₀ => bound_of_margin s hA hδ one_pos fun t₁ φ hφ =>
-        hstab t₀ ht₀ t₁ φ hφ trivial⟩
+      fun t₀ ht₀ => bound_of_margin s (hA.mono_set (Ici_subset_Ici.2 ht₀)) le_rfl hδ one_pos
+        fun t₁ φ hφ => hstab t₀ ht₀ t₁ φ hφ trivial⟩
   · rintro ⟨C, hC0, hC⟩ ε hε
     exact ⟨ε / (C + 1), div_pos hε (by linarith),
-      fun t₀ ht₀ t₁ φ hφ _ => margin_of_bound s hA hC0 (hC t₀ ht₀) t₁ φ hφ⟩
+      fun t₀ ht₀ t₁ φ hφ _ =>
+        margin_of_bound s (hA.mono_set (Ici_subset_Ici.2 ht₀)) hC0 (hC t₀ ht₀) t₁ φ hφ⟩
 
 /-! ## Definition 8.1(2): asymptotic stability -/
 
@@ -275,8 +280,8 @@ it is needed: a continuous response that converges is bounded. -/
     \[
       \dot x = A(t)\,x,
     \]
-    with $A$ continuous, and write $\Phi(t,t_{0})$ for its state transition matrix
-    (\cref{def:stateTransitionMatrix}).
+    with $A$ locally integrable on $[0, \infty)$, and write $\Phi(t,t_{0})$ for its state
+    transition matrix (\cref{def:stateTransitionMatrix}).
 
     The origin is an asymptotically stable equilibrium
     (\cref{def:continuousSystem-locallyAsymptoticallyStable}) of this system if and only if, for
@@ -292,7 +297,7 @@ it is needed: a continuous response that converges is bounded. -/
     (\cref{thm:eq-homogeneousResponse-of-isTrajectoryOn}), so convergence of the responses is
     convergence of the trajectories, from any radius. -/)]
 theorem locallyAsymptoticallyStable_iff_decayingHomogeneousResponse (s : ContinuousLTV E U Y)
-    (hA : Continuous s.A) :
+    (hA : LocallyIntegrableOn s.A (Ici 0)) :
     s.toContinuousSystem.zeroInput.LocallyAsymptoticallyStable (0 : E) ↔
       (∀ t₀ : ℝ, 0 ≤ t₀ → ∀ x₀ : E, ∃ C : ℝ, ∀ t ≥ t₀,
         ‖s.stateTransition t t₀ x₀‖ ≤ C) ∧
@@ -313,7 +318,8 @@ theorem locallyAsymptoticallyStable_iff_decayingHomogeneousResponse (s : Continu
     have hr0 : 0 < r := div_pos hc (by positivity)
     have hnorm : ‖r • x₀‖ = c / 2 := by
       rw [norm_smul, Real.norm_eq_abs, abs_of_pos hr0, hr]; field_simp
-    have htraj := isTrajectoryOn_homogeneousResponse s hA t₀ (r • x₀)
+    have htraj := s.isTrajectoryOn_homogeneousResponse ordConnected_Ici
+      (hA.mono_set (Ici_subset_Ici.2 ht₀)) self_mem_Ici (r • x₀)
     have hlim := hconv _ htraj trivial (by
       simpa [hnorm] using
         (by linarith : c / 2 < c))
@@ -322,12 +328,13 @@ theorem locallyAsymptoticallyStable_iff_decayingHomogeneousResponse (s : Continu
       inv_mul_cancel₀ hr0.ne'] using h2
   · rintro ⟨hbd, hconv⟩
     refine ⟨(stable_iff_boundedHomogeneousResponse s hA).2 hbd,
-      fun t₀ ht₀ => ⟨1, one_pos, fun t₁ x h_le hx _ =>
-        isForwardComplete_zeroInput s hA t₀ t₁ x h_le hx (mem_univ _), fun φ hφ _ _ => ?_⟩⟩
+      fun t₀ ht₀ => ⟨1, one_pos, s.isForwardCompleteOn (u := 0)
+        (hA.mono_set (Ici_subset_Ici.2 ht₀)) (by simpa using locallyIntegrableOn_const 0) _,
+        fun φ hφ _ _ => ?_⟩⟩
     refine Filter.Tendsto.congr' ?_ (hconv t₀ ht₀ (φ t₀))
     filter_upwards [eventually_ge_atTop t₀] with t ht
-    exact (eq_homogeneousResponse_of_isTrajectoryOn s hA
-      (hφ.mono Icc_subset_Ici_self) ⟨ht, le_rfl⟩).symm
+    exact (s.eq_homogeneousResponse_of_isTrajectoryOn ordConnected_Ici
+      (hA.mono_set (Ici_subset_Ici.2 ht₀)) hφ self_mem_Ici ht).symm
 
 /-! ## Definition 8.1(3): exponential stability -/
 
@@ -339,8 +346,8 @@ theorem locallyAsymptoticallyStable_iff_decayingHomogeneousResponse (s : Continu
     \[
       \dot x = A(t)\,x,
     \]
-    with $A$ continuous, and write $\Phi(t,t_{0})$ for its state transition matrix
-    (\cref{def:stateTransitionMatrix}).
+    with $A$ locally integrable on $[0, \infty)$, and write $\Phi(t,t_{0})$ for its state
+    transition matrix (\cref{def:stateTransitionMatrix}).
 
     The origin is a globally exponentially stable equilibrium
     (\cref{def:continuousSystem-globallyExponentiallyStable}) of this system if and only if there
@@ -356,7 +363,7 @@ theorem locallyAsymptoticallyStable_iff_decayingHomogeneousResponse (s : Continu
     exponential estimate along every trajectory is the estimate applied to the initial state,
     and conversely the estimate on any ball scales to the estimate everywhere. -/)]
 theorem globallyExponentiallyStable_iff_decayingStateTransition
-    (s : ContinuousLTV E U Y) (hA : Continuous s.A) :
+    (s : ContinuousLTV E U Y) (hA : LocallyIntegrableOn s.A (Ici 0)) :
     s.toContinuousSystem.zeroInput.GloballyExponentiallyStable (0 : E) ↔
       ∃ k > 0, ∃ γ > 0, ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ t ≥ t₀, ∀ x : E,
         ‖s.stateTransition t t₀ x‖ ≤ k * Real.exp (-γ * (t - t₀)) * ‖x‖ := by
@@ -365,13 +372,14 @@ theorem globallyExponentiallyStable_iff_decayingStateTransition
     refine ⟨k, hk, γ, hγ, fun t₀ ht₀ t ht x => ?_⟩
     have h1 : ‖s.stateTransition t t₀ x‖ ≤ k * ‖x‖ * Real.exp (-γ * (t - t₀)) := by
       simpa using
-        hbd t₀ ht₀ t _ ((isTrajectoryOn_homogeneousResponse s hA t₀ x).mono
-          Icc_subset_Ici_self) trivial t ⟨ht, le_rfl⟩
+        hbd t₀ ht₀ t _ (s.isTrajectoryOn_homogeneousResponse ordConnected_Icc
+          (hA.mono_set fun _ h => ht₀.trans h.1) (left_mem_Icc.2 ht) x) trivial t ⟨ht, le_rfl⟩
     calc ‖s.stateTransition t t₀ x‖ ≤ k * ‖x‖ * Real.exp (-γ * (t - t₀)) := h1
       _ = k * Real.exp (-γ * (t - t₀)) * ‖x‖ := by ring
   · rintro ⟨k, hk, γ, hγ, hbd⟩
     refine ⟨k, hk, γ, hγ, fun t₀ ht₀ t₁ φ hφ _ t ht => ?_⟩
-    rw [sub_zero, sub_zero, eq_homogeneousResponse_of_isTrajectoryOn s hA hφ ht]
+    rw [sub_zero, sub_zero, s.eq_homogeneousResponse_of_isTrajectoryOn ordConnected_Icc
+      (hA.mono_set fun _ h => ht₀.trans h.1) hφ (left_mem_Icc.2 (ht.1.trans ht.2)) ht]
     calc ‖s.stateTransition t t₀ (φ t₀)‖
         ≤ k * Real.exp (-γ * (t - t₀)) * ‖φ t₀‖ := hbd t₀ ht₀ t ht.1 (φ t₀)
       _ = k * ‖φ t₀‖ * Real.exp (-γ * (t - t₀)) := by ring
@@ -385,8 +393,8 @@ definition carries no information for a linear system. -/
     \[
       \dot x = A(t)\,x,
     \]
-    with $A$ continuous, and write $\Phi(t,t_{0})$ for its state transition matrix
-    (\cref{def:stateTransitionMatrix}).
+    with $A$ locally integrable on $[0, \infty)$, and write $\Phi(t,t_{0})$ for its state
+    transition matrix (\cref{def:stateTransitionMatrix}).
 
     The origin is an exponentially stable equilibrium
     (\cref{def:continuousSystem-locallyExponentiallyStable}) of this system if and only if there are
@@ -406,7 +414,7 @@ definition carries no information for a linear system. -/
     (\cref{thm:continuousLTV-globallyExponentiallyStable-iff-decayingStateTransition}), which is
     local. -/)]
 theorem locallyExponentiallyStable_iff_decayingStateTransition (s : ContinuousLTV E U Y)
-    (hA : Continuous s.A) :
+    (hA : LocallyIntegrableOn s.A (Ici 0)) :
     s.toContinuousSystem.zeroInput.LocallyExponentiallyStable (0 : E) ↔
       ∃ k > 0, ∃ γ > 0, ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ t ≥ t₀, ∀ x : E,
         ‖s.stateTransition t t₀ x‖ ≤ k * Real.exp (-γ * (t - t₀)) * ‖x‖ := by
@@ -421,8 +429,8 @@ theorem locallyExponentiallyStable_iff_decayingStateTransition (s : ContinuousLT
       rw [mem_ball_zero_iff] at hy
       have hy' : ‖s.stateTransition t₀ t₀ y - 0‖ < c := by simpa using hy
       have h1 : ‖s.stateTransition t t₀ y‖ ≤ k * ‖y‖ * Real.exp (-γ * (t - t₀)) := by
-        simpa using hbd t₀ ht₀ t _ ((isTrajectoryOn_homogeneousResponse s hA t₀ y).mono
-          Icc_subset_Ici_self) trivial hy' t ⟨ht, le_rfl⟩
+        simpa using hbd t₀ ht₀ t _ (s.isTrajectoryOn_homogeneousResponse ordConnected_Icc
+          (hA.mono_set fun _ h => ht₀.trans h.1) (left_mem_Icc.2 ht) y) trivial hy' t ⟨ht, le_rfl⟩
       simpa [mul_right_comm] using h1
     simpa using ContinuousLinearMap.le_of_opNorm_le _
       (ContinuousLinearMap.opNorm_le_of_ball hc (by positivity) hball) x
@@ -441,8 +449,8 @@ radius, and the response is homogeneous, so the radius scales away. -/
     \[
       \dot x = A(t)\,x,
     \]
-    with $A$ continuous, and write $\Phi(t,t_{0})$ for its state transition matrix
-    (\cref{def:stateTransitionMatrix}).
+    with $A$ locally integrable on $[0, \infty)$, and write $\Phi(t,t_{0})$ for its state
+    transition matrix (\cref{def:stateTransitionMatrix}).
 
     The origin is an exponentially stable equilibrium
     (\cref{def:continuousSystem-locallyExponentiallyStable}) of this system if and only if it is
@@ -451,7 +459,7 @@ radius, and the response is homogeneous, so the radius scales away. -/
     \cref{thm:continuousLTV-locallyExponentiallyStable-iff-decayingStateTransition} and
     \cref{thm:continuousLTV-globallyExponentiallyStable-iff-decayingStateTransition}. -/)]
 theorem locallyExponentiallyStable_iff_globallyExponentiallyStable (s : ContinuousLTV E U Y)
-    (hA : Continuous s.A) :
+    (hA : LocallyIntegrableOn s.A (Ici 0)) :
     s.toContinuousSystem.zeroInput.LocallyExponentiallyStable (0 : E) ↔
       s.toContinuousSystem.zeroInput.GloballyExponentiallyStable (0 : E) :=
   (locallyExponentiallyStable_iff_decayingStateTransition s hA).trans
@@ -467,7 +475,7 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), Theorem 4.11. -/
 @[blueprint "thm:continuousLTV-uniformlyAsymptoticallyStable-iff-decayingStateTransition"
   (title := "Uniform asymptotic stability of a linear time-varying system is exponential")
   (statement := /-- Consider the linear time-varying system $\dot x = A(t)\,x$ with $A$
-    continuous, and write $\Phi(t,t_{0})$ for its state transition matrix
+    locally integrable on $[0, \infty)$, and write $\Phi(t,t_{0})$ for its state transition matrix
     (\cref{def:stateTransitionMatrix}).  The origin is uniformly asymptotically stable
     (\cref{def:continuousSystem-uniformlyAsymptoticallyStable}) if and only if there are
     $k, \gamma > 0$ with
@@ -487,7 +495,7 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), Theorem 4.11. -/
     \rfloor$ windows of length $T$ and using $\Phi(t, t_0) = \Phi(t, t_0 + T)\,\Phi(t_0 + T, t_0)$
     gives $\|\Phi(t, t_0)\| \le \max(C, 1)\, e^{-N} \le e \max(C, 1)\, e^{-(t - t_0)/T}$. -/)]
 theorem uniformlyAsymptoticallyStable_iff_decayingStateTransition (s : ContinuousLTV E U Y)
-    (hA : Continuous s.A) :
+    (hA : LocallyIntegrableOn s.A (Ici 0)) :
     s.toContinuousSystem.zeroInput.UniformlyAsymptoticallyStable (0 : E) ↔
       ∃ k > 0, ∃ γ > 0, ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ t ≥ t₀, ∀ x : E,
         ‖s.stateTransition t t₀ x‖ ≤ k * Real.exp (-γ * (t - t₀)) * ‖x‖ := by
@@ -507,7 +515,8 @@ theorem uniformlyAsymptoticallyStable_iff_decayingStateTransition (s : Continuou
   obtain ⟨T, hT, hT_conv⟩ := hconv (c / (2 * Real.exp 1)) (by positivity)
   have h_window : ∀ t₀, 0 ≤ t₀ → ∀ t ≥ t₀ + T, ∀ x : E,
       ‖s.stateTransition t t₀ x‖ ≤ Real.exp (-1) * ‖x‖ := fun t₀ ht₀ t ht x => by
-    have h := bound_of_margin s hA hc (by positivity)
+    have h := bound_of_margin s (hA.mono_set (Ici_subset_Ici.2 ht₀)) (by linarith) hc
+      (by positivity)
       (fun t₁ φ hφ => hT_conv t₀ ht₀ t₁ φ hφ trivial) t ht x
     have h_eq : 2 * (c / (2 * Real.exp 1)) / c = Real.exp (-1) := by
       rw [Real.exp_neg]
@@ -526,7 +535,10 @@ theorem uniformlyAsymptoticallyStable_iff_decayingStateTransition (s : Continuou
       push_cast at ht
       -- `Φ(t, t₀) = Φ(t, t₀ + T) Φ(t₀ + T, t₀)`: the first factor by induction, the second by one
       -- window.
-      rw [← s.stateTransition_comp hA t (t₀ + T) t₀ x]
+      have hT₀ : 0 ≤ t₀ + T := by linarith
+      have ht_le : 0 ≤ t := by nlinarith [(Nat.cast_nonneg N : (0 : ℝ) ≤ N)]
+      rw [← s.stateTransition_comp (hA.intervalIntegrable ordConnected_Ici ht₀ hT₀)
+        (hA.intervalIntegrable ordConnected_Ici hT₀ ht_le) x]
       calc ‖s.stateTransition t (t₀ + T) (s.stateTransition (t₀ + T) t₀ x)‖
           ≤ C' * Real.exp (-N) * ‖s.stateTransition (t₀ + T) t₀ x‖ :=
             ih (t₀ + T) (by linarith) t (by linarith) _
@@ -571,7 +583,7 @@ coincide for a linear time-varying system, both being exponential decay of `Φ(t
     (\cref{thm:continuousLTV-globallyExponentiallyStable-iff-decayingStateTransition}), which is
     global uniform asymptotic stability. -/)]
 theorem globallyUniformlyAsymptoticallyStable_iff_decayingStateTransition
-    (s : ContinuousLTV E U Y) (hA : Continuous s.A) :
+    (s : ContinuousLTV E U Y) (hA : LocallyIntegrableOn s.A (Ici 0)) :
     s.toContinuousSystem.zeroInput.GloballyUniformlyAsymptoticallyStable (0 : E) ↔
       ∃ k > 0, ∃ γ > 0, ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ t ≥ t₀, ∀ x : E,
         ‖s.stateTransition t t₀ x‖ ≤ k * Real.exp (-γ * (t - t₀)) * ‖x‖ :=
@@ -590,8 +602,8 @@ some initial condition has an unbounded homogeneous response. -/
     \[
       \dot x = A(t)\,x,
     \]
-    with $A$ continuous, and write $\Phi(t,t_{0})$ for its state transition matrix
-    (\cref{def:stateTransitionMatrix}).
+    with $A$ locally integrable on $[0, \infty)$, and write $\Phi(t,t_{0})$ for its state
+    transition matrix (\cref{def:stateTransitionMatrix}).
 
     The origin is unstable (\cref{def:continuousSystem-unstable}) for this system if and only if
     there are $t_{0} \ge 0$ and $x_{0}$ whose homogeneous response $t \mapsto \Phi(t, t_{0}) x_{0}$
@@ -601,7 +613,7 @@ some initial condition has an unbounded homogeneous response. -/
   -/)
   (proof := /-- The negation of \cref{thm:continuousLTV-stable-iff-boundedHomogeneousResponse}. -/)]
 theorem unstable_iff_unboundedHomogeneousResponse (s : ContinuousLTV E U Y)
-    (hA : Continuous s.A) :
+    (hA : LocallyIntegrableOn s.A (Ici 0)) :
     s.toContinuousSystem.zeroInput.Unstable (0 : E) ↔
       ∃ t₀ : ℝ, 0 ≤ t₀ ∧ ∃ x₀ : E, ∀ C : ℝ, ∃ t ≥ t₀,
         C < ‖s.stateTransition t t₀ x₀‖ := by

@@ -750,6 +750,170 @@ theorem exists_dotProduct_eq_lpNorm
     rw [← hsy i]
     ring
 
+omit [DecidableEq n] in
+/-- **The ℓ² norm is at most `√n` times the sup norm**: `‖v‖₂ ≤ √n ‖v‖`. -/
+@[blueprint "lem:vectorNorm-lpNorm-two-le-sqrt-card-mul-norm"
+  (title := "The $\\ell_2$ norm is at most $\\sqrt{n}$ times the sup norm")
+  (latexEnv := "lemma")
+  (statement := /-- For every $v \in \mathbb{K}^n$, $\|v\|_2 \le \sqrt{n} \, \|v\|$
+    (\cref{def:vectorNorm-lpNorm}), the right-hand norm being $\max_i |v_i|$. -/)
+  (proof := /-- Each of the $n$ terms of $\sum_i |v_i|^2$ is at most $\|v\|^2$. -/)]
+theorem lpNorm_two_le_sqrt_card_mul_norm (v : n → 𝕜) :
+    lpNorm 𝕜 2 v ≤ √(Fintype.card n) * ‖v‖ := by
+  rw [lpNorm_two_apply]
+  calc √(∑ i, ‖v i‖ ^ 2) ≤ √(∑ _i : n, ‖v‖ ^ 2) := by
+        gcongr with i
+        exact norm_le_pi_norm v i
+    _ = √(Fintype.card n) * ‖v‖ := by
+        rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, Real.sqrt_mul (Nat.cast_nonneg _),
+          Real.sqrt_sq (norm_nonneg _)]
+
+/-! ### Induced norms between ℓᵖ norms -/
+
+/-- **Every entry of a matrix is at most its norm induced by two ℓᵖ norms**:
+`‖bᵢⱼ‖ ≤ ‖B‖_{p→q}`. -/
+@[blueprint "lem:vectorNorm-norm-apply-le-opNormFromTo-lpNorm"
+  (title := "Every entry is at most the norm induced by two $\\ell_p$ norms")
+  (latexEnv := "lemma")
+  (statement := /-- For $p, q \in [1, \infty]$, $B \in \mathbb{K}^{k \times m}$ and all $i$, $j$,
+    $|b_{ij}| \le \|B\|_{p \to q}$, the norm induced by the $\ell_p$ and $\ell_q$ norms
+    (\cref{ctds:eq:j-to-i-induced-norm}, \cref{def:vectorNorm-lpNorm}). -/)
+  (proof := /-- $b_{ij}$ is the $i$-th entry of $B e_j$, so
+    $|b_{ij}| \le \|B e_j\|_q \le \|B\|_{p \to q} \|e_j\|_p = \|B\|_{p \to q}$ by
+    \cref{lem:vectorNorm-norm-apply-le-lpNorm} and \cref{lem:vectorNorm-le-opNormFromTo}. -/)]
+theorem norm_apply_le_opNormFromTo_lpNorm {m k : Type*} [Fintype m] [DecidableEq m] [Fintype k]
+    (p q : ENNReal) [Fact (1 ≤ p)] [Fact (1 ≤ q)] (B : Matrix k m 𝕜) (i : k) (j : m) :
+    ‖B i j‖ ≤ opNormFromTo (lpNorm 𝕜 p) (lpNorm 𝕜 q) B := by
+  simpa using (norm_apply_le_lpNorm q (B *ᵥ Pi.single j 1) i).trans
+    (le_opNormFromTo (lpNorm 𝕜 p) (lpNorm 𝕜 q) B (Pi.single j 1))
+
+/-- **The ℓ∞ induced norm of a rectangular matrix is its largest absolute row sum**:
+`‖B‖∞ = maxᵢ ∑ⱼ ‖bᵢⱼ‖`. -/
+@[blueprint "thm:vectorNorm-opNormFromTo-lpNorm-top"
+  (title := "The $\\ell_\\infty$ induced norm of a rectangular matrix")
+  (statement := /-- For $B \in \mathbb{K}^{k \times m}$, the norm induced by the $\ell_\infty$
+    norms of $\mathbb{K}^m$ and $\mathbb{K}^k$ (\cref{ctds:eq:j-to-i-induced-norm},
+    \cref{def:vectorNorm-lpNorm}) is
+    \[ \|B\|_\infty = \max_{i} \sum_{j=1}^m |b_{ij}|. \] -/)
+  (proof := /-- The largest row sum is a bound, since
+    $|(B y)_i| \le \sum_j |b_{ij}| |y_j| \le (\sum_j |b_{ij}|) \|y\|_\infty$
+    (\cref{lem:vectorNorm-opNormFromTo-le-bound}).  For each $i$, the vector with entries
+    $y_j = \bar b_{ij} / |b_{ij}|$ ($0$ where $b_{ij} = 0$) has $\|y\|_\infty \le 1$ and
+    $(B y)_i = \sum_j |b_{ij}|$, so the $i$-th row sum is at most $\|B\|_\infty$
+    (\cref{lem:vectorNorm-le-opNormFromTo}). -/)]
+theorem opNormFromTo_lpNorm_top {m k : Type*} [Fintype m] [DecidableEq m] [Fintype k]
+    (B : Matrix k m 𝕜) :
+    opNormFromTo (lpNorm 𝕜 ⊤) (lpNorm 𝕜 ⊤) B = ⨆ i, ∑ j, ‖B i j‖ := by
+  have hle (i : k) : ∑ j, ‖B i j‖ ≤ ⨆ i, ∑ j, ‖B i j‖ :=
+    le_ciSup (f := fun i => ∑ j, ‖B i j‖) (Set.finite_range _).bddAbove i
+  have h0 : 0 ≤ ⨆ i, ∑ j, ‖B i j‖ := Real.iSup_nonneg fun _ => by positivity
+  refine le_antisymm (opNormFromTo_le_bound _ _ _ h0 fun y => ?_)
+    (Real.iSup_le (fun i => ?_) (opNormFromTo_nonneg _ _ _))
+  · rw [lpNorm_top_eq_norm, lpNorm_top_eq_norm, pi_norm_le_iff_of_nonneg (by positivity)]
+    intro i
+    calc ‖(B *ᵥ y) i‖ ≤ ∑ j, ‖B i j * y j‖ := norm_sum_le _ _
+      _ ≤ ∑ j, ‖B i j‖ * ‖y‖ := by
+          gcongr with j
+          rw [norm_mul]
+          gcongr
+          exact norm_le_pi_norm y j
+      _ = (∑ j, ‖B i j‖) * ‖y‖ := (Finset.sum_mul _ _ _).symm
+      _ ≤ _ := by gcongr; exact hle i
+  · -- the vector of conjugate signs of row `i` attains the row sum
+    let y : m → 𝕜 := fun j => star (B i j) / (‖B i j‖ : 𝕜)
+    have hy : ‖y‖ ≤ 1 := (pi_norm_le_iff_of_nonneg zero_le_one).2 fun j => by
+      simpa [y] using div_self_le_one ‖B i j‖
+    have hBy : (B *ᵥ y) i = ((∑ j, ‖B i j‖ : ℝ) : 𝕜) := by
+      simp only [mulVec, dotProduct, y, RCLike.ofReal_sum]
+      refine Finset.sum_congr rfl fun j _ => ?_
+      rcases eq_or_ne (B i j) 0 with h | h
+      · simp [h]
+      · rw [mul_div_assoc', RCLike.star_def, RCLike.mul_conj, sq,
+          mul_div_cancel_right₀ _ (by simpa using h)]
+    calc ∑ j, ‖B i j‖ = ‖(B *ᵥ y) i‖ := by
+          rw [hBy, RCLike.norm_of_nonneg (by positivity)]
+      _ ≤ ‖B *ᵥ y‖ := norm_le_pi_norm _ i
+      _ ≤ opNormFromTo (lpNorm 𝕜 ⊤) (lpNorm 𝕜 ⊤) B * ‖y‖ := by
+          simpa only [lpNorm_top_eq_norm] using le_opNormFromTo (lpNorm 𝕜 ⊤) (lpNorm 𝕜 ⊤) B y
+      _ ≤ _ := mul_le_of_le_one_right (opNormFromTo_nonneg _ _ _) hy
+
+/-- **The ℓ^∞ induced norm bounds the sup norm of `B y`**: `‖B y‖ ≤ ‖B‖_∞ ‖y‖`. -/
+@[blueprint "lem:vectorNorm-norm-mulVec-le-opNormFromTo-lpNorm-top"
+  (title := "The $\\ell_\\infty$ induced norm bounds the sup norm of $B y$")
+  (latexEnv := "lemma")
+  (statement := /-- For $B \in \mathbb{K}^{k \times m}$ and $y \in \mathbb{K}^m$, with the norm of
+    $B$ induced by the $\ell_\infty$ norms (\cref{ctds:eq:j-to-i-induced-norm},
+    \cref{def:vectorNorm-lpNorm}),
+    $\max_i |(B y)_i| \le \|B\|_\infty \max_j |y_j|$. -/)
+  (proof := /-- \cref{lem:vectorNorm-le-opNormFromTo}, since the $\ell_\infty$ norm is the sup norm
+    (\cref{lem:vectorNorm-lpNorm-top-eq-norm}). -/)]
+theorem norm_mulVec_le_opNormFromTo_lpNorm_top {m k : Type*} [Fintype m] [DecidableEq m]
+    [Fintype k] (B : Matrix k m 𝕜) (y : m → 𝕜) :
+    ‖B *ᵥ y‖ ≤ opNormFromTo (lpNorm 𝕜 ⊤) (lpNorm 𝕜 ⊤) B * ‖y‖ := by
+  simpa only [lpNorm_top_eq_norm] using le_opNormFromTo (lpNorm 𝕜 ⊤) (lpNorm 𝕜 ⊤) B y
+
+/-- **The ℓ^∞ induced norm is at most the sum of the moduli of the entries.** -/
+@[blueprint "lem:vectorNorm-opNormFromTo-lpNorm-top-le-sum"
+  (title := "The $\\ell_\\infty$ induced norm is at most the sum of the moduli of the entries")
+  (latexEnv := "lemma")
+  (statement := /-- For $B \in \mathbb{K}^{k \times m}$, the norm induced by the $\ell_\infty$ norms
+    (\cref{ctds:eq:j-to-i-induced-norm}, \cref{def:vectorNorm-lpNorm}) satisfies
+    $\|B\|_\infty \le \sum_{i,j} |b_{ij}|$. -/)
+  (proof := /-- Each row sum is at most the sum over all the rows; apply
+    \cref{thm:vectorNorm-opNormFromTo-lpNorm-top}. -/)]
+theorem opNormFromTo_lpNorm_top_le_sum {m k : Type*} [Fintype m] [DecidableEq m] [Fintype k]
+    (B : Matrix k m 𝕜) :
+    opNormFromTo (lpNorm 𝕜 ⊤) (lpNorm 𝕜 ⊤) B ≤ ∑ i, ∑ j, ‖B i j‖ := by
+  rw [opNormFromTo_lpNorm_top]
+  exact Real.iSup_le (fun i => Finset.single_le_sum (f := fun i => ∑ j, ‖B i j‖)
+    (fun _ _ => by positivity) (Finset.mem_univ i)) (by positivity)
+
+/-- **The ℓ² induced norm is at most the Frobenius norm**: `‖B‖₂ ≤ √(∑ᵢⱼ ‖bᵢⱼ‖²)`. -/
+@[blueprint "lem:vectorNorm-opNormFromTo-lpNorm-two-le"
+  (title := "The $\\ell_2$ induced norm is at most the Frobenius norm")
+  (latexEnv := "lemma")
+  (statement := /-- For $B \in \mathbb{K}^{k \times m}$, the norm induced by the $\ell_2$ norms of
+    $\mathbb{K}^m$ and $\mathbb{K}^k$ (\cref{ctds:eq:j-to-i-induced-norm},
+    \cref{def:vectorNorm-lpNorm}) satisfies
+    $\|B\|_2 \le \bigl( \sum_{i,j} |b_{ij}|^2 \bigr)^{1/2}$. -/)
+  (proof := /-- By the Cauchy--Schwarz inequality on each row,
+    $|(B y)_i|^2 \le \sum_j |b_{ij}|^2 \, \|y\|_2^2$; sum over $i$ and apply
+    \cref{lem:vectorNorm-opNormFromTo-le-bound}. -/)]
+theorem opNormFromTo_lpNorm_two_le {m k : Type*} [Fintype m] [DecidableEq m] [Fintype k]
+    (B : Matrix k m 𝕜) :
+    opNormFromTo (lpNorm 𝕜 2) (lpNorm 𝕜 2) B ≤ √(∑ i, ∑ j, ‖B i j‖ ^ 2) := by
+  refine opNormFromTo_le_bound _ _ _ (Real.sqrt_nonneg _) fun y => ?_
+  rw [lpNorm_two_apply, lpNorm_two_apply, ← Real.sqrt_mul (by positivity), Finset.sum_mul]
+  gcongr with i
+  calc ‖(B *ᵥ y) i‖ ^ 2 ≤ (∑ j, ‖B i j‖ * ‖y j‖) ^ 2 := by
+        gcongr
+        exact (norm_sum_le _ _).trans_eq (by simp only [norm_mul])
+    _ ≤ _ := Finset.sum_mul_sq_le_sq_mul_sq _ _ _
+
+/-- **The ℓ² induced norm is at most `n` times a bound on the entries.** -/
+@[blueprint "lem:vectorNorm-opNorm-lpNorm-two-le-card-mul"
+  (title := "The $\\ell_2$ induced norm is at most $n$ times a bound on the entries")
+  (latexEnv := "lemma")
+  (statement := /-- If $A \in \mathbb{K}^{n \times n}$ has $|a_{ij}| \le c$ for all $i$, $j$, then
+    its induced norm in the $\ell_2$ norm (\cref{def:vectorNorm-opNorm},
+    \cref{def:vectorNorm-lpNorm}) satisfies $\|A\|_2 \le n c$. -/)
+  (proof := /-- The Frobenius norm of $A$ is at most $(n^2 c^2)^{1/2} = n c$; apply
+    \cref{lem:vectorNorm-opNormFromTo-lpNorm-two-le}. -/)]
+theorem opNorm_lpNorm_two_le_card_mul {A : Matrix n n 𝕜} {c : ℝ} (h : ∀ i j, ‖A i j‖ ≤ c) :
+    (lpNorm 𝕜 2).opNorm A ≤ Fintype.card n * c := by
+  rcases isEmpty_or_nonempty n with _ | ⟨⟨i₀⟩⟩
+  · simp
+  have hc : 0 ≤ c := (norm_nonneg _).trans (h i₀ i₀)
+  calc (lpNorm 𝕜 2).opNorm A ≤ √(∑ i, ∑ j, ‖A i j‖ ^ 2) := opNormFromTo_lpNorm_two_le A
+    _ ≤ √(∑ _i : n, ∑ _j : n, c ^ 2) := by
+        gcongr with i _ j _
+        exact h i j
+    _ = √((Fintype.card n * c) ^ 2) := by
+        congr 1
+        simp only [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
+        ring
+    _ = Fintype.card n * c := Real.sqrt_sq (by positivity)
+
 end Comparison
 
 /-! ### Transfer theorems: induced norms, log norms and one-sided Lipschitz constants in a

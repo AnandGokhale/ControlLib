@@ -117,6 +117,21 @@ section MulVec
 
 variable {X : Type*} [Fintype X]
 
+/-- The complexification of a real matrix maps a real vector `v`, seen as a complex vector, to the
+real vector `M v`. -/
+@[blueprint "lem:complexify-mulVec-ofReal"
+  (title := "Complexification on real vectors")
+  (latexEnv := "lemma")
+  (statement := /-- For $M \in \mathbb{R}^{m \times n}$ and $v \in \mathbb{R}^n$, the
+    complexification of $M$ (\cref{def:matrix-complexify}) satisfies $M_{\mathbb{C}} v = M v$ in
+    $\mathbb{C}^m$. -/)
+  (proof := /-- Compare components: $\sum_j M_{ij} v_j$ is the same number in $\mathbb{R}$ and in
+    $\mathbb{C}$. -/)]
+lemma complexify_mulVec_ofReal (M : Matrix m X ℝ) (v : X → ℝ) :
+    M.complexify *ᵥ (fun i => (v i : ℂ)) = fun i => ((M *ᵥ v) i : ℂ) := by
+  ext i
+  simp [Matrix.mulVec, dotProduct]
+
 /-- A real matrix commutes with taking the real part of a complex vector, entrywise. -/
 lemma complexify_mulVec_re (A : Matrix X X ℝ) (w : X → ℂ) :
     A *ᵥ (fun i => (w i).re) = fun i => (A.complexify *ᵥ w) i |>.re := by

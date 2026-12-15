@@ -18,6 +18,11 @@ public import Architect
 The discrete-time Lyapunov equation `Aᵀ P A - P = -Q` and its relation to the Schur condition:
 the discrete-time counterpart of `LinearSystems.Stability.Continuous.LyapunovEquation`.
 
+* `IsSchur.existsUnique_stein` — for Schur `F` and `G` and any `D`, the Stein equation
+  `S = F S G + D` has exactly one solution. It is the series `∑ₖ Fᵏ D Gᵏ`
+  (`IsSchur.hasSum_stein`) and the limit of `Z(t+1) = F Z(t) G + D` from every `Z(0)`
+  (`IsSchur.tendsto_stein_recursion`); with `G = Fᵀ` and `D ⪰ 0` it is positive semidefinite
+  (`IsSchur.posSemidef_stein`).
 * `IsSchur.exists_posDef_unique_solution_discrete_lyapunov` — for a Schur `A`, every positive
   definite `Q` has a positive definite solution, unique among all matrix solutions.  It is the
   convergent series `P = ∑ₖ (Aᵀ)ᵏ Q Aᵏ`; the geometric envelope of `IsSchur.exists_norm_pow_le`
@@ -66,6 +71,136 @@ lemma IsSchur.transpose {A : Matrix X X ℝ} (hA : IsSchur A) : IsSchur Aᵀ := 
   obtain ⟨w, hw, hAw⟩ := (Matrix.mem_spectrum_iff_exists_eigenpair _ _).1 hmem
   exact hA μ w hw hAw
 
+/-! ## The Stein equation
+
+`S = F S G + D` with `F` and `G` Schur and any right-hand side `D`. The two forms of the discrete
+Lyapunov equation are `S = F S Fᵀ + D` (covariances; `G = Fᵀ`) and `P = Aᵀ P A + Q` (costs;
+`F = Aᵀ`, `G = A`). -/
+
+section Stein
+
+variable {Y : Type*} [Fintype Y] [DecidableEq Y] {F : Matrix X X ℝ} {G : Matrix Y Y ℝ}
+  {D S : Matrix X Y ℝ}
+
+omit [DecidableEq X] [DecidableEq Y] in
+/-- For Schur `F` and `G`, the recursion `Z(t+1) = F Z(t) G + D` converges from every `Z(0)` to
+any solution `S` of the Stein equation `S = F S G + D`. -/
+@[blueprint "lem:isSchur-tendsto-stein-recursion"
+  (title := "The Stein recursion converges")
+  (latexEnv := "lemma")
+  (statement := /-- Let $F \in \mathbb{R}^{n\times n}$ and $G \in \mathbb{R}^{m\times m}$ be Schur
+    (\cref{def:stability-isSchur}), let $D, S \in \mathbb{R}^{n\times m}$ satisfy $S = FSG + D$,
+    and let $Z(t+1) = FZ(t)G + D$ for $t = 0, 1, 2, \dots$. Then $Z(t) \to S$ as $t \to \infty$,
+    for every $Z(0)$. -/)
+  (proof := /-- Subtracting the two equations, $Z(t+1) - S = F(Z(t) - S)G$, so
+    $Z(t) - S = F^{t}(Z(0) - S)G^{t}$, which tends to $0$ because $F^{t} \to 0$ and $G^{t} \to 0$
+    (\cref{thm:isSchur-iff-tendsto-pow}). -/)]
+theorem IsSchur.tendsto_stein_recursion (hF : IsSchur F) (hG : IsSchur G)
+    (hS : S = F * S * G + D) {Z : ℕ → Matrix X Y ℝ} (hZ : ∀ t, Z (t + 1) = F * Z t * G + D) :
+    Tendsto Z atTop (𝓝 S) := by
+  classical
+  have herr : ∀ t, Z t - S = F ^ t * (Z 0 - S) * G ^ t := by
+    intro t
+    induction t with
+    | zero => simp
+    | succ t ih =>
+      calc Z (t + 1) - S = F * (Z t - S) * G := by
+            rw [hZ, Matrix.mul_sub, Matrix.sub_mul]
+            nth_rewrite 1 [hS]
+            abel
+        _ = F ^ (t + 1) * (Z 0 - S) * G ^ (t + 1) := by
+            rw [ih, pow_succ', pow_succ]
+            simp only [Matrix.mul_assoc]
+  have hcont : Continuous fun p : Matrix X X ℝ × Matrix Y Y ℝ => p.1 * (Z 0 - S) * p.2 := by
+    fun_prop
+  have hlim : Tendsto (fun t : ℕ => F ^ t * (Z 0 - S) * G ^ t) atTop (𝓝 0) := by
+    simpa [Function.comp_def] using (hcont.tendsto (0, 0)).comp
+      (((isSchur_iff_tendsto_pow F).1 hF).prodMk_nhds ((isSchur_iff_tendsto_pow G).1 hG))
+  simpa [← herr] using hlim.add_const S
+
+omit [DecidableEq X] [DecidableEq Y] in
+/-- For Schur `F` and `G` and every right-hand side `D`, the Stein equation `S = F S G + D` has
+exactly one solution. -/
+@[blueprint "lem:isSchur-existsUnique-stein"
+  (title := "The Stein equation has exactly one solution")
+  (latexEnv := "lemma")
+  (statement := /-- Let $F \in \mathbb{R}^{n\times n}$ and $G \in \mathbb{R}^{m\times m}$ be Schur
+    (\cref{def:stability-isSchur}). Then for every $D \in \mathbb{R}^{n\times m}$ there is exactly
+    one $S \in \mathbb{R}^{n\times m}$ with $S = FSG + D$. -/)
+  (proof := /-- If $S$ and $T$ are solutions, the constant sequence $Z(t) = T$ satisfies the
+    recursion of \cref{lem:isSchur-tendsto-stein-recursion}, so it converges to $S$ and $T = S$.
+    Hence the linear map $S \mapsto S - FSG$ on $\mathbb{R}^{n\times m}$ is injective. The space
+    is finite dimensional, so the map is also surjective. -/)]
+theorem IsSchur.existsUnique_stein (hF : IsSchur F) (hG : IsSchur G) (D : Matrix X Y ℝ) :
+    ∃! S : Matrix X Y ℝ, S = F * S * G + D := by
+  have huniq : ∀ {D S T : Matrix X Y ℝ}, S = F * S * G + D → T = F * T * G + D → T = S :=
+    fun hS hT => tendsto_nhds_unique tendsto_const_nhds
+      (hF.tendsto_stein_recursion hG hS (Z := fun _ => _) fun _ => hT)
+  let L : Matrix X Y ℝ →ₗ[ℝ] Matrix X Y ℝ :=
+    { toFun := fun S => S - F * S * G
+      map_add' := fun S T => by simp only [Matrix.mul_add, Matrix.add_mul]; abel
+      map_smul' := fun c S => by simp [smul_sub] }
+  have hinj : Function.Injective L := (injective_iff_map_eq_zero L).2 fun S hS =>
+    huniq (D := 0) (by simp) (by rw [add_zero]; exact sub_eq_zero.1 hS)
+  obtain ⟨S, hS⟩ := LinearMap.injective_iff_surjective.1 hinj D
+  have hS' : S = F * S * G + D := eq_add_of_sub_eq' hS
+  exact ⟨S, hS', fun T hT => huniq hS' hT⟩
+
+/-- For Schur `F` and `G`, a solution of the Stein equation `S = F S G + D` is the sum of the
+convergent series `∑ₖ Fᵏ D Gᵏ`. -/
+@[blueprint "lem:isSchur-hasSum-stein"
+  (title := "The Stein solution as a series")
+  (latexEnv := "lemma")
+  (statement := /-- Let $F \in \mathbb{R}^{n\times n}$ and $G \in \mathbb{R}^{m\times m}$ be Schur
+    (\cref{def:stability-isSchur}) and let $D, S \in \mathbb{R}^{n\times m}$ satisfy
+    $S = FSG + D$. Then
+    \[
+    S = \sum_{k=0}^{\infty} F^{k} D\, G^{k} ,
+    \]
+    the series converging unconditionally. -/)
+  (proof := /-- The powers of $F$ and $G$ decay geometrically
+    (\cref{thm:isSchur-exists-norm-pow-le}), so the series converges absolutely. Its partial sums
+    $Z(t) = \sum_{k<t} F^{k}DG^{k}$ satisfy $Z(t+1) = FZ(t)G + D$, so they tend to $S$
+    (\cref{lem:isSchur-tendsto-stein-recursion}). -/)]
+theorem IsSchur.hasSum_stein (hF : IsSchur F) (hG : IsSchur G) (hS : S = F * S * G + D) :
+    HasSum (fun k : ℕ => F ^ k * D * G ^ k) S := by
+  obtain ⟨C, hC, ρ, hρ0, hρ1, hF_bd⟩ := hF.exists_norm_pow_le
+  obtain ⟨C', hC', ρ', hρ0', hρ1', hG_bd⟩ := hG.exists_norm_pow_le
+  have hs : Summable fun k : ℕ => F ^ k * D * G ^ k := by
+    refine Summable.of_norm_bounded (g := fun k => C * ‖D‖ * C' * (ρ * ρ') ^ k)
+      ((summable_geometric_of_lt_one (by positivity)
+        ((mul_le_of_le_one_right hρ0 hρ1'.le).trans_lt hρ1)).mul_left _) fun k => ?_
+    calc ‖F ^ k * D * G ^ k‖ ≤ ‖F ^ k‖ * ‖D‖ * ‖G ^ k‖ :=
+          (Matrix.linfty_opNorm_mul _ _).trans
+            (mul_le_mul_of_nonneg_right (Matrix.linfty_opNorm_mul _ _) (norm_nonneg _))
+      _ ≤ (C * ρ ^ k) * ‖D‖ * (C' * ρ' ^ k) := by gcongr; exacts [hF_bd k, hG_bd k]
+      _ = C * ‖D‖ * C' * (ρ * ρ') ^ k := by rw [mul_pow]; ring
+  refine hs.hasSum_iff_tendsto_nat.2 (hF.tendsto_stein_recursion hG hS fun t => ?_)
+  rw [Finset.sum_range_succ', Matrix.mul_sum, Matrix.sum_mul]
+  simp [pow_succ' F, pow_succ G, Matrix.mul_assoc]
+
+end Stein
+
+omit [DecidableEq X] in
+/-- For Schur `F` and positive semidefinite `D`, the solution of `S = F S Fᵀ + D` is positive
+semidefinite. -/
+@[blueprint "lem:isSchur-posSemidef-stein"
+  (title := "The Stein solution is positive semidefinite")
+  (latexEnv := "lemma")
+  (statement := /-- Let $F \in \mathbb{R}^{n\times n}$ be Schur (\cref{def:stability-isSchur}), let
+    $D \in \mathbb{R}^{n\times n}$ be symmetric positive semidefinite, and let
+    $S \in \mathbb{R}^{n\times n}$ satisfy $S = FSF^{\mathsf T} + D$. Then $S$ is symmetric
+    positive semidefinite. -/)
+  (proof := /-- $F^{\mathsf T}$ is Schur (\cref{lem:isSchur-transpose}), so
+    $S = \sum_{k} F^{k}D(F^{k})^{\mathsf T}$ (\cref{lem:isSchur-hasSum-stein}), a convergent sum
+    of positive semidefinite matrices. -/)]
+theorem IsSchur.posSemidef_stein {F D S : Matrix X X ℝ} (hF : IsSchur F) (hD : D.PosSemidef)
+    (hS : S = F * S * Fᵀ + D) : S.PosSemidef := by
+  classical
+  refine PosSemidef.of_hasSum (hF.hasSum_stein hF.transpose hS) fun k => ?_
+  simpa [Matrix.conjTranspose_eq_transpose_of_trivial, Matrix.transpose_pow] using
+    hD.mul_mul_conjTranspose_same (F ^ k)
+
 /-! ## Schur gives a solution -/
 
 omit [DecidableEq X] in
@@ -93,65 +228,17 @@ theorem IsSchur.exists_posDef_unique_solution_discrete_lyapunov {A : Matrix X X 
     (hA : IsSchur A) (Q : Matrix X X ℝ) (hQ : Q.PosDef) :
     ∃ P : Matrix X X ℝ, P.PosDef ∧ DiscreteLyapunovEquation A P Q ∧
       ∀ S : Matrix X X ℝ, DiscreteLyapunovEquation A S Q → S = P := by
-  classical
-  set term : ℕ → Matrix X X ℝ := fun k => (Aᵀ) ^ k * Q * A ^ k with hterm
-  -- Summability, from the geometric envelopes of `A` and `Aᵀ`.
-  obtain ⟨C, hC, ρ, hρ0, hρ1, hA_bd⟩ := hA.exists_norm_pow_le
-  obtain ⟨C', hC', ρ', hρ0', hρ1', hAt_bd⟩ := hA.transpose.exists_norm_pow_le
-  have hs : Summable term := by
-    refine Summable.of_norm_bounded (g := fun k => C' * ‖Q‖ * C * (ρ' * ρ) ^ k)
-      ((summable_geometric_of_lt_one (by positivity)
-        ((mul_le_of_le_one_right hρ0' hρ1.le).trans_lt hρ1')).mul_left _) fun k => ?_
-    calc ‖term k‖ ≤ ‖(Aᵀ) ^ k‖ * ‖Q‖ * ‖A ^ k‖ := by
-          simp only [hterm]
-          exact (norm_mul_le _ _).trans (mul_le_mul_of_nonneg_right (norm_mul_le _ _)
-            (norm_nonneg _))
-      _ ≤ (C' * ρ' ^ k) * ‖Q‖ * (C * ρ ^ k) := by gcongr; exacts [hAt_bd k, hA_bd k]
-      _ = C' * ‖Q‖ * C * (ρ' * ρ) ^ k := by rw [mul_pow]; ring
-  set P := ∑' k, term k with hP
-  -- `term (k + 1) = Aᵀ (term k) A`.
-  have hshift : ∀ k, term (k + 1) = Aᵀ * term k * A := fun k => by
-    change (Aᵀ) ^ (k + 1) * Q * A ^ (k + 1) = Aᵀ * ((Aᵀ) ^ k * Q * A ^ k) * A
-    rw [pow_succ' (Aᵀ), pow_succ A]
-    simp only [Matrix.mul_assoc]
-  -- The equation: `Aᵀ P A = ∑ term (k + 1) = P - Q`.
-  have hAPA : Aᵀ * P * A = P - Q := by
-    have hleft : Aᵀ * P * A = ∑' k, term (k + 1) := by
-      rw [hP, ← hs.tsum_mul_left, ← (hs.mul_left Aᵀ).tsum_mul_right]
-      exact tsum_congr fun k => (hshift k).symm
-    rw [hleft, hP, hs.tsum_eq_zero_add]
-    simp [hterm]
-  have hEq : DiscreteLyapunovEquation A P Q := by
-    rw [DiscreteLyapunovEquation, hAPA]; abel
-  -- Positive definiteness: `term 0 = Q`, and every term is `(Aᵏ)ᵀ Q Aᵏ`.
-  have hPpos : P.PosDef := by
-    rw [hP, hs.tsum_eq_zero_add]
-    refine (by simpa [hterm] using hQ : (term 0).PosDef).add_posSemidef
-      (posSemidef_tsum ((summable_nat_add_iff 1).mpr hs) fun k => ?_)
-    have h := hQ.posSemidef.conjTranspose_mul_mul_same (A ^ (k + 1))
-    simpa [hterm, Matrix.conjTranspose_eq_transpose_of_trivial, Matrix.transpose_pow] using h
-  refine ⟨P, hPpos, hEq, fun S hS => ?_⟩
-  -- Uniqueness: `W = S - P` satisfies `W = Aᵀ W A`, so `W = (Aᵀ)ᵏ W Aᵏ → 0`.
-  set W := S - P with hW
-  have hfix : Aᵀ * W * A = W := by
-    rw [hW, Matrix.mul_sub, Matrix.sub_mul, eq_add_of_sub_eq (hS : Aᵀ * S * A - S = -Q),
-      eq_add_of_sub_eq (hEq : Aᵀ * P * A - P = -Q)]
-    abel
-  have hpow : ∀ k, (Aᵀ) ^ k * W * A ^ k = W := by
-    intro k
-    induction k with
-    | zero => simp
-    | succ k ih =>
-      calc (Aᵀ) ^ (k + 1) * W * A ^ (k + 1) = (Aᵀ) ^ k * (Aᵀ * W * A) * A ^ k := by
-            rw [pow_succ (Aᵀ), pow_succ' A]
-            simp only [Matrix.mul_assoc]
-        _ = W := by rw [hfix, ih]
-  have hlim : Tendsto (fun k : ℕ => (Aᵀ) ^ k * W * A ^ k) atTop (𝓝 0) := by
-    have h := (((isSchur_iff_tendsto_pow Aᵀ).1 hA.transpose).mul
-      (tendsto_const_nhds (x := W))).mul ((isSchur_iff_tendsto_pow A).1 hA)
-    simpa using h
-  have hW0 : W = 0 := tendsto_nhds_unique (by simp [hpow]) hlim
-  exact (sub_eq_zero.mp hW0)
+  -- `Aᵀ S A - S = -Q` is the Stein equation `S = Aᵀ S A + Q`.
+  have hiff : ∀ S, DiscreteLyapunovEquation A S Q ↔ S = Aᵀ * S * A + Q := fun S => by
+    rw [DiscreteLyapunovEquation, ← neg_inj, neg_neg, neg_sub, sub_eq_iff_eq_add']
+  obtain ⟨P, hP, huniq⟩ := hA.transpose.existsUnique_stein hA Q
+  have hPsd : P.PosSemidef :=
+    hA.transpose.posSemidef_stein hQ.posSemidef (by rwa [Matrix.transpose_transpose])
+  refine ⟨P, ?_, (hiff P).2 hP, fun S hS => huniq S ((hiff S).1 hS)⟩
+  -- `P = Aᵀ P A + Q` with `P ⪰ 0` and `Q ≻ 0`.
+  rw [hP]
+  simpa [Matrix.conjTranspose_eq_transpose_of_trivial] using
+    Matrix.PosDef.posSemidef_add (hPsd.conjTranspose_mul_mul_same A) hQ
 
 /-! ## A solution certifies Schur -/
 

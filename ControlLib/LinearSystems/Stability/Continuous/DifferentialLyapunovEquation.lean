@@ -122,12 +122,15 @@ variable {E U Y : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [Compl
 lemma lyapunovIntegrand_eq (hA : Continuous s.A) (t τ : ℝ) :
     s.lyapunovIntegrand Q t τ =
       star (s.stateTransition 0 t) * s.lyapunovIntegrand Q 0 τ * s.stateTransition 0 t := by
-  simp only [lyapunovIntegrand, ← s.stateTransition_mul hA τ 0 t, StarMul.star_mul, mul_assoc]
+  simp only [lyapunovIntegrand, ← s.stateTransition_mul (hA.intervalIntegrable t 0)
+    (hA.intervalIntegrable 0 τ), StarMul.star_mul, mul_assoc]
 
 lemma continuous_lyapunovIntegrand (hA : Continuous s.A) (hQ : Continuous Q) (t : ℝ) :
-    Continuous (s.lyapunovIntegrand Q t) :=
-  ((continuous_star.comp (s.continuous_stateTransition hA t)).mul
-    hQ).mul (s.continuous_stateTransition hA t)
+    Continuous (s.lyapunovIntegrand Q t) := by
+  have hΦ : Continuous fun τ => s.stateTransition τ t := continuousOn_univ.1
+    (s.continuousOn_stateTransition ordConnected_univ (hA.locallyIntegrable.locallyIntegrableOn _)
+      trivial)
+  exact ((continuous_star.comp hΦ).mul hQ).mul hΦ
 
 /-- Under exponential decay of `Φ`, the integrand decays like `e^{-2γ(τ - t)}`. -/
 lemma norm_lyapunovIntegrand_le {k γ q : ℝ} (hk : 0 ≤ k)
@@ -171,7 +174,8 @@ lemma integrableOn_lyapunovIntegrand (hA : Continuous s.A) (hQ : Continuous Q) {
     (h_exp : s.toContinuousSystem.zeroInput.LocallyExponentiallyStable 0) (t a : ℝ) :
     IntegrableOn (s.lyapunovIntegrand Q t) (Ioi a) := by
   obtain ⟨k, hk, γ, hγ, h_decay⟩ :=
-    (locallyExponentiallyStable_iff_decayingStateTransition s hA).mp h_exp
+    (locallyExponentiallyStable_iff_decayingStateTransition s
+      (hA.locallyIntegrable.locallyIntegrableOn _)).mp h_exp
   have h₀ : IntegrableOn (s.lyapunovIntegrand Q 0) (Ioi 0) :=
     Integrable.mono' ((integral_exp_neg_mul_sub_Ioi (by linarith : 0 < 2 * γ) 0).1.const_mul
         (q * k ^ 2)) (continuous_lyapunovIntegrand hA hQ 0).aestronglyMeasurable
@@ -209,7 +213,8 @@ lemma exists_norm_lyapunovIntegral_le (hA : Continuous s.A) {q : ℝ}
     (h_exp : s.toContinuousSystem.zeroInput.LocallyExponentiallyStable 0) :
     ∃ p, ∀ t, 0 ≤ t → ‖s.lyapunovIntegral Q t‖ ≤ p := by
   obtain ⟨k, hk, γ, hγ, h_decay⟩ :=
-    (locallyExponentiallyStable_iff_decayingStateTransition s hA).mp h_exp
+    (locallyExponentiallyStable_iff_decayingStateTransition s
+      (hA.locallyIntegrable.locallyIntegrableOn _)).mp h_exp
   refine ⟨q * k ^ 2 * (1 / (2 * γ)), fun t ht => ?_⟩
   obtain ⟨h_int, h_eq⟩ := integral_exp_neg_mul_sub_Ioi (by linarith : 0 < 2 * γ) t
   rw [← h_eq, ← integral_const_mul]
@@ -261,8 +266,9 @@ lemma exists_lower_bound_lyapunovIntegral (hA : Continuous s.A) {L : ℝ}
   have h_ex317 : ∀ τ, t ≤ τ → ‖x‖ * Real.exp (-K * (τ - t)) ≤ ‖s.stateTransition τ t x‖ :=
     fun τ hτ => by
       have h := (ContinuousSystem.IsTrajectoryOn.norm_exp_bounds (L := K) (x_c := 0)
-        ((isTrajectoryOn_homogeneousResponse s hA t x).mono
-          (Icc_subset_Ici_self : Icc t τ ⊆ Ici t)) (Filter.Eventually.of_forall fun r _ => ?_)
+        (s.isTrajectoryOn_homogeneousResponse ordConnected_Icc
+          (hA.locallyIntegrable.locallyIntegrableOn _) (left_mem_Icc.2 hτ) x)
+        (Filter.Eventually.of_forall fun r _ => ?_)
         ⟨hτ, le_rfl⟩).1
       · simpa [stateTransition_self] using h
       simp only [ContinuousSystem.vectorField_apply, Pi.zero_apply, toContinuousSystem_F,
@@ -302,7 +308,7 @@ lemma hasDerivAt_lyapunovIntegral (hA : Continuous s.A) (hQ : Continuous Q) {q :
     filter_upwards [Ioi_mem_nhds (by linarith : t - 1 < t)] with σ hσ
     rw [← intervalIntegral.integral_Ioi_sub_Ioi
       (integrableOn_lyapunovIntegrand hA hQ hQ_bdd h_exp 0 (t - 1)) (le_of_lt hσ), sub_sub_cancel]
-  have hΦ₀ := s.hasDerivAt_stateTransition_snd hA 0 t
+  have hΦ₀ := s.hasDerivAt_stateTransition_snd hA.locallyIntegrable 0 hA.continuousAt (τ := t)
   have h_Q : star (s.stateTransition 0 t) * s.lyapunovIntegrand Q 0 t * s.stateTransition 0 t =
       Q t := by
     rw [← lyapunovIntegrand_eq hA t t, lyapunovIntegrand_self]
@@ -346,7 +352,7 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), Theorem 4.12. -/
     (\cref{thm:continuousSystem-isTrajectoryOn-norm-exp-bounds}), self-adjoint because $Q$ is,
     and solves the differential Lyapunov equation by the product rule after writing
     $\Phi(\tau, t) = \Phi(\tau, 0)\Phi(0, t)$
-    (\cref{thm:hasDerivAt-stateTransitionMatrix-snd}). -/)]
+    (\cref{thm:hasDerivWithinAt-stateTransitionMatrix-snd}). -/)]
 theorem exists_differentialLyapunovEquation (s : ContinuousLTV E U Y) (hA : Continuous s.A)
     {L : ℝ} (hA_bdd : ∀ t, ‖s.A t‖ ≤ L) {Q : ℝ → E →L[ℝ] E} (hQ : Continuous Q) {q : ℝ}
     (hQ_bdd : ∀ t, ‖Q t‖ ≤ q) (hQ_symm : ∀ t, IsSelfAdjoint (Q t)) {q₁ : ℝ} (hq₁ : 0 < q₁)
