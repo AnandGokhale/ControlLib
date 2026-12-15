@@ -1690,7 +1690,7 @@ private theorem fun_diag {𝕂 : Type*} [RCLike 𝕂] (c : ℕ → 𝕂) (A M : 
 
 /-- Helper (no book label, l06:cor:powers): a polynomial of degree `< n` evaluated at `A` is
 `∑_{i<n} qᵢAⁱ`. -/
-theorem aeval_matrix_eq_sum_of_degree_lt {K : Type*} [CommRing K] [Nontrivial K]
+theorem aeval_matrix_eq_sum_of_degree_lt {K : Type*} [CommRing K]
     (A : Matrix (Fin n) (Fin n) K) (q : Polynomial K) (hq : q.degree < n) :
     Polynomial.aeval A q = ∑ i ∈ Finset.range n, q.coeff i • A ^ i := by
   by_cases h0 : q = 0
@@ -1709,7 +1709,7 @@ theorem sum_smul_pow_mem_span_pow {K : Type*} [CommRing K] (A : Matrix (Fin n) (
 
 /-- Helper (no book label, l06:cor:powers): a polynomial of degree `< n` evaluated at `A` lies in
 `span{I, …, A^{n-1}}`. -/
-theorem aeval_mem_span_pow_of_degree_lt {K : Type*} [CommRing K] [Nontrivial K]
+theorem aeval_mem_span_pow_of_degree_lt {K : Type*} [CommRing K]
     (A : Matrix (Fin n) (Fin n) K) (q : Polynomial K) (hq : q.degree < n) :
     Polynomial.aeval A q ∈ Submodule.span K (Set.range fun i : Fin n => A ^ (i : ℕ)) := by
   rw [aeval_matrix_eq_sum_of_degree_lt A q hq]

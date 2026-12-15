@@ -1909,7 +1909,7 @@ sampled-data system are `A_d = e^{AT}` (`exp (T • A)`), `C_d = C` and `D_d = D
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Theorem~7.6.
   -/)]
-noncomputable def sampledB {ι : Type*} [Fintype ι] (A : Matrix (Fin n) (Fin n) ℝ)
+noncomputable def sampledB {ι : Type*} (A : Matrix (Fin n) (Fin n) ℝ)
     (B : Matrix (Fin n) ι ℝ) (T : ℝ) : Matrix (Fin n) ι ℝ :=
   Matrix.of fun i j => ∫ s in (0)..T, (NormedSpace.exp (s • A) * B) i j
 

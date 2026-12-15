@@ -355,7 +355,7 @@ DECISION: a random vector is a measurable `x : Ω → ℝⁿ`; "finite second mo
 `HasFiniteSecondMoments` (each component in `L²`), stated equivalent to integrability of `‖x‖₂²`
 with `E‖x‖₂² = ∑ᵢ E[xᵢ²]`; `μ`, `Σ`, `M` are the `meanVec`, `covMat`, `secondMomentMat`,
 stated as their entrywise unfoldings. -/
-private theorem hasFiniteSecondMoments_spec [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω →
+private theorem hasFiniteSecondMoments_spec (x : Ω →
     Fin n → ℝ)
     (_hx : Measurable x) :
     (HasFiniteSecondMoments x ↔ Integrable (fun ω => x ω ⬝ᵥ x ω)) ∧
@@ -509,7 +509,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     remark after Theorem~24.4.
   -/)]
-def IsGaussianVecPSD {ι : Type*} [Fintype ι] [DecidableEq ι] (x : Ω → ι → ℝ) (μ : ι → ℝ)
+def IsGaussianVecPSD {ι : Type*} (x : Ω → ι → ℝ) (μ : ι → ℝ)
     (S : Matrix ι ι ℝ) : Prop :=
   Sᵀ = S ∧ S.PosSemidef ∧ ∃ (k : ℕ) (G : Matrix ι (Fin k) ℝ) (w : Ω → Fin k → ℝ),
     G * Gᵀ = S ∧ IsGaussianVec w 0 1 ∧ ∀ ω, x ω = μ + G *ᵥ w ω
@@ -1084,7 +1084,7 @@ of Definition `l24:def:gaussian` (density `p_x`).
 DECISION: the possibly degenerate law is Mathlib's `multivariateGaussian` (`gaussianMeasurePSD`);
 "depends on `G` only through `Σ`" is stated as: the law is `gaussianMeasurePSD μ Σ` for every
 admissible `G`, `w`. -/
-private theorem isGaussianVecPSD_law [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω → Fin n → ℝ)
+private theorem isGaussianVecPSD_law (x : Ω → Fin n → ℝ)
     (μ : Fin n → ℝ) (S : Matrix (Fin n) (Fin n) ℝ) :
     (IsGaussianVecPSD x μ S → Measurable x ∧ volume.map x = gaussianMeasurePSD μ S) ∧
     (S.PosDef → gaussianMeasurePSD μ S = gaussianMeasure μ S) := by
@@ -1129,7 +1129,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $x \sim \mathcal{N}(\mu, \Sigma)$, let $R = \Sigma^{1/2}$, symmetric and invertible with
     $RR^{\mathsf{T}} = \Sigma$. By \cref{thm:isGaussianVec-affine-iff},
     $w = R^{-1}(x - \mu)$ is standard, and $x = \mu + Rw$ with $k = n$ and $G = R$. -/)]
-theorem isGaussianVecPSD_iff_isGaussianVec [IsProbabilityMeasure (volume : Measure Ω)]
+theorem isGaussianVecPSD_iff_isGaussianVec
     (x : Ω → Fin n → ℝ)
     (μ : Fin n → ℝ) (S : Matrix (Fin n) (Fin n) ℝ) (_hS : S.PosDef) (_hSt : Sᵀ = S) :
     IsGaussianVecPSD x μ S ↔ IsGaussianVec x μ S := by
@@ -1211,7 +1211,7 @@ lemma isGaussian_gaussianMeasure {ι : Type*} [Fintype ι] [DecidableEq ι] (μ 
 `x`, `y` are uncorrelated (`Σ_xy = 0`), they are independent.
 DECISION: jointly Gaussian is `IsGaussianVec` of `Sum.elim (x ω) (y ω)` (which includes the
 positive definite covariance). -/
-private theorem indepFun_of_gaussian_uncorrelated [IsProbabilityMeasure (volume : Measure Ω)]
+private theorem indepFun_of_gaussian_uncorrelated
     (x : Ω → Fin n → ℝ)
     (y : Ω → Fin m → ℝ) (μ : Fin n ⊕ Fin m → ℝ) (S : Matrix (Fin n ⊕ Fin m) (Fin n ⊕ Fin m) ℝ)
     (_hxy : IsGaussianVec (fun ω => Sum.elim (x ω) (y ω)) μ S) (_hc : crossCovMat x y = 0) :
@@ -2638,7 +2638,7 @@ function `φ⋆ : ℝᵐ → ℝⁿ` minimizing `J(φ) = E[‖φ(y) - x‖₂²]
 is finite.
 DECISION: the `IsMMSEEstimator`: `φ` ranges over Borel measurable functions with integrable
 squared error (so that `φ(y)` is a random vector and `J(φ)` is finite), and `φ⋆` is one of them. -/
-private theorem isMMSEEstimator_spec [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω → Fin n → ℝ)
+private theorem isMMSEEstimator_spec (x : Ω → Fin n → ℝ)
     (y : Ω → Fin m → ℝ) (_hx : HasFiniteSecondMoments x) (_hy : HasFiniteSecondMoments y)
     (φs : (Fin m → ℝ) → Fin n → ℝ) :
     IsMMSEEstimator φs x y ↔ Measurable φs ∧
@@ -3484,7 +3484,7 @@ private theorem affine_gaussian {p : ℕ} (x : Ω → Fin n → ℝ) (μ : Fin n
 DECISION: the book's remark extends `𝒩(μ, Σ)` to `Σ ≥ 0` (`IsGaussianVecPSD`); Ch. 25–26 use this
 sense. This lemma states that the two senses agree when `Σ > 0` (with `w` on the same probability
 space as `x`). -/
-private theorem gaussianPSD_iff [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω → Fin n → ℝ)
+private theorem gaussianPSD_iff (x : Ω → Fin n → ℝ)
     (μ : Fin n → ℝ) (S : Matrix (Fin n) (Fin n) ℝ) (_hS : S.PosDef) (_hSt : Sᵀ = S) :
     IsGaussianVecPSD x μ S ↔ IsGaussianVec x μ S :=
   LinearSystems.isGaussianVecPSD_iff_isGaussianVec x μ S _hS _hSt
@@ -3496,7 +3496,7 @@ of Definition `l24:def:gaussian` (density `p_x`).
 DECISION: the possibly degenerate law is Mathlib's `multivariateGaussian` (`gaussianMeasurePSD`);
 "depends on `G` only through `Σ`" is stated as: the law is `gaussianMeasurePSD μ Σ` for every
 admissible `G`, `w`. -/
-private theorem gaussianPSD_law [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω → Fin n → ℝ)
+private theorem gaussianPSD_law (x : Ω → Fin n → ℝ)
     (μ : Fin n → ℝ) (S : Matrix (Fin n) (Fin n) ℝ) :
     (IsGaussianVecPSD x μ S → Measurable x ∧ volume.map x = gaussianMeasurePSD μ S) ∧
     (S.PosDef → gaussianMeasurePSD μ S = gaussianMeasure μ S) :=
@@ -3506,7 +3506,7 @@ private theorem gaussianPSD_law [IsProbabilityMeasure (volume : Measure Ω)] (x 
 `x`, `y` are uncorrelated (`Σ_xy = 0`), they are independent.
 DECISION: jointly Gaussian is `IsGaussianVec` of `Sum.elim (x ω) (y ω)` (which includes the
 positive definite covariance). -/
-private theorem uncorr [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω → Fin n → ℝ)
+private theorem uncorr (x : Ω → Fin n → ℝ)
     (y : Ω → Fin m → ℝ) (μ : Fin n ⊕ Fin m → ℝ) (S : Matrix (Fin n ⊕ Fin m) (Fin n ⊕ Fin m) ℝ)
     (_hxy : IsGaussianVec (fun ω => Sum.elim (x ω) (y ω)) μ S) (_hc : crossCovMat x y = 0) :
     IndepFun x y :=
@@ -3517,7 +3517,7 @@ function `φ⋆ : ℝᵐ → ℝⁿ` minimizing `J(φ) = E[‖φ(y) - x‖₂²]
 is finite.
 DECISION: the `IsMMSEEstimator`: `φ` ranges over Borel measurable functions with integrable
 squared error (so that `φ(y)` is a random vector and `J(φ)` is finite), and `φ⋆` is one of them. -/
-private theorem mmse_spec [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω → Fin n → ℝ)
+private theorem mmse_spec (x : Ω → Fin n → ℝ)
     (y : Ω → Fin m → ℝ) (_hx : HasFiniteSecondMoments x) (_hy : HasFiniteSecondMoments y)
     (φs : (Fin m → ℝ) → Fin n → ℝ) :
     IsMMSEEstimator φs x y ↔ Measurable φs ∧
@@ -5580,7 +5580,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)
   (proof := /-- $x = \mu + Gw$ with $w$ measurable (\cref{def:isGaussianVec}) and
     $v \mapsto \mu + Gv$ continuous. -/)]
-theorem IsGaussianVecPSD.measurable [IsProbabilityMeasure (volume : Measure Ω)]
+theorem IsGaussianVecPSD.measurable
     {x : Ω → Fin n → ℝ} {μ : Fin n → ℝ} {S : Matrix (Fin n) (Fin n) ℝ}
     (h : IsGaussianVecPSD x μ S) :
     Measurable x :=
@@ -5617,7 +5617,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     of the standard Gaussian measure under $v \mapsto \mu + Gv$. That image is a Gaussian measure
     with mean $\mu$ and covariance $GG^{\mathsf{T}} = \Sigma$, and a Gaussian measure is determined
     by its mean and covariance, so it is $\mathcal{N}(\mu, \Sigma)$. -/)]
-theorem IsGaussianVecPSD.map_eq_gaussianMeasurePSD [IsProbabilityMeasure (volume : Measure Ω)]
+theorem IsGaussianVecPSD.map_eq_gaussianMeasurePSD
     {x : Ω → Fin n → ℝ} {μ : Fin n → ℝ} {S : Matrix (Fin n) (Fin n) ℝ}
     (h : IsGaussianVecPSD x μ S) :
     volume.map x = gaussianMeasurePSD μ S :=

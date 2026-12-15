@@ -76,7 +76,7 @@ DECISION: a random vector is a measurable `x : Ω → ℝⁿ`; "finite second mo
 `HasFiniteSecondMoments` (each component in `L²`), stated equivalent to integrability of `‖x‖₂²`
 with `E‖x‖₂² = ∑ᵢ E[xᵢ²]`; `μ`, `Σ`, `M` are the `meanVec`, `covMat`, `secondMomentMat`,
 stated as their entrywise unfoldings. -/
-private theorem hasFiniteSecondMoments_spec [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω →
+private theorem hasFiniteSecondMoments_spec (x : Ω →
     Fin n → ℝ)
     (_hx : Measurable x) :
     (HasFiniteSecondMoments x ↔ Integrable (fun ω => x ω ⬝ᵥ x ω)) ∧
@@ -372,7 +372,7 @@ of Definition `l24:def:gaussian` (density `p_x`).
 DECISION: the possibly degenerate law is Mathlib's `multivariateGaussian` (`gaussianMeasurePSD`);
 "depends on `G` only through `Σ`" is stated as: the law is `gaussianMeasurePSD μ Σ` for every
 admissible `G`, `w`. -/
-private theorem isGaussianVecPSD_law [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω → Fin n → ℝ)
+private theorem isGaussianVecPSD_law (x : Ω → Fin n → ℝ)
     (μ : Fin n → ℝ) (S : Matrix (Fin n) (Fin n) ℝ) :
     (IsGaussianVecPSD x μ S → Measurable x ∧ volume.map x = gaussianMeasurePSD μ S) ∧
     (S.PosDef → gaussianMeasurePSD μ S = gaussianMeasure μ S) := by
@@ -3543,7 +3543,7 @@ DECISION: the model is `IsGaussMarkov` (Ch. 25); admissibility is the `IsLQGAdmi
 (stated: its unfolding); `J` is Ch. 23's `stochCost`, `J⋆_LQG` Ch. 23's `lqsMinCost` over
 `IsLQGAdmissible` (a real `sInf`; "the admissible policy that minimizes" is a name, existence is
 l26:thm:separation). -/
-private theorem lqgProblem_spec [IsProbabilityMeasure (volume : Measure Ω)] (A : Matrix (Fin n)
+private theorem lqgProblem_spec (A : Matrix (Fin n)
     (Fin n) ℝ)
     (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
     (Q Qf : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ)
@@ -3631,7 +3631,7 @@ DECISION: the identities hold for every sample `ω` (the filter is run pathwise,
 `u ≡ 0`" is equality with the errors and innovations of the zero input; "involve only
 `(A, C, W, V, Σ₀)`" is: the covariance component of Ch. 25's `kfPred` along the loop is
 `kfPredCov A C W V Σ₀` and the matrices are `kfGain C V (kfPredCov … t)`. -/
-private theorem lqg_feedback_errors [IsProbabilityMeasure (volume : Measure Ω)]
+private theorem lqg_feedback_errors
     (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
     (N : ℕ) (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ)
     (S₀ : Matrix (Fin n) (Fin n) ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ)
@@ -3776,7 +3776,7 @@ lemma measurable_outRec {p : ℕ} (A : Matrix (Fin n) (Fin n) ℝ)
 a function of `Y_t`, and `Y_t` and `(e(0), …, e(t))` are functions of each other.
 DECISION: "a function of" is a Borel measurable function, with pointwise equality for every
 sample; records are functions `Fin k → ℝᵖ`; `t ≤ N`. -/
-private theorem lqg_feedback_information [IsProbabilityMeasure (volume : Measure Ω)]
+private theorem lqg_feedback_information
     (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
     (N : ℕ) (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ)
     (S₀ : Matrix (Fin n) (Fin n) ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ)
@@ -4110,7 +4110,7 @@ lemma dotProduct_mulVec_eq_sum {k : ℕ} (G : Matrix (Fin k) (Fin k) ℝ) (z : F
 
 /-- Helper (l26:pro:cost): integrability and the integral of a quadratic form of a random vector
 with finite second moments. -/
-lemma integral_quad [IsProbabilityMeasure (volume : Measure Ω)] {k : ℕ}
+lemma integral_quad {k : ℕ}
     (G : Matrix (Fin k) (Fin k) ℝ) {Z : Ω → Fin k → ℝ} (hZ : ∀ i, MemLp (fun ω => Z ω i) 2) :
     Integrable (fun ω => Z ω ⬝ᵥ (G *ᵥ Z ω)) ∧
       ∫ ω, Z ω ⬝ᵥ (G *ᵥ Z ω) = ∑ i, ∑ j, G i j * ∫ ω, Z ω i * Z ω j := by
@@ -4128,7 +4128,7 @@ lemma integral_quad [IsProbabilityMeasure (volume : Measure Ω)] {k : ℕ}
 
 /-- Helper (l26:pro:cost): `E[XᵀGX] = E[X̂ᵀGX̂] + Tr(G E[DDᵀ])` for `X = X̂ + D` with `D`
 independent of `X̂` and of mean zero. -/
-lemma integral_quad_split [IsProbabilityMeasure (volume : Measure Ω)] {k : ℕ}
+lemma integral_quad_split {k : ℕ}
     (G : Matrix (Fin k) (Fin k) ℝ) (X Xh D : Ω → Fin k → ℝ) (hX : ∀ ω, X ω = Xh ω + D ω)
     (hXh : ∀ i, MemLp (fun ω => Xh ω i) 2) (hD : ∀ i, MemLp (fun ω => D ω i) 2)
     (hind : IndepFun Xh D) (hD0 : ∀ i, ∫ ω, D ω i = 0) :
@@ -4402,7 +4402,7 @@ private theorem lqg_estimate_dynamics [IsProbabilityMeasure (volume : Measure Ω
 
 /-- Helper (l26:thm:dp): a random vector with law `𝒩(0, Σ)` (extended sense, `Σ ≥ 0`) has finite
 second moments, mean zero and second moment `Σ`. -/
-lemma moments_of_hasLaw_gaussianMeasurePSD [IsProbabilityMeasure (volume : Measure Ω)]
+lemma moments_of_hasLaw_gaussianMeasurePSD
     {k : ℕ} {Wm : Matrix (Fin k) (Fin k) ℝ} (hW : Wm.PosSemidef) {ε : Ω → Fin k → ℝ}
     (h : HasLaw ε (gaussianMeasurePSD 0 Wm)) :
     (∀ i, MemLp (fun ω => ε ω i) 2) ∧ (∀ i, ∫ ω, ε ω i = 0) ∧ secondMomentMat ε = Wm := by
@@ -4458,7 +4458,7 @@ lemma integral_quad_const_add [IsProbabilityMeasure (volume : Measure Ω)] {k : 
   simp
 
 /-- Helper (l26:thm:dp): `E[ZᵀGZ] = Tr(G E[ZZᵀ])` for `Z` with finite second moments. -/
-lemma integral_quad_trace [IsProbabilityMeasure (volume : Measure Ω)] {k : ℕ}
+lemma integral_quad_trace {k : ℕ}
     (G : Matrix (Fin k) (Fin k) ℝ) {Z : Ω → Fin k → ℝ} (hZ : ∀ i, MemLp (fun ω => Z ω i) 2) :
     ∫ ω, Z ω ⬝ᵥ (G *ᵥ Z ω) = trace (G * secondMomentMat Z) := by
   rw [(integral_quad G hZ).2]
@@ -6814,7 +6814,7 @@ the closed loop with error matrix `(I - MC)A` is l26:pro:closedloop (the exercis
 formalized); "places the eigenvalues where … puts them, with multiplicity" is equality of
 characteristic polynomials; controllable / observable are the discrete-time rank conditions; the
 Ackermann sentence restates the uniqueness and is not formalized separately. -/
-private theorem lqg_placement [IsProbabilityMeasure (volume : Measure Ω)] {p : ℕ}
+private theorem lqg_placement {p : ℕ}
     (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
     (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (_hQ : Q.PosSemidef)
     (_hR : R.PosDef) (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ)
@@ -6871,7 +6871,7 @@ DECISION: the model is `IsGaussMarkov` (Ch. 25); admissibility is the `IsLQGAdmi
 (stated: its unfolding); `J` is Ch. 23's `stochCost`, `J⋆_LQG` Ch. 23's `lqsMinCost` over
 `IsLQGAdmissible` (a real `sInf`; "the admissible policy that minimizes" is a name, existence is
 l26:thm:separation). -/
-private theorem problem_spec [IsProbabilityMeasure (volume : Measure Ω)] (A : Matrix (Fin n) (Fin
+private theorem problem_spec (A : Matrix (Fin n) (Fin
     n) ℝ)
     (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
     (Q Qf : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ)
@@ -6903,7 +6903,7 @@ DECISION: the identities hold for every sample `ω` (the filter is run pathwise,
 `u ≡ 0`" is equality with the errors and innovations of the zero input; "involve only
 `(A, C, W, V, Σ₀)`" is: the covariance component of Ch. 25's `kfPred` along the loop is
 `kfPredCov A C W V Σ₀` and the matrices are `kfGain C V (kfPredCov … t)`. -/
-private theorem feedback_errors [IsProbabilityMeasure (volume : Measure Ω)]
+private theorem feedback_errors
     (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
     (N : ℕ) (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ)
     (S₀ : Matrix (Fin n) (Fin n) ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ)
@@ -6930,7 +6930,7 @@ private theorem feedback_errors [IsProbabilityMeasure (volume : Measure Ω)]
 a function of `Y_t`, and `Y_t` and `(e(0), …, e(t))` are functions of each other.
 DECISION: "a function of" is a Borel measurable function, with pointwise equality for every
 sample; records are functions `Fin k → ℝᵖ`; `t ≤ N`. -/
-private theorem feedback_information [IsProbabilityMeasure (volume : Measure Ω)]
+private theorem feedback_information
     (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
     (N : ℕ) (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ)
     (S₀ : Matrix (Fin n) (Fin n) ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ)
@@ -7353,7 +7353,7 @@ the closed loop with error matrix `(I - MC)A` is l26:pro:closedloop (the exercis
 formalized); "places the eigenvalues where … puts them, with multiplicity" is equality of
 characteristic polynomials; controllable / observable are the discrete-time rank conditions; the
 Ackermann sentence restates the uniqueness and is not formalized separately. -/
-private theorem placement [IsProbabilityMeasure (volume : Measure Ω)] {p : ℕ}
+private theorem placement {p : ℕ}
     (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
     (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (_hQ : Q.PosSemidef)
     (_hR : R.PosDef) (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ)
@@ -7471,7 +7471,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     x(t) - \hat x(t\mid t) = \tilde x(t\mid t-1) - M_t\bigl(Cx(t) + v(t) - C\hat x(t\mid t-1)\bigr)
     = (I - M_tC)\tilde x(t\mid t-1) - M_tv(t) .
     \] -/)]
-theorem lqgFilt_error_eq [IsProbabilityMeasure (volume : Measure Ω)]
+theorem lqgFilt_error_eq
     (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
     (N : ℕ) (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ)
     (S₀ : Matrix (Fin n) (Fin n) ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ)
@@ -7513,7 +7513,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     from the state equation:
     $Ax(t) + Bu(t) + w(t) - A\hat x(t\mid t) - Bu(t) = A\tilde x(t\mid t) + w(t)$; the input
     cancels. -/)]
-theorem lqgPred_error_succ [IsProbabilityMeasure (volume : Measure Ω)]
+theorem lqgPred_error_succ
     (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
     (N : ℕ) (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ)
     (S₀ : Matrix (Fin n) (Fin n) ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ)
@@ -7551,7 +7551,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Lemma~26.1.
   -/)
   (proof := /-- $e(t) = Cx(t) + v(t) - C\hat x(t\mid t-1) = C\tilde x(t\mid t-1) + v(t)$. -/)]
-theorem lqg_innovation_eq [IsProbabilityMeasure (volume : Measure Ω)]
+theorem lqg_innovation_eq
     (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
     (N : ℕ) (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ)
     (S₀ : Matrix (Fin n) (Fin n) ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ)
@@ -7594,7 +7594,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \cref{thm:lqgFilt-error-eq} and \cref{thm:lqgPred-error-succ}, which hold for every input,
     $\tilde x(t+1\mid t) = A\bigl((I - M_tC)\tilde x(t\mid t-1) - M_tv(t)\bigr) + w(t)$ for both
     inputs, and the gains $M_t$ do not depend on the input. -/)]
-theorem lqgPred_error_eq_zeroInput [IsProbabilityMeasure (volume : Measure Ω)]
+theorem lqgPred_error_eq_zeroInput
     (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
     (N : ℕ) (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ)
     (S₀ : Matrix (Fin n) (Fin n) ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ)
@@ -7635,7 +7635,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (proof := /-- By \cref{thm:lqgFilt-error-eq}, which holds for every input,
     $\tilde x(t\mid t) = (I - M_tC)\tilde x(t\mid t-1) - M_tv(t)$ for both inputs, and the
     prediction errors agree by \cref{thm:lqgPred-error-eq-zeroInput}. -/)]
-theorem lqgFilt_error_eq_zeroInput [IsProbabilityMeasure (volume : Measure Ω)]
+theorem lqgFilt_error_eq_zeroInput
     (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
     (N : ℕ) (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ)
     (S₀ : Matrix (Fin n) (Fin n) ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ)
@@ -7676,7 +7676,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (proof := /-- By \cref{thm:lqg-innovation-eq}, which holds for every input,
     $e(t) = C\tilde x(t\mid t-1) + v(t)$ for both inputs, and the prediction errors agree by
     \cref{thm:lqgPred-error-eq-zeroInput}. -/)]
-theorem lqg_innovation_eq_zeroInput [IsProbabilityMeasure (volume : Measure Ω)]
+theorem lqg_innovation_eq_zeroInput
     (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
     (N : ℕ) (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ)
     (S₀ : Matrix (Fin n) (Fin n) ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ)
@@ -7721,7 +7721,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $M_t$ are the gains of the prediction covariances (\cref{thm:kfPred-snd-eq-kfPredCov}).
     Each $F_t$ is Borel, built from measurable maps, and by induction on $t \le N$,
     $\hat x(t\mid t-1) = F_t(Y_{t-1})$ at every sample. -/)]
-theorem exists_measurable_lqgPred_eq [IsProbabilityMeasure (volume : Measure Ω)]
+theorem exists_measurable_lqgPred_eq
     (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
     (N : ℕ) (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ)
     (S₀ : Matrix (Fin n) (Fin n) ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ)
@@ -7761,7 +7761,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (proof := /-- With $\hat x(t\mid t-1) = F_t(Y_{t-1})$ as in the proof of
     \cref{thm:exists-measurable-lqgPred-eq}, take
     $g(Y_t) = F_t(Y_{t-1}) + M_t\bigl(y(t) - CF_t(Y_{t-1})\bigr)$, the measurement update. -/)]
-theorem exists_measurable_lqgFilt_eq [IsProbabilityMeasure (volume : Measure Ω)]
+theorem exists_measurable_lqgFilt_eq
     (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
     (N : ℕ) (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ)
     (S₀ : Matrix (Fin n) (Fin n) ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ)
@@ -7802,7 +7802,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (proof := /-- With $\hat x(j\mid j-1) = F_j(Y_{j-1})$ as in the proof of
     \cref{thm:exists-measurable-lqgPred-eq}, take $h(Y_t)_j = y(j) - CF_j(Y_{j-1})$ for
     $j \le t$. -/)]
-theorem exists_measurable_lqg_innovations_eq [IsProbabilityMeasure (volume : Measure Ω)]
+theorem exists_measurable_lqg_innovations_eq
     (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
     (N : ℕ) (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ)
     (S₀ : Matrix (Fin n) (Fin n) ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ)
@@ -7845,7 +7845,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \cref{thm:exists-measurable-lqgPred-eq}, $y(j) = e(j) + CF_j(Y_{j-1})$. Define the outputs
     from the innovations by strong recursion on $j$ through this identity; each is a measurable
     function of $e(0), \dots, e(j)$, and by strong induction it equals $y(j)$ for $j \le t$. -/)]
-theorem exists_measurable_lqg_outputs_eq [IsProbabilityMeasure (volume : Measure Ω)]
+theorem exists_measurable_lqg_outputs_eq
     (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
     (N : ℕ) (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ)
     (S₀ : Matrix (Fin n) (Fin n) ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ)

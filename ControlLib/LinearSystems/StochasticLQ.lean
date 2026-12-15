@@ -217,7 +217,7 @@ theorem meanVec_dot [IsProbabilityMeasure (volume : Measure Ω)] {x : Ω → Fin
   rw [MeasureTheory.integral_finsetSum _ fun i _ => (hx.integrable i).const_mul (v i)]
   simp [meanVec, MeasureTheory.integral_const_mul]
 
-theorem HasFiniteSecondMoments.dot [IsProbabilityMeasure (volume : Measure Ω)]
+theorem HasFiniteSecondMoments.dot
     {x : Ω → Fin n → ℝ} (hx : HasFiniteSecondMoments x) (a : Fin n → ℝ) :
     MemLp (fun ω => ∑ i, a i * x ω i) 2 := by
   exact memLp_finsetSum Finset.univ fun i _ => (hx i).const_mul (a i)
@@ -250,7 +250,7 @@ DECISION: a random vector is a measurable `x : Ω → ℝⁿ`; "finite second mo
 `HasFiniteSecondMoments` (each component in `L²`), stated equivalent to integrability of `‖x‖₂²`
 with `E‖x‖₂² = ∑ᵢ E[xᵢ²]`; `μ`, `Σ`, `M` are the `meanVec`, `covMat`, `secondMomentMat`,
 stated as their entrywise unfoldings. -/
-private theorem hasFiniteSecondMoments_spec [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω →
+private theorem hasFiniteSecondMoments_spec (x : Ω →
     Fin n → ℝ)
     (_hx : Measurable x) :
     (HasFiniteSecondMoments x ↔ Integrable (fun ω => x ω ⬝ᵥ x ω)) ∧
@@ -2134,7 +2134,7 @@ theorem iIndepFun_cons [IsProbabilityMeasure (volume : Measure Ω)] {E : Type*}
 
 /-- Helper (no book label, l23:def:system): the noise `w(t), …, w(N-1)` of a linear stochastic
 system is an independent family. -/
-theorem IsLinStochSystem.iIndepFun_noise [IsProbabilityMeasure (volume : Measure Ω)] {N : ℕ}
+theorem IsLinStochSystem.iIndepFun_noise {N : ℕ}
     {W : Matrix (Fin n) (Fin n) ℝ} {μ₀ : Fin n → ℝ} {S₀ : Matrix (Fin n) (Fin n) ℝ}
     {x₀ : Ω → Fin n → ℝ} {w : ℕ → Ω → Fin n → ℝ} (hsys : IsLinStochSystem N W μ₀ S₀ x₀ w)
     (t : ℕ) : iIndepFun (fun k : Fin (N - t) => w (t + k)) := by
@@ -2144,7 +2144,7 @@ theorem IsLinStochSystem.iIndepFun_noise [IsProbabilityMeasure (volume : Measure
   funext k; rw [Fin.cons_succ]
 
 /-- Helper (no book label, l23:def:system): `x(0)` is independent of `(w(0), …, w(N-1))`. -/
-theorem IsLinStochSystem.indepFun_init [IsProbabilityMeasure (volume : Measure Ω)] {N : ℕ}
+theorem IsLinStochSystem.indepFun_init {N : ℕ}
     {W : Matrix (Fin n) (Fin n) ℝ} {μ₀ : Fin n → ℝ} {S₀ : Matrix (Fin n) (Fin n) ℝ}
     {x₀ : Ω → Fin n → ℝ} {w : ℕ → Ω → Fin n → ℝ} (hsys : IsLinStochSystem N W μ₀ S₀ x₀ w) :
     IndepFun x₀ (fun ω (k : Fin (N - 0)) => w (0 + k) ω) := by
@@ -2349,6 +2349,7 @@ theorem noise_history_indep [IsProbabilityMeasure (volume : Measure Ω)] {N : �
 section
 variable [IsProbabilityMeasure (volume : Measure Ω)]
 
+omit [IsProbabilityMeasure (volume : Measure Ω)] in
 /-- Helper (no book label, l23:def:randomvector): matrix images keep finite second moments. -/
 theorem HasFiniteSecondMoments.matMulVec {k : ℕ} {x : Ω → Fin n → ℝ} (hx : HasFiniteSecondMoments x)
     (M : Matrix (Fin k) (Fin n) ℝ) : HasFiniteSecondMoments (fun ω => M *ᵥ x ω) := fun i =>
@@ -2466,7 +2467,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $x(j+1) = Ax(j) + Bu(j) + w(j)$ (\cref{thm:stochTraj-succ}); a matrix times a random vector
     with finite second moments has finite second moments, and so does a sum of two such random
     vectors. -/)]
-theorem stochTraj_hasFiniteSecondMoments [IsProbabilityMeasure (volume : Measure Ω)]
+theorem stochTraj_hasFiniteSecondMoments
     (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) {t N : ℕ}
     {ξ : Ω → Fin n → ℝ} {w : ℕ → Ω → Fin n → ℝ} {u : ℕ → Ω → Fin m → ℝ}
     (hξ : HasFiniteSecondMoments ξ) (hw : ∀ j < N, HasFiniteSecondMoments (w j))
@@ -2751,7 +2752,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $x(j+1) = (A + BG_j)x(j) + w(j)$ is a linear image of $x(j)$ plus $w(j)$. Hence
     $u(j) = G_jx(j)$ is a measurable function of $(\xi, w(t), \dots, w(j-1))$ with finite second
     moments. -/)]
-theorem feedback_isNonanticipative [IsProbabilityMeasure (volume : Measure Ω)]
+theorem feedback_isNonanticipative
     (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) {t N : ℕ}
     {ξ : Ω → Fin n → ℝ} {w : ℕ → Ω → Fin n → ℝ} {G : ℕ → Matrix (Fin m) (Fin n) ℝ}
     {u : ℕ → Ω → Fin m → ℝ} (hξ : HasFiniteSecondMoments ξ)
@@ -3317,7 +3318,7 @@ nonanticipative `u(t) = ψ_t(x(0), w(0), …, w(t-1))`, equivalently a function 
 DECISION: the `IsStateFeedbackInput`, `IsNonanticipativeInput`, `IsOpenLoopInput`,
 `IsPrescientInput` (measurable laws), stated as unfoldings; the equivalence in (ii) is stated for
 the system's states; the names (policy, control law) are not formalized. -/
-private theorem stochPolicy_spec [IsProbabilityMeasure (volume : Measure Ω)] (A : Matrix (Fin n)
+private theorem stochPolicy_spec (A : Matrix (Fin n)
     (Fin n) ℝ)
     (B : Matrix (Fin n) (Fin m) ℝ) (N : ℕ) (W : Matrix (Fin n) (Fin n) ℝ) (μ₀ : Fin n → ℝ)
     (S₀ : Matrix (Fin n) (Fin n) ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ)
@@ -4259,7 +4260,7 @@ DECISION: a random vector is a measurable `x : Ω → ℝⁿ`; "finite second mo
 `HasFiniteSecondMoments` (each component in `L²`), stated equivalent to integrability of `‖x‖₂²`
 with `E‖x‖₂² = ∑ᵢ E[xᵢ²]`; `μ`, `Σ`, `M` are the `meanVec`, `covMat`, `secondMomentMat`,
 stated as their entrywise unfoldings. -/
-private theorem randomvector_spec [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω → Fin n → ℝ)
+private theorem randomvector_spec (x : Ω → Fin n → ℝ)
     (_hx : Measurable x) :
     (HasFiniteSecondMoments x ↔ Integrable (fun ω => x ω ⬝ᵥ x ω)) ∧
     (HasFiniteSecondMoments x → ∫ ω, x ω ⬝ᵥ x ω = ∑ i, ∫ ω, x ω i ^ 2) ∧
@@ -4433,7 +4434,7 @@ nonanticipative `u(t) = ψ_t(x(0), w(0), …, w(t-1))`, equivalently a function 
 DECISION: the `IsStateFeedbackInput`, `IsNonanticipativeInput`, `IsOpenLoopInput`,
 `IsPrescientInput` (measurable laws), stated as unfoldings; the equivalence in (ii) is stated for
 the system's states; the names (policy, control law) are not formalized. -/
-private theorem policy_spec [IsProbabilityMeasure (volume : Measure Ω)] (A : Matrix (Fin n) (Fin n)
+private theorem policy_spec (A : Matrix (Fin n) (Fin n)
     ℝ)
     (B : Matrix (Fin n) (Fin m) ℝ) (N : ℕ) (W : Matrix (Fin n) (Fin n) ℝ) (μ₀ : Fin n → ℝ)
     (S₀ : Matrix (Fin n) (Fin n) ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ)
@@ -4799,7 +4800,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     integrable, so is the finite sum. Conversely $0 \le x_i^2 \le \sum_j x_j^2$, so each $x_i^2$
     is dominated by the integrable $x^{\mathsf{T}} x$. -/)]
 theorem hasFiniteSecondMoments_iff_integrable_dotProduct_self
-    [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω → Fin n → ℝ) (hx : Measurable x) :
+    (x : Ω → Fin n → ℝ) (hx : Measurable x) :
     HasFiniteSecondMoments x ↔ Integrable (fun ω => x ω ⬝ᵥ x ω) :=
   (hasFiniteSecondMoments_spec x hx).1
 
@@ -4824,7 +4825,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)
   (proof := /-- $x^{\mathsf{T}} x = \sum_i x_i^2$ and each $x_i^2$ is integrable, so
     linearity of the expectation over the finite sum gives the identity. -/)]
-theorem integral_dotProduct_self_eq_sum_integral_sq [IsProbabilityMeasure (volume : Measure Ω)]
+theorem integral_dotProduct_self_eq_sum_integral_sq
     (x : Ω → Fin n → ℝ) (hx : Measurable x) (h : HasFiniteSecondMoments x) :
     ∫ ω, x ω ⬝ᵥ x ω = ∑ i, ∫ ω, x ω i ^ 2 :=
   (hasFiniteSecondMoments_spec x hx).2.1 h
@@ -5136,7 +5137,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     so by linearity of the expectation
     $\mathbb{E}[x^{\mathsf{T}} Px] = \sum_{i,j} P_{ij}M_{ji} = \operatorname{tr}(PM)$. -/)]
 theorem integral_dotProduct_mulVec_eq_trace_mul_secondMomentMat
-    [IsProbabilityMeasure (volume : Measure Ω)] (x : Ω → Fin n → ℝ)
+    (x : Ω → Fin n → ℝ)
     (hx : HasFiniteSecondMoments x) (P : Matrix (Fin n) (Fin n) ℝ) :
     ∫ ω, x ω ⬝ᵥ (P *ᵥ x ω) = trace (P * secondMomentMat x) := by
   have hI : ∀ i j, Integrable fun ω => x ω i * (P i j * x ω j) := fun i j =>
