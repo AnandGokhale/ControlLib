@@ -307,6 +307,14 @@ theorem stateTransitionMatrix_mul_swap {t τ : ℝ} (hA : IntervalIntegrable A v
     stateTransitionMatrix A t τ * stateTransitionMatrix A τ t = 1 := by
   rw [stateTransitionMatrix_mul hA.symm hA, stateTransitionMatrix_self]
 
+/-- `Φ(t, τ)` as a unit of the algebra, with inverse `Φ(τ, t)`. -/
+private lemma exists_unit_eq_stateTransitionMatrix {t τ : ℝ}
+    (hA : IntervalIntegrable A volume τ t) :
+    ∃ u : 𝔸ˣ, (u : 𝔸) = stateTransitionMatrix A t τ ∧
+      ((u⁻¹ : 𝔸ˣ) : 𝔸) = stateTransitionMatrix A τ t :=
+  ⟨⟨stateTransitionMatrix A t τ, stateTransitionMatrix A τ t, stateTransitionMatrix_mul_swap hA,
+    stateTransitionMatrix_mul_swap hA.symm⟩, rfl, rfl⟩
+
 /-- The state transition matrix is continuous in the current time, on every interval on which `A` is
 locally integrable. -/
 @[blueprint "lem:continuousOn-stateTransitionMatrix"
@@ -328,6 +336,30 @@ theorem continuousOn_stateTransitionMatrix {I : Set ℝ} (hI : I.OrdConnected)
   exact (((h_cont.mul_const (stateTransitionMatrix A a t₀)).congr fun z hz =>
     (stateTransitionMatrix_mul (hA.intervalIntegrable hI ht₀ ha)
       (hA.intervalIntegrable hI ha (hI.out ha hb hz))).symm) t hab).mono_of_mem_nhdsWithin h_near
+
+/-- The state transition matrix is continuous in the initial time, on every interval on which `A` is
+locally integrable. -/
+@[blueprint "lem:continuousOn-stateTransitionMatrix-snd"
+  (title := "Continuity of the state transition matrix in the initial time")
+  (latexEnv := "lemma")
+  (statement := /-- Let $A$ be locally integrable on an interval $I$ and $t \in I$. Then
+    $\tau \mapsto \Phi(t,\tau)$ is continuous on $I$. -/)
+  (proof := /-- $\Phi(t, \tau)$ is the inverse of $\Phi(\tau, t)$
+    (\cref{thm:stateTransitionMatrix-mul-swap}), which is continuous in $\tau$
+    (\cref{lem:continuousOn-stateTransitionMatrix}), and inversion is continuous at the invertible
+    elements. -/)]
+theorem continuousOn_stateTransitionMatrix_snd {I : Set ℝ} (hI : I.OrdConnected)
+    (hA : LocallyIntegrableOn A I) {t : ℝ} (ht : t ∈ I) :
+    ContinuousOn (fun τ => stateTransitionMatrix A t τ) I := fun τ hτ => by
+  have h_inv : ∀ σ ∈ I, stateTransitionMatrix A t σ =
+      Ring.inverse (stateTransitionMatrix A σ t) := fun σ hσ => by
+    obtain ⟨u, hu, hu_inv⟩ := exists_unit_eq_stateTransitionMatrix (hA.intervalIntegrable hI ht hσ)
+    rw [← hu, ← hu_inv, Ring.inverse_unit]
+  obtain ⟨u, hu, -⟩ := exists_unit_eq_stateTransitionMatrix (hA.intervalIntegrable hI ht hτ)
+  exact ((hu ▸ NormedRing.inverse_continuousAt u :
+    ContinuousAt Ring.inverse (stateTransitionMatrix A τ t)).comp_continuousWithinAt
+      (f := fun σ => stateTransitionMatrix A σ t)
+      (continuousOn_stateTransitionMatrix hI hA ht τ hτ)).congr h_inv (h_inv τ hτ)
 
 /-- **The state transition matrix solves `Φ̇(t, t₀) = A(t) Φ(t, t₀)`** at every time `t` at which
 `A` is continuous: on an interval `I` on which `A` is locally integrable, `Φ(·, t₀)` has derivative
@@ -384,16 +416,11 @@ theorem hasDerivWithinAt_stateTransitionMatrix_snd {I : Set ℝ} (hI : I.OrdConn
     (hAτ : ContinuousWithinAt A I τ) :
     HasDerivWithinAt (fun σ => stateTransitionMatrix A t σ)
       (-(stateTransitionMatrix A t τ * A τ)) I τ := by
-  have h_unit : ∀ σ ∈ I, ∃ u : 𝔸ˣ, (u : 𝔸) = stateTransitionMatrix A σ t ∧
-      ((u⁻¹ : 𝔸ˣ) : 𝔸) = stateTransitionMatrix A t σ := fun σ hσ =>
-    ⟨⟨stateTransitionMatrix A σ t, stateTransitionMatrix A t σ,
-      stateTransitionMatrix_mul_swap (hA.intervalIntegrable hI ht hσ),
-      stateTransitionMatrix_mul_swap (hA.intervalIntegrable hI hσ ht)⟩, rfl, rfl⟩
   have h_inv : ∀ σ ∈ I, stateTransitionMatrix A t σ =
       Ring.inverse (stateTransitionMatrix A σ t) := fun σ hσ => by
-    obtain ⟨u, hu, hu_inv⟩ := h_unit σ hσ
+    obtain ⟨u, hu, hu_inv⟩ := exists_unit_eq_stateTransitionMatrix (hA.intervalIntegrable hI ht hσ)
     rw [← hu, ← hu_inv, Ring.inverse_unit]
-  obtain ⟨u, hu, hu_inv⟩ := h_unit τ hτ
+  obtain ⟨u, hu, hu_inv⟩ := exists_unit_eq_stateTransitionMatrix (hA.intervalIntegrable hI ht hτ)
   have h_deriv := (hu ▸ hasFDerivAt_ringInverse (𝕜 := ℝ) u).comp_hasDerivWithinAt τ
     (hasDerivWithinAt_stateTransitionMatrix hI hA ht hτ hAτ)
   refine (h_deriv.congr h_inv (h_inv τ hτ)).congr_deriv ?_

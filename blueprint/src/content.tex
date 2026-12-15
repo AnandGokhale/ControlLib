@@ -117,7 +117,13 @@ class $\mathcal{KL}$ construction of the chapter on comparison functions.
 
 \inputleannode{lem:intervalIntegrable-comp}
 
+\inputleannode{lem:intervalIntegrable-continuousOn-clm-apply}
+
+\inputleannode{lem:intervalIntegrable-clm-apply-continuousOn}
+
 \inputleannode{lem:locallyIntegrableOn-intervalIntegrable}
+
+\inputleannode{lem:intervalIntegrable-locallyIntegrableOn-uIcc}
 
 \inputleannode{lem:hasDerivWithinAt-integral-of-continuousWithinAt}
 
@@ -177,6 +183,8 @@ function of an absolutely continuous curve.
 
 \inputleannode{lem:absolutelyContinuousOnInterval-graph}
 
+\inputleannode{lem:absolutelyContinuousOnInterval-clm-apply}
+
 \inputleannode{lem:locallyLipschitzOn-comp-snd}
 
 \inputleannode{lem:locallyLipschitzOn-of-contDiffAt}
@@ -198,6 +206,8 @@ function of an absolutely continuous curve.
 \inputleannode{lem:ordConnected-ae-mem-interior}
 
 \inputleannode{lem:hasDerivAt-abs-le-norm-of-norm}
+
+\inputleannode{lem:absolutelyContinuousOnInterval-integral-eq-sub-of-ae-hasDerivAt}
 
 \inputleannode{lem:integral-mul-pow-primitive}
 
@@ -2164,6 +2174,8 @@ value problem must agree, and each identity below is an instance of that.
 
 \inputleannode{lem:continuousOn-stateTransitionMatrix}
 
+\inputleannode{lem:continuousOn-stateTransitionMatrix-snd}
+
 \inputleannode{thm:hasDerivWithinAt-stateTransitionMatrix}
 
 \inputleannode{thm:hasDerivWithinAt-stateTransitionMatrix-snd}
@@ -2246,6 +2258,8 @@ On a segment, a trajectory is exactly an integral solution of the chapter on ord
 equations, so the integral-form tools there apply to it with no continuity assumption.
 
 \inputleannode{thm:continuousSystem-isTrajectoryOn-Icc-iff-isIntegralSolution}
+
+\inputleannode{lem:continuousSystem-isTrajectoryOn-isIntegralSolution}
 
 \inputleannode{lem:continuousSystem-isTrajectoryOn-continuousOn}
 
@@ -6818,22 +6832,24 @@ argument.
 The solution theory above is stated on the coefficient maps $A$ and $B$, which is where the
 analysis lives. The results below restate it for the system object of
 \cref{def:continuousLTV}: the variation-of-constants formula is a \emph{trajectory} in the
-sense of \cref{def:continuousLTV-isTrajectory}, which the stability theory
+sense of \cref{def:continuousLTV-isTrajectoryOn}, which the stability theory
 quantifies over.
 
 \inputleannode{def:forcedResponse}
-
-\inputleannode{thm:isIntegralCurve-forcedResponse}
-
-\inputleannode{thm:isTrajectory-forcedResponse}
-
-\inputleannode{thm:eq-forcedResponse-of-isTrajectoryOn}
 
 \inputleannode{def:continuousLTV-stateTransition}
 
 \inputleannode{thm:continuousLTV-stateTransition-comp}
 
-\inputleannode{thm:isTrajectory-homogeneousResponse}
+\inputleannode{lem:forcedResponse-zero}
+
+\inputleannode{thm:isTrajectoryOn-forcedResponse}
+
+\inputleannode{thm:continuousLTV-isTrajectoryOn-eqOn}
+
+\inputleannode{lem:continuousLTV-isTrajectoryOn-intervalIntegrable-input}
+
+\inputleannode{thm:eq-forcedResponse-of-isTrajectoryOn}
 
 \inputleannode{thm:isTrajectoryOn-homogeneousResponse}
 
@@ -6841,6 +6857,7 @@ quantifies over.
 
 The log norm of $A(t)$, for any norm on the state space, bounds the growth of solutions.
 
+\inputleannode{lem:intervalIntegrable-logNorm}
 \inputleannode{thm:continuousLTV-norm-stateTransition-le}
 \inputleannode{thm:continuousLTV-le-norm-stateTransition}
 \inputleannode{thm:continuousLTV-norm-forcedResponse-le}
@@ -6856,9 +6873,9 @@ In discrete time the induced norm plays the role of the log norm.
 \inputleannode{ctds:lemma:discrete-time-bounds:iv:sup}
 \inputleannode{ctds:lemma:discrete-time-bounds:iv:limsup}
 
-\inputleannode{thm:continuousLTV-isForwardComplete-zeroInput}
+\inputleannode{thm:continuousLTV-isForwardCompleteOn}
 
-\inputleannode{thm:continuousLTV-hasUniqueSolutions-zero}
+\inputleannode{thm:continuousLTV-hasUniqueSolutions}
 
 \inputleannode{thm:continuousLTV-stateTransitionMap-zero}
 
@@ -6882,7 +6899,7 @@ variation-of-constants formula collapses to the closed form every textbook write
 
 \inputleannode{lem:forcedResponse-timeInvariant}
 
-\inputleannode{thm:isTrajectory-timeInvariant}
+\inputleannode{thm:isTrajectoryOn-timeInvariant}
 
 \section{The discrete-time state transition matrix}
 
@@ -7060,6 +7077,8 @@ matrix. Two generic facts about exponential envelopes are recorded first.
 \inputleannode{lem:tendsto-const-mul-exp-neg}
 
 \inputleannode{lem:tendsto-zero-of-norm-le-envelope}
+
+\inputleannode{thm:isHurwitz-exists-norm-toCLM-exp-le}
 
 \inputleannode{thm:isHurwitz-exists-norm-toEuclideanCLM-exp-le}
 

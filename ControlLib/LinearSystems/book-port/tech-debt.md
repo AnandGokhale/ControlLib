@@ -92,39 +92,24 @@ Q2–Q10 in `LinearSystems-dedup.md`) are at tag `merged-2026-12-08` of the `lib
 **What:** chapter 7 keeps George's classical solutions, `IsCTSolutionOn A B t₀ u x` (continuous on
 `[t₀, ∞)`, with derivative `Ax + Bu` at every `t ≥ t₀` where the piecewise-continuous input `u` is
 continuous), on `Fin n → ℝ` with matrices. ControlLib's own notion is the Carathéodory
-`ContinuousLTI.IsTrajectoryOn` / `ContinuousLTV.IsTrajectoryOn` (integral form) on
-`EuclideanSpace`, with operators.
+`ContinuousLTI.IsTrajectoryOn` / `ContinuousLTV.IsTrajectoryOn` (integral form), since 2026-12-15 also
+on `Fin n → ℝ`.
 
-**Why:** restating chapter 7 with ControlLib's notion would need a new existence theorem for
-piecewise-continuous inputs and `EuclideanSpace` coercions in every statement, so George's proofs
-could not be copied. The user chose to keep George's solutions (2026-12-14) and record this.
+**Done (2026-12-15):** ControlLib's results now cover George's. `ContinuousLTV.isTrajectoryOn_forcedResponse`
+and `eq_forcedResponse_of_isTrajectoryOn` need only `A` and `B u` locally integrable on the interval, before
+and after the initial time, so held and piecewise-continuous inputs are included.
+`ContinuousLTI.isTrajectoryOn` is the closed form with `e^{At}`.
 
-**Consequences now:**
-- ControlLib has two statements of variation of constants: George's `variation_of_constants` /
-  `forced_t0` / `response` (classical, piecewise-continuous `u`) and ControlLib's
-  `ContinuousLTI.isTrajectory`, `ContinuousLTV.eq_forcedResponse_of_isTrajectoryOn`
-  (Carathéodory, `Continuous u` on all of `ℝ`). ControlLib's are weaker in the input class.
-- Two forced-response formulas: George's `finalState A B t x₀ u` (matrices) and ControlLib's
-  `ContinuousLTV.forcedResponse` (operators; `ContinuousLTI.forcedResponse_toLTV` gives the
-  closed form).
-- George's sampled-data results (`sampled`, zero-order hold) use the classical notion. The
-  Carathéodory notion itself covers held (discontinuous) inputs; only ControlLib's current
-  forced-response theorems assume `Continuous u`, so they do not yet apply.
+**Left:**
+- Two forced-response formulas: George's `finalState A B t x₀ u` and ControlLib's
+  `ContinuousLTV.forcedResponse` (`ContinuousLTI.forcedResponse_toLTV` gives the closed form).
+- Two statements of variation of constants: George's `variation_of_constants` / `forced_t0` / `response`
+  and the two theorems above.
 
-**Note:** the Carathéodory notion is the more general one (locally integrable inputs and
-coefficients); George's classical solutions with piecewise-continuous data are a special case. The
-fix is to weaken the hypotheses of ControlLib's theorems, not to reconcile two frameworks.
-
-**To fix:**
-1. Bridge lemma: for piecewise-continuous `u`, `IsCTSolutionOn A B t₀ u x` ↔ the corresponding
-   `ContinuousLTI.IsTrajectoryOn sys u x (Set.Ici t₀)` (classical ⇒ Carathéodory by
-   `integral_eq_of_hasDerivAt_off_countable_of_le` on each `[a, b]`; converse by
-   `IsTrajectoryOn.continuousOn` and the fundamental theorem of calculus where `u` is continuous).
-2. Strengthen ControlLib's existence (`ContinuousLTI.isTrajectory`) and uniqueness
-   (`eq_forcedResponse_of_isTrajectoryOn`) from `Continuous u` to locally integrable `u`
-   (uniqueness is already available through `ContinuousSystem.hasUniqueSolutions_of_lipschitz`).
-3. Then derive George's chapter 7 statements from ControlLib's and make `IsCTSolutionOn` /
-   `finalState` private or remove them. Later chapters (13, 14 use `finalState`) follow.
+**To fix:** restate chapter 7 with `ContinuousLTI.IsTrajectoryOn`, and delete `IsCTSolutionOn` and
+`finalState`, with no bridge lemmas. Later chapters (13, 14 use `finalState`) follow. A classical solution off
+the jumps of the input is a trajectory by `isTrajectoryOn_of_hasDerivWithinAt_off_countable`, and a trajectory
+is differentiable where the input is continuous by `IsTrajectoryOn.hasDerivWithinAt`.
 
 ## 2. Matrix 2-norm and Frobenius norm defined twice (chapter 4): closed 2026-12-15
 
@@ -169,7 +154,7 @@ duplicate under a different name and with no note in the chapter files would not
 ## 8. LTV state transition matrices and solutions (chapter 8, 2026-12-14)
 
 **What:** `LinearSystems/LTVSolutions.lean` keeps George's chapter 8 definitions, because
-ControlLib's LTV theory needs `Continuous A` on all of `ℝ` and George's takes `A` piecewise
+ControlLib's LTV theory needed `Continuous A` on all of `ℝ` and George's takes `A` piecewise
 continuous on an interval:
 
 - A third solution notion (after item 1): `IsLTVSolutionOn`, `IsLTVForcedSolutionOn`,
@@ -188,10 +173,10 @@ continuous on an interval:
 **Done (2026-12-15):** ControlLib's `stateTransitionMatrix` lemmas hold for locally integrable `A`
 on an interval, and `ContinuousSystem` has the lemmas relating classical solutions with jumps to
 trajectories (`isTrajectoryOn_of_hasDerivWithinAt_off_countable`, `IsTrajectoryOn.hasDerivWithinAt`).
-`Solutions/CtsLTV.lean` and the files above it still assume `Continuous s.A`.
+The linear theory (`Solutions/CtsLTV.lean`, `LogNormBounds.lean`, `Stability/Continuous/LyapunovLTV.lean`)
+assumes the same.
 
-**To fix:** weaken `Continuous s.A` in `Solutions/CtsLTV.lean` and its users, then derive George's statements from
-them and make `stm` an abbreviation of `stateTransitionMatrix`. Prove `matIntegral M a b =
+**To fix:** replace `stm` by `stateTransitionMatrix` everywhere and delete George's copies of its lemmas. Prove `matIntegral M a b =
 ∫ s in a..b, M s` for interval-integrable `M` and drop `matIntegral`. Reindex `dtSTM` to ℕ or
 generalize `discStateTransitionMatrix` to ℤ. State `IsPiecewiseContinuous` as
 `IsPiecewiseContinuousOn (Ici t₀)`. Merge the solution notions with item 1.
@@ -256,16 +241,16 @@ place, and replace the growth helpers by ControlLib's.
 `A` piecewise continuous) next to ControlLib's `ContinuousSystem.Stable`, `UniformlyStable`,
 `LocallyAsymptoticallyStable`, `UniformlyAsymptoticallyStable`, `GloballyExponentiallyStable` on
 `ContinuousLTV.toContinuousSystem.zeroInput` (Carathéodory trajectories, operator `A`, every
-bridge to `Φ` assuming `Continuous s.A` on `ℝ`); and the discrete-time `IsUniformlyStableDTLTV`,
+bridge to `Φ` for `A` locally integrable on `[0, ∞)`); and the discrete-time `IsUniformlyStableDTLTV`,
 `IsUniformlyExponentiallyStableDTLTV` (ℤ time, `dtSTM`, induced 2-norm) next to
 `DiscreteSystem.UniformlyStable`, `GloballyExponentiallyStable` with
 `discStateTransitionMatrix` (ℕ time, sup norm). George's quadratic-form Lyapunov theorems
 duplicate in spirit ControlLib's `IsUniformLyapunovFunction` / `DifferentialLyapunovEquation`
 route (which needs `P` two-sided `C¹`, locally Lipschitz `V`, an equality Lyapunov equation).
 
-**To fix:** generalize ControlLib's LTV bridges (`LyapunovLTV.lean`) from `Continuous s.A` to
-piecewise continuity on `[0, ∞)`, together with item 8 (classical ↔ Carathéodory solutions,
-`stm` ↔ `stateTransition`); unify `dtSTM` with `discStateTransitionMatrix`;
+**Done (2026-12-15):** ControlLib's LTV bridges (`LyapunovLTV.lean`) take `A` locally integrable on `[0, ∞)`.
+
+**To fix:** after item 8, unify `dtSTM` with `discStateTransitionMatrix`;
 then derive George's statements in ControlLib's notions and remove his.
 
 ## 12. Results stated on matrices, not on system notions (user decision, 2026-12-14)

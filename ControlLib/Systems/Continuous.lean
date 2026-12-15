@@ -365,6 +365,28 @@ theorem isTrajectoryOn_Icc_iff_isIntegralSolution {t₀ t₁ : ℝ} (hle : t₀ 
       right_mem_uIcc
     exact ⟨h_int, by rw [h_eq]; abel⟩
 
+/-- **A trajectory is an integral solution in both directions of time**: between any two times
+`t₀` and `t₁` whose segment lies in `I`, with `t₀ ≤ t₁` or `t₁ ≤ t₀`, it is the integral solution
+from its own value at `t₀`. -/
+@[blueprint "lem:continuousSystem-isTrajectoryOn-isIntegralSolution"
+  (title := "Trajectories are integral solutions in both directions of time")
+  (latexEnv := "lemma")
+  (statement := /-- Let $x$ be a trajectory on $I$
+    (\cref{def:continuousSystem-isTrajectoryOn}) and let the segment between $t_0$ and $t_1$ be
+    contained in $I$.  Then $x$ is an integral solution of $\dot x = F(t, x, u(t))$ between $t_0$
+    and $t_1$ with initial value $x(t_0)$ (\cref{def:isIntegralSolution}), whether
+    $t_0 \le t_1$ or $t_1 \le t_0$. -/)
+  (proof := /-- Forward in time this is the definition.  Backward, reverse the sign of the integral
+    from $t$ to $t_0$. -/)]
+lemma IsTrajectoryOn.isIntegralSolution {t₀ t₁ : ℝ} (h : s.IsTrajectoryOn u x I)
+    (hI : uIcc t₀ t₁ ⊆ I) : IsIntegralSolution t₀ t₁ x (x t₀) (s.vectorField u) := fun t ht => by
+  have ht' : uIcc t₀ t ⊆ I := (uIcc_subset_uIcc_left ht).trans hI
+  rcases le_total t₀ t with htz | hzt
+  · obtain ⟨h_int, h_sub⟩ := h t₀ t htz (uIcc_of_le htz ▸ ht')
+    exact ⟨h_int, by rw [← h_sub, add_sub_cancel]⟩
+  · obtain ⟨h_int, h_sub⟩ := h t t₀ hzt (uIcc_of_ge hzt ▸ ht')
+    exact ⟨h_int.symm, by rw [intervalIntegral.integral_symm, ← h_sub, neg_sub, add_sub_cancel]⟩
+
 /-- A trajectory is continuous on an interval. -/
 @[blueprint "lem:continuousSystem-isTrajectoryOn-continuousOn"
   (title := "Trajectories are continuous")
@@ -773,12 +795,8 @@ lemma IsTrajectoryOn.hasDerivWithinAt {t : ℝ} (h : s.IsTrajectoryOn u x I) (hI
     (ht : t ∈ I) (hg : ContinuousWithinAt (fun τ => s.vectorField u τ (x τ)) I t) :
     HasDerivWithinAt x (s.vectorField u t (x t)) I t := by
   have h_eq : ∀ z ∈ I, IntervalIntegrable (fun τ => s.vectorField u τ (x τ)) volume t z ∧
-      x z = x t + ∫ τ in t..z, s.vectorField u τ (x τ) := fun z hz => by
-    rcases le_total t z with htz | hzt
-    · obtain ⟨h_int, h_sub⟩ := h t z htz (hI.out ht hz)
-      exact ⟨h_int, by rw [← h_sub, add_sub_cancel]⟩
-    · obtain ⟨h_int, h_sub⟩ := h z t hzt (hI.out hz ht)
-      exact ⟨h_int.symm, by rw [intervalIntegral.integral_symm, ← h_sub, neg_sub, add_sub_cancel]⟩
+      x z = x t + ∫ τ in t..z, s.vectorField u τ (x τ) := fun z hz =>
+    h.isIntegralSolution (hI.uIcc_subset ht hz) z right_mem_uIcc
   exact ((hasDerivWithinAt_integral_of_continuousWithinAt hI (fun z hz => (h_eq z hz).1) ht
     hg).const_add (x t)).congr (fun z hz => (h_eq z hz).2) (h_eq t ht).2
 

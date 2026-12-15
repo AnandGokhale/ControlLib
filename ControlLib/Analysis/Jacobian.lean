@@ -20,7 +20,7 @@ import Mathlib.Analysis.Calculus.Deriv.Comp
 A map `F : ℝⁿ → ℝⁿ`, on `n → ℝ`, has Jacobian matrix `A` at `x` when its derivative there is
 `v ↦ A v`.
 
-* `Matrix.toCLM` — a matrix as a continuous linear map on `n → ℝ`.
+* `Matrix.toCLM` — a matrix as a continuous linear map from `n → ℝ` to `m → ℝ`.
 * `HasJacobianAt F A x` — `F` is differentiable at `x` with Jacobian matrix `A`.
 * `hasJacobianAt_mulVec_add`, `HasJacobianAt.sum`, `HasJacobianAt.const_smul` — the Jacobian of
   an affine map, of a finite sum of maps and of a scaled map.
@@ -34,11 +34,12 @@ open Matrix
 
 variable {n : Type*} [Fintype n] [DecidableEq n]
 
-/-- The matrix `A` as a continuous linear map on `n → ℝ`, `x ↦ A x`. -/
-noncomputable def Matrix.toCLM (A : Matrix n n ℝ) : (n → ℝ) →L[ℝ] (n → ℝ) :=
+/-- The matrix `A` as a continuous linear map from `n → ℝ` to `m → ℝ`, `x ↦ A x`. -/
+noncomputable def Matrix.toCLM {m : Type*} (A : Matrix m n ℝ) : (n → ℝ) →L[ℝ] (m → ℝ) :=
   LinearMap.toContinuousLinearMap (Matrix.toLin' A)
 
-@[simp] lemma Matrix.toCLM_apply (A : Matrix n n ℝ) (x : n → ℝ) : A.toCLM x = A *ᵥ x := rfl
+@[simp] lemma Matrix.toCLM_apply {m : Type*} (A : Matrix m n ℝ) (x : n → ℝ) :
+    A.toCLM x = A *ᵥ x := rfl
 
 /-- The matrix of `A.toCLM`, as a linear map, is `A`. -/
 @[simp]

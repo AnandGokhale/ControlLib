@@ -486,18 +486,18 @@ Other names changed only in their norm part: `matNorm2` → `opNorm_two`, `matNo
 `stateTransitionMatrix` no longer needs a continuous `A`: integrable between the times involved is enough. The definitions
 did not change. New general lemmas:
 
-- [ ] `IsTrajectoryOn.hasDerivWithinAt` · [Continuous.lean:772](../../Systems/Continuous.lean#L772): a trajectory on an interval has derivative `F(t, x(t), u(t))` at every time where the field along it is continuous
-- [ ] `isTrajectoryOn_of_hasDerivWithinAt_off_countable` · [Continuous.lean:729](../../Systems/Continuous.lean#L729): continuous, with the right derivative off a countable set, and integrable field ⇒ trajectory
-- [ ] `IsTrajectoryOn.dist_le_mul_exp_integral` · [Continuous.lean:1265](../../Systems/Continuous.lean#L1265): `‖x(t) - y(t)‖ ≤ ‖x(t₀) - y(t₀)‖ exp ∫ K` for a Lipschitz constant `K(t)` integrable in time
-- [ ] `ContinuousLTV.IsTrajectoryOn.add` · [Continuous.lean:217](../Continuous.lean#L217): superposition, with no condition on the coefficients
-- [ ] `ContinuousLTV.IsTrajectoryOn.const_smul` · [Continuous.lean:241](../Continuous.lean#L241): scalar multiples
+- [ ] `IsTrajectoryOn.hasDerivWithinAt` · [Continuous.lean:794](../../Systems/Continuous.lean#L794): a trajectory on an interval has derivative `F(t, x(t), u(t))` at every time where the field along it is continuous
+- [ ] `isTrajectoryOn_of_hasDerivWithinAt_off_countable` · [Continuous.lean:751](../../Systems/Continuous.lean#L751): continuous, with the right derivative off a countable set, and integrable field ⇒ trajectory
+- [ ] `IsTrajectoryOn.dist_le_mul_exp_integral` · [Continuous.lean:1283](../../Systems/Continuous.lean#L1283): `‖x(t) - y(t)‖ ≤ ‖x(t₀) - y(t₀)‖ exp ∫ K` for a Lipschitz constant `K(t)` integrable in time
+- [ ] `ContinuousLTV.IsTrajectoryOn.add` · [Continuous.lean:215](../Continuous.lean#L215): superposition, with no condition on the coefficients
+- [ ] `ContinuousLTV.IsTrajectoryOn.const_smul` · [Continuous.lean:239](../Continuous.lean#L239): scalar multiples
 - [ ] `IsIntegralSolution.norm_sub_le_mul_exp_integral` · [ODE_properties.lean:118](../../ODEs/ODE_properties.lean#L118): the same bound for integral solutions
 - [ ] `IsIntegralSolution.eqOn_of_norm_sub_le` · [ODE_properties.lean:187](../../ODEs/ODE_properties.lean#L187): uniqueness, forward and backward in time
 - [ ] `isIntegralSolution_stateTransitionMatrix` · [PeanoBaker.lean:174](../../ODEs/PeanoBaker.lean#L174): `Φ(t, t₀) = 1 + ∫ A(s) Φ(s, t₀) ds`, for `t` on either side of `t₀`
-- [ ] `continuousOn_stateTransitionMatrix` · [PeanoBaker.lean:320](../../ODEs/PeanoBaker.lean#L320): `Φ(·, t₀)` is continuous
-- [ ] `hasDerivWithinAt_integral_of_continuousWithinAt` · [Integrals.lean:159](../../Analysis/Integrals.lean#L159): a primitive is differentiable where the function is continuous
-- [ ] `LocallyIntegrableOn.intervalIntegrable` · [Integrals.lean:139](../../Analysis/Integrals.lean#L139): locally integrable on an interval ⇒ integrable between any two of its points
-- [ ] `integral_mul_pow_primitive` · [AbsolutelyContinuous.lean:364](../../Analysis/AbsolutelyContinuous.lean#L364): `∫ g Gᵏ = G^(k+1) / (k+1)` for the primitive `G` of an integrable `g`
+- [ ] `continuousOn_stateTransitionMatrix` · [PeanoBaker.lean:328](../../ODEs/PeanoBaker.lean#L328): `Φ(·, t₀)` is continuous
+- [ ] `hasDerivWithinAt_integral_of_continuousWithinAt` · [Integrals.lean:208](../../Analysis/Integrals.lean#L208): a primitive is differentiable where the function is continuous
+- [ ] `LocallyIntegrableOn.intervalIntegrable` · [Integrals.lean:178](../../Analysis/Integrals.lean#L178): locally integrable on an interval ⇒ integrable between any two of its points
+- [ ] `integral_mul_pow_primitive` · [AbsolutelyContinuous.lean:418](../../Analysis/AbsolutelyContinuous.lean#L418): `∫ g Gᵏ = G^(k+1) / (k+1)` for the primitive `G` of an integrable `g`
 
 Statements that changed:
 
@@ -508,3 +508,46 @@ Statements that changed:
 - [ ] `ODE_solution_unique_linear`: integral solutions on a segment, `L` integrable; was classical solutions on all of `ℝ`, `L` continuous.
 - [ ] `IsIntegralSolution.norm_sub_le_mul_exp`: the hypotheses `0 ≤ K` and `a ≤ b` are gone.
 - [ ] `IsPiecewiseContinuousOn.intervalIntegrable`: values in any normed space; was `ℝ`.
+
+## 9. Linear systems with locally integrable coefficients
+
+The theory of `ẋ = A(t) x + B(t) u(t)` now assumes only that `A` and `t ↦ B(t) u(t)` are locally integrable on
+the interval considered. It was `A`, `B` and `u` continuous on all of `ℝ`. New lemmas:
+
+- [ ] `isTrajectoryOn_forcedResponse` · [CtsLTV.lean:155](../Solutions/CtsLTV.lean#L155): the forced response is a trajectory on every interval containing `t₀`, before and after `t₀`
+- [ ] `ContinuousLTV.IsTrajectoryOn.eqOn` · [CtsLTV.lean:217](../Solutions/CtsLTV.lean#L217): two trajectories under the same input that agree at one time agree everywhere, in both directions of time
+- [ ] `ContinuousLTV.IsTrajectoryOn.intervalIntegrable_input` · [CtsLTV.lean:236](../Solutions/CtsLTV.lean#L236): along a trajectory, `B u` is integrable
+- [ ] `isForwardCompleteOn` · [CtsLTV.lean:321](../Solutions/CtsLTV.lean#L321): linear systems are forward complete, for any input
+- [ ] `forcedResponse_zero` · [CtsLTV.lean:125](../Solutions/CtsLTV.lean#L125): with `u = 0` the forced response is `Φ(t, t₀) x₀`
+- [ ] `IsTrajectoryOn.isIntegralSolution` · [Continuous.lean:381](../../Systems/Continuous.lean#L381): a trajectory satisfies the integral equation from any time, forward and backward
+- [ ] `continuousOn_stateTransitionMatrix_snd` · [PeanoBaker.lean:351](../../ODEs/PeanoBaker.lean#L351): `Φ(t, ·)` is continuous
+- [ ] `AbsolutelyContinuousOnInterval.integral_eq_sub_of_ae_hasDerivAt` · [AbsolutelyContinuous.lean:385](../../Analysis/AbsolutelyContinuous.lean#L385): an absolutely continuous curve is the integral of its almost-everywhere derivative, in a Banach space
+- [ ] `AbsolutelyContinuousOnInterval.clm_apply` · [AbsolutelyContinuous.lean:236](../../Analysis/AbsolutelyContinuous.lean#L236): `φ(t) g(t)` is absolutely continuous when `φ` and `g` are
+- [ ] `IntervalIntegrable.continuousOn_clm_apply` · [Integrals.lean:141](../../Analysis/Integrals.lean#L141): `φ(t) g(t)` is integrable for `φ` continuous and `g` integrable
+- [ ] `IntervalIntegrable.clm_apply_continuousOn` · [Integrals.lean:160](../../Analysis/Integrals.lean#L160): the same for `φ` integrable and `g` continuous
+- [ ] `IntervalIntegrable.locallyIntegrableOn_uIcc` · [Integrals.lean:189](../../Analysis/Integrals.lean#L189): integrable between `a` and `b` ⇒ locally integrable on the segment
+- [ ] `IntervalIntegrable.logNorm` · [LogNormBounds.lean:62](../Solutions/LogNormBounds.lean#L62): `μ(A(t))` is integrable when `A` is
+- [ ] `IsHurwitz.exists_norm_toCLM_exp_le` · [Hurwitz.lean:398](../Stability/Continuous/Hurwitz.lean#L398): `‖e^{At}‖ ≤ k e^{-γt}` for `A` Hurwitz, in the sup norm
+
+Statements that changed:
+
+- [ ] **LTI systems act on `X → ℝ`**, no longer on `EuclideanSpace`: `ContinuousLTI.toLTV`, its trajectories, `e^{At}` formulas and
+  Theorems 8.1 and 8.2. Norms of states are sup norms there; asymptotic and exponential stability do not depend on the norm.
+  The companion form (`SystemModels.lean`) follows: `![u t]` in place of `!₂[u t]`.
+- [ ] `isTrajectoryOn_homogeneousResponse`, `eq_homogeneousResponse_of_isTrajectoryOn`, `eq_forcedResponse_of_isTrajectoryOn`: on any
+  interval containing both times; `B` and `u` need no hypothesis for the last one.
+- [ ] `isForwardComplete_zeroInput` is now `isForwardCompleteOn`, and `hasUniqueSolutions_zero` is `hasUniqueSolutions`: any input, not only zero.
+- [ ] `stateTransition_comp`, `stateTransition_mul`: `A` integrable between the times.
+- [ ] `hasDerivAt_stateTransition(_snd)`: `A` locally integrable, continuous at the time of the derivative only.
+- [ ] `continuous_stateTransition(_snd)` are now `continuousOn_…`.
+- [ ] Coppel's inequalities and the forced-response bounds (`LogNormBounds.lean`): `A` and `B u` integrable on `[t₀, t]`. The lower inequality has a
+  new, shorter proof: run the system backward and apply the upper one.
+- [ ] `diniDerivRight_norm_le`, `deriv_log_norm_le_logNorm`: continuity of `A` and `B u` at the time `t` only.
+- [ ] `limsup_norm_trajectory_le_of_const`: no hypothesis on `B` and `u` besides boundedness of `‖B u‖`.
+- [ ] All of `LyapunovLTV.lean`: `A` locally integrable on `[0, ∞)`.
+- [ ] `ContinuousLTI.isTrajectory` is now `isTrajectoryOn`: `u` locally integrable on an interval. `eq_exp_of_isTrajectoryOn`: any interval.
+- [ ] `Matrix.toCLM`: rectangular matrices.
+
+Deleted, being special cases: `isTrajectory_homogeneousResponse`, `isTrajectory_forcedResponse` (the interval `ℝ`), and
+`isIntegralCurve_forcedResponse` (with continuous data a trajectory is a classical solution, `isTrajectory_iff_isIntegralCurve`).
+The differential Lyapunov equation keeps continuous `A` and `Q`, because it states a derivative at every time.

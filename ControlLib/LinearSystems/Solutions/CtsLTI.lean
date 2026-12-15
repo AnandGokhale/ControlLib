@@ -6,7 +6,7 @@ Authors: Anand Gokhale
 module
 
 public import ControlLib.LinearSystems.Solutions.CtsLTV
-public import ControlLib.MatrixAlgebra.EuclideanCLM
+public import Mathlib.Analysis.Matrix.Normed
 public import Mathlib.Analysis.Normed.Algebra.MatrixExponential
 public import Architect
 
@@ -26,7 +26,7 @@ Reference: Hespanha, *Linear Systems Theory* (2nd ed.), Chapter 6.
 
 namespace LinearSystems
 
-open Matrix NormedSpace
+open Matrix NormedSpace MeasureTheory
 
 variable {X U Y : Type*} [Fintype X] [Fintype U] [Fintype Y] [DecidableEq X] [DecidableEq U]
 
@@ -43,35 +43,42 @@ namespace ContinuousLTI
 -- `map_exp` needs some norm on matrices; `exp` itself does not depend on which.
 open scoped Matrix.Norms.Operator in
 /-- For an LTI system the state transition operator is the matrix exponential:
-`Φ(t, t₀) = e^{A (t - t₀)}`, acting on Euclidean states (Hespanha, (6.2)). -/
+`Φ(t, t₀) = e^{A (t - t₀)}`, acting on states (Hespanha, (6.2)). -/
 @[blueprint "thm:continuousLTI-stateTransition-toLTV"
   (title := "The LTI state transition operator is $e^{A(t-t_{0})}$")
-  (statement := /-- For an LTI system, $\Phi(t, t_0) = e^{A(t-t_0)}$, acting on Euclidean states.
+  (statement := /-- For an LTI system, $\Phi(t, t_0) = e^{A(t-t_0)}$, acting on states.
 
     Reference: Hespanha, \emph{Linear Systems Theory} (2nd ed.), Chapter 6, equation (6.2). -/)
   (proof := /-- \cref{thm:stateTransitionMatrix-const} in the algebra of operators, and
     $\exp$ commutes with the continuous algebra map from matrices to operators. -/)]
 theorem stateTransition_toLTV (sys : ContinuousLTI X U Y ℝ) (t t₀ : ℝ) :
     sys.toLTV.stateTransition t t₀ =
-      toEuclideanCLM (n := X) (𝕜 := ℝ) (exp ((t - t₀) • sys.A)) := by
-  rw [sys.toLTV.stateTransition_eq_exp_of_const sys.toLTV_A, ← map_smul]
-  exact (NormedSpace.map_exp _ continuous_toEuclideanCLM _).symm
+      (exp ((t - t₀) • sys.A)).toCLM := by
+  -- `Matrix.toCLM` as an isomorphism of algebras, which commutes with the exponential
+  let e : Matrix X X ℝ ≃ₐ[ℝ] ((X → ℝ) →L[ℝ] (X → ℝ)) :=
+    Matrix.toLinAlgEquiv'.trans (Module.End.toContinuousLinearMap (X → ℝ))
+  have h : e (exp ((t - t₀) • sys.A)) = exp (e ((t - t₀) • sys.A)) :=
+    NormedSpace.map_exp e (LinearMap.continuous_of_finiteDimensional e.toLinearMap) _
+  rw [map_smul] at h
+  exact (sys.toLTV.stateTransition_eq_exp_of_const sys.toLTV_A t t₀).trans h.symm
 
 /-- **LTI uniqueness** (Hespanha, P6.1): every trajectory of the unforced LTI system is
 `e^{A(t-t₀)} x(t₀)`. -/
 @[blueprint "thm:continuousLTI-eq-exp-of-isTrajectoryOn"
   (title := "Uniqueness of the LTI state response")
-  (statement := /-- Let $x$ be a trajectory of the unforced LTI system on $[t_0, t_1]$.  Then
-    $x(t) = e^{A(t-t_0)}x(t_0)$ for every $t$ in that interval.
+  (statement := /-- Let $x$ be a trajectory of the unforced LTI system on an interval $I$.  Then
+    $x(t) = e^{A(t-t_0)}x(t_0)$ for all $t_0, t \in I$.
 
     Reference: Hespanha, \emph{Linear Systems Theory} (2nd ed.), Chapter 6, Property P6.1. -/)
   (proof := /-- \cref{thm:eq-homogeneousResponse-of-isTrajectoryOn} at the constant state
     matrix, rewritten by \cref{thm:continuousLTI-stateTransition-toLTV}. -/)]
-theorem eq_exp_of_isTrajectoryOn (sys : ContinuousLTI X U Y ℝ) {x : ℝ → EuclideanSpace ℝ X}
-    {t₀ t₁ : ℝ} (hx : sys.IsTrajectoryOn 0 x (Set.Icc t₀ t₁)) {t : ℝ} (ht : t ∈ Set.Icc t₀ t₁) :
-    x t = exp ((t - t₀) • sys.A) • x t₀ := by
-  rw [smul_euclidean_def, ← stateTransition_toLTV]
-  exact sys.toLTV.eq_homogeneousResponse_of_isTrajectoryOn continuous_const hx ht
+theorem eq_exp_of_isTrajectoryOn (sys : ContinuousLTI X U Y ℝ) {x : ℝ → X → ℝ}
+    {I : Set ℝ} (hI : I.OrdConnected) (hx : sys.IsTrajectoryOn 0 x I) {t₀ t : ℝ} (ht₀ : t₀ ∈ I)
+    (ht : t ∈ I) :
+    x t = exp ((t - t₀) • sys.A) *ᵥ x t₀ := by
+  rw [← toCLM_apply, ← stateTransition_toLTV]
+  exact sys.toLTV.eq_homogeneousResponse_of_isTrajectoryOn hI (locallyIntegrableOn_const _) hx
+    ht₀ ht
 
 /-- **Variation of constants, time-invariant case.** For an LTI system the forced response is the
 closed form `x(t) = e^{A(t-t₀)} x₀ + ∫ τ in t₀..t, e^{A(t-τ)} B u(τ) dτ`.
@@ -89,35 +96,35 @@ Reference: Hespanha, *Linear Systems Theory* (2nd ed.), Chapter 6. -/
   -/)
   (proof := /-- \cref{thm:continuousLTI-stateTransition-toLTV}, applied once to the homogeneous
     term and once under the integral sign. -/)]
-theorem forcedResponse_toLTV (sys : ContinuousLTI X U Y ℝ) (u : ℝ → EuclideanSpace ℝ U)
-    (t₀ : ℝ) (x₀ : EuclideanSpace ℝ X) (t : ℝ) :
+theorem forcedResponse_toLTV (sys : ContinuousLTI X U Y ℝ) (u : ℝ → U → ℝ)
+    (t₀ : ℝ) (x₀ : X → ℝ) (t : ℝ) :
     sys.toLTV.forcedResponse u t₀ x₀ t =
-      exp ((t - t₀) • sys.A) • x₀ +
-        ∫ τ in t₀..t, exp ((t - τ) • sys.A) •
-          toEuclideanLin sys.B (u τ) := by
+      exp ((t - t₀) • sys.A) *ᵥ x₀ +
+        ∫ τ in t₀..t, exp ((t - τ) • sys.A) *ᵥ (sys.B *ᵥ u τ) := by
   simp only [ContinuousLTV.forcedResponse, stateTransition_toLTV]
   rfl
 
-/-- The closed-form response of an LTI system is a trajectory of that system. -/
-@[blueprint "thm:isTrajectory-timeInvariant"
+/-- The closed-form response of an LTI system is a trajectory of that system, on every interval on
+which the input is locally integrable. -/
+@[blueprint "thm:isTrajectoryOn-timeInvariant"
   (title := "The LTI response is a trajectory")
-  (statement := /-- For an LTI system (\cref{def:continuousLTI}) with continuous input $u$, the
-    closed form
+  (statement := /-- For an LTI system (\cref{def:continuousLTI}), an input $u$ locally integrable
+    on an interval $I$, and $t_0 \in I$, the closed form
     \[
       t \mapsto e^{A(t-t_0)}x_0 + \int_{t_0}^{t} e^{A(t-\tau)}\,B\,u(\tau)\,\mathrm{d}\tau
     \]
-    is a trajectory (\cref{def:continuousLTV-isTrajectory}) of that system. -/)
-  (proof := /-- \cref{thm:isTrajectory-forcedResponse} at the LTV system of the LTI system
-    (\cref{def:continuousLTI-toLTV}), whose coefficient maps are constant and so continuous,
-    rewritten by \cref{lem:forcedResponse-timeInvariant}. -/)]
-theorem isTrajectory (sys : ContinuousLTI X U Y ℝ) {u : ℝ → EuclideanSpace ℝ U}
-    (hu : Continuous u) (t₀ : ℝ) (x₀ : EuclideanSpace ℝ X) :
-    sys.IsTrajectory u (fun t =>
-      exp ((t - t₀) • sys.A) • x₀ +
-        ∫ τ in t₀..t, exp ((t - τ) • sys.A) •
-          toEuclideanLin sys.B (u τ)) := by
-  convert sys.toLTV.isTrajectory_forcedResponse continuous_const continuous_const hu t₀ x₀
-    using 1
+    is a trajectory of that system on $I$ (\cref{def:continuousLTV-isTrajectoryOn}). -/)
+  (proof := /-- \cref{thm:isTrajectoryOn-forcedResponse} at the LTV system of the LTI system
+    (\cref{def:continuousLTI-toLTV}), whose coefficient maps are constant, rewritten by
+    \cref{lem:forcedResponse-timeInvariant}. -/)]
+theorem isTrajectoryOn (sys : ContinuousLTI X U Y ℝ) {u : ℝ → U → ℝ} {I : Set ℝ}
+    (hI : I.OrdConnected) (hu : LocallyIntegrableOn u I) {t₀ : ℝ} (ht₀ : t₀ ∈ I)
+    (x₀ : X → ℝ) :
+    sys.IsTrajectoryOn u (fun t =>
+      exp ((t - t₀) • sys.A) *ᵥ x₀ +
+        ∫ τ in t₀..t, exp ((t - τ) • sys.A) *ᵥ (sys.B *ᵥ u τ)) I := by
+  convert sys.toLTV.isTrajectoryOn_forcedResponse hI (locallyIntegrableOn_const _)
+    ((sys.toLTV.B 0).locallyIntegrableOn_comp hu) ht₀ x₀ using 1
   exact funext fun t => (forcedResponse_toLTV sys u t₀ x₀ t).symm
 
 end ContinuousLTI

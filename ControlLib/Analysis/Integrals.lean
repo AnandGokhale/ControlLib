@@ -14,6 +14,7 @@ public import Mathlib.MeasureTheory.Function.LocallyIntegrable
 public import ControlLib.Analysis.OrderTopology
 
 public import Architect
+import Mathlib.MeasureTheory.Function.Holder
 import Mathlib.MeasureTheory.Integral.Prod
 import Mathlib.Analysis.SpecialFunctions.ExpDeriv
 
@@ -127,6 +128,44 @@ lemma Continuous.intervalIntegrable_comp {t₀ t₁ : ℝ}
     (ContinuousOn.prodMk continuous_id.continuousOn hz)).intervalIntegrable
 
 
+/-- A continuous family of operators applied to an integrable function is integrable: for `φ`
+continuous on the segment between `a` and `b` and `g` integrable there, `t ↦ φ(t) g(t)` is
+integrable. -/
+@[blueprint "lem:intervalIntegrable-continuousOn-clm-apply"
+  (title := "A continuous operator applied to an integrable function")
+  (latexEnv := "lemma")
+  (statement := /-- Let $\varphi(t)$ be bounded linear operators, continuous in $t$ on the segment
+    between $a$ and $b$, and let $g$ be integrable there.  Then $t \mapsto \varphi(t)\,g(t)$ is
+    integrable there. -/)
+  (proof := /-- $\varphi$ is bounded on the segment, which is compact. -/)]
+lemma IntervalIntegrable.continuousOn_clm_apply {E F : Type*} [NormedAddCommGroup E]
+    [NormedSpace ℝ E] [NormedAddCommGroup F] [NormedSpace ℝ F] {φ : ℝ → E →L[ℝ] F} {g : ℝ → E}
+    {a b : ℝ} (hg : IntervalIntegrable g volume a b) (hφ : ContinuousOn φ (uIcc a b)) :
+    IntervalIntegrable (fun t => φ t (g t)) volume a b := by
+  obtain ⟨C, hC⟩ := isCompact_uIcc.exists_bound_of_continuousOn hφ
+  rw [intervalIntegrable_iff] at hg ⊢
+  exact (ContinuousLinearMap.id ℝ (E →L[ℝ] F)).integrable_of_bilin_of_bdd_left C
+    ((hφ.mono uIoc_subset_uIcc).aestronglyMeasurable measurableSet_uIoc)
+    (ae_restrict_of_forall_mem measurableSet_uIoc fun t ht => hC t (uIoc_subset_uIcc ht)) hg
+
+/-- An integrable family of operators applied to a continuous function is integrable: for `φ`
+integrable between `a` and `b` and `g` continuous on the segment, `t ↦ φ(t) g(t)` is integrable. -/
+@[blueprint "lem:intervalIntegrable-clm-apply-continuousOn"
+  (title := "An integrable operator applied to a continuous function")
+  (latexEnv := "lemma")
+  (statement := /-- Let $\varphi(t)$ be bounded linear operators, integrable in $t$ between $a$ and
+    $b$, and let $g$ be continuous on the segment between them.  Then
+    $t \mapsto \varphi(t)\,g(t)$ is integrable there. -/)
+  (proof := /-- $g$ is bounded on the segment, which is compact. -/)]
+lemma IntervalIntegrable.clm_apply_continuousOn {E F : Type*} [NormedAddCommGroup E]
+    [NormedSpace ℝ E] [NormedAddCommGroup F] [NormedSpace ℝ F] {φ : ℝ → E →L[ℝ] F} {g : ℝ → E}
+    {a b : ℝ} (hφ : IntervalIntegrable φ volume a b) (hg : ContinuousOn g (uIcc a b)) :
+    IntervalIntegrable (fun t => φ t (g t)) volume a b := by
+  obtain ⟨C, hC⟩ := isCompact_uIcc.exists_bound_of_continuousOn hg
+  rw [intervalIntegrable_iff] at hφ ⊢
+  exact (ContinuousLinearMap.id ℝ (E →L[ℝ] F)).integrable_of_bilin_of_bdd_right C hφ
+    ((hg.mono uIoc_subset_uIcc).aestronglyMeasurable measurableSet_uIoc)
+    (ae_restrict_of_forall_mem measurableSet_uIoc fun t ht => hC t (uIoc_subset_uIcc ht))
 
 /-- A function that is locally integrable on an interval is integrable between any two of its
 points. -/
@@ -140,6 +179,16 @@ lemma MeasureTheory.LocallyIntegrableOn.intervalIntegrable {E : Type*} [NormedAd
     {f : ℝ → E} {I : Set ℝ} {a b : ℝ} (hf : LocallyIntegrableOn f I) (hI : I.OrdConnected)
     (ha : a ∈ I) (hb : b ∈ I) : IntervalIntegrable f volume a b :=
   (hf.integrableOn_compact_subset (hI.uIcc_subset ha hb) isCompact_uIcc).intervalIntegrable
+
+/-- A function integrable between `a` and `b` is locally integrable on the segment between them. -/
+@[blueprint "lem:intervalIntegrable-locallyIntegrableOn-uIcc"
+  (title := "Integrability on a segment gives local integrability")
+  (latexEnv := "lemma")
+  (statement := /-- A function that is integrable between $a$ and $b$ is locally integrable on the
+    segment between them. -/)]
+lemma IntervalIntegrable.locallyIntegrableOn_uIcc {E : Type*} [NormedAddCommGroup E] {f : ℝ → E}
+    {a b : ℝ} (hf : IntervalIntegrable f volume a b) : LocallyIntegrableOn f (uIcc a b) :=
+  ((intervalIntegrable_iff' (by simp)).1 hf).locallyIntegrableOn
 
 /-! ## The primitive of a continuous function -/
 

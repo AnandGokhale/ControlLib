@@ -993,8 +993,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Theorem 5.1.
   -/)]
-noncomputable def iteratedDerivVector (n : ℕ) (y : ℝ → ℝ) (t : ℝ) : EuclideanSpace ℝ (Fin n) :=
-  WithLp.toLp 2 fun k : Fin n => iteratedDeriv k y t
+noncomputable def iteratedDerivVector (n : ℕ) (y : ℝ → ℝ) (t : ℝ) : Fin n → ℝ :=
+  fun k => iteratedDeriv k y t
 
 @[simp] private lemma iteratedDerivVector_apply (n : ℕ) (y : ℝ → ℝ) (t : ℝ)
     (k : Fin n) : iteratedDerivVector n y t k = iteratedDeriv k y t :=
@@ -1022,26 +1022,14 @@ private lemma companion_mulVec_apply_of_succ_eq {n : ℕ} (α : Fin n → ℝ) (
 
 /-- The `k`-th component of the companion vector field `A_c z + B_c u(t)`. -/
 private lemma companion_vectorField_apply {n : ℕ} (α : Fin n → ℝ) (β₀ : ℝ) (u : ℝ → ℝ)
-    (t : ℝ) (z : EuclideanSpace ℝ (Fin n)) (k : Fin n) :
-    (ContinuousLTI.companion α β₀).vectorField (fun t => !₂[u t]) t z k =
-      (Matrix.companion α *ᵥ z.ofLp) k + if (k : ℕ) + 1 = n then β₀ * u t else 0 := by
+    (t : ℝ) (z : Fin n → ℝ) (k : Fin n) :
+    (ContinuousLTI.companion α β₀).vectorField (fun t => ![u t]) t z k =
+      (Matrix.companion α *ᵥ z) k + if (k : ℕ) + 1 = n then β₀ * u t else 0 := by
   by_cases hk : (k : ℕ) + 1 = n <;>
-    simp [ContinuousLTI.companion, Matrix.mulVec, dotProduct, hk, Matrix.toLpLin_apply, mul_comm]
+    simp [ContinuousLTI.companion, Matrix.mulVec, dotProduct, hk, mul_comm]
 
--- `Fintype ι` is needed for the norm on `EuclideanSpace ℝ ι`; the linter does not see it.
-set_option linter.unusedFintypeInType false in
-/-- A curve in `ℝⁿ` (Euclidean) has a derivative exactly when each component does. -/
-private lemma hasDerivAt_euclideanSpace_iff_components {ι : Type*} [Fintype ι]
-    {x : ℝ → EuclideanSpace ℝ ι} {x' : EuclideanSpace ℝ ι} {t : ℝ} :
-    HasDerivAt x x' t ↔ ∀ k, HasDerivAt (fun s => x s k) (x' k) t := by
-  constructor
-  · intro h k
-    exact (PiLp.hasFDerivAt_apply 2 (x t) k).comp_hasDerivAt t h
-  · intro h
-    exact (PiLp.hasFDerivAt_toLp 2 (fun k => x t k)).comp_hasDerivAt t (hasDerivAt_pi.2 h)
-
-/-- A scalar as a vector of `ℝ¹` is that multiple of `!₂[1]`. -/
-private lemma euclideanSpace_vec1_eq_smul (r : ℝ) : (!₂[r]) = r • (!₂[(1 : ℝ)]) := by
+/-- A scalar as a vector of `ℝ¹` is that multiple of `![1]`. -/
+private lemma vec1_eq_smul (r : ℝ) : (![r]) = r • (![(1 : ℝ)]) := by
   ext i
   fin_cases i
   simp
@@ -1049,25 +1037,25 @@ private lemma euclideanSpace_vec1_eq_smul (r : ℝ) : (!₂[r]) = r • (!₂[(1
 /-- With a continuous input, each component of a trajectory of the companion form has the
 classical derivative given by the corresponding row of `A_c x + B_c u`. -/
 private lemma companion_hasDerivAt_component_of_isTrajectory {n : ℕ} {α : Fin n → ℝ} {β₀ : ℝ}
-    {u : ℝ → ℝ} {x : ℝ → EuclideanSpace ℝ (Fin n)} (hu : Continuous u)
-    (hx : (ContinuousLTI.companion α β₀).IsTrajectory (fun t => !₂[u t]) x) (k : Fin n)
+    {u : ℝ → ℝ} {x : ℝ → Fin n → ℝ} (hu : Continuous u)
+    (hx : (ContinuousLTI.companion α β₀).IsTrajectory (fun t => ![u t]) x) (k : Fin n)
     (t : ℝ) :
     HasDerivAt (fun s => x s k)
-      ((Matrix.companion α *ᵥ (x t).ofLp) k + if (k : ℕ) + 1 = n then β₀ * u t else 0) t := by
+      ((Matrix.companion α *ᵥ x t) k + if (k : ℕ) + 1 = n then β₀ * u t else 0) t := by
   set c := ContinuousLTI.companion α β₀
   -- The input term `B_c u(t) = u(t) • B_c 1` is continuous because `u` is.
-  have hBu : Continuous fun t => c.toLTV.B t !₂[u t] := by
-    have hBu_eq : (fun t => c.toLTV.B t !₂[u t]) =
-        fun t => u t • c.toLTV.B 0 (!₂[(1 : ℝ)]) := by
+  have hBu : Continuous fun t => c.toLTV.B t ![u t] := by
+    have hBu_eq : (fun t => c.toLTV.B t ![u t]) =
+        fun t => u t • c.toLTV.B 0 (![(1 : ℝ)]) := by
       funext t
-      rw [euclideanSpace_vec1_eq_smul (u t), map_smul]
+      rw [vec1_eq_smul (u t), map_smul]
       rfl
     rw [hBu_eq]
     exact hu.smul continuous_const
   -- So the trajectory is a classical solution, and we read off its `k`-th component.
-  have hclassical : IsIntegralCurve x (c.vectorField fun t => !₂[u t]) :=
+  have hclassical : IsIntegralCurve x (c.vectorField fun t => ![u t]) :=
     (ContinuousLTV.isTrajectory_iff_isIntegralCurve continuous_const hBu).1 hx
-  have hcomponent := hasDerivAt_euclideanSpace_iff_components.1 (hclassical t) k
+  have hcomponent := hasDerivAt_pi.1 (hclassical t) k
   rw [companion_vectorField_apply] at hcomponent
   exact hcomponent
 
@@ -1104,15 +1092,15 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 theorem IsIOSolution.isTrajectory_companion {n : ℕ} {α : Fin n → ℝ} {β₀ : ℝ} {u y : ℝ → ℝ}
     (hu : LocallyIntegrable u)
     (hy : IsIOSolution α β₀ u y) :
-    (ContinuousLTI.companion α β₀).IsTrajectory (fun t => !₂[u t]) (iteratedDerivVector n y) := by
+    (ContinuousLTI.companion α β₀).IsTrajectory (fun t => ![u t]) (iteratedDerivVector n y) := by
   obtain ⟨hdiff, hio⟩ := hy
   set c := ContinuousLTI.companion α β₀
   -- Step 1: `x = (y, ẏ, …, y⁽ⁿ⁻¹⁾)` is a classical solution of `ẋ = A_c x + B_c u`,
   -- checked one component (row) at a time.
   have hclassical :
-      IsIntegralCurve (iteratedDerivVector n y) (c.vectorField fun t => !₂[u t]) := by
+      IsIntegralCurve (iteratedDerivVector n y) (c.vectorField fun t => ![u t]) := by
     intro t
-    refine hasDerivAt_euclideanSpace_iff_components.2 fun k => ?_
+    refine hasDerivAt_pi.2 fun k => ?_
     -- The `k`-th state `y⁽ᵏ⁾` has derivative `y⁽ᵏ⁺¹⁾`.
     have hderiv : HasDerivAt (fun s => iteratedDeriv k y s) (iteratedDeriv (k + 1) y t) t := by
       rw [iteratedDeriv_succ]
@@ -1130,11 +1118,11 @@ theorem IsIOSolution.isTrajectory_companion {n : ℕ} {α : Fin n → ℝ} {β�
       rfl
   -- Step 2: the right-hand side `A_c x(τ) + u(τ) • B_c 1` is locally integrable, because `x` is
   -- continuous and `u` is locally integrable; so `x` is a trajectory.
-  have hsplit : ∀ τ, c.toContinuousSystem.vectorField (fun t => !₂[u t]) τ
+  have hsplit : ∀ τ, c.toContinuousSystem.vectorField (fun t => ![u t]) τ
       (iteratedDerivVector n y τ) =
-        c.toLTV.A 0 (iteratedDerivVector n y τ) + u τ • c.toLTV.B 0 (!₂[(1 : ℝ)]) := by
+        c.toLTV.A 0 (iteratedDerivVector n y τ) + u τ • c.toLTV.B 0 (![(1 : ℝ)]) := by
     intro τ
-    rw [← map_smul, ← euclideanSpace_vec1_eq_smul]
+    rw [← map_smul, ← vec1_eq_smul]
     rfl
   refine ContinuousSystem.isTrajectoryOn_of_isIntegralCurveOn
     (hclassical.isIntegralCurveOn _) ?_
@@ -1167,10 +1155,10 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (proof := /-- $C_c = (1, 0, \dots, 0)$ picks the first component $x_1 = y$, and $D_c = 0$. -/)]
 theorem ContinuousLTI.outputMap_companion_iteratedDerivVector {n : ℕ} [NeZero n]
     (α : Fin n → ℝ) (β₀ : ℝ) (u y : ℝ → ℝ) (t : ℝ) :
-    (companion α β₀).outputMap (fun t => !₂[u t]) t (iteratedDerivVector n y t) = !₂[y t] := by
+    (companion α β₀).outputMap (fun t => ![u t]) t (iteratedDerivVector n y t) = ![y t] := by
   ext i
   fin_cases i
-  simp [ContinuousLTI.companion, Matrix.mulVec, dotProduct, Matrix.toLpLin_apply]
+  simp [ContinuousLTI.companion, Matrix.mulVec, dotProduct]
 
 /-- **The state of the companion form is a derivative vector.** If `u` is continuous and `x` is a
 trajectory of the companion form `ẋ = A_c x + B_c u`, then `x = (x₁, ẋ₁, …, x₁⁽ⁿ⁻¹⁾)`.
@@ -1192,9 +1180,9 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     (\cref{thm:continuousLTV-isTrajectory-iff-isIntegralCurve}). The first $n - 1$ rows give
     $x_2 = \dot x_1$, $x_3 = \dot x_2 = \ddot x_1$, and inductively $x_{k+1} = x_1^{(k)}$. -/)]
 theorem ContinuousLTI.eq_iteratedDerivVector_of_isTrajectory_companion {n : ℕ} [NeZero n]
-    {α : Fin n → ℝ} {β₀ : ℝ} {u : ℝ → ℝ} {x : ℝ → EuclideanSpace ℝ (Fin n)}
+    {α : Fin n → ℝ} {β₀ : ℝ} {u : ℝ → ℝ} {x : ℝ → Fin n → ℝ}
     (hu : Continuous u)
-    (hx : (companion α β₀).IsTrajectory (fun t => !₂[u t]) x) :
+    (hx : (companion α β₀).IsTrajectory (fun t => ![u t]) x) :
     x = iteratedDerivVector n (fun t => x t 0) := by
   have hcomponent := companion_hasDerivAt_component_of_isTrajectory hu hx
   -- Induction on `k`: `x₁⁽ᵏ⁾ = x_{k+1}`, using the non-last rows `ẋ_{k+1} = x_{k+2}`.
@@ -1237,9 +1225,9 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $y^{(n)} = \dot x_n = -\sum_{i=0}^{n-1}\alpha_i\, y^{(i)} + \beta_0 u$, which is the I/O
     model. -/)]
 theorem ContinuousLTI.isIOSolution_of_isTrajectory_companion {n : ℕ} [NeZero n]
-    {α : Fin n → ℝ} {β₀ : ℝ} {u : ℝ → ℝ} {x : ℝ → EuclideanSpace ℝ (Fin n)}
+    {α : Fin n → ℝ} {β₀ : ℝ} {u : ℝ → ℝ} {x : ℝ → Fin n → ℝ}
     (hu : Continuous u)
-    (hx : (companion α β₀).IsTrajectory (fun t => !₂[u t]) x) :
+    (hx : (companion α β₀).IsTrajectory (fun t => ![u t]) x) :
     IsIOSolution α β₀ u (fun t => x t 0) := by
   have hcomponent := companion_hasDerivAt_component_of_isTrajectory hu hx
   -- The state is the derivative vector of `y = x₁`: `y⁽ᵏ⁾ = x_{k+1}` for `k < n`.

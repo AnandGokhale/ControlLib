@@ -5,6 +5,7 @@ Authors: Anand Gokhale, raaghav-t
 -/
 module
 
+public import ControlLib.Analysis.Jacobian
 public import Mathlib.Analysis.CStarAlgebra.Matrix
 public import ControlLib.Analysis.SpecialFunctions.Exp
 public import ControlLib.Analysis.SpectralRadius
@@ -381,6 +382,24 @@ private theorem IsHurwitz.exists_norm_exp_le {A : Matrix X X ℝ} (hA : IsHurwit
         rw [← hshift]
         exact Real.exp_le_exp.2 (by linarith)
     _ = M / c * Real.exp (-γ * t) := by field_simp
+
+/-- **Exponential decay of the state under a Hurwitz matrix**, in the sup norm: the operator
+`x ↦ e^{At} x` on `X → ℝ` has norm at most `k e^{-γt}`. -/
+@[blueprint "thm:isHurwitz-exists-norm-toCLM-exp-le"
+  (title := "Exponential decay of the state under a Hurwitz matrix, in the sup norm")
+  (statement := /-- If $A$ is Hurwitz (\cref{def:stability-isHurwitz}) then there are
+    $k > 0$ and $\gamma > 0$ with
+    \[
+      \|e^{At}x\|_\infty \le k\,e^{-\gamma t}\,\|x\|_\infty,
+        \qquad \forall\, t \ge 0,\ \forall\, x \in \mathbb{R}^X.
+    \] -/)
+  (proof := /-- Some $e^{pA}$ has norm $c < 1$, so $e^{(qp + r)A}$ has norm at most
+    $c^q\,\|e^{rA}\|$, and $\|e^{rA}\|$ is bounded for $r \in [0, p]$. -/)]
+theorem IsHurwitz.exists_norm_toCLM_exp_le {A : Matrix X X ℝ} (hA : IsHurwitz A) :
+    ∃ k > (0 : ℝ), ∃ γ > (0 : ℝ), ∀ t : ℝ, 0 ≤ t →
+      ‖(exp (t • A)).toCLM‖ ≤ k * Real.exp (-γ * t) := by
+  obtain ⟨k, hk, γ, hγ, hbd⟩ := hA.exists_norm_exp_le
+  exact ⟨k, hk, γ, hγ, fun t ht => (linfty_opNorm_eq_opNorm _).symm.trans_le (hbd t ht)⟩
 
 /-- **Exponential decay of the state under a Hurwitz matrix**, in the Euclidean norm: the operator
 `e^{At}` on `ℝ^X` has norm at most `k e^{-γt}`. -/

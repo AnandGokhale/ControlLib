@@ -188,8 +188,8 @@ visible gap rather than an unstated assumption that this library is continuous-t
 |---|---|---|---|
 | Peano–Baker series, in any Banach algebra | `peanoBakerTerm`, `stateTransitionMatrix` | `Solutions/DefsCtsLTV.lean` | ✅ done |
 | `Φ` solves `Φ̇ = A(t)Φ`; uniqueness; semigroup; inverse; `∂_τΦ`; growth bound | `hasDerivWithinAt_stateTransitionMatrix`, `ODE_solution_unique_linear`, `stateTransitionMatrix_mul`, `_mul_swap`, `hasDerivWithinAt_stateTransitionMatrix_snd`, `norm_stateTransitionMatrix_le` | `ODEs/PeanoBaker.lean` | ✅ done |
-| Trajectories of an LTV system: existence, uniqueness, `φ = Φ` | `ContinuousLTV.isTrajectory_homogeneousResponse`, `eq_homogeneousResponse_of_isTrajectoryOn`, `hasUniqueSolutions_zero`, `stateTransitionMap_zero` | `Solutions/CtsLTV.lean` | ✅ done |
-| Variation of constants (continuous) | `ContinuousLTV.isTrajectory_forcedResponse`, `eq_forcedResponse_of_isTrajectoryOn` | `Solutions/CtsLTV.lean` | ✅ done |
+| Trajectories of an LTV system: existence, uniqueness, `φ = Φ` | `ContinuousLTV.isTrajectoryOn_homogeneousResponse`, `eq_homogeneousResponse_of_isTrajectoryOn`, `IsTrajectoryOn.eqOn`, `hasUniqueSolutions`, `stateTransitionMap_zero` | `Solutions/CtsLTV.lean` | ✅ done |
+| Variation of constants (continuous) | `ContinuousLTV.isTrajectoryOn_forcedResponse`, `eq_forcedResponse_of_isTrajectoryOn` | `Solutions/CtsLTV.lean` | ✅ done |
 | The LTI case: `e^{At}` | `stateTransitionMatrix_const`, `ContinuousLTI.stateTransition_toLTV`, `eq_exp_of_isTrajectoryOn` | `Solutions/CtsLTI.lean` | ✅ done |
 | Discrete state transition matrix (ordered product) | `discStateTransitionMatrix` | `Solutions/DefsDiscLTV.lean` | ✅ done |
 | Discrete variation of constants | `discVariationOfConstants_unique` | `Solutions/DiscLTV.lean` | ✅ done |
@@ -234,7 +234,7 @@ Two further connections between `Φ` and the nonlinear state transition map `φ`
 
 - **On linear systems they agree** — done: `ContinuousLTV.stateTransitionMap_zero` says
   `φ(t; t₀, x₀) = Φ(t, t₀) x₀` for `t ≥ t₀` under zero input, from
-  `ContinuousLTV.hasUniqueSolutions_zero`.
+  `ContinuousLTV.hasUniqueSolutions`.
 - **`Φ` is the derivative of the flow** — not planned as a public result. Differentiability
   of solutions in the initial state (autonomous form, applied to the time-augmented system) is
   proved privately in `Stability/Continuous/Converse.lean`, its only user.  Contraction and
