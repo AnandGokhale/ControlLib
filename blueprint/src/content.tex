@@ -5934,6 +5934,104 @@ The discrete-time infinite-horizon LQR problem and its value function, finitenes
 
 \inputleannode{thm:recedingHorizon-gain-eq-lqrGain-iterate-pred}
 
+\section{Continuous-time linear quadratic regulation}
+
+The Riccati differential equation as the limit of the discrete Riccati step, completion of squares, the finite-horizon continuous-time LQR problem and its Riccati solution, the infinite-horizon cost and the cost of a stabilizing feedback, the continuous algebraic Riccati equation and its stabilizing solution, gain margins, and Kleinman's policy iteration (Pappas, Chapter 22).
+
+\subsection{Definitions and auxiliary results}
+
+\inputleannode{def:lqrValueCT}
+
+\inputleannode{def:ihlqrCostCT}
+
+\inputleannode{def:ihlqrValueCT}
+
+\inputleannode{def:isRiccatiDESolution}
+
+\inputleannode{def:isCARESolution}
+
+\inputleannode{thm:riccatiDE-unique}
+
+\inputleannode{thm:riccatiDE-completion-of-squares}
+
+\inputleannode{thm:exists-riccatiDE-solution}
+
+\inputleannode{thm:ihlqrValueCT-lt-top-of-stabilizable}
+
+\inputleannode{thm:care-completion-of-squares}
+
+\inputleannode{thm:riccatiDE-tendsto-of-terminal}
+
+\inputleannode{thm:lqrCT-gain-margin}
+
+\subsection{The Riccati differential equation and the finite horizon}
+
+\inputleannode{thm:riccatiStep-euler-remainder-bounded}
+
+\inputleannode{thm:posSemidef-of-isRiccatiDESolution}
+
+\inputleannode{thm:lqrValueCT-eq-of-isRiccatiDESolution}
+
+\inputleannode{thm:exists-isCTSolutionOn-riccati-feedback}
+
+\inputleannode{thm:cost-eq-lqrValueCT-of-riccati-feedback}
+
+\inputleannode{thm:eq-riccati-feedback-of-cost-eq-lqrValueCT}
+
+\subsection{The infinite-horizon cost}
+
+\inputleannode{thm:ihlqrCostCT-eq-integral}
+
+\inputleannode{thm:ihlqrCostCT-eq-top-of-not-integrableOn}
+
+\inputleannode{thm:posSemidef-lyapunov-stateFeedback}
+
+\inputleannode{thm:ihlqrCostCT-stateFeedback-eq}
+
+\subsection{The continuous algebraic Riccati equation}
+
+\inputleannode{thm:lqrValueCT-eq-riccatiDE-family}
+
+\inputleannode{thm:riccatiDE-family-posSemidef}
+
+\inputleannode{thm:riccatiDE-family-sub-posSemidef-of-le}
+
+\inputleannode{thm:sub-riccatiDE-family-posSemidef-of-isHurwitz}
+
+\inputleannode{thm:exists-tendsto-riccatiDE-family}
+
+\inputleannode{thm:posSemidef-of-tendsto-riccatiDE-family}
+
+\inputleannode{thm:isCARESolution-of-tendsto-riccatiDE-family}
+
+\inputleannode{thm:ihlqrValueCT-eq-of-tendsto-riccatiDE-family}
+
+\inputleannode{thm:ihlqrCostCT-feedback-eq-ihlqrValueCT}
+
+\inputleannode{thm:eq-feedback-of-ihlqrCostCT-eq-ihlqrValueCT}
+
+\inputleannode{thm:isHurwitz-of-tendsto-riccatiDE-family}
+
+\inputleannode{thm:eq-of-isCARESolution-of-posSemidef-of-tendsto-riccatiDE-family}
+
+\inputleannode{thm:eq-of-isCARESolution-of-isHurwitz-of-tendsto-riccatiDE-family}
+
+\inputleannode{thm:posDef-iff-observableOn-of-tendsto-riccatiDE-family}
+
+\subsection{Gain margins and Kleinman's iteration}
+
+\inputleannode{thm:kleinman-care-isHurwitz-succ}
+
+\inputleannode{thm:kleinman-care-existsUnique-lyapunov}
+
+\inputleannode{thm:kleinman-care-posSemidef-succ-sub}
+
+\inputleannode{thm:kleinman-care-posSemidef-sub-succ}
+
+\inputleannode{thm:kleinman-care-tendsto}
+
+\inputleannode{thm:kleinman-care-tendsto-gain}
+
 \section{Continuous-time solutions}
 
 The state transition matrix of the ODE chapter (\cref{def:stateTransitionMatrix}) gives the

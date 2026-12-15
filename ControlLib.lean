@@ -125,6 +125,7 @@ public import ControlLib.Examples.Norms
 public import ControlLib.Examples.StrongContraction
 public import ControlLib.Examples.Thompson
 public import ControlLib.LinearSystems.Continuous
+public import ControlLib.LinearSystems.ContinuousTimeLQR
 public import ControlLib.LinearSystems.Controllability.Controllability
 public import ControlLib.LinearSystems.Controllability.Defs
 public import ControlLib.LinearSystems.Controllability.Gramian
