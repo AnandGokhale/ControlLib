@@ -6,6 +6,7 @@ Authors: Anand Gokhale
 module
 
 public import Mathlib.Analysis.Calculus.ContDiff.RCLike
+public import Mathlib.Analysis.Calculus.Deriv.Pow
 public import Mathlib.Analysis.Calculus.FDeriv.Prod
 public import Mathlib.Analysis.Calculus.LocalExtr.Basic
 public import Mathlib.Analysis.ODE.Gronwall
@@ -38,6 +39,8 @@ hypotheses are stated on the open interval `Ioo a b`, the weakest form.
   `ae_mem_interior_imp_of_forall_Icc_subset` passes such a statement from the segments inside a
   set to its interior, and `Set.OrdConnected.ae_mem_interior` says that almost every point of an
   interval is interior.
+* `integral_mul_pow_primitive` — the power rule `∫ g Gᵏ = G^(k+1) / (k+1)` for the primitive `G`
+  of an integrable `g`.
 * `HasDerivAt.abs_le_norm_of_norm` — the derivative of `t ↦ ‖f t‖` is at most `‖f'‖` in absolute
   value.
 * `AbsolutelyContinuousOnInterval.sub_le_integral_of_deriv_le` — an almost-everywhere bound on the
@@ -340,6 +343,38 @@ theorem HasDerivAt.abs_le_norm_of_norm {f : ℝ → E} {f' : E} {v' t : ℝ} (hf
     (hasDerivAt_iff_tendsto_slope.1 hf).norm (Eventually.of_forall fun s => ?_)
   simp only [slope, vsub_eq_sub, smul_eq_mul, abs_mul, norm_smul, Real.norm_eq_abs]
   exact mul_le_mul_of_nonneg_left (abs_norm_sub_norm_le _ _) (abs_nonneg _)
+
+/-! ## Powers of a primitive -/
+
+/-- **Power rule for a primitive**: for `g` integrable on `[a, b]` with primitive
+`G(s) = ∫ r in a..s, g r`, the integral of `g Gᵏ` is `G(b)^(k+1) / (k+1)`.  No continuity of `g` is
+needed. -/
+@[blueprint "lem:integral-mul-pow-primitive"
+  (title := "Power rule for the primitive of an integrable function")
+  (latexEnv := "lemma")
+  (statement := /-- Let $g$ be real and integrable between $a$ and $b$, and
+    $G(s) = \int_a^s g(r)\,\mathrm{d}r$.  Then
+    \[
+      \int_a^b g(s)\,G(s)^k\,\mathrm{d}s = \frac{G(b)^{k+1}}{k+1} .
+    \] -/)
+  (proof := /-- $G^{k+1}$ is absolutely continuous
+    (\cref{lem:absolutelyContinuousOnInterval-primitive},
+    \cref{lem:absolutelyContinuousOnInterval-pow}) with derivative $(k+1)\,g\,G^k$ almost
+    everywhere, so it is the integral of that derivative, and $G(a) = 0$. -/)]
+theorem integral_mul_pow_primitive {g : ℝ → ℝ} (hg : IntervalIntegrable g volume a b) (k : ℕ) :
+    ∫ s in a..b, g s * (∫ r in a..s, g r) ^ k = (∫ r in a..b, g r) ^ (k + 1) / (k + 1) := by
+  have h := ((hg.absolutelyContinuousOnInterval_primitive left_mem_uIcc).pow
+    (k + 1)).integral_deriv_eq_sub
+  have h_deriv : ∀ᵐ t, t ∈ uIoc a b → deriv (fun t => (∫ r in a..t, g r) ^ (k + 1)) t =
+      (k + 1) * (g t * (∫ r in a..t, g r) ^ k) := by
+    filter_upwards [hg.ae_hasDerivAt_integral] with t ht htm
+    refine ((ht (uIoc_subset_uIcc htm) a left_mem_uIcc).fun_pow (k + 1)).deriv.trans ?_
+    push_cast
+    ring
+  rw [intervalIntegral.integral_congr_ae h_deriv, intervalIntegral.integral_const_mul,
+    intervalIntegral.integral_same, zero_pow k.succ_ne_zero, sub_zero] at h
+  rw [← h]
+  field_simp
 
 /-! ## Integrating a bound on the derivative -/
 

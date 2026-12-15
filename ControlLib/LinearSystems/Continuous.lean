@@ -205,6 +205,51 @@ abbrev IsTrajectoryOn (s : ContinuousLTV E U Y) (u : ℝ → U) (x : ℝ → E) 
 abbrev IsTrajectory (s : ContinuousLTV E U Y) (u : ℝ → U) (x : ℝ → E) : Prop :=
   s.toContinuousSystem.IsTrajectory u x
 
+/-- **Superposition**: the sum of a trajectory under `u` and a trajectory under `v` is a trajectory
+under `u + v`.  Nothing is asked of the coefficients or the inputs. -/
+@[blueprint "lem:continuousLTV-isTrajectoryOn-add"
+  (title := "Superposition of trajectories of an LTV system")
+  (latexEnv := "lemma")
+  (statement := /-- If $x$ is a trajectory (\cref{def:continuousLTV-isTrajectoryOn}) of an LTV
+    system on $I$ under the input $u$ and $y$ one under the input $v$, then $x + y$ is a
+    trajectory on $I$ under $u + v$. -/)
+  (proof := /-- The state equation is linear in $(x, u)$, and so is the integral. -/)]
+lemma IsTrajectoryOn.add {s : ContinuousLTV E U Y} {u v : ℝ → U} {x y : ℝ → E} {I : Set ℝ}
+    (hx : s.IsTrajectoryOn u x I) (hy : s.IsTrajectoryOn v y I) :
+    s.IsTrajectoryOn (u + v) (x + y) I := fun a b hab hI => by
+  obtain ⟨hx_int, hx_eq⟩ := hx a b hab hI
+  obtain ⟨hy_int, hy_eq⟩ := hy a b hab hI
+  have h_field : (fun τ => s.vectorField (u + v) τ ((x + y) τ)) =
+      fun τ => s.vectorField u τ (x τ) + s.vectorField v τ (y τ) := by
+    funext τ
+    simp only [vectorField_apply, Pi.add_apply, map_add]
+    abel
+  exact ⟨h_field ▸ hx_int.add hy_int, by
+    rw [h_field, intervalIntegral.integral_add hx_int hy_int, ← hx_eq, ← hy_eq]
+    simp only [Pi.add_apply]
+    abel⟩
+
+/-- **Homogeneity**: a scalar multiple `c x` of a trajectory under `u` is a trajectory under
+`c u`. -/
+@[blueprint "lem:continuousLTV-isTrajectoryOn-const-smul"
+  (title := "Scalar multiples of trajectories of an LTV system")
+  (latexEnv := "lemma")
+  (statement := /-- If $x$ is a trajectory (\cref{def:continuousLTV-isTrajectoryOn}) of an LTV
+    system on $I$ under the input $u$ and $c \in \mathbb{R}$, then $c\,x$ is a trajectory on $I$
+    under $c\,u$. -/)
+  (proof := /-- The state equation is linear in $(x, u)$, and so is the integral. -/)]
+lemma IsTrajectoryOn.const_smul {s : ContinuousLTV E U Y} {u : ℝ → U} {x : ℝ → E} {I : Set ℝ}
+    (hx : s.IsTrajectoryOn u x I) (c : ℝ) : s.IsTrajectoryOn (c • u) (c • x) I :=
+  fun a b hab hI => by
+    obtain ⟨hx_int, hx_eq⟩ := hx a b hab hI
+    have h_field : (fun τ => s.vectorField (c • u) τ ((c • x) τ)) =
+        fun τ => c • s.vectorField u τ (x τ) := by
+      funext τ
+      simp only [vectorField_apply, Pi.smul_apply, map_smul, smul_add]
+    exact ⟨h_field ▸ hx_int.smul c, by
+      rw [h_field, intervalIntegral.integral_smul, ← hx_eq, Pi.smul_apply, Pi.smul_apply,
+        smul_sub]⟩
+
 /-- **With continuous coefficients, LTV trajectories are the classical solutions**: if `A` and
 the input term `t ↦ B(t) u(t)` are continuous on an interval `I`, then `x` is a trajectory on `I`
 exactly when `ẋ(t) = A(t) x(t) + B(t) u(t)` (within `I`) at every `t ∈ I`.  Both kinds of solution

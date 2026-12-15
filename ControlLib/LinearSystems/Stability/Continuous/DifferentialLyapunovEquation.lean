@@ -346,7 +346,7 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), Theorem 4.12. -/
     (\cref{thm:continuousSystem-isTrajectoryOn-norm-exp-bounds}), self-adjoint because $Q$ is,
     and solves the differential Lyapunov equation by the product rule after writing
     $\Phi(\tau, t) = \Phi(\tau, 0)\Phi(0, t)$
-    (\cref{thm:hasDerivAt-stateTransitionMatrix-snd}). -/)]
+    (\cref{thm:hasDerivWithinAt-stateTransitionMatrix-snd}). -/)]
 theorem exists_differentialLyapunovEquation (s : ContinuousLTV E U Y) (hA : Continuous s.A)
     {L : ℝ} (hA_bdd : ∀ t, ‖s.A t‖ ≤ L) {Q : ℝ → E →L[ℝ] E} (hQ : Continuous Q) {q : ℝ}
     (hQ_bdd : ∀ t, ‖Q t‖ ≤ q) (hQ_symm : ∀ t, IsSelfAdjoint (Q t)) {q₁ : ℝ} (hq₁ : 0 < q₁)

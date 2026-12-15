@@ -15,6 +15,7 @@ public import ControlLib.Analysis.TangentCone
 public import ControlLib.MatrixAlgebra.Metzler
 public import ControlLib.ODEs.PicardLindelof
 public import Mathlib.Analysis.ODE.Gronwall
+public import Mathlib.MeasureTheory.Integral.DivergenceTheorem
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.LebesgueDifferentiationThm
 public import Architect
 
@@ -55,8 +56,12 @@ has derivative `F(t, x(t), u(t))` almost everywhere.
 
 The classical notion is Mathlib's `IsIntegralCurveOn x (s.vectorField u) I`.  A classical
 solution along which the field is integrable on every segment of `I` is a trajectory
-(`isTrajectoryOn_of_isIntegralCurveOn`), and on an interval a trajectory along which the field is
-continuous is classical (`IsTrajectoryOn.isIntegralCurveOn`).  On an interval the two notions
+(`isTrajectoryOn_of_isIntegralCurveOn`), also when the derivative is missing at countably many
+times, such as the jumps of a piecewise-continuous input
+(`isTrajectoryOn_of_hasDerivWithinAt_off_countable`).  Conversely, on an interval a trajectory has
+derivative `F(t, x(t), u(t))` at every time at which the field along it is continuous
+(`IsTrajectoryOn.hasDerivWithinAt`), so it is classical if that holds at every time
+(`IsTrajectoryOn.isIntegralCurveOn`).  On an interval the two notions
 therefore agree when the field is continuous along `x` (`isTrajectoryOn_iff_isIntegralCurveOn`),
 in particular when it is jointly continuous
 (`isTrajectoryOn_iff_isIntegralCurveOn_of_continuous`).  On a segment, a trajectory is exactly an
@@ -705,6 +710,32 @@ theorem IsTrajectoryOn.map_eq_of_map_vectorField_eq_zero
 
 /-! ### Classical solutions -/
 
+/-- **A continuous curve with the right derivative off a countable set is a trajectory.**  Let `x`
+be continuous on `I` with derivative `F(t, x(t), u(t))` within `I` at every `t ∈ I` outside a
+countable set `S`, and let the field along `x` be integrable on every segment of `I`.  Then `x` is a
+trajectory on `I`.
+
+This is how the classical solutions for piecewise-continuous coefficients and inputs enter: `S` is
+the set of their jumps. -/
+@[blueprint "lem:continuousSystem-isTrajectoryOn-of-hasDerivWithinAt-off-countable"
+  (title := "Solutions off a countable set of times are trajectories")
+  (latexEnv := "lemma")
+  (statement := /-- Let $S$ be countable and $x$ continuous on $I$, with
+    $\dot x(t) = F(t, x(t), u(t))$ within $I$ for every $t \in I \setminus S$, and let
+    $\tau \mapsto F(\tau, x(\tau), u(\tau))$ be integrable on every $[a, b] \subseteq I$.  Then
+    $x$ is a trajectory on $I$ (\cref{def:continuousSystem-isTrajectoryOn}). -/)
+  (proof := /-- The fundamental theorem of calculus on $[a, b] \subseteq I$ holds for a continuous
+    function differentiable off a countable set, with integrable derivative. -/)]
+lemma isTrajectoryOn_of_hasDerivWithinAt_off_countable {S : Set ℝ} (hS : S.Countable)
+    (hx : ContinuousOn x I)
+    (hd : ∀ t ∈ I \ S, HasDerivWithinAt x (s.vectorField u t (x t)) I t)
+    (h_int : ∀ a b, a ≤ b → Icc a b ⊆ I →
+      IntervalIntegrable (fun τ => s.vectorField u τ (x τ)) volume a b) :
+    s.IsTrajectoryOn u x I := fun a b hab hI =>
+  ⟨h_int a b hab hI, (MeasureTheory.integral_eq_of_hasDerivAt_off_countable_of_le x _ hab hS
+    (hx.mono hI) (fun t ht => (hd t ⟨hI (Ioo_subset_Icc_self ht.1), ht.2⟩).hasDerivAt
+      (Filter.mem_of_superset (Icc_mem_nhds ht.1.1 ht.1.2) hI)) (h_int a b hab hI)).symm⟩
+
 /-- **Classical solutions are trajectories**: an integral curve of
 `(t, x) ↦ F(t, x, u(t))` along which the field is integrable is a trajectory.  Integrability holds
 in particular when the field is continuous along `x` (`isTrajectoryOn_iff_isIntegralCurveOn`). -/
@@ -715,18 +746,41 @@ in particular when the field is continuous along `x` (`isTrajectoryOn_iff_isInte
     $\dot x(t) = F(t, x(t), u(t))$ for $t \in I$, and $\tau \mapsto F(\tau, x(\tau), u(\tau))$
     integrable on every $[a, b] \subseteq I$.  Then $x$ is a trajectory on $I$
     (\cref{def:continuousSystem-isTrajectoryOn}). -/)
-  (proof := /-- On $[a, b] \subseteq I$, $x$ is continuous with derivative
-    $F(t, x(t), u(t))$ at every interior point, so the fundamental theorem of calculus gives the
-    integral equation. -/)]
+  (proof := /-- \cref{lem:continuousSystem-isTrajectoryOn-of-hasDerivWithinAt-off-countable} with
+    no exceptional times. -/)]
 lemma isTrajectoryOn_of_isIntegralCurveOn (h : IsIntegralCurveOn x (s.vectorField u) I)
     (h_int : ∀ a b, a ≤ b → Icc a b ⊆ I →
       IntervalIntegrable (fun τ => s.vectorField u τ (x τ)) volume a b) :
-    s.IsTrajectoryOn u x I := by
-  intro a b hab hab'
-  refine ⟨h_int a b hab hab', (intervalIntegral.integral_eq_sub_of_hasDeriv_right_of_le hab
-    (h.continuousOn.mono hab') (fun t ht => ?_) (h_int a b hab hab')).symm⟩
-  exact (h t (hab' (Ioo_subset_Icc_self ht))).mono_of_mem_nhdsWithin
-    (nhdsWithin_le_nhds (Filter.mem_of_superset (Icc_mem_nhds ht.1 ht.2) hab'))
+    s.IsTrajectoryOn u x I :=
+  isTrajectoryOn_of_hasDerivWithinAt_off_countable countable_empty h.continuousOn
+    (fun t ht => h t ht.1) h_int
+
+/-- **A trajectory is differentiable wherever the field along it is continuous.**  On an interval
+`I`, a trajectory has derivative `F(t, x(t), u(t))` within `I` at every `t ∈ I` at which
+`τ ↦ F(τ, x(τ), u(τ))` is continuous within `I`.  Continuity at other times is not needed, so this
+applies between the jumps of a piecewise-continuous input. -/
+@[blueprint "lem:continuousSystem-isTrajectoryOn-hasDerivWithinAt"
+  (title := "Derivative of a trajectory at a time of continuity")
+  (latexEnv := "lemma")
+  (statement := /-- Let $I$ be an interval, $x$ a trajectory on $I$
+    (\cref{def:continuousSystem-isTrajectoryOn}) and $t \in I$.  If the restriction to $I$ of
+    $\tau \mapsto F(\tau, x(\tau), u(\tau))$ is continuous at $t$, then $x$ has derivative
+    $F(t, x(t), u(t))$ within $I$ at $t$. -/)
+  (proof := /-- On $I$, $x$ is $x(t)$ plus the primitive from $t$ of
+    $\tau \mapsto F(\tau, x(\tau), u(\tau))$, which is differentiable at $t$
+    (\cref{lem:hasDerivWithinAt-integral-of-continuousWithinAt}). -/)]
+lemma IsTrajectoryOn.hasDerivWithinAt {t : ℝ} (h : s.IsTrajectoryOn u x I) (hI : I.OrdConnected)
+    (ht : t ∈ I) (hg : ContinuousWithinAt (fun τ => s.vectorField u τ (x τ)) I t) :
+    HasDerivWithinAt x (s.vectorField u t (x t)) I t := by
+  have h_eq : ∀ z ∈ I, IntervalIntegrable (fun τ => s.vectorField u τ (x τ)) volume t z ∧
+      x z = x t + ∫ τ in t..z, s.vectorField u τ (x τ) := fun z hz => by
+    rcases le_total t z with htz | hzt
+    · obtain ⟨h_int, h_sub⟩ := h t z htz (hI.out ht hz)
+      exact ⟨h_int, by rw [← h_sub, add_sub_cancel]⟩
+    · obtain ⟨h_int, h_sub⟩ := h z t hzt (hI.out hz ht)
+      exact ⟨h_int.symm, by rw [intervalIntegral.integral_symm, ← h_sub, neg_sub, add_sub_cancel]⟩
+  exact ((hasDerivWithinAt_integral_of_continuousWithinAt hI (fun z hz => (h_eq z hz).1) ht
+    hg).const_add (x t)).congr (fun z hz => (h_eq z hz).2) (h_eq t ht).2
 
 /-- **Trajectories with a continuous field are classical solutions**: on an interval, if
 `τ ↦ F(τ, x(τ), u(τ))` is continuous, a trajectory is differentiable within the interval with
@@ -738,19 +792,11 @@ lemma isTrajectoryOn_of_isIntegralCurveOn (h : IsIntegralCurveOn x (s.vectorFiel
     (\cref{def:continuousSystem-isTrajectoryOn}), and $\tau \mapsto F(\tau, x(\tau), u(\tau))$
     continuous on $I$.  Then $x$ is differentiable within $I$, with
     $\dot x(t) = F(t, x(t), u(t))$ for every $t \in I$. -/)
-  (proof := /-- Near $t \in I$, $I$ agrees with a segment $[a, b] \subseteq I$
-    (\cref{lem:exists-Icc-mem-nhdsWithin}).  There $x$ is an integral solution
-    (\cref{thm:continuousSystem-isTrajectoryOn-Icc-iff-isIntegralSolution}) with continuous
-    integrand, hence differentiable (\cref{lem:isIntegralSolution-iff-isIntegralCurveOn-Icc}). -/)]
+  (proof := /-- \cref{lem:continuousSystem-isTrajectoryOn-hasDerivWithinAt} at every time. -/)]
 lemma IsTrajectoryOn.isIntegralCurveOn (h : s.IsTrajectoryOn u x I) (hI : I.OrdConnected)
     (hg : ContinuousOn (fun τ => s.vectorField u τ (x τ)) I) :
-    IsIntegralCurveOn x (s.vectorField u) I := by
-  intro t ht
-  obtain ⟨a, ha, b, hb, hab, h_near⟩ := exists_Icc_mem_nhdsWithin ht
-  have h_seg := (isIntegralSolution_iff_isIntegralCurveOn_Icc (hab.1.trans hab.2)
-    (hg.mono (hI.out ha hb))).1
-    ((isTrajectoryOn_Icc_iff_isIntegralSolution (hab.1.trans hab.2)).1 (h.mono (hI.out ha hb)))
-  exact (h_seg t hab).mono_of_mem_nhdsWithin h_near
+    IsIntegralCurveOn x (s.vectorField u) I :=
+  fun t ht => h.hasDerivWithinAt hI ht (hg t ht)
 
 /-- **Trajectories with a continuous field are locally Lipschitz**: on an interval, if
 `τ ↦ F(τ, x(τ), u(τ))` is continuous, a trajectory is locally Lipschitz there.  Its derivative is
@@ -1198,6 +1244,38 @@ not: for a continuous field, a classical solution is then unique among all traje
 abbrev HasUniqueSolutions (s : ContinuousSystem E U Y) (u : ℝ → U) : Prop :=
   s.HasUniqueSolutionsOn u Set.univ
 
+/-- **Grönwall separation of trajectories, with a time-varying rate.**  If `x ↦ F(t, x, u(t))` is
+`K(t)`-Lipschitz on a set `S` for every `t ∈ (t₀, t₁)`, with `K` integrable on `[t₀, t₁]`, two
+trajectories on `[t₀, t₁]` that stay in `S` satisfy
+`‖x(t) - y(t)‖ ≤ ‖x(t₀) - y(t₀)‖ exp (∫ K)`, the integral running from `t₀` to `t`. -/
+@[blueprint "thm:continuousSystem-isTrajectoryOn-dist-le-mul-exp-integral"
+  (title := "Grönwall separation of trajectories with a time-varying rate")
+  (statement := /-- Let $K$ be integrable on $[t_0, t_1]$ and $x \mapsto F(t, x, u(t))$ be
+    $K(t)$-Lipschitz on a set $S$ for every $t \in (t_0, t_1)$.  If $x, y$ are trajectories on
+    $[t_0, t_1]$ (\cref{def:continuousSystem-isTrajectoryOn}) that stay in $S$, then
+    \[
+      \|x(t) - y(t)\| \le \|x(t_0) - y(t_0)\|\,
+        \exp\Bigl(\int_{t_0}^{t} K(\tau)\,\mathrm{d}\tau\Bigr)
+      \qquad \forall\, t \in [t_0, t_1].
+    \] -/)
+  (proof := /-- Both are integral solutions on $[t_0, t_1]$
+    (\cref{thm:continuousSystem-isTrajectoryOn-Icc-iff-isIntegralSolution}), and since both stay
+    in $S$, the Lipschitz bound is the hypothesis of
+    \cref{thm:isIntegralSolution-norm-sub-le-mul-exp-integral}. -/)]
+theorem IsTrajectoryOn.dist_le_mul_exp_integral {K : ℝ → NNReal} {t₀ t₁ : ℝ} {S : Set E}
+    (hK : IntervalIntegrable (fun t => (K t : ℝ)) volume t₀ t₁)
+    (hx : s.IsTrajectoryOn u x (Icc t₀ t₁)) (hy : s.IsTrajectoryOn u y (Icc t₀ t₁))
+    (hL : ∀ t ∈ Ioo t₀ t₁, LipschitzOnWith (K t) (s.vectorField u t) S)
+    (hxS : MapsTo x (Icc t₀ t₁) S) (hyS : MapsTo y (Icc t₀ t₁) S) :
+    ∀ t ∈ Icc t₀ t₁, dist (x t) (y t) ≤ dist (x t₀) (y t₀) * Real.exp (∫ τ in t₀..t, K τ) := by
+  intro t ht
+  have hle := ht.1.trans ht.2
+  simpa only [dist_eq_norm] using IsIntegralSolution.norm_sub_le_mul_exp_integral hK
+    ((isTrajectoryOn_Icc_iff_isIntegralSolution hle).1 hx)
+    ((isTrajectoryOn_Icc_iff_isIntegralSolution hle).1 hy)
+    (fun r hr => (hL r hr).norm_sub_le (hxS (Ioo_subset_Icc_self hr))
+      (hyS (Ioo_subset_Icc_self hr))) t ht
+
 /-- **Grönwall separation of trajectories.**  If `x ↦ F(t, x, u(t))` is `K`-Lipschitz on a set
 `S` for every `t ∈ (t₀, t₁)`, two trajectories on `[t₀, t₁]` that stay in `S` separate at most
 exponentially: `‖x(t) - y(t)‖ ≤ ‖x(t₀) - y(t₀)‖ e^{K(t - t₀)}`.  No regularity in time is
@@ -1216,22 +1294,16 @@ the unperturbed case. -/
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), continuous dependence on initial
     conditions, in the unperturbed case. -/)
-  (proof := /-- Both are integral solutions on $[t_0, t]$
-    (\cref{thm:continuousSystem-isTrajectoryOn-Icc-iff-isIntegralSolution}), and since both stay
-    in $S$, the Lipschitz bound is the hypothesis of
-    \cref{thm:isIntegralSolution-norm-sub-le-mul-exp}. -/)]
+  (proof := /-- \cref{thm:continuousSystem-isTrajectoryOn-dist-le-mul-exp-integral} with a constant
+    rate. -/)]
 theorem IsTrajectoryOn.dist_le_mul_exp {K : NNReal} {t₀ t₁ : ℝ} {S : Set E}
     (hx : s.IsTrajectoryOn u x (Icc t₀ t₁)) (hy : s.IsTrajectoryOn u y (Icc t₀ t₁))
     (hL : ∀ t ∈ Ioo t₀ t₁, LipschitzOnWith K (s.vectorField u t) S)
     (hxS : MapsTo x (Icc t₀ t₁) S) (hyS : MapsTo y (Icc t₀ t₁) S) :
-    ∀ t ∈ Icc t₀ t₁, dist (x t) (y t) ≤ dist (x t₀) (y t₀) * Real.exp (K * (t - t₀)) := by
-  intro t ht
-  have hle := ht.1.trans ht.2
-  simpa only [dist_eq_norm] using IsIntegralSolution.norm_sub_le_mul_exp K.coe_nonneg hle
-    ((isTrajectoryOn_Icc_iff_isIntegralSolution hle).1 hx)
-    ((isTrajectoryOn_Icc_iff_isIntegralSolution hle).1 hy)
-    (fun r hr => (hL r hr).norm_sub_le (hxS (Ioo_subset_Icc_self hr))
-      (hyS (Ioo_subset_Icc_self hr))) t ht
+    ∀ t ∈ Icc t₀ t₁, dist (x t) (y t) ≤ dist (x t₀) (y t₀) * Real.exp (K * (t - t₀)) :=
+  fun t ht => by
+    simpa [mul_comm (K : ℝ)] using
+      hx.dist_le_mul_exp_integral (K := fun _ => K) intervalIntegrable_const hy hL hxS hyS t ht
 
 /-- **Locally Lipschitz systems have unique solutions on a region.**  If every point of `D` has a
 neighbourhood within `D` on which `x ↦ F(t, x, u(t))` is Lipschitz, with a constant uniform in

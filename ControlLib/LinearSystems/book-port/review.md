@@ -480,3 +480,31 @@ Results whose statement changed by more than the notation:
 
 Other names changed only in their norm part: `matNorm2` → `opNorm_two`, `matNormInf` → `opNorm_top`,
 `sqrt_dotProduct` → `lpNorm_two`, and the blueprint labels with them.
+
+## 8. Trajectories and the state transition matrix
+
+`stateTransitionMatrix` no longer needs a continuous `A`: integrable between the times involved is enough. The definitions
+did not change. New general lemmas:
+
+- [ ] `IsTrajectoryOn.hasDerivWithinAt` · [Continuous.lean:772](../../Systems/Continuous.lean#L772): a trajectory on an interval has derivative `F(t, x(t), u(t))` at every time where the field along it is continuous
+- [ ] `isTrajectoryOn_of_hasDerivWithinAt_off_countable` · [Continuous.lean:729](../../Systems/Continuous.lean#L729): continuous, with the right derivative off a countable set, and integrable field ⇒ trajectory
+- [ ] `IsTrajectoryOn.dist_le_mul_exp_integral` · [Continuous.lean:1265](../../Systems/Continuous.lean#L1265): `‖x(t) - y(t)‖ ≤ ‖x(t₀) - y(t₀)‖ exp ∫ K` for a Lipschitz constant `K(t)` integrable in time
+- [ ] `ContinuousLTV.IsTrajectoryOn.add` · [Continuous.lean:217](../Continuous.lean#L217): superposition, with no condition on the coefficients
+- [ ] `ContinuousLTV.IsTrajectoryOn.const_smul` · [Continuous.lean:241](../Continuous.lean#L241): scalar multiples
+- [ ] `IsIntegralSolution.norm_sub_le_mul_exp_integral` · [ODE_properties.lean:118](../../ODEs/ODE_properties.lean#L118): the same bound for integral solutions
+- [ ] `IsIntegralSolution.eqOn_of_norm_sub_le` · [ODE_properties.lean:187](../../ODEs/ODE_properties.lean#L187): uniqueness, forward and backward in time
+- [ ] `isIntegralSolution_stateTransitionMatrix` · [PeanoBaker.lean:174](../../ODEs/PeanoBaker.lean#L174): `Φ(t, t₀) = 1 + ∫ A(s) Φ(s, t₀) ds`, for `t` on either side of `t₀`
+- [ ] `continuousOn_stateTransitionMatrix` · [PeanoBaker.lean:320](../../ODEs/PeanoBaker.lean#L320): `Φ(·, t₀)` is continuous
+- [ ] `hasDerivWithinAt_integral_of_continuousWithinAt` · [Integrals.lean:159](../../Analysis/Integrals.lean#L159): a primitive is differentiable where the function is continuous
+- [ ] `LocallyIntegrableOn.intervalIntegrable` · [Integrals.lean:139](../../Analysis/Integrals.lean#L139): locally integrable on an interval ⇒ integrable between any two of its points
+- [ ] `integral_mul_pow_primitive` · [AbsolutelyContinuous.lean:364](../../Analysis/AbsolutelyContinuous.lean#L364): `∫ g Gᵏ = G^(k+1) / (k+1)` for the primitive `G` of an integrable `g`
+
+Statements that changed:
+
+- [ ] `hasDerivAt_stateTransitionMatrix` and `hasDerivAt_stateTransitionMatrix_snd` are now `hasDerivWithinAt_…`: `A` locally integrable on an interval, derivative at each time where `A` is continuous.
+- [ ] `stateTransitionMatrix_mul` and `stateTransitionMatrix_mul_swap`: `A` integrable between the times, no longer continuous on `ℝ`.
+- [ ] `norm_peanoBakerTerm_le`, `summable_peanoBakerTerm`, `norm_stateTransitionMatrix_le`: `A` integrable, with `|∫ ‖A‖|` in place of `M |t - t₀|`. They no longer cover an `A` that is bounded but not measurable.
+- [ ] `continuous_peanoBakerTerm` is now `continuousOn_peanoBakerTerm`: `A` integrable between `t₀` and `t₁`.
+- [ ] `ODE_solution_unique_linear`: integral solutions on a segment, `L` integrable; was classical solutions on all of `ℝ`, `L` continuous.
+- [ ] `IsIntegralSolution.norm_sub_le_mul_exp`: the hypotheses `0 ≤ K` and `a ≤ b` are gone.
+- [ ] `IsPiecewiseContinuousOn.intervalIntegrable`: values in any normed space; was `ℝ`.

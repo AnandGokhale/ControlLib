@@ -10,6 +10,8 @@ public import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 public import Mathlib.Analysis.SpecialFunctions.Integrability.Basic
 public import Mathlib.MeasureTheory.Function.LpSeminorm.Basic
 public import Mathlib.MeasureTheory.Measure.Count
+public import Mathlib.MeasureTheory.Function.LocallyIntegrable
+public import ControlLib.Analysis.OrderTopology
 
 public import Architect
 import Mathlib.MeasureTheory.Integral.Prod
@@ -126,7 +128,47 @@ lemma Continuous.intervalIntegrable_comp {t₀ t₁ : ℝ}
 
 
 
+/-- A function that is locally integrable on an interval is integrable between any two of its
+points. -/
+@[blueprint "lem:locallyIntegrableOn-intervalIntegrable"
+  (title := "Local integrability gives integrability on segments")
+  (latexEnv := "lemma")
+  (statement := /-- Let $I \subseteq \mathbb{R}$ be an interval and $f$ locally integrable on
+    $I$.  Then $f$ is integrable between $a$ and $b$ for all $a, b \in I$. -/)
+  (proof := /-- The segment between $a$ and $b$ is compact and lies in $I$. -/)]
+lemma MeasureTheory.LocallyIntegrableOn.intervalIntegrable {E : Type*} [NormedAddCommGroup E]
+    {f : ℝ → E} {I : Set ℝ} {a b : ℝ} (hf : LocallyIntegrableOn f I) (hI : I.OrdConnected)
+    (ha : a ∈ I) (hb : b ∈ I) : IntervalIntegrable f volume a b :=
+  (hf.integrableOn_compact_subset (hI.uIcc_subset ha hb) isCompact_uIcc).intervalIntegrable
+
 /-! ## The primitive of a continuous function -/
+
+/-- **The primitive of an integrable function is differentiable where the function is
+continuous.**  On an interval `I` containing `t₀`, if `g` is integrable from `t₀` to every point of
+`I` and is continuous within `I` at `t`, then `z ↦ ∫ s in t₀..z, g s` has derivative `g t` within
+`I` at `t`.  Nothing is asked of `g` at the other points. -/
+@[blueprint "lem:hasDerivWithinAt-integral-of-continuousWithinAt"
+  (title := "Differentiating a primitive at a point of continuity")
+  (latexEnv := "lemma")
+  (statement := /-- Let $I \subseteq \mathbb{R}$ be an interval, $t_0, t \in I$, and let $g$ be
+    integrable between $t_0$ and every point of $I$.  If the restriction of $g$ to $I$ is
+    continuous at $t$, then $z \mapsto \int_{t_0}^{z} g(s)\,\mathrm{d}s$ has derivative $g(t)$
+    within $I$ at $t$. -/)
+  (proof := /-- Near $t$, $I$ agrees with a segment contained in $I$
+    (\cref{lem:exists-Icc-mem-nhdsWithin}), where the fundamental theorem of calculus applies. -/)]
+lemma hasDerivWithinAt_integral_of_continuousWithinAt {E : Type*} [NormedAddCommGroup E]
+    [NormedSpace ℝ E] [CompleteSpace E] {g : ℝ → E} {I : Set ℝ} {t₀ t : ℝ} (hI : I.OrdConnected)
+    (hg : ∀ z ∈ I, IntervalIntegrable g volume t₀ z) (ht : t ∈ I)
+    (hgt : ContinuousWithinAt g I t) :
+    HasDerivWithinAt (fun z => ∫ s in t₀..z, g s) (g t) I t := by
+  obtain ⟨a, ha, b, hb, hab, h_near⟩ := exists_Icc_mem_nhdsWithin ht
+  have : Fact (t ∈ Icc a b) := ⟨hab⟩
+  have h_int : IntegrableOn g (Icc a b) :=
+    (intervalIntegrable_iff_integrableOn_Icc_of_le (hab.1.trans hab.2)).1
+      ((hg a ha).symm.trans (hg b hb))
+  exact (integral_hasDerivWithinAt_right (hg t ht)
+    ⟨Icc a b, self_mem_nhdsWithin, h_int.aestronglyMeasurable⟩
+    (hgt.mono (hI.out ha hb))).mono_of_mem_nhdsWithin h_near
 
 /-- The primitive `x ↦ ∫ τ in a..x, μ τ` of a continuous `μ` has derivative `μ t` at every
     interior point of `[a, b]`. A packaging of the fundamental theorem of calculus that supplies

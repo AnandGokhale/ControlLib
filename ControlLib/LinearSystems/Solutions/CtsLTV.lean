@@ -62,7 +62,9 @@ lemma stateTransition_eq_exp_of_const (s : ContinuousLTV E U Y) {A : E →L[ℝ]
 lemma hasDerivAt_stateTransition (s : ContinuousLTV E U Y) (hA : Continuous s.A) (t t₀ : ℝ) :
     HasDerivAt (fun t => s.stateTransition t t₀)
       (s.A t * s.stateTransition t t₀) t :=
-  hasDerivAt_stateTransitionMatrix hA t t₀
+  (hasDerivWithinAt_stateTransitionMatrix Set.ordConnected_univ
+    (hA.locallyIntegrable.locallyIntegrableOn _) trivial trivial hA.continuousWithinAt).hasDerivAt
+    Filter.univ_mem
 
 /-- **The derivative in the initial time**, read on the system:
 `∂Φ(t, τ)/∂τ = -Φ(t, τ) A(τ)`. -/
@@ -70,7 +72,9 @@ lemma hasDerivAt_stateTransition_snd (s : ContinuousLTV E U Y) (hA : Continuous 
     (t τ : ℝ) :
     HasDerivAt (fun σ => s.stateTransition t σ)
       (-(s.stateTransition t τ * s.A τ)) τ :=
-  hasDerivAt_stateTransitionMatrix_snd hA t τ
+  (hasDerivWithinAt_stateTransitionMatrix_snd Set.ordConnected_univ
+    (hA.locallyIntegrable.locallyIntegrableOn _) trivial trivial hA.continuousWithinAt).hasDerivAt
+    Filter.univ_mem
 
 /-- **The semigroup property**, on states: `Φ(t, σ) Φ(σ, τ) x = Φ(t, τ) x`, for all times in any
 order. -/
@@ -82,7 +86,8 @@ order. -/
 lemma stateTransition_comp (s : ContinuousLTV E U Y) (hA : Continuous s.A) (t σ τ : ℝ)
     (x : E) :
     s.stateTransition t σ (s.stateTransition σ τ x) = s.stateTransition t τ x :=
-  DFunLike.congr_fun (stateTransitionMatrix_mul hA t σ τ) x
+  DFunLike.congr_fun (stateTransitionMatrix_mul (hA.intervalIntegrable _ _)
+    (hA.intervalIntegrable _ _)) x
 
 /-- The semigroup property as a product of operators: `Φ(t, σ) Φ(σ, τ) = Φ(t, τ)`. -/
 lemma stateTransition_mul (s : ContinuousLTV E U Y) (hA : Continuous s.A) (t σ τ : ℝ) :
@@ -111,8 +116,8 @@ theory reaches the stability theory. -/
     trajectory (\cref{def:continuousLTV-isTrajectory}) under zero input.
 
     Reference: Hespanha, \emph{Linear Systems Theory} (2nd ed.), Chapter 5, Theorem 5.1. -/)
-  (proof := /-- Apply \cref{thm:hasDerivAt-stateTransitionMatrix} to the fixed state $x_0$: the
-    homogeneous response is a classical solution, hence a trajectory
+  (proof := /-- Apply \cref{thm:hasDerivWithinAt-stateTransitionMatrix} to the fixed state $x_0$:
+    the homogeneous response is a classical solution, hence a trajectory
     (\cref{thm:continuousLTV-isTrajectory-zero-iff-isIntegralCurve}). -/)]
 theorem isTrajectory_homogeneousResponse (s : ContinuousLTV E U Y)
     (hA : Continuous s.A) (t₀ : ℝ) (x₀ : E) :
@@ -150,8 +155,8 @@ The integrating factor: along a trajectory `x`, `Φ(t₀, r) x(r)` has derivativ
     (\cref{thm:continuousLTV-isTrajectoryOn-zero-iff-isIntegralCurveOn}), so
     $r \mapsto \Phi(t_0, r)\,\varphi(r)$ has derivative
     $-\Phi(t_0, r) A(r) \varphi(r) + \Phi(t_0, r) A(r) \varphi(r) = 0$
-    (\cref{thm:hasDerivAt-stateTransitionMatrix-snd}), so it is constant on $[t_0, t_1]$, equal
-    to $\varphi(t_0)$.  Apply $\Phi(t, t_0)$ and use
+    (\cref{thm:hasDerivWithinAt-stateTransitionMatrix-snd}), so it is constant on $[t_0, t_1]$,
+    equal to $\varphi(t_0)$.  Apply $\Phi(t, t_0)$ and use
     \cref{thm:continuousLTV-stateTransition-comp}. -/)]
 theorem eq_homogeneousResponse_of_isTrajectoryOn (s : ContinuousLTV E U Y)
     (hA : Continuous s.A) {x : ℝ → E} {t₀ t₁ : ℝ}
@@ -256,7 +261,7 @@ semigroup property under the integral. Then the product rule gives
   (proof := /-- By the semigroup property (\cref{thm:continuousLTV-stateTransition-comp}),
     $x(t) = \Phi(t, t_0)\,w(t)$ with
     $w(t) = x_0 + \int_{t_0}^{t} \Phi(t_0, \tau) B(\tau) u(\tau)\,d\tau$.  Differentiate the
-    product: $\Phi(\cdot, t_0)$ by \cref{thm:hasDerivAt-stateTransitionMatrix}, and $w$ by the
+    product: $\Phi(\cdot, t_0)$ by \cref{thm:hasDerivWithinAt-stateTransitionMatrix}, and $w$ by the
     fundamental theorem of calculus. -/)]
 theorem isIntegralCurve_forcedResponse (s : ContinuousLTV E U Y) (hA : Continuous s.A)
     (hB : Continuous s.B) {u : ℝ → U} (hu : Continuous u) (t₀ : ℝ)

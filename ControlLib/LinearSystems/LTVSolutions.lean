@@ -22,8 +22,8 @@ Floquet's theorem.
 
 George Pappas's statements and proofs, copied from LinearSystems. Solutions here are George's
 classical solutions (`IsLTVSolutionOn`), for `A` piecewise continuous on an interval, and his
-state transition matrix `stm` is his Peano–Baker series with entrywise integrals; ControlLib's
-`stateTransitionMatrix` (the same series) and Carathéodory trajectories assume continuous `A`.
+state transition matrix `stm` is his Peano–Baker series with entrywise integrals; it is the same
+series as ControlLib's `stateTransitionMatrix`, whose theory covers locally integrable `A`.
 See the book-port technical-debt notes.
 -/
 
@@ -198,13 +198,18 @@ theorem IsPiecewiseContinuousOn.exists_bound {I : Set ℝ} {f : ℝ → ℝ}
     exact ⟨{y | |f y| < |f x| + 1}, h1, ⟨|f x| + 1, fun y hy => le_of_lt hy⟩⟩
 
 open Set in
-/-- Library lemma (used from l08 on): a piecewise continuous real function is interval integrable
-on every `[a, b] ⊆ I`. -/
-theorem IsPiecewiseContinuousOn.intervalIntegrable {I : Set ℝ} {f : ℝ → ℝ}
-    (hf : IsPiecewiseContinuousOn I f) {a b : ℝ} (hab : Set.uIcc a b ⊆ I) :
+/-- A piecewise continuous function with values in a normed space is interval integrable on every
+segment contained in `I`. -/
+theorem IsPiecewiseContinuousOn.intervalIntegrable {E : Type*} [NormedAddCommGroup E] {I : Set ℝ}
+    {f : ℝ → E} (hf : IsPiecewiseContinuousOn I f) {a b : ℝ} (hab : Set.uIcc a b ⊆ I) :
     IntervalIntegrable f volume a b := by
   rw [intervalIntegrable_iff']
-  obtain ⟨C, hC⟩ := hf.exists_bound (a := min a b) (b := max a b) hab
+  obtain ⟨C, hC⟩ := IsPiecewiseContinuousOn.exists_bound (f := fun x => ‖f x‖)
+    (fun a b => by
+      obtain ⟨S, hc, hl⟩ := hf a b
+      exact ⟨S, fun t ht hS => (hc t ht hS).norm, fun s hs hsI =>
+        (hl s hs hsI).imp (fun ⟨l, hl'⟩ => ⟨‖l‖, hl'.norm⟩) fun ⟨r, hr'⟩ => ⟨‖r‖, hr'.norm⟩⟩)
+    (a := min a b) (b := max a b) hab
   obtain ⟨S, hc, -⟩ := hf (min a b) (max a b)
   have hS : volume (↑S : Set ℝ) = 0 := S.finite_toSet.measure_zero _
   refine IntegrableOn.congr_set_ae ?_ (sdiff_null_ae_eq_self (s := uIcc a b) hS).symm
@@ -214,7 +219,7 @@ theorem IsPiecewiseContinuousOn.intervalIntegrable {I : Set ℝ} {f : ℝ → �
     exact (hc x ⟨hab hx.1, hx.1⟩ hx.2).mono (sdiff_subset.trans hab)
   · exact (measure_mono sdiff_subset).trans_lt measure_Icc_lt_top
   · exact ae_restrict_of_forall_mem (measurableSet_uIcc.diff S.finite_toSet.measurableSet)
-      fun x hx => by simpa [Real.norm_eq_abs] using hC x hx.1
+      fun x hx => by simpa using hC x hx.1
 
 /-- Library lemma (used from l08 on): composing with a continuous map preserves piecewise
 continuity. -/

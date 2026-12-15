@@ -185,8 +185,12 @@ continuous on an interval:
 - `matIntegral` (entrywise) vs Mathlib's `∫ s in a..b, M s`.
 - `exists_Icc_mem_nhdsWithin_real` vs ControlLib's `exists_Icc_mem_nhdsWithin`.
 
-**To fix:** generalize ControlLib's `stateTransitionMatrix` lemmas from `Continuous A` to
-piecewise-continuous (locally integrable) `A` on an interval, then derive George's statements from
+**Done (2026-12-15):** ControlLib's `stateTransitionMatrix` lemmas hold for locally integrable `A`
+on an interval, and `ContinuousSystem` has the lemmas relating classical solutions with jumps to
+trajectories (`isTrajectoryOn_of_hasDerivWithinAt_off_countable`, `IsTrajectoryOn.hasDerivWithinAt`).
+`Solutions/CtsLTV.lean` and the files above it still assume `Continuous s.A`.
+
+**To fix:** weaken `Continuous s.A` in `Solutions/CtsLTV.lean` and its users, then derive George's statements from
 them and make `stm` an abbreviation of `stateTransitionMatrix`. Prove `matIntegral M a b =
 ∫ s in a..b, M s` for interval-integrable `M` and drop `matIntegral`. Reindex `dtSTM` to ℕ or
 generalize `discStateTransitionMatrix` to ℤ. State `IsPiecewiseContinuous` as

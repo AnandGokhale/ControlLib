@@ -117,6 +117,10 @@ class $\mathcal{KL}$ construction of the chapter on comparison functions.
 
 \inputleannode{lem:intervalIntegrable-comp}
 
+\inputleannode{lem:locallyIntegrableOn-intervalIntegrable}
+
+\inputleannode{lem:hasDerivWithinAt-integral-of-continuousWithinAt}
+
 \inputleannode{lem:hasDerivAt-integral}
 
 \inputleannode{lem:continuousOn-hasDerivAt-integral-left}
@@ -194,6 +198,8 @@ function of an absolutely continuous curve.
 \inputleannode{lem:ordConnected-ae-mem-interior}
 
 \inputleannode{lem:hasDerivAt-abs-le-norm-of-norm}
+
+\inputleannode{lem:integral-mul-pow-primitive}
 
 \inputleannode{lem:absolutelyContinuousOnInterval-sub-le-integral-of-deriv-le}
 
@@ -2027,7 +2033,11 @@ perturbations, separate no faster than exponentially — at a rate fixed by the 
 of the field. Everything downstream that needs uniqueness gets it from here, by taking the two
 solutions to agree initially and the perturbation to vanish, which collapses the bound to zero.
 
+\inputleannode{thm:isIntegralSolution-norm-sub-le-mul-exp-integral}
+
 \inputleannode{thm:isIntegralSolution-norm-sub-le-mul-exp}
+
+\inputleannode{thm:isIntegralSolution-eqOn-of-norm-sub-le}
 
 \inputleannode{thm:continuous-dependence-ODE}
 
@@ -2121,21 +2131,21 @@ constructs the state transition matrix $\Phi(t,t_0)$ as the Peano--Baker series 
 Theorem 5.1: $\Phi$ solves $\dot\Phi(t,t_0) = A(t)\Phi(t,t_0)$ with $\Phi(t_0,t_0) = 1$, and
 consequently $x(t) := \Phi(t,t_0)x_0$ solves $\dot x = A(t)x$, $x(t_0) = x_0$.
 
-\emph{Standing hypothesis.} Throughout this section $A$ is continuous. The term-wise estimates
-additionally assume a bound $\|A(s)\| \le M$ on the segment between the two times named; the
-results about $\Phi$ itself need none, since $A$ is bounded on every compact interval.
+\emph{Standing hypothesis.} Throughout this section $A$ is integrable between the times
+involved, so it may jump; a piecewise-continuous $A$ qualifies. Then $\Phi(\cdot,t_0)$ solves the
+equation in integral form, and it is differentiable at every time at which $A$ is continuous.
 
 \inputleannode{def:peanoBakerTerm}
 
 \inputleannode{def:stateTransitionMatrix}
 
-\inputleannode{lem:continuous-peanoBakerTerm}
+\inputleannode{lem:continuousOn-peanoBakerTerm}
 
 \inputleannode{lem:norm-peanoBakerTerm-le}
 
 \inputleannode{lem:summable-peanoBakerTerm}
 
-\inputleannode{thm:hasDerivAt-stateTransitionMatrix}
+\inputleannode{thm:isIntegralSolution-stateTransitionMatrix}
 
 \inputleannode{thm:stateTransitionMatrix-self}
 
@@ -2152,7 +2162,11 @@ value problem must agree, and each identity below is an instance of that.
 
 \inputleannode{thm:stateTransitionMatrix-mul-swap}
 
-\inputleannode{thm:hasDerivAt-stateTransitionMatrix-snd}
+\inputleannode{lem:continuousOn-stateTransitionMatrix}
+
+\inputleannode{thm:hasDerivWithinAt-stateTransitionMatrix}
+
+\inputleannode{thm:hasDerivWithinAt-stateTransitionMatrix-snd}
 
 \inputleannode{lem:norm-stateTransitionMatrix-le}
 
@@ -2268,11 +2282,16 @@ equations, so the integral-form tools there apply to it with no continuity assum
 \inputleannode{lem:continuousSystem-isTrajectoryOn-map-eq-of-map-vectorField-eq-zero}
 
 The classical solutions, differentiable with $\dot x(t) = F(t, x(t), u(t))$, are trajectories as
-soon as the field is integrable along them.  Conversely, a trajectory along which the field is
-continuous is classical, so for a continuous field the two notions coincide
+soon as the field is integrable along them, even if the derivative is missing at countably many
+times.  Conversely, a trajectory has this derivative at every time at which the field along it is
+continuous, so a trajectory along which the field is continuous everywhere is classical, so for a continuous field the two notions coincide
 (\cref{thm:continuousSystem-isTrajectoryOn-iff-isIntegralCurveOn}).
 
+\inputleannode{lem:continuousSystem-isTrajectoryOn-of-hasDerivWithinAt-off-countable}
+
 \inputleannode{lem:continuousSystem-isTrajectoryOn-of-isIntegralCurveOn}
+
+\inputleannode{lem:continuousSystem-isTrajectoryOn-hasDerivWithinAt}
 
 \inputleannode{lem:continuousSystem-isTrajectoryOn-isIntegralCurveOn}
 
@@ -2334,6 +2353,8 @@ taken. Theorems that need either property assume it.
 \inputleannode{def:continuousSystem-hasUniqueSolutionsOn}
 
 \inputleannode{def:continuousSystem-hasUniqueSolutions}
+
+\inputleannode{thm:continuousSystem-isTrajectoryOn-dist-le-mul-exp-integral}
 
 \inputleannode{thm:continuousSystem-isTrajectoryOn-dist-le-mul-exp}
 
@@ -3458,6 +3479,10 @@ chapter, by definition.
 \inputleannode{def:continuousLTV-isTrajectoryOn}
 
 \inputleannode{def:continuousLTV-isTrajectory}
+
+\inputleannode{lem:continuousLTV-isTrajectoryOn-add}
+
+\inputleannode{lem:continuousLTV-isTrajectoryOn-const-smul}
 
 \inputleannode{thm:continuousLTV-isTrajectoryOn-iff-isIntegralCurveOn}
 
