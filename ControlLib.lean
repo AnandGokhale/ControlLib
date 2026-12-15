@@ -155,6 +155,7 @@ public import ControlLib.LinearSystems.Observers
 public import ControlLib.LinearSystems.OutputRegulation
 public import ControlLib.LinearSystems.SingularValueDecomposition
 public import ControlLib.LinearSystems.StateFeedback
+public import ControlLib.LinearSystems.StochasticLQ
 public import ControlLib.LinearSystems.SystemModels
 public import ControlLib.LinearSystems.Solutions.CtsLTI
 public import ControlLib.LinearSystems.Solutions.CtsLTV
