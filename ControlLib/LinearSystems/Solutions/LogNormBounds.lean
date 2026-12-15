@@ -51,97 +51,107 @@ namespace ContinuousLTV
 variable {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
   [NormedAddCommGroup U] [NormedSpace ℝ U] [NormedAddCommGroup Y] [NormedSpace ℝ Y]
 
+omit [CompleteSpace E] in
+/-- The log norm of an integrable family of operators is integrable: `|μ(A)| ≤ ‖A‖`. -/
+@[blueprint "lem:intervalIntegrable-logNorm"
+  (title := "The log norm of an integrable family of operators is integrable")
+  (latexEnv := "lemma")
+  (statement := /-- If the bounded linear operators $A(t)$ are integrable in $t$ between $a$ and
+    $b$, so is $t \mapsto \mu(A(t))$ (\cref{def:logNorm}). -/)
+  (proof := /-- $\mu$ is continuous and $|\mu(A)| \le \|A\|$. -/)]
+lemma _root_.IntervalIntegrable.logNorm {A : ℝ → E →L[ℝ] E} {a b : ℝ}
+    (hA : IntervalIntegrable A volume a b) : IntervalIntegrable (fun t => μ (A t)) volume a b := by
+  have hle (T : E →L[ℝ] E) : ‖μ T‖ ≤ ‖T‖ := by
+    rcases subsingleton_or_nontrivial E with hE | hE
+    · simp [Subsingleton.elim T 0]
+    simpa using lipschitzWith_logNorm.dist_le_mul T 0
+  exact ⟨hA.1.norm.mono' (continuous_logNorm.comp_aestronglyMeasurable hA.1.1)
+      (ae_of_all _ fun _ => hle _),
+    hA.2.norm.mono' (continuous_logNorm.comp_aestronglyMeasurable hA.2.1)
+      (ae_of_all _ fun _ => hle _)⟩
+
 /-- **Coppel's inequality**: `‖Φ(t, t₀)‖ ≤ exp (∫_{t₀}^t μ(A(τ)) dτ)` for `t₀ ≤ t`. -/
 @[blueprint "thm:continuousLTV-norm-stateTransition-le"
   (title := "Coppel's inequality")
-  (statement := /-- For $A$ continuous and $t_0 \le t$, the state transition operator
+  (statement := /-- For $t_0 \le t$ and $A$ integrable on $[t_0, t]$, the state transition operator
     (\cref{def:continuousLTV-stateTransition}) satisfies
     \[ \|\Phi(t, t_0)\| \le \exp\Bigl( \int_{t_0}^{t} \mu(A(\tau)) \, d\tau \Bigr), \]
     for the log norm (\cref{def:logNorm}) of any norm on the state space.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~1.0),
     Section 2.4. -/)
-  (proof := /-- Let $x(r) = \Phi(r, t_0) x_0$, which is continuously differentiable with
-    $\dot x = A x$.  By Lumer's inequality (\cref{thm:regularPairing-pairing-le-logNorm}),
+  (proof := /-- Let $x(r) = \Phi(r, t_0) x_0$, which is absolutely continuous with
+    $\dot x = A x$ almost everywhere (\cref{thm:isTrajectoryOn-homogeneousResponse}).  By Lumer's
+    inequality (\cref{thm:regularPairing-pairing-le-logNorm}),
     $\pair{A x}{x} \le \mu(A) \|x\|^2$, so the exponential bound from a pairing bound
     (\cref{thm:norm-le-exp-integral-of-pairing-le}) gives
     $\|x(t)\| \le e^{\int_{t_0}^t \mu(A)} \|x_0\|$. -/)]
-theorem norm_stateTransition_le (s : ContinuousLTV E U Y) (hA : Continuous s.A) {t₀ t : ℝ}
-    (ht : t₀ ≤ t) : ‖s.stateTransition t t₀‖ ≤ exp (∫ τ in t₀..t, μ (s.A τ)) := by
+theorem norm_stateTransition_le (s : ContinuousLTV E U Y) {t₀ t : ℝ}
+    (hA : IntervalIntegrable s.A volume t₀ t) (ht : t₀ ≤ t) :
+    ‖s.stateTransition t t₀‖ ≤ exp (∫ τ in t₀..t, μ (s.A τ)) := by
   refine ContinuousLinearMap.opNorm_le_bound _ (exp_pos _).le fun x₀ => ?_
-  set x : ℝ → E := fun r => s.stateTransition r t₀ x₀
-  have hx (r : ℝ) : HasDerivAt x (s.A r (x r)) r := by
-    simpa using (s.hasDerivAt_stateTransition hA r t₀).clm_apply (hasDerivAt_const r x₀)
-  -- `x` is `C¹`, hence absolutely continuous
-  have hx_contDiff : ContDiff ℝ 1 x :=
-    contDiff_one_iff_deriv.2 ⟨fun r => (hx r).differentiableAt, by
-      rw [show deriv x = fun r => s.A r (x r) from funext fun r => (hx r).deriv]
-      exact hA.clm_apply (continuous_iff_continuousAt.2 fun r => (hx r).continuousAt)⟩
+  have hx := s.isTrajectoryOn_homogeneousResponse ordConnected_uIcc hA.locallyIntegrableOn_uIcc
+    left_mem_uIcc x₀
   -- the exponential bound for `x(r) = Φ(r, t₀) x₀`, whose pairing with `A x` is bounded by Lumer
-  simpa [x] using (RegularPairing.ofNorm E).norm_le_exp_integral_of_pairing_le (t₁ := t)
-    ((continuous_logNorm.comp hA).intervalIntegrable _ _)
-    hx_contDiff.contDiffOn.absolutelyContinuousOnInterval (ae_of_all _ fun r _ => hx r)
+  simpa using (RegularPairing.ofNorm E).norm_le_exp_integral_of_pairing_le
+    (w := fun r => s.A r (s.stateTransition r t₀ x₀)) hA.logNorm
+    (hx.absolutelyContinuousOnInterval subset_rfl)
+    (by
+      filter_upwards [hx.ae_hasDerivAt] with r hr hr_mem
+      simpa using hr (by rwa [uIcc_of_le ht, interior_Icc]))
     (ae_of_all _ fun r _ => (RegularPairing.ofNorm E).pairing_le_logNorm (s.A r) _) t
     (right_mem_Icc.2 ht)
 
 /-- **Coppel's lower inequality**: `exp (-∫_{t₀}^t μ(-A(τ)) dτ) ≤ ‖Φ(t, t₀)‖` for `t₀ ≤ t`. -/
 @[blueprint "thm:continuousLTV-le-norm-stateTransition"
   (title := "Coppel's lower inequality")
-  (statement := /-- For $A$ continuous, $t_0 \le t$ and a nonzero state space,
+  (statement := /-- For $t_0 \le t$, $A$ integrable on $[t_0, t]$ and a nonzero state space,
     \[ \exp\Bigl( -\int_{t_0}^{t} \mu(-A(\tau)) \, d\tau \Bigr) \le \|\Phi(t, t_0)\|. \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~1.0),
     Section 2.4. -/)
-  (proof := /-- As for \cref{thm:continuousLTV-norm-stateTransition-le}, with
-    $\pair{Ax}{x} \ge -\pair{-Ax}{x} \ge -\mu(-A) \|x\|^2$ (subadditivity of the pairing):
-    $e^{2N} \|x\|^2$ is nondecreasing, for
-    $N(r) = \int_{t_0}^r \mu(-A(\tau)) d\tau$. -/)]
-theorem le_norm_stateTransition [Nontrivial E] (s : ContinuousLTV E U Y) (hA : Continuous s.A)
-    {t₀ t : ℝ} (ht : t₀ ≤ t) : exp (-∫ τ in t₀..t, μ (-s.A τ)) ≤ ‖s.stateTransition t t₀‖ := by
-  have hμ : Continuous fun τ => μ (-s.A τ) := by fun_prop
-  set N : ℝ → ℝ := fun r => ∫ τ in t₀..r, μ (-s.A τ)
+  (proof := /-- Let $x(r) = \Phi(r, t_0) x_0$.  Run backward in time
+    (\cref{lem:isIntegralSolution-reflect}), $y(r) = x(t_0 + t - r)$ is a trajectory of
+    $\dot y = -A(t_0 + t - r)\,y$ from $x(t)$ to $x_0$, so
+    \cref{thm:continuousLTV-norm-stateTransition-le} gives
+    $\|x_0\| \le e^{\int_{t_0}^t \mu(-A)} \|x(t)\|$. -/)]
+theorem le_norm_stateTransition [Nontrivial E] (s : ContinuousLTV E U Y) {t₀ t : ℝ}
+    (hA : IntervalIntegrable s.A volume t₀ t) (ht : t₀ ≤ t) :
+    exp (-∫ τ in t₀..t, μ (-s.A τ)) ≤ ‖s.stateTransition t t₀‖ := by
   obtain ⟨x₀, hx₀⟩ := exists_ne (0 : E)
-  set x : ℝ → E := fun r => s.stateTransition r t₀ x₀
-  have hx (r : ℝ) : HasDerivAt x (s.A r (x r)) r := by
-    simpa using (s.hasDerivAt_stateTransition hA r t₀).clm_apply (hasDerivAt_const r x₀)
-  have hN (r : ℝ) : HasDerivAt (fun r => exp (2 * N r)) (exp (2 * N r) * (2 * μ (-s.A r))) r :=
-    ((hμ.integral_hasStrictDerivAt t₀ r).hasDerivAt.const_mul 2).exp
-  -- `-e^{2N} ‖x‖²` has a nonpositive right derivative, so `e^{2N t} ‖x t‖² ≥ ‖x₀‖²`
-  have hle : -(exp (2 * N t) * ‖x t‖ ^ 2) ≤ -‖x₀‖ ^ 2 :=
-    image_le_of_deriv_right_le_deriv_boundary
-    (f := fun r => -(exp (2 * N r) * ‖x r‖ ^ 2))
-    (f' := fun r => -(exp (2 * N r) * (2 * μ (-s.A r)) * ‖x r‖ ^ 2 +
-      exp (2 * N r) * (2 * ⟦s.A r (x r); x r⟧)))
-    (B := fun _ => -‖x₀‖ ^ 2) (B' := fun _ => 0)
-    (a := t₀) (b := t) ?_ ?_ ?_ continuousOn_const (fun r _ => hasDerivWithinAt_const _ _ _) ?_
-    (right_mem_Icc.2 ht)
-  rotate_left
-  · exact fun r _ =>
-      ((hN r).continuousAt.mul ((hx r).continuousAt.norm.pow 2)).neg.continuousWithinAt
-  · exact fun r _ => ((hN r).hasDerivWithinAt.mul (hasDerivWithinAt_Ioi_iff_Ici.1
-      (RegularPairing.hasDerivWithinAt_norm_sq (hx r).hasDerivWithinAt))).neg
-  · simp [N, x]
-  · intro r _
-    have h₁ := (RegularPairing.ofNorm E).pairing_le_logNorm (-s.A r) (x r)
-    have h₂ := (RegularPairing.ofNorm E).neg_ofNorm_neg_le (s.A r (x r)) (x r)
-    have he := exp_pos (2 * N r)
-    simp only [neg_apply] at h₁
-    nlinarith
-  -- `e^{-N t} ‖x₀‖ ≤ ‖x t‖ ≤ ‖Φ(t, t₀)‖ ‖x₀‖`
-  have hsq : (exp (-N t) * ‖x₀‖) ^ 2 ≤ ‖x t‖ ^ 2 := by
-    have h2 : exp (2 * N t) * exp (-N t) ^ 2 = 1 := by
-      rw [← exp_nat_mul, ← exp_add]; norm_num
-    have he := exp_pos (2 * N t)
-    nlinarith
-  have hxt := (pow_le_pow_iff_left₀ (by positivity) (norm_nonneg _) two_ne_zero).1 hsq
-  exact le_of_mul_le_mul_right (hxt.trans ((s.stateTransition t t₀).le_opNorm x₀))
-    (norm_pos_iff.2 hx₀)
+  have hx := s.isTrajectoryOn_homogeneousResponse ordConnected_uIcc hA.locallyIntegrableOn_uIcc
+    left_mem_uIcc x₀
+  -- run backward, `y(r) = Φ(t + t₀ - r, t₀) x₀` is a trajectory of `ẏ = -A(t + t₀ - r) y`
+  set s' : ContinuousLTV E U Y := { s with A := fun r => -s.A (t + t₀ - r) }
+  have hA' : IntervalIntegrable s'.A volume t₀ t := by
+    simpa [s'] using! (hA.symm.comp_sub_left (t + t₀)).neg
+  have hy : s'.IsTrajectoryOn 0 (fun r => s.stateTransition (t + t₀ - r) t₀ x₀) (Icc t₀ t) :=
+    (ContinuousSystem.isTrajectoryOn_Icc_iff_isIntegralSolution ht).2 <| by
+      simpa [s', IsIntegralSolution] using
+        (hx.isIntegralSolution (uIcc_comm t₀ t ▸ subset_rfl : uIcc t t₀ ⊆ uIcc t₀ t)).reflect
+  -- so `‖x₀‖ ≤ e^{∫ μ(-A)} ‖Φ(t, t₀) x₀‖`
+  have h_back := s'.eq_homogeneousResponse_of_isTrajectoryOn ordConnected_Icc
+    (uIcc_of_le ht ▸ hA'.locallyIntegrableOn_uIcc) hy (left_mem_Icc.2 ht) (right_mem_Icc.2 ht)
+  have h_int : ∫ τ in t₀..t, μ (s'.A τ) = ∫ τ in t₀..t, μ (-s.A τ) := by
+    simpa [s'] using intervalIntegral.integral_comp_sub_left (fun τ => μ (-s.A τ)) (t + t₀)
+      (a := t₀) (b := t)
+  simp only [add_sub_cancel_left, add_sub_cancel_right, stateTransition_self] at h_back
+  have hle : ‖x₀‖ ≤ exp (∫ τ in t₀..t, μ (-s.A τ)) * (‖s.stateTransition t t₀‖ * ‖x₀‖) :=
+    calc ‖x₀‖ = ‖s'.stateTransition t t₀ (s.stateTransition t t₀ x₀)‖ := congrArg _ h_back
+      _ ≤ ‖s'.stateTransition t t₀‖ * ‖s.stateTransition t t₀ x₀‖ :=
+        ContinuousLinearMap.le_opNorm _ _
+      _ ≤ _ := by
+        gcongr
+        · exact h_int ▸ s'.norm_stateTransition_le hA' ht
+        · exact ContinuousLinearMap.le_opNorm _ _
+  rw [exp_neg, inv_le_iff_one_le_mul₀' (exp_pos _)]
+  exact le_of_mul_le_mul_right (by simpa [mul_assoc] using hle) (norm_pos_iff.2 hx₀)
 
 /-- **The forced response under a log-norm bound**:
 `‖x(t)‖ ≤ e^{∫_{t₀}^t μ(A)} ‖x₀‖ + ∫_{t₀}^t e^{∫_τ^t μ(A)} ‖B(τ) u(τ)‖ dτ` for `t₀ ≤ t`. -/
 @[blueprint "thm:continuousLTV-norm-forcedResponse-le"
   (title := "Log-norm bound on the forced response")
-  (statement := /-- For $A$, $B$ and $u$ continuous and $t_0 \le t$, the forced response
+  (statement := /-- For $t_0 \le t$ and $A$ and $B u$ integrable on $[t_0, t]$, the forced response
     (\cref{def:forcedResponse}) from $x_0$ satisfies
     \[ \|x(t)\| \le e^{\int_{t_0}^t \mu(A)} \|x_0\|
       + \int_{t_0}^t e^{\int_\tau^t \mu(A)} \|B(\tau) u(\tau)\| \, d\tau. \]
@@ -151,37 +161,35 @@ theorem le_norm_stateTransition [Nontrivial E] (s : ContinuousLTV E U Y) (hA : C
   (proof := /-- The variation-of-constants formula and
     \cref{thm:continuousLTV-norm-stateTransition-le} for $\Phi(t, t_0)$ and each
     $\Phi(t, \tau)$. -/)]
-theorem norm_forcedResponse_le (s : ContinuousLTV E U Y) (hA : Continuous s.A)
-    (hB : Continuous s.B) {u : ℝ → U} (hu : Continuous u) {t₀ t : ℝ} (ht : t₀ ≤ t) (x₀ : E) :
+theorem norm_forcedResponse_le (s : ContinuousLTV E U Y) {u : ℝ → U} {t₀ t : ℝ}
+    (hA : IntervalIntegrable s.A volume t₀ t)
+    (hBu : IntervalIntegrable (fun τ => s.B τ (u τ)) volume t₀ t) (ht : t₀ ≤ t) (x₀ : E) :
     ‖s.forcedResponse u t₀ x₀ t‖ ≤ exp (∫ τ in t₀..t, μ (s.A τ)) * ‖x₀‖ +
       ∫ τ in t₀..t, exp (∫ σ in τ..t, μ (s.A σ)) * ‖s.B τ (u τ)‖ := by
-  have hμ : Continuous fun τ => μ (s.A τ) := by fun_prop
-  -- `τ ↦ ∫_τ^t μ(A)` is continuous
-  have hI : Continuous fun τ => ∫ σ in τ..t, μ (s.A σ) := by
-    rw [show (fun τ => ∫ σ in τ..t, μ (s.A σ)) = fun τ => -∫ σ in t..τ, μ (s.A σ) from
-      funext fun τ => intervalIntegral.integral_symm _ _]
-    exact (continuous_iff_continuousAt.2 fun τ =>
-      (hμ.integral_hasStrictDerivAt t τ).hasDerivAt.continuousAt).neg
   refine (norm_add_le _ _).trans (add_le_add ?_ ?_)
   · exact ((s.stateTransition t t₀).le_opNorm x₀).trans
       (mul_le_mul_of_nonneg_right (s.norm_stateTransition_le hA ht) (norm_nonneg _))
   · refine intervalIntegral.norm_integral_le_of_norm_le ht (ae_of_all _ fun τ hτ => ?_)
-      ((hI.rexp.mul (hB.clm_apply hu).norm).intervalIntegrable _ _)
+      (hBu.norm.continuousOn_mul (intervalIntegral.continuousOn_primitive_interval_left
+        ((intervalIntegrable_iff' (by simp)).1 hA.logNorm)).rexp)
+    have hAτ : IntervalIntegrable s.A volume τ t :=
+      hA.mono_set (uIcc_subset_uIcc_right (Icc_subset_uIcc (Ioc_subset_Icc_self hτ)))
     exact ((s.stateTransition t τ).le_opNorm _).trans
-      (mul_le_mul_of_nonneg_right (s.norm_stateTransition_le hA hτ.2) (norm_nonneg _))
+      (mul_le_mul_of_nonneg_right (s.norm_stateTransition_le hAτ hτ.2) (norm_nonneg _))
 
 /-- **Coppel's inequality for a constant `A`**: `‖Φ(t, t₀)‖ ≤ e^{μ(A)(t - t₀)}` for `t₀ ≤ t`. -/
 theorem norm_stateTransition_le_of_const (s : ContinuousLTV E U Y) {A : E →L[ℝ] E}
     (hA : ∀ τ, s.A τ = A) {t₀ t : ℝ} (ht : t₀ ≤ t) :
     ‖s.stateTransition t t₀‖ ≤ exp (μ A * (t - t₀)) := by
-  have h := s.norm_stateTransition_le (continuous_const.congr fun τ => (hA τ).symm) ht
+  have h := s.norm_stateTransition_le (t₀ := t₀) (t := t)
+    (by simp [funext hA]) ht
   simpa [hA, mul_comm] using h
 
 /-- **The forced response for a constant `A` with `μ(A) < 0`**: if `‖B(τ) u(τ)‖ ≤ β` on
 `[t₀, t]`, then `‖x(t)‖ ≤ e^{μ(A)(t - t₀)} ‖x₀‖ + β / (-μ(A))`. -/
 @[blueprint "thm:continuousLTV-norm-forcedResponse-le-of-const"
   (title := "Input-to-state bound for a contracting linear system")
-  (statement := /-- For a constant $A$ with $\mu(A) < 0$, $B$ and $u$ continuous, and
+  (statement := /-- For a constant $A$ with $\mu(A) < 0$, $B u$ integrable on $[t_0, t]$, and
     $\|B(\tau) u(\tau)\| \le \beta$ on $[t_0, t]$, the forced response from $x_0$ satisfies
     \[ \|x(t)\| \le e^{\mu(A)(t - t_0)} \|x_0\| + \frac{\beta}{-\mu(A)}. \]
 
@@ -191,10 +199,11 @@ theorem norm_stateTransition_le_of_const (s : ContinuousLTV E U Y) {A : E →L[�
     $\int_{t_0}^t e^{\mu(A)(t - \tau)} \beta \, d\tau
       = \beta \, \frac{1 - e^{\mu(A)(t - t_0)}}{-\mu(A)} \le \frac{\beta}{-\mu(A)}$. -/)]
 theorem norm_forcedResponse_le_of_const (s : ContinuousLTV E U Y) {A : E →L[ℝ] E}
-    (hA : ∀ τ, s.A τ = A) (hμ : μ A < 0) (hB : Continuous s.B) {u : ℝ → U} (hu : Continuous u)
-    {β : ℝ} {t₀ t : ℝ} (ht : t₀ ≤ t) (hβ : ∀ τ ∈ Icc t₀ t, ‖s.B τ (u τ)‖ ≤ β) (x₀ : E) :
+    (hA : ∀ τ, s.A τ = A) (hμ : μ A < 0) {u : ℝ → U} {β : ℝ} {t₀ t : ℝ}
+    (hBu : IntervalIntegrable (fun τ => s.B τ (u τ)) volume t₀ t) (ht : t₀ ≤ t)
+    (hβ : ∀ τ ∈ Icc t₀ t, ‖s.B τ (u τ)‖ ≤ β) (x₀ : E) :
     ‖s.forcedResponse u t₀ x₀ t‖ ≤ exp (μ A * (t - t₀)) * ‖x₀‖ + β / (-μ A) := by
-  have h := s.norm_forcedResponse_le (continuous_const.congr fun τ => (hA τ).symm) hB hu ht x₀
+  have h := s.norm_forcedResponse_le (by simp [funext hA]) hBu ht x₀
   simp only [hA, intervalIntegral.integral_const, smul_eq_mul] at h
   refine h.trans (add_le_add (by rw [mul_comm (t - t₀)]) ?_)
   -- `∫_{t₀}^t e^{μ (t - τ)} ‖B u‖ ≤ β ∫_{t₀}^t e^{μ (t - τ)} = β (1 - e^{μ (t - t₀)}) / (-μ)`
@@ -213,8 +222,7 @@ theorem norm_forcedResponse_le_of_const (s : ContinuousLTV E U Y) {A : E →L[�
   calc ∫ τ in t₀..t, exp ((t - τ) * μ A) * ‖s.B τ (u τ)‖
       ≤ ∫ τ in t₀..t, exp ((t - τ) * μ A) * β := by
         refine intervalIntegral.integral_mono_on ht
-          ((by fun_prop : Continuous fun τ => exp ((t - τ) * μ A)).mul
-            (hB.clm_apply hu).norm |>.intervalIntegrable _ _)
+          (hBu.norm.continuousOn_mul (by fun_prop))
           ((by fun_prop : Continuous fun τ => exp ((t - τ) * μ A) * β).intervalIntegrable _ _)
           fun τ hτ => mul_le_mul_of_nonneg_left (hβ τ hτ) (exp_pos _).le
     _ = β * ((1 - exp ((t - t₀) * μ A)) / (-μ A)) := by
@@ -224,39 +232,39 @@ theorem norm_forcedResponse_le_of_const (s : ContinuousLTV E U Y) {A : E →L[�
         nlinarith [exp_pos ((t - t₀) * μ A)]
 
 /-- **The log norm bounds the Dini derivative of the norm** along a trajectory of
-`ẋ = A(t) x + B(t) u(t)`: `D⁺‖x(t)‖ ≤ μ(A(t)) ‖x(t)‖ + ‖B(t) u(t)‖` at every `t ≥ t₀`, including the
-times where `‖x‖` is not differentiable.
+`ẋ = A(t) x + B(t) u(t)`: `D⁺‖x(t)‖ ≤ μ(A(t)) ‖x(t)‖ + ‖B(t) u(t)‖` at every `t ≥ t₀` at which `A`
+and `B u` are continuous, including the times where `‖x‖` is not differentiable.
 
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 3.14. -/
 @[blueprint "ctds:lemma:continuous-time-bounds:i"
   (title := "Dini derivative of the norm along a linear system")
-  (statement := /-- Let $A$ and $t \mapsto B(t)\,u(t)$ be continuous and let $x$ be a trajectory
-    of $\dot x = A(t) x + B(t) u(t)$ on $[t_0, \infty)$
-    (\cref{def:continuousLTV-isTrajectoryOn}).  Then, for all $t \ge t_0$, the upper right Dini
+  (statement := /-- Let $x$ be a trajectory of $\dot x = A(t) x + B(t) u(t)$ on $[t_0, \infty)$
+    (\cref{def:continuousLTV-isTrajectoryOn}).  Then, at every $t \ge t_0$ at which $A$ and
+    $t \mapsto B(t)\,u(t)$ are continuous within $[t_0, \infty)$, the upper right Dini
     derivative (\cref{def:diniDerivRight}) of $\|x\|$ satisfies
     \[ D^{+}\|x(t)\| \le \mu(A(t))\, \|x(t)\| + \|B(t)\,u(t)\|, \]
     for the log norm (\cref{def:logNorm}) of any norm on the state space.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2), Lemma~3.14. -/)
-  (proof := /-- By \cref{thm:continuousLTV-isTrajectoryOn-iff-isIntegralCurveOn} on
-    $[t_0, \infty)$, the trajectory is differentiable from the right with
+  (proof := /-- By \cref{lem:continuousSystem-isTrajectoryOn-hasDerivWithinAt}, the trajectory is
+    differentiable from the right at $t$ with
     $\dot x(t) = A(t) x(t) + B(t) u(t)$, so $r(h) = x(t+h) - x(t) - h \dot x(t)$ satisfies
     $\|r(h)\| = o(h)$.  By the triangle inequality and the definition of the induced norm,
     \[ \frac{\|x(t+h)\| - \|x(t)\|}{h}
       \le \frac{\|I + h A(t)\| - 1}{h} \|x(t)\| + \|B(t)\,u(t)\| + \frac{\|r(h)\|}{h}, \]
     and the $\limsup$ as $h \to 0^+$ of the right-hand side is
     $\mu(A(t)) \|x(t)\| + \|B(t)\,u(t)\|$ by the definition of the log norm. -/)]
-theorem diniDerivRight_norm_le (s : ContinuousLTV E U Y) (hA : Continuous s.A) {u : ℝ → U}
-    (hBu : Continuous fun τ => s.B τ (u τ))
-    {x : ℝ → E} {t₀ : ℝ}
+theorem diniDerivRight_norm_le (s : ContinuousLTV E U Y) {u : ℝ → U} {x : ℝ → E} {t₀ : ℝ}
     (hx : s.IsTrajectoryOn u x (Ici t₀))
-    {t : ℝ} (ht : t₀ ≤ t) :
+    {t : ℝ} (ht : t₀ ≤ t)
+    (hA : ContinuousWithinAt s.A (Ici t₀) t)
+    (hBu : ContinuousWithinAt (fun τ => s.B τ (u τ)) (Ici t₀) t) :
     D⁺ (fun τ => ‖x τ‖) t ≤ ((μ (s.A t) * ‖x t‖ + ‖s.B t (u t)‖ : ℝ) : EReal) := by
   set v := s.A t (x t) + s.B t (u t)
   -- the trajectory has right derivative `v = A(t) x(t) + B(t) u(t)` at `t`
   have hv : HasDerivWithinAt x v (Ici t) t :=
-    ((isTrajectoryOn_iff_isIntegralCurveOn hA.continuousOn hBu.continuousOn ordConnected_Ici).1
-      hx t ht).mono (Ici_subset_Ici.2 ht)
+    (hx.hasDerivWithinAt ordConnected_Ici ht
+      ((hA.clm_apply (hx.continuousOn ordConnected_Ici t ht)).add hBu)).mono (Ici_subset_Ici.2 ht)
   -- `(‖I + h A(t)‖ - ‖I‖) / h → μ(A(t))` as `h → 0⁺`: the definition of the log norm
   have hμ : Tendsto (fun h : ℝ => h⁻¹ * (‖(1 : E →L[ℝ] E) + h • s.A t‖ - ‖(1 : E →L[ℝ] E)‖))
       (nhdsWithin 0 (Ioi 0)) (nhds (μ (s.A t))) := by
@@ -294,14 +302,14 @@ theorem diniDerivRight_norm_le (s : ContinuousLTV E U Y) (hA : Continuous s.A) {
         exact (mul_lt_mul_of_pos_left (by simpa using hh) hpos).le
 
 /-- **The log norm bounds the logarithmic derivative of the norm**: along a trajectory of
-`ẋ = A(t) x`, at every time where `x(t) ≠ 0` and `‖x‖` is differentiable,
+`ẋ = A(t) x`, at every time where `x(t) ≠ 0`, `A` is continuous and `‖x‖` is differentiable,
 `d/dt log ‖x(t)‖ ≤ μ(A(t))`.
 
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Section 3.4.2. -/
 @[blueprint "ctds:lemma:continuous-time-bounds:log-derivative"
   (title := "Growth rate of the logarithm of the norm")
-  (statement := /-- Let $A$ be continuous and let $x$ be a trajectory of $\dot x = A(t) x$ on
-    $[t_0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}).  At every $t \ge t_0$ at which
+  (statement := /-- Let $x$ be a trajectory of $\dot x = A(t) x$ on $[t_0, \infty)$
+    (\cref{def:continuousLTV-isTrajectoryOn}).  At every $t \ge t_0$ at which $A$ is continuous,
     $x(t) \neq 0$ and $\tau \mapsto \|x(\tau)\|$ is differentiable,
     \[ \frac{d}{dt} \log \|x(t)\| \le \mu(A(t)). \]
 
@@ -311,16 +319,16 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Section 3.
     derivative, at most $\mu(A(t)) \|x(t)\|$ by \cref{ctds:lemma:continuous-time-bounds:i} with
     zero input; divide by $\|x(t)\| > 0$, since
     $\frac{d}{dt} \log \|x(t)\| = \frac{1}{\|x(t)\|} \frac{d}{dt} \|x(t)\|$. -/)]
-theorem deriv_log_norm_le_logNorm (s : ContinuousLTV E U Y) (hA : Continuous s.A) {x : ℝ → E}
-    {t₀ : ℝ}
+theorem deriv_log_norm_le_logNorm (s : ContinuousLTV E U Y) {x : ℝ → E} {t₀ : ℝ}
     (hx : s.IsTrajectoryOn 0 x (Ici t₀))
     {t : ℝ} (ht : t₀ ≤ t)
+    (hA : ContinuousWithinAt s.A (Ici t₀) t)
     (hxt : x t ≠ 0)
     (hdiff : DifferentiableAt ℝ (fun τ => ‖x τ‖) t) :
     deriv (fun τ => log ‖x τ‖) t ≤ μ (s.A t) := by
   have hderiv := hdiff.hasDerivAt
   -- `D⁺‖x(t)‖ ≤ μ(A(t)) ‖x(t)‖` with zero input, and `D⁺‖x(t)‖` is the derivative of `‖x‖`
-  have hle := s.diniDerivRight_norm_le hA (by simpa using continuous_const) hx ht
+  have hle := s.diniDerivRight_norm_le hx ht hA (by simpa using continuousWithinAt_const)
   simp only [hderiv.diniDeriv_eq.1, Pi.zero_apply, map_zero, norm_zero, add_zero,
     EReal.coe_le_coe_iff] at hle
   -- `d/dt log ‖x(t)‖ = (d/dt ‖x(t)‖) / ‖x(t)‖`
@@ -334,7 +342,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 3.14
 @[blueprint "ctds:lemma:continuous-time-bounds:iv:limsup"
   (title := "Asymptotic bound for a contracting linear system")
   (statement := /-- Let $A$ be constant with $\mu(A) < 0$ (\cref{def:logNorm}), let
-    $B$ and $u$ be continuous with $\|B(t)\,u(t)\|$ bounded above as $t \to +\infty$, and let
+    $\|B(t)\,u(t)\|$ be bounded above as $t \to +\infty$, and let
     $x$ be a trajectory of $\dot x = A x + B(t) u(t)$ on $[t_0, \infty)$
     (\cref{def:continuousLTV-isTrajectoryOn}).  Then
     \[ \limsup_{t \to +\infty} \|x(t)\| \le -\frac{1}{\mu(A)}
@@ -353,12 +361,11 @@ theorem limsup_norm_trajectory_le_of_const (s : ContinuousLTV E U Y) {A : E →L
     (hA : ∀ τ, s.A τ = A)
     (hμ : μ A < 0)
     {u : ℝ → U}
-    (hB : Continuous s.B) (hu : Continuous u)
     (hBu_bdd : IsBoundedUnder (· ≤ ·) atTop fun τ => ‖s.B τ (u τ)‖)
     {x : ℝ → E} {t₀ : ℝ}
     (hx : s.IsTrajectoryOn u x (Ici t₀)) :
     limsup (fun t => ‖x t‖) atTop ≤ limsup (fun t => ‖s.B t (u t)‖) atTop / (-μ A) := by
-  have hAc : Continuous s.A := continuous_const.congr fun τ => (hA τ).symm
+  have hA_int : LocallyIntegrableOn s.A (Ici t₀) := funext hA ▸ locallyIntegrableOn_const A
   have hrate : 0 < -μ A := neg_pos.2 hμ
   rw [le_div_iff₀ hrate]
   refine le_of_forall_gt_imp_ge_of_dense fun c hc => ?_
@@ -375,9 +382,10 @@ theorem limsup_norm_trajectory_le_of_const (s : ContinuousLTV E U Y) {A : E →L
   refine limsup_le_limsup ?_ (isCoboundedUnder_le_of_le atTop fun t => norm_nonneg _)
     hlim.isBoundedUnder_le
   filter_upwards [eventually_ge_atTop T] with t ht
-  rw [s.eq_forcedResponse_of_isTrajectoryOn hAc hB hu
-    (hx.mono (Icc_subset_Ici_self.trans (Ici_subset_Ici.2 (le_max_right _ _)))) ⟨ht, le_rfl⟩]
-  exact s.norm_forcedResponse_le_of_const hA hμ hB hu ht
+  have hT : t₀ ≤ T := le_max_right _ _
+  rw [s.eq_forcedResponse_of_isTrajectoryOn ordConnected_Ici hA_int hx hT (hT.trans ht)]
+  exact s.norm_forcedResponse_le_of_const hA hμ
+    (IsTrajectoryOn.intervalIntegrable_input ordConnected_Ici hA_int hx hT (hT.trans ht)) ht
     (fun τ hτ => (hT₁ τ ((le_max_left _ _).trans hτ.1)).le) (x T)
 
 end ContinuousLTV

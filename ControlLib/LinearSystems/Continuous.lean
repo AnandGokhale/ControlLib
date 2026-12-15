@@ -7,8 +7,6 @@ module
 
 public import ControlLib.Systems.Continuous
 public import Mathlib.Data.Matrix.Mul
-public import Mathlib.Analysis.InnerProductSpace.PiL2
-public import Mathlib.Analysis.CStarAlgebra.Matrix
 public import Architect
 
 /-!
@@ -38,8 +36,8 @@ predicates — is explained in `Systems.Continuous`.
 * An LTV system has states, inputs and outputs in real normed spaces and continuous linear maps
   as coefficients; an inner product enters only where a theorem needs one (Lyapunov).
 * An LTI system keeps matrix coefficients, indexed by abstract `Fintype`s rather than `Fin n`
-  (the spectral theory is about matrices); its LTV system reads them as operators on Euclidean
-  space.
+  (the spectral theory is about matrices); its LTV system reads them as operators between the
+  coordinate spaces `X → ℝ`, `U → ℝ` and `Y → ℝ`.
 -/
 
 @[expose] public section
@@ -205,6 +203,51 @@ abbrev IsTrajectoryOn (s : ContinuousLTV E U Y) (u : ℝ → U) (x : ℝ → E) 
 abbrev IsTrajectory (s : ContinuousLTV E U Y) (u : ℝ → U) (x : ℝ → E) : Prop :=
   s.toContinuousSystem.IsTrajectory u x
 
+/-- **Superposition**: the sum of a trajectory under `u` and a trajectory under `v` is a trajectory
+under `u + v`.  Nothing is asked of the coefficients or the inputs. -/
+@[blueprint "lem:continuousLTV-isTrajectoryOn-add"
+  (title := "Superposition of trajectories of an LTV system")
+  (latexEnv := "lemma")
+  (statement := /-- If $x$ is a trajectory (\cref{def:continuousLTV-isTrajectoryOn}) of an LTV
+    system on $I$ under the input $u$ and $y$ one under the input $v$, then $x + y$ is a
+    trajectory on $I$ under $u + v$. -/)
+  (proof := /-- The state equation is linear in $(x, u)$, and so is the integral. -/)]
+lemma IsTrajectoryOn.add {s : ContinuousLTV E U Y} {u v : ℝ → U} {x y : ℝ → E} {I : Set ℝ}
+    (hx : s.IsTrajectoryOn u x I) (hy : s.IsTrajectoryOn v y I) :
+    s.IsTrajectoryOn (u + v) (x + y) I := fun a b hab hI => by
+  obtain ⟨hx_int, hx_eq⟩ := hx a b hab hI
+  obtain ⟨hy_int, hy_eq⟩ := hy a b hab hI
+  have h_field : (fun τ => s.vectorField (u + v) τ ((x + y) τ)) =
+      fun τ => s.vectorField u τ (x τ) + s.vectorField v τ (y τ) := by
+    funext τ
+    simp only [vectorField_apply, Pi.add_apply, map_add]
+    abel
+  exact ⟨h_field ▸ hx_int.add hy_int, by
+    rw [h_field, intervalIntegral.integral_add hx_int hy_int, ← hx_eq, ← hy_eq]
+    simp only [Pi.add_apply]
+    abel⟩
+
+/-- **Homogeneity**: a scalar multiple `c x` of a trajectory under `u` is a trajectory under
+`c u`. -/
+@[blueprint "lem:continuousLTV-isTrajectoryOn-const-smul"
+  (title := "Scalar multiples of trajectories of an LTV system")
+  (latexEnv := "lemma")
+  (statement := /-- If $x$ is a trajectory (\cref{def:continuousLTV-isTrajectoryOn}) of an LTV
+    system on $I$ under the input $u$ and $c \in \mathbb{R}$, then $c\,x$ is a trajectory on $I$
+    under $c\,u$. -/)
+  (proof := /-- The state equation is linear in $(x, u)$, and so is the integral. -/)]
+lemma IsTrajectoryOn.const_smul {s : ContinuousLTV E U Y} {u : ℝ → U} {x : ℝ → E} {I : Set ℝ}
+    (hx : s.IsTrajectoryOn u x I) (c : ℝ) : s.IsTrajectoryOn (c • u) (c • x) I :=
+  fun a b hab hI => by
+    obtain ⟨hx_int, hx_eq⟩ := hx a b hab hI
+    have h_field : (fun τ => s.vectorField (c • u) τ ((c • x) τ)) =
+        fun τ => c • s.vectorField u τ (x τ) := by
+      funext τ
+      simp only [vectorField_apply, Pi.smul_apply, map_smul, smul_add]
+    exact ⟨h_field ▸ hx_int.smul c, by
+      rw [h_field, intervalIntegral.integral_smul, ← hx_eq, Pi.smul_apply, Pi.smul_apply,
+        smul_sub]⟩
+
 /-- **With continuous coefficients, LTV trajectories are the classical solutions**: if `A` and
 the input term `t ↦ B(t) u(t)` are continuous on an interval `I`, then `x` is a trajectory on `I`
 exactly when `ẋ(t) = A(t) x(t) + B(t) u(t)` (within `I`) at every `t ∈ I`.  Both kinds of solution
@@ -314,30 +357,30 @@ section Semantics
 variable [Fintype X] [Fintype U] [Fintype Y] [DecidableEq X] [DecidableEq U]
 
 /-- The LTV system with the constant coefficients of a real LTI system, the matrices read as
-operators on Euclidean spaces. -/
+operators on coordinate vectors. -/
 @[blueprint "def:continuousLTI-toLTV"
   (title := "The LTV system of an LTI system")
   (statement := /-- The LTV system (\cref{def:continuousLTV}) on $\mathbb{R}^X$, $\mathbb{R}^U$,
     $\mathbb{R}^Y$ whose coefficients are the constant maps $t \mapsto A$, $t \mapsto B$,
-    $t \mapsto C$, $t \mapsto D$, the matrices acting on Euclidean vectors. -/)]
+    $t \mapsto C$, $t \mapsto D$, the matrices acting on coordinate vectors. -/)]
 noncomputable def toLTV (sys : ContinuousLTI X U Y ℝ) :
-    ContinuousLTV (EuclideanSpace ℝ X) (EuclideanSpace ℝ U) (EuclideanSpace ℝ Y) where
-  A := fun _ => toEuclideanCLM (n := X) (𝕜 := ℝ) sys.A
-  B := fun _ => LinearMap.toContinuousLinearMap (toEuclideanLin sys.B)
-  C := fun _ => LinearMap.toContinuousLinearMap (toEuclideanLin sys.C)
-  D := fun _ => LinearMap.toContinuousLinearMap (toEuclideanLin sys.D)
+    ContinuousLTV (X → ℝ) (U → ℝ) (Y → ℝ) where
+  A := fun _ => sys.A.toCLM
+  B := fun _ => sys.B.toCLM
+  C := fun _ => sys.C.toCLM
+  D := fun _ => sys.D.toCLM
 
 @[simp] lemma toLTV_A (sys : ContinuousLTI X U Y ℝ) (t : ℝ) :
-    sys.toLTV.A t = toEuclideanCLM (n := X) (𝕜 := ℝ) sys.A := rfl
+    sys.toLTV.A t = sys.A.toCLM := rfl
 
 @[simp] lemma toLTV_B (sys : ContinuousLTI X U Y ℝ) (t : ℝ) :
-    sys.toLTV.B t = LinearMap.toContinuousLinearMap (toEuclideanLin sys.B) := rfl
+    sys.toLTV.B t = sys.B.toCLM := rfl
 
 @[simp] lemma toLTV_C (sys : ContinuousLTI X U Y ℝ) (t : ℝ) :
-    sys.toLTV.C t = LinearMap.toContinuousLinearMap (toEuclideanLin sys.C) := rfl
+    sys.toLTV.C t = sys.C.toCLM := rfl
 
 @[simp] lemma toLTV_D (sys : ContinuousLTI X U Y ℝ) (t : ℝ) :
-    sys.toLTV.D t = LinearMap.toContinuousLinearMap (toEuclideanLin sys.D) := rfl
+    sys.toLTV.D t = sys.D.toCLM := rfl
 
 /-- The LTV system of an LTI system is time-invariant. -/
 @[blueprint "lem:continuousLTI-isTimeInvariant-toLTV"
@@ -348,14 +391,13 @@ noncomputable def toLTV (sys : ContinuousLTI X U Y ℝ) :
 theorem isTimeInvariant_toLTV (sys : ContinuousLTI X U Y ℝ) : sys.toLTV.IsTimeInvariant :=
   fun _ _ => ⟨rfl, rfl, rfl, rfl⟩
 
-/-- The general system a real LTI system describes: `ẋ = A x + B u`, `y = C x + D u`, on
-Euclidean spaces. -/
+/-- The general system a real LTI system describes: `ẋ = A x + B u`, `y = C x + D u`. -/
 @[blueprint "def:continuousLTI-toContinuousSystem"
   (title := "The system of an LTI system")
   (statement := /-- The continuous-time system (\cref{def:continuousSystem}) of the LTV system
     of $s$ (\cref{def:continuousLTV-toContinuousSystem}, \cref{def:continuousLTI-toLTV}). -/)]
 noncomputable abbrev toContinuousSystem (sys : ContinuousLTI X U Y ℝ) :
-    ContinuousSystem (EuclideanSpace ℝ X) (EuclideanSpace ℝ U) (EuclideanSpace ℝ Y) :=
+    ContinuousSystem (X → ℝ) (U → ℝ) (Y → ℝ) :=
   sys.toLTV.toContinuousSystem
 
 /-- **LTI is linear and time-invariant.**  The system of an LTI system, reached through its LTV
@@ -370,18 +412,18 @@ system, is the time-invariant system with state equation `A x + B u` and output 
     system agree. -/)]
 theorem toContinuousSystem_eq_timeInvariant (sys : ContinuousLTI X U Y ℝ) :
     sys.toContinuousSystem = ContinuousSystem.timeInvariant
-      (fun x v => toEuclideanLin sys.A x + toEuclideanLin sys.B v)
-      (fun x v => toEuclideanLin sys.C x + toEuclideanLin sys.D v) :=
+      (fun x v => sys.A *ᵥ x + sys.B *ᵥ v)
+      (fun x v => sys.C *ᵥ x + sys.D *ᵥ v) :=
   rfl
 
 /-- The right-hand side of the state equation, `(t, z) ↦ A z + B u(t)`. -/
-noncomputable abbrev vectorField (sys : ContinuousLTI X U Y ℝ) (u : ℝ → EuclideanSpace ℝ U) :
-    ℝ → EuclideanSpace ℝ X → EuclideanSpace ℝ X :=
+noncomputable abbrev vectorField (sys : ContinuousLTI X U Y ℝ) (u : ℝ → U → ℝ) :
+    ℝ → (X → ℝ) → (X → ℝ) :=
   sys.toLTV.vectorField u
 
 /-- The output equation, `(t, z) ↦ C z + D u(t)`. -/
-noncomputable abbrev outputMap (sys : ContinuousLTI X U Y ℝ) (u : ℝ → EuclideanSpace ℝ U) :
-    ℝ → EuclideanSpace ℝ X → EuclideanSpace ℝ Y :=
+noncomputable abbrev outputMap (sys : ContinuousLTI X U Y ℝ) (u : ℝ → U → ℝ) :
+    ℝ → (X → ℝ) → (Y → ℝ) :=
   sys.toLTV.outputMap u
 
 end Semantics
@@ -391,13 +433,13 @@ section Trajectory
 variable [Fintype X] [Fintype U] [Fintype Y] [DecidableEq X] [DecidableEq U]
 
 /-- `x` is a trajectory of the LTI system `sys` under the input `u` on the set `I`. -/
-abbrev IsTrajectoryOn (sys : ContinuousLTI X U Y ℝ) (u : ℝ → EuclideanSpace ℝ U)
-    (x : ℝ → EuclideanSpace ℝ X) (I : Set ℝ) : Prop :=
+abbrev IsTrajectoryOn (sys : ContinuousLTI X U Y ℝ) (u : ℝ → U → ℝ)
+    (x : ℝ → X → ℝ) (I : Set ℝ) : Prop :=
   sys.toLTV.IsTrajectoryOn u x I
 
 /-- `x` is a trajectory of the LTI system `sys` under the input `u` for all time. -/
-abbrev IsTrajectory (sys : ContinuousLTI X U Y ℝ) (u : ℝ → EuclideanSpace ℝ U)
-    (x : ℝ → EuclideanSpace ℝ X) : Prop :=
+abbrev IsTrajectory (sys : ContinuousLTI X U Y ℝ) (u : ℝ → U → ℝ)
+    (x : ℝ → X → ℝ) : Prop :=
   sys.toLTV.IsTrajectory u x
 
 end Trajectory

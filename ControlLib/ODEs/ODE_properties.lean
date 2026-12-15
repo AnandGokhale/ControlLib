@@ -34,8 +34,10 @@ The integral formulation `IsIntegralSolution` and its dictionary with Mathlib's
 ## Main declarations
 
 * `ContDiffAt.exists_isIntegralCurveOn_Icc` — local existence from a `C¹` field.
-* `IsIntegralSolution.norm_sub_le_mul_exp` — Grönwall separation of two integral solutions, with
-  no regularity in time.
+* `IsIntegralSolution.norm_sub_le_mul_exp_integral` — Grönwall separation of two integral
+  solutions, for a Lipschitz rate integrable in time; `IsIntegralSolution.norm_sub_le_mul_exp` is
+  the case of a constant rate.
+* `IsIntegralSolution.eqOn_of_norm_sub_le` — uniqueness, before and after the initial time.
 * `continuous_dependence_ODE` — quantitative bound on `‖y(t) − z(t)‖`
   when `y` solves `ẏ = f` and `z` solves the perturbed system `ż = f + g`.
 * `continuous_dependence_parameters` — uniform `ε`-bound when both the
@@ -92,6 +94,48 @@ theorem ContDiffAt.exists_isIntegralCurveOn_Icc [CompleteSpace E]
     constructor <;> norm_num at * <;> linarith
   exact (hφ t htIoo).hasDerivWithinAt
 
+/-- **Grönwall separation of two integral solutions, with a time-varying rate.**  On `[a, b]`, let
+`u` be an integral solution of `u̇ = F(t, u)` from `u₀` and `v` one of `v̇ = G(t, v)` from `v₀`, and
+suppose the two fields, evaluated along the two solutions, differ by at most `K(t) ‖u(t) - v(t)‖`
+with `K` integrable on `[a, b]`.  Then `‖u(t) - v(t)‖ ≤ ‖u₀ - v₀‖ exp (∫ₐᵗ K)` on `[a, b]`.
+
+With `G = F` and `F(t, ·)` `K(t)`-Lipschitz this is separation of two solutions; for the linear
+field `F(t, x) = A(t) x` the rate is `K(t) = ‖A(t)‖`. -/
+@[blueprint "thm:isIntegralSolution-norm-sub-le-mul-exp-integral"
+  (title := "Grönwall separation with a time-varying rate")
+  (statement := /-- Let $K$ be integrable on $[a, b]$.  Let $u$ be an integral
+    solution (\cref{def:isIntegralSolution}) of $\dot u = F(t, u)$ on $[a, b]$ with initial value
+    $u_0$ and $v$ one of $\dot v = G(t, v)$ with initial value $v_0$, and suppose
+    $\|F(t, u(t)) - G(t, v(t))\| \le K(t)\,\|u(t) - v(t)\|$ for $t \in (a, b)$.  Then
+    \[
+      \|u(t) - v(t)\| \le \|u_0 - v_0\|\, \exp\Bigl(\int_a^t K(s)\,\mathrm{d}s\Bigr)
+      \qquad \forall\, t \in [a, b].
+    \] -/)
+  (proof := /-- $u - v$ is $u_0 - v_0$ plus the integral of $F(t, u(t)) - G(t, v(t))$, so
+    $\|u - v\|$ is absolutely continuous and its derivative is at most $K\,\|u - v\|$ almost
+    everywhere; apply Gr\"onwall's inequality
+    (\cref{lem:absolutelyContinuousOnInterval-le-mul-exp-integral-of-deriv-le}). -/)]
+theorem IsIntegralSolution.norm_sub_le_mul_exp_integral [CompleteSpace E] {a b : ℝ} {K : ℝ → ℝ}
+    {u v : ℝ → E} {F G : ℝ → E → E} {u₀ v₀ : E} (hK : IntervalIntegrable K volume a b)
+    (hu : IsIntegralSolution a b u u₀ F) (hv : IsIntegralSolution a b v v₀ G)
+    (hFG : ∀ t ∈ Ioo a b, ‖F t (u t) - G t (v t)‖ ≤ K t * ‖u t - v t‖) :
+    ∀ t ∈ Icc a b, ‖u t - v t‖ ≤ ‖u₀ - v₀‖ * rexp (∫ s in a..t, K s) := by
+  have hua : u a = u₀ := by simpa using (hu a left_mem_uIcc).2
+  have hva : v a = v₀ := by simpa using (hv a left_mem_uIcc).2
+  have h_int : IntervalIntegrable (fun s => F s (u s) - G s (v s)) volume a b :=
+    (hu b right_mem_uIcc).1.sub (hv b right_mem_uIcc).1
+  have h_eq : ∀ t ∈ uIcc a b,
+      (u t - v t) - (u a - v a) = ∫ s in a..t, F s (u s) - G s (v s) := fun t ht => by
+    rw [hua, hva, (hu t ht).2, (hv t ht).2, intervalIntegral.integral_sub (hu t ht).1 (hv t ht).1]
+    abel
+  have hac := (absolutelyContinuousOnInterval_of_sub_eq_integral h_int h_eq).norm
+  rw [← hua, ← hva]
+  refine hac.le_mul_exp_integral_of_deriv_le hK ?_
+  filter_upwards [ae_hasDerivAt_of_sub_eq_integral h_int h_eq, hac.ae_differentiableAt]
+    with s hs hns hmem
+  exact (le_abs_self _).trans (((hs hmem).abs_le_norm_of_norm
+    (hns (Icc_subset_uIcc (Ioo_subset_Icc_self hmem))).hasDerivAt).trans (hFG s hmem))
+
 /-- **Grönwall separation of two integral solutions.**  On `[a, b]`, let `u` be an integral
 solution of `u̇ = F(t, u)` from `u₀` and `v` one of `v̇ = G(t, v)` from `v₀`, and suppose the two
 fields, evaluated along the two solutions, differ by at most `K ‖u(t) - v(t)‖`.  Then
@@ -106,7 +150,7 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), continuous dependence on initi
 unperturbed case. -/
 @[blueprint "thm:isIntegralSolution-norm-sub-le-mul-exp"
   (title := "Grönwall separation of two integral solutions")
-  (statement := /-- Let $a \le b$ and $K \ge 0$, let $u$ be an integral solution
+  (statement := /-- Let $K \in \mathbb{R}$, let $u$ be an integral solution
     (\cref{def:isIntegralSolution}) of $\dot u = F(t, u)$ on $[a, b]$ with initial value $u_0$
     and $v$ one of $\dot v = G(t, v)$ with initial value $v_0$, and suppose
     $\|F(t, u(t)) - G(t, v(t))\| \le K\,\|u(t) - v(t)\|$ for $t \in (a, b)$.  Then
@@ -117,31 +161,48 @@ unperturbed case. -/
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), continuous dependence on initial
     states, in the unperturbed case. -/)
-  (proof := /-- Subtracting the integral equations,
-    $\|u(t) - v(t)\| \le \|u_0 - v_0\| + \int_a^t K\,\|u - v\|$; the solutions are continuous
-    (\cref{lem:isIntegralSolution-continuousOn}), so Gr\"onwall's inequality
-    (\cref{lem:gronwall-const}) applies. -/)]
+  (proof := /-- \cref{thm:isIntegralSolution-norm-sub-le-mul-exp-integral} with a constant
+    rate. -/)]
 theorem IsIntegralSolution.norm_sub_le_mul_exp [CompleteSpace E] {a b K : ℝ} {u v : ℝ → E}
-    {F G : ℝ → E → E} {u₀ v₀ : E} (hK : 0 ≤ K) (hab : a ≤ b)
-    (hu : IsIntegralSolution a b u u₀ F) (hv : IsIntegralSolution a b v v₀ G)
+    {F G : ℝ → E → E} {u₀ v₀ : E} (hu : IsIntegralSolution a b u u₀ F)
+    (hv : IsIntegralSolution a b v v₀ G)
     (hFG : ∀ t ∈ Ioo a b, ‖F t (u t) - G t (v t)‖ ≤ K * ‖u t - v t‖) :
-    ∀ t ∈ Icc a b, ‖u t - v t‖ ≤ ‖u₀ - v₀‖ * rexp (K * (t - a)) := by
-  have hw : ContinuousOn (fun t => ‖u t - v t‖) (Icc a b) := by
-    rw [← uIcc_of_le hab]; exact (hu.continuousOn.sub hv.continuousOn).norm
-  refine gronwall_const hK hw fun t ht => ?_
-  have ht' : t ∈ uIcc a b := by rw [uIcc_of_le hab]; exact ht
-  obtain ⟨hFu, hu_t⟩ := hu t ht'
-  obtain ⟨hGv, hv_t⟩ := hv t ht'
-  calc ‖u t - v t‖ = ‖(u₀ - v₀) + ∫ s in a..t, (F s (u s) - G s (v s))‖ := by
-        rw [hu_t, hv_t, intervalIntegral.integral_sub hFu hGv]; abel_nf
-    _ ≤ ‖u₀ - v₀‖ + ∫ s in a..t, ‖F s (u s) - G s (v s)‖ :=
-        (norm_add_le _ _).trans (by
-          gcongr; exact intervalIntegral.norm_integral_le_integral_norm ht.1)
-    _ ≤ ‖u₀ - v₀‖ + ∫ s in a..t, K * ‖u s - v s‖ := by
-        gcongr
-        exact intervalIntegral.integral_mono_on_of_le_Ioo ht.1 (hFu.sub hGv).norm
-          (((hw.mono (Icc_subset_Icc_right ht.2)).intervalIntegrable_of_Icc ht.1).const_mul K)
-          fun s hs => hFG s ⟨hs.1, hs.2.trans_le ht.2⟩
+    ∀ t ∈ Icc a b, ‖u t - v t‖ ≤ ‖u₀ - v₀‖ * rexp (K * (t - a)) := fun t ht => by
+  simpa [mul_comm K] using hu.norm_sub_le_mul_exp_integral intervalIntegrable_const hv hFG t ht
+
+/-- **Uniqueness of integral solutions, in both directions of time.**  Two integral solutions of
+`ẋ = F(t, x)` from the same initial value agree on the whole segment between `a` and `b`, with
+`a ≤ b` or `b ≤ a`, when the field along them differs by at most `K(t) ‖u(t) - v(t)‖` for an
+integrable `K`. -/
+@[blueprint "thm:isIntegralSolution-eqOn-of-norm-sub-le"
+  (title := "Uniqueness of integral solutions, forward and backward")
+  (statement := /-- Let $u$ and $v$ be integral solutions (\cref{def:isIntegralSolution}) of
+    $\dot x = F(t, x)$ from the same initial value $u_0$ at time $a$, on the segment between $a$
+    and $b$, where $b$ may lie on either side of $a$.  If
+    $\|F(t, u(t)) - F(t, v(t))\| \le K(t)\,\|u(t) - v(t)\|$ on that segment for an integrable
+    $K$, then $u = v$ on it. -/)
+  (proof := /-- For $a \le b$ this is \cref{thm:isIntegralSolution-norm-sub-le-mul-exp-integral}
+    with equal initial values.  For $b \le a$, reflect time
+    (\cref{lem:isIntegralSolution-reflect}). -/)]
+theorem IsIntegralSolution.eqOn_of_norm_sub_le [CompleteSpace E] {a b : ℝ} {K : ℝ → ℝ}
+    {u v : ℝ → E} {F : ℝ → E → E} {u₀ : E} (hK : IntervalIntegrable K volume a b)
+    (hu : IsIntegralSolution a b u u₀ F) (hv : IsIntegralSolution a b v u₀ F)
+    (hF : ∀ t ∈ uIcc a b, ‖F t (u t) - F t (v t)‖ ≤ K t * ‖u t - v t‖) :
+    EqOn u v (uIcc a b) := by
+  intro t ht
+  rcases le_total a b with hab | hba
+  · rw [uIcc_of_le hab] at ht hF
+    have h := hu.norm_sub_le_mul_exp_integral hK hv
+      (fun s hs => hF s (Ioo_subset_Icc_self hs)) t ht
+    rwa [sub_self, norm_zero, zero_mul, norm_le_zero_iff, sub_eq_zero] at h
+  · rw [uIcc_of_ge hba] at ht hF
+    have h := hu.reflect.norm_sub_le_mul_exp_integral (K := fun s => K (a + b - s))
+      (by simpa using (hK.comp_sub_left (a + b)))
+      hv.reflect (fun s hs => by
+        rw [neg_sub_neg, norm_sub_rev]
+        exact hF (a + b - s) ⟨by linarith [hs.2], by linarith [hs.1]⟩)
+      (a + b - t) ⟨by linarith [ht.2], by linarith [ht.1]⟩
+    simpa [sub_eq_zero] using h
 
 /-- **Forward-time continuous dependence** (the Grönwall step behind
 `continuous_dependence_ODE`).

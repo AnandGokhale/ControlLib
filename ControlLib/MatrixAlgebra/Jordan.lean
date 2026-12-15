@@ -16,6 +16,7 @@ public import ControlLib.MatrixAlgebra.Exponential
 public import Architect
 import Mathlib.Analysis.Complex.Polynomial.Basic
 import Mathlib.Analysis.SpecialFunctions.Exponential
+import Mathlib.Order.Sigma
 
 /-!
 # Jordan normal form
@@ -99,7 +100,7 @@ theorem jordanMatrix_apply [Zero R] [One R] {n : Type*} {q : ℕ} (μ : Fin q �
   rfl
 
 /-- Powers of the nilpotent Jordan block are shifts, `(J_k(0)ʲ)_{rc} = 1` iff `c = r + j`. -/
-private theorem jordanBlock_zero_pow {R : Type*} [CommRing R] (k j : ℕ) :
+private theorem jordanBlock_zero_pow [Semiring R] (k j : ℕ) :
     (jordanBlock k (0 : R)) ^ j =
       Matrix.of fun r c : Fin k => if (c : ℕ) = r + j then 1 else 0 := by
   induction j with
@@ -122,16 +123,31 @@ private theorem jordanBlock_zero_pow {R : Type*} [CommRing R] (k j : ℕ) :
       refine Finset.sum_eq_zero fun t _ => ?_
       split_ifs with h1 h2 h3 <;> first | rfl | (exfalso; simp_all [Fin.ext_iff]; omega)
 
-/-- `J_k(λ) = λI + J_k(0)`. -/
-private theorem jordanBlock_eq_smul_one_add {R : Type*} [CommRing R] (k : ℕ) (μ : R) :
+/-- A Jordan block is a multiple of the identity plus the nilpotent block:
+`J_k(μ) = μI + J_k(0)`. -/
+@[blueprint "lem:jordanBlock-eq-smul-one-add"
+  (title := "A Jordan block splits into scalar and nilpotent parts")
+  (latexEnv := "lemma")
+  (statement := /-- For every size $k$ and scalar $\mu$ (in any semiring), the Jordan block
+    (\cref{def:jordanBlock}) satisfies $J_k(\mu) = \mu I + J_k(0)$. -/)
+  (proof := /-- Compare entries: both sides have $\mu$ on the diagonal, $1$ on the first
+    superdiagonal and $0$ elsewhere. -/)]
+theorem jordanBlock_eq_smul_one_add [Semiring R] (k : ℕ) (μ : R) :
     jordanBlock k μ = μ • (1 : Matrix (Fin k) (Fin k) R) + jordanBlock k 0 := by
   ext i j
   simp only [jordanBlock_apply, Matrix.add_apply, Matrix.smul_apply, Matrix.one_apply,
     smul_eq_mul]
   split_ifs <;> simp_all
 
-/-- `J_k(0)ʲ = 0` for `j ≥ k`. -/
-private theorem jordanBlock_zero_pow_eq_zero {R : Type*} [CommRing R] (k j : ℕ) (hj : k ≤ j) :
+/-- The Jordan block `J_k(0)` is nilpotent: `J_k(0)ʲ = 0` for `j ≥ k`. -/
+@[blueprint "lem:jordanBlock-zero-pow-eq-zero"
+  (title := "The Jordan block with eigenvalue zero is nilpotent")
+  (latexEnv := "lemma")
+  (statement := /-- For $j \ge k$ the Jordan block $J_k(0)$ (\cref{def:jordanBlock}) satisfies
+    $J_k(0)^j = 0$. -/)
+  (proof := /-- $J_k(0)^j$ is the shift with ones on the $j$-th superdiagonal, which is empty for
+    $j \ge k$. -/)]
+theorem jordanBlock_zero_pow_eq_zero [Semiring R] (k j : ℕ) (hj : k ≤ j) :
     (jordanBlock k (0 : R)) ^ j = 0 := by
   rw [jordanBlock_zero_pow]
   ext r c
@@ -142,8 +158,16 @@ private theorem jordanBlock_zero_pow_eq_zero {R : Type*} [CommRing R] (k j : ℕ
 
 /-- Entries of `∑_{l<k} aₗ J_k(0)ˡ`, the upper triangular Toeplitz matrix with `l`th
 superdiagonal `aₗ`. -/
-private theorem sum_smul_jordanBlock_zero_pow_apply {R : Type*} [CommRing R] (k : ℕ) (a : ℕ → R)
-    (i j : Fin k) :
+@[blueprint "lem:sum-smul-jordanBlock-zero-pow-apply"
+  (title := "Polynomials in the nilpotent Jordan block")
+  (latexEnv := "lemma")
+  (statement := /-- For scalars $a_0, a_1, \dots$ (in any semiring), the matrix
+    $\sum_{l < k} a_l J_k(0)^l$ (\cref{def:jordanBlock}) is the upper triangular Toeplitz matrix
+    with $a_l$ on the $l$-th superdiagonal: its $(i, j)$ entry is $a_{j-i}$ for $i \le j$ and $0$
+    for $i > j$. -/)
+  (proof := /-- $J_k(0)^l$ has ones exactly on the $l$-th superdiagonal, so in the $(i, j)$ entry
+    only the term $l = j - i$ contributes, and none does if $i > j$. -/)]
+theorem sum_smul_jordanBlock_zero_pow_apply [Semiring R] (k : ℕ) (a : ℕ → R) (i j : Fin k) :
     (∑ l ∈ Finset.range k, a l • (jordanBlock k (0 : R)) ^ l) i j =
       if i ≤ j then a ((j : ℕ) - i) else 0 := by
   rw [Matrix.sum_apply]
@@ -165,8 +189,21 @@ private theorem sum_smul_jordanBlock_zero_pow_apply {R : Type*} [CommRing R] (k 
     rw [Fin.le_iff_val_le_val] at hij
     omega
 
-/-- Binomial expansion `J_k(λ)ʲ = ∑_{l<k} C(j,l) λ^{j-l} J_k(0)ˡ`. -/
-private theorem jordanBlock_pow_eq_sum {R : Type*} [CommRing R] (k : ℕ) (μ : R) (j : ℕ) :
+/-- Binomial expansion of the powers of a Jordan block,
+`J_k(μ)ʲ = ∑_{l<k} C(j,l) μ^{j-l} J_k(0)ˡ`. -/
+@[blueprint "lem:jordanBlock-pow-eq-sum"
+  (title := "Binomial expansion of the powers of a Jordan block")
+  (latexEnv := "lemma")
+  (statement := /-- For every $j \in \mathbb{N}$ and scalar $\mu$ (in any commutative semiring),
+    the Jordan block (\cref{def:jordanBlock}) satisfies
+    \[
+      J_k(\mu)^j = \sum_{l < k} \binom{j}{l} \mu^{j-l} J_k(0)^l ,
+    \]
+    the terms with $l > j$ being $0$. -/)
+  (proof := /-- Write $J_k(\mu) = \mu I + J_k(0)$ (\cref{lem:jordanBlock-eq-smul-one-add}). The two
+    terms commute, so the binomial theorem applies; the terms with $l \ge k$ vanish since
+    $J_k(0)^l = 0$ (\cref{lem:jordanBlock-zero-pow-eq-zero}). -/)]
+theorem jordanBlock_pow_eq_sum [CommSemiring R] (k : ℕ) (μ : R) (j : ℕ) :
     (jordanBlock k μ) ^ j = ∑ l ∈ Finset.range k,
       ((j.choose l : R) * μ ^ (j - l)) • (jordanBlock k (0 : R)) ^ l := by
   set N := jordanBlock k (0 : R)
@@ -255,6 +292,86 @@ theorem exp_jordanBlock {𝕂 : Type*} [RCLike 𝕂] (k : ℕ) (μ t : 𝕂) :
   · rw [div_eq_mul_inv, mul_comm]
   · rfl
 
+/-- The characteristic polynomial of a Jordan matrix is `∏_b (X - μ_b)^{k_b}`. In particular its
+eigenvalues are the `μ b` of the nonempty blocks, and `k b` is at most the algebraic multiplicity of
+`μ b`. -/
+@[blueprint "lem:charpoly-jordanMatrix"
+  (title := "Characteristic polynomial of a Jordan matrix")
+  (latexEnv := "lemma")
+  (statement := /-- The characteristic polynomial of the Jordan matrix
+    $\operatorname{diag}\bigl(J_{k_0}(\mu_0), \dots, J_{k_{q-1}}(\mu_{q-1})\bigr)$
+    (\cref{def:jordanMatrix}), over any commutative ring, is $\prod_b (s - \mu_b)^{k_b}$. -/)
+  (proof := /-- Order the rows by block and then by position in the block. The matrix is then upper
+    triangular, so its characteristic polynomial is the product of $s - d$ over the diagonal entries
+    $d$, and $\mu_b$ appears $k_b$ times on the diagonal. -/)]
+theorem charpoly_jordanMatrix [CommRing R] {n : Type*} [Fintype n] [DecidableEq n] {q : ℕ}
+    (μ : Fin q → R) (k : Fin q → ℕ) (e : (Σ b, Fin (k b)) ≃ n) :
+    (jordanMatrix μ k e).charpoly = ∏ b, (X - C (μ b)) ^ k b := by
+  -- order the pairs (block, position) lexicographically
+  let J : Matrix (Lex (Σ b, Fin (k b))) (Lex (Σ b, Fin (k b))) R :=
+    Matrix.blockDiagonal' fun b => jordanBlock (k b) (μ b)
+  have htri : J.IsUpperTriangular := by
+    rintro ⟨b, i⟩ ⟨b', j⟩ hlt
+    rcases Sigma.lex_iff.1 hlt with hb | ⟨hb, hij⟩
+    · exact blockDiagonal'_apply_ne _ _ _ hb.ne'
+    · obtain rfl : b' = b := hb
+      have hij' : j < i := hij
+      refine (blockDiagonal'_apply_eq _ _ _ _).trans ?_
+      rw [jordanBlock_apply, ite_eq_right hij'.ne', ite_eq_right (by omega)]
+  calc (jordanMatrix μ k e).charpoly
+      = J.charpoly := by
+        rw [jordanMatrix, charpoly_reindex]
+        unfold J
+        congr!
+    _ = ∏ p : (Σ b, Fin (k b)), (X - C (μ p.1)) := by
+        rw [charpoly_of_isUpperTriangular J htri]
+        refine Fintype.prod_congr _ _ fun p => ?_
+        rw [show J p p = μ p.1 from
+          (blockDiagonal'_apply_eq _ _ _ _).trans (jordanBlock_apply_eq _ _ _)]
+    _ = ∏ b, (X - C (μ b)) ^ k b := by simp [Fintype.prod_sigma]
+
+/-- A chain `(A - μI)x₁ = 0`, `(A - μI)x_{j+1} = x_j` gives the columns of a matrix `V` with
+`AV = V J_k(μ)`. -/
+@[blueprint "lem:mul-eq-mul-jordanBlock-of-chain"
+  (title := "A Jordan chain block-diagonalizes")
+  (latexEnv := "lemma")
+  (statement := /-- Let $A$ be an $n \times n$ matrix over a commutative ring and let
+    $x_1, \dots, x_k$ satisfy $(A - \mu I) x_1 = 0$ and $(A - \mu I) x_{j+1} = x_j$ for
+    $1 \le j < k$. Then the matrix $V$ with columns $x_1, \dots, x_k$ satisfies
+    $A V = V J_k(\mu)$ (\cref{def:jordanBlock}). -/)
+  (proof := /-- Column $j$ of $AV$ is $A x_j = \mu x_j + (A - \mu I) x_j$, which is $\mu x_1$ for
+    $j = 1$ and $\mu x_j + x_{j-1}$ for $j > 1$. This is column $j$ of $V J_k(\mu)$. -/)]
+theorem mul_eq_mul_jordanBlock_of_chain [CommRing R] {n : Type*} [Fintype n] [DecidableEq n]
+    (A : Matrix n n R) (μ : R) {k : ℕ} (x : Fin k → n → R)
+    (h0 : ∀ i : Fin k, (i : ℕ) = 0 → (A - μ • (1 : Matrix n n R)) *ᵥ x i = 0)
+    (hs : ∀ i j : Fin k, (j : ℕ) = (i : ℕ) + 1 → (A - μ • (1 : Matrix n n R)) *ᵥ x j = x i) :
+    A * Matrix.of (fun r j => x j r) = Matrix.of (fun r j => x j r) * jordanBlock k μ := by
+  have key : ∀ v : n → R, A *ᵥ v = μ • v + (A - μ • (1 : Matrix n n R)) *ᵥ v := fun v => by
+    rw [Matrix.sub_mulVec, Matrix.smul_mulVec, Matrix.one_mulVec]
+    abel
+  ext r j
+  have hsplit : ∀ l : Fin k, x l r * jordanBlock k μ l j =
+      (if l = j then x l r * μ else 0) + (if (j : ℕ) = (l : ℕ) + 1 then x l r else 0) := by
+    intro l
+    rw [jordanBlock_apply]
+    by_cases h1 : l = j
+    · subst h1
+      simp
+    · by_cases h2 : (j : ℕ) = l + 1 <;> simp [h1, h2]
+  rw [Matrix.mul_apply, Matrix.mul_apply]
+  simp only [Matrix.of_apply, hsplit, Finset.sum_add_distrib, Finset.sum_ite_eq',
+    Finset.mem_univ, ite_true]
+  change (A *ᵥ x j) r = _
+  rw [key]
+  by_cases hj : (j : ℕ) = 0
+  · rw [h0 j hj, Finset.sum_eq_zero (fun l _ => ite_eq_right (by omega))]
+    simp [mul_comm]
+  · rw [hs ⟨j - 1, by omega⟩ j (by change (j : ℕ) = j - 1 + 1; omega),
+      Finset.sum_eq_single ⟨j - 1, by omega⟩
+        (fun l _ hl => ite_eq_right (fun h => hl (Fin.ext (by simp; omega)))) (by simp),
+      ite_eq_left (by change (j : ℕ) = j - 1 + 1; omega)]
+    simp [mul_comm]
+
 end JordanBlock
 
 /-! ### Semisimple eigenvalues -/
@@ -334,14 +451,6 @@ namespace JordanFormProof
 
 variable {n : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
 
-/-- The list `x₁, …, x_k` (indexed `0, …, k-1`) is a Jordan chain of length `k ≥ 1` for `μ`:
-`x₁ ≠ 0`, `(A - μI)x₁ = 0` and `(A - μI)x_j = x_{j-1}` for `j = 2, …, k`. -/
-private def IsJordanChain {K : Type*} [CommRing K] (A : Matrix (Fin n) (Fin n) K) (μ : K) {k : ℕ}
-    (x : Fin k → Fin n → K) : Prop :=
-  0 < k ∧
-  (∀ i : Fin k, (i : ℕ) = 0 → x i ≠ 0 ∧ (A - μ • (1 : Matrix (Fin n) (Fin n) K)) *ᵥ x i = 0) ∧
-  ∀ i j : Fin k, (j : ℕ) = (i : ℕ) + 1 → (A - μ • (1 : Matrix (Fin n) (Fin n) K)) *ᵥ x j = x i
-
 /-- Along a chain `N x₀ = 0`, `N x_{j+1} = x_j`, one has `N^j x_j = x₀`. -/
 private theorem pow_apply_chain_eq_head {K V : Type*} [Field K] [AddCommGroup V] [Module K V]
     (N : V →ₗ[K] V) {k : ℕ} (x : Fin k → V)
@@ -353,8 +462,17 @@ private theorem pow_apply_chain_eq_head {K V : Type*} [Field K] [AddCommGroup V]
     rw [pow_succ, mul_apply_eq_comp, hx ⟨m, by omega⟩ ⟨m + 1, hm⟩ rfl, ih]
 
 /-- A chain `x₀ ≠ 0`, `N x₀ = 0`, `N x_{j+1} = x_j` is linearly independent. -/
-private theorem linearIndependent_of_chain {K V : Type*} [Field K] [AddCommGroup V] [Module K V]
-    (N : V →ₗ[K] V) : ∀ {k : ℕ} (x : Fin k → V),
+@[blueprint "lem:linearIndependent-of-chain"
+  (title := "Jordan chains are linearly independent")
+  (latexEnv := "lemma")
+  (statement := /-- Let $N$ be an endomorphism of a vector space over any field and let
+    $x_0, \dots, x_{k-1}$ satisfy $x_0 \neq 0$, $N x_0 = 0$ and $N x_{j+1} = x_j$ for
+    $0 \le j < k - 1$. Then $x_0, \dots, x_{k-1}$ are linearly independent. -/)
+  (proof := /-- Induct on $k$. The vectors $x_0, \dots, x_{k-1}$ lie in $\ker N^k$, since
+    $N^j x_j = x_0$ and $N x_0 = 0$. The next vector does not, since $N^k x_k = x_0 \neq 0$, so it
+    is not in the span of the previous ones. -/)]
+theorem _root_.Module.End.linearIndependent_of_chain {K V : Type*} [Field K] [AddCommGroup V]
+    [Module K V] (N : V →ₗ[K] V) : ∀ {k : ℕ} (x : Fin k → V),
     (∀ i : Fin k, (i : ℕ) = 0 → x i ≠ 0 ∧ N (x i) = 0) →
     (∀ i j : Fin k, (j : ℕ) = (i : ℕ) + 1 → N (x j) = x i) → LinearIndependent K x := by
   intro k
@@ -380,58 +498,6 @@ private theorem linearIndependent_of_chain {K V : Type*} [Field K] [AddCommGroup
     change (N ^ k) (x ⟨k, by omega⟩) = 0 at h1
     rw [pow_apply_chain_eq_head N x hs k (by omega)] at h1
     exact (h0 ⟨0, by omega⟩ rfl).1 h1
-
-/-- A Jordan chain `x₁, …, x_k` is linearly independent, its span is `A`-invariant, and
-`A[x₁ ⋯ x_k] = [x₁ ⋯ x_k] J_k(λ)`. -/
-private theorem jordan_chain (A : Matrix (Fin n) (Fin n) ℂ) (μ : ℂ) {k : ℕ} (x : Fin k → Fin n → ℂ)
-    (hx : IsJordanChain A μ x) :
-    LinearIndependent ℂ x ∧
-    (∀ y ∈ Submodule.span ℂ (Set.range x), A.mulVecLin y ∈ Submodule.span ℂ (Set.range x)) ∧
-    A * Matrix.of (fun r j => x j r) = Matrix.of (fun r j => x j r) * jordanBlock k μ := by
-  obtain ⟨-, h0, hs⟩ := hx
-  have key : ∀ v : Fin n → ℂ,
-      A *ᵥ v = μ • v + (A - μ • (1 : Matrix (Fin n) (Fin n) ℂ)) *ᵥ v := fun v => by
-    rw [Matrix.sub_mulVec, Matrix.smul_mulVec, Matrix.one_mulVec]
-    abel
-  refine ⟨linearIndependent_of_chain (A - μ • (1 : Matrix (Fin n) (Fin n) ℂ)).mulVecLin x
-    (fun i hi => h0 i hi) (fun i j hij => hs i j hij), ?_, ?_⟩
-  · have hgen : ∀ j, A *ᵥ x j ∈ Submodule.span ℂ (Set.range x) := by
-      intro j
-      have hN : (A - μ • (1 : Matrix (Fin n) (Fin n) ℂ)) *ᵥ x j ∈
-          Submodule.span ℂ (Set.range x) := by
-        by_cases hj : (j : ℕ) = 0
-        · rw [(h0 j hj).2]
-          exact zero_mem _
-        · rw [hs ⟨j - 1, by omega⟩ j (by change (j : ℕ) = j - 1 + 1; omega)]
-          exact Submodule.subset_span ⟨_, rfl⟩
-      rw [key]
-      exact add_mem (Submodule.smul_mem _ _ (Submodule.subset_span ⟨j, rfl⟩)) hN
-    have hle : Submodule.span ℂ (Set.range x) ≤
-        (Submodule.span ℂ (Set.range x)).comap A.mulVecLin :=
-      Submodule.span_le.mpr (by rintro _ ⟨j, rfl⟩; exact hgen j)
-    exact fun y hy => hle hy
-  · ext r j
-    have hsplit : ∀ l : Fin k, x l r * jordanBlock k μ l j =
-        (if l = j then x l r * μ else 0) + (if (j : ℕ) = (l : ℕ) + 1 then x l r else 0) := by
-      intro l
-      rw [jordanBlock_apply]
-      by_cases h1 : l = j
-      · subst h1
-        simp
-      · by_cases h2 : (j : ℕ) = l + 1 <;> simp [h1, h2]
-    rw [Matrix.mul_apply, Matrix.mul_apply]
-    simp only [Matrix.of_apply, hsplit, Finset.sum_add_distrib, Finset.sum_ite_eq',
-      Finset.mem_univ, ite_true]
-    change (A *ᵥ x j) r = _
-    rw [key]
-    by_cases hj : (j : ℕ) = 0
-    · rw [(h0 j hj).2, Finset.sum_eq_zero (fun l _ => ite_eq_right (by omega))]
-      simp [mul_comm]
-    · rw [hs ⟨j - 1, by omega⟩ j (by change (j : ℕ) = j - 1 + 1; omega),
-        Finset.sum_eq_single ⟨j - 1, by omega⟩
-          (fun l _ hl => ite_eq_right (fun h => hl (Fin.ext (by simp; omega)))) (by simp),
-        ite_eq_left (by change (j : ℕ) = j - 1 + 1; omega)]
-      simp [mul_comm]
 
 /-- Every invariant subspace `U` of a nilpotent `N` is spanned by chains `w, Nw, …, N^{k-1}w`
 (`N^k w = 0`) whose total length is `dim U`. -/
@@ -818,20 +884,21 @@ private theorem card_blocks_eq_add_card_ge_succ {q : ℕ} (μ : Fin q → ℂ) (
     split_ifs <;> omega
   · simp [hc, Ne.symm hc]
 
-/-- A nilpotent restriction `N` of `A - μI` to a submodule gives Jordan chains
-`N^{K-1}w, …, Nw, w`. -/
-private theorem isJordanChain_of_nilpotent_restrict (A : Matrix (Fin n) (Fin n) ℂ) (μ : ℂ)
+/-- A nilpotent restriction `N` of `A - μI` to a submodule gives chains `N^{K-1}w, …, Nw, w`:
+`A - μI` maps the first vector to `0` and every other one to its predecessor. -/
+private theorem chain_of_nilpotent_restrict (A : Matrix (Fin n) (Fin n) ℂ) (μ : ℂ)
     (W : Submodule ℂ (Fin n → ℂ)) (N : W →ₗ[ℂ] W)
     (hN : ∀ y : W, ((N y : W) : Fin n → ℂ) = (A - μ • (1 : Matrix (Fin n) (Fin n) ℂ)) *ᵥ y)
-    (w : W) (K : ℕ) (hK : 1 ≤ K) (h0 : (N ^ K) w = 0) (h1 : (N ^ (K - 1)) w ≠ 0) :
-    IsJordanChain A μ (fun j : Fin K => (((N ^ (K - 1 - j)) w : W) : Fin n → ℂ)) := by
+    (w : W) (K : ℕ) (hK : 1 ≤ K) (h0 : (N ^ K) w = 0) :
+    (∀ j : Fin K, (j : ℕ) = 0 → (A - μ • (1 : Matrix (Fin n) (Fin n) ℂ)) *ᵥ
+      (((N ^ (K - 1 - j)) w : W) : Fin n → ℂ) = 0) ∧
+    ∀ j j' : Fin K, (j' : ℕ) = (j : ℕ) + 1 → (A - μ • (1 : Matrix (Fin n) (Fin n) ℂ)) *ᵥ
+      (((N ^ (K - 1 - j')) w : W) : Fin n → ℂ) = (((N ^ (K - 1 - j)) w : W) : Fin n → ℂ) := by
   have step : ∀ m : ℕ, (A - μ • (1 : Matrix (Fin n) (Fin n) ℂ)) *ᵥ (((N ^ m) w : W) : Fin n → ℂ) =
       (((N ^ (m + 1)) w : W) : Fin n → ℂ) := by
     intro m
     rw [← hN, pow_succ', mul_apply_eq_comp]
-  refine ⟨by omega, fun j hj => ⟨?_, ?_⟩, fun j j' hj => ?_⟩
-  · simp only [hj, Nat.sub_zero, ne_eq, Submodule.coe_eq_zero]
-    exact h1
+  refine ⟨fun j hj => ?_, fun j j' hj => ?_⟩
   · rw [step, hj, Nat.sub_zero, Nat.sub_add_cancel hK, h0]
     rfl
   · rw [step]
@@ -843,7 +910,10 @@ private theorem isJordanChain_of_nilpotent_restrict (A : Matrix (Fin n) (Fin n) 
 (`∑ k b = n`) are the columns of an invertible `M` with `M⁻¹AM = jordanMatrix μ k h`. -/
 private theorem exists_jordanMatrix_conj_of_chains (A : Matrix (Fin n) (Fin n) ℂ) {q : ℕ}
     (μ : Fin q → ℂ) (k : Fin q → ℕ) (h : ∑ b, k b = n) (X : Fin q → ℕ → Fin n → ℂ)
-    (hX : ∀ b, IsJordanChain A (μ b) (fun j : Fin (k b) => X b j))
+    (hX : ∀ b, (∀ j : Fin (k b), (j : ℕ) = 0 →
+        (A - μ b • (1 : Matrix (Fin n) (Fin n) ℂ)) *ᵥ X b j = 0) ∧
+      ∀ j j' : Fin (k b), (j' : ℕ) = (j : ℕ) + 1 →
+        (A - μ b • (1 : Matrix (Fin n) (Fin n) ℂ)) *ᵥ X b j' = X b j)
     (hspan : ⊤ ≤ Submodule.span ℂ (Set.range fun y : (Σ b, Fin (k b)) => X y.1 y.2)) :
     ∃ M : Matrix (Fin n) (Fin n) ℂ, IsUnit M.det ∧
       M⁻¹ * A * M = jordanMatrix μ k (finSigmaFinEquiv.trans (finCongr h)) := by
@@ -864,7 +934,8 @@ private theorem exists_jordanMatrix_conj_of_chains (A : Matrix (Fin n) (Fin n) �
   have hAM : A * M = M * jordanMatrix μ k (finSigmaFinEquiv.trans (finCongr h)) := by
     ext r c
     obtain ⟨⟨b, j⟩, rfl⟩ := e.surjective c
-    have hc := congrFun (congrFun (jordan_chain A (μ b) _ (hX b)).2.2 r) j
+    have hc := congrFun (congrFun (mul_eq_mul_jordanBlock_of_chain A (μ b)
+      (fun j : Fin (k b) => X b j) (hX b).1 (hX b).2) r) j
     simp only [Matrix.mul_apply, of_apply] at hc
     rw [Matrix.mul_apply, Matrix.mul_apply]
     simp only [hMe]
@@ -937,9 +1008,6 @@ private theorem jordan_form_fin (A : Matrix (Fin n) (Fin n) ℂ) {s : ℕ} (lam 
       (Fintype.sum_sigma _)
   let V : (Σ i, Fin (p i)) → ℕ → Fin n → ℂ := fun x j =>
     (((N x.1 ^ (kk x.1 x.2 - 1 - j)) (w x.1 x.2) : G x.1) : Fin n → ℂ)
-  have hchain : ∀ b, IsJordanChain A (lam (ev b)) (fun j : Fin (kb b) => V (σ.symm b) j) :=
-    fun b => isJordanChain_of_nilpotent_restrict A _ _ (N (σ.symm b).1) (hN _) _ _
-      (hprop _ _).1 (hprop _ _).2.1 (hprop _ _).2.2
   have hspan : ⊤ ≤ Submodule.span ℂ
       (Set.range fun y : (Σ b, Fin (kb b)) => V (σ.symm y.1) y.2) := by
     rw [← htop]
@@ -956,7 +1024,8 @@ private theorem jordan_form_fin (A : Matrix (Fin n) (Fin n) ℂ) {s : ℕ} (lam 
     rfl
   obtain ⟨M, hdet, hJ⟩ :=
     exists_jordanMatrix_conj_of_chains A (fun b => lam (ev b)) kb h (fun b j => V (σ.symm b) j)
-        hchain hspan
+      (fun b => chain_of_nilpotent_restrict A _ _ (N (σ.symm b).1) (hN _) _ _
+        (hprop _ _).1 (hprop _ _).2.1) hspan
   exact ⟨∑ i, p i, fun b => lam (ev b), kb, h, M, fun b => (hprop _ _).1, hdet, hJ⟩
 
 end JordanFormProof
@@ -1253,13 +1322,6 @@ private theorem maxGenEigenspace_eq_bot {K : Type*} [Field K] (M : Matrix n n K)
   apply hμ
   rw [← Matrix.spectrum_toLin', ← Module.End.hasEigenvalue_iff_mem_spectrum]
   exact Module.End.hasEigenvalue_of_hasGenEigenvalue h
-
-omit [DecidableEq n] in
-/-- A real matrix maps a real vector, seen in `ℂⁿ`, to the real vector `M y`. -/
-private theorem complexify_mulVec_ofReal (M : Matrix n n ℝ) (y : n → ℝ) :
-    M.complexify *ᵥ (fun r => (y r : ℂ)) = fun r => ((M *ᵥ y) r : ℂ) := by
-  funext r
-  simp [mulVec, dotProduct]
 
 omit [DecidableEq n] in
 /-- For a real `ν`, the real and imaginary parts of a complex generalized eigenvector of `A` for
@@ -1899,8 +1961,9 @@ open scoped Matrix.Norms.Operator
 variable {n : Type*} [Fintype n] [DecidableEq n]
 
 /-- `((M - μ I)ᵏ)` as an endomorphism applied to `w` is the matrix power applied to `w`. -/
-private lemma pow_sub_smul_apply (M : Matrix n n ℂ) (μ : ℂ) (k : ℕ) (w : n → ℂ) :
-    ((M.mulVecLin - μ • (1 : Module.End ℂ (n → ℂ))) ^ k) w = (M - μ • 1) ^ k *ᵥ w := by
+private lemma pow_sub_smul_apply {K : Type*} [Field K] (M : Matrix n n K) (μ : K) (k : ℕ)
+    (w : n → K) :
+    ((M.mulVecLin - μ • (1 : Module.End K (n → K))) ^ k) w = (M - μ • 1) ^ k *ᵥ w := by
   induction k generalizing w with
   | zero => simp
   | succ k ih =>
@@ -1935,12 +1998,23 @@ private lemma exists_defective_vec (M : Matrix n n ℂ) (μ : ℂ)
   · rw [mulVec_mulVec, ← pow_succ', show m - 2 + 1 = m - 1 by omega]
     exact hmin _ (by omega)
 
-/-- A property of vectors that holds at `0`, is closed under addition and holds on every
-generalized eigenvector `(M - μI)ᵏw = 0`, `μ ∈ σ(M)`, holds for every vector. -/
-private lemma forall_of_genEigenvector (M : Matrix n n ℂ) (p : (n → ℂ) → Prop)
-    (h0 : p 0) (hadd : ∀ x y, p x → p y → p (x + y))
-    (hgen : ∀ μ ∈ spectrum ℂ M, ∀ (k : ℕ) (w : n → ℂ), (M - μ • 1) ^ k *ᵥ w = 0 → p w)
-    (v : n → ℂ) : p v := by
+/-- **Induction on generalized eigenvectors.** Over an algebraically closed field, a property of
+vectors that holds at `0`, is closed under addition and holds on every generalized eigenvector
+`(M - μI)ⁿw = 0`, `μ ∈ σ(M)`, where `n` is the size of `M`, holds for every vector. -/
+@[blueprint "lem:forall-of-genEigenvector"
+  (title := "Induction on generalized eigenvectors")
+  (latexEnv := "lemma")
+  (statement := /-- Let $M$ be an $n \times n$ matrix over an algebraically closed field $K$, and
+    let $p$ be a property of vectors in $K^n$ that holds at $0$ and is closed under addition. If
+    $p(w)$ holds for every eigenvalue $\mu$ of $M$ and every $w$ with $(M - \mu I)^n w = 0$, then
+    $p(v)$ holds for every $v \in K^n$. -/)
+  (proof := /-- $K^n$ is the sum of the generalized eigenspaces of $M$, and the generalized
+    eigenspace of $\mu$ is $\ker (M - \mu I)^n$, which is $0$ when $\mu$ is not an
+    eigenvalue. -/)]
+lemma forall_of_genEigenvector {K : Type*} [Field K] [IsAlgClosed K] (M : Matrix n n K)
+    (p : (n → K) → Prop) (h0 : p 0) (hadd : ∀ x y, p x → p y → p (x + y))
+    (hgen : ∀ μ ∈ spectrum K M, ∀ w : n → K, (M - μ • 1) ^ Fintype.card n *ᵥ w = 0 → p w)
+    (v : n → K) : p v := by
   have htop := Module.End.iSup_maxGenEigenspace_eq_top M.mulVecLin
   have hv : v ∈ ⨆ μ, Module.End.maxGenEigenspace M.mulVecLin μ := by
     rw [htop]; trivial
@@ -1948,63 +2022,64 @@ private lemma forall_of_genEigenvector (M : Matrix n n ℂ) (p : (n → ℂ) →
   intro μ w hw
   by_cases hw0 : w = 0
   · rw [hw0]; exact h0
-  rw [Module.End.mem_maxGenEigenspace] at hw
-  obtain ⟨k, hk⟩ := hw
-  have hμ : μ ∈ spectrum ℂ M := by
+  rw [Module.End.maxGenEigenspace_eq_genEigenspace_finrank, Module.finrank_fintype_fun_eq_card]
+    at hw
+  have hμ : μ ∈ spectrum K M := by
     rw [← Matrix.spectrum_toLin', Matrix.toLin'_apply',
       ← Module.End.hasEigenvalue_iff_mem_spectrum]
-    exact Module.End.hasEigenvalue_of_hasGenEigenvalue (k := k)
-      ((Submodule.ne_bot_iff _).2 ⟨w, Module.End.mem_genEigenspace_nat.2 (LinearMap.mem_ker.2 hk),
-        hw0⟩)
-  rw [pow_sub_smul_apply] at hk
-  exact hgen μ hμ k w hk
+    exact Module.End.hasEigenvalue_of_hasGenEigenvalue (k := Fintype.card n)
+      ((Submodule.ne_bot_iff _).2 ⟨w, hw, hw0⟩)
+  rw [Module.End.mem_genEigenspace_nat, LinearMap.mem_ker, pow_sub_smul_apply] at hw
+  exact hgen μ hμ w hw
 
 /-- Along a generalized eigenvector, `(M - μI)ᵏv = 0`, the exponential is a finite sum,
 `e^{tM}v = e^{tμ} ∑_{i<k} tⁱ/i! (M - μI)ⁱ v`. -/
-private lemma exp_smul_mulVec_of_pow_mulVec_eq_zero (M : Matrix n n ℂ) (μ : ℂ) (k : ℕ)
-    (v : n → ℂ) (hv : (M - μ • 1) ^ k *ᵥ v = 0) (t : ℝ) :
-    NormedSpace.exp ((t : ℂ) • M) *ᵥ v = Complex.exp ((t : ℂ) * μ) •
-      ∑ i ∈ Finset.range k, ((i.factorial : ℂ)⁻¹ * (t : ℂ) ^ i) • ((M - μ • 1) ^ i *ᵥ v) := by
-  set N := M - μ • (1 : Matrix n n ℂ) with hN
-  let L : Matrix n n ℂ →L[ℂ] (n → ℂ) := LinearMap.toContinuousLinearMap
+@[blueprint "lem:exp-smul-mulVec-of-pow-mulVec-eq-zero"
+  (title := "Matrix exponential along a generalized eigenvector")
+  (latexEnv := "lemma")
+  (statement := /-- Let $\mathbb{K} = \mathbb{R}$ or $\mathbb{C}$, let $M$ be a square matrix over
+    $\mathbb{K}$ and let $\mu, t \in \mathbb{K}$. If $(M - \mu I)^k v = 0$, then
+    \[
+      e^{tM} v = e^{t\mu} \sum_{i < k} \frac{t^i}{i!} (M - \mu I)^i v .
+    \] -/)
+  (proof := /-- Write $tM = t\mu I + t(M - \mu I)$; the two terms commute, so
+    $e^{tM} = e^{t\mu} e^{t(M - \mu I)}$. Applied to $v$, the terms with $i \ge k$ of the
+    exponential series of $t(M - \mu I)$ vanish. -/)]
+lemma exp_smul_mulVec_of_pow_mulVec_eq_zero {𝕜 : Type*} [RCLike 𝕜] (M : Matrix n n 𝕜) (μ : 𝕜)
+    (k : ℕ) (v : n → 𝕜) (hv : (M - μ • 1) ^ k *ᵥ v = 0) (t : 𝕜) :
+    NormedSpace.exp (t • M) *ᵥ v = NormedSpace.exp (t * μ) •
+      ∑ i ∈ Finset.range k, ((i.factorial : 𝕜)⁻¹ * t ^ i) • ((M - μ • 1) ^ i *ᵥ v) := by
+  set N := M - μ • (1 : Matrix n n 𝕜) with hN
+  let L : Matrix n n 𝕜 →L[𝕜] (n → 𝕜) := LinearMap.toContinuousLinearMap
     { toFun := fun X => X *ᵥ v
       map_add' := fun X Y => add_mulVec X Y v
       map_smul' := fun c X => smul_mulVec c X v }
-  have hfin : NormedSpace.exp ((t : ℂ) • N) *ᵥ v =
-      ∑ i ∈ Finset.range k, ((i.factorial : ℂ)⁻¹ * (t : ℂ) ^ i) • (N ^ i *ᵥ v) := by
-    have hs := L.hasSum (NormedSpace.exp_series_hasSum_exp' (𝕂 := ℂ) ((t : ℂ) • N))
+  have hfin : NormedSpace.exp (t • N) *ᵥ v =
+      ∑ i ∈ Finset.range k, ((i.factorial : 𝕜)⁻¹ * t ^ i) • (N ^ i *ᵥ v) := by
+    have hs := L.hasSum (NormedSpace.exp_series_hasSum_exp' (𝕂 := 𝕜) (t • N))
     have hz : ∀ i ∉ Finset.range k,
-        L (((i.factorial : ℂ)⁻¹) • ((t : ℂ) • N) ^ i) = 0 := by
+        L (((i.factorial : 𝕜)⁻¹) • (t • N) ^ i) = 0 := by
       intro i hi
       simp only [Finset.mem_range, not_lt] at hi
       obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le hi
-      change (((k + j).factorial : ℂ)⁻¹ • ((t : ℂ) • N) ^ (k + j)) *ᵥ v = 0
+      change (((k + j).factorial : 𝕜)⁻¹ • (t • N) ^ (k + j)) *ᵥ v = 0
       rw [smul_pow, smul_smul, smul_mulVec, pow_add, add_comm k j, pow_add, ← mulVec_mulVec, hv,
         mulVec_zero, smul_zero]
     have := hs.unique (hasSum_sum_of_ne_finset_zero hz)
     change L _ = _
     erw [this]
     refine Finset.sum_congr rfl fun i _ => ?_
-    change (((i.factorial : ℂ)⁻¹) • ((t : ℂ) • N) ^ i) *ᵥ v = _
+    change (((i.factorial : 𝕜)⁻¹) • (t • N) ^ i) *ᵥ v = _
     rw [smul_pow, smul_smul, smul_mulVec]
-  have h1 : (t : ℂ) • M = ((t : ℂ) * μ) • (1 : Matrix n n ℂ) + (t : ℂ) • N := by
+  have h1 : t • M = (t * μ) • (1 : Matrix n n 𝕜) + t • N := by
     rw [hN, smul_sub, mul_smul]; abel
-  have hc : Commute (((t : ℂ) * μ) • (1 : Matrix n n ℂ)) ((t : ℂ) • N) :=
+  have hc : Commute ((t * μ) • (1 : Matrix n n 𝕜)) (t • N) :=
     ((Commute.one_left N).smul_left _).smul_right _
-  have he : NormedSpace.exp (((t : ℂ) * μ) • (1 : Matrix n n ℂ)) =
-      Complex.exp ((t : ℂ) * μ) • (1 : Matrix n n ℂ) := by
-    rw [← Algebra.algebraMap_eq_smul_one, ← Algebra.algebraMap_eq_smul_one,
-      Complex.exp_eq_exp_ℂ]
-    exact (NormedSpace.algebraMap_exp_comm _).symm
-  have hsplit : NormedSpace.exp ((t : ℂ) • M) =
-      Complex.exp ((t : ℂ) * μ) • NormedSpace.exp ((t : ℂ) • N) :=
-    calc NormedSpace.exp ((t : ℂ) • M)
-        = NormedSpace.exp (((t : ℂ) * μ) • (1 : Matrix n n ℂ) + (t : ℂ) • N) := by
-          rw [h1]
-      _ = NormedSpace.exp (((t : ℂ) * μ) • (1 : Matrix n n ℂ)) *
-            NormedSpace.exp ((t : ℂ) • N) := NormedSpace.exp_add_of_commute hc
-      _ = _ := by erw [he]; rw [smul_mul_assoc, one_mul]
-  rw [hsplit, smul_mulVec, hfin]
+  have he : NormedSpace.exp ((t * μ) • (1 : Matrix n n 𝕜)) =
+      NormedSpace.exp (t * μ) • (1 : Matrix n n 𝕜) := by
+    rw [← Algebra.algebraMap_eq_smul_one, ← Algebra.algebraMap_eq_smul_one]
+    exact (NormedSpace.algebraMap_exp_comm (𝔸 := Matrix n n 𝕜) (t * μ)).symm
+  rw [h1, Matrix.exp_add_of_commute _ _ hc, he, smul_one_mul, smul_mulVec, hfin]
 
 /-- Along a generalized eigenvector whose eigenvalue has `Re μ < 0`, `‖e^{tM}v‖` decays
 exponentially. -/
@@ -2016,7 +2091,8 @@ private lemma exists_exp_decay_of_genEigenvector (M : Matrix n n ℂ) (μ : ℂ)
   set β := -μ.re / 2 with hβ
   have hβpos : 0 < β := by rw [hβ]; linarith
   refine ⟨∑ i ∈ Finset.range k, ‖N ^ i *ᵥ v‖ / β ^ i, β, hβpos, fun t ht => ?_⟩
-  rw [exp_smul_mulVec_of_pow_mulVec_eq_zero M μ k v hv t, norm_smul, Complex.norm_exp]
+  rw [exp_smul_mulVec_of_pow_mulVec_eq_zero M μ k v hv t, ← Complex.exp_eq_exp_ℂ, norm_smul,
+    Complex.norm_exp]
   have hre : ((t : ℂ) * μ).re = t * μ.re := by simp
   rw [hre]
   have hterm : ∀ i ∈ Finset.range k,
@@ -2117,7 +2193,7 @@ theorem exists_bound_exp_smul_iff (A : Matrix n n ℝ) :
       have hexp : ∀ t : ℝ, NormedSpace.exp ((t : ℂ) • A.complexify) *ᵥ w =
           Complex.exp (t * lam) • (w + (t : ℂ) • u) := by
         intro t
-        rw [exp_smul_mulVec_of_pow_mulVec_eq_zero _ lam 2 w hw2 t]
+        rw [exp_smul_mulVec_of_pow_mulVec_eq_zero _ lam 2 w hw2 t, ← Complex.exp_eq_exp_ℂ]
         simp [Finset.sum_range_succ, u]
       have hlow : ∀ t : ℝ, 0 ≤ t → t * ‖u i‖ - ‖w i‖ ≤ B * ∑ j, ‖w j‖ := by
         intro t ht
@@ -2144,9 +2220,9 @@ theorem exists_bound_exp_smul_iff (A : Matrix n n ℝ) :
       · rintro x y ⟨C₁, h₁⟩ ⟨C₂, h₂⟩
         exact ⟨C₁ + C₂, fun t ht => by
           rw [mulVec_add]; exact (norm_add_le _ _).trans (add_le_add (h₁ t ht) (h₂ t ht))⟩
-      · intro μ hspec k w hk
+      · intro μ hspec w hk
         rcases (hle μ hspec).lt_or_eq with hneg | hzero
-        · obtain ⟨C, β, hβ, hC⟩ := exists_exp_decay_of_genEigenvector _ μ hneg k w hk
+        · obtain ⟨C, β, hβ, hC⟩ := exists_exp_decay_of_genEigenvector _ μ hneg _ w hk
           refine ⟨|C|, fun t ht => (hC t ht).trans ?_⟩
           calc C * Real.exp (-β * t) ≤ |C| * Real.exp (-β * t) :=
                 mul_le_mul_of_nonneg_right (le_abs_self C) (Real.exp_pos _).le
@@ -2155,7 +2231,7 @@ theorem exists_bound_exp_smul_iff (A : Matrix n n ℝ) :
             _ = |C| := mul_one _
         · have hw : w ∈ Module.End.maxGenEigenspace A.complexify.mulVecLin μ := by
             rw [Module.End.mem_maxGenEigenspace]
-            exact ⟨k, by rw [pow_sub_smul_apply]; exact hk⟩
+            exact ⟨_, by rw [pow_sub_smul_apply]; exact hk⟩
           have he : w ∈ Module.End.eigenspace A.complexify.mulVecLin μ := by
             rw [← (isSemisimpleEigenvalue_iff_maxGenEigenspace _ μ).1 (hss μ hspec hzero)]
             exact hw
@@ -2229,11 +2305,11 @@ private lemma exists_bound_pow_mulVec (M : Matrix n n ℂ)
   · rintro x y ⟨C₁, h₁⟩ ⟨C₂, h₂⟩
     exact ⟨C₁ + C₂, fun t => by
       rw [mulVec_add]; exact (norm_add_le _ _).trans (add_le_add (h₁ t) (h₂ t))⟩
-  · intro μ hμ k w hk
+  · intro μ hμ w hk
     rcases h μ hμ with hlt | ⟨hle, hss⟩
-    · exact exists_bound_pow_mulVec_of_genEigen M μ hlt k w hk
+    · exact exists_bound_pow_mulVec_of_genEigen M μ hlt _ w hk
     · have hw : w ∈ Module.End.maxGenEigenspace M.mulVecLin μ := by
-        rw [Module.End.mem_maxGenEigenspace]; exact ⟨k, by rw [pow_sub_smul_apply]; exact hk⟩
+        rw [Module.End.mem_maxGenEigenspace]; exact ⟨_, by rw [pow_sub_smul_apply]; exact hk⟩
       have he : w ∈ Module.End.eigenspace M.mulVecLin μ := by
         rw [← (isSemisimpleEigenvalue_iff_maxGenEigenspace _ μ).1 hss]; exact hw
       rw [Module.End.mem_eigenspace_iff, Matrix.mulVecLin_apply] at he

@@ -9,7 +9,10 @@ and the three ways they can fail have very different symptoms:
   * a declared-but-never-inputted node produces *no diagnostic at all* — the LaTeX is written
     and compiled into `.lake/build/blueprint/library/`, and simply never rendered.
 
-This catches all three in one pass.
+This catches all three in one pass, and one more thing the PDF build accepts: a node title with
+unbalanced square brackets, such as `$[t_0, \\infty)$`. The title is emitted as
+`\\begin{theorem}[title]`, so the website build swallows later sections into it and crashes with a
+`RecursionError` that does not name the node.
 
 Two traps this script exists to avoid re-learning:
 
@@ -19,8 +22,9 @@ Two traps this script exists to avoid re-learning:
     Deleting a node can break a reference buried in a neighbouring Lean docstring, so Lean
     sources are scanned for `\\cref` too.
 
-Exit status is 1 if any *dangling* reference is found. Declared-but-never-inputted nodes are
-reported but do not fail the run: they are a backlog to work through, not a regression.
+Exit status is 1 if any *dangling* reference or unbalanced title is found.
+Declared-but-never-inputted nodes are reported but do not fail the run: they are a backlog to work
+through, not a regression.
 
 Usage:  python3 scripts/check_blueprint_labels.py
 """
@@ -49,12 +53,23 @@ def _uncommented(text: str) -> str:
 LABEL_RE = re.compile(r'blueprint\s+"([^"]+)"')
 INPUT_RE = re.compile(r"\\inputleannode\{([^}]+)\}")
 CREF_RE = re.compile(r"\\cref\{([^}]+)\}")
+TITLE_RE = re.compile(r'\(title := "((?:[^"\\]|\\.)*)"\)')
 
 # Dangling `\cref`s to tolerate. Empty, and should stay that way: a dangling reference renders
 # as `??` with no diagnostic, so an entry here is a rendered defect nobody will be told about.
 # The one that used to live here pointed at a `private` lemma, which by policy gets no node —
 # the fix was to inline its content into the citing proof, not to exempt the reference.
 KNOWN_DANGLING_CREFS: set[str] = set()
+
+
+def _balanced(title: str) -> bool:
+    """Whether the square brackets of a title match up."""
+    depth = 0
+    for c in title:
+        depth += (c == "[") - (c == "]")
+        if depth < 0:
+            return False
+    return depth == 0
 
 
 def main() -> int:
@@ -66,10 +81,14 @@ def main() -> int:
     labels: set[str] = set()
     crefs: set[str] = set()
     sites: dict[str, list[str]] = {}
+    bad_titles: list[str] = []
     for f in lean_files:
         text = _uncommented(f.read_text())
         labels |= set(LABEL_RE.findall(text))
         crefs |= set(CREF_RE.findall(text))
+        for m in TITLE_RE.finditer(text):
+            if not _balanced(m.group(1)):
+                bad_titles.append(f"{f}:{text.count(chr(10), 0, m.start()) + 1}  {m.group(1)}")
         for i, line in enumerate(text.splitlines(), 1):
             for m in LABEL_RE.finditer(line):
                 sites.setdefault(m.group(1), []).append(f"{f}:{i}")
@@ -93,11 +112,14 @@ def main() -> int:
     for label, locs in sorted(duplicates.items()):
         for loc in locs:
             print(f"    {label}  {loc}")
+    print(f"unbalanced [ ] in title: {len(bad_titles) or 'none'}")
+    for loc in bad_titles:
+        print(f"    {loc}")
     print(f"declared but never inputted ({len(never_inputted)}):")
     for label in never_inputted:
         print(f"    {label}")
 
-    if dangling_inputs or dangling_crefs or duplicates:
+    if dangling_inputs or dangling_crefs or duplicates or bad_titles:
         print("\nFAIL: blueprint label errors", file=sys.stderr)
         return 1
     return 0

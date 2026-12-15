@@ -6,6 +6,7 @@ Authors: Anand Gokhale
 module
 
 public import Mathlib.Analysis.Calculus.ContDiff.RCLike
+public import Mathlib.Analysis.Calculus.Deriv.Pow
 public import Mathlib.Analysis.Calculus.FDeriv.Prod
 public import Mathlib.Analysis.Calculus.LocalExtr.Basic
 public import Mathlib.Analysis.ODE.Gronwall
@@ -41,6 +42,10 @@ hypotheses are stated on the open interval `Ioo a b`, the weakest form.
 * `AbsolutelyContinuousOnInterval.integral_deriv_eq_sub_of_finiteDimensional` — the fundamental
   theorem of calculus for an absolutely continuous curve in a finite-dimensional space, whose
   derivative is integrable (`intervalIntegrable_deriv_of_finiteDimensional`).
+* `AbsolutelyContinuousOnInterval.integral_eq_sub_of_ae_hasDerivAt` — an absolutely continuous
+  curve is the integral of its almost-everywhere derivative.
+* `integral_mul_pow_primitive` — the power rule `∫ g Gᵏ = G^(k+1) / (k+1)` for the primitive `G`
+  of an integrable `g`.
 * `HasDerivAt.abs_le_norm_of_norm` — the derivative of `t ↦ ‖f t‖` is at most `‖f'‖` in absolute
   value.
 * `AbsolutelyContinuousOnInterval.sub_le_integral_of_deriv_le` — an almost-everywhere bound on the
@@ -56,6 +61,7 @@ hypotheses are stated on the open interval `Ioo a b`, the weakest form.
   `LocallyLipschitzOn.norm` passes the property to the norm.
 * `AbsolutelyContinuousOnInterval.prodMk`, `.graph`, `.norm`, `.pow` — closure properties; e.g.
   `((hx.sub hy).norm.pow 2)` makes `t ↦ ‖x t - y t‖ ^ 2` absolutely continuous.
+  `AbsolutelyContinuousOnInterval.clm_apply` is the product of an operator and a vector.
 -/
 
 @[expose] public section
@@ -219,6 +225,24 @@ theorem LocallyLipschitzOn.comp_absolutelyContinuousOnInterval {X Y : Type*}
   exact hK.comp_absolutelyContinuousOnInterval (mapsTo_image _ _) hγ
 
 /-! ## Curves given by an integral -/
+
+/-- An absolutely continuous family of operators applied to an absolutely continuous curve is
+absolutely continuous. -/
+@[blueprint "lem:absolutelyContinuousOnInterval-clm-apply"
+  (title := "Absolute continuity of an operator applied to a curve")
+  (latexEnv := "lemma")
+  (statement := /-- Let the bounded linear operators $\varphi(t)$ and the vectors $g(t)$ be
+    absolutely continuous in $t$ on $[a, b]$.  Then so is $t \mapsto \varphi(t)\,g(t)$. -/)
+  (proof := /-- The evaluation $(\varphi, v) \mapsto \varphi\,v$ is $C^1$, hence locally Lipschitz
+    (\cref{lem:locallyLipschitzOn-of-contDiffAt}); compose it with the pair
+    (\cref{lem:absolutelyContinuousOnInterval-prodMk}). -/)]
+theorem AbsolutelyContinuousOnInterval.clm_apply {F : Type*} [NormedAddCommGroup F]
+    [NormedSpace ℝ F] {φ : ℝ → E →L[ℝ] F} {g : ℝ → E} (hφ : AbsolutelyContinuousOnInterval φ a b)
+    (hg : AbsolutelyContinuousOnInterval g a b) :
+    AbsolutelyContinuousOnInterval (fun t => φ t (g t)) a b :=
+  (locallyLipschitzOn_of_contDiffAt (D := univ) (f := fun p : (E →L[ℝ] F) × E => p.1 p.2)
+    fun _ _ => isBoundedBilinearMap_apply.contDiff.contDiffAt).comp_absolutelyContinuousOnInterval
+      (mapsTo_univ _ _) (hφ.prodMk hg)
 
 /-- The primitive of an integrable function with values in a normed space is absolutely
 continuous.  Mathlib's `IntervalIntegrable.absolutelyContinuousOnInterval_intervalIntegral` is the
@@ -432,6 +456,71 @@ theorem HasDerivAt.abs_le_norm_of_norm {f : ℝ → E} {f' : E} {v' t : ℝ} (hf
     (hasDerivAt_iff_tendsto_slope.1 hf).norm (Eventually.of_forall fun s => ?_)
   simp only [slope, vsub_eq_sub, smul_eq_mul, abs_mul, norm_smul, Real.norm_eq_abs]
   exact mul_le_mul_of_nonneg_left (abs_norm_sub_norm_le _ _) (abs_nonneg _)
+
+/-! ## The fundamental theorem of calculus -/
+
+/-- **An absolutely continuous curve is the integral of its derivative**: if `x` is absolutely
+continuous on `[a, b]` with derivative `g t` at almost every `t`, and `g` is integrable, then
+`∫ g = x b - x a`.  The values are in a Banach space, where an absolutely continuous curve need not
+have a derivative anywhere, so its existence is a hypothesis. -/
+@[blueprint "lem:absolutelyContinuousOnInterval-integral-eq-sub-of-ae-hasDerivAt"
+  (title := "An absolutely continuous curve is the integral of its derivative")
+  (latexEnv := "lemma")
+  (statement := /-- Let $x$ be an absolutely continuous curve on $[a, b]$, $a \le b$, in a Banach
+    space, and let $g$ be integrable with $\dot x(t) = g(t)$ for almost every $t \in (a, b)$.  Then
+    \[
+      \int_a^b g(t)\,\mathrm{d}t = x(b) - x(a).
+    \] -/)
+  (proof := /-- $x - \int_a^{\cdot} g$ is absolutely continuous
+    (\cref{lem:absolutelyContinuousOnInterval-primitive}) with derivative $0$ almost everywhere, so
+    it is constant. -/)]
+theorem AbsolutelyContinuousOnInterval.integral_eq_sub_of_ae_hasDerivAt [CompleteSpace E]
+    {x g : ℝ → E} (hab : a ≤ b) (hx : AbsolutelyContinuousOnInterval x a b)
+    (hg : IntervalIntegrable g volume a b) (h : ∀ᵐ t, t ∈ Ioo a b → HasDerivAt x (g t) t) :
+    ∫ t in a..b, g t = x b - x a := by
+  obtain ⟨C, hC⟩ := (hx.sub (hg.absolutelyContinuousOnInterval_primitive
+    left_mem_uIcc)).const_of_ae_hasDerivAt_zero (by
+      filter_upwards [h, hg.ae_hasDerivAt_integral, volume.ae_ne a, volume.ae_ne b]
+        with t ht hgt hta htb htab
+      have hIcc := uIcc_of_le hab ▸ htab
+      simpa using (ht ⟨lt_of_le_of_ne hIcc.1 hta.symm, lt_of_le_of_ne hIcc.2 htb⟩).sub
+        (hgt htab a left_mem_uIcc))
+  have ha := hC a left_mem_uIcc
+  have hb := hC b right_mem_uIcc
+  simp only [Pi.sub_apply, intervalIntegral.integral_same, sub_zero] at ha hb
+  rw [ha, ← hb, sub_sub_cancel]
+
+/-! ## Powers of a primitive -/
+
+/-- **Power rule for a primitive**: for `g` integrable on `[a, b]` with primitive
+`G(s) = ∫ r in a..s, g r`, the integral of `g Gᵏ` is `G(b)^(k+1) / (k+1)`.  No continuity of `g` is
+needed. -/
+@[blueprint "lem:integral-mul-pow-primitive"
+  (title := "Power rule for the primitive of an integrable function")
+  (latexEnv := "lemma")
+  (statement := /-- Let $g$ be real and integrable between $a$ and $b$, and
+    $G(s) = \int_a^s g(r)\,\mathrm{d}r$.  Then
+    \[
+      \int_a^b g(s)\,G(s)^k\,\mathrm{d}s = \frac{G(b)^{k+1}}{k+1} .
+    \] -/)
+  (proof := /-- $G^{k+1}$ is absolutely continuous
+    (\cref{lem:absolutelyContinuousOnInterval-primitive},
+    \cref{lem:absolutelyContinuousOnInterval-pow}) with derivative $(k+1)\,g\,G^k$ almost
+    everywhere, so it is the integral of that derivative, and $G(a) = 0$. -/)]
+theorem integral_mul_pow_primitive {g : ℝ → ℝ} (hg : IntervalIntegrable g volume a b) (k : ℕ) :
+    ∫ s in a..b, g s * (∫ r in a..s, g r) ^ k = (∫ r in a..b, g r) ^ (k + 1) / (k + 1) := by
+  have h := ((hg.absolutelyContinuousOnInterval_primitive left_mem_uIcc).pow
+    (k + 1)).integral_deriv_eq_sub
+  have h_deriv : ∀ᵐ t, t ∈ uIoc a b → deriv (fun t => (∫ r in a..t, g r) ^ (k + 1)) t =
+      (k + 1) * (g t * (∫ r in a..t, g r) ^ k) := by
+    filter_upwards [hg.ae_hasDerivAt_integral] with t ht htm
+    refine ((ht (uIoc_subset_uIcc htm) a left_mem_uIcc).fun_pow (k + 1)).deriv.trans ?_
+    push_cast
+    ring
+  rw [intervalIntegral.integral_congr_ae h_deriv, intervalIntegral.integral_const_mul,
+    intervalIntegral.integral_same, zero_pow k.succ_ne_zero, sub_zero] at h
+  rw [← h]
+  field_simp
 
 /-! ## Integrating a bound on the derivative -/
 
