@@ -5662,6 +5662,124 @@ State observers and the Luenberger observer, eigenvalue placement for observers 
 
 \inputleannode{thm:exists-isNilpotent-sub-mul-of-rank-eq}
 
+\section{Output regulation}
+
+Output regulation of constant references and disturbances, the regulator equations and the regulator matrix, feedforward tracking and its offsets, integral action and the integrator-augmented plant with observer-based integral control, disturbance observers and disturbance rejection, integral action in discrete time, and exosystems with the Francis equations (Pappas, Chapter 19).
+
+\subsection{Definitions and auxiliary results}
+
+\inputleannode{def:regMatrix}
+
+\inputleannode{def:solvesOutputRegulation}
+
+\inputleannode{def:exoClass}
+
+\inputleannode{thm:isCTSolutionOn-const-exp-bound}
+
+\inputleannode{thm:regMatrix-eq-iff}
+
+\inputleannode{thm:isUnit-det-regMatrix-iff}
+
+\inputleannode{thm:isUnit-det-regMatrix-of-forall}
+
+\inputleannode{thm:cols-mulVec-append}
+
+\subsection{Regulator equations and feedforward}
+
+\inputleannode{thm:fromBlocks-add-mul-eq-regMatrix-mul}
+
+\inputleannode{thm:regulator-eqs-iff-eq-inv-regMatrix-mulVec}
+
+\inputleannode{thm:feedforward-gain-mulVec-eq}
+
+\inputleannode{thm:feedforward-output-tendsto-exp}
+
+\inputleannode{thm:exists-unreachable-setpoint-of-not-isUnit-det-regMatrix}
+
+\inputleannode{thm:feedforward-offset-tendsto}
+
+\inputleannode{thm:feedforward-offset-eq-ref-iff}
+
+\inputleannode{thm:feedforward-offset-nominal-sub}
+
+\inputleannode{thm:feedforward-offset-nominal-ne-zero-iff}
+
+\subsection{Integral action}
+
+\inputleannode{thm:integralAugmented-mulVec-add-eq-append}
+
+\inputleannode{thm:controllableOn-integralAugmented-iff}
+
+\inputleannode{thm:isStabilizable-integralAugmented-iff}
+
+\inputleannode{thm:le-of-controllableOn-integralAugmented}
+
+\inputleannode{thm:le-of-isStabilizable-integralAugmented}
+
+\inputleannode{thm:existsUnique-integralAction-equilibrium}
+
+\inputleannode{thm:exists-exp-bound-integralAction-state}
+
+\inputleannode{thm:exists-exp-bound-integralAction-input}
+
+\inputleannode{thm:exists-exp-bound-integralAction-output}
+
+\inputleannode{thm:obsIntegralController-fromBlocks-mulVec}
+
+\inputleannode{thm:hasDerivWithinAt-obsIntegralController-closedLoop}
+
+\inputleannode{thm:spectrum-obsIntegralController-closedLoop}
+
+\inputleannode{thm:tendsto-obsIntegralController-output}
+
+\inputleannode{thm:tendsto-obsIntegralController-error}
+
+\inputleannode{thm:tendsto-obsIntegralController-output-perturbed}
+
+\subsection{Disturbance observers and disturbance rejection}
+
+\inputleannode{thm:disturbanceAugmented-update-eq}
+
+\inputleannode{thm:disturbanceAugmented-output-eq}
+
+\inputleannode{thm:forall-observableOn-disturbanceAugmented-iff}
+
+\inputleannode{thm:isDetectable-disturbanceAugmented-iff}
+
+\inputleannode{thm:le-of-forall-observableOn-disturbanceAugmented}
+
+\inputleannode{thm:le-of-isDetectable-disturbanceAugmented}
+
+\inputleannode{thm:charpoly-disturbanceRejection-closedLoop}
+
+\inputleannode{thm:spectrum-disturbanceRejection-closedLoop}
+
+\inputleannode{thm:tendsto-disturbanceObserver-error}
+
+\inputleannode{thm:tendsto-output-disturbanceRejection}
+
+\inputleannode{thm:tendsto-output-disturbanceRejection-of-isHurwitz}
+
+\inputleannode{thm:rank-controllabilityMatrix-dtIntegralAugmented-iff}
+
+\inputleannode{thm:tendsto-output-dtIntegralAction-of-isSchur}
+
+\subsection{Exosystems and the Francis equations}
+
+\inputleannode{thm:exoClass-zero-one}
+
+\inputleannode{thm:exoClass-oscillator}
+
+\inputleannode{thm:exoClass-shift}
+
+\inputleannode{thm:francis-equations-iff-regMatrix-mulVec-eq}
+
+\inputleannode{thm:francis-state-error-exp-bound}
+
+\inputleannode{thm:francis-tracking-error-exp-bound}
+
+\inputleannode{thm:francis-existsUnique-iff-isUnit-det}
+
 \section{Continuous-time solutions}
 
 The state transition matrix of the ODE chapter (\cref{def:stateTransitionMatrix}) gives the
