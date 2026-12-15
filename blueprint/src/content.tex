@@ -5780,6 +5780,64 @@ Output regulation of constant references and disturbances, the regulator equatio
 
 \inputleannode{thm:francis-existsUnique-iff-isUnit-det}
 
+\section{Finite-horizon linear quadratic regulation}
+
+The discrete-time finite-horizon LQR problem and its value function, dynamic programming and the Bellman equation, minimization of a quadratic, the backward Riccati recursion and the optimal feedback, the Joseph form, time-varying data, and tracking (Pappas, Chapter 20).
+
+\subsection{Definitions and auxiliary results}
+
+\inputleannode{def:riccatiStep}
+
+\inputleannode{def:riccatiSeq}
+
+\inputleannode{def:lqrCost}
+
+\inputleannode{def:lqrValue}
+
+\inputleannode{def:lqrGain}
+
+\inputleannode{thm:riccatiSeq-posSemidef}
+
+\inputleannode{thm:riccatiSeq-gain-posDef}
+
+\inputleannode{thm:lqrValue-eq-riccati}
+
+\inputleannode{thm:lqrCost-eq-value-iff}
+
+\inputleannode{thm:lqrCost-tracking-eq}
+
+\subsection{Cost, value function and the Bellman equation}
+
+\inputleannode{thm:lqrValue-const-self}
+
+\inputleannode{thm:lqrValue-const-eq-add-iInf}
+
+\inputleannode{thm:lqrCost-eq-lqrValue-const-iff}
+
+\subsection{Quadratic minimization and the Riccati recursion}
+
+\inputleannode{thm:quadFun-neg-inv-mulVec-le}
+
+\inputleannode{thm:eq-neg-inv-mulVec-of-quadFun-eq}
+
+\inputleannode{thm:quadFun-neg-inv-mulVec}
+
+\subsection{The Joseph form and time-varying data}
+
+\inputleannode{thm:riccatiSeq-eq-closedLoop}
+
+\inputleannode{thm:riccatiSeq-eq-josephForm}
+
+\inputleannode{thm:exists-lqrCost-eq-lqrValue-ltv}
+
+\subsection{Tracking}
+
+\inputleannode{thm:lqr-tracking-value-eq}
+
+\inputleannode{thm:exists-lqrCost-tracking-eq-value}
+
+\inputleannode{thm:lqrCost-tracking-eq-value-iff}
+
 \section{Continuous-time solutions}
 
 The state transition matrix of the ODE chapter (\cref{def:stateTransitionMatrix}) gives the

@@ -131,6 +131,7 @@ public import ControlLib.LinearSystems.Controllability.Gramian
 public import ControlLib.LinearSystems.Controllability.Hautus
 public import ControlLib.LinearSystems.Controllability.Reachability
 public import ControlLib.LinearSystems.Discrete
+public import ControlLib.LinearSystems.FiniteHorizonLQR
 public import ControlLib.LinearSystems.KalmanDecomposition.Decomposition
 public import ControlLib.LinearSystems.KalmanDecomposition.DecompositionExamples
 public import ControlLib.LinearSystems.KalmanDecomposition.Defs
