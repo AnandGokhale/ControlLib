@@ -699,7 +699,7 @@ continuity of `x` is required (the book's one-sided derivatives there follow). V
 `t₀` play no role. This is the classical solution notion, not ControlLib's Carathéodory
 `ContinuousLTV.IsTrajectoryOn`. -/
 @[blueprint "def:isCTSolutionOn"
-  (title := "Solution of $\\dot x = Ax + Bu$ on $[t_0, \\infty)$")
+  (title := "Classical solution of $\\dot x = Ax + Bu$")
   (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$ (the
     columns indexed by a finite set), $t_0 \in \mathbb{R}$ and $u : \mathbb{R} \to \mathbb{R}^m$.
     A function $x : \mathbb{R} \to \mathbb{R}^n$ is a \emph{solution of $\dot x = Ax + Bu$ on
