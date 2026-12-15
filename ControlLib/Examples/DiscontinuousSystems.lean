@@ -9,6 +9,7 @@ public import ControlLib.Systems.DifferentialInclusion
 public import ControlLib.ODEs.InclusionUniqueness
 import Mathlib.Analysis.Calculus.Deriv.Abs
 import Mathlib.Analysis.Calculus.Darboux
+import Mathlib.Analysis.SpecialFunctions.Sqrt
 
 /-!
 # Examples: solutions of discontinuous differential equations
@@ -35,6 +36,9 @@ read as differential inclusions `ẋ ∈ {X(x)}` (`DifferentialInclusion.ofVecto
   stops in finite time.
 * The generalized gradient of `|y|` at `0` is `[-1, 1]` (`clarkeGradient`), and `-|y|` is not
   regular at `0` (`IsClarkeRegularAt`).
+* Proximal subdifferentials (`proximalSubdifferential`): that of `|y|` is `[-1, 1]` at `0`, that of
+  `-|y|` is empty at `0`, and that of `√|y|` is all of `ℝ` at `0`, so `0` is a critical point of
+  `√|y|` even though the function is not Lipschitz there.
 -/
 
 @[expose] public section
@@ -498,3 +502,116 @@ example : ¬ IsClarkeRegularAt (fun y : ℝ => -|y|) 0 := by
     have hh' : 0 < h := hh
     simp [abs_of_pos hh', hh'.ne']
   linarith
+
+/-! ## Proximal subdifferentials -/
+
+-- The proximal subdifferential of `|y|` is `[-1, 1]` at `0`, `{1}` for `y > 0` and `{-1}` for
+-- `y < 0`.  The function is convex, so the proximal subgradients at `0` are the slopes `ζ` with
+-- `ζ y ≤ |y|` for all `y`.
+-- Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+-- Example 17.
+example : proximalSubdifferential (fun y : ℝ => |y|) 0 = Icc (-1) 1 := by
+  have hc : ConvexOn ℝ univ (fun y : ℝ => |y|) := by
+    refine ⟨convex_univ, fun x _ y _ a b ha hb _ => ?_⟩
+    simp only [smul_eq_mul]
+    calc |a * x + b * y| ≤ |a * x| + |b * y| := abs_add_le _ _
+      _ = a * |x| + b * |y| := by rw [abs_mul, abs_mul, abs_of_nonneg ha, abs_of_nonneg hb]
+  ext ζ
+  rw [hc.mem_proximalSubdifferential_iff]
+  simp only [abs_zero, sub_zero, zero_add, Real.inner_apply, mem_Icc]
+  constructor
+  · intro h
+    have h1 := h 1
+    have h2 := h (-1)
+    simp only [mul_one, abs_one, mul_neg, abs_neg] at h1 h2
+    constructor <;> linarith
+  · rintro ⟨h1, h2⟩ y
+    calc ζ * y ≤ |ζ * y| := le_abs_self _
+      _ = |ζ| * |y| := abs_mul _ _
+      _ ≤ 1 * |y| := mul_le_mul_of_nonneg_right (abs_le.2 ⟨h1, h2⟩) (abs_nonneg _)
+      _ = |y| := one_mul _
+
+-- Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+-- Example 17.
+example {x : ℝ} (hx : 0 < x) : proximalSubdifferential (fun y : ℝ => |y|) x = {1} := by
+  rw [proximalSubdifferential_eq_singleton_of_contDiffAt (contDiffAt_abs hx.ne'),
+    (hasDerivAt_abs_pos hx).hasGradientAt'.gradient]
+
+-- Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+-- Example 17.
+example {x : ℝ} (hx : x < 0) : proximalSubdifferential (fun y : ℝ => |y|) x = {-1} := by
+  rw [proximalSubdifferential_eq_singleton_of_contDiffAt (contDiffAt_abs hx.ne),
+    (hasDerivAt_abs_neg hx).hasGradientAt'.gradient]
+
+-- The proximal subdifferential of `-|y|` is empty at `0`: a parabola under the graph near `0`
+-- would need slope at most `-1` from the right and at least `1` from the left.  For `y ≠ 0` it is
+-- `{-sign y}`.  So `∂_P (-f)` and `-∂_P f` differ, and the proximal subdifferential of `-|y|` at
+-- `0` differs from its generalized gradient `[-1, 1]`.
+-- Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+-- Example 17.
+example : proximalSubdifferential (fun y : ℝ => -|y|) 0 = ∅ := by
+  refine eq_empty_iff_forall_notMem.2 fun ζ ⟨σ, h⟩ => ?_
+  obtain ⟨δ, hδ, hball⟩ := Metric.eventually_nhds_iff.1 h
+  set t := min (δ / 2) (1 / (2 * (|σ| + 1)))
+  have ht0 : 0 < t := lt_min (by positivity) (by positivity)
+  have htδ : t < δ := (min_le_left _ _).trans_lt (by linarith)
+  have htσ : t * (2 * (|σ| + 1)) ≤ 1 := by
+    have := min_le_right (δ / 2) (1 / (2 * (|σ| + 1)))
+    rwa [le_div_iff₀ (by positivity)] at this
+  have h1 := hball (y := t) (by rw [Real.dist_eq, sub_zero, abs_of_pos ht0]; exact htδ)
+  have h2 := hball (y := -t) (by rw [Real.dist_eq, sub_zero, abs_neg, abs_of_pos ht0]; exact htδ)
+  simp only [abs_zero, neg_zero, sub_zero, zero_add, Real.inner_apply, Real.norm_eq_abs,
+    abs_neg, abs_of_pos ht0] at h1 h2
+  have hs : σ ≤ |σ| := le_abs_self σ
+  nlinarith
+
+-- Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+-- Example 17.
+example {x : ℝ} (hx : 0 < x) : proximalSubdifferential (fun y : ℝ => -|y|) x = {-1} := by
+  rw [proximalSubdifferential_eq_singleton_of_contDiffAt (contDiffAt_abs hx.ne').neg,
+    (show HasDerivAt (fun y : ℝ => -|y|) (-1) x from
+      (hasDerivAt_abs_pos hx).neg).hasGradientAt'.gradient]
+
+-- Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+-- Example 17.
+example {x : ℝ} (hx : x < 0) : proximalSubdifferential (fun y : ℝ => -|y|) x = {1} := by
+  rw [proximalSubdifferential_eq_singleton_of_contDiffAt (contDiffAt_abs hx.ne).neg,
+    (show HasDerivAt (fun y : ℝ => -|y|) (-(-1)) x from
+      (hasDerivAt_abs_neg hx).neg).hasGradientAt'.gradient, neg_neg]
+
+-- The function `√|y|` is not Lipschitz near its minimizer `0`, where its generalized gradient is
+-- not defined, but its proximal subdifferential there is all of `ℝ`: for every slope `ζ`,
+-- `ζ y ≤ √|y|` when `ζ² |y| < 1`.  So `0` is a proximal critical point.
+-- Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+-- Example 18.
+example : proximalSubdifferential (fun y : ℝ => √|y|) 0 = univ := by
+  refine eq_univ_of_forall fun ζ => ⟨0, Metric.eventually_nhds_iff.2
+    ⟨1 / (ζ ^ 2 + 1), by positivity, fun y hy => ?_⟩⟩
+  rw [Real.dist_eq, sub_zero, lt_div_iff₀ (by positivity)] at hy
+  simp only [abs_zero, Real.sqrt_zero, sub_zero, zero_add, Real.inner_apply, zero_mul]
+  have hs := Real.sq_sqrt (abs_nonneg y)
+  have hs0 := Real.sqrt_nonneg |y|
+  have hb : |ζ| * √|y| ≤ 1 := by
+    have : (|ζ| * √|y|) ^ 2 ≤ 1 := by
+      rw [mul_pow, hs, sq_abs]; nlinarith [abs_nonneg y, sq_nonneg ζ]
+    nlinarith [abs_nonneg ζ, sq_nonneg (|ζ| * √|y| - 1)]
+  calc ζ * y ≤ |ζ| * |y| := (le_abs_self _).trans (abs_mul _ _).le
+    _ = (|ζ| * √|y|) * √|y| := by rw [mul_assoc, ← sq, hs]
+    _ ≤ 1 * √|y| := mul_le_mul_of_nonneg_right hb hs0
+    _ = √|y| := one_mul _
+
+-- Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+-- Example 18.
+example {x : ℝ} (hx : 0 < x) :
+    proximalSubdifferential (fun y : ℝ => √|y|) x = {1 / (2 * √x)} := by
+  rw [proximalSubdifferential_eq_singleton_of_contDiffAt
+    ((contDiffAt_abs hx.ne').sqrt (abs_ne_zero.2 hx.ne')),
+    ((hasDerivAt_abs_pos hx).sqrt (abs_ne_zero.2 hx.ne')).hasGradientAt'.gradient, abs_of_pos hx]
+
+-- Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+-- Example 18.
+example {x : ℝ} (hx : x < 0) :
+    proximalSubdifferential (fun y : ℝ => √|y|) x = {-1 / (2 * √(-x))} := by
+  rw [proximalSubdifferential_eq_singleton_of_contDiffAt
+    ((contDiffAt_abs hx.ne).sqrt (abs_ne_zero.2 hx.ne)),
+    ((hasDerivAt_abs_neg hx).sqrt (abs_ne_zero.2 hx.ne)).hasGradientAt'.gradient, abs_of_neg hx]

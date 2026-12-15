@@ -7,6 +7,7 @@ module
 
 public import ControlLib.Analysis.SetValued
 public import ControlLib.Analysis.Filippov
+public import ControlLib.Analysis.Nonsmooth.Proximal
 public import ControlLib.Analysis.Nonsmooth.Regular
 public import ControlLib.Analysis.Nonsmooth.SetValuedLieDerivative
 public import ControlLib.Systems.Continuous
@@ -30,6 +31,9 @@ solutions are *strong*.
   discontinuous vector field, whose solutions are the Filippov solutions of `ẋ = X(x)`.  For
   continuous `X` it is `ofVectorField X` (`filippov_eq_ofVectorField_of_continuous`).
 * `DifferentialInclusion.clarkeGradientFlow f` — the nonsmooth gradient flow `ẋ ∈ -∂f(x)`.
+* `DifferentialInclusion.proximalGradientFlow f` — the proximal gradient flow `ẋ ∈ -∂_P f(x)`.
+  For a convex function it is the nonsmooth gradient flow
+  (`proximalGradientFlow_eq_clarkeGradientFlow`).
 * `DifferentialInclusion.IsSolutionOn` — a Carathéodory solution on a set of times: an integral of
   a velocity that lies in `F(x(t))` at almost every time.
   `isSolutionOn_iff_ae_hasDerivAt` relates it to the classical formulation, an absolutely
@@ -180,6 +184,37 @@ equation (50). -/
     2008), equation (50). -/)]
 def clarkeGradientFlow (f : H → ℝ) : DifferentialInclusion H :=
   ⟨fun y => -clarkeGradient f y⟩
+
+/-- The **proximal gradient flow** of `f : H → ℝ` is the differential inclusion
+`ẋ ∈ -∂_P f(x)`, with `∂_P f` the proximal subdifferential.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+equation (62). -/
+@[blueprint "def:differentialInclusion-proximalGradientFlow"
+  (title := "Proximal gradient flow")
+  (statement := /-- Let $H$ be a real inner product space and $f : H \to \mathbb{R}$.  The
+    \emph{proximal gradient flow} of $f$ is the differential inclusion
+    $\dot x \in -\partial_P f(x)$ (\cref{def:differentialInclusion}), with $\partial_P f$ the
+    proximal subdifferential (\cref{def:proximalSubdifferential}).
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), equation (62). -/)]
+def proximalGradientFlow (f : H → ℝ) : DifferentialInclusion H :=
+  ⟨fun y => -proximalSubdifferential f y⟩
+
+/-- For a convex function on a finite-dimensional space, the proximal gradient flow is the
+nonsmooth gradient flow. -/
+@[blueprint "lem:differentialInclusion-proximalGradientFlow-eq-clarkeGradientFlow"
+  (title := "Gradient flows of a convex function")
+  (latexEnv := "lemma")
+  (statement := /-- Let $H$ be finite-dimensional and $f : H \to \mathbb{R}$ convex.  The
+    proximal gradient flow of $f$ (\cref{def:differentialInclusion-proximalGradientFlow}) is its
+    nonsmooth gradient flow (\cref{def:differentialInclusion-clarkeGradientFlow}). -/)
+  (proof := /-- The two set-valued maps agree
+    (\cref{thm:convexOn-clarkeGradient-eq-proximalSubdifferential}). -/)]
+lemma proximalGradientFlow_eq_clarkeGradientFlow [FiniteDimensional ℝ H] {f : H → ℝ}
+    (hf : ConvexOn ℝ Set.univ f) : proximalGradientFlow f = clarkeGradientFlow f := by
+  simp only [proximalGradientFlow, clarkeGradientFlow, hf.clarkeGradient_eq_proximalSubdifferential]
 
 end GradientFlow
 

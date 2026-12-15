@@ -48,8 +48,8 @@ variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimension
 
 /-- **Local existence for differential inclusions**: if on the closed ball of radius `r` around
 `x₀` the values of `F` are nonempty, closed, convex and bounded by `M`, and `F` is upper
-semicontinuous, then `ẋ ∈ F(x)` has a solution on `[0, T]` with `x(0) = x₀` and values in the
-ball, whenever `M T ≤ r`.
+semicontinuous, then `ẋ ∈ F(x)` has a solution on `[0, T]` with `x(0) = x₀`, whenever
+`M T ≤ r`.
 
 Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
 Proposition S2. -/
@@ -59,8 +59,7 @@ Proposition S2. -/
     and $M \ge 0$ with $M T \le r$.  Assume that for every $y$ with $\|y - x_0\| \le r$ the set
     $F(y)$ is nonempty, closed and convex, every $w \in F(y)$ satisfies $\|w\| \le M$, and $F$
     is upper hemicontinuous at $y$.  Then $\dot x \in F(x)$ has a solution $x$ on $[0, T]$
-    (\cref{def:differentialInclusion-isSolutionOn}) with $x(0) = x_0$ and
-    $\|x(t) - x_0\| \le r$ for $t \in [0, T]$.
+    (\cref{def:differentialInclusion-isSolutionOn}) with $x(0) = x_0$.
 
     Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
     2008), Proposition~S2. -/)
@@ -79,8 +78,7 @@ theorem exists_isSolutionOn_Icc {x₀ : E} {r T : ℝ} {M : ℝ≥0} (hT : 0 ≤
     (husc : ∀ y ∈ closedBall x₀ r, UpperHemicontinuousAt S.F y)
     (hconv : ∀ y ∈ closedBall x₀ r, Convex ℝ (S.F y))
     (hclosed : ∀ y ∈ closedBall x₀ r, IsClosed (S.F y)) :
-    ∃ x : ℝ → E, x 0 = x₀ ∧ S.IsSolutionOn x (Icc 0 T) ∧
-      ∀ t ∈ Icc 0 T, x t ∈ closedBall x₀ r := by
+    ∃ x : ℝ → E, x 0 = x₀ ∧ S.IsSolutionOn x (Icc 0 T) := by
   classical
   let _ : MeasurableSpace E := borel E
   have _ : BorelSpace E := ⟨rfl⟩
@@ -187,7 +185,7 @@ theorem exists_isSolutionOn_Icc {x₀ : E} {r T : ℝ} {M : ℝ≥0} (hT : 0 ≤
   have hxball : ∀ t ∈ Icc 0 T, x t ∈ closedBall x₀ r := fun t ht =>
     isClosed_closedBall.mem_of_tendsto (hlim.tendsto_at ht)
       (Eventually.of_forall fun _ => hxs_ball _ t ht.1 ht.2)
-  refine ⟨x, ?_, ?_, hxball⟩
+  refine ⟨x, ?_, ?_⟩
   · refine tendsto_nhds_unique (hlim.tendsto_at ⟨le_rfl, hT⟩) ?_
     simp only [hxs0]
     exact tendsto_const_nhds
@@ -236,7 +234,7 @@ theorem exists_isSolutionOn_filippov [MeasureSpace E] [(volume : Measure E).IsOp
   have hM : ∀ y ∈ closedBall x₀ 1, ∀ w ∈ (filippov X).F y, ‖w‖ ≤ M := fun y hy w hw =>
     (hC w (mem_iUnion₂.2 ⟨y, hy, hw⟩)).trans (le_max_left _ _)
   have hMpos : (0 : ℝ) < M + 1 := by positivity
-  obtain ⟨x, hx0, hx, -⟩ := exists_isSolutionOn_Icc (S := filippov X) (x₀ := x₀) (r := 1)
+  obtain ⟨x, hx0, hx⟩ := exists_isSolutionOn_Icc (S := filippov X) (x₀ := x₀) (r := 1)
     (T := 1 / (M + 1)) (M := M) (by positivity)
     (by rw [mul_one_div, div_le_one hMpos]; linarith)
     (fun y _ => nonempty_filippovMap (hX y).choose_spec) hM

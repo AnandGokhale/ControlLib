@@ -21,6 +21,7 @@ public import ControlLib.Analysis.Metric.Geodesic
 public import ControlLib.Analysis.Metric.HilbertMetric
 public import ControlLib.Analysis.MonotoneFunctions
 public import ControlLib.Analysis.Nonsmooth.ClarkeGradient
+public import ControlLib.Analysis.Nonsmooth.Proximal
 public import ControlLib.Analysis.Nonsmooth.Regular
 public import ControlLib.Analysis.Nonsmooth.SetValuedLieDerivative
 public import ControlLib.Analysis.Norm

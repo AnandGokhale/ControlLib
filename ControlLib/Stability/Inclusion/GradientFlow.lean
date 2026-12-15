@@ -6,6 +6,8 @@ Authors: Francesco Bullo
 module
 
 public import ControlLib.Stability.Inclusion.LyapunovTheorems
+public import ControlLib.ODEs.InclusionExistence
+public import ControlLib.ODEs.InclusionUniqueness
 public import Architect
 
 /-!
@@ -24,13 +26,20 @@ initial sublevel set approach the critical points of `f`.
   at critical points.
 * `stronglyStable_clarkeGradientFlow`: strict local minimizers are strongly stable.
 * `tendsto_infDist_setOf_isClarkeCritical`: solutions approach the critical set.
+* `IsSolutionOn.eqOn_proximalGradientFlow`, `exists_isSolutionOn_proximalGradientFlow`: the
+  proximal gradient flow `ẋ ∈ -∂_P f(x)` of a convex function has unique solutions, which exist
+  locally from every initial state.
+* `stronglyStable_proximalGradientFlow`, `tendsto_infDist_setOf_isMinOn_proximalGradientFlow`:
+  for a convex function, strict minimizers are strongly stable and solutions approach the set of
+  minimizers.
 
 ## Implementation notes
 
 The convergence result assumes that the sublevel set `{y | f y ≤ f (x 0)}` is bounded.  The
 paper asks for bounded level sets, which is not enough: `y ↦ -y²` on `ℝ` is smooth with bounded
 level sets, and the solution of its gradient flow from `1` is `exp (2 t)`, which approaches no
-critical point.
+critical point.  The same remark applies to convex functions: `exp` on `ℝ` is convex with bounded
+level sets and no minimizer, and its gradient flow `ẋ = -exp x` diverges to `-∞`.
 -/
 
 @[expose] public section
@@ -199,5 +208,167 @@ theorem tendsto_infDist_setOf_isClarkeCritical [FiniteDimensional ℝ E] {x : �
   exact squeeze_zero (fun _ => infDist_nonneg)
     (fun _ => infDist_le_infDist_of_subset hcrit (nonempty_omegaLimitSet_of_isBounded hbddx))
     (tendsto_infDist_omegaLimitSet_of_isBounded hbddx)
+
+section Convex
+
+omit [CompleteSpace E] in
+/-- **The proximal gradient flow of a convex function is one-sided Lipschitz with constant `0`**:
+the proximal subdifferential of a convex function is monotone. -/
+@[blueprint "lem:differentialInclusion-setValuedOneSidedLipschitzOn-proximalGradientFlow"
+  (title := "Monotonicity of the convex gradient flow")
+  (latexEnv := "lemma")
+  (statement := /-- If $f : E \to \mathbb{R}$ is convex, then the proximal gradient flow
+    (\cref{def:differentialInclusion-proximalGradientFlow}) is one-sided Lipschitz on $E$ with
+    constant $0$ (\cref{def:setValuedOneSidedLipschitzOn}). -/)
+  (proof := /-- For $\zeta \in \partial_P f(y)$ and $\zeta' \in \partial_P f(y')$,
+    $f(y') \ge f(y) + \langle \zeta, y' - y \rangle$ and
+    $f(y) \ge f(y') + \langle \zeta', y - y' \rangle$
+    (\cref{thm:convexOn-mem-proximalSubdifferential-iff}).  Adding them gives
+    $\langle \zeta - \zeta', y - y' \rangle \ge 0$. -/)]
+lemma setValuedOneSidedLipschitzOn_proximalGradientFlow (hf : ConvexOn ℝ univ f) :
+    SetValuedOneSidedLipschitzOn 0 (proximalGradientFlow f).F univ := by
+  intro y _ y' _ v hv v' hv'
+  have h1 := hf.mem_proximalSubdifferential_iff.1 (Set.mem_neg.1 hv) y'
+  have h2 := hf.mem_proximalSubdifferential_iff.1 (Set.mem_neg.1 hv') y
+  have e : inner ℝ (v - v') (y - y') =
+      inner ℝ (-v) (y' - y) + inner ℝ (-v') (y - y') := by
+    rw [← neg_sub y y', inner_neg_right, inner_neg_left, inner_neg_left, inner_sub_left]
+    ring
+  rw [e, zero_mul]
+  linarith
+
+variable [FiniteDimensional ℝ E]
+
+/-- **Uniqueness for the convex gradient flow**: two solutions of `ẋ ∈ -∂_P f(x)` with the same
+initial state agree.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+gradient differential inclusion of a convex function. -/
+@[blueprint "thm:differentialInclusion-isSolutionOn-eqOn-proximalGradientFlow"
+  (title := "Uniqueness for the convex gradient flow")
+  (statement := /-- Let $E$ be finite-dimensional and $f : E \to \mathbb{R}$ convex.  Two
+    solutions of the proximal gradient flow on $[t_0, t_1]$
+    (\cref{def:differentialInclusion-proximalGradientFlow},
+    \cref{def:differentialInclusion-isSolutionOn}) with the same value at $t_0$ agree on
+    $[t_0, t_1]$.
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), gradient differential inclusion of a convex function. -/)
+  (proof := /-- The flow is one-sided Lipschitz with constant $0$
+    (\cref{lem:differentialInclusion-setValuedOneSidedLipschitzOn-proximalGradientFlow}); apply
+    \cref{thm:differentialInclusion-isSolutionOn-eqOn-of-setValuedOneSidedLipschitzOn}. -/)]
+theorem IsSolutionOn.eqOn_proximalGradientFlow {x z : ℝ → E} {t₀ t₁ : ℝ}
+    (hf : ConvexOn ℝ univ f) (hx : (proximalGradientFlow f).IsSolutionOn x (Icc t₀ t₁))
+    (hz : (proximalGradientFlow f).IsSolutionOn z (Icc t₀ t₁)) (h₀ : x t₀ = z t₀) :
+    EqOn x z (Icc t₀ t₁) :=
+  hx.eqOn_of_setValuedOneSidedLipschitzOn (setValuedOneSidedLipschitzOn_proximalGradientFlow hf)
+    hz (fun _ _ => mem_univ _) (fun _ _ => mem_univ _) h₀
+
+/-- **Existence for the convex gradient flow**: from every initial state there is a solution of
+`ẋ ∈ -∂_P f(x)` on some interval `[0, T]` with `T > 0`.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+gradient differential inclusion of a convex function. -/
+@[blueprint "thm:differentialInclusion-exists-isSolutionOn-proximalGradientFlow"
+  (title := "Existence for the convex gradient flow")
+  (statement := /-- Let $E$ be finite-dimensional and $f : E \to \mathbb{R}$ convex.  For every
+    $x_0 \in E$ there are $T > 0$ and a solution $x$ of the proximal gradient flow on $[0, T]$
+    (\cref{def:differentialInclusion-proximalGradientFlow},
+    \cref{def:differentialInclusion-isSolutionOn}) with $x(0) = x_0$.
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), gradient differential inclusion of a convex function. -/)
+  (proof := /-- The map $-\partial_P f$ has nonempty compact convex values, is upper
+    semicontinuous and locally bounded
+    (\cref{thm:convexOn-nonempty-proximalSubdifferential},
+    \cref{thm:convexOn-isCompact-proximalSubdifferential},
+    \cref{thm:convexOn-upperHemicontinuousAt-proximalSubdifferential},
+    \cref{thm:convexOn-isLocallyBounded-proximalSubdifferential}).  It is bounded by some $M$ on
+    the closed unit ball around $x_0$, and local existence
+    (\cref{thm:differentialInclusion-exists-isSolutionOn-Icc}) with $r = 1$ and
+    $T = 1 / (M + 1)$ concludes. -/)]
+theorem exists_isSolutionOn_proximalGradientFlow (hf : ConvexOn ℝ univ f) (x₀ : E) :
+    ∃ T > (0 : ℝ), ∃ x : ℝ → E, x 0 = x₀ ∧ (proximalGradientFlow f).IsSolutionOn x (Icc 0 T) := by
+  have hb : IsLocallyBounded (proximalGradientFlow f).F := by
+    intro y
+    obtain ⟨U, hU, hUb⟩ := hf.isLocallyBounded_proximalSubdifferential y
+    refine ⟨U, hU, hUb.neg.subset ?_⟩
+    simp only [proximalGradientFlow, iUnion_subset_iff]
+    intro z hz w hw
+    exact Set.mem_neg.2 (mem_iUnion₂.2 ⟨z, hz, Set.mem_neg.1 hw⟩)
+  obtain ⟨C, hC⟩ := (hb.isBounded_biUnion_of_isCompact (isCompact_closedBall x₀ 1)).exists_norm_le
+  set M : ℝ≥0 := ⟨max C 0, le_max_right _ _⟩
+  have hM : ∀ y ∈ closedBall x₀ 1, ∀ w ∈ (proximalGradientFlow f).F y, ‖w‖ ≤ M :=
+    fun y hy w hw => (hC w (mem_iUnion₂.2 ⟨y, hy, hw⟩)).trans (le_max_left _ _)
+  have hMpos : (0 : ℝ) < M + 1 := by positivity
+  obtain ⟨x, hx0, hx⟩ := exists_isSolutionOn_Icc (S := proximalGradientFlow f) (x₀ := x₀)
+    (r := 1) (T := 1 / (M + 1)) (M := M) (by positivity)
+    (by rw [mul_one_div, div_le_one hMpos]; linarith)
+    (fun _ _ => hf.nonempty_proximalSubdifferential.neg) hM
+    (fun _ _ => hf.upperHemicontinuousAt_proximalSubdifferential.neg)
+    (fun _ _ => convex_proximalSubdifferential.neg)
+    (fun _ _ => hf.isCompact_proximalSubdifferential.isClosed.neg)
+  exact ⟨1 / (M + 1), by positivity, x, hx0, hx⟩
+
+/-- **Strict minimizers of a convex function are strongly stable** for its proximal gradient
+flow.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+Proposition 14. -/
+@[blueprint "thm:differentialInclusion-stronglyStable-proximalGradientFlow"
+  (title := "Stability of the convex gradient flow")
+  (statement := /-- Let $E$ be finite-dimensional and $f : E \to \mathbb{R}$ convex.  If
+    $f(x_{\mathrm{eq}}) < f(y)$ for all $y \ne x_{\mathrm{eq}}$ near $x_{\mathrm{eq}}$, then
+    $x_{\mathrm{eq}}$ is strongly stable (\cref{def:differentialInclusion-stronglyStable}) for the
+    proximal gradient flow of $f$ (\cref{def:differentialInclusion-proximalGradientFlow}).
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), Proposition 14. -/)
+  (proof := /-- The flow is the nonsmooth gradient flow
+    (\cref{lem:differentialInclusion-proximalGradientFlow-eq-clarkeGradientFlow}), and $f$ is
+    locally Lipschitz and regular (\cref{thm:convexOn-isClarkeRegularAt}).  Apply
+    \cref{thm:differentialInclusion-stronglyStable-clarkeGradientFlow}. -/)]
+theorem stronglyStable_proximalGradientFlow {x_eq : E} (hf : ConvexOn ℝ univ f)
+    (hmin : ∀ᶠ y in 𝓝 x_eq, y ≠ x_eq → f x_eq < f y) :
+    (proximalGradientFlow f).StronglyStable x_eq := by
+  rw [proximalGradientFlow_eq_clarkeGradientFlow hf]
+  exact stronglyStable_clarkeGradientFlow isOpen_univ (mem_univ _)
+    (hf.locallyLipschitzOn isOpen_univ) (fun _ _ => hf.isClarkeRegularAt) hmin
+
+/-- **Solutions of the convex gradient flow approach the minimizers**: if the sublevel set
+`{y | f y ≤ f (x 0)}` is bounded, the distance from `x t` to the set of minimizers of `f` tends to
+`0`.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+Proposition 14. -/
+@[blueprint "thm:differentialInclusion-tendsto-infDist-setOf-isMinOn-proximalGradientFlow"
+  (title := "Convergence of the convex gradient flow")
+  (statement := /-- Let $E$ be finite-dimensional and $f : E \to \mathbb{R}$ convex.  If $x$ is a
+    solution of the proximal gradient flow on $[0, \infty)$
+    (\cref{def:differentialInclusion-proximalGradientFlow},
+    \cref{def:differentialInclusion-isSolutionOn}) and $\{y : f(y) \le f(x(0))\}$ is bounded,
+    then the distance from $x(t)$ to the set of minimizers of $f$ tends to $0$.
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), Proposition 14. -/)
+  (proof := /-- The flow is the nonsmooth gradient flow
+    (\cref{lem:differentialInclusion-proximalGradientFlow-eq-clarkeGradientFlow}), $f$ is locally
+    Lipschitz and regular (\cref{thm:convexOn-isClarkeRegularAt}), and its critical points are its
+    minimizers (\cref{thm:convexOn-isClarkeCritical-iff}).  Apply
+    \cref{thm:differentialInclusion-tendsto-infDist-setOf-isClarkeCritical}. -/)]
+theorem tendsto_infDist_setOf_isMinOn_proximalGradientFlow {x : ℝ → E} (hf : ConvexOn ℝ univ f)
+    (hx : (proximalGradientFlow f).IsSolutionOn x (Ici 0))
+    (hbdd : Bornology.IsBounded {y | f y ≤ f (x 0)}) :
+    Tendsto (fun t => infDist (x t) {y | ∀ z, f y ≤ f z}) atTop (𝓝 0) := by
+  rw [proximalGradientFlow_eq_clarkeGradientFlow hf] at hx
+  have e : {y | ∀ z, f y ≤ f z} = {y | IsClarkeCritical f y} := by
+    ext y
+    exact hf.isClarkeCritical_iff.symm
+  rw [e]
+  exact tendsto_infDist_setOf_isClarkeCritical
+    (locallyLipschitzOn_univ.1 (hf.locallyLipschitzOn isOpen_univ))
+    (fun _ => hf.isClarkeRegularAt) hx hbdd
+
+end Convex
 
 end DifferentialInclusion

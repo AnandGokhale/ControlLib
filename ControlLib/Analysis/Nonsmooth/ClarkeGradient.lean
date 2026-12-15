@@ -7,6 +7,7 @@ module
 
 public import ControlLib.Analysis.SetValued
 public import Mathlib.Analysis.Calculus.FDeriv.Basic
+public import Mathlib.Analysis.Convex.Cone.Extension
 public import Mathlib.Analysis.InnerProductSpace.Continuous
 public import Mathlib.Analysis.InnerProductSpace.Dual
 public import Mathlib.Analysis.Normed.Module.FiniteDimension
@@ -33,6 +34,9 @@ Lipschitz functions that are not differentiable, such as `|x|` or a maximum of s
 * `convex_clarkeGradient`, `isClosed_clarkeGradient`, `clarkeGradient_subset_closedBall` and
   `isCompact_clarkeGradient`: the generalized gradient is convex and compact, inside the closed
   ball of radius the Lipschitz constant.
+* `clarkeDirDeriv_add_le`, `clarkeDirDeriv_smul`: the generalized directional derivative is
+  sublinear in the direction.
+* `nonempty_clarkeGradient`: in finite dimensions the generalized gradient is nonempty.
 
 ## Implementation notes
 
@@ -227,6 +231,153 @@ lemma eventually_clarkeDirDeriv_le {v : E} {c : ℝ} (hU : U ∈ 𝓝 x) (hf : L
   exact limsup_le_of_le (isBoundedUnder_of_eventually_ge hge).isCoboundedUnder_le
     ((hy.prod_mk hpb).mono fun p hp' => (hp hp'.1 hp'.2).le)
 
+/-- An eventual upper bound on the difference quotients bounds the generalized directional
+derivative. -/
+@[blueprint "lem:clarkeDirDeriv-le-of-eventually-le"
+  (title := "Upper bound on the generalized directional derivative")
+  (latexEnv := "lemma")
+  (statement := /-- Let $f$ be Lipschitz on a neighborhood of $x$.  If
+    $(f(y + h v) - f(y)) / h \le c$ for all $y$ near $x$ and all small $h > 0$, then
+    $f^\circ(x; v) \le c$ (\cref{def:clarkeDirDeriv}). -/)
+  (proof := /-- The quotients are bounded below
+    (\cref{lem:eventually-abs-sub-div-le-of-lipschitzOnWith}), so their $\limsup$ is at most
+    $c$. -/)]
+lemma clarkeDirDeriv_le_of_eventually_le {v : E} {c : ℝ} (hU : U ∈ 𝓝 x)
+    (hf : LipschitzOnWith K f U)
+    (h : ∀ᶠ p : E × ℝ in 𝓝 x ×ˢ 𝓝[>] 0, (f (p.1 + p.2 • v) - f p.1) / p.2 ≤ c) :
+    clarkeDirDeriv f x v ≤ c := by
+  have hge : ∀ᶠ p : E × ℝ in 𝓝 x ×ˢ 𝓝[>] 0, -(K * ‖v‖) ≤ (f (p.1 + p.2 • v) - f p.1) / p.2 :=
+    (eventually_abs_sub_div_le_of_lipschitzOnWith hU hf v).mono fun _ hp => neg_le_of_abs_le hp
+  exact limsup_le_of_le (isBoundedUnder_of_eventually_ge hge).isCoboundedUnder_le h
+
+/-- Above the generalized directional derivative, the difference quotients are eventually
+smaller. -/
+@[blueprint "lem:eventually-lt-of-clarkeDirDeriv-lt"
+  (title := "Difference quotients below a bound")
+  (latexEnv := "lemma")
+  (statement := /-- Let $f$ be Lipschitz on a neighborhood of $x$.  If $f^\circ(x; v) < c$
+    (\cref{def:clarkeDirDeriv}), then $(f(y + h v) - f(y)) / h < c$ for all $y$ near $x$ and all
+    small $h > 0$. -/)
+  (proof := /-- The quotients are bounded above
+    (\cref{lem:eventually-abs-sub-div-le-of-lipschitzOnWith}), so they are eventually below any
+    number above their $\limsup$. -/)]
+lemma eventually_lt_of_clarkeDirDeriv_lt {v : E} {c : ℝ} (hU : U ∈ 𝓝 x)
+    (hf : LipschitzOnWith K f U) (hc : clarkeDirDeriv f x v < c) :
+    ∀ᶠ p : E × ℝ in 𝓝 x ×ˢ 𝓝[>] 0, (f (p.1 + p.2 • v) - f p.1) / p.2 < c := by
+  have hle : ∀ᶠ p : E × ℝ in 𝓝 x ×ˢ 𝓝[>] 0, (f (p.1 + p.2 • v) - f p.1) / p.2 ≤ K * ‖v‖ :=
+    (eventually_abs_sub_div_le_of_lipschitzOnWith hU hf v).mono fun _ hp =>
+      (le_abs_self _).trans hp
+  exact eventually_lt_of_limsup_lt hc (isBoundedUnder_of_eventually_le hle)
+
+/-- The generalized directional derivative vanishes in the zero direction. -/
+@[blueprint "lem:clarkeDirDeriv-zero"
+  (title := "Zero direction")
+  (latexEnv := "lemma")
+  (statement := /-- $f^\circ(x; 0) = 0$ (\cref{def:clarkeDirDeriv}). -/)
+  (proof := /-- Every difference quotient in the direction $0$ vanishes. -/)]
+lemma clarkeDirDeriv_zero : clarkeDirDeriv f x 0 = 0 := by
+  simp [clarkeDirDeriv]
+
+/-- **The generalized directional derivative is subadditive** in the direction.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+generalized directional derivative. -/
+@[blueprint "lem:clarkeDirDeriv-add-le"
+  (title := "Subadditivity of the generalized directional derivative")
+  (latexEnv := "lemma")
+  (statement := /-- If $f$ is Lipschitz on a neighborhood of $x$, then
+    $f^\circ(x; v + w) \le f^\circ(x; v) + f^\circ(x; w)$ (\cref{def:clarkeDirDeriv}).
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), generalized directional derivative. -/)
+  (proof := /-- Split the quotient in the direction $v + w$ as the quotient in the direction $v$
+    at the base point $y + h w$ plus the quotient in the direction $w$ at $y$.  The base point
+    $y + h w$ tends to $x$, so for $a > f^\circ(x; v)$ and $b > f^\circ(x; w)$ both parts are
+    eventually below $a$ and $b$ (\cref{lem:eventually-lt-of-clarkeDirDeriv-lt}), and
+    $f^\circ(x; v + w) \le a + b$ (\cref{lem:clarkeDirDeriv-le-of-eventually-le}). -/)]
+lemma clarkeDirDeriv_add_le (hU : U ∈ 𝓝 x) (hf : LipschitzOnWith K f U) (v w : E) :
+    clarkeDirDeriv f x (v + w) ≤ clarkeDirDeriv f x v + clarkeDirDeriv f x w := by
+  refine le_of_forall_gt fun c hc => ?_
+  obtain ⟨a, ha, b, hb, hab⟩ : ∃ a, clarkeDirDeriv f x v < a ∧ ∃ b, clarkeDirDeriv f x w < b ∧
+      a + b < c := by
+    refine ⟨clarkeDirDeriv f x v + (c - (clarkeDirDeriv f x v + clarkeDirDeriv f x w)) / 3,
+      by linarith, clarkeDirDeriv f x w + (c - (clarkeDirDeriv f x v + clarkeDirDeriv f x w)) / 3,
+      by linarith, by linarith⟩
+  have hψ : Tendsto (fun p : E × ℝ => (p.1 + p.2 • w, p.2)) (𝓝 x ×ˢ 𝓝[>] 0)
+      (𝓝 x ×ˢ 𝓝[>] 0) := by
+    refine Tendsto.prodMk ?_ tendsto_snd
+    have : Tendsto (fun p : E × ℝ => p.1 + p.2 • w) (𝓝 x ×ˢ 𝓝 0) (𝓝 (x + (0 : ℝ) • w)) := by
+      rw [← nhds_prod_eq]
+      exact (continuous_fst.add (continuous_snd.smul continuous_const)).tendsto _
+    simpa using this.mono_left (prod_mono le_rfl nhdsWithin_le_nhds)
+  refine (clarkeDirDeriv_le_of_eventually_le hU hf ?_).trans_lt hab
+  filter_upwards [hψ.eventually (eventually_lt_of_clarkeDirDeriv_lt hU hf ha),
+    eventually_lt_of_clarkeDirDeriv_lt hU hf hb] with p h1 h2
+  have e : (f (p.1 + p.2 • (v + w)) - f p.1) / p.2 =
+      (f (p.1 + p.2 • w + p.2 • v) - f (p.1 + p.2 • w)) / p.2 +
+        (f (p.1 + p.2 • w) - f p.1) / p.2 := by
+    rw [← add_div, smul_add, add_comm (p.2 • v) (p.2 • w), ← add_assoc]
+    ring
+  rw [e]
+  exact (add_lt_add h1 h2).le
+
+/-- Scaling the direction by `c > 0` scales the generalized directional derivative by at most
+`c`. -/
+@[blueprint "lem:clarkeDirDeriv-smul-le"
+  (title := "Scaling the direction, upper bound")
+  (latexEnv := "lemma")
+  (statement := /-- If $f$ is Lipschitz on a neighborhood of $x$ and $c > 0$, then
+    $f^\circ(x; c v) \le c f^\circ(x; v)$ (\cref{def:clarkeDirDeriv}). -/)
+  (proof := /-- The quotient in the direction $c v$ with step $h$ is $c$ times the quotient in the
+    direction $v$ with step $c h$, and $c h \to 0^+$.  For $a > f^\circ(x; v)$ it is eventually
+    below $c a$ (\cref{lem:eventually-lt-of-clarkeDirDeriv-lt},
+    \cref{lem:clarkeDirDeriv-le-of-eventually-le}). -/)]
+lemma clarkeDirDeriv_smul_le {c : ℝ} (hc : 0 < c) (hU : U ∈ 𝓝 x) (hf : LipschitzOnWith K f U)
+    (v : E) : clarkeDirDeriv f x (c • v) ≤ c * clarkeDirDeriv f x v := by
+  refine le_of_forall_gt fun d hd => ?_
+  have hd' : clarkeDirDeriv f x v < d / c := by rwa [lt_div_iff₀' hc]
+  obtain ⟨a, ha, hadc⟩ := exists_between hd'
+  have had : c * a < d := by
+    rwa [lt_div_iff₀' hc] at hadc
+  have hφ : Tendsto (fun p : E × ℝ => (p.1, c * p.2)) (𝓝 x ×ˢ 𝓝[>] 0) (𝓝 x ×ˢ 𝓝[>] 0) := by
+    refine tendsto_fst.prodMk ?_
+    have h1 : Tendsto (fun h : ℝ => c * h) (𝓝[>] 0) (𝓝[>] 0) := by
+      refine tendsto_nhdsWithin_of_tendsto_nhds_of_eventually_within _ ?_ ?_
+      · simpa using ((continuous_const_mul c).tendsto 0).mono_left nhdsWithin_le_nhds
+      · filter_upwards [self_mem_nhdsWithin] with h hh
+        exact mul_pos hc hh
+    exact h1.comp tendsto_snd
+  refine (clarkeDirDeriv_le_of_eventually_le hU hf ?_).trans_lt had
+  filter_upwards [hφ.eventually (eventually_lt_of_clarkeDirDeriv_lt hU hf ha),
+    tendsto_snd.eventually (self_mem_nhdsWithin : Ioi (0 : ℝ) ∈ 𝓝[>] 0)] with p h1 h2
+  have hp : (0 : ℝ) < p.2 := h2
+  have e : (f (p.1 + p.2 • c • v) - f p.1) / p.2 =
+      c * ((f (p.1 + (c * p.2) • v) - f p.1) / (c * p.2)) := by
+    rw [smul_smul, mul_comm p.2 c]
+    field_simp
+  rw [e]
+  exact (mul_lt_mul_of_pos_left h1 hc).le
+
+/-- **The generalized directional derivative is positively homogeneous** in the direction.
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+generalized directional derivative. -/
+@[blueprint "lem:clarkeDirDeriv-smul"
+  (title := "Positive homogeneity of the generalized directional derivative")
+  (latexEnv := "lemma")
+  (statement := /-- If $f$ is Lipschitz on a neighborhood of $x$ and $c > 0$, then
+    $f^\circ(x; c v) = c f^\circ(x; v)$ (\cref{def:clarkeDirDeriv}).
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), generalized directional derivative. -/)
+  (proof := /-- Apply \cref{lem:clarkeDirDeriv-smul-le} to $c$ and to $c^{-1}$. -/)]
+lemma clarkeDirDeriv_smul {c : ℝ} (hc : 0 < c) (hU : U ∈ 𝓝 x) (hf : LipschitzOnWith K f U)
+    (v : E) : clarkeDirDeriv f x (c • v) = c * clarkeDirDeriv f x v := by
+  refine le_antisymm (clarkeDirDeriv_smul_le hc hU hf v) ?_
+  have := clarkeDirDeriv_smul_le (inv_pos.2 hc) hU hf (c • v)
+  rw [smul_smul, inv_mul_cancel₀ hc.ne', one_smul] at this
+  rwa [← le_div_iff₀' hc, div_eq_inv_mul]
+
 end DirDeriv
 
 section Gradient
@@ -337,6 +488,34 @@ lemma isCompact_clarkeGradient [FiniteDimensional ℝ E] (hU : U ∈ 𝓝 x)
     (hf : LipschitzOnWith K f U) : IsCompact (clarkeGradient f x) :=
   (isCompact_closedBall 0 K).of_isClosed_subset isClosed_clarkeGradient
     (clarkeGradient_subset_closedBall hU hf)
+
+/-- **The generalized gradient is nonempty.**
+
+Reference: Cortés, *Discontinuous dynamical systems* (IEEE Control Systems Magazine, 2008),
+Proposition 6. -/
+@[blueprint "thm:nonempty-clarkeGradient"
+  (title := "The generalized gradient is nonempty")
+  (statement := /-- Let $E$ be finite-dimensional.  If $f$ is Lipschitz on a neighborhood of $x$,
+    then $\partial f(x)$ (\cref{def:clarkeGradient}) is nonempty.
+
+    Reference: Cort\'es, \emph{Discontinuous dynamical systems} (IEEE Control Systems Magazine,
+    2008), Proposition 6. -/)
+  (proof := /-- The map $v \mapsto f^\circ(x; v)$ is positively homogeneous and subadditive
+    (\cref{lem:clarkeDirDeriv-smul}, \cref{lem:clarkeDirDeriv-add-le}).  By the Hahn--Banach
+    theorem there is a linear functional $\ell \le f^\circ(x; \cdot)$.  It is continuous since $E$
+    is finite-dimensional, and the vector that represents it is in $\partial f(x)$. -/)]
+theorem nonempty_clarkeGradient [FiniteDimensional ℝ E] (hU : U ∈ 𝓝 x)
+    (hf : LipschitzOnWith K f U) : (clarkeGradient f x).Nonempty := by
+  obtain ⟨ℓ, -, hℓ⟩ := exists_extension_of_le_sublinear ⟨⊥, 0⟩ (clarkeDirDeriv f x)
+    (fun c hc v => clarkeDirDeriv_smul hc hU hf v) (clarkeDirDeriv_add_le hU hf)
+    (fun v => by
+      obtain ⟨v, hv⟩ := v
+      rw [Submodule.mem_bot] at hv
+      subst hv
+      simp [clarkeDirDeriv_zero])
+  refine ⟨(InnerProductSpace.toDual ℝ E).symm (LinearMap.toContinuousLinearMap ℓ), fun v => ?_⟩
+  rw [InnerProductSpace.toDual_symm_apply]
+  exact hℓ v
 
 /-- **The generalized gradient of a strictly differentiable function** is the gradient: the vector
 that represents the derivative through the inner product.
