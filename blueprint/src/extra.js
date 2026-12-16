@@ -1,6 +1,9 @@
 /* Additions to plasTeX's blueprint pages: the site navigation, a filter for the contents, and
  * tooltips and keyboard handling for the icons and pop-ups. */
 $(function () {
+  // The dependency graph page also loads this file; its template has its own header
+  if ($("#dep-toolbar").length) return;
+
   // Site navigation, as on the home page
   if (!$("#doc_title").length) $("body > header").append('<h1 id="doc_title"><a>ControlLib</a></h1>');
   $("#doc_title a").attr("href", "../");
