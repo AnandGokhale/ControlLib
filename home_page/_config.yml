@@ -1,5 +1,5 @@
 title: ControlLib
-description: A Lean 4 library for control theory, by Anand Gokhale and Francesco Bullo
+description: A Lean 4 library for control theory, by Anand Gokhale, George J. Pappas and Francesco Bullo
 url: "https://anandgokhale.github.io"
 baseurl: "/ControlLib"
 repository: AnandGokhale/ControlLib

@@ -17,6 +17,8 @@ authors:
     given-names: Anand
     email: anand_gokhale@ucsb.edu
     orcid: ""
+  - family-names: Pappas
+    given-names: George J.
   - family-names: Bullo
     given-names: Francesco
     email: bullo@ucsb.edu
@@ -37,6 +39,8 @@ preferred-citation:
     - family-names: Gokhale
       given-names: Anand
       email: anand_gokhale@ucsb.edu
+    - family-names: Pappas
+      given-names: George J.
     - family-names: Bullo
       given-names: Francesco
       email: bullo@ucsb.edu
