@@ -263,8 +263,7 @@ theorem diniDerivRight_norm_le (s : ContinuousLTV E U Y) {u : ℝ → U} {x : �
   set v := s.A t (x t) + s.B t (u t)
   -- the trajectory has right derivative `v = A(t) x(t) + B(t) u(t)` at `t`
   have hv : HasDerivWithinAt x v (Ici t) t :=
-    (hx.hasDerivWithinAt ordConnected_Ici ht
-      ((hA.clm_apply (hx.continuousOn ordConnected_Ici t ht)).add hBu)).mono (Ici_subset_Ici.2 ht)
+    (hx.hasDerivWithinAt ordConnected_Ici ht hA hBu).mono (Ici_subset_Ici.2 ht)
   -- `(‖I + h A(t)‖ - ‖I‖) / h → μ(A(t))` as `h → 0⁺`: the definition of the log norm
   have hμ : Tendsto (fun h : ℝ => h⁻¹ * (‖(1 : E →L[ℝ] E) + h • s.A t‖ - ‖(1 : E →L[ℝ] E)‖))
       (nhdsWithin 0 (Ioi 0)) (nhds (μ (s.A t))) := by

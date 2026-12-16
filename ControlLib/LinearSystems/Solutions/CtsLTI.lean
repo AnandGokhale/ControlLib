@@ -83,7 +83,8 @@ theorem eq_exp_of_isTrajectoryOn (sys : ContinuousLTI X U Y ℝ) {x : ℝ → X 
 /-- **Variation of constants, time-invariant case.** For an LTI system the forced response is the
 closed form `x(t) = e^{A(t-t₀)} x₀ + ∫ τ in t₀..t, e^{A(t-τ)} B u(τ) dτ`.
 
-Reference: Hespanha, *Linear Systems Theory* (2nd ed.), Chapter 6. -/
+Reference: Hespanha, *Linear Systems Theory* (2nd ed.), Chapter 6; Pappas, *Linear Systems Theory:
+From Linear Algebra to the Kalman Filter* (1st ed.), Corollary 7.1. -/
 @[blueprint "lem:forcedResponse-timeInvariant"
   (title := "Forced response of a time-invariant system")
   (latexEnv := "lemma")
@@ -92,7 +93,8 @@ Reference: Hespanha, *Linear Systems Theory* (2nd ed.), Chapter 6. -/
       x(t) = e^{A(t-t_0)}x_0 + \int_{t_0}^{t} e^{A(t-\tau)}\,B\,u(\tau)\,\mathrm{d}\tau .
     \]
 
-    Reference: Hespanha, \emph{Linear Systems Theory} (2nd ed.), Chapter 6.
+    Reference: Hespanha, \emph{Linear Systems Theory} (2nd ed.), Chapter 6; Pappas, \emph{Linear
+    Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.), Corollary~7.1.
   -/)
   (proof := /-- \cref{thm:continuousLTI-stateTransition-toLTV}, applied once to the homogeneous
     term and once under the integral sign. -/)]
@@ -105,7 +107,10 @@ theorem forcedResponse_toLTV (sys : ContinuousLTI X U Y ℝ) (u : ℝ → U → 
   rfl
 
 /-- The closed-form response of an LTI system is a trajectory of that system, on every interval on
-which the input is locally integrable. -/
+which the input is locally integrable.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Corollary 7.1. -/
 @[blueprint "thm:isTrajectoryOn-timeInvariant"
   (title := "The LTI response is a trajectory")
   (statement := /-- For an LTI system (\cref{def:continuousLTI}), an input $u$ locally integrable
@@ -113,7 +118,10 @@ which the input is locally integrable. -/
     \[
       t \mapsto e^{A(t-t_0)}x_0 + \int_{t_0}^{t} e^{A(t-\tau)}\,B\,u(\tau)\,\mathrm{d}\tau
     \]
-    is a trajectory of that system on $I$ (\cref{def:continuousLTV-isTrajectoryOn}). -/)
+    is a trajectory of that system on $I$ (\cref{def:continuousLTV-isTrajectoryOn}).
+
+    Reference: Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter}
+    (1st ed.), Corollary~7.1. -/)
   (proof := /-- \cref{thm:isTrajectoryOn-forcedResponse} at the LTV system of the LTI system
     (\cref{def:continuousLTI-toLTV}), whose coefficient maps are constant, rewritten by
     \cref{lem:forcedResponse-timeInvariant}. -/)]

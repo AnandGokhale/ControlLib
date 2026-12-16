@@ -7,6 +7,7 @@ module
 
 public import ControlLib.ODEs.PeanoBaker
 public import ControlLib.LinearSystems.Solutions.DefsCtsLTV
+public import Mathlib.Analysis.Matrix.Normed
 public import Architect
 
 /-!
@@ -107,6 +108,47 @@ lemma continuousOn_stateTransition_snd (s : ContinuousLTV E U Y) {I : Set ℝ} (
     (hA : LocallyIntegrableOn s.A I) {t : ℝ} (ht : t ∈ I) :
     ContinuousOn (fun τ => s.stateTransition t τ) I :=
   continuousOn_stateTransitionMatrix_snd hI hA ht
+
+open scoped Matrix.Norms.Operator in
+/-- **The state transition matrix, acting on states, is the state transition operator**: for a
+matrix function `A`, `Φ_A(t, t₀)` read as an operator is the one of `A` read as operators.  The norm
+on matrices only serves to define the Peano-Baker series. -/
+@[blueprint "lem:toCLM-stateTransitionMatrix"
+  (title := "The state transition matrix acting on states")
+  (latexEnv := "lemma")
+  (statement := /-- For $A : \mathbb{R} \to \mathbb{R}^{X \times X}$, the state transition matrix
+    $\Phi(t, t_0)$ of $A$ (\cref{def:stateTransitionMatrix}), acting on $\mathbb{R}^X$, is the state
+    transition operator of $A$ with each $A(t)$ acting on $\mathbb{R}^X$. -/)
+  (proof := /-- \cref{thm:map-stateTransitionMatrix} for the isomorphism between square matrices
+    and operators on $\mathbb{R}^X$, continuous in both directions since the spaces are finite
+    dimensional. -/)]
+lemma _root_.LinearSystems.toCLM_stateTransitionMatrix {X : Type*} [Fintype X] [DecidableEq X]
+    (A : ℝ → Matrix X X ℝ) (t t₀ : ℝ) :
+    (stateTransitionMatrix A t t₀).toCLM =
+      stateTransitionMatrix (fun τ => (A τ).toCLM) t t₀ := by
+  let e : Matrix X X ℝ ≃ₐ[ℝ] ((X → ℝ) →L[ℝ] (X → ℝ)) :=
+    Matrix.toLinAlgEquiv'.trans (Module.End.toContinuousLinearMap (X → ℝ))
+  let e' : Matrix X X ℝ ≃A[ℝ] ((X → ℝ) →L[ℝ] (X → ℝ)) :=
+    { e with
+      continuous_toFun := LinearMap.continuous_of_finiteDimensional e.toLinearMap
+      continuous_invFun := LinearMap.continuous_of_finiteDimensional e.symm.toLinearMap }
+  exact map_stateTransitionMatrix e' A t t₀
+
+open scoped Matrix.Norms.Operator in
+/-- If the state operators of an LTV system on `ℝ^X` are the matrices `A(t)`, its state transition
+operator is the state transition matrix of `A` acting on states. -/
+@[blueprint "lem:continuousLTV-stateTransition-eq-toCLM"
+  (title := "The state transition operator of a system given by matrices")
+  (latexEnv := "lemma")
+  (statement := /-- If the state operator $A(t)$ of an LTV system on $\mathbb{R}^X$ is given by a
+    matrix for every $t$, the state transition operator (\cref{def:continuousLTV-stateTransition})
+    is the state transition matrix of $A$ (\cref{def:stateTransitionMatrix}) acting on
+    $\mathbb{R}^X$. -/)
+  (proof := /-- \cref{lem:toCLM-stateTransitionMatrix}. -/)]
+lemma stateTransition_eq_toCLM {X : Type*} [Fintype X] [DecidableEq X]
+    {s : ContinuousLTV (X → ℝ) U Y} {A : ℝ → Matrix X X ℝ} (hA : ∀ t, s.A t = (A t).toCLM)
+    (t t₀ : ℝ) : s.stateTransition t t₀ = (stateTransitionMatrix A t t₀).toCLM := by
+  rw [toCLM_stateTransitionMatrix, stateTransition, funext hA]
 
 /-! ## The forced response -/
 

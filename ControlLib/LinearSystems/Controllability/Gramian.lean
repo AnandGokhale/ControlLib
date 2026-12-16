@@ -43,6 +43,9 @@ section S0
 open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
 open scoped Matrix
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
+variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
+  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- Helper (no book label): a real matrix with `n` rows has rank `n` iff it is onto. -/
@@ -179,6 +182,9 @@ section S1
 open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
 open scoped Matrix
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
+variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
+  [NormedSpace ℝ W]
 variable {ι κ : Type*} [Fintype ι] [Fintype κ]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
@@ -417,6 +423,9 @@ section S2
 open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
 open scoped Matrix
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
+variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
+  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- For a matrix `J` in Jordan form (`IsJordanForm`) and `μ ∈ ℂ`, the indices of the last rows
@@ -451,6 +460,9 @@ section S3
 open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
 open scoped Matrix
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
+variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
+  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- Helper (no book label): the continuous linear map `M ↦ xᵀ M C`. -/
@@ -474,6 +486,9 @@ section S5
 open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
 open scoped Matrix
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
+variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
+  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- Helper. -/
@@ -513,6 +528,9 @@ section S9
 open Matrix MeasureTheory intervalIntegral Filter Topology
 open scoped Matrix
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
+variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
+  [NormedSpace ℝ W]
 variable {ι κ : Type*} [Fintype ι] [Fintype κ]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
@@ -3320,12 +3338,10 @@ theorem controllability_tfae_jordan (A : Matrix (Fin n) (Fin n) ℝ)
     exact (controllableOn_iff_linearIndependent_jordanLastRows A B M hM hJ hT).2 (H M hM hJ)
 
 /-- The state at time `t₁` of `ẋ = A(t)x + B(t)u` from `x(t₀) = x₀`, by the variation-of-constants
-formula `Φ(t₁, t₀)x₀ + ∫_{t₀}^{t₁} Φ(t₁, τ)B(τ)u(τ) dτ`, with `Φ =
-    stateTransitionMatrix A`. For `A`, `B`, `u`
-piecewise continuous it is the value at `t₁` of the solution (Theorem 8.7,
-`isLTVForcedSolutionOn_stateTransitionMatrix_mulVec_add_integral`). ControlLib's
-    `ContinuousLTV.forcedResponse` is
-the same formula for operator-valued, continuous `A`.
+formula `Φ(t₁, t₀)x₀ + ∫_{t₀}^{t₁} Φ(t₁, τ)B(τ)u(τ) dτ`, with `Φ = stateTransitionMatrix A`. For
+`A`, `B`, `u` piecewise continuous it is the value at `t₁` of the trajectory (Theorem 8.7,
+`isTrajectoryOn_stateTransitionMatrix_mulVec_add_integral`), and it is
+`ContinuousLTV.forcedResponse` of the system (`ContinuousLTV.forcedResponse_eq_mulVec`).
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Definition 13.4. -/
@@ -3339,9 +3355,9 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \[
     x(t_1) = \Phi(t_1, t_0)x_0 + \int_{t_0}^{t_1}\Phi(t_1, \tau)B(\tau)u(\tau)\,d\tau .
     \]
-    For $A$, $B$, $u$ piecewise continuous it is the value at $t_1$ of the solution of
+    For $A$, $B$, $u$ piecewise continuous it is the value at $t_1$ of the trajectory of
     $\dot x = A(t)x + B(t)u$, $x(t_0) = x_0$
-    (\cref{thm:isLTVForcedSolutionOn-stateTransitionMatrix-mulVec-add-integral}).
+    (\cref{thm:isTrajectoryOn-stateTransitionMatrix-mulVec-add-integral}).
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Definition~13.4 and Theorem~8.7.
@@ -3699,6 +3715,9 @@ section S10
 open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
 open scoped Matrix
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
+variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
+  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- The input matrix `B_c = (0, …, 0, β₀)ᵀ` of the controllable canonical (companion) form. It is
@@ -3789,6 +3808,9 @@ section S12
 open Matrix MeasureTheory intervalIntegral Filter Topology Set
 open scoped Matrix
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
+variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
+  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- Helper (no book label, l22:thm:finite): a nonnegative integrand with zero integral over
@@ -3833,6 +3855,9 @@ open Matrix MeasureTheory intervalIntegral Filter Topology
 open scoped Matrix
 
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
+variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
+  [NormedSpace ℝ W]
 variable {ι κ : Type*} [Fintype ι] [Fintype κ]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
@@ -4346,6 +4371,9 @@ open Matrix MeasureTheory intervalIntegral Filter Topology
 open scoped Matrix
 
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
+variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
+  [NormedSpace ℝ W]
 variable {ι κ : Type*} [Fintype ι] [Fintype κ]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
@@ -4576,6 +4604,9 @@ open Matrix MeasureTheory intervalIntegral Filter Topology
 open scoped Matrix
 
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
+variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
+  [NormedSpace ℝ W]
 variable {ι κ : Type*} [Fintype ι] [Fintype κ]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 

@@ -289,6 +289,57 @@ abbrev IsTrajectory (sys : DiscreteLTI X U Y 𝕜) (u : ℕ → U → 𝕜) (x :
 
 end Semantics
 
+/-! ### State feedback -/
+
+section Feedback
+
+variable [Fintype U] [NonUnitalNonAssocSemiring 𝕜]
+
+/-- The closed loop of `sys` under the state feedback `u = K x + v`, with `v` the new input:
+`x⁺ = (A + B K) x + B v`, `y = (C + D K) x + D v`. -/
+@[blueprint "def:discreteLTI-stateFeedback"
+  (title := "State feedback for a discrete-time LTI system")
+  (statement := /-- For a discrete-time LTI system (\cref{def:discreteLTI}) and a gain
+    $K \in \mathbb{K}^{U \times X}$, the discrete-time LTI system obtained by the state feedback
+    $u = Kx + v$, with new input $v$:
+    \[
+      x(k+1) = (A + BK)x(k) + Bv(k), \qquad y(k) = (C + DK)x(k) + Dv(k).
+    \] -/)]
+def stateFeedback (sys : DiscreteLTI X U Y 𝕜) (K : Matrix U X 𝕜) : DiscreteLTI X U Y 𝕜 where
+  A := sys.A + sys.B * K
+  B := sys.B
+  C := sys.C + sys.D * K
+  D := sys.D
+
+@[simp] lemma stateFeedback_A (sys : DiscreteLTI X U Y 𝕜) (K : Matrix U X 𝕜) :
+    (sys.stateFeedback K).A = sys.A + sys.B * K := rfl
+
+@[simp] lemma stateFeedback_B (sys : DiscreteLTI X U Y 𝕜) (K : Matrix U X 𝕜) :
+    (sys.stateFeedback K).B = sys.B := rfl
+
+@[simp] lemma stateFeedback_C (sys : DiscreteLTI X U Y 𝕜) (K : Matrix U X 𝕜) :
+    (sys.stateFeedback K).C = sys.C + sys.D * K := rfl
+
+@[simp] lemma stateFeedback_D (sys : DiscreteLTI X U Y 𝕜) (K : Matrix U X 𝕜) :
+    (sys.stateFeedback K).D = sys.D := rfl
+
+end Feedback
+
+/-- **The closed loop is the system under the feedback law**: `x` is a trajectory of
+`sys.stateFeedback K` under `v` exactly when it is a trajectory of `sys` under `u = K x + v`. -/
+@[blueprint "thm:discreteLTI-isTrajectoryOn-stateFeedback-iff"
+  (title := "Trajectories of a discrete-time LTI system under state feedback")
+  (statement := /-- A sequence $x$ is a trajectory (\cref{def:discreteLTV-isTrajectoryOn}) of the
+    closed loop (\cref{def:discreteLTI-stateFeedback}) under $v$ on a set $I$ if and only if it is
+    a trajectory of the original system on $I$ under the input $u(k) = Kx(k) + v(k)$. -/)
+  (proof := /-- $A x + B(Kx + v) = (A + BK)x + Bv$. -/)]
+theorem isTrajectoryOn_stateFeedback_iff [Fintype X] [Fintype U] [NonUnitalSemiring 𝕜]
+    {sys : DiscreteLTI X U Y 𝕜} {K : Matrix U X 𝕜} {v : ℕ → U → 𝕜} {x : ℕ → X → 𝕜} {I : Set ℕ} :
+    (sys.stateFeedback K).IsTrajectoryOn v x I ↔
+      sys.IsTrajectoryOn (fun k => K *ᵥ x k + v k) x I := by
+  refine forall₂_congr fun k _ => ?_
+  simp [mulVec_add, add_mulVec, add_assoc]
+
 end DiscreteLTI
 
 end LinearSystems

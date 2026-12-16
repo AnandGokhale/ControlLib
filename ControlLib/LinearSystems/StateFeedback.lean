@@ -32,6 +32,9 @@ section S7
 open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
 open scoped Matrix
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
+variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
+  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- Helper: `μ ∈ σ(M)` for a `2 × 2` matrix iff `det(μI - M) = 0`, written out. -/
@@ -79,64 +82,6 @@ def IsConjClosed {k : ℕ} (μ : Fin k → ℂ) : Prop :=
 
 end S7
 
-/-! ## From `Model/LTI.lean` -/
-
-section S10
-
-open Matrix MeasureTheory intervalIntegral Filter Topology
-open scoped Matrix
-variable {n m p : ℕ}
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `IsCTSolution A B u x`: `x` solves the continuous-time state equation
-`ẋ(t) = A(t)x(t) + B(t)u(t)` at every real `t`, with a two-sided derivative. An LTI model has
-constant matrices, `fun _ => A`. This is the classical notion on all of `ℝ`; `IsCTSolutionOn` is
-the one-sided notion from `t₀` for piecewise-continuous inputs, and ControlLib's
-`ContinuousLTV.IsTrajectoryOn` the Carathéodory one.
-
-Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
-(1st ed.), Definition 5.1. -/
-@[blueprint "def:isCTSolution"
-  (title := "Solution of $\\dot x = A(t)x + B(t)u$ on $\\mathbb{R}$")
-  (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ and
-    $B : \mathbb{R} \to \mathbb{R}^{n\times m}$ (the columns indexed by a finite set), and let
-    $u : \mathbb{R} \to \mathbb{R}^m$. A function $x : \mathbb{R} \to \mathbb{R}^n$ is a
-    \emph{solution} of $\dot x = A(t)x + B(t)u$ if at every $t \in \mathbb{R}$ it is
-    differentiable with
-    \[
-    \dot x(t) = A(t)x(t) + B(t)u(t) .
-    \]
-    For an LTI model $A$ and $B$ are constant. This is the classical solution notion on all of
-    $\mathbb{R}$, distinct from the solutions on $[t_0, \infty)$ of \cref{def:isCTSolutionOn}
-    and from ControlLib's trajectories \cref{def:continuousLTV-isTrajectoryOn}
-    (Carath\'eodory solutions).
-
-    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Definition~5.1.
-  -/)]
-def IsCTSolution {ι : Type*} [Fintype ι] (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
-    (B : ℝ → Matrix (Fin n) ι ℝ) (u : ℝ → ι → ℝ) (x : ℝ → Fin n → ℝ) : Prop :=
-  ∀ t, HasDerivAt x (A t *ᵥ x t + B t *ᵥ u t) t
-
-/-- `l05:ex:thermalio` (part: change of state) Any invertible change of variables `x ↦ Sx`
-gives another state of the same LTI model, with matrices `(SAS⁻¹, SB, CS⁻¹, D)`: `Sx` solves
-`ż = SAS⁻¹z + SBu` and the output is `y = CS⁻¹(Sx) + Du`.
-DECISION: stated for the LTI model `(A, B, C, D)` of `l05:def:ctss`, `S` with `det S ≠ 0`. -/
-theorem change_of_state (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) (D : Matrix (Fin p) (Fin m) ℝ)
-    (S : Matrix (Fin n) (Fin n) ℝ) (hS : IsUnit S.det) (u : ℝ → Fin m → ℝ)
-    (x : ℝ → Fin n → ℝ) (hx : IsCTSolution (fun _ => A) (fun _ => B) u x) :
-    IsCTSolution (fun _ => S * A * S⁻¹) (fun _ => S * B) u (fun t => S *ᵥ x t) ∧
-    ∀ t, C *ᵥ x t + D *ᵥ u t = (C * S⁻¹) *ᵥ (S *ᵥ x t) + D *ᵥ u t := by
-  have hSinv : S⁻¹ * S = 1 := Matrix.nonsing_inv_mul S hS
-  refine ⟨fun t => ?_, fun t => ?_⟩
-  · convert hasDerivAt_const_mulVec S (hx t) using 1
-    rw [mulVec_mulVec, Matrix.mul_assoc (S * A), hSinv, Matrix.mul_one, mulVec_add,
-      mulVec_mulVec, mulVec_mulVec]
-  · rw [mulVec_mulVec, Matrix.mul_assoc, hSinv, Matrix.mul_one]
-
-end S10
-
 /-! ## From `Stability/LTI.lean` -/
 
 section S14
@@ -144,6 +89,9 @@ section S14
 open Matrix MeasureTheory intervalIntegral Filter Topology
 open scoped Matrix
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
+variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
+  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- Helper: `e^{diag(d)t} = diag(e^{dᵢt})`. -/
@@ -163,6 +111,9 @@ section S16
 open Matrix MeasureTheory intervalIntegral Filter Topology
 open scoped Matrix
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
+variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
+  [NormedSpace ℝ W]
 variable {ι κ : Type*} [Fintype ι] [Fintype κ]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
@@ -379,6 +330,9 @@ section S19
 open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
 open scoped Matrix
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
+variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
+  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- Helper (no book label, l17:pro:charpoly): `A_cᵀ eₖ = eₖ₊₁` for `k + 1 < n`. -/
@@ -521,29 +475,10 @@ open Matrix intervalIntegral Filter Topology Polynomial VectorNorm
 open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
+variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
+  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l17:def:feedback` A linear state feedback is an input `u = Kx + v`, `K ∈ ℝ^{m×n}`, and a
-linear static output feedback an input `u = Ky + v`, `y = Cx`, `K ∈ ℝ^{m×p}`, with `v` a new
-external input; substituting either law into `ẋ = Ax + Bu` gives the closed loop
-`ẋ = (A + BK)x + Bv`, resp. `ẋ = (A + BKC)x + Bv`.
-DECISION: the definition (a naming) is given content by the closed-loop equations displayed right
-after it: for every gain, external input `v` and signal `x`, `x` solves the plant under the law iff
-it solves the closed loop with input `v` (approved `IsCTSolution`, two-sided derivative at every
-`t`). -/
-private theorem isCTSolution_feedback_iff (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin
-    m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) :
-    (∀ (K : Matrix (Fin m) (Fin n) ℝ) (v : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ),
-      IsCTSolution (fun _ => A) (fun _ => B) (fun t => K *ᵥ x t + v t) x ↔
-        IsCTSolution (fun _ => A + B * K) (fun _ => B) v x) ∧
-    ∀ (K : Matrix (Fin m) (Fin p) ℝ) (v : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ),
-      IsCTSolution (fun _ => A) (fun _ => B) (fun t => K *ᵥ (C *ᵥ x t) + v t) x ↔
-        IsCTSolution (fun _ => A + B * K * C) (fun _ => B) v x := by
-  refine ⟨fun K v x => forall_congr' fun t => ?_, fun K v x => forall_congr' fun t => ?_⟩
-  · rw [Matrix.mulVec_add, Matrix.add_mulVec, ← Matrix.mulVec_mulVec, add_assoc]
-  · rw [Matrix.mulVec_add, Matrix.add_mulVec, ← Matrix.mulVec_mulVec, ← Matrix.mulVec_mulVec,
-      add_assoc]
 
 /-- Helper (no book label, l17:pro:ccfplacement): the coefficient of `λʲ`, `j < n`, in
 `λⁿ + aₙ₋₁λⁿ⁻¹ + ⋯ + a₀` is `aⱼ`. -/
@@ -653,19 +588,15 @@ theorem ctrb_lastRow_spec (A : Matrix (Fin n) (Fin n) ℝ) (b : Matrix (Fin n) (
 with rows `p, pA, …, pA^{n-1}`. Then `P` is invertible, and in the coordinates `z = Px` the system
 `ẋ = Ax + bu` is in controllable canonical form: `PAP⁻¹ = A_c` with last row `(-α₀, …, -α_{n-1})`,
 `α₀, …, α_{n-1}` the coefficients of `χ_A(λ) = λⁿ + α_{n-1}λ^{n-1} + ⋯ + α₀`, and `Pb = e_n`.
-DECISION: "in the coordinates `z = Px` the system is in controllable canonical form" is stated both
-as the two matrix identities and on solutions (`x` solves `ẋ = Ax + bu` iff `Px` solves
-`ż = A_cz + b_cu`, approved `IsCTSolution`). -/
+DECISION: "in the coordinates `z = Px` the system is in controllable canonical form" is stated here
+as the two matrix identities, and on trajectories in `ccf_conversion_isTrajectory_iff`. -/
 private theorem ccf_conversion (A : Matrix (Fin n) (Fin n) ℝ) (b : Matrix (Fin n) (Fin 1) ℝ)
     (hc : ∀ T, 0 < T → ControllableOn A b T) :
     let 𝒞 := (controllabilityMatrix A b).submatrix id (fun j : Fin n => (j, (0 : Fin 1)))
     let p : Matrix (Fin 1) (Fin n) ℝ := (ccfB 1).transpose * 𝒞⁻¹
     let P : Matrix (Fin n) (Fin n) ℝ := Matrix.of fun i j => (p * A ^ (i : ℕ)) 0 j
-    IsUnit P.det ∧ P * A * P⁻¹ = Matrix.companion (fun i => A.charpoly.coeff i) ∧ P * b = ccfB 1 ∧
-    ∀ (u : ℝ → Fin 1 → ℝ) (x : ℝ → Fin n → ℝ),
-      IsCTSolution (fun _ => A) (fun _ => b) u x ↔
-        IsCTSolution (fun _ => Matrix.companion (fun i => A.charpoly.coeff i)) (fun _ => ccfB 1) u
-          (fun t => P *ᵥ x t) := by
+    IsUnit P.det ∧ P * A * P⁻¹ = Matrix.companion (fun i => A.charpoly.coeff i) ∧
+      P * b = ccfB 1 := by
   intro 𝒞 p P
   set α : Fin n → ℝ := fun i => A.charpoly.coeff i
   have hlr : ∀ j : ℕ, j < n → (p * A ^ j * b) 0 0 = if j + 1 = n then 1 else 0 :=
@@ -744,18 +675,7 @@ private theorem ccf_conversion (A : Matrix (Fin n) (Fin n) ℝ) (b : Matrix (Fin
   have hPinv : P * P⁻¹ = 1 := Matrix.mul_nonsing_inv P hPdet
   have hPAP : P * A * P⁻¹ = Matrix.companion α := by
     rw [hPA, Matrix.mul_assoc, hPinv, Matrix.mul_one]
-  refine ⟨hPdet, hPAP, hPb, fun u x => ⟨fun hx => ?_, fun hz => ?_⟩⟩
-  · have := (change_of_state A b (0 : Matrix (Fin 0) (Fin n) ℝ) 0 P hPdet u x hx).1
-    rwa [hPAP, hPb] at this
-  · intro t
-    have h := hasDerivAt_const_mulVec P⁻¹ (hz t)
-    have hx : (fun s => P⁻¹ *ᵥ (P *ᵥ x s)) = x := funext fun s => by
-      rw [Matrix.mulVec_mulVec, Matrix.nonsing_inv_mul P hPdet, Matrix.one_mulVec]
-    rw [hx] at h
-    convert h using 1
-    simp only [Matrix.mulVec_add, Matrix.mulVec_mulVec]
-    rw [← hPA, ← hPb, Matrix.nonsing_inv_mul_cancel_left P A hPdet,
-      Matrix.nonsing_inv_mul_cancel_left P b hPdet]
+  exact ⟨hPdet, hPAP, hPb⟩
 
 /-- For a monic `χ` of degree `n` and a square `A`, `χ(A) = Aⁿ + β_{n-1}A^{n-1} + ⋯ + β₀I`,
 `β_i` the coefficients of `χ` (`Polynomial.aeval`). This is how Ackermann's formula evaluates the
@@ -811,7 +731,7 @@ private theorem ackermann (A : Matrix (Fin n) (Fin n) ℝ) (b : Matrix (Fin n) (
     (A + b * k).charpoly = χd ∧
     ∀ k' : Matrix (Fin 1) (Fin n) ℝ, (A + b * k').charpoly = χd → k' = k := by
   intro 𝒞 p k
-  obtain ⟨hPdet, hPAP, hPb, -⟩ := ccf_conversion A b hc
+  obtain ⟨hPdet, hPAP, hPb⟩ := ccf_conversion A b hc
   set P : Matrix (Fin n) (Fin n) ℝ := Matrix.of fun i j => (p * A ^ (i : ℕ)) 0 j with hPdef
   set α : Fin n → ℝ := fun i => A.charpoly.coeff i
   set β : Fin n → ℝ := fun i => χd.coeff i
@@ -1363,23 +1283,25 @@ lemma slidingGramian_transpose (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
       (stateTransitionMatrix A t τ)ᵀ) i j]
   simp only [Matrix.transpose_mul, Matrix.transpose_transpose, Matrix.mul_assoc]
 
-/-- Helper (no book label, l17:thm:ltv): a solution of `ẋ = A(t)x` on `[t₀, ∞)` with `A`
-continuous has the derivative `A(t)x(t)` within `[t₀, ∞)` at every `t ≥ t₀`. -/
-lemma IsLTVSolutionOn.hasDerivWithinAt_of_continuous {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    (hA : Continuous A) {t₀ : ℝ} {x : ℝ → Fin n → ℝ} (hx : IsLTVSolutionOn (Set.Ici t₀) A x)
-    {t : ℝ} (ht : t₀ ≤ t) : HasDerivWithinAt x (A t *ᵥ x t) (Set.Ici t₀) t := by
-  have hpc : IsPiecewiseContinuousOn (Set.Ici t₀) A :=
-    isPiecewiseContinuousOn_of_continuousOn hA.continuousOn
-  have hI := Set.ordConnected_Ici (a := t₀)
-  have hd := hasDerivWithinAt_stateTransitionMatrix hI (hpc.locallyIntegrableOn hI)
-      Set.self_mem_Ici (Set.mem_Ici.2 ht) hA.continuousWithinAt
-  have hd' := hasDerivWithinAt_mulVec hd (hasDerivWithinAt_const t (Set.Ici t₀) (x t₀))
-  rw [Matrix.mulVec_zero, add_zero, ← mulVec_mulVec,
-    ← ltvSolution_eq_stateTransitionMatrix_mulVec hI hpc Set.self_mem_Ici hx
-      (Set.mem_Ici.2 ht)] at hd'
-  exact hd'.congr
-      (fun s hs => ltvSolution_eq_stateTransitionMatrix_mulVec hI hpc Set.self_mem_Ici hx hs)
-    (ltvSolution_eq_stateTransitionMatrix_mulVec hI hpc Set.self_mem_Ici hx (Set.mem_Ici.2 ht))
+/-- Under uniform controllability the sliding-window Gramian is invertible at every time. -/
+private lemma isUnit_det_slidingGramian {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
+    {B : ℝ → Matrix (Fin n) (Fin m) ℝ} {T c₁ c₂ : ℝ} (hU : IsUniformlyControllable A B T c₁ c₂)
+    (t : ℝ) : IsUnit (slidingGramian A B T t).det := by
+  have h := (Matrix.PosDef.one.smul hU.1).add_posSemidef (hU.2.2 t).1
+  rw [add_sub_cancel] at h
+  exact h.det_pos.ne'.isUnit
+
+/-- The closed loop `A(t) - B(t)B(t)ᵀW̄_T(t)⁻¹` of the Gramian feedback is continuous. -/
+private lemma continuous_gramian_closedLoop {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
+    {B : ℝ → Matrix (Fin n) (Fin m) ℝ} (hA : Continuous A) (hB : Continuous B)
+    (hAb : ∃ M : ℝ, ∀ t i j, |A t i j| ≤ M) (hBb : ∃ M : ℝ, ∀ t i j, |B t i j| ≤ M)
+    {T c₁ c₂ : ℝ} (hT : 0 < T) (hU : IsUniformlyControllable A B T c₁ c₂) :
+    Continuous fun t => A t + B t * -((B t)ᵀ * (slidingGramian A B T t)⁻¹) := by
+  have hH : Continuous fun t => (slidingGramian A B T t)⁻¹ :=
+    continuous_iff_continuousAt.2 fun t => (hasDerivWithinAt_univ.1 (hasDerivWithinAt_matrix_inv
+      (hasDerivAt_slidingGramian A B hA hB hAb hBb T hT t).1.hasDerivWithinAt
+      (isUnit_det_slidingGramian hU t))).continuousAt
+  exact hA.add (hB.matrix_mul (hB.matrix_transpose.matrix_mul hH).neg)
 
 /-- `l17:thm:ltv` Let `A(·)`, `B(·)` be continuous (and bounded, §17.6.1), let
 `ẋ = A(t)x + B(t)u` be uniformly controllable with horizon `T` (constants `c₁`, `c₂`), and
@@ -1387,17 +1309,18 @@ lemma IsLTVSolutionOn.hasDerivWithinAt_of_continuous {A : ℝ → Matrix (Fin n)
 `ẋ = (A(t) + B(t)K(t))x` the function `V(t, x) = xᵀW̄_T(t)⁻¹x` satisfies
 `(d/dt)V(t, x(t)) = -‖B(t)ᵀW̄_T(t)⁻¹x(t)‖₂² - ‖B(t + T)ᵀΦ(t, t + T)ᵀW̄_T(t)⁻¹x(t)‖₂² ≤ 0`, and the
 closed loop is uniformly stable: `‖x(t)‖₂ ≤ √(c₂/c₁)‖x(t₀)‖₂` for all `t ≥ t₀`.
-DECISION: trajectories are solutions on `[t₀, ∞)` (approved `IsLTVSolutionOn`) for every real
-`t₀`; the derivative is taken within `[t₀, ∞)` (one-sided at `t₀`); "uniformly stable" is stated
-as the displayed bound, the form the theorem gives; the bridge to Ch. 11's `IsUniformlyStableLTV` is
-`gramian_feedback_ltv_uniformlyStable`. -/
+DECISION: trajectories are taken on `[t₀, ∞)` (`ContinuousLTV.IsTrajectoryOn`) for every
+real `t₀`; the derivative is taken within `[t₀, ∞)` (one-sided at `t₀`); "uniformly stable" is
+stated as the displayed bound, the form the theorem gives; `ContinuousSystem.UniformlyStable` is
+`uniformlyStable_gramian_feedback`. -/
 private theorem gramian_feedback_ltv (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (B : ℝ → Matrix (Fin n) (Fin m) ℝ) (hA : Continuous A) (hB : Continuous B)
     (hAb : ∃ M : ℝ, ∀ t i j, |A t i j| ≤ M) (hBb : ∃ M : ℝ, ∀ t i j, |B t i j| ≤ M)
     (T c₁ c₂ : ℝ) (hT : 0 < T) (hU : IsUniformlyControllable A B T c₁ c₂) :
     let H : ℝ → Matrix (Fin n) (Fin n) ℝ := fun t => (slidingGramian A B T t)⁻¹
     let K : ℝ → Matrix (Fin m) (Fin n) ℝ := fun t => -((B t)ᵀ * H t)
-    ∀ (t₀ : ℝ) (x : ℝ → Fin n → ℝ), IsLTVSolutionOn (Set.Ici t₀) (fun t => A t + B t * K t) x →
+    ∀ sys : ContinuousLTV (Fin n → ℝ) V W, (∀ t, sys.A t = (A t + B t * K t).toCLM) →
+    ∀ (t₀ : ℝ) (x : ℝ → Fin n → ℝ), sys.IsTrajectoryOn 0 x (Set.Ici t₀) →
       ∀ t, t₀ ≤ t →
         let w₁ := (B t)ᵀ *ᵥ (H t *ᵥ x t)
         let w₂ := (B (t + T))ᵀ *ᵥ ((stateTransitionMatrix A t (t + T))ᵀ *ᵥ (H t *ᵥ x t))
@@ -1405,7 +1328,9 @@ private theorem gramian_feedback_ltv (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
           (Set.Ici t₀) t ∧
         -(w₁ ⬝ᵥ w₁) - w₂ ⬝ᵥ w₂ ≤ 0 ∧
         lpNorm ℝ 2 (x t) ≤ Real.sqrt (c₂ / c₁) * lpNorm ℝ 2 (x t₀) := by
-  intro H K t₀ x hx
+  intro H K sys hsys t₀ x hx
+  have hAcl := continuous_gramian_closedLoop hA hB hAb hBb hT hU
+  have hWu := isUnit_det_slidingGramian hU
   obtain ⟨hc₁, hc₁₂, hUb⟩ := hU
   set W := slidingGramian A B T with hWdef
   set Acl : ℝ → Matrix (Fin n) (Fin n) ℝ := fun t => A t + B t * K t
@@ -1426,15 +1351,6 @@ private theorem gramian_feedback_ltv (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     simp only [star_trivial, Matrix.sub_mulVec, dotProduct_sub, hsm, dotProduct_smul,
       smul_eq_mul, sub_nonneg] at h1 h2
     constructor <;> linarith
-  have hWu : ∀ s, IsUnit (W s).det := by
-    intro s
-    refine (Matrix.isUnit_iff_isUnit_det _).1 (Matrix.mulVec_injective_iff_isUnit.1 ?_)
-    intro a b hab
-    have h0 : W s *ᵥ (a - b) = 0 := by rw [Matrix.mulVec_sub, hab, sub_self]
-    have h1 := (hWb s (a - b)).1
-    rw [h0, dotProduct_zero] at h1
-    have h2 : (a - b) ⬝ᵥ (a - b) = 0 := le_antisymm (by nlinarith [hdd (a - b)]) (hdd _)
-    exact sub_eq_zero.1 (dotProduct_self_eq_zero.1 h2)
   set W' : ℝ → Matrix (Fin n) (Fin n) ℝ :=
     fun s => A s * W s + W s * (A s)ᵀ + E s - B s * (B s)ᵀ
   have hWd : ∀ s, HasDerivAt W (W' s) s := fun s =>
@@ -1444,9 +1360,6 @@ private theorem gramian_feedback_ltv (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     hasDerivWithinAt_univ.1 (hasDerivWithinAt_matrix_inv (hWd s).hasDerivWithinAt (hWu s))
   have hHs : ∀ s, (H s)ᵀ = H s := fun s => by
     rw [show H s = (W s)⁻¹ from rfl, Matrix.transpose_nonsing_inv, hWs]
-  have hHc : Continuous H := continuous_iff_continuousAt.2 fun s => (hHd s).continuousAt
-  have hAcl : Continuous Acl :=
-    hA.add (hB.matrix_mul (hB.matrix_transpose.matrix_mul hHc).neg)
   have hWH : ∀ s, W s * H s = 1 := fun s => Matrix.mul_nonsing_inv _ (hWu s)
   have hHW : ∀ s X, H s * (W s * X) = X := fun s X => by
     rw [← Matrix.mul_assoc, Matrix.nonsing_inv_mul _ (hWu s), Matrix.one_mul]
@@ -1474,12 +1387,14 @@ private theorem gramian_feedback_ltv (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     rw [halg, Matrix.sub_mulVec, Matrix.neg_mulVec, dotProduct_sub, dotProduct_neg, key, key, hE,
       dotProduct_mul_transpose_mulVec, dotProduct_mul_transpose_mulVec, Matrix.transpose_mul,
       ← mulVec_mulVec]
+  have hxd : ∀ s, t₀ ≤ s → HasDerivWithinAt x (Acl s *ᵥ x s) (Set.Ici t₀) s := fun s hs => by
+    simpa using ContinuousLTV.IsTrajectoryOn.hasDerivWithinAt_mulVec_add hsys hx
+      Set.ordConnected_Ici hs
+      hAcl.continuousWithinAt (by simpa using continuousWithinAt_const)
   have hV : ∀ s, t₀ ≤ s → HasDerivWithinAt (fun r => x r ⬝ᵥ (H r *ᵥ x r))
       (x s ⬝ᵥ (((Acl s)ᵀ * H s + H s * Acl s + H' s) *ᵥ x s)) (Set.Ici t₀) s := fun s hs =>
-    hasDerivWithinAt_quadForm_ltv_of_hasDerivWithinAt (Set.Ici t₀) Set.ordConnected_Ici Acl
-      (isPiecewiseContinuousOn_of_continuousOn hAcl.continuousOn) H H' (fun r _ => hHs r)
-      (fun r _ => (hHd r).hasDerivWithinAt) x hx s hs
-      (hx.hasDerivWithinAt_of_continuous hAcl hs)
+    hasDerivWithinAt_quadForm_ltv_of_hasDerivWithinAt (Set.Ici t₀) Acl H H'
+      (fun r _ => (hHd r).hasDerivWithinAt) x s hs (hxd s hs)
   have hneg : ∀ s, x s ⬝ᵥ (((Acl s)ᵀ * H s + H s * Acl s + H' s) *ᵥ x s) ≤ 0 := fun s => by
     rw [hval]
     nlinarith [hdd ((B s)ᵀ *ᵥ (H s *ᵥ x s)),
@@ -1696,12 +1611,42 @@ lemma isUniformlyControllable_shift (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
           mul_le_of_le_one_left (hq0 τ) (Real.exp_le_one_iff.2 (by nlinarith [hτ.1]))
     linarith [hb.2]
 
+/-- The matrix `A(t) + γI` of the shifted pair has bounded entries when `A(t)` has. -/
+private lemma exists_abs_add_smul_one_le {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
+    (hAb : ∃ M : ℝ, ∀ t i j, |A t i j| ≤ M) (γ : ℝ) :
+    ∃ M : ℝ, ∀ t i j, |(A t + γ • (1 : Matrix (Fin n) (Fin n) ℝ)) i j| ≤ M := by
+  obtain ⟨M, hM⟩ := hAb
+  refine ⟨M + |γ|, fun s i j => ?_⟩
+  simp only [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul]
+  refine (abs_add_le _ _).trans (add_le_add (hM s i j) ?_)
+  rw [abs_mul]
+  by_cases hij : i = j
+  · subst hij; simp
+  · simp [Matrix.one_apply_ne hij]
+
+/-- The closed loop `A(t) - B(t)B(t)ᵀ(W̄_T^{(γ)}(t))⁻¹` of the weighted Gramian feedback is
+continuous: it is the closed loop of the shifted pair `(A + γI, B)`, minus `γI`. -/
+private lemma continuous_weightedGramian_closedLoop {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
+    {B : ℝ → Matrix (Fin n) (Fin m) ℝ} (hA : Continuous A) (hB : Continuous B)
+    (hAb : ∃ M : ℝ, ∀ t i j, |A t i j| ≤ M) (hBb : ∃ M : ℝ, ∀ t i j, |B t i j| ≤ M)
+    {T c₁ c₂ : ℝ} (hT : 0 < T) (hU : IsUniformlyControllable A B T c₁ c₂) {γ : ℝ} (hγ : 0 ≤ γ) :
+    Continuous fun t => A t + B t * -((B t)ᵀ * (weightedSlidingGramian A B T γ t)⁻¹) := by
+  have h : (fun t => A t + B t * -((B t)ᵀ * (weightedSlidingGramian A B T γ t)⁻¹)) = fun t =>
+      A t + γ • (1 : Matrix (Fin n) (Fin n) ℝ) + B t * -((B t)ᵀ * (slidingGramian
+        (fun s => A s + γ • (1 : Matrix (Fin n) (Fin n) ℝ)) B T t)⁻¹) - γ • 1 := funext fun t => by
+    rw [weightedSlidingGramian_eq A B hA]
+    abel
+  rw [h]
+  exact (continuous_gramian_closedLoop (A := fun s => A s + γ • (1 : Matrix (Fin n) (Fin n) ℝ))
+    (hA.add continuous_const) hB (exists_abs_add_smul_one_le hAb γ) hBb hT
+    (isUniformlyControllable_shift A B hA hB hT hU hγ)).sub continuous_const
+
 /-- Let `A(·)`, `B(·)` be continuous with bounded entries, let `ẋ = A(t)x + B(t)u` be uniformly
 controllable with horizon `T > 0` and constants `c₁`, `c₂` (`IsUniformlyControllable`), and let
 `γ > 0`. With `K_γ(t) = -B(t)ᵀ(W̄_T^{(γ)}(t))⁻¹` (`weightedSlidingGramian`), every solution `x`
-of the closed loop `ẋ = (A(t) + B(t)K_γ(t))x` on `[t₀, ∞)` (`IsLTVSolutionOn`), for any real
-`t₀`, satisfies `‖x(t)‖₂ ≤ e^{γT}√(c₂/c₁)e^{-γ(t - t₀)}‖x(t₀)‖₂` for all `t ≥ t₀`. In the
-sense of Ch. 11 this is `isUniformlyExponentiallyStableLTV_gramian_feedback`.
+of the closed loop `ẋ = (A(t) + B(t)K_γ(t))x` on `[t₀, ∞)` (`ContinuousLTV.IsTrajectoryOn`), for
+any real `t₀`, satisfies `‖x(t)‖₂ ≤ e^{γT}√(c₂/c₁)e^{-γ(t - t₀)}‖x(t₀)‖₂` for all `t ≥ t₀`. So the
+closed loop is globally exponentially stable (`globallyExponentiallyStable_gramian_feedback`).
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Corollary 17.2. -/
@@ -1718,7 +1663,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \]
     (\cref{def:weightedSlidingGramian}). Then for every $t_0 \in \mathbb{R}$, every solution
     $x$ of the closed loop $\dot x = \bigl(A(t) + B(t)K_\gamma(t)\bigr)x$ on $[t_0, \infty)$
-    (\cref{def:isLTVSolutionOn}) satisfies
+    (\cref{def:continuousLTV-isTrajectoryOn}) satisfies
     \[
     \lVert x(t)\rVert_2 \le e^{\gamma T}\sqrt{c_2/c_1}\;e^{-\gamma(t - t_0)}\lVert x(t_0)\rVert_2
     \qquad\text{for all } t \ge t_0 .
@@ -1748,44 +1693,45 @@ theorem gramian_feedback_rate (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (T c₁ c₂ : ℝ) (hT : 0 < T) (hU : IsUniformlyControllable A B T c₁ c₂) (γ : ℝ) (hγ : 0 < γ) :
     let K : ℝ → Matrix (Fin m) (Fin n) ℝ :=
       fun t => -((B t)ᵀ * (weightedSlidingGramian A B T γ t)⁻¹)
-    ∀ (t₀ : ℝ) (x : ℝ → Fin n → ℝ), IsLTVSolutionOn (Set.Ici t₀) (fun t => A t + B t * K t) x →
+    ∀ sys : ContinuousLTV (Fin n → ℝ) V W, (∀ t, sys.A t = (A t + B t * K t).toCLM) →
+    ∀ (t₀ : ℝ) (x : ℝ → Fin n → ℝ), sys.IsTrajectoryOn 0 x (Set.Ici t₀) →
       ∀ t, t₀ ≤ t → lpNorm ℝ 2 (x t) ≤
         Real.exp (γ * T) * Real.sqrt (c₂ / c₁) * Real.exp (-γ * (t - t₀)) *
           lpNorm ℝ 2 (x t₀) := by
-  intro K t₀ x hx t ht
+  intro K sys hsys t₀ x hx t ht
   have ⟨hc₁, hc₁₂, _⟩ := hU
   set A' : ℝ → Matrix (Fin n) (Fin n) ℝ := fun s => A s + γ • (1 : Matrix (Fin n) (Fin n) ℝ)
   have hA' : Continuous A' := hA.add continuous_const
-  have hAb' : ∃ M : ℝ, ∀ t i j, |A' t i j| ≤ M := by
-    obtain ⟨M, hM⟩ := hAb
-    refine ⟨M + |γ|, fun s i j => ?_⟩
-    change |(A s + γ • (1 : Matrix (Fin n) (Fin n) ℝ)) i j| ≤ _
-    simp only [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul]
-    refine (abs_add_le _ _).trans (add_le_add (hM s i j) ?_)
-    rw [abs_mul]
-    by_cases hij : i = j
-    · subst hij; simp
-    · simp [Matrix.one_apply_ne hij]
+  have hAb' : ∃ M : ℝ, ∀ t i j, |A' t i j| ≤ M := exists_abs_add_smul_one_le hAb γ
   have hU' := isUniformlyControllable_shift A B hA hB hT hU hγ.le
   have hG : ∀ s, weightedSlidingGramian A B T γ s = slidingGramian A' B T s :=
     weightedSlidingGramian_eq A B hA T γ
   set e : ℝ → ℝ := fun s => Real.exp (γ * (s - t₀))
   set z : ℝ → Fin n → ℝ := fun s => e s • x s
-  have hz : IsLTVSolutionOn (Set.Ici t₀)
-      (fun s => A' s + B s * -((B s)ᵀ * (slidingGramian A' B T s)⁻¹)) z := by
-    obtain ⟨hxc, S, hS, hxd⟩ := hx
+  -- both closed loops are continuous, so the state equation holds at every time
+  have hAz := continuous_gramian_closedLoop hA' hB hAb' hBb hT hU'
+  have hAx := continuous_weightedGramian_closedLoop hA hB hAb hBb hT hU hγ.le
+  let sysz : ContinuousLTV (Fin n → ℝ) V W :=
+    ⟨fun s => (A' s + B s * -((B s)ᵀ * (slidingGramian A' B T s)⁻¹)).toCLM, 0, 0, 0⟩
+  have hz : sysz.IsTrajectoryOn 0 z (Set.Ici t₀) := by
     have hec : Continuous e := Real.continuous_exp.comp (continuous_const.mul
       (continuous_id.sub continuous_const))
-    refine ⟨hec.continuousOn.smul hxc, S, hS, fun s hs hsS => ?_⟩
+    refine ContinuousLTV.isTrajectoryOn_zero_of_hasDerivWithinAt (sys := sysz) (fun _ => rfl)
+      Set.ordConnected_Ici
+      ((isPiecewiseContinuousOn_of_continuousOn hAz.continuousOn).locallyIntegrableOn_toCLM
+        Set.ordConnected_Ici) Set.countable_empty (hec.continuousOn.smul
+        (ContinuousSystem.IsTrajectoryOn.continuousOn hx Set.ordConnected_Ici)) fun s hs _ => ?_
     have he : HasDerivWithinAt e (e s * (γ * 1)) (Set.Ici t₀) s :=
       ((Real.hasDerivAt_exp _).comp s (((hasDerivAt_id s).sub_const t₀).const_mul γ))
         |>.hasDerivWithinAt
-    convert he.smul (hxd s hs hsS) using 1
-    simp only [z, A', K, ← hG s, Matrix.add_mulVec, Matrix.mulVec_smul, Matrix.smul_mulVec,
-      Matrix.one_mulVec]
-    rw [smul_add, smul_add, smul_add, smul_smul, mul_one]
+    convert he.smul (ContinuousLTV.IsTrajectoryOn.hasDerivWithinAt_mulVec_add hsys hx
+      Set.ordConnected_Ici hs hAx.continuousWithinAt
+      (by simpa using continuousWithinAt_const)) using 1
+    simp [z, A', K, ← hG s, Matrix.add_mulVec, Matrix.mulVec_smul, Matrix.smul_mulVec,
+      smul_smul]
     abel
-  have key := (gramian_feedback_ltv A' B hA' hB hAb' hBb T _ c₂ hT hU' t₀ z hz t ht).2.2
+  have key := (gramian_feedback_ltv A' B hA' hB hAb' hBb T _ c₂ hT hU' sysz (fun _ => rfl) t₀ z hz t
+    ht).2.2
   have hz0 : z t₀ = x t₀ := by simp [z, e]
   have hzt : lpNorm ℝ 2 (z t) = e t * lpNorm ℝ 2 (x t) := by
     rw [map_smul_eq_mul, Real.norm_of_nonneg (Real.exp_pos _).le]
@@ -1806,12 +1752,13 @@ theorem gramian_feedback_rate (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     _ = _ := by ring
 
 /-- Under the hypotheses of `lpNorm_two_ltvSolution_le_of_isUniformlyControllable`, the Gramian
-feedback closed loop `ẋ = (A(t) - B(t)B(t)ᵀW̄_T(t)⁻¹)x` (`slidingGramian`) is uniformly stable in
-the sense of Ch. 11 (`IsUniformlyStableLTV`).
+feedback closed loop `ẋ = (A(t) - B(t)B(t)ᵀW̄_T(t)⁻¹)x` (`slidingGramian`) is uniformly stable
+(`ContinuousSystem.UniformlyStable`). Its trajectories exist on all of `[t₀, ∞)` by
+`ContinuousLTV.isForwardCompleteOn`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 17.5. -/
-@[blueprint "thm:isUniformlyStableLTV-gramian-feedback"
+@[blueprint "thm:uniformlyStable-gramian-feedback"
   (title := "The Gramian feedback closed loop is uniformly stable")
   (latexEnv := "corollary")
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ and
@@ -1821,37 +1768,41 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \[
     \dot x = \bigl(A(t) - B(t)B(t)^{\mathsf{T}}\bar W_T(t)^{-1}\bigr)x
     \]
-    (\cref{def:slidingGramian}) is uniformly stable (\cref{def:isUniformlyStableLTV}).
+    (\cref{def:slidingGramian}) is uniformly stable
+    (\cref{def:continuousSystem-uniformlyStable}).
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Theorem~17.5.
   -/)
-  (proof := /-- Given $\varepsilon > 0$, take $\delta = \varepsilon/\sqrt{c_2/c_1}$. If
-    $\lVert x(t_0)\rVert_2 \le \delta$, then
-    \cref{thm:lpNorm-two-ltvSolution-le-of-isUniformlyControllable} gives
-    $\lVert x(t)\rVert_2 \le \sqrt{c_2/c_1}\,\delta = \varepsilon$ for all $t \ge t_0$. -/)]
-theorem isUniformlyStableLTV_gramian_feedback (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
+  (proof := /-- By \cref{thm:lpNorm-two-ltvSolution-le-of-isUniformlyControllable} every
+    trajectory satisfies $\lVert x(t)\rVert_2 \le \sqrt{c_2/c_1}\,\lVert x(t_0)\rVert_2$, so the
+    state transition matrix of the closed loop is bounded by $\sqrt{c_2/c_1}$, uniformly in
+    $t \ge t_0$. This is uniform stability
+    (\cref{thm:uniformlyStable-iff-opNorm-two-stateTransitionMatrix-le}). -/)]
+theorem uniformlyStable_gramian_feedback (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (B : ℝ → Matrix (Fin n) (Fin m) ℝ) (hA : Continuous A) (hB : Continuous B)
     (hAb : ∃ M : ℝ, ∀ t i j, |A t i j| ≤ M) (hBb : ∃ M : ℝ, ∀ t i j, |B t i j| ≤ M)
-    (T c₁ c₂ : ℝ) (hT : 0 < T) (hU : IsUniformlyControllable A B T c₁ c₂) :
-    IsUniformlyStableLTV (fun t => A t + B t * -((B t)ᵀ * (slidingGramian A B T t)⁻¹)) := by
-  intro ε hε
-  have hs : 0 < Real.sqrt (c₂ / c₁) :=
-    Real.sqrt_pos.2 (div_pos (hU.1.trans_le hU.2.1) hU.1)
-  refine ⟨ε / Real.sqrt (c₂ / c₁), div_pos hε hs, fun t₀ _ x hx h0 t ht => ?_⟩
-  have := (gramian_feedback_ltv A B hA hB hAb hBb T c₁ c₂ hT hU t₀ x hx t ht).2.2
-  calc lpNorm ℝ 2 (x t) ≤ Real.sqrt (c₂ / c₁) * lpNorm ℝ 2 (x t₀) := this
-    _ ≤ Real.sqrt (c₂ / c₁) * (ε / Real.sqrt (c₂ / c₁)) := mul_le_mul_of_nonneg_left h0 hs.le
-    _ = ε := by field_simp
+    (T c₁ c₂ : ℝ) (hT : 0 < T) (hU : IsUniformlyControllable A B T c₁ c₂)
+    {sys : ContinuousLTV (Fin n → ℝ) V W}
+    (hsys : ∀ t, sys.A t = (A t + B t * -((B t)ᵀ * (slidingGramian A B T t)⁻¹)).toCLM) :
+    sys.toContinuousSystem.zeroInput.UniformlyStable 0 := by
+  have hpc := isPiecewiseContinuousOn_of_continuousOn
+    (continuous_gramian_closedLoop hA hB hAb hBb hT hU).continuousOn (I := Set.Ici 0)
+  exact (uniformlyStable_iff_opNorm_two_stateTransitionMatrix_le hsys hpc).2
+    ⟨Real.sqrt (c₂ / c₁), fun t₀ t ht₀ ht =>
+      opNorm_two_stateTransitionMatrix_le_of_isTrajectoryOn hsys hpc ht₀ (Real.sqrt_nonneg _)
+        fun x hx => (gramian_feedback_ltv A B hA hB hAb hBb T c₁ c₂ hT hU sys hsys t₀ x hx t
+          ht).2.2⟩
 
 /-- Under the hypotheses of `gramian_feedback_rate`, the closed loop
-`ẋ = (A(t) - B(t)B(t)ᵀ(W̄_T^{(γ)}(t))⁻¹)x` (`weightedSlidingGramian`) is uniformly exponentially
-stable in the sense of Ch. 11 (`IsUniformlyExponentiallyStableLTV`).
+`ẋ = (A(t) - B(t)B(t)ᵀ(W̄_T^{(γ)}(t))⁻¹)x` (`weightedSlidingGramian`) is globally exponentially
+stable, uniformly in the initial time (`ContinuousSystem.GloballyExponentiallyStable`). Its
+trajectories exist on all of `[t₀, ∞)` by `ContinuousLTV.isForwardCompleteOn`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Corollary 17.2. -/
-@[blueprint "thm:isUniformlyExponentiallyStableLTV-gramian-feedback"
-  (title := "The weighted Gramian feedback closed loop is uniformly exponentially stable")
+@[blueprint "thm:globallyExponentiallyStable-gramian-feedback"
+  (title := "The weighted Gramian feedback closed loop is globally exponentially stable")
   (latexEnv := "corollary")
   (statement := /-- Let $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ and
     $B : \mathbb{R} \to \mathbb{R}^{n\times m}$ be continuous with bounded entries, let
@@ -1861,24 +1812,30 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \[
     \dot x = \Bigl(A(t) - B(t)B(t)^{\mathsf{T}}\bigl(\bar W_T^{(\gamma)}(t)\bigr)^{-1}\Bigr)x
     \]
-    (\cref{def:weightedSlidingGramian}) is uniformly exponentially stable
-    (\cref{def:isUniformlyExponentiallyStableLTV}).
+    (\cref{def:weightedSlidingGramian}) is globally exponentially stable, uniformly in the initial
+    time (\cref{def:continuousSystem-globallyExponentiallyStable}).
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Corollary~17.2.
   -/)
-  (proof := /-- Take the constants $e^{\gamma T}\sqrt{c_2/c_1} \ge 1$ and $\gamma > 0$; the
-    bound is \cref{thm:gramian-feedback-rate}. -/)]
-theorem isUniformlyExponentiallyStableLTV_gramian_feedback (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
+  (proof := /-- By \cref{thm:gramian-feedback-rate} the state transition matrix of the closed loop
+    is bounded by $e^{\gamma T}\sqrt{c_2/c_1}\,e^{-\gamma(t - t_0)}$, which is global exponential
+    stability
+    (\cref{thm:globallyExponentiallyStable-iff-exists-opNorm-two-stateTransitionMatrix-le}). -/)]
+theorem globallyExponentiallyStable_gramian_feedback (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (B : ℝ → Matrix (Fin n) (Fin m) ℝ) (hA : Continuous A) (hB : Continuous B)
     (hAb : ∃ M : ℝ, ∀ t i j, |A t i j| ≤ M) (hBb : ∃ M : ℝ, ∀ t i j, |B t i j| ≤ M)
-    (T c₁ c₂ : ℝ) (hT : 0 < T) (hU : IsUniformlyControllable A B T c₁ c₂) (γ : ℝ) (hγ : 0 < γ) :
-    IsUniformlyExponentiallyStableLTV
-      (fun t => A t + B t * -((B t)ᵀ * (weightedSlidingGramian A B T γ t)⁻¹)) := by
-  refine ⟨Real.exp (γ * T) * Real.sqrt (c₂ / c₁), γ,
-    one_le_mul_of_one_le_of_one_le (Real.one_le_exp (by positivity))
-      (Real.one_le_sqrt.2 ((one_le_div hU.1).2 hU.2.1)), hγ,
-    fun t₀ _ x hx t ht => gramian_feedback_rate A B hA hB hAb hBb T c₁ c₂ hT hU γ hγ t₀ x hx t ht⟩
+    (T c₁ c₂ : ℝ) (hT : 0 < T) (hU : IsUniformlyControllable A B T c₁ c₂) (γ : ℝ) (hγ : 0 < γ)
+    {sys : ContinuousLTV (Fin n → ℝ) V W}
+    (hsys : ∀ t, sys.A t =
+      (A t + B t * -((B t)ᵀ * (weightedSlidingGramian A B T γ t)⁻¹)).toCLM) :
+    sys.toContinuousSystem.zeroInput.GloballyExponentiallyStable 0 := by
+  have hpc := isPiecewiseContinuousOn_of_continuousOn
+    (continuous_weightedGramian_closedLoop hA hB hAb hBb hT hU hγ.le).continuousOn (I := Set.Ici 0)
+  exact (globallyExponentiallyStable_iff_exists_opNorm_two_stateTransitionMatrix_le hsys hpc).2
+    ⟨Real.exp (γ * T) * Real.sqrt (c₂ / c₁), γ, hγ, fun t t₀ ht₀ ht =>
+      opNorm_two_stateTransitionMatrix_le_of_isTrajectoryOn hsys hpc ht₀ (by positivity) fun x hx =>
+        gramian_feedback_rate A B hA hB hAb hBb T c₁ c₂ hT hU γ hγ sys hsys t₀ x hx t ht⟩
 
 /-- In the coordinates of a controllability decomposition (`IsCtrbBasis`, `r = dim ℛ(A, B)`,
 `A₁₁` and `A₂₂` the diagonal blocks of `P⁻¹AP` on the index ranges `0, …, r - 1` and
@@ -2285,6 +2242,9 @@ open Matrix MeasureTheory intervalIntegral Filter Topology
 open scoped Matrix
 
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
+variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
+  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 attribute [-simp] Matrix.transpose_of
 open Polynomial
@@ -2295,6 +2255,9 @@ open Matrix MeasureTheory intervalIntegral Filter Topology Polynomial
 open scoped Matrix
 
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
+variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
+  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-! ## The chapter 17 results, one theorem per part (feedback, the placement theorem, the
@@ -2314,52 +2277,22 @@ indices count from `0`, so the book's `kᵢ`, `α_{i-1}`, `β_{i-1}` are `k (i-1
 
 /-! ### State and output feedback (Definition 17.1) -/
 
--- State feedback gives the closed loop ẋ = (A + BK)x + Bv
-/-- Under the state feedback `u = Kx + v`, a signal `x` solves `ẋ = Ax + Bu` iff it solves the
-closed loop `ẋ = (A + BK)x + Bv` (`IsCTSolution`, a derivative at every real `t`).
-
-Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
-(1st ed.), Definition 17.1. -/
-@[blueprint "thm:isCTSolution-stateFeedback-iff"
-  (title := "The state-feedback closed loop")
-  (latexEnv := "lemma")
-  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$,
-    $K \in \mathbb{R}^{m\times n}$, $v : \mathbb{R} \to \mathbb{R}^m$ and
-    $x : \mathbb{R} \to \mathbb{R}^n$. Then $x$ solves $\dot x = Ax + Bu$ under the linear state
-    feedback $u(t) = Kx(t) + v(t)$ (\cref{def:isCTSolution}) if and only if $x$ solves the closed
-    loop
-    \[
-    \dot x = (A + BK)x + Bv .
-    \]
-
-    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Definition~17.1.
-  -/)
-  (proof := /-- For every $t$,
-    $Ax(t) + B\bigl(Kx(t) + v(t)\bigr) = (A + BK)x(t) + Bv(t)$, so the two conditions on the
-    derivative $\dot x(t)$ coincide. -/)]
-theorem isCTSolution_stateFeedback_iff (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (K : Matrix (Fin m) (Fin n) ℝ) (v : ℝ → Fin m → ℝ)
-    (x : ℝ → Fin n → ℝ) :
-    IsCTSolution (fun _ => A) (fun _ => B) (fun t => K *ᵥ x t + v t) x ↔
-      IsCTSolution (fun _ => A + B * K) (fun _ => B) v x :=
-  (isCTSolution_feedback_iff A B (0 : Matrix (Fin 0) (Fin n) ℝ)).1 K v x
-
 -- Output feedback gives the closed loop ẋ = (A + BKC)x + Bv
 /-- Under the static output feedback `u = Ky + v`, `y = Cx`, a signal `x` solves `ẋ = Ax + Bu`
-iff it solves the closed loop `ẋ = (A + BKC)x + Bv` (`IsCTSolution`, a derivative at every real
-`t`).
+iff it solves the closed loop `ẋ = (A + BKC)x + Bv` (`ContinuousLTI.IsTrajectory`, for all time),
+whatever the external input `v`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Definition 17.1. -/
-@[blueprint "thm:isCTSolution-outputFeedback-iff"
+@[blueprint "thm:isTrajectory-outputFeedback-iff"
   (title := "The output-feedback closed loop")
   (latexEnv := "lemma")
   (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$,
     $C \in \mathbb{R}^{p\times n}$, $K \in \mathbb{R}^{m\times p}$,
-    $v : \mathbb{R} \to \mathbb{R}^m$ and $x : \mathbb{R} \to \mathbb{R}^n$. Then $x$ solves
-    $\dot x = Ax + Bu$ under the linear static output feedback $u(t) = Ky(t) + v(t)$,
-    $y(t) = Cx(t)$ (\cref{def:isCTSolution}) if and only if $x$ solves the closed loop
+    $v : \mathbb{R} \to \mathbb{R}^m$ and $x : \mathbb{R} \to \mathbb{R}^n$. Then $x$ is a
+    trajectory for all time (\cref{def:continuousLTV-isTrajectory}) of $\dot x = Ax + Bu$
+    (\cref{def:continuousLTI-toContinuousSystem}) under the linear static output feedback
+    $u(t) = Ky(t) + v(t)$, $y(t) = Cx(t)$, if and only if it is one of the closed loop
     \[
     \dot x = (A + BKC)x + Bv .
     \]
@@ -2368,14 +2301,14 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Definition~17.1.
   -/)
   (proof := /-- For every $t$,
-    $Ax(t) + B\bigl(KCx(t) + v(t)\bigr) = (A + BKC)x(t) + Bv(t)$, so the two conditions on the
-    derivative $\dot x(t)$ coincide. -/)]
-theorem isCTSolution_outputFeedback_iff (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
-    (K : Matrix (Fin m) (Fin p) ℝ) (v : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ) :
-    IsCTSolution (fun _ => A) (fun _ => B) (fun t => K *ᵥ (C *ᵥ x t) + v t) x ↔
-      IsCTSolution (fun _ => A + B * K * C) (fun _ => B) v x :=
-  (isCTSolution_feedback_iff A B C).2 K v x
+    $Ax(t) + B\bigl(KCx(t) + v(t)\bigr) = (A + BKC)x(t) + Bv(t)$: the two right-hand sides agree
+    along $x$ (\cref{lem:continuousSystem-isTrajectoryOn-congr-vectorField}). -/)]
+theorem isTrajectory_outputFeedback_iff (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ)
+    (K : Matrix (Fin m) Y ℝ) (v : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ) :
+    sys.IsTrajectory (fun t => K *ᵥ (sys.C *ᵥ x t) + v t) x ↔
+      (sys.stateFeedback (K * sys.C)).IsTrajectory v x := by
+  simp only [Matrix.mulVec_mulVec]
+  exact ContinuousLTI.isTrajectoryOn_stateFeedback_iff.symm
 
 /-! ### Eigenvalue placement (Theorem 17.1) -/
 
@@ -2573,6 +2506,9 @@ open Matrix MeasureTheory intervalIntegral Filter Topology
 open scoped Matrix
 
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
+variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
+  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 attribute [-simp] Matrix.transpose_of
 open Polynomial
@@ -2599,6 +2535,9 @@ section PartsB
 open Matrix MeasureTheory intervalIntegral Filter Topology Polynomial
 open scoped Matrix
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
+variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
+  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-! ### Conversion to controllable canonical form (Theorem 17.2) -/
@@ -2707,17 +2646,17 @@ theorem ccf_conversion_mul_eq_ccfB (A : Matrix (Fin n) (Fin n) ℝ) (b : Matrix 
     let p : Matrix (Fin 1) (Fin n) ℝ := (ccfB 1).transpose * 𝒞⁻¹
     let P : Matrix (Fin n) (Fin n) ℝ := Matrix.of fun i j => (p * A ^ (i : ℕ)) 0 j
     P * b = ccfB 1 :=
-  (ccf_conversion A b hc).2.2.1
+  (ccf_conversion A b hc).2.2
 
 -- Conversion to canonical form: solutions correspond
 /-- In the setting of `ccf_conversion_isUnit_det`, the change of state `z = Px` turns
 `ẋ = Ax + bu` into the controllable canonical form `ż = A_cz + e_nu`: for every input `u`, `x`
-solves the first equation (`IsCTSolution`) iff `Px` solves the second, with `A_c` the companion
-matrix of the coefficients of `χ_A`.
+solves the first equation for all time (`ContinuousLTI.IsTrajectory`) iff `Px` solves the second,
+with `A_c` the companion matrix of the coefficients of `χ_A`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 17.2. -/
-@[blueprint "thm:ccf-conversion-isCTSolution-iff"
+@[blueprint "thm:ccf-conversion-isTrajectory-iff"
   (title := "Conversion to canonical form: solutions correspond")
   (statement := /-- Let $A \in \mathbb{R}^{n\times n}$ and $b \in \mathbb{R}^{n\times 1}$, with
     $\dot x = Ax + bu$ controllable on $[0, T]$ for every $T > 0$ (\cref{def:controllableOn}).
@@ -2730,7 +2669,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \[
     \dot x = Ax + bu \quad\Longleftrightarrow\quad \dot z = A_cz + e_nu, \qquad z(t) = Px(t),
     \]
-    each read as a solution at every $t \in \mathbb{R}$ (\cref{def:isCTSolution}), with $e_n$ as
+    each read as a trajectory for all time (\cref{def:continuousLTV-isTrajectory}), with $e_n$ as
     in \cref{def:ccfB}.
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
@@ -2738,20 +2677,29 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)
   (proof := /-- $P$ is invertible (\cref{thm:ccf-conversion-isUnit-det}), $PAP^{-1} = A_c$
     (\cref{thm:ccf-conversion-conj-eq-companion}) and $Pb = e_n$
-    (\cref{thm:ccf-conversion-mul-eq-ccfB}). If $\dot x = Ax + bu$, then
-    $\dot z = P\dot x = PAP^{-1}z + Pbu = A_cz + e_nu$. Conversely, if $\dot z = A_cz + e_nu$,
-    then $x = P^{-1}z$ has
-    $\dot x = P^{-1}A_cPx + P^{-1}e_nu = Ax + bu$. -/)]
-theorem ccf_conversion_isCTSolution_iff (A : Matrix (Fin n) (Fin n) ℝ)
-    (b : Matrix (Fin n) (Fin 1) ℝ) (hc : ∀ T, 0 < T → ControllableOn A b T) :
-    let 𝒞 := (controllabilityMatrix A b).submatrix id (fun j : Fin n => (j, (0 : Fin 1)))
+    (\cref{thm:ccf-conversion-mul-eq-ccfB}). So $P(Av + bw) = A_cPv + e_nw$ and
+    $P^{-1}(A_cv + e_nw) = AP^{-1}v + bw$ for all $v$ and $w$, and
+    \cref{lem:continuousLTI-isTrajectoryOn-mulVec} applies to $P$ and to $P^{-1}$. -/)]
+theorem ccf_conversion_isTrajectory_iff {sys sys' : ContinuousLTI (Fin n) (Fin 1) Y ℝ}
+    (hc : ∀ T, 0 < T → ControllableOn sys.A sys.B T)
+    (hA' : sys'.A = Matrix.companion fun i => sys.A.charpoly.coeff i) (hB' : sys'.B = ccfB 1) :
+    let 𝒞 := (controllabilityMatrix sys.A sys.B).submatrix id (fun j : Fin n => (j, (0 : Fin 1)))
     let p : Matrix (Fin 1) (Fin n) ℝ := (ccfB 1).transpose * 𝒞⁻¹
-    let P : Matrix (Fin n) (Fin n) ℝ := Matrix.of fun i j => (p * A ^ (i : ℕ)) 0 j
+    let P : Matrix (Fin n) (Fin n) ℝ := Matrix.of fun i j => (p * sys.A ^ (i : ℕ)) 0 j
     ∀ (u : ℝ → Fin 1 → ℝ) (x : ℝ → Fin n → ℝ),
-      IsCTSolution (fun _ => A) (fun _ => b) u x ↔
-        IsCTSolution (fun _ => Matrix.companion (fun i => A.charpoly.coeff i)) (fun _ => ccfB 1) u
-          (fun t => P *ᵥ x t) :=
-  (ccf_conversion A b hc).2.2.2
+      sys.IsTrajectory u x ↔ sys'.IsTrajectory u (fun t => P *ᵥ x t) := by
+  intro 𝒞 p P u x
+  obtain ⟨hP, hPAP, hPb⟩ := ccf_conversion sys.A sys.B hc
+  rw [← hPAP] at hA'
+  rw [← hPb] at hB'
+  refine ⟨fun hx => ContinuousLTI.IsTrajectoryOn.mulVec hx ?_ hB'.symm, fun hz => ?_⟩
+  · rw [hA', Matrix.nonsing_inv_mul_cancel_right _ _ hP]
+  · have h := ContinuousLTI.IsTrajectoryOn.mulVec (sys' := sys) hz (M := P⁻¹)
+      (by rw [hA', Matrix.mul_assoc P, Matrix.nonsing_inv_mul_cancel_left _ _ hP])
+      (by rw [hB', Matrix.nonsing_inv_mul_cancel_left _ _ hP])
+    have hx : (fun t => P⁻¹ *ᵥ (P *ᵥ x t)) = x := funext fun t => by
+      rw [Matrix.mulVec_mulVec, Matrix.nonsing_inv_mul P hP, Matrix.one_mulVec]
+    rwa [hx] at h
 
 /-! ### Ackermann's formula (Corollary 17.1) -/
 
@@ -2994,6 +2942,9 @@ open MeasureTheory hiding lpNorm
 open scoped Matrix
 
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
+variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
+  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 attribute [-simp] Matrix.transpose_of
 open Polynomial
@@ -3005,6 +2956,9 @@ open MeasureTheory hiding lpNorm
 open scoped Matrix
 
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
+variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
+  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-! ## The chapter 17 results, one theorem per part
@@ -3016,8 +2970,8 @@ instances of Mathlib facts get no theorem here: `A + BK = A - BBᵀW̄_T⁻¹` i
 (`mul_neg`, `sub_eq_add_neg`, `Matrix.mul_assoc`), `E(t) ≥ 0` is
 `Matrix.posSemidef_self_mul_conjTranspose` (for `Φ(t, t + T)B(t + T)`), and
 `-‖w₁‖² - ‖w₂‖² ≤ 0` is `dotProduct_self_star_nonneg`. Corollary 17.2 (`gramian_feedback_rate`)
-and the bridges to Ch. 11 (`isUniformlyStableLTV_gramian_feedback`,
-`isUniformlyExponentiallyStableLTV_gramian_feedback`) are single statements. -/
+and the stability statements for the closed-loop system (`uniformlyStable_gramian_feedback`,
+`globallyExponentiallyStable_gramian_feedback`) are single statements. -/
 
 /-! ### Stabilization by the Gramian (Theorem 17.4) -/
 
@@ -3193,8 +3147,8 @@ theorem hasDerivAt_slidingGramian_of_continuous (A : ℝ → Matrix (Fin n) (Fin
 /-- Let `A(·)`, `B(·)` be continuous with bounded entries, let `ẋ = A(t)x + B(t)u` be uniformly
 controllable with horizon `T > 0` and constants `c₁`, `c₂` (`IsUniformlyControllable`), and let
 `K(t) = -B(t)ᵀH(t)` with `H(t) = W̄_T(t)⁻¹` (`slidingGramian`). Along every solution `x` of the
-closed loop `ẋ = (A(t) + B(t)K(t))x` on `[t₀, ∞)` (`IsLTVSolutionOn`), for every `t ≥ t₀`,
-`V(s) = x(s)ᵀH(s)x(s)` has the derivative within `[t₀, ∞)`
+closed loop `ẋ = (A(t) + B(t)K(t))x` on `[t₀, ∞)` (`ContinuousLTV.IsTrajectoryOn`), for every
+`t ≥ t₀`, `V(s) = x(s)ᵀH(s)x(s)` has the derivative within `[t₀, ∞)`
 `-‖B(t)ᵀH(t)x(t)‖² - ‖B(t + T)ᵀΦ(t, t + T)ᵀH(t)x(t)‖²` at `t`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
@@ -3213,7 +3167,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     K(t) = -B(t)^{\mathsf{T}} H(t) .
     \]
     Let $t_0 \in \mathbb{R}$ and let $x$ be a solution of the closed loop
-    $\dot x = \bigl(A(t) + B(t)K(t)\bigr)x$ on $[t_0, \infty)$ (\cref{def:isLTVSolutionOn}).
+    $\dot x = \bigl(A(t) + B(t)K(t)\bigr)x$ on $[t_0, \infty)$
+    (\cref{def:continuousLTV-isTrajectoryOn}).
     Then for every $t \ge t_0$ the function $V(s) = x(s)^{\mathsf{T}} H(s)x(s)$ is
     differentiable at $t$ within $[t_0, \infty)$, with
     \[
@@ -3243,22 +3198,23 @@ theorem hasDerivWithinAt_quadForm_inv_slidingGramian (A : ℝ → Matrix (Fin n)
     (T c₁ c₂ : ℝ) (hT : 0 < T) (hU : IsUniformlyControllable A B T c₁ c₂) :
     let H : ℝ → Matrix (Fin n) (Fin n) ℝ := fun t => (slidingGramian A B T t)⁻¹
     let K : ℝ → Matrix (Fin m) (Fin n) ℝ := fun t => -((B t)ᵀ * H t)
-    ∀ (t₀ : ℝ) (x : ℝ → Fin n → ℝ), IsLTVSolutionOn (Set.Ici t₀) (fun t => A t + B t * K t) x →
+    ∀ sys : ContinuousLTV (Fin n → ℝ) V W, (∀ t, sys.A t = (A t + B t * K t).toCLM) →
+    ∀ (t₀ : ℝ) (x : ℝ → Fin n → ℝ), sys.IsTrajectoryOn 0 x (Set.Ici t₀) →
       ∀ t, t₀ ≤ t →
         let w₁ := (B t)ᵀ *ᵥ (H t *ᵥ x t)
         let w₂ := (B (t + T))ᵀ *ᵥ ((stateTransitionMatrix A t (t + T))ᵀ *ᵥ (H t *ᵥ x t))
         HasDerivWithinAt (fun s => x s ⬝ᵥ (H s *ᵥ x s)) (-(w₁ ⬝ᵥ w₁) - w₂ ⬝ᵥ w₂)
           (Set.Ici t₀) t := by
-  intro H K t₀ x hx t ht w₁ w₂
-  exact (gramian_feedback_ltv A B hA hB hAb hBb T c₁ c₂ hT hU t₀ x hx t ht).1
+  intro H K sys hsys t₀ x hx t ht w₁ w₂
+  exact (gramian_feedback_ltv A B hA hB hAb hBb T c₁ c₂ hT hU sys hsys t₀ x hx t ht).1
 
 -- Gramian feedback makes the time-varying closed loop uniformly stable
 /-- Let `A(·)`, `B(·)` be continuous with bounded entries, let `ẋ = A(t)x + B(t)u` be uniformly
 controllable with horizon `T > 0` and constants `c₁`, `c₂` (`IsUniformlyControllable`), and let
 `K(t) = -B(t)ᵀW̄_T(t)⁻¹` (`slidingGramian`). Every solution `x` of the closed loop
-`ẋ = (A(t) + B(t)K(t))x` on `[t₀, ∞)` (`IsLTVSolutionOn`), for any real `t₀`, satisfies
-`‖x(t)‖₂ ≤ √(c₂/c₁)‖x(t₀)‖₂` for all `t ≥ t₀`. In the sense of Ch. 11 this is
-`isUniformlyStableLTV_gramian_feedback`.
+`ẋ = (A(t) + B(t)K(t))x` on `[t₀, ∞)` (`ContinuousLTV.IsTrajectoryOn`), for any real `t₀`,
+satisfies `‖x(t)‖₂ ≤ √(c₂/c₁)‖x(t₀)‖₂` for all `t ≥ t₀`. So the closed loop is uniformly stable
+(`uniformlyStable_gramian_feedback`).
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 17.5. -/
@@ -3273,7 +3229,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \]
     (\cref{def:slidingGramian}). Then for every $t_0 \in \mathbb{R}$, every solution $x$ of the
     closed loop $\dot x = \bigl(A(t) + B(t)K(t)\bigr)x$ on $[t_0, \infty)$
-    (\cref{def:isLTVSolutionOn}) satisfies
+    (\cref{def:continuousLTV-isTrajectoryOn}) satisfies
     \[
     \lVert x(t)\rVert_2 \le \sqrt{c_2/c_1}\,\lVert x(t_0)\rVert_2 \qquad
     \text{for all } t \ge t_0 .
@@ -3295,11 +3251,12 @@ theorem lpNorm_two_ltvSolution_le_of_isUniformlyControllable (A : ℝ → Matrix
     (hAb : ∃ M : ℝ, ∀ t i j, |A t i j| ≤ M) (hBb : ∃ M : ℝ, ∀ t i j, |B t i j| ≤ M)
     (T c₁ c₂ : ℝ) (hT : 0 < T) (hU : IsUniformlyControllable A B T c₁ c₂) :
     let K : ℝ → Matrix (Fin m) (Fin n) ℝ := fun t => -((B t)ᵀ * (slidingGramian A B T t)⁻¹)
-    ∀ (t₀ : ℝ) (x : ℝ → Fin n → ℝ), IsLTVSolutionOn (Set.Ici t₀) (fun t => A t + B t * K t) x →
+    ∀ sys : ContinuousLTV (Fin n → ℝ) V W, (∀ t, sys.A t = (A t + B t * K t).toCLM) →
+    ∀ (t₀ : ℝ) (x : ℝ → Fin n → ℝ), sys.IsTrajectoryOn 0 x (Set.Ici t₀) →
       ∀ t, t₀ ≤ t →
         lpNorm ℝ 2 (x t) ≤ Real.sqrt (c₂ / c₁) * lpNorm ℝ 2 (x t₀) := by
-  intro K t₀ x hx t ht
-  exact (gramian_feedback_ltv A B hA hB hAb hBb T c₁ c₂ hT hU t₀ x hx t ht).2.2
+  intro K sys hsys t₀ x hx t ht
+  exact (gramian_feedback_ltv A B hA hB hAb hBb T c₁ c₂ hT hU sys hsys t₀ x hx t ht).2.2
 
 end PartsC
 
@@ -3311,6 +3268,9 @@ open Matrix MeasureTheory intervalIntegral Filter Topology
 open scoped Matrix
 
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
+variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
+  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 attribute [-simp] Matrix.transpose_of
 open Polynomial
@@ -3321,6 +3281,9 @@ open Matrix MeasureTheory intervalIntegral Filter Topology Polynomial
 open scoped Matrix
 
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
+variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
+  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-! ## The chapter 17 results, one theorem per part (stabilization and deadbeat control)

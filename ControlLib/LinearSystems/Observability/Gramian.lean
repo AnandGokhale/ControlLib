@@ -2734,7 +2734,7 @@ theorem observableOn_iff_det_single (A : Matrix (Fin n) (Fin n) ℝ)
 `ẋ = Ax + Bu`, `y = Cx + Du` from `x(0) = x₀` (`forcedOutput`) satisfies
 `y(t) - ∫₀ᵗ Ce^{A(t-τ)}Bu(τ) dτ - Du(t) = Ce^{At}x₀` for every `t ∈ [0, T]`: subtracting the
 known response to `u` leaves the zero-input response. The closest ControlLib statement is
-`output_eq_of_isCTSolutionOn`, for classical solutions with piecewise-continuous inputs.
+`output_eq_of_isTrajectoryOn`, for trajectories from any initial time.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Proposition 14.1. -/
