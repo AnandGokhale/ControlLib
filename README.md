@@ -1,6 +1,7 @@
 # ControlLib
 
-A Lean 4 + mathlib formalization of linear-systems and control theory.
+A library for control theory in Lean 4, built on Mathlib. We seek to formalize every
+fundamental result in controls. Our goal is to help you formalize your next paper in Lean.
 
 ## Citing
 

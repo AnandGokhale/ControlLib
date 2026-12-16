@@ -9,9 +9,9 @@ $(function () {
   $("#doc_title a").attr("href", "../");
   $("body > header").append(
     '<nav class="site-nav" aria-label="Site">' +
-      '<a href="index.html" aria-current="page">Blueprint</a>' +
+      '<a href="index.html" aria-current="page">Theorems</a>' +
       '<a href="dep_graph_document.html">Dependency graph</a>' +
-      '<a href="../docs/">API docs</a>' +
+      '<a href="../docs/">Lean docs</a>' +
       '<a href="../blueprint.pdf">PDF</a>' +
       '<a href="https://github.com/AnandGokhale/ControlLib">GitHub</a>' +
     "</nav>");
@@ -35,7 +35,7 @@ $(function () {
 
   // Tooltips
   $("#toc-toggle").attr({ role: "button", "aria-label": "Contents" });
-  $("button.modal.lean").attr("title", "Lean declarations");
+  $("button.modal.lean").attr("title", "Lean version");
   $("button.modal:not(.lean)").attr({ title: "Results used", "aria-label": "Results used" });
   $("a.icon.proof").attr("title", "Link to this result");
   $("div.thm_header_extras").filter((_, e) => e.textContent.includes("✓")).attr("title", "Formalized in Lean");

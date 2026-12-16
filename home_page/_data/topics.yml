@@ -1,10 +1,12 @@
 # The topics on the home page. `source` is a folder of the repository; each result links to the
-# API documentation of the Lean declaration `decl`.
+# API documentation of the Lean declaration `decl`. `follows` (optional) names the books the topic
+# follows.
 - name: Stability
   source: ControlLib/Stability
   text: >-
     Lyapunov’s direct and indirect methods, invariance principles, converse theorems and
     input-to-state stability, in continuous and discrete time.
+  follows: Khalil, <cite>Nonlinear Systems</cite>
   results:
     - title: LaSalle’s invariance principle
       decl: ContinuousSystem.lasalle_invariance_principle
@@ -18,6 +20,7 @@
   text: >-
     Solutions, controllability and observability, realization theory, state feedback and
     observers, linear quadratic control and the Kalman filter.
+  follows: Pappas, <cite>Linear Systems Theory</cite>, and Hespanha, <cite>Linear Systems Theory</cite>
   results:
     - title: Controllability rank test
       decl: LinearSystems.isControllable_iff_controllabilityMatrix_rank_eq
@@ -31,6 +34,7 @@
   text: >-
     Log norms and weak pairings, contracting and semicontracting systems, interconnections,
     gradient flows, Lur’e systems and recurrent neural networks.
+  follows: Bullo, <cite>Contraction Theory for Dynamical Systems</cite>
   results:
     - title: Global exponential stability of contracting systems
       decl: ContinuousSystem.globallyExponentiallyStableOn_of_oneSidedLipschitz_le
