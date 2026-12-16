@@ -220,5 +220,17 @@ public import ControlLib.Stability.Continuous.LyapunovTheorems
 public import ControlLib.Stability.Discrete.Defs
 public import ControlLib.Stability.Discrete.ISS
 public import ControlLib.Stability.Discrete.LyapunovTheorems
+public import ControlLib.Stability.Planar.Crossing
+public import ControlLib.Stability.Planar.Defs
+public import ControlLib.Stability.Planar.EnclosedRegion
+public import ControlLib.Stability.Planar.FieldIndexSum
+public import ControlLib.Stability.Planar.Green
+public import ControlLib.Stability.Planar.LimitSet
+public import ControlLib.Stability.Planar.PeriodicOrbits
+public import ControlLib.Stability.Planar.SimpleClosedCurve
+public import ControlLib.Stability.Planar.TangentRotation
+public import ControlLib.Stability.Planar.Transfer
+public import ControlLib.Stability.Planar.WindingIntegral
+public import ControlLib.Stability.Planar.ZeroIndex
 public import ControlLib.Systems.Continuous
 public import ControlLib.Systems.Discrete
