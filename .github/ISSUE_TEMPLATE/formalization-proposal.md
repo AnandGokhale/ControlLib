@@ -40,4 +40,4 @@ end ContinuousSystem
 
 ## Planned PRs
 
-<!-- Preliminaries first, one PR per topic, then the main results. -->
+<!-- One topic per PR, each small enough to review in one sitting. -->

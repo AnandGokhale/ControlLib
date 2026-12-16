@@ -2,15 +2,23 @@
 
 See `README.md` to build the project. If you use a coding agent, give it `AGENTS.md`.
 
+## What fits in ControlLib
+
+A contribution should be:
+
+1. **Small and digestible.** A reviewer can read and understand all of it in one sitting.
+2. **From a standard source**, such as a textbook or a well-known paper.
+3. **A basic result** in some field of control theory. Any field is welcome.
+
+Anything else, such as the new results of your own paper, belongs in a library that imports
+ControlLib.
+
 ## Workflow
 
 1. **Open an issue with the statements.** Use the *Formalization proposal* template: definitions
    and main theorems in Lean that compiles, proofs left as `sorry`, and a source for each. Wait
    for approval before proving them. Small fixes and single lemmas can skip this step.
-2. **Send small PRs.** Work on one paper at a time: preliminaries first, one PR per topic, then
-   the main results.
-3. **Keep paper-specific results separate.** ControlLib takes what others will build on. Results
-   specific to one paper belong in a library that imports ControlLib.
+2. **Prove them in small PRs**, one topic per PR.
 
 **By submitting a PR, you confirm that you have read every statement in it, that each one matches
 its source or the PR says how it differs, and that you can explain it in review.** This holds
