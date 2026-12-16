@@ -14,7 +14,7 @@ Anything else, such as the new results of your own paper, belongs in a library t
 ControlLib.
 
 For a larger project, such as formalizing a whole textbook, please contact
-[Anand Gokhale](https://github.com/AnandGokhale).
+[Anand Gokhale](mailto:anand_gokhale@ucsb.edu).
 
 ## Workflow
 
