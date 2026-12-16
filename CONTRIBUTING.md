@@ -13,6 +13,9 @@ A contribution should be:
 Anything else, such as the new results of your own paper, belongs in a library that imports
 ControlLib.
 
+For a larger project, such as formalizing a whole textbook, please contact
+[Anand Gokhale](https://github.com/AnandGokhale) before you start.
+
 ## Workflow
 
 1. **Open an issue with the statements.** Use the *Formalization proposal* template: definitions
