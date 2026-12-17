@@ -7,6 +7,7 @@ module
 
 public import ControlLib.LinearSystems.Continuous
 public import ControlLib.ODEs.DefsPeanoBaker
+public import Mathlib.Analysis.Matrix.Normed
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
 public import Architect
 
@@ -24,6 +25,7 @@ an LTV system the coefficient is the state operator `A(t)` itself, so `Φ` and t
 the state space.  The time-invariant case is the constant map, specialized in `CtsLTI.lean`.
 
 * `ContinuousLTV.stateTransition` — `Φ` for an LTV system, an operator on its state space.
+* `ContinuousLTV.transitionMatrix` — its matrix, when the state space is `ℝ^X`.
 * `ContinuousLTV.forcedResponse` — the variation-of-constants formula for
   `ẋ = A(t)x + B(t)u(t)`.
 
@@ -51,6 +53,19 @@ Reference: Hespanha, *Linear Systems Theory* (2nd ed.), Chapter 5. -/
     of the state operator $A$, an operator on the state space. -/)]
 noncomputable def stateTransition (s : ContinuousLTV E U Y) (t t₀ : ℝ) : E →L[ℝ] E :=
   stateTransitionMatrix s.A t t₀
+
+open scoped Matrix.Norms.Operator in
+/-- The **state transition matrix** of an LTV system on `ℝ^X`: the Peano-Baker series `Φ(t, t₀)` of
+its state matrix.  It is the matrix of the state transition operator (`stateTransition_eq_toCLM`).
+-/
+@[blueprint "def:continuousLTV-transitionMatrix"
+  (title := "State transition matrix of an LTV system")
+  (statement := /-- For an LTV system with state space $\mathbb{R}^X$, the state transition matrix
+    $\Phi(t, t_0)$ (\cref{def:stateTransitionMatrix}) of its state matrix
+    (\cref{def:continuousLTV-stateMatrix}). -/)]
+noncomputable abbrev transitionMatrix {X : Type*} [Fintype X] [DecidableEq X]
+    (s : ContinuousLTV (X → ℝ) U Y) (t t₀ : ℝ) : Matrix X X ℝ :=
+  stateTransitionMatrix s.stateMatrix t t₀
 
 /-- The **forced response** of `ẋ = A(t) x + B(t) u(t)` from the state `x₀` at time `t₀`, given
 by the variation-of-constants formula

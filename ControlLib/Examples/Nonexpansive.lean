@@ -2060,7 +2060,8 @@ example (hb : 0 < b)
     (F_eq_saddle hF) (oneSidedLipschitz_saddle_nonpos hb.le hF)
     convex_univ (fun _ _ _ _ _ _ _ => mem_univ _) (hfc 0) (mem_univ 0)
     (WithVectorNorm.ext (by simp))
-    ((locallyExponentiallyStable_saddle hb hF).locallyAsymptoticallyStable hfc)
+    ((locallyExponentiallyStable_saddle hb hF).locallyAsymptoticallyStable fun t₀ _ =>
+      ⟨1, one_pos, fun t₁ x ht hx _ => hfc t₀ t₁ x ht hx (mem_univ _)⟩)
 
 -- On the closed Euclidean ball of radius `δ` the flow is strongly infinitesimally contracting
 -- with rate `c_δ = b sech² δ = b (1 - tanh² δ)`: `μ₂(DF(x, y)) = -b min {sech² x, sech² y}`, and

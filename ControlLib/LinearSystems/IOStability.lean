@@ -23,11 +23,12 @@ discrete-time BIBO stability; input-to-state stability (ISS) with exponential bo
 gains, its Lyapunov characterization; L₂ gains and the bounded-real inequality; causality and
 the small-gain theorem.
 
-George Pappas's statements and proofs, copied from LinearSystems. ControlLib has no BIBO, impulse
-response or L₂-gain theory; its input-to-state stability (`ContinuousSystem.InputToStateStable`,
-`ExponentiallyIncrementallyInputToStateStableWith`) needs continuous or `C¹` coefficients where
-George's needs only piecewise continuity, so his results are ported. Norms on signals are
-ControlLib's `VectorNorm`, and `‖M‖_∞`, `‖M‖₂` are its induced norms `opNormFromTo`.
+Solutions are the trajectories of a `ContinuousLTV` and, for constant coefficients, of a
+`ContinuousLTI`; asymptotic stability is that of
+`ContinuousSystem`. The input-to-state bounds here are exponential with a linear gain
+(`IsISSWith`, `IsISS`); `ContinuousSystem.InputToStateStable` is the notion with comparison
+functions, for nonlinear systems. Norms on signals are `VectorNorm`s, and `‖M‖_∞`, `‖M‖₂` are the
+induced norms `opNormFromTo`.
 -/
 
 @[expose] public section
@@ -41,6 +42,7 @@ section S3
 open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
 open scoped Matrix
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- `l06:thm:diag` (part: e^{At}) In particular `e^{At} = M diag(e^{λᵢt}) M⁻¹` for every `t`. -/
@@ -55,42 +57,6 @@ theorem exp_diag {𝕂 : Type*} [RCLike 𝕂] (A M : Matrix (Fin n) (Fin n) 𝕂
 
 end S3
 
-/-! ## From `Stability/LTI.lean` -/
-
-section S10
-
-open Matrix intervalIntegral Filter Topology VectorNorm
-open MeasureTheory hiding lpNorm
-open scoped Matrix
-variable {n m p : ℕ}
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- Helper: if `‖e^{At}x₀‖₂ ≤ Me^{-μt}‖x₀‖₂` with `M ≥ 1`, `μ > 0` for all `x₀` and `t ≥ 0`, the
-origin of `ẋ = Ax` is globally exponentially stable. -/
-lemma isGloballyExponentiallyStable_linear_of_bound (A : Matrix (Fin n) (Fin n) ℝ) (M μ : ℝ)
-    (hM1 : 1 ≤ M) (hμ : 0 < μ)
-    (hM : ∀ x₀ : Fin n → ℝ, ∀ t, 0 ≤ t → lpNorm ℝ 2 (NormedSpace.exp ((t : ℝ) • A) *ᵥ x₀) ≤
-      M * Real.exp (-μ * t) * lpNorm ℝ 2 x₀) :
-    IsGloballyExponentiallyStable (fun y => A *ᵥ y) Set.univ := by
-  refine ⟨M, μ, hM1, hμ, fun x₀ => ⟨⟨_, isODESolutionOn_expm_mulVec A x₀, by simp⟩,
-    fun x hx h0 t ht => ?_⟩⟩
-  rw [eq_expm_mulVec_of_isODESolutionOn hx t ht, h0]
-  exact hM x₀ t ht
-
-/-- `l10:pro:exponential` (part: (iii)) If the origin is asymptotically stable it is globally
-exponentially stable: there are `M ≥ 1`, `μ > 0` with `‖e^{At}‖₂ ≤ Me^{-μt}` for all `t ≥ 0`. -/
-theorem isGloballyExponentiallyStable_linear_of_asymptotic (A : Matrix (Fin n) (Fin n) ℝ)
-    (h : IsAsymptoticallyStable (fun y => A *ᵥ y) Set.univ) :
-    IsGloballyExponentiallyStable (fun y => A *ᵥ y) Set.univ ∧
-    ∃ M μ : ℝ, 1 ≤ M ∧ 0 < μ ∧ ∀ t, 0 ≤ t → (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • A)) ≤
-        M * Real.exp (-μ * t) := by
-  obtain ⟨M, μ, hM, hμ, hb⟩ :=
-    opNorm_two_expm_exp_bound_of_tendsto A (tendsto_opNorm_two_expm_of_isAsymptoticallyStable A h)
-  exact ⟨isGloballyExponentiallyStable_linear_of_bound A M μ hM hμ
-    fun x₀ t ht => lpNorm_two_expm_mulVec_le A _ hb x₀ t ht, M, μ, hM, hμ, hb⟩
-
-end S10
-
 /-! ## From `Structure/Observability.lean` -/
 
 section S13
@@ -98,6 +64,7 @@ section S13
 open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
 open scoped Matrix
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
 variable {ι κ : Type*} [Fintype ι] [Fintype κ]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
@@ -139,6 +106,7 @@ open Matrix intervalIntegral Filter Topology VectorNorm
 open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
+variable {Y : Type*} [NormedAddCommGroup Y] [NormedSpace ℝ Y]
 variable {ι κ : Type*} [Fintype ι] [Fintype κ]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
@@ -207,7 +175,7 @@ noncomputable def ltvImpulseResponse (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
 /-- The zero-state response `y(t) = ∫_{t₀}^t H(t, τ)u(τ) dτ + D(t)u(t)` from `x(t₀) = 0`, with
 `H` the `ltvImpulseResponse`, defined by the formula. For piecewise continuous coefficients and
 input it is `C(t)x(t) + D(t)u(t)` for the solution with `x(t₀) = 0`
-(`output_eq_of_isLTVForcedSolutionOn`); the integral is `0` only for a non-integrable integrand.
+(`ltv_output_eq_of_isTrajectoryOn`); the integral is `0` only for a non-integrable integrand.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Definition 12.2. -/
@@ -224,7 +192,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     the integral being oriented and taken to be $0$ when the integrand is not integrable. For
     $A$, $B$, $C$, $D$ and $u$ piecewise continuous on $[t_0, \infty)$ and $t \ge t_0$ it is
     $C(t)x(t) + D(t)u(t)$ for the solution $x$ of $\dot x = A(t)x + B(t)u$ with $x(t_0) = 0$
-    (\cref{thm:output-eq-of-isLTVForcedSolutionOn}).
+    (\cref{thm:ltv-output-eq-of-isTrajectoryOn}).
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Definition~12.2.
@@ -332,7 +300,7 @@ def IsBIBOGainBound (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) ι ℝ)
 /-- `dtImpulseResponse A B C t τ = C(t)Φ(t, τ + 1)B(τ)`, the impulse response matrix `H(t, τ)` of
 the discrete-time system `x(t + 1) = A(t)x(t) + B(t)u(t)`, `y(t) = C(t)x(t) + D(t)u(t)`, with `Φ`
 the discrete-time state transition matrix `dtSTM`. The book uses it for `t > τ`; it is defined for
-all integers. ControlLib writes this formula only inline (`output_eq_dtSTM_mulVec_add_sum`).
+all integers. The output formula with this kernel is `output_eq_dtSTM_mulVec_add_sum`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Section 12.4. -/
@@ -435,13 +403,11 @@ def IsUniformlyBIBOStableDT (A : ℤ → Matrix (Fin n) (Fin n) ℝ) (B : ℤ �
 
 /-- `ẋ = A(t)x + B(t)u` satisfies the input-to-state bound with constants `M`, `μ`, `γ` in the norms
 `Nx` (on states) and `Nu` (on inputs): for every `t₀ ≥ 0`, every input `u` piecewise continuous on
-`[t₀, ∞)` with `Nu(u(t)) ≤ U` for `t ≥ t₀`, and every solution `x` on `[t₀, ∞)`
-(`IsLTVForcedSolutionOn`, any `x(t₀)`), `Nx(x(t)) ≤ Me^{-μ(t - t₀)}Nx(x(t₀)) + γU` for all `t ≥ t₀`.
+`[t₀, ∞)` with `Nu(u(t)) ≤ U` for `t ≥ t₀`, and every trajectory `x` on `[t₀, ∞)`
+(any `x(t₀)`), `Nx(x(t)) ≤ Me^{-μ(t - t₀)}Nx(x(t₀)) + γU` for all `t ≥ t₀`.
 The book's `‖u‖_∞` is written as a bound `U`; "ISS in the `2`-norm" is `Nx`, `Nu` the Euclidean norm
-`lpNorm ℝ 2 v`. ControlLib's closest notion is
-`ContinuousSystem.ExponentiallyIncrementallyInputToStateStableWith` (incremental, for Carathéodory
-trajectories of nonlinear systems); relating it to this one for piecewise continuous `A`, `B` needs
-bridges that do not exist yet.
+`lpNorm ℝ 2 v`. The incremental analogue for nonlinear systems is
+`ContinuousSystem.ExponentiallyIncrementallyInputToStateStableWith`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Definition 12.4. -/
@@ -454,32 +420,31 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \emph{satisfies the input-to-state bound with constants $M$, $\mu$, $\gamma$} in $N_x$,
     $N_u$ if for every $t_0 \ge 0$, every $u : \mathbb{R} \to \mathbb{R}^m$ piecewise continuous
     on $[t_0, \infty)$ (\cref{def:isPiecewiseContinuousOn}), every $U \in \mathbb{R}$ with
-    $N_u(u(t)) \le U$ for all $t \ge t_0$, and every solution $x$ of $\dot x = A(t)x + B(t)u$ on
-    $[t_0, \infty)$ (\cref{def:isLTVForcedSolutionOn}),
+    $N_u(u(t)) \le U$ for all $t \ge t_0$, and every trajectory $x$ of $\dot x = A(t)x + B(t)u$
+    on $[t_0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}),
     \[
     N_x(x(t)) \le Me^{-\mu(t - t_0)}N_x(x(t_0)) + \gamma U \qquad \text{for all } t \ge t_0 .
     \]
     In the Euclidean norms $\lVert v\rVert_2 = (v^{\mathsf T}v)^{1/2}$ on states and inputs, the
     system is \emph{input-to-state stable in the $2$-norm} and $\gamma$ is an \emph{ISS gain}.
-    ControlLib's \cref{def:continuousSystem-exponentiallyIncrementallyInputToStateStableWith}
-    is the incremental analogue for nonlinear systems.
+    The incremental analogue for nonlinear systems is
+    \cref{def:continuousSystem-exponentiallyIncrementallyInputToStateStableWith}.
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Definition~12.4.
   -/)]
-def IsISSWith (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (B : ℝ → Matrix (Fin n) ι ℝ)
-    (Nx : VectorNorm ℝ (Fin n → ℝ)) (Nu : VectorNorm ℝ (ι → ℝ)) (M μ γ : ℝ) : Prop :=
+def IsISSWith (sys : ContinuousLTV (Fin n → ℝ) (ι → ℝ) Y) (Nx : VectorNorm ℝ (Fin n → ℝ))
+  (Nu : VectorNorm ℝ (ι → ℝ)) (M μ γ : ℝ) : Prop :=
   ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ u : ℝ → ι → ℝ, IsPiecewiseContinuousOn (Set.Ici t₀) u →
     ∀ U : ℝ, (∀ t, t₀ ≤ t → Nu (u t) ≤ U) →
-      ∀ x : ℝ → Fin n → ℝ, IsLTVForcedSolutionOn (Set.Ici t₀) A B u x →
+      ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn u x (Set.Ici t₀) →
         ∀ t, t₀ ≤ t → Nx (x t) ≤ M * Real.exp (-μ * (t - t₀)) * Nx (x t₀) + γ * U
 
 /-- `ẋ = A(t)x + B(t)u` is input-to-state stable: there are `M ≥ 1`, `μ > 0` and `γ ≥ 0` such
 that `IsISSWith` holds in the Euclidean norm `lpNorm ℝ 2 v` on states and inputs, i.e.
-`‖x(t)‖₂ ≤ Me^{-μ(t - t₀)}‖x(t₀)‖₂ + γ‖u‖_∞` for every solution under a piecewise continuous
+`‖x(t)‖₂ ≤ Me^{-μ(t - t₀)}‖x(t₀)‖₂ + γ‖u‖_∞` for every trajectory under a piecewise continuous
 bounded input, `t ≥ t₀ ≥ 0`. The book leaves the norm free; the notion does not depend on it.
-ControlLib's `ContinuousSystem.InputToStateStable` is the class-KL / class-K∞ form, for
-nonlinear systems; for linear systems with piecewise continuous `A` the two are not yet bridged.
+`ContinuousSystem.InputToStateStable` is the class-KL / class-K∞ form, for nonlinear systems.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Definition 12.4. -/
@@ -491,26 +456,25 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $M \ge 1$, $\mu > 0$ and $\gamma \ge 0$ such that it satisfies the input-to-state bound with
     constants $M$, $\mu$, $\gamma$ in the Euclidean norms on states and inputs
     (\cref{def:isISSWith}): for every $t_0 \ge 0$, every input $u$ piecewise continuous on
-    $[t_0, \infty)$ with $\lVert u(t)\rVert_2 \le U$ for $t \ge t_0$, and every solution $x$ on
+    $[t_0, \infty)$ with $\lVert u(t)\rVert_2 \le U$ for $t \ge t_0$, and every trajectory $x$ on
     $[t_0, \infty)$,
     \[
     \lVert x(t)\rVert_2 \le Me^{-\mu(t - t_0)}\lVert x(t_0)\rVert_2 + \gamma U
     \qquad \text{for all } t \ge t_0 .
     \]
-    ControlLib's \cref{def:continuousSystem-inputToStateStable} is the form with comparison
-    functions, for nonlinear systems.
+    The form with comparison functions, for nonlinear systems, is
+    \cref{def:continuousSystem-inputToStateStable}.
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Definition~12.4.
   -/)]
-def IsISS (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (B : ℝ → Matrix (Fin n) ι ℝ) : Prop :=
+def IsISS (sys : ContinuousLTV (Fin n → ℝ) (ι → ℝ) Y) : Prop :=
   ∃ M μ γ : ℝ, 1 ≤ M ∧ 0 < μ ∧ 0 ≤ γ ∧
-    IsISSWith A B (lpNorm ℝ 2) (lpNorm ℝ 2) M μ γ
+    IsISSWith sys (lpNorm ℝ 2) (lpNorm ℝ 2) M μ γ
 
 /-- `ẋ = A(t)x + B(t)u` is bounded-input, bounded-state: there is `γ` such that, for every
 `t₀ ≥ 0` and every input `u` piecewise continuous on `[t₀, ∞)` with `‖u(t)‖₂ ≤ U` for `t ≥ t₀`,
-every solution with `x(t₀) = 0` has `‖x(t)‖₂ ≤ γU` for `t ≥ t₀` (Euclidean norms, as `IsISS`).
-ControlLib has no bounded-input, bounded-state notion.
+every trajectory with `x(t₀) = 0` has `‖x(t)‖₂ ≤ γU` for `t ≥ t₀` (Euclidean norms, as `IsISS`).
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Definition 12.4. -/
@@ -522,8 +486,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $\gamma \in \mathbb{R}$ such that for every $t_0 \ge 0$, every
     $u : \mathbb{R} \to \mathbb{R}^m$ piecewise continuous on $[t_0, \infty)$
     (\cref{def:isPiecewiseContinuousOn}), every $U \in \mathbb{R}$ with
-    $\lVert u(t)\rVert_2 \le U$ for all $t \ge t_0$, and every solution $x$ of
-    $\dot x = A(t)x + B(t)u$ on $[t_0, \infty)$ (\cref{def:isLTVForcedSolutionOn}) with
+    $\lVert u(t)\rVert_2 \le U$ for all $t \ge t_0$, and every trajectory $x$ of
+    $\dot x = A(t)x + B(t)u$ on $[t_0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}) with
     $x(t_0) = 0$,
     \[
     \lVert x(t)\rVert_2 \le \gamma U \qquad \text{for all } t \ge t_0 .
@@ -532,20 +496,19 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Definition~12.4.
   -/)]
-def IsBIBS (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (B : ℝ → Matrix (Fin n) ι ℝ) : Prop :=
+def IsBIBS (sys : ContinuousLTV (Fin n → ℝ) (ι → ℝ) Y) : Prop :=
   ∃ γ : ℝ, ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ u : ℝ → ι → ℝ, IsPiecewiseContinuousOn (Set.Ici t₀) u →
     ∀ U : ℝ, (∀ t, t₀ ≤ t → lpNorm ℝ 2 (u t) ≤ U) →
-      ∀ x : ℝ → Fin n → ℝ, IsLTVForcedSolutionOn (Set.Ici t₀) A B u x → x t₀ = 0 →
-        ∀ t, t₀ ≤ t → lpNorm ℝ 2 (x t) ≤ γ * U
+      ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn u x (Set.Ici t₀) →
+        x t₀ = 0 → ∀ t, t₀ ≤ t → lpNorm ℝ 2 (x t) ≤ γ * U
 
 /-- `γ` is an `L₂` gain bound of `ẋ = A(t)x + B(t)u`, `y = C(t)x + D(t)u`: for every `t₀ ≥ 0`
 and every input `u` piecewise continuous on `[t₀, ∞)` and square-integrable on `(t₀, ∞)`
 (`MemLp u 2`), the zero-state response `ltvZeroStateOutput` is square-integrable on `(t₀, ∞)` and
 `‖y‖_{L₂} ≤ γ‖u‖_{L₂}`, with `‖v‖_{L₂} = (∫_{t₀}^∞ v ⬝ᵥ v)^{1/2}`. The output's `L₂` membership is
 part of the claim (otherwise its integral would be the junk value `0`). The `L₂` gain is the least
-nonnegative bound, `IsLeast {γ | 0 ≤ γ ∧ IsL2GainBound …}`. ControlLib has no `L₂` gain; its
-`ContinuousSystem.IsTrajectoryOn.eLpNorm_sub_le_input` is an incremental `L^q` gain for
-contracting systems.
+nonnegative bound, `IsLeast {γ | 0 ≤ γ ∧ IsL2GainBound …}`. For contracting systems,
+`ContinuousSystem.IsTrajectoryOn.eLpNorm_sub_le_input` is an incremental `L^q` gain.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Definition 12.5. -/
@@ -579,7 +542,7 @@ def IsL2GainBound (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (B : ℝ → Matrix (
         γ * Real.sqrt (∫ t in Set.Ioi t₀, u t ⬝ᵥ u t)
 
 /-- `ẋ = A(t)x + B(t)u`, `y = C(t)x + D(t)u` is finite-gain `L₂` stable: it has an `L₂` gain
-bound (`IsL2GainBound`). ControlLib has no `L₂` gain notion.
+bound (`IsL2GainBound`).
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Definition 12.5. -/
@@ -617,30 +580,33 @@ theorem integral_exp_le {K μ t₀ t : ℝ} (hK : 0 ≤ K) (hμ : 0 < μ) (ht : 
 /-- `l12:def:kernel` The impulse response matrix `H(t, τ) = C(t)Φ(t, τ)B(τ)` (the
 `ltvImpulseResponse`), so that the zero-state response is
 `y(t) = ∫_{t₀}^t H(t, τ)u(τ) dτ + D(t)u(t)`:
-for piecewise continuous coefficients and input on `[t₀, ∞)` and the solution with `x(t₀) = 0`,
+for piecewise continuous coefficients and input on `[t₀, ∞)` and the trajectory with `x(t₀) = 0`,
 `C(t)x(t) + D(t)u(t)` is that integral (the `ltvZeroStateOutput`) for every `t ≥ t₀`. -/
-theorem ltvZeroStateOutput_eq (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (B : ℝ → Matrix (Fin n) (Fin m) ℝ)
+theorem ltvZeroStateOutput_eq
+    (sys : ContinuousLTV (Fin n → ℝ) (Fin m → ℝ) Y)
     (C : ℝ → Matrix (Fin p) (Fin n) ℝ) (D : ℝ → Matrix (Fin p) (Fin m) ℝ) (t₀ : ℝ)
-    (hA : IsPiecewiseContinuousOn (Set.Ici t₀) A) (hB : IsPiecewiseContinuousOn (Set.Ici t₀) B)
+    (hA : IsPiecewiseContinuousOn (Set.Ici t₀) sys.A)
+    (hB : IsPiecewiseContinuousOn (Set.Ici t₀) sys.B)
     (hC : IsPiecewiseContinuousOn (Set.Ici t₀) C) (hD : IsPiecewiseContinuousOn (Set.Ici t₀) D)
     (u : ℝ → Fin m → ℝ) (hu : IsPiecewiseContinuousOn (Set.Ici t₀) u) (x : ℝ → Fin n → ℝ)
-    (hx : IsLTVForcedSolutionOn (Set.Ici t₀) A B u x) (hx₀ : x t₀ = 0) :
-    (∀ t τ, ltvImpulseResponse A B C t τ = C t * stateTransitionMatrix A t τ * B τ) ∧
+    (hx : sys.IsTrajectoryOn u x (Set.Ici t₀)) (hx₀ : x t₀ = 0) :
+    (∀ t τ, ltvImpulseResponse sys.stateMatrix sys.inputMatrix C t τ = C t * sys.transitionMatrix t
+    τ * sys.inputMatrix τ) ∧
     ∀ t, t₀ ≤ t → C t *ᵥ x t + D t *ᵥ u t =
-      (∫ τ in t₀..t, ltvImpulseResponse A B C t τ *ᵥ u τ) + D t *ᵥ u t := by
+      (∫ τ in t₀..t, ltvImpulseResponse sys.stateMatrix sys.inputMatrix C t τ *ᵥ u τ) + D t *ᵥ u t
+      := by
   have _ := hC
   have _ := hD
   refine ⟨fun t τ => rfl, fun t ht => ?_⟩
-  rw [eq_stateTransitionMatrix_mulVec_add_integral_of_isLTVForcedSolutionOn (Set.Ici t₀)
-      Set.ordConnected_Ici A B u
-    hA hB hu t₀ Set.self_mem_Ici 0 x (by rwa [Set.inter_self]) hx₀ t ht ht, mulVec_zero, zero_add]
+  rw [eq_stateTransitionMatrix_mulVec_add_integral_of_isTrajectoryOn (Set.Ici t₀)
+    Set.ordConnected_Ici sys u hA t₀ Set.self_mem_Ici 0 x hx hx₀ t ht, mulVec_zero, zero_add]
   congr 1
   have hP : IsPiecewiseContinuousOn (Set.Icc t₀ t)
-      (fun τ => (stateTransitionMatrix A t τ, B τ, u τ)) :=
+      (fun τ => (sys.transitionMatrix t τ, sys.inputMatrix τ, u τ)) :=
     ((isPiecewiseContinuousOn_of_continuousOn
       (continuousOn_stateTransitionMatrix_snd Set.ordConnected_Ici
-          (hA.locallyIntegrableOn Set.ordConnected_Ici) (Set.mem_Ici.2 ht))).prodMk
-              (hB.prodMk hu)).mono
+          (hA.stateMatrix.locallyIntegrableOn Set.ordConnected_Ici) (Set.mem_Ici.2 ht))).prodMk
+              (hB.inputMatrix.prodMk hu)).mono
       Set.Icc_subset_Ici_self
   have hint := hP.intervalIntegrable_vec ht
     (g := fun q : Matrix (Fin n) (Fin n) ℝ × Matrix (Fin n) (Fin m) ℝ × (Fin m → ℝ) =>
@@ -1413,8 +1379,10 @@ theorem opNorm_top_le_mul_opNorm_two (M : Matrix (Fin n) (Fin n) ℝ) :
 theorem exists_opNorm_two_expm_le_of_isHurwitz (A : Matrix (Fin n) (Fin n) ℝ) (hA : IsHurwitz A) :
     ∃ M μ : ℝ, 1 ≤ M ∧ 0 < μ ∧ ∀ t, 0 ≤ t → (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • A)) ≤
         M * Real.exp (-μ * t) :=
-  (isGloballyExponentiallyStable_linear_of_asymptotic A
-    (isAsymptoticallyStable_linear_of_isHurwitz A hA)).2
+  opNorm_two_expm_exp_bound_of_tendsto A
+    (tendsto_opNorm_two_expm_of_locallyAsymptoticallyStable
+      (⟨A, 0, 0, 0⟩ : ContinuousLTI (Fin n) (Fin 0) (Fin 0) ℝ)
+      ((ContinuousLTI.locallyAsymptoticallyStable_iff_isHurwitz _).2 hA))
 
 set_option linter.flexible false in
 /-- Helper (l12:pro:converse): if `‖e^{At}‖_∞` is integrable on `(0, ∞)`, `A` is Hurwitz. -/
@@ -1480,37 +1448,39 @@ theorem isHurwitz_of_integrableOn_opNorm_top_expm (A : Matrix (Fin n) (Fin n) �
 /-- `l12:cor:hurwitz` If `A` is Hurwitz, that is, if the origin of `ẋ = Ax` is asymptotically
 stable, then `ẋ = Ax + Bu`, `y = Cx + Du` is BIBO stable for every `B`, `C` and `D`.
 DECISION: both readings of the hypothesis are stated (`IsHurwitz A`, and asymptotic stability of
-the origin of `ẋ = Ax`, approved Ch. 9 notion); every `B`, `C`, `D` of any sizes. -/
-private theorem isBIBOStable_of_isHurwitz (A : Matrix (Fin n) (Fin n) ℝ) :
-    (IsHurwitz A → ∀ (m' p' : ℕ) (B : Matrix (Fin n) (Fin m') ℝ) (C : Matrix (Fin p') (Fin n) ℝ)
-      (D : Matrix (Fin p') (Fin m') ℝ), IsBIBOStable A B C D) ∧
-    (IsAsymptoticallyStable (fun x => A *ᵥ x) Set.univ → ∀ (m' p' : ℕ)
-      (B : Matrix (Fin n) (Fin m') ℝ) (C : Matrix (Fin p') (Fin n) ℝ)
-      (D : Matrix (Fin p') (Fin m') ℝ), IsBIBOStable A B C D) := by
-  have key : IsHurwitz A → ∀ (m' p' : ℕ) (B : Matrix (Fin n) (Fin m') ℝ)
-      (C : Matrix (Fin p') (Fin n) ℝ) (D : Matrix (Fin p') (Fin m') ℝ), IsBIBOStable A B C D := by
+the origin of `ẋ = Ax`); every `B`, `C`, `D` of any sizes. -/
+private theorem isBIBOStable_of_isHurwitz {U Y : Type*} [Fintype U]
+    [Fintype Y] [DecidableEq U] (sys : ContinuousLTI (Fin n) U Y ℝ) :
+    (IsHurwitz sys.A → ∀ (m' p' : ℕ) (B : Matrix (Fin n) (Fin m') ℝ) (C : Matrix (Fin p') (Fin n) ℝ)
+      (D : Matrix (Fin p') (Fin m') ℝ), IsBIBOStable sys.A B C D) ∧
+    (sys.zeroInput.LocallyAsymptoticallyStable 0 →
+      ∀ (m' p' : ℕ) (B : Matrix (Fin n) (Fin m') ℝ) (C : Matrix (Fin p') (Fin n) ℝ)
+      (D : Matrix (Fin p') (Fin m') ℝ), IsBIBOStable sys.A B C D) := by
+  have key : IsHurwitz sys.A → ∀ (m' p' : ℕ) (B : Matrix (Fin n) (Fin m') ℝ)
+      (C : Matrix (Fin p') (Fin n) ℝ) (D : Matrix (Fin p') (Fin m') ℝ), IsBIBOStable sys.A B C D :=
+      by
     intro hA m' p' B C D
-    obtain ⟨M, μ, hM, hμ, hb⟩ := exists_opNorm_two_expm_le_of_isHurwitz A hA
+    obtain ⟨M, μ, hM, hμ, hb⟩ := exists_opNorm_two_expm_le_of_isHurwitz sys.A hA
     rw [isBIBOStable_iff_integrableOn_opNorm_top]
     have hC0 := opNormFromTo_nonneg (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) C
     have hB0 := opNormFromTo_nonneg (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) B
     refine Integrable.mono' ((integrableOn_exp_mul_Ioi (neg_lt_zero.2 hμ) 0).const_mul
       (opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) C * ((n * n : ℝ) * M) *
           opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) B))
-      ((continuous_opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤)).comp (continuous_impulse A B
+      ((continuous_opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤)).comp (continuous_impulse sys.A B
           C)).aestronglyMeasurable
       ((ae_restrict_mem measurableSet_Ioi).mono fun t ht => ?_)
     have ht0 : (0 : ℝ) ≤ t := le_of_lt ht
     rw [Real.norm_of_nonneg (opNormFromTo_nonneg _ _ _)]
-    have he : opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (NormedSpace.exp ((t : ℝ) • A)) ≤
+    have he : opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (NormedSpace.exp ((t : ℝ) • sys.A)) ≤
         (n * n : ℝ) * (M * Real.exp (-μ * t)) :=
       (opNorm_top_le_mul_opNorm_two _).trans (mul_le_mul_of_nonneg_left (hb t ht0) (by positivity))
-    calc opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C * NormedSpace.exp ((t : ℝ) • A) * B) ≤
-        opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C * NormedSpace.exp ((t : ℝ) • A)) *
+    calc opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C * NormedSpace.exp ((t : ℝ) • sys.A) * B) ≤
+        opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (C * NormedSpace.exp ((t : ℝ) • sys.A)) *
           opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) B :=
           opNormFromTo_mul_le _ (lpNorm ℝ ⊤) _ _ _
       _ ≤ opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) C *
-          opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (NormedSpace.exp ((t : ℝ) • A)) *
+          opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) (NormedSpace.exp ((t : ℝ) • sys.A)) *
           opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) B :=
           mul_le_mul_of_nonneg_right (opNormFromTo_mul_le _ (lpNorm ℝ ⊤) _ _ _) hB0
       _ ≤ opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) C * ((n * n : ℝ) * (M * Real.exp (-μ * t))) *
@@ -1518,7 +1488,7 @@ private theorem isBIBOStable_of_isHurwitz (A : Matrix (Fin n) (Fin n) ℝ) :
           mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left he hC0) hB0
       _ = opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) C * ((n * n : ℝ) * M) *
           opNormFromTo (lpNorm ℝ ⊤) (lpNorm ℝ ⊤) B * Real.exp (-μ * t) := by ring
-  exact ⟨key, fun h => key (isHurwitz_of_isAsymptoticallyStable A h)⟩
+  exact ⟨key, fun h => key ((ContinuousLTI.locallyAsymptoticallyStable_iff_isHurwitz _).1 h)⟩
 
 /-- With `B = I`, `C = I` and `D = 0`, the system `ẋ = Ax + u`, `y = x` is BIBO stable
 (`IsBIBOStable`) iff `A` is Hurwitz.
@@ -1553,7 +1523,8 @@ theorem isHurwitz_of_isBIBOStable_minimal (A : Matrix (Fin n) (Fin n) ℝ) :
     IsBIBOStable A (1 : Matrix (Fin n) (Fin n) ℝ) (1 : Matrix (Fin n) (Fin n) ℝ) 0 ↔
       IsHurwitz A := by
   refine ⟨fun hs => isHurwitz_of_integrableOn_opNorm_top_expm A ?_, fun hA =>
-    (isBIBOStable_of_isHurwitz A).1 hA n n 1 1 0⟩
+    (isBIBOStable_of_isHurwitz (⟨A, 0, 0, 0⟩ : ContinuousLTI (Fin n) (Fin 0) (Fin 0) ℝ)).1
+      hA n n 1 1 0⟩
   have h := (isBIBOStable_iff_integrableOn_opNorm_top A 1 1 0).1 hs
   simpa only [Matrix.one_mul, Matrix.mul_one] using h
 
@@ -2010,24 +1981,25 @@ stable with gain at most `cγ + d`.
 DECISION: coefficients piecewise continuous on `[0, ∞)`; UES as its transition-matrix bound with
 `μ > 0` (in (ii), in the `2`-norm); "ISS in the `2`-norm with gain `γ`" is `IsISSWith` with
 Euclidean norms and some `M ≥ 1`, `μ > 0`; the gain in (iii) is measured in the `2`-norm. -/
-private theorem isISSWith_of_stateTransitionMatrix_exp_bound (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
-    (B : ℝ → Matrix (Fin n) (Fin m) ℝ)
-    (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) (hB : IsPiecewiseContinuousOn (Set.Ici 0) B)
-    (b : ℝ) (hb : ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (B t) ≤ b) :
+private theorem isISSWith_of_stateTransitionMatrix_exp_bound
+    (sys : ContinuousLTV (Fin n → ℝ) (Fin m → ℝ) Y)
+    (hA : IsPiecewiseContinuousOn (Set.Ici 0) sys.A)
+    (hB : IsPiecewiseContinuousOn (Set.Ici 0) sys.B)
+    (b : ℝ) (hb : ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (sys.inputMatrix t) ≤ b) :
     (∀ M μ : ℝ, 0 < μ →
-      (∀ t τ : ℝ, 0 ≤ τ → τ ≤ t → (lpNorm ℝ 2).opNorm (stateTransitionMatrix A t τ) ≤ M *
+      (∀ t τ : ℝ, 0 ≤ τ → τ ≤ t → (lpNorm ℝ 2).opNorm (sys.transitionMatrix t τ) ≤ M *
           Real.exp (-μ * (t - τ))) →
-      IsISSWith A B (lpNorm ℝ 2) (lpNorm ℝ 2) M μ (M * b / μ)) ∧
-    (IsISS A B → ∃ M μ : ℝ, 0 < μ ∧
-      ∀ t τ : ℝ, 0 ≤ τ → τ ≤ t → (lpNorm ℝ 2).opNorm (stateTransitionMatrix A t τ) ≤ M *
+      IsISSWith sys (lpNorm ℝ 2) (lpNorm ℝ 2) M μ (M * b / μ)) ∧
+    (IsISS sys → ∃ M μ : ℝ, 0 < μ ∧
+      ∀ t τ : ℝ, 0 ≤ τ → τ ≤ t → (lpNorm ℝ 2).opNorm (sys.transitionMatrix t τ) ≤ M *
           Real.exp (-μ * (t - τ))) ∧
     (∀ (C : ℝ → Matrix (Fin p) (Fin n) ℝ) (D : ℝ → Matrix (Fin p) (Fin m) ℝ) (M μ γ c d : ℝ),
       IsPiecewiseContinuousOn (Set.Ici 0) C → IsPiecewiseContinuousOn (Set.Ici 0) D →
-      1 ≤ M → 0 < μ → IsISSWith A B (lpNorm ℝ 2) (lpNorm ℝ 2) M μ γ →
+      1 ≤ M → 0 < μ → IsISSWith sys (lpNorm ℝ 2) (lpNorm ℝ 2) M μ γ →
       (∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (C t) ≤ c) → (∀ t : ℝ, 0 ≤
           t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (D t) ≤ d) →
-      IsUniformlyBIBOStable A B C D ∧
-      IsUniformBIBOGainBound A B C D (lpNorm ℝ 2) (lpNorm ℝ 2) (c *
+      IsUniformlyBIBOStable sys.stateMatrix sys.inputMatrix C D ∧
+      IsUniformBIBOGainBound sys.stateMatrix sys.inputMatrix C D (lpNorm ℝ 2) (lpNorm ℝ 2) (c *
           γ + d)) := by
   have hb0 : 0 ≤ b := (opNormFromTo_nonneg _ _ _).trans (hb 0 le_rfl)
   have hsub : ∀ {t₀ : ℝ}, 0 ≤ t₀ → Set.Ici t₀ ⊆ Set.Ici (0 : ℝ) := fun h => Set.Ici_subset_Ici.2 h
@@ -2038,15 +2010,14 @@ private theorem isISSWith_of_stateTransitionMatrix_exp_bound (A : ℝ → Matrix
       exact (opNorm_nonneg _ _).trans this
     intro t₀ ht₀ u hu U hU x hx t ht
     have hU0 : 0 ≤ U := (apply_nonneg _ _).trans (hU t₀ le_rfl)
-    rw [eq_stateTransitionMatrix_mulVec_add_integral_of_isLTVForcedSolutionOn (Set.Ici t₀)
-        Set.ordConnected_Ici A B u
-      (hA.mono (hsub ht₀)) (hB.mono (hsub ht₀)) hu t₀ Set.self_mem_Ici (x t₀) x
-      (by rwa [Set.inter_self]) rfl t ht ht]
+    rw [eq_stateTransitionMatrix_mulVec_add_integral_of_isTrajectoryOn (Set.Ici t₀)
+      Set.ordConnected_Ici sys u (hA.mono (hsub ht₀)) t₀ Set.self_mem_Ici (x t₀) x hx rfl t
+        ht]
     refine (map_add_le_add _ _ _).trans (add_le_add ?_ ?_)
     · exact (le_opNorm _ _ _).trans
         (mul_le_mul_of_nonneg_right (hΦ t t₀ ht₀ ht) (apply_nonneg _ _))
-    · have hI := lpNorm_two_intervalIntegral_le ht (g := fun τ => stateTransitionMatrix A t τ *ᵥ
-        (B τ *ᵥ u τ))
+    · have hI := lpNorm_two_intervalIntegral_le ht (g := fun τ => sys.transitionMatrix t τ *ᵥ
+        (sys.inputMatrix τ *ᵥ u τ))
         (h := fun τ => M * b * U * Real.exp (-μ * (t - τ))) (fun τ hτ => ?_)
         ((by fun_prop : Continuous fun τ =>
           M * b * U * Real.exp (-μ * (t - τ))).intervalIntegrable _ _)
@@ -2055,8 +2026,9 @@ private theorem isISSWith_of_stateTransitionMatrix_exp_bound (A : ℝ → Matrix
         ring
       · have hτ0 : 0 ≤ τ := ht₀.trans hτ.1
         have he := (Real.exp_pos (-μ * (t - τ))).le
-        calc lpNorm ℝ 2 (stateTransitionMatrix A t τ *ᵥ (B τ *ᵥ u τ))
-            ≤ (lpNorm ℝ 2).opNorm (stateTransitionMatrix A t τ) * lpNorm ℝ 2 (B τ *ᵥ u τ) :=
+        calc lpNorm ℝ 2 (sys.transitionMatrix t τ *ᵥ (sys.inputMatrix τ *ᵥ u τ))
+            ≤ (lpNorm ℝ 2).opNorm (sys.transitionMatrix t τ) * lpNorm ℝ 2 (sys.inputMatrix τ *ᵥ u τ)
+              :=
               le_opNorm _ _ _
           _ ≤ (M * Real.exp (-μ * (t - τ))) * (b * U) :=
               mul_le_mul (hΦ t τ hτ0 hτ.2) ((le_opNormFromTo _ _ _ _).trans
@@ -2066,10 +2038,10 @@ private theorem isISSWith_of_stateTransitionMatrix_exp_bound (A : ℝ → Matrix
   · obtain ⟨M, μ, γ, hM, hμ, -, h⟩ := hiss
     refine ⟨M, μ, hμ, fun t τ hτ hτt =>
       opNorm_le_bound _ _ (by positivity) fun v => ?_⟩
-    have hsol : IsLTVForcedSolutionOn (Set.Ici τ) A B (fun _ => 0)
-        (fun s => stateTransitionMatrix A s τ *ᵥ v) := by
-      obtain ⟨hc, S, hS, hd⟩ := isLTVSolutionOn_stateTransitionMatrix_mulVec_Ici hA hτ v
-      exact ⟨hc, S, hS, fun s hs hsS => by simpa using hd s hs hsS⟩
+    have hsol : sys.IsTrajectoryOn (fun _ => 0)
+        (fun s => sys.transitionMatrix s τ *ᵥ v) (Set.Ici τ) :=
+      isTrajectoryOn_mulVec_of_col (stateTransitionMatrix_isTrajectoryOn sys
+        Set.ordConnected_Ici (hA.mono (Set.Ici_subset_Ici.2 hτ)) Set.self_mem_Ici) v
     have := h τ hτ (fun _ => 0) (isPiecewiseContinuousOn_of_continuousOn continuousOn_const) 0
       (fun _ _ => by simp) _ hsol t hτt
     simpa [stateTransitionMatrix_self] using this
@@ -2078,21 +2050,19 @@ private theorem isISSWith_of_stateTransitionMatrix_exp_bound (A : ℝ → Matrix
     have hγ0 : 0 ≤ γ := by
       have := hiss 0 le_rfl (fun _ => 0)
         (isPiecewiseContinuousOn_of_continuousOn continuousOn_const) 1 (fun _ _ => by simp)
-        (fun _ => 0)
-        ⟨continuousOn_const, ∅, by simp, fun s _ _ => by simpa using hasDerivWithinAt_const _ _ _⟩
-        0 le_rfl
+        (fun _ => 0) (fun _ _ _ _ => by simp) 0 le_rfl
       simpa using this
-    have hgain : IsUniformBIBOGainBound A B C D (lpNorm ℝ 2) (lpNorm ℝ 2)
+    have hgain : IsUniformBIBOGainBound sys.stateMatrix sys.inputMatrix C D (lpNorm ℝ 2)
+      (lpNorm ℝ 2)
         (c * γ + d) := by
       intro t₀ ht₀ u hu U hU t ht
-      have hxf := isLTVForcedSolutionOn_stateTransitionMatrix_mulVec_add_integral (Set.Ici t₀)
-          Set.ordConnected_Ici
-        A B u (hA.mono (hsub ht₀)) (hB.mono (hsub ht₀)) hu t₀ Set.self_mem_Ici 0
-      rw [Set.inter_self] at hxf
-      set xf : ℝ → Fin n → ℝ := fun t => stateTransitionMatrix A t t₀ *ᵥ 0 + ∫ τ in t₀..t,
-          stateTransitionMatrix A t τ *ᵥ (B τ *ᵥ u τ)
+      have hxf := isTrajectoryOn_stateTransitionMatrix_mulVec_add_integral (Set.Ici t₀)
+        Set.ordConnected_Ici sys u (hA.mono (hsub ht₀)) (hB.mono (hsub ht₀)) hu t₀
+        Set.self_mem_Ici 0
+      set xf : ℝ → Fin n → ℝ := fun t => sys.transitionMatrix t t₀ *ᵥ 0 + ∫ τ in t₀..t,
+          sys.transitionMatrix t τ *ᵥ (sys.inputMatrix τ *ᵥ u τ)
       have hxf0' : xf t₀ = 0 := by simp [xf]
-      have key := (ltvZeroStateOutput_eq A B C D t₀ (hA.mono (hsub ht₀)) (hB.mono (hsub ht₀))
+      have key := (ltvZeroStateOutput_eq sys C D t₀ (hA.mono (hsub ht₀)) (hB.mono (hsub ht₀))
         (hC.mono (hsub ht₀)) (hD.mono (hsub ht₀)) u hu xf hxf hxf0').2 t ht
       have hx := hiss t₀ ht₀ u hu U hU xf hxf t ht
       simp only [hxf0', map_zero, mul_zero, zero_add] at hx
@@ -2113,51 +2083,50 @@ private theorem isISSWith_of_stateTransitionMatrix_exp_bound (A : ℝ → Matrix
       (by simpa only [Fintype.card_fin] using lpNorm_two_le_sqrt_card_mul_norm (u s) :
         lpNorm ℝ 2 (u s) ≤ Real.sqrt m * ‖u s‖).trans
         (mul_le_mul_of_nonneg_left (hU s hs) (Real.sqrt_nonneg _))
-    calc ‖ltvZeroStateOutput A B C D t₀ u t‖
-        ≤ lpNorm ℝ 2 (ltvZeroStateOutput A B C D t₀ u t) :=
+    calc ‖ltvZeroStateOutput sys.stateMatrix sys.inputMatrix C D t₀ u t‖
+        ≤ lpNorm ℝ 2 (ltvZeroStateOutput sys.stateMatrix sys.inputMatrix C D t₀ u t) :=
           norm_le_lpNorm 2 _
       _ ≤ (c * γ + d) * (Real.sqrt m * U) := hgain t₀ ht₀ u hu _ hU' t ht
       _ = (c * γ + d) * Real.sqrt m * U := by ring
 
 /-- `l12:thm:iss` (part: LTI) In particular, for `ẋ = Ax + Bu`: `A` is Hurwitz iff the system is
 input-to-state stable, and in that case it is bounded-input, bounded-state. -/
-private theorem isISSWith_const_of_expm_bound (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) :
-    (IsHurwitz A ↔ IsISS (fun _ => A) (fun _ => B)) ∧
-    (IsHurwitz A → IsBIBS (fun _ => A) (fun _ => B)) := by
-  have hcA : IsPiecewiseContinuousOn (Set.Ici 0) (fun _ : ℝ => A) :=
+private theorem isISSWith_const_of_expm_bound {Y : Type*} [Fintype Y]
+    (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ) :
+    (IsHurwitz sys.A ↔ IsISS sys.toLTV) ∧ (IsHurwitz sys.A → IsBIBS sys.toLTV) := by
+  have hcA : IsPiecewiseContinuousOn (Set.Ici 0) sys.toLTV.A :=
     isPiecewiseContinuousOn_of_continuousOn continuousOn_const
-  have hcB : IsPiecewiseContinuousOn (Set.Ici 0) (fun _ : ℝ => B) :=
+  have hcB : IsPiecewiseContinuousOn (Set.Ici 0) sys.toLTV.B :=
     isPiecewiseContinuousOn_of_continuousOn continuousOn_const
-  have hiss := isISSWith_of_stateTransitionMatrix_exp_bound (p := 0) (fun _ => A)
-      (fun _ => B) hcA hcB (opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) B)
-    (fun _ _ => le_rfl)
-  have hH : IsHurwitz A → ∃ M μ : ℝ, 1 ≤ M ∧ 0 < μ ∧ IsISSWith (fun _ => A) (fun _ => B)
+  have hiss := isISSWith_of_stateTransitionMatrix_exp_bound (p := 0) sys.toLTV
+    hcA hcB (opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) sys.B) (fun _ _ => by simp)
+  simp only [ContinuousLTV.transitionMatrix, ContinuousLTI.stateMatrix_toLTV] at hiss
+  have hH : IsHurwitz sys.A → ∃ M μ : ℝ, 1 ≤ M ∧ 0 < μ ∧ IsISSWith sys.toLTV
       (lpNorm ℝ 2) (lpNorm ℝ 2) M μ
-        (M * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) B / μ) := by
+        (M * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) sys.B / μ) := by
     intro hA
-    obtain ⟨M, μ, hM, hμ, hb⟩ := exists_opNorm_two_expm_le_of_isHurwitz A hA
+    obtain ⟨M, μ, hM, hμ, hb⟩ := exists_opNorm_two_expm_le_of_isHurwitz sys.A hA
     exact ⟨M, μ, hM, hμ, hiss.1 M μ hμ fun t τ _ hτt => by
       rw [stateTransitionMatrix_const]; exact hb _ (sub_nonneg.2 hτt)⟩
   refine ⟨⟨fun hA => ?_, fun h => ?_⟩, fun hA => ?_⟩
   · obtain ⟨M, μ, hM, hμ, h⟩ := hH hA
     exact ⟨M, μ, _, hM, hμ,
-      div_nonneg (mul_nonneg (by linarith) (opNormFromTo_nonneg _ _ B)) hμ.le, h⟩
+      div_nonneg (mul_nonneg (by linarith) (opNormFromTo_nonneg _ _ sys.B)) hμ.le, h⟩
   · obtain ⟨M, μ, hμ, hb⟩ := hiss.2.1 h
     have hlim : Tendsto (fun t => M * Real.exp (-μ * t)) atTop (𝓝 0) := by
       have := (Real.tendsto_exp_neg_atTop_nhds_zero.comp
         (tendsto_id.const_mul_atTop hμ)).const_mul M
       simpa [neg_mul] using this
-    have ht : Tendsto (fun t => (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • A))) atTop (𝓝 0) :=
-        by
+    have ht : Tendsto (fun t => (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • sys.A)))
+        atTop (𝓝 0) := by
       refine squeeze_zero' (Eventually.of_forall fun t => opNorm_nonneg _ _) ?_ hlim
       filter_upwards [eventually_ge_atTop 0] with t ht
       have := hb t 0 le_rfl ht
       rwa [stateTransitionMatrix_const, sub_zero] at this
-    exact isHurwitz_of_isAsymptoticallyStable A
-      (isAsymptoticallyStable_linear_of_tendsto_opNorm_two_expm A ht)
+    exact (ContinuousLTI.locallyAsymptoticallyStable_iff_isHurwitz _).1
+      (locallyAsymptoticallyStable_linear_of_tendsto_opNorm_two_expm sys ht)
   · obtain ⟨M, μ, -, -, h⟩ := hH hA
-    refine ⟨M * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) B / μ,
+    refine ⟨M * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) sys.B / μ,
         fun t₀ ht₀ u hu U hU x hx hx0 t ht => ?_⟩
     have := h t₀ ht₀ u hu U hU x hx t ht
     rw [hx0] at this
@@ -2168,36 +2137,38 @@ ISS; the system is ISS for every input matrix `B`. If `A` is Hurwitz with
 `‖e^{At}‖₂ ≤ Me^{-μt}`, an ISS gain is `γ = M‖B‖₂/μ`.
 DECISION: "every input matrix" ranges over every `B'` with any number of columns; `μ > 0`, the
 bound for `t ≥ 0`; "an ISS gain" is: for some `M' ≥ 1`, `μ' > 0`, Euclidean norms. -/
-private theorem isISS_const_iff_isHurwitz (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin
-    m) ℝ) :
-    (IsHurwitz A ↔ IsISS (fun _ => A) (fun _ => B)) ∧
-    (IsISS (fun _ => A) (fun _ => B) ↔
-      ∀ (m' : ℕ) (B' : Matrix (Fin n) (Fin m') ℝ), IsISS (fun _ => A) (fun _ => B')) ∧
-    ∀ M μ : ℝ, 0 < μ → IsHurwitz A →
-      (∀ t : ℝ, 0 ≤ t → (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • A)) ≤
+private theorem isISS_const_iff_isHurwitz {Y : Type*} [Fintype Y]
+    (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ) :
+    (IsHurwitz sys.A ↔ IsISS sys.toLTV) ∧
+    (IsISS sys.toLTV ↔ ∀ (m' : ℕ) (sys' : ContinuousLTI (Fin n) (Fin m') Y ℝ),
+      sys'.A = sys.A → IsISS sys'.toLTV) ∧
+    ∀ M μ : ℝ, 0 < μ → IsHurwitz sys.A →
+      (∀ t : ℝ, 0 ≤ t → (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • sys.A)) ≤
           M * Real.exp (-μ * t)) →
-      ∃ M' μ' : ℝ, 1 ≤ M' ∧ 0 < μ' ∧ IsISSWith (fun _ => A) (fun _ => B)
+      ∃ M' μ' : ℝ, 1 ≤ M' ∧ 0 < μ' ∧ IsISSWith sys.toLTV
         (lpNorm ℝ 2) (lpNorm ℝ 2) M' μ'
-          (M * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) B / μ) := by
-  have h3 := fun (B' : Matrix (Fin n) (Fin m) ℝ) => isISSWith_const_of_expm_bound A B'
-  refine ⟨(h3 B).1, ⟨fun h m' B' => (isISSWith_const_of_expm_bound A B').1.1
-    ((h3 B).1.2 h), fun h => h m B⟩, fun M μ hμ _ hb => ?_⟩
-  have hcA : IsPiecewiseContinuousOn (Set.Ici 0) (fun _ : ℝ => A) :=
+          (M * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) sys.B / μ) := by
+  have h3 := (isISSWith_const_of_expm_bound sys).1
+  refine ⟨h3, ⟨fun h m' sys' hA => (isISSWith_const_of_expm_bound sys').1.1
+    (hA ▸ h3.2 h), fun h => h m sys rfl⟩, fun M μ hμ _ hb => ?_⟩
+  have hcA : IsPiecewiseContinuousOn (Set.Ici 0) sys.toLTV.A :=
     isPiecewiseContinuousOn_of_continuousOn continuousOn_const
-  have hcB : IsPiecewiseContinuousOn (Set.Ici 0) (fun _ : ℝ => B) :=
+  have hcB : IsPiecewiseContinuousOn (Set.Ici 0) sys.toLTV.B :=
     isPiecewiseContinuousOn_of_continuousOn continuousOn_const
-  have h := (isISSWith_of_stateTransitionMatrix_exp_bound (p := 0) (fun _ => A)
-      (fun _ => B) hcA hcB (opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) B)
-    (fun _ _ => le_rfl)).1 M μ hμ fun t τ _ hτt => by
-      rw [stateTransitionMatrix_const]; exact hb _ (sub_nonneg.2 hτt)
+  have h := (isISSWith_of_stateTransitionMatrix_exp_bound (p := 0) sys.toLTV
+    hcA hcB (opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) sys.B) (fun _ _ => by simp)).1 M μ hμ
+      fun t τ _ hτt => by
+        rw [ContinuousLTV.transitionMatrix, ContinuousLTI.stateMatrix_toLTV,
+          stateTransitionMatrix_const]
+        exact hb _ (sub_nonneg.2 hτt)
   refine ⟨max M 1, μ, le_max_right _ _, hμ, fun t₀ ht₀ u hu U hU x hx t ht => ?_⟩
   have h' := h t₀ ht₀ u hu U hU x hx t ht
   beta_reduce at h' ⊢
   calc lpNorm ℝ 2 (x t)
       ≤ M * Real.exp (-μ * (t - t₀)) * lpNorm ℝ 2 (x t₀) +
-          M * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) B / μ * U := h'
+          M * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) sys.B / μ * U := h'
     _ ≤ max M 1 * Real.exp (-μ * (t - t₀)) * lpNorm ℝ 2 (x t₀) +
-        M * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) B / μ * U := by
+        M * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) sys.B / μ * U := by
       gcongr
       exact le_max_left _ _
 
@@ -2254,8 +2225,8 @@ theorem lyapunov_iss_pointwise (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin
   have := hq x
   linarith
 
-/-- `l12:thm:isslyap` Let `A` be Hurwitz, `Q = Qᵀ > 0`, `P > 0` with `AᵀP + PA = -Q`,
-`λ_min`, `λ_max` the extreme eigenvalues of `P`, `q = λ_min(Q)`. Along every solution of
+/-- `l12:thm:isslyap` Let `Q = Qᵀ > 0`, `P > 0` with `AᵀP + PA = -Q`,
+`λ_min`, `λ_max` the extreme eigenvalues of `P`, `q = λ_min(Q)`. Along every trajectory of
 `ẋ = Ax + Bu`, `V(x) = xᵀPx` has `V̇ ≤ -q‖x‖₂² + 2‖PB‖₂‖x‖₂‖u‖₂`; with `‖u‖_∞` in the Euclidean
 norm and `r = (4‖PB‖₂/q)‖u‖_∞`, `‖x(t)‖₂ ≤ √(λ_max/λ_min) max{e^{-(q/(4λ_max))(t - t₀)}‖x(t₀)‖₂, r}`
 for all `t ≥ t₀`; in particular the system is ISS with `M = √(λ_max/λ_min)`, `μ = q/(4λ_max)`,
@@ -2263,47 +2234,46 @@ for all `t ≥ t₀`; in particular the system is ISS with `M = √(λ_max/λ_mi
 DECISION: eigenvalue lists with repetition (approved `conv-lyapunov-equation`); `V̇` is the
 derivative of `V(x(t))` within `[t₀, ∞)` at every `t` where `x` has derivative `Ax + Bu(t)`;
 `‖u‖_∞` as a bound `U`. -/
-private theorem isISSWith_of_lyapunov_eq (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m)
-    ℝ)
-    (P Q : Matrix (Fin n) (Fin n) ℝ) (hA : IsHurwitz A) (hQ : Q.PosDef) (hP : P.PosDef)
-    (hlyap : Aᵀ * P + P * A = -Q) (lamP lamQ : Fin n → ℝ)
+private theorem isISSWith_of_lyapunov_eq {Y : Type*} [Fintype Y]
+    (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ)
+    (P Q : Matrix (Fin n) (Fin n) ℝ) (hQ : Q.PosDef) (hP : P.PosDef)
+    (hlyap : sys.Aᵀ * P + P * sys.A = -Q) (lamP lamQ : Fin n → ℝ)
     (hlamP : P.charpoly = ∏ i, (Polynomial.X - Polynomial.C (lamP i)))
     (hlamQ : Q.charpoly = ∏ i, (Polynomial.X - Polynomial.C (lamQ i))) :
     let lmin := ⨅ i, lamP i
     let lmax := ⨆ i, lamP i
     let q := ⨅ i, lamQ i
     (∀ (t₀ : ℝ) (u : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ), IsPiecewiseContinuousOn (Set.Ici t₀) u →
-      IsLTVForcedSolutionOn (Set.Ici t₀) (fun _ => A) (fun _ => B) u x → ∀ t, t₀ ≤ t →
-      HasDerivWithinAt x (A *ᵥ x t + B *ᵥ u t) (Set.Ici t₀) t →
+      sys.IsTrajectoryOn u x (Set.Ici t₀) → ∀ t, t₀ ≤ t →
+      HasDerivWithinAt x (sys.A *ᵥ x t + sys.B *ᵥ u t) (Set.Ici t₀) t →
       ∃ V' : ℝ, HasDerivWithinAt (fun s => x s ⬝ᵥ (P *ᵥ x s)) V' (Set.Ici t₀) t ∧
         V' ≤ -q * lpNorm ℝ 2 (x t) ^ 2 +
-            2 * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (P * B) * lpNorm ℝ 2 (x t) *
+            2 * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (P * sys.B) * lpNorm ℝ 2 (x t) *
             lpNorm ℝ 2 (u t)) ∧
     (∀ (t₀ U : ℝ) (u : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ), IsPiecewiseContinuousOn (Set.Ici t₀) u →
-      IsLTVForcedSolutionOn (Set.Ici t₀) (fun _ => A) (fun _ => B) u x →
+      sys.IsTrajectoryOn u x (Set.Ici t₀) →
       (∀ t, t₀ ≤ t → lpNorm ℝ 2 (u t) ≤ U) → ∀ t, t₀ ≤ t →
         lpNorm ℝ 2 (x t) ≤ √(lmax / lmin) *
           max (Real.exp (-(q / (4 * lmax)) * (t - t₀)) * lpNorm ℝ 2 (x t₀))
-            (4 * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (P * B) / q * U)) ∧
-    IsISSWith (fun _ => A) (fun _ => B) (lpNorm ℝ 2) (lpNorm ℝ 2)
+            (4 * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (P * sys.B) / q * U)) ∧
+    IsISSWith sys.toLTV (lpNorm ℝ 2) (lpNorm ℝ 2)
       √(lmax / lmin) (q / (4 * lmax)) (√(lmax / lmin) * (4 *
-          opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (P * B) / q)) := by
+          opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (P * sys.B) / q)) := by
   intro lmin lmax q
-  have _ := hA
   have hPs : Pᵀ = P := transpose_eq_of_posSemidef hP.posSemidef
   have hQs : Qᵀ = Q := transpose_eq_of_posSemidef hQ.posSemidef
   have hb := quadForm_bounds_of_charpoly_eq_prod P hPs lamP hlamP
   have hbQ := quadForm_bounds_of_charpoly_eq_prod Q hQs lamQ hlamQ
   have hqi := (definite_eigenvalue_test Q hQs lamQ hlamQ).1.1 hQ
   have hq0 : 0 ≤ q := Real.iInf_nonneg fun i => (hqi i).le
-  set c := opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (P * B)
+  set c := opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (P * sys.B)
   have hc0 : 0 ≤ c := opNormFromTo_nonneg _ _ _
-  have hpt : ∀ (x : Fin n → ℝ) (u : Fin m → ℝ), 2 * (x ⬝ᵥ (P *ᵥ (A *ᵥ x + B *ᵥ u))) ≤
+  have hpt : ∀ (x : Fin n → ℝ) (u : Fin m → ℝ), 2 * (x ⬝ᵥ (P *ᵥ (sys.A *ᵥ x + sys.B *ᵥ u))) ≤
       -q * lpNorm ℝ 2 x ^ 2 + 2 * c * lpNorm ℝ 2 x * lpNorm ℝ 2 u :=
-    lyapunov_iss_pointwise A B P Q hPs hlyap q fun x => (hbQ x).1
+    lyapunov_iss_pointwise sys.A sys.B P Q hPs hlyap q fun x => (hbQ x).1
   have part2 : ∀ (t₀ U : ℝ) (u : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ),
       IsPiecewiseContinuousOn (Set.Ici t₀) u →
-      IsLTVForcedSolutionOn (Set.Ici t₀) (fun _ => A) (fun _ => B) u x →
+      sys.IsTrajectoryOn u x (Set.Ici t₀) →
       (∀ t, t₀ ≤ t → lpNorm ℝ 2 (u t) ≤ U) → ∀ t, t₀ ≤ t →
         lpNorm ℝ 2 (x t) ≤ √(lmax / lmin) *
           max (Real.exp (-(q / (4 * lmax)) * (t - t₀)) * lpNorm ℝ 2 (x t₀)) (4 * c / q * U) := by
@@ -2317,7 +2287,7 @@ private theorem isISSWith_of_lyapunov_eq (A : Matrix (Fin n) (Fin n) ℝ) (B : M
       ciInf_pos_of_forall_pos hn lamP ((definite_eigenvalue_test P hPs lamP hlamP).1.1 hP)
     have hmax : 0 < lmax := hmin.trans_le (ciInf_le_ciSup_fin hn lamP)
     have hqpos : 0 < q := ciInf_pos_of_forall_pos hn lamQ hqi
-    obtain ⟨hxc, S, hSfin, hder⟩ := hx
+    have hxc := ContinuousSystem.IsTrajectoryOn.continuousOn hx Set.ordConnected_Ici
     set r := 4 * c / q * U with hr
     have hr0 : 0 ≤ r := mul_nonneg (div_nonneg (by linarith) hqpos.le) hU0
     set L := lmax * r ^ 2 with hL
@@ -2328,11 +2298,11 @@ private theorem isISSWith_of_lyapunov_eq (A : Matrix (Fin n) (Fin n) ℝ) (B : M
       (show Continuous fun v : Fin n → ℝ => v ⬝ᵥ (P *ᵥ v) by fun_prop).comp_continuousOn hxc
     -- above the level `L`, `V` decreases at rate `k`
     have hneg : ∀ s, t₀ ≤ s → L < V s →
-        k * V s + 2 * (x s ⬝ᵥ (P *ᵥ (A *ᵥ x s + B *ᵥ u s))) ≤ 0 := by
+        k * V s + 2 * (x s ⬝ᵥ (P *ᵥ (sys.A *ᵥ x s + sys.B *ᵥ u s))) ≤ 0 := by
       intro s hs hLs
       set w := lpNorm ℝ 2 (x s)
       have hw0 : 0 ≤ w := apply_nonneg _ _
-      have h1 : 2 * (x s ⬝ᵥ (P *ᵥ (A *ᵥ x s + B *ᵥ u s))) ≤
+      have h1 : 2 * (x s ⬝ᵥ (P *ᵥ (sys.A *ᵥ x s + sys.B *ᵥ u s))) ≤
           -q * w ^ 2 + 2 * c * w * lpNorm ℝ 2 (u s) :=
         hpt (x s) (u s)
       have h2 : V s ≤ lmax * w ^ 2 := (hb (x s)).2
@@ -2361,10 +2331,10 @@ private theorem isISSWith_of_lyapunov_eq (A : Matrix (Fin n) (Fin n) ℝ) (B : M
         ((isPiecewiseContinuousOn_of_continuousOn continuousOn_id).prodMk
           ((isPiecewiseContinuousOn_of_continuousOn hxc).prodMk hu)).mono hsub
       have hfi : IntervalIntegrable (fun s => Real.exp (k * (s - t₀)) *
-          (k * V s + 2 * (x s ⬝ᵥ (P *ᵥ (A *ᵥ x s + B *ᵥ u s))))) volume a b :=
+          (k * V s + 2 * (x s ⬝ᵥ (P *ᵥ (sys.A *ᵥ x s + sys.B *ᵥ u s))))) volume a b :=
         hpwc.intervalIntegrable_comp hab
           (g := fun z : ℝ × (Fin n → ℝ) × (Fin m → ℝ) => Real.exp (k * (z.1 - t₀)) *
-            (k * (z.2.1 ⬝ᵥ (P *ᵥ z.2.1)) + 2 * (z.2.1 ⬝ᵥ (P *ᵥ (A *ᵥ z.2.1 + B *ᵥ z.2.2)))))
+            (k * (z.2.1 ⬝ᵥ (P *ᵥ z.2.1)) + 2 * (z.2.1 ⬝ᵥ (P *ᵥ (sys.A *ᵥ z.2.1 + sys.B *ᵥ z.2.2)))))
           (by fun_prop)
       have hgc : ContinuousOn (fun s => Real.exp (k * (s - t₀)) * V s) (Set.Icc a b) :=
         (by fun_prop : Continuous fun s => Real.exp (k * (s - t₀))).continuousOn.mul
@@ -2372,11 +2342,13 @@ private theorem isISSWith_of_lyapunov_eq (A : Matrix (Fin n) (Fin n) ℝ) (B : M
       have hFTC := integral_eq_of_hasDerivAt_off_countable_of_le
         (fun s => Real.exp (k * (s - t₀)) * V s)
         (fun s => Real.exp (k * (s - t₀)) *
-          (k * V s + 2 * (x s ⬝ᵥ (P *ᵥ (A *ᵥ x s + B *ᵥ u s))))) hab
-        (hSfin a b).countable hgc (fun s hs => by
+          (k * V s + 2 * (x s ⬝ᵥ (P *ᵥ (sys.A *ᵥ x s + sys.B *ᵥ u s))))) hab
+        (hu.discont_finite a b).countable hgc (fun s hs => by
           have hs0 : t₀ < s := ha.trans_lt hs.1.1
-          have hxd := (hder s (Set.mem_Ici.2 hs0.le)
-            (fun h => hs.2 ⟨h, Set.Ioo_subset_Icc_self hs.1⟩)).hasDerivAt (Ici_mem_nhds hs0)
+          have hus : ContinuousWithinAt u (Set.Ici t₀) s := by_contra fun h =>
+            hs.2 ⟨⟨hs0.le, h⟩, Set.Ioo_subset_Icc_self hs.1⟩
+          have hxd := (ContinuousLTI.IsTrajectoryOn.hasDerivWithinAt hx
+            Set.ordConnected_Ici hs0.le hus).hasDerivAt (Ici_mem_nhds hs0)
           have hVd := (hasDerivWithinAt_dotProduct_mulVec_self P hPs
             hxd.hasDerivWithinAt (s := Set.univ)).hasDerivAt Filter.univ_mem
           have hE : HasDerivAt (fun s => Real.exp (k * (s - t₀)))
@@ -2384,7 +2356,7 @@ private theorem isISSWith_of_lyapunov_eq (A : Matrix (Fin n) (Fin n) ℝ) (B : M
             (((hasDerivAt_id s).sub_const t₀).const_mul k).exp
           exact (hE.mul hVd).congr_deriv (by ring)) hfi
       have hle : (∫ s in a..b, Real.exp (k * (s - t₀)) *
-          (k * V s + 2 * (x s ⬝ᵥ (P *ᵥ (A *ᵥ x s + B *ᵥ u s))))) ≤ 0 := by
+          (k * V s + 2 * (x s ⬝ᵥ (P *ᵥ (sys.A *ᵥ x s + sys.B *ᵥ u s))))) ≤ 0 := by
         rw [intervalIntegral.integral_of_le hab]
         exact setIntegral_nonpos measurableSet_Ioc fun s hs =>
           mul_nonpos_of_nonneg_of_nonpos (Real.exp_pos _).le
@@ -2476,8 +2448,7 @@ private theorem isISSWith_of_lyapunov_eq (A : Matrix (Fin n) (Fin n) ℝ) (B : M
 
 /-- A finite-gain `L₂` stable system (`IsFiniteGainL2Stable`) has an `L₂` gain: the set of
 nonnegative `L₂` gain bounds (`IsL2GainBound`) has a least element. Nonnegative, because with no
-inputs (`m = 0`) every real number, negative ones included, is a bound. ControlLib has no `L₂`
-gain notion.
+inputs (`m = 0`) every real number, negative ones included, is a bound.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Definition 12.5. -/
@@ -2595,39 +2566,40 @@ theorem sq_norm_le_dotProduct_self {k : ℕ} (v : Fin k → ℝ) : ‖v‖ ^ 2 �
 `AᵀP + PA + CᵀC + γ⁻²PBBᵀP ≤ 0`: for every `x(t₀) = x₀`, every input and every `T ≥ t₀`,
 `∫_{t₀}^T ‖y‖₂² ≤ γ²∫_{t₀}^T ‖u‖₂² + x₀ᵀPx₀`; in particular the zero-state response has
 `‖y‖_{L₂} ≤ γ‖u‖_{L₂}`: the `L₂` gain is at most `γ`.
-DECISION: inputs piecewise continuous on `[t₀, ∞)`, `x` any solution on `[t₀, ∞)`; `≤ 0` is
+DECISION: inputs piecewise continuous on `[t₀, ∞)`, `x` any trajectory on `[t₀, ∞)`; `≤ 0` is
 `(-·).PosSemidef` (approved `conv-negdef`). -/
-private theorem isL2GainBound_of_boundedReal (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n)
-    (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) (γ : ℝ) (hγ : 0 < γ) (P : Matrix (Fin n) (Fin n) ℝ)
+private theorem isL2GainBound_of_boundedReal (sys : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ)
+    (γ : ℝ) (hγ : 0 < γ) (P : Matrix (Fin n) (Fin n) ℝ)
     (hP : P.PosSemidef)
-    (hineq : (-(Aᵀ * P + P * A + Cᵀ * C + (γ ^ 2)⁻¹ • (P * B * Bᵀ * P))).PosSemidef) :
+    (hineq : (-(sys.Aᵀ * P + P * sys.A + sys.Cᵀ * sys.C + (γ ^ 2)⁻¹ •
+    (P * sys.B * sys.Bᵀ * P))).PosSemidef) :
     (∀ (t₀ : ℝ) (x₀ : Fin n → ℝ) (u : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ),
       IsPiecewiseContinuousOn (Set.Ici t₀) u →
-      IsLTVForcedSolutionOn (Set.Ici t₀) (fun _ => A) (fun _ => B) u x → x t₀ = x₀ →
+      sys.IsTrajectoryOn u x (Set.Ici t₀) → x t₀ = x₀ →
       ∀ T : ℝ, t₀ ≤ T →
-        (∫ t in t₀..T, (C *ᵥ x t) ⬝ᵥ (C *ᵥ x t)) ≤
+        (∫ t in t₀..T, (sys.C *ᵥ x t) ⬝ᵥ (sys.C *ᵥ x t)) ≤
           γ ^ 2 * (∫ t in t₀..T, u t ⬝ᵥ u t) + x₀ ⬝ᵥ (P *ᵥ x₀)) ∧
-    IsL2GainBound (fun _ => A) (fun _ => B) (fun _ => C) (fun _ => 0) γ := by
+    IsL2GainBound (fun _ => sys.A) (fun _ => sys.B) (fun _ => sys.C) (fun _ => 0) γ := by
   have hPt : Pᵀ = P := (conjTranspose_eq_transpose_of_trivial P).symm.trans hP.1
   have part1 : ∀ (t₀ : ℝ) (x₀ : Fin n → ℝ) (u : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ),
       IsPiecewiseContinuousOn (Set.Ici t₀) u →
-      IsLTVForcedSolutionOn (Set.Ici t₀) (fun _ => A) (fun _ => B) u x → x t₀ = x₀ →
+      sys.IsTrajectoryOn u x (Set.Ici t₀) → x t₀ = x₀ →
       ∀ T : ℝ, t₀ ≤ T →
-        (∫ t in t₀..T, (C *ᵥ x t) ⬝ᵥ (C *ᵥ x t)) ≤
+        (∫ t in t₀..T, (sys.C *ᵥ x t) ⬝ᵥ (sys.C *ᵥ x t)) ≤
           γ ^ 2 * (∫ t in t₀..T, u t ⬝ᵥ u t) + x₀ ⬝ᵥ (P *ᵥ x₀) := by
     intro t₀ x₀ u x hu hx hx0 T hT
-    obtain ⟨hxc, S, hSfin, hder⟩ := hx
+    have hxc := ContinuousSystem.IsTrajectoryOn.continuousOn hx Set.ordConnected_Ici
     have hpwc : IsPiecewiseContinuousOn (Set.Icc t₀ T) (fun t => (x t, u t)) :=
       ((isPiecewiseContinuousOn_of_continuousOn hxc).prodMk hu).mono Set.Icc_subset_Ici_self
     have hf'int : IntervalIntegrable
-        (fun t => 2 * (x t ⬝ᵥ (P *ᵥ (A *ᵥ x t + B *ᵥ u t)))) volume t₀ T :=
+        (fun t => 2 * (x t ⬝ᵥ (P *ᵥ (sys.A *ᵥ x t + sys.B *ᵥ u t)))) volume t₀ T :=
       hpwc.intervalIntegrable_comp hT
-        (g := fun q : (Fin n → ℝ) × (Fin m → ℝ) => 2 * (q.1 ⬝ᵥ (P *ᵥ (A *ᵥ q.1 + B *ᵥ q.2))))
+        (g := fun q : (Fin n → ℝ) × (Fin m → ℝ) => 2 *
+        (q.1 ⬝ᵥ (P *ᵥ (sys.A *ᵥ q.1 + sys.B *ᵥ q.2))))
         (by fun_prop)
-    have hyint : IntervalIntegrable (fun t => (C *ᵥ x t) ⬝ᵥ (C *ᵥ x t)) volume t₀ T :=
+    have hyint : IntervalIntegrable (fun t => (sys.C *ᵥ x t) ⬝ᵥ (sys.C *ᵥ x t)) volume t₀ T :=
       hpwc.intervalIntegrable_comp hT
-        (g := fun q : (Fin n → ℝ) × (Fin m → ℝ) => (C *ᵥ q.1) ⬝ᵥ (C *ᵥ q.1)) (by fun_prop)
+        (g := fun q : (Fin n → ℝ) × (Fin m → ℝ) => (sys.C *ᵥ q.1) ⬝ᵥ (sys.C *ᵥ q.1)) (by fun_prop)
     have huint : IntervalIntegrable (fun t => u t ⬝ᵥ u t) volume t₀ T :=
       hpwc.intervalIntegrable_comp hT
         (g := fun q : (Fin n → ℝ) × (Fin m → ℝ) => q.2 ⬝ᵥ q.2) (by fun_prop)
@@ -2635,14 +2607,16 @@ private theorem isL2GainBound_of_boundedReal (A : Matrix (Fin n) (Fin n) ℝ) (B
       (show Continuous fun v : Fin n → ℝ => v ⬝ᵥ (P *ᵥ v) by fun_prop).comp_continuousOn
         (hxc.mono Set.Icc_subset_Ici_self)
     have hFTC := integral_eq_of_hasDerivAt_off_countable_of_le (fun t => x t ⬝ᵥ (P *ᵥ x t))
-      (fun t => 2 * (x t ⬝ᵥ (P *ᵥ (A *ᵥ x t + B *ᵥ u t)))) hT (hSfin t₀ T).countable hVc
+      (fun t => 2 * (x t ⬝ᵥ (P *ᵥ (sys.A *ᵥ x t + sys.B *ᵥ u t)))) hT
+      (hu.discont_finite t₀ T).countable hVc
       (fun t ht => hasDerivAt_dotProduct_mulVec_self P hPt
-        ((hder t (Set.mem_Ici.2 ht.1.1.le)
-          (fun h => ht.2 ⟨h, Set.Ioo_subset_Icc_self ht.1⟩)).hasDerivAt
+        ((ContinuousLTI.IsTrajectoryOn.hasDerivWithinAt hx Set.ordConnected_Ici
+          ht.1.1.le (by_contra fun h =>
+            ht.2 ⟨⟨ht.1.1.le, h⟩, Set.Ioo_subset_Icc_self ht.1⟩)).hasDerivAt
           (Ici_mem_nhds ht.1.1))) hf'int
     have hmono := intervalIntegral.integral_mono_on hT hf'int
       ((huint.const_mul (γ ^ 2)).sub hyint)
-      (fun t _ => boundedReal_pointwise A B C γ hγ P hP hineq (x t) (u t)
+      (fun t _ => boundedReal_pointwise sys.A sys.B sys.C γ hγ P hP hineq (x t) (u t)
         |>.trans_eq (by ring))
     rw [intervalIntegral.integral_sub (huint.const_mul _) hyint, hFTC,
       intervalIntegral.integral_const_mul] at hmono
@@ -2651,32 +2625,33 @@ private theorem isL2GainBound_of_boundedReal (A : Matrix (Fin n) (Fin n) ℝ) (B
     simp only [hx0] at hmono
     linarith
   refine ⟨part1, fun t₀ _ u hu huL2 => ?_⟩
-  have hcA : IsPiecewiseContinuousOn (Set.Ici t₀) (fun _ : ℝ => A) :=
+  have hcA : IsPiecewiseContinuousOn (Set.Ici t₀) sys.toLTV.A :=
     isPiecewiseContinuousOn_of_continuousOn continuousOn_const
-  have hcB : IsPiecewiseContinuousOn (Set.Ici t₀) (fun _ : ℝ => B) :=
+  have hcB : IsPiecewiseContinuousOn (Set.Ici t₀) sys.toLTV.B :=
     isPiecewiseContinuousOn_of_continuousOn continuousOn_const
-  have hcC : IsPiecewiseContinuousOn (Set.Ici t₀) (fun _ : ℝ => C) :=
+  have hcC : IsPiecewiseContinuousOn (Set.Ici t₀) (fun _ : ℝ => sys.C) :=
     isPiecewiseContinuousOn_of_continuousOn continuousOn_const
   have hcD : IsPiecewiseContinuousOn (Set.Ici t₀) (fun _ : ℝ => (0 : Matrix (Fin p) (Fin m) ℝ)) :=
     isPiecewiseContinuousOn_of_continuousOn continuousOn_const
-  have hxf := isLTVForcedSolutionOn_stateTransitionMatrix_mulVec_add_integral (Set.Ici t₀)
-      Set.ordConnected_Ici
-    (fun _ => A) (fun _ => B) u hcA hcB hu t₀ Set.self_mem_Ici 0
   obtain ⟨x, hxs, hx0⟩ : ∃ x : ℝ → Fin n → ℝ,
-      IsLTVForcedSolutionOn (Set.Ici t₀) (fun _ => A) (fun _ => B) u x ∧ x t₀ = 0 :=
-    ⟨_, by simpa only [Set.inter_self] using hxf, by simp⟩
-  set y := ltvZeroStateOutput (fun _ => A) (fun _ => B) (fun _ => C) (fun _ => 0) t₀ u with hydef
-  have hy : ∀ t, t₀ ≤ t → y t = C *ᵥ x t := by
+      sys.IsTrajectoryOn u x (Set.Ici t₀) ∧ x t₀ = 0 :=
+    ⟨_, isTrajectoryOn_stateTransitionMatrix_mulVec_add_integral (Set.Ici t₀) Set.ordConnected_Ici
+      sys.toLTV u hcA hcB hu t₀ Set.self_mem_Ici 0, by simp⟩
+  set y := ltvZeroStateOutput (fun _ => sys.A) (fun _ => sys.B) (fun _ => sys.C) (fun _ => 0) t₀ u
+    with hydef
+  have hy : ∀ t, t₀ ≤ t → y t = sys.C *ᵥ x t := by
     intro t ht
-    have h := (ltvZeroStateOutput_eq (fun _ => A) (fun _ => B) (fun _ => C) (fun _ => 0) t₀
-      hcA hcB hcC hcD u hu x hxs hx0).2 t ht
-    simp only [zero_mulVec, add_zero] at h
+    have h := (ltvZeroStateOutput_eq sys.toLTV (fun _ => sys.C) (fun _ => 0)
+      t₀ hcA hcB hcC hcD u hu x hxs hx0).2 t ht
+    simp only [zero_mulVec, add_zero, ContinuousLTI.stateMatrix_toLTV,
+      ContinuousLTI.inputMatrix_toLTV] at h
     rw [hydef]
     unfold ltvZeroStateOutput
     simp only [zero_mulVec, add_zero]
     exact h.symm
   have hyc : ContinuousOn y (Set.Ici t₀) :=
-    ((show Continuous fun v : Fin n → ℝ => C *ᵥ v by fun_prop).comp_continuousOn hxs.1).congr
+    ((show Continuous fun v : Fin n → ℝ => sys.C *ᵥ v by fun_prop).comp_continuousOn
+      (ContinuousSystem.IsTrajectoryOn.continuousOn hxs Set.ordConnected_Ici)).congr
       fun t ht => hy t ht
   have hyyc : ContinuousOn (fun t => y t ⬝ᵥ y t) (Set.Ici t₀) :=
     (show Continuous fun v : Fin p → ℝ => v ⬝ᵥ v by fun_prop).comp_continuousOn hyc
@@ -2695,7 +2670,7 @@ private theorem isL2GainBound_of_boundedReal (A : Matrix (Fin n) (Fin n) ℝ) (B
     intro T hT
     have h1 := part1 t₀ 0 u x hu hxs hx0 T hT
     rw [mulVec_zero, dotProduct_zero, add_zero] at h1
-    have hcongr : (∫ t in t₀..T, y t ⬝ᵥ y t) = ∫ t in t₀..T, (C *ᵥ x t) ⬝ᵥ (C *ᵥ x t) :=
+    have hcongr : (∫ t in t₀..T, y t ⬝ᵥ y t) = ∫ t in t₀..T, (sys.C *ᵥ x t) ⬝ᵥ (sys.C *ᵥ x t) :=
       intervalIntegral.integral_congr fun t ht => by
         rw [Set.uIcc_of_le hT] at ht
         rw [hy t ht.1]
@@ -2879,12 +2854,15 @@ private theorem isBIBOStable_feedback_of_small_gain (A F : ℝ → Matrix (Fin n
     intro t₀ ht₀ r hr R hR t ht
     have hsub : Set.Ici t₀ ⊆ Set.Ici (0 : ℝ) := Set.Ici_subset_Ici.2 ht₀
     have hR0 : 0 ≤ R := (apply_nonneg _ _).trans (hR t₀ le_rfl)
-    -- the closed-loop zero-state solution
-    have hxs := isLTVForcedSolutionOn_stateTransitionMatrix_mulVec_add_integral (Set.Ici t₀)
-        Set.ordConnected_Ici
-      (fun t => A t + F t) (fun _ => (1 : Matrix (Fin n) (Fin n) ℝ)) r (hAF.mono hsub)
-      (hI.mono hsub) hr t₀ Set.self_mem_Ici 0
-    rw [Set.inter_self] at hxs
+    -- the closed-loop zero-state trajectory
+    let sysF : ContinuousLTV (Fin n → ℝ) (Fin n → ℝ) ℝ :=
+      ⟨fun t => (A t + F t).toCLM, fun _ => (1 : Matrix (Fin n) (Fin n) ℝ).toCLM, 0, 0⟩
+    have hFA : sysF.stateMatrix = fun t => A t + F t := ContinuousLTV.stateMatrix_eq fun _ => rfl
+    have hFB : sysF.inputMatrix = fun _ => 1 := ContinuousLTV.inputMatrix_eq fun _ => rfl
+    have hxs := isTrajectoryOn_stateTransitionMatrix_mulVec_add_integral (Set.Ici t₀)
+      Set.ordConnected_Ici sysF r ((hFA ▸ hAF).of_stateMatrix.mono hsub)
+      (isPiecewiseContinuousOn_of_continuousOn continuousOn_const) hr t₀ Set.self_mem_Ici 0
+    simp only [ContinuousLTV.transitionMatrix, hFA, hFB] at hxs
     set x : ℝ → Fin n → ℝ := fun t =>
       stateTransitionMatrix (fun t => A t + F t) t t₀ *ᵥ 0 +
         ∫ τ in t₀..t, stateTransitionMatrix (fun t => A t + F t) t τ *ᵥ
@@ -2896,27 +2874,24 @@ private theorem isBIBOStable_feedback_of_small_gain (A F : ℝ → Matrix (Fin n
       simp only [ltvZeroStateOutput, ltvImpulseResponse, hxdef, mulVec_zero, zero_add,
         zero_mulVec, add_zero, Matrix.one_mul, Matrix.mul_one, Matrix.one_mulVec]
     rw [hy]
+    have hxc := ContinuousSystem.IsTrajectoryOn.continuousOn hxs Set.ordConnected_Ici
     -- x solves ẋ = Ax + (Fx + r)
     set w : ℝ → Fin n → ℝ := fun τ => F τ *ᵥ x τ + r τ with hwdef
-    have hw : IsPiecewiseContinuousOn (Set.Ici t₀) w :=
-      ((hF.mono hsub).prodMk ((isPiecewiseContinuousOn_of_continuousOn hxs.1).prodMk hr)).comp
-        (g := fun q : Matrix (Fin n) (Fin n) ℝ × (Fin n → ℝ) × (Fin n → ℝ) =>
-          q.1 *ᵥ q.2.1 + q.2.2) (by fun_prop)
-    have hxA : IsLTVForcedSolutionOn (Set.Ici t₀ ∩ Set.Ici t₀) A
-        (fun _ => (1 : Matrix (Fin n) (Fin n) ℝ)) w x := by
-      rw [Set.inter_self]
-      obtain ⟨hc, S, hS, hd⟩ := hxs
-      refine ⟨hc, S, hS, fun s hs hsS => (hd s hs hsS).congr_deriv ?_⟩
-      simp only [hwdef, Matrix.add_mulVec, Matrix.one_mulVec]
-      abel
-    have hxeq := fun s (hs : t₀ ≤
-        s) => eq_stateTransitionMatrix_mulVec_add_integral_of_isLTVForcedSolutionOn
-      (Set.Ici t₀) Set.ordConnected_Ici A (fun _ => (1 : Matrix (Fin n) (Fin n) ℝ)) w
-      (hA.mono hsub) (hI.mono hsub) hw t₀ Set.self_mem_Ici 0 x hxA hx0 s hs hs
+    let sysA : ContinuousLTV (Fin n → ℝ) (Fin n → ℝ) ℝ :=
+      ⟨fun t => (A t).toCLM, fun _ => (1 : Matrix (Fin n) (Fin n) ℝ).toCLM, 0, 0⟩
+    have hAA : sysA.stateMatrix = A := ContinuousLTV.stateMatrix_eq fun _ => rfl
+    have hAB : sysA.inputMatrix = fun _ => 1 := ContinuousLTV.inputMatrix_eq fun _ => rfl
+    have hxA : sysA.IsTrajectoryOn w x (Set.Ici t₀) :=
+      ContinuousSystem.IsTrajectoryOn.congr_vectorField hxs fun s _ => by
+        simp [sysA, sysF, hwdef, Matrix.add_mulVec, add_assoc]
+    have hxeq := eq_stateTransitionMatrix_mulVec_add_integral_of_isTrajectoryOn (Set.Ici t₀)
+      Set.ordConnected_Ici sysA w ((hAA ▸ hA).of_stateMatrix.mono hsub) t₀ Set.self_mem_Ici 0 x
+      hxA hx0
+    simp only [ContinuousLTV.transitionMatrix, hAA, hAB] at hxeq
     -- maximum of ‖x‖ on [t₀, t]
     have hcont : ContinuousOn (fun s => lpNorm ℝ 2 (x s)) (Set.Icc t₀ t) :=
       (lpNorm ℝ 2 (n := Fin n)).continuous.comp_continuousOn
-        (hxs.1.mono Set.Icc_subset_Ici_self)
+        (hxc.mono Set.Icc_subset_Ici_self)
     obtain ⟨s, hs, hsmax⟩ := isCompact_Icc.exists_isMaxOn (Set.nonempty_Icc.2 ht) hcont
     set S := lpNorm ℝ 2 (x s) with hSdef
     have hS0 : 0 ≤ S := apply_nonneg _ _
@@ -2972,6 +2947,7 @@ open Matrix intervalIntegral Filter Topology VectorNorm
 open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 -- The gain of a uniformly BIBO stable system exists
@@ -3123,14 +3099,12 @@ theorem isUniformBIBOGainBound_of_kernel_bound (A : ℝ → Matrix (Fin n) (Fin 
   (isUniformlyBIBOStable_iff_kernel_bound A B C D hA hB hC hD).2 β d hβ hd
 
 -- Uniform exponential stability implies uniform BIBO stability
-/-- If `‖Φ(t, τ)‖_∞ ≤ Me^{-μ(t - τ)}` for `t ≥ τ ≥ 0` with `μ > 0` (uniform exponential
-stability, in the form of
-    `isUniformlyExponentiallyStableLTV_iff_exists_norm_stateTransitionMatrix_le`, whose
-`‖stateTransitionMatrix A t τ‖` is the induced ∞-norm), and `‖B(t)‖_∞ ≤ b`,
+/-- If `‖Φ(t, τ)‖_∞ ≤ Me^{-μ(t - τ)}` for `t ≥ τ ≥ 0` with `μ > 0` (global exponential
+stability of `ẋ = A(t)x`, by
+`ContinuousLTV.globallyExponentiallyStable_iff_decayingStateTransition` for the maximum norm on
+`ℝⁿ`; `‖stateTransitionMatrix A t τ‖` is the induced ∞-norm), and `‖B(t)‖_∞ ≤ b`,
 `‖C(t)‖_∞ ≤ c`, `‖D(t)‖_∞ ≤ d` for `t ≥ 0`, then `cbM/μ + d` is a uniform BIBO gain bound; in
-particular the system is uniformly BIBO stable. ControlLib's
-`globallyExponentiallyStable_iff_decayingStateTransition` gives such a bound only for continuous
-`A`, in the state norm.
+particular the system is uniformly BIBO stable.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Proposition 12.1. -/
@@ -3147,8 +3121,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \[
     \lVert\Phi(t, \tau)\rVert_\infty \le Me^{-\mu(t - \tau)} \quad (t \ge \tau \ge 0)
     \]
-    (uniform exponential stability,
-    \cref{thm:isUniformlyExponentiallyStableLTV-iff-exists-norm-stateTransitionMatrix-le}) and
+    (global exponential stability of $\dot x = A(t)x$,
+    \cref{thm:continuousLTV-globallyExponentiallyStable-iff-decayingStateTransition}) and
     $\lVert B(t)\rVert_\infty \le b$, $\lVert C(t)\rVert_\infty \le c$,
     $\lVert D(t)\rVert_\infty \le d$ for all $t \ge 0$. Then $cbM/\mu + d$ is a uniform BIBO gain
     bound of $\dot x = A(t)x + B(t)u$, $y = C(t)x + D(t)u$ for the maximum norm on inputs and
@@ -3385,7 +3359,7 @@ end PartsA
 
 Each theorem below is one part of one of George's results above, stated as he states it and
 proved from it. Norms on inputs,
-    outputs and loop signals are ControlLib's `VectorNorm`. The Schur part of Theorem 12.3 drops
+    outputs and loop signals are `VectorNorm`s. The Schur part of Theorem 12.3 drops
     George's feedthrough
 `D`, which it does not involve. -/
 
@@ -3396,13 +3370,13 @@ open MeasureTheory hiding lpNorm
 open scoped Matrix
 
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
 
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 -- Hurwitz implies BIBO stable
 /-- If `A` is Hurwitz, then `ẋ = Ax + Bu`, `y = Cx + Du` is BIBO stable (`IsBIBOStable`) for
-every `B`, `C` and `D`. ControlLib has the ingredient `IsHurwitz.exists_norm_toEuclideanCLM_exp_le`
-(the bound `‖e^{At}‖ ≤ Me^{-μt}`) but no BIBO notion.
+every `B`, `C` and `D`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Corollary 12.1. -/
@@ -3435,20 +3409,22 @@ theorem IsHurwitz.isBIBOStable {A : Matrix (Fin n) (Fin n) ℝ} (hA : IsHurwitz 
     (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
     (D : Matrix (Fin p) (Fin m) ℝ) :
     IsBIBOStable A B C D :=
-  (isBIBOStable_of_isHurwitz A).1 hA m p B C D
+  (isBIBOStable_of_isHurwitz (⟨A, 0, 0, 0⟩ : ContinuousLTI (Fin n) (Fin 0) (Fin 0) ℝ)).1 hA m p B C
+  D
 
 -- Asymptotic stability of ẋ = Ax implies BIBO stable
-/-- If the origin of `ẋ = Ax` is asymptotically stable (`IsAsymptoticallyStable` on all of
-`ℝⁿ`), then `ẋ = Ax + Bu`, `y = Cx + Du` is BIBO stable (`IsBIBOStable`) for every `B`, `C` and
-`D`.
+/-- If the origin of `ẋ = Ax` is asymptotically stable
+(`ContinuousSystem.LocallyAsymptoticallyStable`), then `ẋ = Ax + Bu`, `y = Cx + Du` is BIBO stable
+(`IsBIBOStable`) for every `B`, `C` and `D`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Corollary 12.1. -/
-@[blueprint "thm:isBIBOStable-of-isAsymptoticallyStable"
+@[blueprint "thm:isBIBOStable-of-locallyAsymptoticallyStable"
   (title := "Asymptotic stability implies BIBO stable")
   (latexEnv := "corollary")
   (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, and let the origin of $\dot x = Ax$ on
-    $\mathbb{R}^n$ be asymptotically stable (\cref{def:isAsymptoticallyStable}). Then for every
+    $\mathbb{R}^n$ be asymptotically stable
+    (\cref{def:continuousSystem-locallyAsymptoticallyStable}). Then for every
     $B \in \mathbb{R}^{n\times m}$, $C \in \mathbb{R}^{p\times n}$ and
     $D \in \mathbb{R}^{p\times m}$ the system
     \[
@@ -3460,14 +3436,13 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Corollary~12.1.
   -/)
   (proof := /-- Asymptotic stability of the origin of $\dot x = Ax$ makes $A$ Hurwitz
-    (\cref{def:stability-isHurwitz}; Theorem~10.5), and
+    (\cref{def:stability-isHurwitz},
+    \cref{thm:continuousLTI-locallyAsymptoticallyStable-iff-isHurwitz}), and
     \cref{thm:isHurwitz-isBIBOStable} applies. -/)]
-theorem isBIBOStable_of_isAsymptoticallyStable (A : Matrix (Fin n) (Fin n) ℝ)
-    (hA : IsAsymptoticallyStable (fun x => A *ᵥ x) Set.univ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
-    (D : Matrix (Fin p) (Fin m) ℝ) :
-    IsBIBOStable A B C D :=
-  (isBIBOStable_of_isHurwitz A).2 hA m p B C D
+theorem isBIBOStable_of_locallyAsymptoticallyStable (sys : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ)
+    (hA : sys.zeroInput.LocallyAsymptoticallyStable 0) :
+    IsBIBOStable sys.A sys.B sys.C sys.D :=
+  (isBIBOStable_of_isHurwitz sys).2 hA m p sys.B sys.C sys.D
 
 -- Discrete-time LTI BIBO stability: the summability criterion
 /-- The constant-coefficient discrete-time system `x(t + 1) = Ax(t) + Bu(t)`,
@@ -3512,8 +3487,7 @@ theorem isUniformlyBIBOStableDT_const_iff_summable_vectorNorm (A : Matrix (Fin n
 
 -- Schur implies a summable discrete-time impulse response
 /-- If `A` is Schur (every eigenvalue in the open unit disk), then `∑_{k ≥ 0} N(CA^kB)` converges
-for every `B`, `C` and every norm `N` on `p × m` matrices. ControlLib has the ingredient
-`IsSchur.exists_norm_pow_le` (the bound `‖A^k‖ ≤ Mρ^k`, `ρ < 1`).
+for every `B`, `C` and every norm `N` on `p × m` matrices.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 12.3. -/
@@ -3594,8 +3568,8 @@ theorem ltvZeroStateOutput_le_on_Icc (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
 time-varying systems with uniform BIBO gain bounds `η₁` (from `N₁` to `N₂`) and `η₂` (from `N₂` to
 `N₁`), `η₁η₂ < 1`, connected in feedback: `e₁ = r₁ + 𝒢₂e₂`, `e₂ = r₂ + 𝒢₁e₁` on `[t₀, ∞)`, the
 loop signals piecewise continuous. If `N₁(r₁) ≤ R₁` and `N₂(r₂) ≤ R₂`, then
-`N₁(e₁(t)) ≤ (R₁ + η₂R₂)/(1 - η₁η₂)`. ControlLib's `smallGain_internal_le` is the same
-algebraic bound for Lipschitz maps on one space, without signals or causality.
+`N₁(e₁(t)) ≤ (R₁ + η₂R₂)/(1 - η₁η₂)`. The same algebraic bound for Lipschitz maps on one space,
+without signals or causality, is `smallGain_internal_le`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 12.7. -/
@@ -3792,9 +3766,8 @@ theorem small_gain_y₂_le {n₁ n₂ m₁ m₂ : ℕ} (A₁ : ℝ → Matrix (F
 /-- If `‖Φ(t, τ)‖₂ ≤ Me^{-μ(t - τ)}` for `0 ≤ τ ≤ t` (`stateTransitionMatrix`, the induced 2-norm),
     `μ > 0`, and
 `‖F(t)‖₂ ≤ β` for `t ≥ 0` with `β < μ/M`, then `ẋ = (A(t) + F(t))x + r`, `y = x` is uniformly BIBO
-stable (`IsUniformlyBIBOStable`). ControlLib's
-`ContinuousSystem.IsInfinitesimallyContractingOn.of_perturbation` covers only `M = 1`
-(contraction in a log-norm).
+stable (`IsUniformlyBIBOStable`). The case `M = 1`, as contraction in a log-norm, is
+`ContinuousSystem.IsInfinitesimallyContractingOn.of_perturbation`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Corollary 12.3. -/
@@ -3890,17 +3863,18 @@ open MeasureTheory hiding lpNorm
 open scoped Matrix
 
 variable {n m p : ℕ}
+variable {Y : Type*} [NormedAddCommGroup Y] [NormedSpace ℝ Y]
 
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 -- ISS from uniform exponential stability
 /-- For `ẋ = A(t)x + B(t)u` with `A`, `B` piecewise continuous on `[0, ∞)` and `‖B(t)‖₂ ≤ b` for
 `t ≥ 0`: if the transition matrix decays as `‖Φ(t, τ)‖₂ ≤ Me^{-μ(t - τ)}` for `t ≥ τ ≥ 0`, with
-`μ > 0`, then every solution satisfies the input-to-state bound `IsISSWith` in the Euclidean norm
-with the same `M`, `μ` and the gain `γ = Mb/μ`. ControlLib's
-`ContinuousSystem.inputToStateStable_of_globallyExponentiallyStable` needs the vector field `C¹`
-(so `A` of class `C¹`) and gives no explicit constants; `ContinuousLTV.norm_forcedResponse_le` is
-the log-norm (`M = 1`) bound for continuous `A`, `B`, `u`.
+`μ > 0`, then every trajectory satisfies the input-to-state bound `IsISSWith` in the Euclidean norm
+with the same `M`, `μ` and the gain `γ = Mb/μ`. For nonlinear systems with a `C¹` vector field, and
+without explicit constants, this is
+`ContinuousSystem.inputToStateStable_of_globallyExponentiallyStable`; the bound with the log norm
+of `A(t)` (`M = 1`) is `ContinuousLTV.norm_forcedResponse_le`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 12.4. -/
@@ -3930,23 +3904,22 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \le Me^{-\mu(t - t_0)}\lVert x(t_0)\rVert_2 + MbU\int_{t_0}^te^{-\mu(t - \tau)}\,d\tau ,
     \]
     and the last integral is $(1 - e^{-\mu(t - t_0)})/\mu \le 1/\mu$. -/)]
-theorem isISSWith_of_opNorm_two_stateTransitionMatrix_le (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
-    (B : ℝ → Matrix (Fin n) (Fin m) ℝ)
-    (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) (hB : IsPiecewiseContinuousOn (Set.Ici 0) B)
-    (b : ℝ) (hb : ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (B t) ≤
+theorem isISSWith_of_opNorm_two_stateTransitionMatrix_le
+    (sys : ContinuousLTV (Fin n → ℝ) (Fin m → ℝ) Y)
+    (hA : IsPiecewiseContinuousOn (Set.Ici 0) sys.A)
+    (hB : IsPiecewiseContinuousOn (Set.Ici 0) sys.B)
+    (b : ℝ) (hb : ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (sys.inputMatrix t) ≤
         b) (M μ : ℝ) (hμ : 0 < μ)
-    (hΦ : ∀ t τ : ℝ, 0 ≤ τ → τ ≤ t → (lpNorm ℝ 2).opNorm (stateTransitionMatrix A t τ) ≤
+    (hΦ : ∀ t τ : ℝ, 0 ≤ τ → τ ≤ t → (lpNorm ℝ 2).opNorm (sys.transitionMatrix t τ) ≤
         M * Real.exp (-μ * (t - τ))) :
-    IsISSWith A B (lpNorm ℝ 2) (lpNorm ℝ 2) M μ (M * b / μ) :=
-  (isISSWith_of_stateTransitionMatrix_exp_bound (p := 0) A B hA hB b hb).1 M μ hμ hΦ
+    IsISSWith sys (lpNorm ℝ 2) (lpNorm ℝ 2) M μ (M * b / μ) :=
+  (isISSWith_of_stateTransitionMatrix_exp_bound (p := 0) sys hA hB b hb).1 M μ hμ hΦ
 
 -- ISS implies uniform exponential stability
 /-- For `ẋ = A(t)x + B(t)u` with `A`, `B` piecewise continuous on `[0, ∞)` and `‖B(t)‖₂ ≤ b` for
 `t ≥ 0`: if the system is input-to-state stable (`IsISS`), the transition matrix decays
-exponentially, `‖Φ(t, τ)‖₂ ≤ Me^{-μ(t - τ)}` for `t ≥ τ ≥ 0`, with `μ > 0`. ControlLib reaches
-the same conclusion in two steps,
-`ContinuousSystem.InputToStateStable.globallyUniformlyAsymptoticallyStable` then
-`globallyUniformlyAsymptoticallyStable_iff_decayingStateTransition`, for continuous `A` only.
+exponentially, `‖Φ(t, τ)‖₂ ≤ Me^{-μ(t - τ)}` for `t ≥ τ ≥ 0`, with `μ > 0`. The nonlinear
+analogue is `ContinuousSystem.InputToStateStable.globallyUniformlyAsymptoticallyStable`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 12.4. -/
@@ -3971,22 +3944,23 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $x(t) = \Phi(t, \tau)v$ solves the system on $[\tau, \infty)$, so
     $\lVert \Phi(t, \tau)v\rVert_2 \le Me^{-\mu(t - \tau)}\lVert v\rVert_2$ for $t \ge \tau$,
     which bounds the induced norm. -/)]
-theorem exists_opNorm_two_stateTransitionMatrix_le_exp_of_isISS (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
-    (B : ℝ → Matrix (Fin n) (Fin m) ℝ)
-    (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) (hB : IsPiecewiseContinuousOn (Set.Ici 0) B)
-    (b : ℝ) (hb : ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (B t) ≤
-        b) (h : IsISS A B) :
+theorem exists_opNorm_two_stateTransitionMatrix_le_exp_of_isISS
+    (sys : ContinuousLTV (Fin n → ℝ) (Fin m → ℝ) Y)
+    (hA : IsPiecewiseContinuousOn (Set.Ici 0) sys.A)
+    (hB : IsPiecewiseContinuousOn (Set.Ici 0) sys.B)
+    (b : ℝ) (hb : ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (sys.inputMatrix t) ≤
+        b) (h : IsISS sys) :
     ∃ M μ : ℝ, 0 < μ ∧
-      ∀ t τ : ℝ, 0 ≤ τ → τ ≤ t → (lpNorm ℝ 2).opNorm (stateTransitionMatrix A t τ) ≤ M *
+      ∀ t τ : ℝ, 0 ≤ τ → τ ≤ t → (lpNorm ℝ 2).opNorm (sys.transitionMatrix t τ) ≤ M *
           Real.exp (-μ * (t - τ)) :=
-  (isISSWith_of_stateTransitionMatrix_exp_bound (p := 0) A B hA hB b hb).2.1 h
+  (isISSWith_of_stateTransitionMatrix_exp_bound (p := 0) sys hA hB b hb).2.1 h
 
 -- ISS with bounded output matrices implies uniform BIBO stability
 /-- For `ẋ = A(t)x + B(t)u`, `y = C(t)x + D(t)u` with `A`, `B`, `C`, `D` piecewise continuous on
 `[0, ∞)` and `‖B(t)‖₂ ≤ b`: if the state equation satisfies the input-to-state bound
 `IsISSWith` in the Euclidean norm with constants `M ≥ 1`, `μ > 0` and gain `γ`, and
 `‖C(t)‖₂ ≤ c`, `‖D(t)‖₂ ≤ d` for `t ≥ 0`, the system is uniformly BIBO stable
-(`IsUniformlyBIBOStable`, sup norms). ControlLib has no BIBO notion.
+(`IsUniformlyBIBOStable`, sup norms).
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 12.4. -/
@@ -4014,18 +3988,20 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $\lVert y\rVert_\infty \le \lVert y\rVert_2$ and
     $\lVert u\rVert_2 \le \sqrt m\,\lVert u\rVert_\infty$, so $(c\gamma + d)\sqrt m$ is a uniform
     BIBO gain bound in the sup norms (\cref{def:isUniformBIBOGainBound}). -/)]
-theorem isUniformlyBIBOStable_of_isISSWith (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
-    (B : ℝ → Matrix (Fin n) (Fin m) ℝ)
-    (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) (hB : IsPiecewiseContinuousOn (Set.Ici 0) B)
-    (b : ℝ) (hb : ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (B t) ≤ b)
+theorem isUniformlyBIBOStable_of_isISSWith
+    (sys : ContinuousLTV (Fin n → ℝ) (Fin m → ℝ) Y)
+    (hA : IsPiecewiseContinuousOn (Set.Ici 0) sys.A)
+    (hB : IsPiecewiseContinuousOn (Set.Ici 0) sys.B)
+    (b : ℝ) (hb : ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (sys.inputMatrix t) ≤ b)
     (C : ℝ → Matrix (Fin p) (Fin n) ℝ) (D : ℝ → Matrix (Fin p) (Fin m) ℝ) (M μ γ c d : ℝ)
     (hC : IsPiecewiseContinuousOn (Set.Ici 0) C) (hD : IsPiecewiseContinuousOn (Set.Ici 0) D)
     (hM : 1 ≤ M) (hμ : 0 < μ)
-    (hiss : IsISSWith A B (lpNorm ℝ 2) (lpNorm ℝ 2) M μ γ)
+    (hiss : IsISSWith sys (lpNorm ℝ 2) (lpNorm ℝ 2) M μ γ)
     (hc : ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (C t) ≤ c) (hd : ∀ t : ℝ, 0 ≤
         t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (D t) ≤ d) :
-    IsUniformlyBIBOStable A B C D :=
-  ((isISSWith_of_stateTransitionMatrix_exp_bound A B hA hB b hb).2.2 C D M μ γ c d hC hD hM hμ hiss
+    IsUniformlyBIBOStable sys.stateMatrix sys.inputMatrix C D :=
+  ((isISSWith_of_stateTransitionMatrix_exp_bound sys hA hB b hb).2.2 C D M μ γ c d hC hD hM
+  hμ hiss
       hc hd).1
 
 -- ISS with bounded output matrices: the BIBO gain
@@ -4033,7 +4009,7 @@ theorem isUniformlyBIBOStable_of_isISSWith (A : ℝ → Matrix (Fin n) (Fin n) �
 `[0, ∞)` and `‖B(t)‖₂ ≤ b`: if the state equation satisfies the input-to-state bound
 `IsISSWith` in the Euclidean norm with constants `M ≥ 1`, `μ > 0` and gain `γ`, and
 `‖C(t)‖₂ ≤ c`, `‖D(t)‖₂ ≤ d` for `t ≥ 0`, then `cγ + d` is a uniform BIBO gain bound
-(`IsUniformBIBOGainBound`) in the Euclidean norms. ControlLib has no BIBO notion.
+(`IsUniformBIBOGainBound`) in the Euclidean norms.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 12.4. -/
@@ -4066,25 +4042,30 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     u(t)\rVert_2 \le c\gamma U + dU ,
     \]
     uniformly in $t$ and $t_0$. -/)]
-theorem isUniformBIBOGainBound_of_isISSWith (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
-    (B : ℝ → Matrix (Fin n) (Fin m) ℝ)
-    (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) (hB : IsPiecewiseContinuousOn (Set.Ici 0) B)
-    (b : ℝ) (hb : ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (B t) ≤ b)
+theorem isUniformBIBOGainBound_of_isISSWith
+    (sys : ContinuousLTV (Fin n → ℝ) (Fin m → ℝ) Y)
+    (hA : IsPiecewiseContinuousOn (Set.Ici 0) sys.A)
+    (hB : IsPiecewiseContinuousOn (Set.Ici 0) sys.B)
+    (b : ℝ) (hb : ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (sys.inputMatrix t) ≤ b)
     (C : ℝ → Matrix (Fin p) (Fin n) ℝ) (D : ℝ → Matrix (Fin p) (Fin m) ℝ) (M μ γ c d : ℝ)
     (hC : IsPiecewiseContinuousOn (Set.Ici 0) C) (hD : IsPiecewiseContinuousOn (Set.Ici 0) D)
     (hM : 1 ≤ M) (hμ : 0 < μ)
-    (hiss : IsISSWith A B (lpNorm ℝ 2) (lpNorm ℝ 2) M μ γ)
+    (hiss : IsISSWith sys (lpNorm ℝ 2) (lpNorm ℝ 2) M μ γ)
     (hc : ∀ t : ℝ, 0 ≤ t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (C t) ≤ c) (hd : ∀ t : ℝ, 0 ≤
         t → opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (D t) ≤ d) :
-    IsUniformBIBOGainBound A B C D (lpNorm ℝ 2) (lpNorm ℝ 2) (c * γ + d) :=
-  ((isISSWith_of_stateTransitionMatrix_exp_bound A B hA hB b hb).2.2 C D M μ γ c d hC hD hM hμ hiss
+    IsUniformBIBOGainBound sys.stateMatrix sys.inputMatrix C D (lpNorm ℝ 2) (lpNorm ℝ 2) (c * γ + d)
+      :=
+  ((isISSWith_of_stateTransitionMatrix_exp_bound sys hA hB b hb).2.2 C D M μ γ c d hC hD hM
+  hμ hiss
       hc hd).2
+
+section ConstantCoefficients
+
+variable {Y : Type*} [Fintype Y]
 
 -- LTI systems: Hurwitz iff ISS
 /-- For `ẋ = Ax + Bu` with constant coefficients, `A` is Hurwitz iff the system is input-to-state
-stable (`IsISS`). ControlLib has the ingredients for its own (KL-function) ISS notion,
-`ContinuousLTI.locallyExponentiallyStable_iff_isHurwitz` and
-`ContinuousSystem.inputToStateStable_of_globallyExponentiallyStable`, but no single statement.
+stable (`IsISS`).
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 12.4. -/
@@ -4106,13 +4087,12 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
         \cref{thm:exists-opNorm-two-stateTransitionMatrix-le-exp-of-isISS}
     gives $\lVert e^{At}\rVert_2 \le Me^{-\mu t} \to 0$, so the origin of $\dot x = Ax$ is
     asymptotically stable and $A$ is Hurwitz. -/)]
-theorem isHurwitz_iff_isISS_const (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) :
-    IsHurwitz A ↔ IsISS (fun _ => A) (fun _ => B) :=
-  (isISSWith_const_of_expm_bound A B).1
+theorem isHurwitz_iff_isISS_const (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ) :
+    IsHurwitz sys.A ↔ IsISS sys.toLTV :=
+  (isISSWith_const_of_expm_bound sys).1
 
 -- LTI systems: Hurwitz implies BIBS
 /-- For `ẋ = Ax + Bu` with `A` Hurwitz, the system is bounded-input, bounded-state (`IsBIBS`).
-ControlLib has no bounded-input, bounded-state notion.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 12.4. -/
@@ -4129,15 +4109,14 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     input-to-state bound with some $M$, $\mu$ and $\gamma = M\lVert B\rVert_2/\mu$
     (\cref{def:isISSWith}); along a solution with $x(t_0) = 0$ the bound reads
     $\lVert x(t)\rVert_2 \le \gamma U$. -/)]
-theorem isBIBS_const_of_isHurwitz (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (hA : IsHurwitz A) :
-    IsBIBS (fun _ => A) (fun _ => B) :=
-  (isISSWith_const_of_expm_bound A B).2 hA
+theorem isBIBS_const_of_isHurwitz (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ)
+    (hA : IsHurwitz sys.A) : IsBIBS sys.toLTV :=
+  (isISSWith_const_of_expm_bound sys).2 hA
 
 -- LTI systems: ISS does not depend on the input matrix
 /-- For `ẋ = Ax + Bu` with constant coefficients, the system is input-to-state stable (`IsISS`)
-iff `ẋ = Ax + B'u` is input-to-state stable for every input matrix `B'`, with any number of
-columns. ControlLib has no such statement.
+iff every system `ẋ = Ax + B'u` with the same `A` is input-to-state stable, for any input matrix
+`B'` with any number of columns.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Corollary 12.2. -/
@@ -4155,18 +4134,16 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (proof := /-- If the system is ISS, $A$ is Hurwitz by \cref{thm:isHurwitz-iff-isISS-const},
     and then $\dot x = Ax + B'u$ is ISS for every $B'$ by the same theorem. The converse is the
     case $B' = B$. -/)]
-theorem isISS_const_iff_forall_isISS_const (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) :
-    IsISS (fun _ => A) (fun _ => B) ↔
-      ∀ (m' : ℕ) (B' : Matrix (Fin n) (Fin m') ℝ), IsISS (fun _ => A) (fun _ => B') :=
-  (isISS_const_iff_isHurwitz A B).2.1
+theorem isISS_const_iff_forall_isISS_const (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ) :
+    IsISS sys.toLTV ↔ ∀ (m' : ℕ) (sys' : ContinuousLTI (Fin n) (Fin m') Y ℝ),
+      sys'.A = sys.A → IsISS sys'.toLTV :=
+  (isISS_const_iff_isHurwitz sys).2.1
 
 -- LTI systems: an explicit ISS gain
 /-- For `ẋ = Ax + Bu` with `A` Hurwitz and `‖e^{At}‖₂ ≤ Me^{-μt}` for `t ≥ 0`, `μ > 0`, the gain
 `γ = M‖B‖₂/μ` is an ISS gain: the input-to-state bound `IsISSWith` holds in the Euclidean norm
-with that gain and some `M' ≥ 1`, `μ' > 0`. ControlLib's
-`ContinuousLTV.norm_forcedResponse_le_of_const` is the log-norm special case (`M = 1`,
-`μ = -μ(A)`) for continuous inputs.
+with that gain and some `M' ≥ 1`, `μ' > 0`. The case `M = 1`, with `-μ` the log norm of `A`, is
+`ContinuousLTV.norm_forcedResponse_le_of_const`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Corollary 12.2. -/
@@ -4191,38 +4168,37 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
         \lVert B\rVert_2$ gives the bound with
     constants $M$, $\mu$ and $\gamma = M\lVert B\rVert_2/\mu$; replacing $M$ by
     $M' = \max\{M, 1\}$ in the first term only weakens it. -/)]
-theorem isISSWith_const_of_opNorm_two_exp_le (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (M μ : ℝ) (hμ : 0 < μ) (hA : IsHurwitz A)
-    (hb : ∀ t : ℝ, 0 ≤ t → (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • A)) ≤
+theorem isISSWith_const_of_opNorm_two_exp_le (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ)
+    (M μ : ℝ) (hμ : 0 < μ) (hA : IsHurwitz sys.A)
+    (hb : ∀ t : ℝ, 0 ≤ t → (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • sys.A)) ≤
         M * Real.exp (-μ * t)) :
-    ∃ M' ≥ (1 : ℝ), ∃ μ' > (0 : ℝ), IsISSWith (fun _ => A) (fun _ => B)
+    ∃ M' ≥ (1 : ℝ), ∃ μ' > (0 : ℝ), IsISSWith sys.toLTV
       (lpNorm ℝ 2) (lpNorm ℝ 2) M' μ'
-        (M * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) B / μ) := by
-  obtain ⟨M', μ', hM', hμ', h⟩ := (isISS_const_iff_isHurwitz A B).2.2 M μ hμ hA hb
+        (M * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) sys.B / μ) := by
+  obtain ⟨M', μ', hM', hμ', h⟩ := (isISS_const_iff_isHurwitz sys).2.2 M μ hμ hA hb
   exact ⟨M', hM', μ', hμ', h⟩
 
 -- ISS from a quadratic Lyapunov function: the derivative of V
-/-- Let `A` be Hurwitz, `Q`, `P` positive definite with `AᵀP + PA = -Q`, and `q = λ_min(Q)` (the
-least entry of an eigenvalue list of `Q`). At every `t ≥ t₀` where a solution `x` of
+/-- Let `Q`, `P` be positive definite with `AᵀP + PA = -Q`, and `q = λ_min(Q)` (the
+least entry of an eigenvalue list of `Q`). At every `t ≥ t₀` where a trajectory `x` of
 `ẋ = Ax + Bu` on `[t₀, ∞)` has derivative `Ax(t) + Bu(t)`, `V(x) = xᵀPx` has a derivative `V̇`
-along `x` with `V̇ ≤ -q‖x‖₂² + 2‖PB‖₂‖x‖₂‖u‖₂`. ControlLib's
-`fderiv_centeredQuadraticForm_linear_general` gives the derivative of `V` for the unforced system
-only.
+along `x` with `V̇ ≤ -q‖x‖₂² + 2‖PB‖₂‖x‖₂‖u‖₂`. The derivative of `V` for the unforced system is
+`fderiv_centeredQuadraticForm_linear_general`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 12.5. -/
 @[blueprint "thm:exists-hasDerivWithinAt-quadForm-le-of-lyapunov-eq"
   (title := "ISS from a quadratic Lyapunov function: the derivative of V")
   (latexEnv := "lemma")
-  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$ be Hurwitz
-    (\cref{def:stability-isHurwitz}), $B \in \mathbb{R}^{n\times m}$, and let
+  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$,
+    $B \in \mathbb{R}^{n\times m}$, and let
     $P, Q \in \mathbb{R}^{n\times n}$ be positive definite with
     $A^{\mathsf T}P + PA = -Q$. Let $\lambda_1, \dots, \lambda_n$ and $\nu_1, \dots, \nu_n$ be the
     eigenvalues of $P$ and of $Q$ listed with repetition, $\chi_P(s) = \prod_i (s - \lambda_i)$
     and $\chi_Q(s) = \prod_i (s - \nu_i)$, and put $q = \min_i \nu_i$. Let $t_0 \in \mathbb{R}$,
     let $u : \mathbb{R} \to \mathbb{R}^m$ be piecewise continuous on $[t_0, \infty)$
-    (\cref{def:isPiecewiseContinuousOn}), and let $x$ be a solution of $\dot x = Ax + Bu$ on
-    $[t_0, \infty)$ (\cref{def:isLTVForcedSolutionOn}). If $t \ge t_0$ and $x$ has derivative
+    (\cref{def:isPiecewiseContinuousOn}), and let $x$ be a trajectory of $\dot x = Ax + Bu$ on
+    $[t_0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}). If $t \ge t_0$ and $x$ has derivative
     $Ax(t) + Bu(t)$ within $[t_0, \infty)$ at $t$, then $V(s) = x(s)^{\mathsf T}Px(s)$ has a
     derivative $\dot V(t)$ within $[t_0, \infty)$ at $t$ with (\cref{ctds:eq:j-to-i-induced-norm})
     \[
@@ -4241,34 +4217,36 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     and $x^{\mathsf T}Qx \ge q\lVert x\rVert_2^2$ by the eigenvalue bound for the quadratic form
     of $Q$, while $2x^{\mathsf T}PBu \le 2\lVert x\rVert_2\lVert PB\rVert_2\lVert u\rVert_2$ by
     Cauchy--Schwarz. -/)]
-theorem exists_hasDerivWithinAt_quadForm_le_of_lyapunov_eq (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (P Q : Matrix (Fin n) (Fin n) ℝ) (hA : IsHurwitz A)
-    (hQ : Q.PosDef) (hP : P.PosDef) (hlyap : Aᵀ * P + P * A = -Q) (lamP lamQ : Fin n → ℝ)
+theorem exists_hasDerivWithinAt_quadForm_le_of_lyapunov_eq (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ)
+    (P Q : Matrix (Fin n) (Fin n) ℝ)
+    (hQ : Q.PosDef) (hP : P.PosDef) (hlyap : sys.Aᵀ * P + P * sys.A = -Q) (lamP lamQ : Fin n → ℝ)
     (hlamP : P.charpoly = ∏ i, (Polynomial.X - Polynomial.C (lamP i)))
     (hlamQ : Q.charpoly = ∏ i, (Polynomial.X - Polynomial.C (lamQ i)))
     (t₀ : ℝ) (u : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ)
     (hu : IsPiecewiseContinuousOn (Set.Ici t₀) u)
-    (hx : IsLTVForcedSolutionOn (Set.Ici t₀) (fun _ => A) (fun _ => B) u x) (t : ℝ) (ht : t₀ ≤ t)
-    (hxt : HasDerivWithinAt x (A *ᵥ x t + B *ᵥ u t) (Set.Ici t₀) t) :
+    (hx : sys.IsTrajectoryOn u x (Set.Ici t₀)) (t : ℝ) (ht : t₀ ≤ t)
+    (hxt : HasDerivWithinAt x (sys.A *ᵥ x t + sys.B *ᵥ u t) (Set.Ici t₀) t) :
     ∃ V' : ℝ, HasDerivWithinAt (fun s => x s ⬝ᵥ (P *ᵥ x s)) V' (Set.Ici t₀) t ∧
       V' ≤ -(⨅ i, lamQ i) * lpNorm ℝ 2 (x t) ^ 2 +
-        2 * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (P * B) * lpNorm ℝ 2 (x t) * lpNorm ℝ 2 (u t) :=
-  (isISSWith_of_lyapunov_eq A B P Q hA hQ hP hlyap lamP lamQ hlamP hlamQ).1 t₀ u x hu hx t ht hxt
+        2 * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (P * sys.B) * lpNorm ℝ 2 (x t) * lpNorm ℝ 2 (u t)
+          :=
+  (isISSWith_of_lyapunov_eq sys P Q hQ hP hlyap lamP lamQ hlamP hlamQ).1 t₀ u x hu hx t ht
+  hxt
 
 -- ISS from a quadratic Lyapunov function: the bound on solutions
-/-- Let `A` be Hurwitz, `Q`, `P` positive definite with `AᵀP + PA = -Q`, `λ_min`, `λ_max` the
-extreme eigenvalues of `P` and `q = λ_min(Q)`. If `‖u(t)‖₂ ≤ U` for `t ≥ t₀`, every solution of
+/-- Let `Q`, `P` be positive definite with `AᵀP + PA = -Q`, `λ_min`, `λ_max` the
+extreme eigenvalues of `P` and `q = λ_min(Q)`. If `‖u(t)‖₂ ≤ U` for `t ≥ t₀`, every trajectory of
 `ẋ = Ax + Bu` on `[t₀, ∞)` satisfies
 `‖x(t)‖₂ ≤ √(λ_max/λ_min) max{e^{-(q/(4λ_max))(t - t₀)}‖x(t₀)‖₂, (4‖PB‖₂/q)U}` for `t ≥ t₀`.
-ControlLib's `ContinuousSystem.norm_le_of_isISSLyapunov` gives a sum bound with the same gain but
-an inexplicit class-KL decay term.
+For nonlinear systems, `ContinuousSystem.norm_le_of_isISSLyapunov` gives a sum bound whose decay
+term is an inexplicit class-KL function.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 12.5. -/
 @[blueprint "thm:lpNorm-two-le-max-of-lyapunov-eq"
   (title := "ISS from a quadratic Lyapunov function: the bound on solutions")
-  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$ be Hurwitz
-    (\cref{def:stability-isHurwitz}), $B \in \mathbb{R}^{n\times m}$, and let
+  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$,
+    $B \in \mathbb{R}^{n\times m}$, and let
     $P, Q \in \mathbb{R}^{n\times n}$ be positive definite with
     $A^{\mathsf T}P + PA = -Q$. Let $\lambda_1, \dots, \lambda_n$ and $\nu_1, \dots, \nu_n$ be the
     eigenvalues of $P$ and of $Q$ listed with repetition, $\chi_P(s) = \prod_i (s - \lambda_i)$
@@ -4276,8 +4254,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $\lambda_{\min} = \min_i \lambda_i$ and $q = \min_i \nu_i$. Let $t_0, U \in \mathbb{R}$, let
     $u : \mathbb{R} \to \mathbb{R}^m$ be piecewise continuous on $[t_0, \infty)$
     (\cref{def:isPiecewiseContinuousOn}) with $\lVert u(t)\rVert_2 \le U$ for $t \ge t_0$, and
-    let $x$ be a solution of $\dot x = Ax + Bu$ on $[t_0, \infty)$
-    (\cref{def:isLTVForcedSolutionOn}). Then, for all $t \ge t_0$
+    let $x$ be a trajectory of $\dot x = Ax + Bu$ on $[t_0, \infty)$
+    (\cref{def:continuousLTV-isTrajectoryOn}). Then, for all $t \ge t_0$
     (\cref{ctds:eq:j-to-i-induced-norm}),
     \[
     \lVert x(t)\rVert_2 \le \sqrt{\frac{\lambda_{\max}}{\lambda_{\min}}}\;
@@ -4298,34 +4276,33 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $V(t) \le \max\{e^{-\frac{q}{2\lambda_{\max}}(t - t_0)}V(t_0), \lambda_{\max}r^2\}$, and
     $\lambda_{\min}\lVert x\rVert_2^2 \le V \le \lambda_{\max}\lVert x\rVert_2^2$ turns this into
     the stated bound on taking square roots. -/)]
-theorem lpNorm_two_le_max_of_lyapunov_eq (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (P Q : Matrix (Fin n) (Fin n) ℝ) (hA : IsHurwitz A)
-    (hQ : Q.PosDef) (hP : P.PosDef) (hlyap : Aᵀ * P + P * A = -Q) (lamP lamQ : Fin n → ℝ)
+theorem lpNorm_two_le_max_of_lyapunov_eq (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ)
+    (P Q : Matrix (Fin n) (Fin n) ℝ)
+    (hQ : Q.PosDef) (hP : P.PosDef) (hlyap : sys.Aᵀ * P + P * sys.A = -Q) (lamP lamQ : Fin n → ℝ)
     (hlamP : P.charpoly = ∏ i, (Polynomial.X - Polynomial.C (lamP i)))
     (hlamQ : Q.charpoly = ∏ i, (Polynomial.X - Polynomial.C (lamQ i)))
     (t₀ U : ℝ) (u : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ)
     (hu : IsPiecewiseContinuousOn (Set.Ici t₀) u)
-    (hx : IsLTVForcedSolutionOn (Set.Ici t₀) (fun _ => A) (fun _ => B) u x)
+    (hx : sys.IsTrajectoryOn u x (Set.Ici t₀))
     (hU : ∀ t, t₀ ≤ t → lpNorm ℝ 2 (u t) ≤ U) (t : ℝ) (ht : t₀ ≤ t) :
     lpNorm ℝ 2 (x t) ≤ √((⨆ i, lamP i) / (⨅ i, lamP i)) *
       max (Real.exp (-((⨅ i, lamQ i) / (4 * ⨆ i, lamP i)) * (t - t₀)) * lpNorm ℝ 2 (x t₀))
-        (4 * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (P * B) / (⨅ i, lamQ i) * U) :=
-  (isISSWith_of_lyapunov_eq A B P Q hA hQ hP hlyap lamP lamQ hlamP hlamQ).2.1 t₀ U u x hu hx hU
+        (4 * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (P * sys.B) / (⨅ i, lamQ i) * U) :=
+  (isISSWith_of_lyapunov_eq sys P Q hQ hP hlyap lamP lamQ hlamP hlamQ).2.1 t₀ U u x hu hx hU
     t ht
 
 -- ISS from a quadratic Lyapunov function: the ISS constants
-/-- Let `A` be Hurwitz, `Q`, `P` positive definite with `AᵀP + PA = -Q`, `λ_min`, `λ_max` the
+/-- Let `Q`, `P` be positive definite with `AᵀP + PA = -Q`, `λ_min`, `λ_max` the
 extreme eigenvalues of `P` and `q = λ_min(Q)`. Then `ẋ = Ax + Bu` satisfies the input-to-state
 bound `IsISSWith` in the Euclidean norm with `M = √(λ_max/λ_min)`, `μ = q/(4λ_max)` and
-`γ = √(λ_max/λ_min)·4‖PB‖₂/q`. ControlLib's `ContinuousSystem.norm_le_of_isISSLyapunov`, with
-quadratic bounds, gives the same gain but an inexplicit class-KL decay term.
+`γ = √(λ_max/λ_min)·4‖PB‖₂/q`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 12.5. -/
 @[blueprint "thm:isISSWith-const-of-lyapunov-eq"
   (title := "ISS from a quadratic Lyapunov function: the ISS constants")
-  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$ be Hurwitz
-    (\cref{def:stability-isHurwitz}), $B \in \mathbb{R}^{n\times m}$, and let
+  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$,
+    $B \in \mathbb{R}^{n\times m}$, and let
     $P, Q \in \mathbb{R}^{n\times n}$ be positive definite with
     $A^{\mathsf T}P + PA = -Q$. Let $\lambda_1, \dots, \lambda_n$ and $\nu_1, \dots, \nu_n$ be the
     eigenvalues of $P$ and of $Q$ listed with repetition, $\chi_P(s) = \prod_i (s - \lambda_i)$
@@ -4344,23 +4321,22 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)
   (proof := /-- By \cref{thm:lpNorm-two-le-max-of-lyapunov-eq}, using that a maximum of two
     nonnegative numbers is at most their sum. -/)]
-theorem isISSWith_const_of_lyapunov_eq (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (P Q : Matrix (Fin n) (Fin n) ℝ) (hA : IsHurwitz A)
-    (hQ : Q.PosDef) (hP : P.PosDef) (hlyap : Aᵀ * P + P * A = -Q) (lamP lamQ : Fin n → ℝ)
+theorem isISSWith_const_of_lyapunov_eq (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ)
+    (P Q : Matrix (Fin n) (Fin n) ℝ)
+    (hQ : Q.PosDef) (hP : P.PosDef) (hlyap : sys.Aᵀ * P + P * sys.A = -Q) (lamP lamQ : Fin n → ℝ)
     (hlamP : P.charpoly = ∏ i, (Polynomial.X - Polynomial.C (lamP i)))
     (hlamQ : Q.charpoly = ∏ i, (Polynomial.X - Polynomial.C (lamQ i))) :
-    IsISSWith (fun _ => A) (fun _ => B) (lpNorm ℝ 2) (lpNorm ℝ 2)
+    IsISSWith sys.toLTV (lpNorm ℝ 2) (lpNorm ℝ 2)
       (√((⨆ i, lamP i) / (⨅ i, lamP i))) ((⨅ i, lamQ i) / (4 * ⨆ i, lamP i))
       (√((⨆ i, lamP i) / (⨅ i, lamP i)) * (4 * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (P *
-          B) / (⨅ i, lamQ i))) :=
-  (isISSWith_of_lyapunov_eq A B P Q hA hQ hP hlyap lamP lamQ hlamP hlamQ).2.2
+          sys.B) / (⨅ i, lamQ i))) :=
+  (isISSWith_of_lyapunov_eq sys P Q hQ hP hlyap lamP lamQ hlamP hlamQ).2.2
 
 -- The bounded-real inequality: the dissipation bound
 /-- For `ẋ = Ax + Bu`, `y = Cx`, `γ > 0` and `P = Pᵀ ⪰ 0` with
-`AᵀP + PA + CᵀC + γ⁻²PBBᵀP ⪯ 0`: every solution from `x(t₀) = x₀` under a piecewise continuous
-input satisfies `∫_{t₀}^T ‖y‖₂² ≤ γ²∫_{t₀}^T ‖u‖₂² + x₀ᵀPx₀` for every `T ≥ t₀`. ControlLib's
-`Lure.isCTCertificate_iff_boundedReal` is only the pointwise LMI/dissipation equivalence, for
-Lur'e systems, never integrated.
+`AᵀP + PA + CᵀC + γ⁻²PBBᵀP ⪯ 0`: every trajectory from `x(t₀) = x₀` under a piecewise continuous
+input satisfies `∫_{t₀}^T ‖y‖₂² ≤ γ²∫_{t₀}^T ‖u‖₂² + x₀ᵀPx₀` for every `T ≥ t₀`. For Lur'e
+systems, the pointwise dissipation equivalence is `Lure.isCTCertificate_iff_boundedReal`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 12.6. -/
@@ -4375,8 +4351,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \]
     Let $t_0 \in \mathbb{R}$, $x_0 \in \mathbb{R}^n$, let $u : \mathbb{R} \to \mathbb{R}^m$ be
     piecewise continuous on $[t_0, \infty)$ (\cref{def:isPiecewiseContinuousOn}), and let $x$
-    be a solution of $\dot x = Ax + Bu$ on $[t_0, \infty)$ (\cref{def:isLTVForcedSolutionOn})
-    with $x(t_0) = x_0$. Then for every $T \ge t_0$
+    be a trajectory of $\dot x = Ax + Bu$ on $[t_0, \infty)$
+    (\cref{def:continuousLTV-isTrajectoryOn}) with $x(t_0) = x_0$. Then for every $T \ge t_0$
     \[
     \int_{t_0}^T\lVert Cx(t)\rVert_2^2\,dt \le
     \gamma^2\int_{t_0}^T\lVert u(t)\rVert_2^2\,dt + x_0^{\mathsf T}Px_0 .
@@ -4396,23 +4372,23 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \]
     Hence $\dot V \le -\lVert y\rVert_2^2 + \gamma^2\lVert u\rVert_2^2$ off the finitely many
     corners in $[t_0, T]$; integrating, and using $V(T) \ge 0$, gives the claim. -/)]
-theorem integral_output_sq_le_of_boundedReal (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) (γ : ℝ) (hγ : 0 < γ)
+theorem integral_output_sq_le_of_boundedReal (sys : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ)
+    (γ : ℝ) (hγ : 0 < γ)
     (P : Matrix (Fin n) (Fin n) ℝ) (hP : P.PosSemidef)
-    (hineq : (-(Aᵀ * P + P * A + Cᵀ * C + (γ ^ 2)⁻¹ • (P * B * Bᵀ * P))).PosSemidef)
+    (hineq : (-(sys.Aᵀ * P + P * sys.A + sys.Cᵀ * sys.C + (γ ^ 2)⁻¹ •
+    (P * sys.B * sys.Bᵀ * P))).PosSemidef)
     (t₀ : ℝ) (x₀ : Fin n → ℝ) (u : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ)
     (hu : IsPiecewiseContinuousOn (Set.Ici t₀) u)
-    (hx : IsLTVForcedSolutionOn (Set.Ici t₀) (fun _ => A) (fun _ => B) u x) (hx₀ : x t₀ = x₀)
+    (hx : sys.IsTrajectoryOn u x (Set.Ici t₀)) (hx₀ : x t₀ = x₀)
     (T : ℝ) (hT : t₀ ≤ T) :
-    (∫ t in t₀..T, (C *ᵥ x t) ⬝ᵥ (C *ᵥ x t)) ≤
+    (∫ t in t₀..T, (sys.C *ᵥ x t) ⬝ᵥ (sys.C *ᵥ x t)) ≤
       γ ^ 2 * (∫ t in t₀..T, u t ⬝ᵥ u t) + x₀ ⬝ᵥ (P *ᵥ x₀) :=
-  (isL2GainBound_of_boundedReal A B C γ hγ P hP hineq).1 t₀ x₀ u x hu hx hx₀ T hT
+  (isL2GainBound_of_boundedReal sys γ hγ P hP hineq).1 t₀ x₀ u x hu hx hx₀ T hT
 
 -- The bounded-real inequality: the L₂ gain
 /-- For `ẋ = Ax + Bu`, `y = Cx`, `γ > 0` and `P = Pᵀ ⪰ 0` with
 `AᵀP + PA + CᵀC + γ⁻²PBBᵀP ⪯ 0`, `γ` is an `L₂` gain bound (`IsL2GainBound`): the `L₂` gain is
-at most `γ`. ControlLib has no `L₂` gain; `Lure.isCTCertificate_iff_boundedReal` is only the
-pointwise LMI/dissipation step, for Lur'e systems.
+at most `γ`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 12.6. -/
@@ -4442,7 +4418,9 @@ theorem isL2GainBound_const_of_boundedReal (A : Matrix (Fin n) (Fin n) ℝ)
     (P : Matrix (Fin n) (Fin n) ℝ) (hP : P.PosSemidef)
     (hineq : (-(Aᵀ * P + P * A + Cᵀ * C + (γ ^ 2)⁻¹ • (P * B * Bᵀ * P))).PosSemidef) :
     IsL2GainBound (fun _ => A) (fun _ => B) (fun _ => C) (fun _ => 0) γ :=
-  (isL2GainBound_of_boundedReal A B C γ hγ P hP hineq).2
+  (isL2GainBound_of_boundedReal ⟨A, B, C, 0⟩ γ hγ P hP hineq).2
+
+end ConstantCoefficients
 
 end PartsC
 

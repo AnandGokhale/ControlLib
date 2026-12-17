@@ -563,4 +563,44 @@ theorem stateTransitionMatrix_const (A : 𝔸) (t t₀ : ℝ) :
   refine tsum_congr fun k => ?_
   rw [peanoBakerTerm_const, smul_pow, smul_smul, div_eq_inv_mul]
 
+/-! ### Change of algebra -/
+
+omit [CompleteSpace 𝔸] in
+/-- A continuous isomorphism of algebras carries the terms of the Peano-Baker series of `A` to
+those of `e ∘ A`. -/
+@[blueprint "lem:map-peanoBakerTerm"
+  (title := "Peano--Baker terms under an algebra isomorphism")
+  (latexEnv := "lemma")
+  (statement := /-- Let $e : \mathfrak{A} \to \mathfrak{B}$ be a continuous isomorphism of real
+    Banach algebras with continuous inverse.  Then $e(P_k(t, t_0))$ is the $k$-th Peano--Baker
+    term (\cref{def:peanoBakerTerm}) of $t \mapsto e(A(t))$. -/)
+  (proof := /-- Induction on $k$: $e$ preserves products and commutes with the integral. -/)]
+theorem map_peanoBakerTerm {𝔹 : Type*} [NormedRing 𝔹] [NormedAlgebra ℝ 𝔹] (e : 𝔸 ≃A[ℝ] 𝔹)
+    (A : ℝ → 𝔸) (k : ℕ) (t t₀ : ℝ) :
+    e (peanoBakerTerm A k t t₀) = peanoBakerTerm (fun τ => e (A τ)) k t t₀ := by
+  induction k generalizing t with
+  | zero => exact map_one e
+  | succ k ih =>
+    simp only [peanoBakerTerm_succ, ← ih, ← map_mul, intervalIntegral]
+    rw [map_sub]
+    congr 1 <;> exact (e.toContinuousLinearEquiv.integral_comp_comm _).symm
+
+omit [CompleteSpace 𝔸] in
+/-- **The state transition matrix under a change of algebra**: a continuous isomorphism of algebras
+carries the state transition matrix of `A` to that of `e ∘ A`.  Applied to the isomorphism between
+matrices and operators, it identifies the state transition matrix of a matrix function with the
+state transition operator. -/
+@[blueprint "thm:map-stateTransitionMatrix"
+  (title := "The state transition matrix under an algebra isomorphism")
+  (statement := /-- Let $e : \mathfrak{A} \to \mathfrak{B}$ be a continuous isomorphism of real
+    Banach algebras with continuous inverse.  Then $e(\Phi(t, t_0))$ is the state transition
+    matrix (\cref{def:stateTransitionMatrix}) of $t \mapsto e(A(t))$. -/)
+  (proof := /-- $e$ commutes with the sum of the series, and with each term
+    (\cref{lem:map-peanoBakerTerm}). -/)]
+theorem map_stateTransitionMatrix {𝔹 : Type*} [NormedRing 𝔹] [NormedAlgebra ℝ 𝔹]
+    (e : 𝔸 ≃A[ℝ] 𝔹) (A : ℝ → 𝔸) (t t₀ : ℝ) :
+    e (stateTransitionMatrix A t t₀) = stateTransitionMatrix (fun τ => e (A τ)) t t₀ := by
+  simp only [stateTransitionMatrix, ← map_peanoBakerTerm]
+  exact e.toContinuousLinearEquiv.map_tsum
+
 end LinearSystems

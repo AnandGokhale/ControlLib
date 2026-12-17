@@ -171,7 +171,7 @@ lemma star_lyapunovIntegral (hQ_symm : ∀ t, IsSelfAdjoint (Q t)) (t : ℝ) :
 initial time. -/
 lemma integrableOn_lyapunovIntegrand (hA : Continuous s.A) (hQ : Continuous Q) {q : ℝ}
     (hQ_bdd : ∀ t, ‖Q t‖ ≤ q)
-    (h_exp : s.toContinuousSystem.zeroInput.LocallyExponentiallyStable 0) (t a : ℝ) :
+    (h_exp : s.zeroInput.LocallyExponentiallyStable 0) (t a : ℝ) :
     IntegrableOn (s.lyapunovIntegrand Q t) (Ioi a) := by
   obtain ⟨k, hk, γ, hγ, h_decay⟩ :=
     (locallyExponentiallyStable_iff_decayingStateTransition s
@@ -193,7 +193,7 @@ lemma integrableOn_lyapunovIntegrand (hA : Continuous s.A) (hQ : Continuous Q) {
 /-- `P(t) = Φ(0, t)ᵀ (∫_t^∞ G) Φ(0, t)` with `G(τ) = Φ(τ, 0)ᵀ Q(τ) Φ(τ, 0)`. -/
 lemma lyapunovIntegral_eq (hA : Continuous s.A) (hQ : Continuous Q) {q : ℝ}
     (hQ_bdd : ∀ t, ‖Q t‖ ≤ q)
-    (h_exp : s.toContinuousSystem.zeroInput.LocallyExponentiallyStable 0) (t : ℝ) :
+    (h_exp : s.zeroInput.LocallyExponentiallyStable 0) (t : ℝ) :
     s.lyapunovIntegral Q t = star (s.stateTransition 0 t) *
       (∫ τ in Ioi t, s.lyapunovIntegrand Q 0 τ) * s.stateTransition 0 t := by
   let conj := ContinuousLinearMap.mulLeftRight ℝ (E →L[ℝ] E)
@@ -210,7 +210,7 @@ lemma lyapunovIntegral_eq (hA : Continuous s.A) (hQ : Continuous Q) {q : ℝ}
 /-- **`P` is bounded** on `[0, ∞)`, by `q k² / (2γ)` (Khalil's `c₂`, up to the norm of `x`). -/
 lemma exists_norm_lyapunovIntegral_le (hA : Continuous s.A) {q : ℝ}
     (hQ_bdd : ∀ t, ‖Q t‖ ≤ q)
-    (h_exp : s.toContinuousSystem.zeroInput.LocallyExponentiallyStable 0) :
+    (h_exp : s.zeroInput.LocallyExponentiallyStable 0) :
     ∃ p, ∀ t, 0 ≤ t → ‖s.lyapunovIntegral Q t‖ ≤ p := by
   obtain ⟨k, hk, γ, hγ, h_decay⟩ :=
     (locallyExponentiallyStable_iff_decayingStateTransition s
@@ -226,7 +226,7 @@ lemma exists_norm_lyapunovIntegral_le (hA : Continuous s.A) {q : ℝ}
 `xᵀ P(t) x = ∫_t^∞ φ(τ; t, x)ᵀ Q(τ) φ(τ; t, x) dτ` with `φ(τ; t, x) = Φ(τ, t) x`. -/
 lemma inner_lyapunovIntegral (hA : Continuous s.A) (hQ : Continuous Q) {q : ℝ}
     (hQ_bdd : ∀ t, ‖Q t‖ ≤ q)
-    (h_exp : s.toContinuousSystem.zeroInput.LocallyExponentiallyStable 0) (t : ℝ)
+    (h_exp : s.zeroInput.LocallyExponentiallyStable 0) (t : ℝ)
     (x : E) :
     IntegrableOn (fun τ => inner ℝ (s.stateTransition τ t x)
         (Q τ (s.stateTransition τ t x))) (Ioi t) ∧
@@ -254,7 +254,7 @@ lemma exists_lower_bound_lyapunovIntegral (hA : Continuous s.A) {L : ℝ}
     (hQ_bdd : ∀ t, ‖Q t‖ ≤ q) {q₁ : ℝ} (hq₁ : 0 < q₁)
     (hQ_pos : ∀ t (x : E),
       q₁ * ‖x‖ ^ 2 ≤ inner ℝ x (Q t x))
-    (h_exp : s.toContinuousSystem.zeroInput.LocallyExponentiallyStable 0) :
+    (h_exp : s.zeroInput.LocallyExponentiallyStable 0) :
     ∃ c₁ > 0, ∀ t (x : E),
       c₁ * ‖x‖ ^ 2 ≤ inner ℝ x (s.lyapunovIntegral Q t x) := by
   set K := |L| + 1
@@ -294,7 +294,7 @@ lemma exists_lower_bound_lyapunovIntegral (hA : Continuous s.A) {L : ℝ}
 algebra of operators (the transpose is the adjoint). -/
 lemma hasDerivAt_lyapunovIntegral (hA : Continuous s.A) (hQ : Continuous Q) {q : ℝ}
     (hQ_bdd : ∀ t, ‖Q t‖ ≤ q)
-    (h_exp : s.toContinuousSystem.zeroInput.LocallyExponentiallyStable 0) (t : ℝ) :
+    (h_exp : s.zeroInput.LocallyExponentiallyStable 0) (t : ℝ) :
     HasDerivAt (s.lyapunovIntegral Q)
       (-(s.lyapunovIntegral Q t * s.A t +
         star (s.A t) * s.lyapunovIntegral Q t +
@@ -357,7 +357,7 @@ theorem exists_differentialLyapunovEquation (s : ContinuousLTV E U Y) (hA : Cont
     {L : ℝ} (hA_bdd : ∀ t, ‖s.A t‖ ≤ L) {Q : ℝ → E →L[ℝ] E} (hQ : Continuous Q) {q : ℝ}
     (hQ_bdd : ∀ t, ‖Q t‖ ≤ q) (hQ_symm : ∀ t, IsSelfAdjoint (Q t)) {q₁ : ℝ} (hq₁ : 0 < q₁)
     (hQ_pos : ∀ t (x : E), q₁ * ‖x‖ ^ 2 ≤ inner ℝ x (Q t x))
-    (h_exp : s.toContinuousSystem.zeroInput.LocallyExponentiallyStable 0) :
+    (h_exp : s.zeroInput.LocallyExponentiallyStable 0) :
     ∃ P : ℝ → E →L[ℝ] E, DifferentialLyapunovEquation s.A P Q ∧ (∀ t, IsSelfAdjoint (P t)) ∧
       (∃ p, ∀ t, 0 ≤ t → ‖P t‖ ≤ p) ∧
       ∃ c₁ > 0, ∀ t (x : E), c₁ * ‖x‖ ^ 2 ≤ inner ℝ x (P t x) :=
@@ -400,7 +400,7 @@ theorem isExponentialLyapunovFunction_of_differentialLyapunovEquation
     {c₁ : ℝ} (hc₁ : 0 < c₁) (hP_low : ∀ t, 0 ≤ t → ∀ x : E, c₁ * ‖x‖ ^ 2 ≤ inner ℝ x (P t x))
     (hQ : ContinuousOn Q (Ici 0)) {q₁ : ℝ} (hq₁ : 0 < q₁)
     (hQ_pos : ∀ t, 0 ≤ t → ∀ x : E, q₁ * ‖x‖ ^ 2 ≤ inner ℝ x (Q t x)) :
-    s.toContinuousSystem.zeroInput.IsExponentialLyapunovFunction
+    s.zeroInput.IsExponentialLyapunovFunction
       (fun t x => inner ℝ x (P t x)) 0 univ 2 := by
   set V : ℝ → E → ℝ := fun t x => inner ℝ x (P t x)
   have hV_diff : ∀ t, 0 ≤ t → ∀ x, DifferentiableAt ℝ (Function.uncurry V) (t, x) :=
@@ -430,19 +430,19 @@ theorem isExponentialLyapunovFunction_of_differentialLyapunovEquation
       _ ≤ (p + 1) * ‖x‖ ^ 2 := by nlinarith [hP_bdd t ht, norm_nonneg x, norm_nonneg (P t)]
   -- The derivative along the system, read off the straight line through `x` with velocity `Ax`.
   set w := s.A t x
-  have hF : ∀ y, s.toContinuousSystem.zeroInput.F t y () = s.A t y := fun y => by simp
+  have hF : ∀ y, s.zeroInput.F t y () = s.A t y := fun y => by simp
   set γ : ℝ → E := fun τ => x + (τ - t) • w
   have hγt : γ t = x := by simp [γ]
-  have hγ : HasDerivAt γ (s.toContinuousSystem.zeroInput.F t (γ t) ()) t := by
+  have hγ : HasDerivAt γ (s.zeroInput.F t (γ t) ()) t := by
     rw [hγt, hF]
     have h := (((hasDerivAt_id t).sub_const t).smul_const w).const_add x
     rwa [one_smul] at h
   have h_lie := (hasDerivWithinAt_univ.mp (hγ.hasDerivWithinAt.hasDerivWithinAt_lieDerivative
-    (V := V) (v := fun t y => s.toContinuousSystem.zeroInput.F t y ())
+    (V := V) (v := fun t y => s.zeroInput.F t y ())
     (by rw [hγt]; exact hV_diff t ht x))).unique
     (hγ.inner ℝ ((hP t ht).clm_apply hγ))
   rw [hγt] at h_lie
-  change s.toContinuousSystem.zeroInput.lieDerivative V t x () ≤ _
+  change s.zeroInput.lieDerivative V t x () ≤ _
   rw [ContinuousSystem.lieDerivative_def, h_lie, hF]
   have h_adj : inner ℝ x (star (s.A t) (P t x)) = inner ℝ w (P t x) := by
     rw [ContinuousLinearMap.star_eq_adjoint, ContinuousLinearMap.adjoint_inner_right]

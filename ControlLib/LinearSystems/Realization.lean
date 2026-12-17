@@ -3713,10 +3713,10 @@ theorem trb_one_step_finite (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n)
   set x : ℝ → Fin n → ℝ := fun t => finalState A B t 0 g with hx
   set z : ℝ → Fin r → ℝ := fun t => finalState A₁ B₁ t 0 g with hz
   have hpwc := trb_pwc_of_continuous hg
-  have hxs := isCTSolutionOn_finalState A B 0 g hpwc
-  have hx0 := finalState_zero A B 0 g hpwc
-  have hzs := isCTSolutionOn_finalState A₁ B₁ 0 g hpwc
-  have hz0 := finalState_zero A₁ B₁ 0 g hpwc
+  have hxs := isTrajectoryOn_finalState (⟨A, B, C, 0⟩ : ContinuousLTI _ _ _ ℝ) 0 hpwc
+  have hx0 := finalState_zero A B 0 g
+  have hzs := isTrajectoryOn_finalState (⟨A₁, B₁, C₁, 0⟩ : ContinuousLTI _ _ _ ℝ) 0 hpwc
+  have hz0 := finalState_zero A₁ B₁ 0 g
   have he : ∀ t, e t = C *ᵥ x t - C₁ *ᵥ z t := fun t => by
     simp only [e, forcedOutput, zero_mulVec, add_zero, x, z, A₁, B₁, C₁]
   set V : ℝ → ℝ := fun t => (x t - E *ᵥ z t) ⬝ᵥ (Sg *ᵥ (x t - E *ᵥ z t)) +
@@ -3727,16 +3727,22 @@ theorem trb_one_step_finite (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n)
     s ^ 2 * (2 * ((q.1 + E *ᵥ q.2.1) ⬝ᵥ (Si *ᵥ (A *ᵥ q.1 + B *ᵥ q.2.2 +
       E *ᵥ (A₁ *ᵥ q.2.1 + B₁ *ᵥ q.2.2))))) with hΦ
   have hΦc : Continuous Φ := by rw [hΦ]; fun_prop
-  have hxc : ContinuousOn x (Set.Icc 0 T) := hxs.1.mono Set.Icc_subset_Ici_self
-  have hzc : ContinuousOn z (Set.Icc 0 T) := hzs.1.mono Set.Icc_subset_Ici_self
+  have hxc : ContinuousOn x (Set.Icc 0 T) :=
+    (ContinuousSystem.IsTrajectoryOn.continuousOn hxs Set.ordConnected_Ici).mono
+      Set.Icc_subset_Ici_self
+  have hzc : ContinuousOn z (Set.Icc 0 T) :=
+    (ContinuousSystem.IsTrajectoryOn.continuousOn hzs Set.ordConnected_Ici).mono
+      Set.Icc_subset_Ici_self
   have hF : ContinuousOn (fun t => (x t, z t, g t)) (Set.Icc 0 T) :=
     hxc.prodMk (hzc.prodMk hg.continuousOn)
   have hderiv : ∀ t ∈ Set.Ioo 0 T, HasDerivAt V (Φ (x t, z t, g t)) t := by
     intro t ht
     have hxd : HasDerivAt x (A *ᵥ x t + B *ᵥ g t) t :=
-      (hxs.2 t ht.1.le hg.continuousWithinAt).hasDerivAt (Ici_mem_nhds ht.1)
+      (ContinuousLTI.IsTrajectoryOn.hasDerivWithinAt hxs Set.ordConnected_Ici
+        ht.1.le hg.continuousWithinAt).hasDerivAt (Ici_mem_nhds ht.1)
     have hzd : HasDerivAt z (A₁ *ᵥ z t + B₁ *ᵥ g t) t :=
-      (hzs.2 t ht.1.le hg.continuousWithinAt).hasDerivAt (Ici_mem_nhds ht.1)
+      (ContinuousLTI.IsTrajectoryOn.hasDerivWithinAt hzs Set.ordConnected_Ici
+        ht.1.le hg.continuousWithinAt).hasDerivAt (Ici_mem_nhds ht.1)
     have hEz := hasDerivAt_const_mulVec E hzd
     have h1 := hasDerivAt_dotProduct_mulVec_self Sg (diagonal_transpose σ) (hxd.sub hEz)
     have h2 := hasDerivAt_dotProduct_mulVec_self Si (diagonal_transpose _) (hxd.add hEz)

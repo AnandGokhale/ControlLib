@@ -8,6 +8,7 @@ module
 public import Mathlib.Analysis.Calculus.FDeriv.Basic
 public import Mathlib.LinearAlgebra.Matrix.ToLin
 public import Mathlib.Topology.Algebra.Module.FiniteDimension
+public import Mathlib.Topology.Instances.Matrix
 public import Mathlib.Analysis.Calculus.Deriv.MeanValue
 public import Mathlib.Analysis.Calculus.Deriv.Prod
 public import ControlLib.MatrixAlgebra.Metzler
@@ -21,6 +22,8 @@ A map `F : ℝⁿ → ℝⁿ`, on `n → ℝ`, has Jacobian matrix `A` at `x` wh
 `v ↦ A v`.
 
 * `Matrix.toCLM` — a matrix as a continuous linear map from `n → ℝ` to `m → ℝ`.
+* `LinearMap.continuous_toMatrix'_coe`, `Matrix.continuous_toCLM` — a matrix and its operator depend
+  continuously on each other.
 * `HasJacobianAt F A x` — `F` is differentiable at `x` with Jacobian matrix `A`.
 * `hasJacobianAt_mulVec_add`, `HasJacobianAt.sum`, `HasJacobianAt.const_smul` — the Jacobian of
   an affine map, of a finite sum of maps and of a scaled map.
@@ -46,6 +49,21 @@ noncomputable def Matrix.toCLM {m : Type*} (A : Matrix m n ℝ) : (n → ℝ) �
 theorem LinearMap.toMatrix'_toCLM (A : Matrix n n ℝ) :
     LinearMap.toMatrix' (A.toCLM : (n → ℝ) →ₗ[ℝ] n → ℝ) = A := by
   rw [Matrix.toCLM, LinearMap.coe_toContinuousLinearMap, LinearMap.toMatrix'_toLin']
+
+/-- A matrix depends continuously on its operator. -/
+theorem LinearMap.continuous_toMatrix'_coe {m : Type*} :
+    Continuous fun T : (n → ℝ) →L[ℝ] m → ℝ =>
+      LinearMap.toMatrix' (T : (n → ℝ) →ₗ[ℝ] m → ℝ) :=
+  continuous_matrix fun i j => by
+    simp only [LinearMap.toMatrix'_apply]
+    exact (continuous_apply i).comp (continuous_eval_const _)
+
+/-- The operator of a matrix depends continuously on the matrix. -/
+theorem Matrix.continuous_toCLM {m : Type*} [Finite m] :
+    Continuous (Matrix.toCLM : Matrix m n ℝ → (n → ℝ) →L[ℝ] m → ℝ) :=
+  LinearMap.continuous_of_finiteDimensional
+    (LinearMap.toContinuousLinearMap.toLinearMap ∘ₗ Matrix.toLin'.toLinearMap :
+      Matrix m n ℝ →ₗ[ℝ] (n → ℝ) →L[ℝ] m → ℝ)
 
 /-- **Jacobian matrix**: `F` is differentiable at `x` with Jacobian matrix `A`, that is,
 with derivative `v ↦ A v`. -/

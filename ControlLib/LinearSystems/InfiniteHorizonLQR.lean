@@ -6,6 +6,7 @@ Authors: George J. Pappas, Anand Gokhale
 module
 
 public import ControlLib.LinearSystems.FiniteHorizonLQR
+public import ControlLib.LinearSystems.Stability.Discrete.LyapunovLTI
 public import Architect
 
 /-!
@@ -26,27 +27,6 @@ George Pappas's statements and proofs, copied from LinearSystems.
 
 namespace LinearSystems
 
-/-! ## From `Stability/Lyapunov.lean` -/
-
-section S14
-
-open Matrix intervalIntegral Filter Topology VectorNorm
-open MeasureTheory hiding lpNorm
-open scoped Matrix
-variable {n m p : ℕ}
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- Dictionary entry `IsExponentiallyStableDT` (book §9.7 opening ("`λ^t`-type decay in place of
-`e^{-μt}`-type decay (the two are the same thing with `λ = e^{-μ}`)"), l09:ex:dtscalar; module
-`Stability/Lyapunov`): there are `M ≥ 1`, `μ > 0`, `δ₀ > 0` such that for `‖x₀‖₂ < δ₀` every
-iterate lies in `D` and `‖f^t(x₀)‖₂ ≤ M e^{-μt} ‖x₀‖₂` for all `t ∈ ℕ`. -/
-def IsExponentiallyStableDT (f : (Fin n → ℝ) → Fin n → ℝ) (D : Set (Fin n → ℝ)) : Prop :=
-  ∃ M μ δ₀ : ℝ, 1 ≤ M ∧ 0 < μ ∧ 0 < δ₀ ∧ ∀ x₀ : Fin n → ℝ, lpNorm ℝ 2 x₀ < δ₀ →
-    ∀ t : ℕ, f^[t] x₀ ∈ D ∧
-      lpNorm ℝ 2 (f^[t] x₀) ≤ M * Real.exp (-μ * t) * lpNorm ℝ 2 x₀
-
-end S14
-
 /-! ## From `OptimalControl/Riccati.lean` -/
 
 section S32
@@ -54,6 +34,7 @@ section S32
 open Matrix MeasureTheory intervalIntegral Filter Topology
 open scoped Matrix
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- `IsDARESolution A B Q R P`: `P` solves the discrete-time algebraic Riccati equation (DARE)
@@ -99,6 +80,7 @@ open Matrix intervalIntegral Filter Topology VectorNorm
 open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- `ihlqrCost Q R x u`: the infinite-horizon LQR cost
@@ -712,21 +694,6 @@ lemma isSchur_of_dare_detectable {p : ℕ} {A : Matrix (Fin n) (Fin n) ℝ}
   exact ⟨dotProduct_self_eq_zero.1 (by linarith),
     by rw [add_mulVec, ← mulVec_mulVec, hKx, mulVec_zero, add_zero]⟩
 
-/-- Helper (no book label, l21:thm:stability): a Schur matrix gives an exponentially stable
-`x(t + 1) = Mx(t)`. -/
-lemma isExponentiallyStableDT_of_isSchur {M : Matrix (Fin n) (Fin n) ℝ} (hM : IsSchur M) :
-    IsExponentiallyStableDT (fun y => M *ᵥ y) Set.univ := by
-  obtain ⟨K, ρ, hK, hρ0, hρ1, hb⟩ :=
-    opNorm_two_pow_le_of_spectrum_lt_one M ((isSchur_iff_forall_mem_spectrum _).1 hM)
-  refine ⟨K, -Real.log ρ, 1, hK, by linarith [Real.log_neg hρ0 hρ1], one_pos, fun x₀ _ t =>
-    ⟨Set.mem_univ _, ?_⟩⟩
-  rw [iterate_mulVec_eq_pow_mulVec]
-  have he : Real.exp (-(-Real.log ρ) * t) = ρ ^ t := by
-    rw [neg_neg, mul_comm, ← Real.log_pow, Real.exp_log (pow_pos hρ0 t)]
-  rw [he]
-  exact (le_opNorm _ _ _).trans
-    (mul_le_mul_of_nonneg_right (hb t) (apply_nonneg _ _))
-
 /-- Helper (no book label, l21:thm:stability): along any trajectory, a DARE solution `P'`
 satisfies `x(0)ᵀP'x(0) - x(N)ᵀP'x(N) ≤ ∑_{t<N} (xᵀQx + uᵀRu)`. -/
 lemma dare_quad_sub_le {A : Matrix (Fin n) (Fin n) ℝ} {B : Matrix (Fin n) (Fin m) ℝ}
@@ -1252,11 +1219,9 @@ private theorem riccatiSeq_tendsto_dare (A : Matrix (Fin n) (Fin n) ℝ) (B : Ma
     · rw [← hx0]; exact ihlqrValue_le_cost A B Q R x _ (hdyn_of x hx)
 
 /-- `l21:thm:stability` Let `(A, B)` be stabilizable and `(A, C)` detectable, `Q = CᵀC`, and `P`
-the limit of l21:thm:dare. (i) `P` is stabilizing: the closed loop `x(t + 1) = (A + BK)x(t)` is
-exponentially stable; (ii) `P` is the only positive semidefinite solution of the DARE, and the only
-stabilizing solution; (iii) `P > 0` iff `(A, C)` is observable.
-DECISION: "the limit of l21:thm:dare" is the hypothesis `P^{(N)} → P`; "exponentially stable" is
-the approved `IsExponentiallyStableDT` of `y ↦ (A + BK)y` on `ℝⁿ`; "observable" is
+the limit of l21:thm:dare. (i) `P` is stabilizing: `A + BK` is Schur; (ii) `P` is the only positive
+semidefinite solution of the DARE, and the only stabilizing solution; (iii) `P > 0` iff `(A, C)` is
+observable. DECISION: "the limit of l21:thm:dare" is the hypothesis `P^{(N)} → P`; "observable" is
 `rank 𝒪(A, C) = n`. -/
 private theorem ihlqr_stabilizing_solution {p : ℕ} (A : Matrix (Fin n) (Fin n) ℝ)
     (B : Matrix (Fin n) (Fin m) ℝ)
@@ -1264,8 +1229,7 @@ private theorem ihlqr_stabilizing_solution {p : ℕ} (A : Matrix (Fin n) (Fin n)
     (_hR : R.PosDef) (_hQC : Q = Cᵀ * C) (_hAB : IsStabilizableDT A B)
     (_hAC : IsDetectableDT A C) (P : Matrix (Fin n) (Fin n) ℝ)
     (_hP : Tendsto (fun N => (riccatiStep A B Q R)^[N] 0) atTop (𝓝 P)) :
-    (IsStabilizingDARESolution A B Q R P ∧
-      IsExponentiallyStableDT (fun y => (A + B * lqrGain A B R P) *ᵥ y) Set.univ) ∧
+    IsStabilizingDARESolution A B Q R P ∧
     (∀ P' : Matrix (Fin n) (Fin n) ℝ, IsDARESolution A B Q R P' → P'.PosSemidef → P' = P) ∧
     (∀ P' : Matrix (Fin n) (Fin n) ℝ, IsStabilizingDARESolution A B Q R P' → P' = P) ∧
     (P.PosDef ↔ (observabilityMatrix A C).rank = n) := by
@@ -1312,8 +1276,8 @@ private theorem ihlqr_stabilizing_solution {p : ℕ} (A : Matrix (Fin n) (Fin n)
     rw [← hx0]
     exact h1.trans (hb x hx N)
   have hPs : Pᵀ = P := hdare.1
-  refine ⟨⟨⟨hdare, hS⟩, isExponentiallyStableDT_of_isSchur hS⟩, fun P' hP' hP'psd => ?_,
-    fun P' hP' => ?_, ?_⟩
+  refine ⟨⟨hdare, hS⟩,
+    fun P' hP' hP'psd => ?_, fun P' hP' => ?_, ?_⟩
   · refine eq_of_quad_eq hP'.1 hPs fun z => le_antisymm (hle_P P' hP' z) (hge_P P' hP' ?_ z)
     intro x hx N
     rw [dare_loop_partial _hR hP' x hx N]
@@ -1400,7 +1364,7 @@ private theorem riccatiSeq_tendsto_of_terminal {p : ℕ} (A : Matrix (Fin n) (Fi
       IsStabilizingDARESolution A B Q R P := by
   have hQ : Q.PosSemidef := by
     rw [_hQC]; simpa [Matrix.mul_one] using lqr_psd_conj PosSemidef.one C
-  have hstab := (ihlqr_stabilizing_solution A B Q R C _hR _hQC _hAB _hAC P _hP).1.1
+  have hstab := (ihlqr_stabilizing_solution A B Q R C _hR _hQC _hAB _hAC P _hP).1
   obtain ⟨-, -, -, -, P0, hP0, hP0psd, hdare, -, -,
       -⟩ := riccatiSeq_tendsto_dare A B Q R hQ _hR _hAB
   obtain rfl : P = P0 := tendsto_nhds_unique _hP hP0
@@ -1451,7 +1415,7 @@ private theorem dare_lyapunov {p : ℕ} (A : Matrix (Fin n) (Fin n) ℝ) (B : Ma
   intro K
   have hQ : Q.PosSemidef := by
     rw [_hQC]; simpa [Matrix.mul_one] using lqr_psd_conj PosSemidef.one C
-  have hstab := (ihlqr_stabilizing_solution A B Q R C _hR _hQC _hAB _hAC P _hP).1.1
+  have hstab := (ihlqr_stabilizing_solution A B Q R C _hR _hQC _hAB _hAC P _hP).1
   obtain ⟨-, -, -, -, P0, hP0, hP0psd, hdare, -, -,
       -⟩ := riccatiSeq_tendsto_dare A B Q R hQ _hR _hAB
   obtain rfl : P = P0 := tendsto_nhds_unique _hP hP0
@@ -1586,6 +1550,7 @@ open Matrix MeasureTheory intervalIntegral Filter Topology
 open scoped Matrix
 
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 attribute [-simp] Matrix.transpose_of
 open Polynomial
@@ -1596,6 +1561,7 @@ open Matrix MeasureTheory intervalIntegral Filter Topology Polynomial
 open scoped Matrix
 
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
 
 /-! ## The chapter 21 results, one theorem per part (the infinite-horizon LQR problem, finite
 cost, stabilizing feedbacks)
@@ -1891,6 +1857,7 @@ open Matrix MeasureTheory intervalIntegral Filter Topology
 open scoped Matrix
 
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 attribute [-simp] Matrix.transpose_of
 open Polynomial
@@ -1901,6 +1868,7 @@ open Matrix MeasureTheory intervalIntegral Filter Topology Polynomial
 open scoped Matrix
 
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
 
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
@@ -2423,6 +2391,7 @@ open Matrix MeasureTheory intervalIntegral Filter Topology
 open scoped Matrix
 
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 attribute [-simp] Matrix.transpose_of
 open Polynomial
@@ -2433,6 +2402,7 @@ open Matrix MeasureTheory intervalIntegral Filter Topology Polynomial
 open scoped Matrix
 
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
 
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
@@ -2501,17 +2471,16 @@ theorem isStabilizingDARESolution_of_tendsto_riccati (A : Matrix (Fin n) (Fin n)
     (hAB : IsStabilizableDT A B) (hAC : IsDetectableDT A C) (P : Matrix (Fin n) (Fin n) ℝ)
     (hP : Tendsto (fun N => (riccatiStep A B Q R)^[N] 0) atTop (𝓝 P)) :
     IsStabilizingDARESolution A B Q R P :=
-  (ihlqr_stabilizing_solution A B Q R C hR hQC hAB hAC P hP).1.1
+  (ihlqr_stabilizing_solution A B Q R C hR hQC hAB hAC P hP).1
 
 -- The optimal closed loop is exponentially stable
 /-- Let `Q = CᵀC`, `R > 0`, `(A, B)` stabilizable and `(A, C)` detectable, and let `P` be the
 limit of the Riccati iterates `P^{(N)} = (riccatiStep A B Q R)^[N] 0`. Then the closed loop
-`x(t + 1) = (A + BK)x(t)`, `K = -(R + BᵀPB)⁻¹BᵀPA` (`lqrGain`), is exponentially stable on `ℝⁿ`
-(`IsExponentiallyStableDT` of `y ↦ (A + BK)y`).
+`x(t + 1) = (A + BK)x(t)`, `K = -(R + BᵀPB)⁻¹BᵀPA` (`lqrGain`), is globally exponentially stable.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 21.2. -/
-@[blueprint "thm:isExponentiallyStableDT-of-tendsto-riccati"
+@[blueprint "thm:globallyExponentiallyStable-of-tendsto-riccati"
   (title := "The optimal closed loop is exponentially stable")
   (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$,
     $C \in \mathbb{R}^{p\times n}$, $Q = C^{\mathsf{T}} C$ and
@@ -2520,27 +2489,28 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     be the Riccati step of $A, B, Q, R$ (\cref{def:riccatiStep}), let
     $P \in \mathbb{R}^{n\times n}$ be the limit of the iterates $P^{(N)} = F^N(0)$ as
     $N \to \infty$, and let $K = -(R + B^{\mathsf{T}} PB)^{-1}B^{\mathsf{T}} PA$
-    (\cref{def:lqrGain}). Then the closed loop $x(t+1) = (A + BK)x(t)$ is exponentially stable:
-    there are $M \ge 1$, $\mu > 0$ and $\delta_0 > 0$ such that for every
-    $x_0 \in \mathbb{R}^n$ with $\lVert x_0\rVert_2 < \delta_0$ and every
-    $t \in \{0, 1, 2, \dots\}$,
-    \[
-    \bigl\lVert (A + BK)^t x_0\bigr\rVert_2 \le M e^{-\mu t}\lVert x_0\rVert_2 .
-    \]
+    (\cref{def:lqrGain}). Then the origin of the closed loop $x(t+1) = (A + BK)x(t)$
+    (\cref{def:discreteLTI-toDiscreteSystem}) is globally exponentially stable
+    (\cref{def:discreteSystem-globallyExponentiallyStable}).
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Theorem~21.2.
   -/)
   (proof := /-- By \cref{thm:isStabilizingDARESolution-of-tendsto-riccati}, $A + BK$ is Schur, so
-    there are $c \ge 1$ and $0 < \rho < 1$ with $\lVert (A + BK)^t\rVert_2 \le c\rho^t$ for every
-    $t$. Take $M = c$, $\mu = -\log\rho > 0$ (so $e^{-\mu t} = \rho^t$) and $\delta_0 = 1$. -/)]
-theorem isExponentiallyStableDT_of_tendsto_riccati (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) (hR : R.PosDef) (hQC : Q = Cᵀ * C)
-    (hAB : IsStabilizableDT A B) (hAC : IsDetectableDT A C) (P : Matrix (Fin n) (Fin n) ℝ)
-    (hP : Tendsto (fun N => (riccatiStep A B Q R)^[N] 0) atTop (𝓝 P)) :
-    IsExponentiallyStableDT (fun y => (A + B * lqrGain A B R P) *ᵥ y) Set.univ :=
-  (ihlqr_stabilizing_solution A B Q R C hR hQC hAB hAC P hP).1.2
+    the origin is exponentially stable
+    (\cref{thm:discreteLTI-locallyExponentiallyStable-iff-isSchur}); for a linear system this is
+    global. -/)]
+theorem globallyExponentiallyStable_of_tendsto_riccati (sys : DiscreteLTI (Fin n) (Fin m) (Fin p) ℝ)
+    (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ)
+    (hR : R.PosDef) (hQC : Q = sys.Cᵀ * sys.C)
+    (hAB : IsStabilizableDT sys.A sys.B) (hAC : IsDetectableDT sys.A sys.C)
+    (P : Matrix (Fin n) (Fin n) ℝ)
+    (hP : Tendsto (fun N => (riccatiStep sys.A sys.B Q R)^[N] 0) atTop (𝓝 P)) :
+    (sys.stateFeedback
+    (lqrGain sys.A sys.B R P)).zeroInput.GloballyExponentiallyStable 0 :=
+  (DiscreteLTV.locallyExponentiallyStable_iff_globallyExponentiallyStable _).1
+    ((sys.stateFeedback _).locallyExponentiallyStable_iff_isSchur.2
+      (ihlqr_stabilizing_solution sys.A sys.B Q R sys.C hR hQC hAB hAC P hP).1.2)
 
 -- The limit is the only positive semidefinite DARE solution
 /-- Let `Q = CᵀC`, `R > 0`, `(A, B)` stabilizable and `(A, C)` detectable, and let `P` be the
@@ -2843,6 +2813,7 @@ open Matrix MeasureTheory intervalIntegral Filter Topology
 open scoped Matrix
 
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 attribute [-simp] Matrix.transpose_of
 open Polynomial
@@ -2853,6 +2824,7 @@ open Matrix MeasureTheory intervalIntegral Filter Topology Polynomial
 open scoped Matrix
 
 variable {n m p : ℕ}
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
 
 /-! ## The chapter 21 results, one theorem per part (optimality among stabilizing gains,
 receding-horizon control)

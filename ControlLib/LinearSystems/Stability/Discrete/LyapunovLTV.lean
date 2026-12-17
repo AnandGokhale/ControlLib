@@ -16,7 +16,7 @@ public import Architect
 
 Hespanha's Lyapunov-stability definition for a discrete-time linear time-varying system
 `x(t+1) = A(t) x(t)`, read as *theorems* about the stability predicates of
-`Stability/Discrete/Defs.lean`, applied to the unforced system `s.toDiscreteSystem.zeroInput`.
+`Stability/Discrete/Defs.lean`, applied to the unforced system `s.zeroInput`.
 The discrete-time counterpart of `LinearSystems/Stability/Continuous/LyapunovLTV.lean`.
 
 ## Contents
@@ -51,7 +51,7 @@ variable {X U Y : Type*} [Fintype X] [DecidableEq X] [Fintype U]
 
 /-- A stability margin at `t₀` gives a bound on the state transition matrix there. -/
 private lemma bound_of_margin (s : DiscreteLTV X U Y ℝ) {t₀ : ℕ} {δ : ℝ} (hδ : 0 < δ)
-    (hstab : ∀ φ : ℕ → X → ℝ, s.toDiscreteSystem.zeroInput.IsTrajectoryOn (fun _ => ()) φ
+    (hstab : ∀ φ : ℕ → X → ℝ, s.zeroInput.IsTrajectoryOn (fun _ => ()) φ
       (Ici t₀) → ‖φ t₀ - 0‖ < δ → ∀ t ≥ t₀, ‖φ t - 0‖ < 1) :
     ∀ t ≥ t₀, ∀ x : X → ℝ, ‖discStateTransitionMatrix s.A t t₀ *ᵥ x‖ ≤ 2 / δ * ‖x‖ := by
   intro t ht x
@@ -75,7 +75,7 @@ private lemma bound_of_margin (s : DiscreteLTV X U Y ℝ) {t₀ : ℕ} {δ : ℝ
 private lemma margin_of_bound (s : DiscreteLTV X U Y ℝ) {t₀ : ℕ} {C : ℝ} (hC0 : 0 ≤ C)
     (hC : ∀ t ≥ t₀, ∀ x : X → ℝ, ‖discStateTransitionMatrix s.A t t₀ *ᵥ x‖ ≤ C * ‖x‖)
     {ε : ℝ} :
-    ∀ φ : ℕ → X → ℝ, s.toDiscreteSystem.zeroInput.IsTrajectoryOn (fun _ => ()) φ (Ici t₀) →
+    ∀ φ : ℕ → X → ℝ, s.zeroInput.IsTrajectoryOn (fun _ => ()) φ (Ici t₀) →
       ‖φ t₀ - 0‖ < ε / (C + 1) → ∀ t ≥ t₀, ‖φ t - 0‖ < ε := by
   intro φ hφ hφ0 t ht
   rw [sub_zero] at hφ0 ⊢
@@ -106,7 +106,7 @@ private lemma margin_of_bound (s : DiscreteLTV X U Y ℝ) {t₀ : ℕ} {C : ℝ}
     $\delta = \varepsilon/(C+1)$: a trajectory is its own homogeneous response
     (\cref{thm:eq-discHomogeneousResponse-of-isTrajectoryOn}). -/)]
 theorem stable_iff_boundedStateTransition (s : DiscreteLTV X U Y ℝ) :
-    s.toDiscreteSystem.zeroInput.Stable (0 : X → ℝ) ↔
+    s.zeroInput.Stable (0 : X → ℝ) ↔
       ∀ t₀ : ℕ, ∃ C ≥ (0 : ℝ), ∀ t ≥ t₀, ∀ x : X → ℝ,
         ‖discStateTransitionMatrix s.A t t₀ *ᵥ x‖ ≤ C * ‖x‖ := by
   constructor
@@ -136,7 +136,7 @@ Banach–Steinhaus. -/
     response by $C\|x_0\|$; conversely a family of operators bounded at every point of a Banach
     space is norm-bounded, by the uniform boundedness principle. -/)]
 theorem stable_iff_boundedHomogeneousResponse (s : DiscreteLTV X U Y ℝ) :
-    s.toDiscreteSystem.zeroInput.Stable (0 : X → ℝ) ↔
+    s.zeroInput.Stable (0 : X → ℝ) ↔
       ∀ (t₀ : ℕ) (x₀ : X → ℝ), ∃ C : ℝ, ∀ t ≥ t₀,
         ‖discHomogeneousResponse s.A t₀ x₀ t‖ ≤ C := by
   rw [stable_iff_boundedStateTransition s]
@@ -169,7 +169,7 @@ theorem stable_iff_boundedHomogeneousResponse (s : DiscreteLTV X U Y ℝ) :
   (proof := /-- As \cref{lem:discreteLTV-stable-iff-boundedStateTransition}, with the margin
     and the bound both carried outside the quantifier on $t_0$. -/)]
 theorem uniformlyStable_iff_uniformlyBoundedStateTransition (s : DiscreteLTV X U Y ℝ) :
-    s.toDiscreteSystem.zeroInput.UniformlyStable (0 : X → ℝ) ↔
+    s.zeroInput.UniformlyStable (0 : X → ℝ) ↔
       ∃ C ≥ (0 : ℝ), ∀ (t₀ t : ℕ), t₀ ≤ t → ∀ x : X → ℝ,
         ‖discStateTransitionMatrix s.A t t₀ *ᵥ x‖ ≤ C * ‖x‖ := by
   constructor
@@ -202,7 +202,7 @@ For a linear system the attractivity radius scales away. -/
     conversely every trajectory is a response
     (\cref{thm:eq-discHomogeneousResponse-of-isTrajectoryOn}). -/)]
 theorem locallyAsymptoticallyStable_iff_decayingHomogeneousResponse (s : DiscreteLTV X U Y ℝ) :
-    s.toDiscreteSystem.zeroInput.LocallyAsymptoticallyStable (0 : X → ℝ) ↔
+    s.zeroInput.LocallyAsymptoticallyStable (0 : X → ℝ) ↔
       (∀ (t₀ : ℕ) (x₀ : X → ℝ), ∃ C : ℝ, ∀ t ≥ t₀, ‖discHomogeneousResponse s.A t₀ x₀ t‖ ≤ C) ∧
       (∀ (t₀ : ℕ) (x₀ : X → ℝ), Tendsto (discHomogeneousResponse s.A t₀ x₀) atTop (𝓝 0)) := by
   constructor
@@ -251,7 +251,7 @@ condition, with `0 ≤ ρ < 1`. -/
     state, since a trajectory is its own homogeneous response; conversely the response from
     $x$ is a trajectory. -/)]
 theorem globallyExponentiallyStable_iff_decayingStateTransition (s : DiscreteLTV X U Y ℝ) :
-    s.toDiscreteSystem.zeroInput.GloballyExponentiallyStable (0 : X → ℝ) ↔
+    s.zeroInput.GloballyExponentiallyStable (0 : X → ℝ) ↔
       ∃ c > 0, ∃ ρ : ℝ, 0 ≤ ρ ∧ ρ < 1 ∧ ∀ (t₀ t : ℕ), t₀ ≤ t → ∀ x : X → ℝ,
         ‖discStateTransitionMatrix s.A t t₀ *ᵥ x‖ ≤ c * ρ ^ (t - t₀) * ‖x‖ := by
   constructor
@@ -281,7 +281,7 @@ case: the radius of the local definition carries no information for a linear sys
   (proof := /-- As in the global case; the radius of the local definition is absorbed by the
     scaling argument, and radius $1$ serves in the converse. -/)]
 theorem locallyExponentiallyStable_iff_decayingStateTransition (s : DiscreteLTV X U Y ℝ) :
-    s.toDiscreteSystem.zeroInput.LocallyExponentiallyStable (0 : X → ℝ) ↔
+    s.zeroInput.LocallyExponentiallyStable (0 : X → ℝ) ↔
       ∃ c > 0, ∃ ρ : ℝ, 0 ≤ ρ ∧ ρ < 1 ∧ ∀ (t₀ t : ℕ), t₀ ≤ t → ∀ x : X → ℝ,
         ‖discStateTransitionMatrix s.A t t₀ *ᵥ x‖ ≤ c * ρ ^ (t - t₀) * ‖x‖ := by
   constructor
@@ -318,8 +318,8 @@ omit [DecidableEq X] in
     \cref{thm:discreteLTV-locallyExponentiallyStable-iff-decayingStateTransition} and
     \cref{thm:discreteLTV-globallyExponentiallyStable-iff-decayingStateTransition}. -/)]
 theorem locallyExponentiallyStable_iff_globallyExponentiallyStable (s : DiscreteLTV X U Y ℝ) :
-    s.toDiscreteSystem.zeroInput.LocallyExponentiallyStable (0 : X → ℝ) ↔
-      s.toDiscreteSystem.zeroInput.GloballyExponentiallyStable (0 : X → ℝ) := by
+    s.zeroInput.LocallyExponentiallyStable (0 : X → ℝ) ↔
+      s.zeroInput.GloballyExponentiallyStable (0 : X → ℝ) := by
   classical
   exact (locallyExponentiallyStable_iff_decayingStateTransition s).trans
     (globallyExponentiallyStable_iff_decayingStateTransition s).symm
@@ -339,7 +339,7 @@ some initial condition has an unbounded homogeneous response. -/
   (proof := /-- The negation of
     \cref{thm:discreteLTV-stable-iff-boundedHomogeneousResponse}. -/)]
 theorem unstable_iff_unboundedHomogeneousResponse (s : DiscreteLTV X U Y ℝ) :
-    s.toDiscreteSystem.zeroInput.Unstable (0 : X → ℝ) ↔
+    s.zeroInput.Unstable (0 : X → ℝ) ↔
       ∃ (t₀ : ℕ) (x₀ : X → ℝ), ∀ C : ℝ, ∃ t ≥ t₀,
         C < ‖discHomogeneousResponse s.A t₀ x₀ t‖ := by
   rw [DiscreteSystem.unstable_iff_not_stable, stable_iff_boundedHomogeneousResponse s]
