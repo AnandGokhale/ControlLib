@@ -116,6 +116,16 @@ abbrev outputMap (s : DiscreteLTV X U Y 𝕜) (u : ℕ → U → 𝕜) : ℕ →
 @[simp] lemma outputMap_apply (s : DiscreteLTV X U Y 𝕜) (u : ℕ → U → 𝕜) (k : ℕ)
     (z : X → 𝕜) : s.outputMap u k z = s.C k *ᵥ z + s.D k *ᵥ u k := rfl
 
+/-- The *unforced* system `x(k+1) = A(k) x(k)`, `y(k) = C(k) x(k)`: the input held at `0`
+(`DiscreteSystem.zeroInput`).  Stability of a linear system is stability of this system. -/
+@[blueprint "def:discreteLTV-zeroInput"
+  (title := "The unforced system of a discrete-time LTV system")
+  (statement := /-- The system $x(k+1) = A(k)x(k)$, $y(k) = C(k)x(k)$: the unforced system
+    (\cref{def:discreteSystem-zeroInput}) of \cref{def:discreteLTV-toDiscreteSystem}.  Stability
+    of a discrete-time LTV system means stability of this system. -/)]
+abbrev zeroInput (s : DiscreteLTV X U Y 𝕜) : DiscreteSystem (X → 𝕜) Unit (Y → 𝕜) :=
+  s.toDiscreteSystem.zeroInput
+
 /-- With the input switched off the state equation is `x(k+1) = A(k) x(k)`. -/
 @[simp, blueprint "lem:discreteLTV-vectorField-zero-input"
   (title := "The unforced state equation of a discrete-time LTV system")
@@ -277,6 +287,16 @@ abbrev vectorField (sys : DiscreteLTI X U Y 𝕜) (u : ℕ → U → 𝕜) : ℕ
 /-- The output equation, `(k, z) ↦ C z + D u(k)`. -/
 abbrev outputMap (sys : DiscreteLTI X U Y 𝕜) (u : ℕ → U → 𝕜) : ℕ → (X → 𝕜) → (Y → 𝕜) :=
   sys.toLTV.outputMap u
+
+/-- The *unforced* system `x(k+1) = A x(k)`, `y(k) = C x(k)`: the input held at `0`.  Stability of
+an LTI system is stability of this system. -/
+@[blueprint "def:discreteLTI-zeroInput"
+  (title := "The unforced system of a discrete-time LTI system")
+  (statement := /-- The system $x(k+1) = Ax(k)$, $y(k) = Cx(k)$: the unforced system
+    (\cref{def:discreteLTV-zeroInput}) of \cref{def:discreteLTI-toLTV}.  Stability of a
+    discrete-time LTI system means stability of this system. -/)]
+abbrev zeroInput (sys : DiscreteLTI X U Y 𝕜) : DiscreteSystem (X → 𝕜) Unit (Y → 𝕜) :=
+  sys.toLTV.zeroInput
 
 /-- `x` is a trajectory of the LTI system `sys` under the input `u` on the set `I`. -/
 abbrev IsTrajectoryOn (sys : DiscreteLTI X U Y 𝕜) (u : ℕ → U → 𝕜) (x : ℕ → X → 𝕜)

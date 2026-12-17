@@ -44,8 +44,6 @@ open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- Helper (no book label): a real matrix with `n` rows has rank `n` iff it is onto. -/
@@ -183,8 +181,6 @@ open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 variable {ι κ : Type*} [Fintype ι] [Fintype κ]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
@@ -424,8 +420,6 @@ open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- For a matrix `J` in Jordan form (`IsJordanForm`) and `μ ∈ ℂ`, the indices of the last rows
@@ -461,8 +455,6 @@ open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- Helper (no book label): the continuous linear map `M ↦ xᵀ M C`. -/
@@ -487,8 +479,6 @@ open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- Helper. -/
@@ -529,8 +519,6 @@ open Matrix MeasureTheory intervalIntegral Filter Topology
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 variable {ι κ : Type*} [Fintype ι] [Fintype κ]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
@@ -3716,8 +3704,6 @@ open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- The input matrix `B_c = (0, …, 0, β₀)ᵀ` of the controllable canonical (companion) form. It is
@@ -3809,8 +3795,6 @@ open Matrix MeasureTheory intervalIntegral Filter Topology Set
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- Helper (no book label, l22:thm:finite): a nonnegative integrand with zero integral over
@@ -3856,8 +3840,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 variable {ι κ : Type*} [Fintype ι] [Fintype κ]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
@@ -4372,8 +4354,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 variable {ι κ : Type*} [Fintype ι] [Fintype κ]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
@@ -4605,8 +4585,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 variable {ι κ : Type*} [Fintype ι] [Fintype κ]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 

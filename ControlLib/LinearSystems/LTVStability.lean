@@ -22,12 +22,13 @@ continuous on `[0, ∞)`; the integral criterion; time-varying quadratic Lyapuno
 converse Lyapunov theorem and robustness to perturbations; periodic systems and the monodromy
 matrix; discrete-time LTV systems.
 
-The stability notions are those of `ContinuousSystem` and `DiscreteSystem`, applied to the system
-`sys` under zero input, whose state matrices are given by `hsys : ∀ t, sys.A t = (A t).toCLM`
-(respectively `hsys : ∀ k, sys.A k = A k`); solutions are its trajectories. The characterizations
-are those of `Stability/Continuous/LyapunovLTV.lean` and `Stability/Discrete/LyapunovLTV.lean`,
-restated for `stateTransitionMatrix` and `dtSTM` in the induced 2-norm; everything else is derived
-from them.
+The stability notions are those of `ContinuousSystem` and `DiscreteSystem`, applied to the unforced
+system `sys.zeroInput` of a linear system `sys`; `sys.stateMatrix` is its `A(t)` and
+`sys.transitionMatrix` its `Φ(t, t₀)`. In discrete time `A` is a function on `ℤ`, as in `dtSTM`, and
+`hsys : ∀ k : ℕ, sys.A k = A k` says that it extends the coefficients of `sys`. The
+characterizations are those of `Stability/Continuous/LyapunovLTV.lean` and
+`Stability/Discrete/LyapunovLTV.lean`, restated for `stateTransitionMatrix` and `dtSTM` in the
+induced 2-norm; everything else is derived from them.
 -/
 
 @[expose] public section
@@ -42,8 +43,6 @@ open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 variable {ι κ : Type*} [Fintype ι] [Fintype κ]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
@@ -74,9 +73,8 @@ open Matrix intervalIntegral Filter Topology VectorNorm
 open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
-variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
+variable {U Y : Type*} [NormedAddCommGroup U] [NormedSpace ℝ U] [NormedAddCommGroup Y]
+  [NormedSpace ℝ Y]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- The matrix function `P(t)`, `t ≥ 0`, is uniformly bounded and positive definite: `P(t)` is
@@ -114,12 +112,11 @@ def IsUniformlyBoundedPosDef {𝕋 : Type*} [LE 𝕋] [Zero 𝕋] (P : 𝕋 → 
 /-- Helper (l11:thm:uniform): `‖x(t)‖₂ ≤ ‖Φ(t, t₀)‖₂‖x(t₀)‖₂` for every trajectory on
 `[t₀, ∞)`. -/
 theorem lpNorm_two_ltvSolution_le
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) {t₀ : ℝ} (ht₀ : 0 ≤ t₀) {x : ℝ → Fin n → ℝ}
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn (Set.Ici 0) sys.A) {t₀ : ℝ} (ht₀ : 0 ≤ t₀) {x : ℝ → Fin n → ℝ}
     (hx : sys.IsTrajectoryOn 0 x (Set.Ici t₀)) {t : ℝ} (ht : t₀ ≤ t) :
-    lpNorm ℝ 2 (x t) ≤ (lpNorm ℝ 2).opNorm (stateTransitionMatrix A t t₀) * lpNorm ℝ 2 (x t₀) := by
-  rw [ltvSolution_eq_stateTransitionMatrix_mulVec hsys Set.ordConnected_Ici
+    lpNorm ℝ 2 (x t) ≤ (lpNorm ℝ 2).opNorm (sys.transitionMatrix t t₀) * lpNorm ℝ 2 (x t₀) := by
+  rw [ltvSolution_eq_stateTransitionMatrix_mulVec sys Set.ordConnected_Ici
     (hA.mono (Set.Ici_subset_Ici.2 ht₀)) Set.self_mem_Ici hx ht]
   exact le_opNorm _ _ _
 
@@ -136,15 +133,14 @@ theorem lpNorm_two_ltvSolution_le
   (proof := /-- Apply the bound to the trajectory $x(t) = \Phi(t, t_0)v$, which starts at $v$, for
     every $v \in \mathbb{R}^n$. -/)]
 theorem opNorm_two_stateTransitionMatrix_le_of_isTrajectoryOn
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) {t₀ t c : ℝ} (ht₀ : 0 ≤ t₀) (hc : 0 ≤ c)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn (Set.Ici 0) sys.A) {t₀ t c : ℝ} (ht₀ : 0 ≤ t₀) (hc : 0 ≤ c)
     (h : ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 x (Set.Ici t₀) →
       lpNorm ℝ 2 (x t) ≤ c * lpNorm ℝ 2 (x t₀)) :
-    (lpNorm ℝ 2).opNorm (stateTransitionMatrix A t t₀) ≤ c :=
+    (lpNorm ℝ 2).opNorm (sys.transitionMatrix t t₀) ≤ c :=
   opNorm_le_bound _ _ hc fun v => by
     simpa [stateTransitionMatrix_self] using
-      h _ (isTrajectoryOn_mulVec_of_col (stateTransitionMatrix_isTrajectoryOn hsys
+      h _ (isTrajectoryOn_mulVec_of_col (stateTransitionMatrix_isTrajectoryOn sys
         Set.ordConnected_Ici (hA.mono (Set.Ici_subset_Ici.2 ht₀)) Set.self_mem_Ici) v)
 
 /-- Helper (l11:thm:ues): `‖M‖₂ ≤ √n ‖M‖∞` (the local `linftyOp` norm). -/
@@ -344,15 +340,14 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     a multiple of $1/\delta$ for all $t \ge t_0$
     (\cref{lem:continuousLTV-stable-iff-boundedStateTransition}). -/)]
 theorem stable_iff_opNorm_two_stateTransitionMatrix_le
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) :
-    sys.toContinuousSystem.zeroInput.Stable 0 ↔
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn (Set.Ici 0) sys.A) :
+    sys.zeroInput.Stable 0 ↔
       ∀ t₀ : ℝ, 0 ≤ t₀ → ∃ γ : ℝ, ∀ t, t₀ ≤ t →
-        (lpNorm ℝ 2).opNorm (stateTransitionMatrix A t t₀) ≤ γ := by
+        (lpNorm ℝ 2).opNorm (sys.transitionMatrix t t₀) ≤ γ := by
   rw [stable_iff_boundedStateTransition _
-    (hA.locallyIntegrableOn_stateOperator hsys Set.ordConnected_Ici)]
-  simp only [ContinuousLTV.stateTransition_eq_toCLM hsys, Matrix.toCLM_apply]
+    (hA.locallyIntegrableOn Set.ordConnected_Ici)]
+  simp only [ContinuousLTV.stateTransition_eq_toCLM sys, Matrix.toCLM_apply]
   refine forall₂_congr fun t₀ _ => ⟨?_, ?_⟩
   · rintro ⟨C, hC, h⟩
     exact ⟨Real.sqrt n * C, fun t ht => opNorm_two_le_of_norm_mulVec_le hC (h t ht)⟩
@@ -397,15 +392,14 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     for all $t \ge t_0 \ge 0$, and the bound does not depend on $t_0$
     (\cref{thm:continuousLTV-uniformlyStable-iff-uniformlyBoundedStateTransition}). -/)]
 theorem uniformlyStable_iff_opNorm_two_stateTransitionMatrix_le
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) :
-    sys.toContinuousSystem.zeroInput.UniformlyStable 0 ↔
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn (Set.Ici 0) sys.A) :
+    sys.zeroInput.UniformlyStable 0 ↔
       ∃ γ : ℝ, ∀ t₀ t : ℝ, 0 ≤ t₀ → t₀ ≤ t →
-        (lpNorm ℝ 2).opNorm (stateTransitionMatrix A t t₀) ≤ γ := by
+        (lpNorm ℝ 2).opNorm (sys.transitionMatrix t t₀) ≤ γ := by
   rw [uniformlyStable_iff_uniformlyBoundedStateTransition _
-    (hA.locallyIntegrableOn_stateOperator hsys Set.ordConnected_Ici)]
-  simp only [ContinuousLTV.stateTransition_eq_toCLM hsys, Matrix.toCLM_apply]
+    (hA.locallyIntegrableOn Set.ordConnected_Ici)]
+  simp only [ContinuousLTV.stateTransition_eq_toCLM sys, Matrix.toCLM_apply]
   constructor
   · rintro ⟨C, hC, h⟩
     exact ⟨Real.sqrt n * C, fun t₀ t ht₀ ht => opNorm_two_le_of_norm_mulVec_le hC (h t₀ ht₀ t ht)⟩
@@ -443,14 +437,13 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \le \lVert \Phi(t, t_0)\rVert_2\,\lVert x(t_0)\rVert_2 \le \gamma\,\lVert x(t_0)\rVert_2 .
     \] -/)]
 theorem lpNorm_two_ltvSolution_le_mul_of_opNorm_two_stateTransitionMatrix_le
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) (γ : ℝ)
-    (hγ : ∀ t₀ t : ℝ, 0 ≤ t₀ → t₀ ≤ t → (lpNorm ℝ 2).opNorm (stateTransitionMatrix A t t₀) ≤ γ) :
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn (Set.Ici 0) sys.A) (γ : ℝ)
+    (hγ : ∀ t₀ t : ℝ, 0 ≤ t₀ → t₀ ≤ t → (lpNorm ℝ 2).opNorm (sys.transitionMatrix t t₀) ≤ γ) :
     ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ x : ℝ → Fin n → ℝ,
       sys.IsTrajectoryOn 0 x (Set.Ici t₀) →
         ∀ t, t₀ ≤ t → lpNorm ℝ 2 (x t) ≤ γ * lpNorm ℝ 2 (x t₀) :=
-  fun t₀ ht₀ _ hx t ht => (lpNorm_two_ltvSolution_le hsys hA ht₀ hx ht).trans
+  fun t₀ ht₀ _ hx t ht => (lpNorm_two_ltvSolution_le sys hA ht₀ hx ht).trans
     (mul_le_mul_of_nonneg_right (hγ t₀ t ht₀ ht) (apply_nonneg _ _))
 
 /-- For `A` piecewise continuous on `[0, ∞)`, the origin of `ẋ = A(t)x` is globally exponentially
@@ -489,15 +482,14 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     (\cref{thm:continuousLTV-globallyExponentiallyStable-iff-decayingStateTransition}) and
     $\lVert\cdot\rVert_2$ are equivalent, which changes the constant and not the rate $\mu$. -/)]
 theorem globallyExponentiallyStable_iff_exists_opNorm_two_stateTransitionMatrix_le
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) :
-    sys.toContinuousSystem.zeroInput.GloballyExponentiallyStable 0 ↔
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn (Set.Ici 0) sys.A) :
+    sys.zeroInput.GloballyExponentiallyStable 0 ↔
       ∃ M μ : ℝ, 0 < μ ∧ ∀ t τ : ℝ, 0 ≤ τ → τ ≤ t →
-        (lpNorm ℝ 2).opNorm (stateTransitionMatrix A t τ) ≤ M * Real.exp (-μ * (t - τ)) := by
+        (lpNorm ℝ 2).opNorm (sys.transitionMatrix t τ) ≤ M * Real.exp (-μ * (t - τ)) := by
   rw [globallyExponentiallyStable_iff_decayingStateTransition _
-    (hA.locallyIntegrableOn_stateOperator hsys Set.ordConnected_Ici)]
-  simp only [ContinuousLTV.stateTransition_eq_toCLM hsys, Matrix.toCLM_apply]
+    (hA.locallyIntegrableOn Set.ordConnected_Ici)]
+  simp only [ContinuousLTV.stateTransition_eq_toCLM sys, Matrix.toCLM_apply]
   constructor
   · rintro ⟨k, hk, μ, hμ, h⟩
     refine ⟨Real.sqrt n * k, μ, hμ, fun t τ hτ ht => ?_⟩
@@ -508,7 +500,7 @@ theorem globallyExponentiallyStable_iff_exists_opNorm_two_stateTransitionMatrix_
       (norm_mulVec_le_card_mul_opNorm_two _ x).trans
         (mul_le_mul_of_nonneg_right ?_ (norm_nonneg x))⟩
     have hE := Real.exp_pos (-μ * (t - τ))
-    calc n * (lpNorm ℝ 2).opNorm (stateTransitionMatrix A t τ)
+    calc n * (lpNorm ℝ 2).opNorm (sys.transitionMatrix t τ)
         ≤ n * (|M| * Real.exp (-μ * (t - τ))) := by
           gcongr
           exact (h t τ hτ ht).trans (by gcongr; exact le_abs_self M)
@@ -542,13 +534,12 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Conversely, if $\lVert \Phi(t, t_0)\rVert_2 \le Me^{-\mu(t - t_0)}$, then also
     $\lVert \Phi(t, t_0)\rVert_2 \le \max(M, 1)e^{-\mu(t - t_0)}$, and $\max(M, 1) \ge 1$. -/)]
 theorem globallyExponentiallyStable_iff_opNorm_two_stateTransitionMatrix_le
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) :
-    sys.toContinuousSystem.zeroInput.GloballyExponentiallyStable 0 ↔
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn (Set.Ici 0) sys.A) :
+    sys.zeroInput.GloballyExponentiallyStable 0 ↔
       ∃ M ≥ (1 : ℝ), ∃ μ > (0 : ℝ), ∀ t₀ t : ℝ, 0 ≤ t₀ → t₀ ≤ t →
-        (lpNorm ℝ 2).opNorm (stateTransitionMatrix A t t₀) ≤ M * Real.exp (-μ * (t - t₀)) := by
-  rw [globallyExponentiallyStable_iff_exists_opNorm_two_stateTransitionMatrix_le hsys hA]
+        (lpNorm ℝ 2).opNorm (sys.transitionMatrix t t₀) ≤ M * Real.exp (-μ * (t - t₀)) := by
+  rw [globallyExponentiallyStable_iff_exists_opNorm_two_stateTransitionMatrix_le sys hA]
   constructor
   · rintro ⟨M, μ, hμ, h⟩
     refine ⟨max M 1, le_max_right _ _, μ, hμ, fun t₀ t ht₀ ht => (h t t₀ ht₀ ht).trans ?_⟩
@@ -585,23 +576,22 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     for every $v$; taking $v$ the standard basis vectors, this is the same as every column, and
     hence every entry, of $\Phi(t, t_0)$ tending to $0$. -/)]
 theorem globallyAsymptoticallyStable_iff_stateTransitionMatrix_tendsto
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) :
-    sys.toContinuousSystem.zeroInput.GloballyAsymptoticallyStable 0 ↔
-      sys.toContinuousSystem.zeroInput.Stable 0 ∧
-        ∀ t₀ : ℝ, 0 ≤ t₀ → Tendsto (fun t => stateTransitionMatrix A t t₀) atTop (𝓝 0) := by
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn (Set.Ici 0) sys.A) :
+    sys.zeroInput.GloballyAsymptoticallyStable 0 ↔
+      sys.zeroInput.Stable 0 ∧
+        ∀ t₀ : ℝ, 0 ≤ t₀ → Tendsto (fun t => sys.transitionMatrix t t₀) atTop (𝓝 0) := by
   constructor
   · rintro ⟨hs, ht⟩
     refine ⟨hs, fun t₀ ht₀ => tendsto_pi_nhds.2 fun i => tendsto_pi_nhds.2 fun j => ?_⟩
     have h := (ht t₀ ht₀).2 _
-      (isTrajectoryOn_mulVec_of_col (stateTransitionMatrix_isTrajectoryOn hsys
+      (isTrajectoryOn_mulVec_of_col (stateTransitionMatrix_isTrajectoryOn sys
         Set.ordConnected_Ici (hA.mono (Set.Ici_subset_Ici.2 ht₀)) Set.self_mem_Ici) (Pi.single j 1))
           trivial
     simpa using tendsto_pi_nhds.1 h i
   · rintro ⟨hs, ht⟩
     refine ⟨hs, fun t₀ ht₀ => ⟨sys.isForwardCompleteOn (u := 0)
-      ((hA.mono (Set.Ici_subset_Ici.2 ht₀)).locallyIntegrableOn_stateOperator hsys
+      ((hA.mono (Set.Ici_subset_Ici.2 ht₀)).locallyIntegrableOn
       Set.ordConnected_Ici)
       (by simpa using locallyIntegrableOn_const 0) _, fun x hx _ => ?_⟩⟩
     have h := ((continuous_id.matrix_mulVec
@@ -609,7 +599,7 @@ theorem globallyAsymptoticallyStable_iff_stateTransitionMatrix_tendsto
     simp only [id_eq, Matrix.zero_mulVec] at h
     refine h.congr' ?_
     filter_upwards [eventually_ge_atTop t₀] with t htt
-    exact (ltvSolution_eq_stateTransitionMatrix_mulVec hsys Set.ordConnected_Ici
+    exact (ltvSolution_eq_stateTransitionMatrix_mulVec sys Set.ordConnected_Ici
       (hA.mono (Set.Ici_subset_Ici.2 ht₀)) Set.self_mem_Ici hx htt).symm
 
 /-- For `A` piecewise continuous on `[0, ∞)`, the origin of `ẋ = A(t)x` is uniformly
@@ -644,28 +634,26 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \lVert \Phi(t, t_0)\rVert \le \gamma\,2^{-k} \le 2\gamma\,e^{-\frac{\ln 2}{T}(t - t_0)} .
     \] -/)]
 theorem uniformlyAsymptoticallyStable_iff_globallyExponentiallyStable
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) :
-    sys.toContinuousSystem.zeroInput.UniformlyAsymptoticallyStable 0 ↔
-      sys.toContinuousSystem.zeroInput.GloballyExponentiallyStable 0 :=
-  have hA' := hA.locallyIntegrableOn_stateOperator hsys Set.ordConnected_Ici
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn (Set.Ici 0) sys.A) :
+    sys.zeroInput.UniformlyAsymptoticallyStable 0 ↔
+      sys.zeroInput.GloballyExponentiallyStable 0 :=
+  have hA' := hA.locallyIntegrableOn Set.ordConnected_Ici
   (uniformlyAsymptoticallyStable_iff_decayingStateTransition _ hA').trans
     (globallyExponentiallyStable_iff_decayingStateTransition _ hA').symm
 
 /-- Helper (l11:thm:uasues): a uniform bound `‖Φ(t, t₀)‖₂ ≤ γ` and a uniform time `T > 0` after
 which `‖Φ(t, t₀)‖₂ ≤ 1/2` make the origin globally exponentially stable. -/
 private theorem globallyExponentiallyStable_of_opNorm_two_le_half
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) {γ T : ℝ} (hT : 0 < T)
-    (hγ : ∀ t₀ t : ℝ, 0 ≤ t₀ → t₀ ≤ t → (lpNorm ℝ 2).opNorm (stateTransitionMatrix A t t₀) ≤ γ)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn (Set.Ici 0) sys.A) {γ T : ℝ} (hT : 0 < T)
+    (hγ : ∀ t₀ t : ℝ, 0 ≤ t₀ → t₀ ≤ t → (lpNorm ℝ 2).opNorm (sys.transitionMatrix t t₀) ≤ γ)
     (hh : ∀ t₀ t : ℝ, 0 ≤ t₀ → t₀ + T ≤ t →
-      (lpNorm ℝ 2).opNorm (stateTransitionMatrix A t t₀) ≤ 1 / 2) :
-    sys.toContinuousSystem.zeroInput.GloballyExponentiallyStable 0 :=
-  (globallyExponentiallyStable_iff_exists_opNorm_two_stateTransitionMatrix_le hsys hA).2
+      (lpNorm ℝ 2).opNorm (sys.transitionMatrix t t₀) ≤ 1 / 2) :
+    sys.zeroInput.GloballyExponentiallyStable 0 :=
+  (globallyExponentiallyStable_iff_exists_opNorm_two_stateTransitionMatrix_le sys hA).2
     ⟨2 * γ, Real.log 2 / T, div_pos (Real.log_pos one_lt_two) hT, fun t τ hτ ht =>
-      stateTransitionMatrix_exp_bound_of_half hA hT hγ hh τ t hτ ht⟩
+      stateTransitionMatrix_exp_bound_of_half hA.stateMatrix hT hγ hh τ t hτ ht⟩
 
 /-- For `A` piecewise continuous on `[0, ∞)`, the origin of `ẋ = A(t)x` is uniformly
 asymptotically stable iff it is uniformly stable and `sup_{t₀ ≥ 0} ‖Φ(t₀ + s, t₀)‖₂ → 0` as
@@ -704,20 +692,19 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     composition rule $\Phi$ halves over every interval of length $T$, so it decays exponentially,
     uniformly in $t_0$. -/)]
 theorem uniformlyAsymptoticallyStable_iff_iSup_stateTransitionMatrix_tendsto
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) :
-    sys.toContinuousSystem.zeroInput.UniformlyAsymptoticallyStable 0 ↔
-      sys.toContinuousSystem.zeroInput.UniformlyStable 0 ∧
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn (Set.Ici 0) sys.A) :
+    sys.zeroInput.UniformlyAsymptoticallyStable 0 ↔
+      sys.zeroInput.UniformlyStable 0 ∧
         Tendsto (fun s => ⨆ t₀ : Set.Ici (0 : ℝ),
-          (lpNorm ℝ 2).opNorm (stateTransitionMatrix A (t₀.1 + s) t₀.1)) atTop (𝓝 0) := by
+          (lpNorm ℝ 2).opNorm (sys.transitionMatrix (t₀.1 + s) t₀.1)) atTop (𝓝 0) := by
   have : Nonempty (Set.Ici (0 : ℝ)) := ⟨⟨0, Set.self_mem_Ici⟩⟩
   constructor
   · intro h
     refine ⟨h.1, ?_⟩
     obtain ⟨M, -, μ, hμ, hΦ⟩ :=
-      (globallyExponentiallyStable_iff_opNorm_two_stateTransitionMatrix_le hsys hA).1
-        ((uniformlyAsymptoticallyStable_iff_globallyExponentiallyStable hsys hA).1 h)
+      (globallyExponentiallyStable_iff_opNorm_two_stateTransitionMatrix_le sys hA).1
+        ((uniformlyAsymptoticallyStable_iff_globallyExponentiallyStable sys hA).1 h)
     have hlim : Tendsto (fun s => M * Real.exp (-μ * s)) atTop (𝓝 0) := by
       simpa using (Real.tendsto_exp_atBot.comp
         (tendsto_id.const_mul_atTop_of_neg (neg_neg_of_pos hμ))).const_mul M
@@ -726,14 +713,14 @@ theorem uniformlyAsymptoticallyStable_iff_iSup_stateTransitionMatrix_tendsto
     filter_upwards [eventually_ge_atTop 0] with s hs
     exact ciSup_le fun t₀ => by simpa using hΦ t₀.1 (t₀.1 + s) t₀.2 (by linarith)
   · rintro ⟨hus, ht⟩
-    obtain ⟨γ, hγ⟩ := (uniformlyStable_iff_opNorm_two_stateTransitionMatrix_le hsys hA).1 hus
+    obtain ⟨γ, hγ⟩ := (uniformlyStable_iff_opNorm_two_stateTransitionMatrix_le sys hA).1 hus
     obtain ⟨R, hR⟩ := eventually_atTop.1 (ht.eventually (gt_mem_nhds one_half_pos))
-    refine (uniformlyAsymptoticallyStable_iff_globallyExponentiallyStable hsys hA).2
-      (globallyExponentiallyStable_of_opNorm_two_le_half hsys hA
+    refine (uniformlyAsymptoticallyStable_iff_globallyExponentiallyStable sys hA).2
+      (globallyExponentiallyStable_of_opNorm_two_le_half sys hA
         (lt_max_of_lt_right one_pos : 0 < max R 1) hγ fun t₀ t ht₀ htR => ?_)
     have hs : max R 1 ≤ t - t₀ := by linarith
     have hbdd : BddAbove (Set.range fun u : Set.Ici (0 : ℝ) =>
-        (lpNorm ℝ 2).opNorm (stateTransitionMatrix A (u.1 + (t - t₀)) u.1)) := by
+        (lpNorm ℝ 2).opNorm (sys.transitionMatrix (u.1 + (t - t₀)) u.1)) := by
       refine ⟨γ, ?_⟩
       rintro _ ⟨u, rfl⟩
       exact hγ u.1 _ u.2 (by linarith [le_max_right R 1])
@@ -824,17 +811,16 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $\lVert \Phi(t, \tau)\rVert_2 \le 2(1 + \alpha\beta)e^{-\frac{\ln 2}{T}(t - \tau)}$, and
     \cref{thm:globallyExponentiallyStable-iff-opNorm-two-stateTransitionMatrix-le} applies. -/)]
 theorem globallyExponentiallyStable_iff_integral_opNorm_two_stateTransitionMatrix_le
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) (α : ℝ)
-    (hα : ∀ t, 0 ≤ t → (lpNorm ℝ 2).opNorm (A t) ≤ α) :
-    sys.toContinuousSystem.zeroInput.GloballyExponentiallyStable 0 ↔
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn (Set.Ici 0) sys.A) (α : ℝ)
+    (hα : ∀ t, 0 ≤ t → (lpNorm ℝ 2).opNorm (sys.stateMatrix t) ≤ α) :
+    sys.zeroInput.GloballyExponentiallyStable 0 ↔
       ∃ β : ℝ, ∀ t₀ t : ℝ, 0 ≤ t₀ → t₀ ≤ t →
-        (∫ τ in t₀..t, (lpNorm ℝ 2).opNorm (stateTransitionMatrix A t τ)) ≤ β := by
-  have hII := intervalIntegrable_opNorm_two_stateTransitionMatrix A hA
+        (∫ τ in t₀..t, (lpNorm ℝ 2).opNorm (sys.transitionMatrix t τ)) ≤ β := by
+  have hII := intervalIntegrable_opNorm_two_stateTransitionMatrix sys.stateMatrix hA.stateMatrix
   refine ⟨fun h => ?_, fun ⟨β, hβ⟩ => ?_⟩
   · obtain ⟨M, hM, μ, hμ, hΦ⟩ :=
-      (globallyExponentiallyStable_iff_opNorm_two_stateTransitionMatrix_le hsys hA).1 h
+      (globallyExponentiallyStable_iff_opNorm_two_stateTransitionMatrix_le sys hA).1 h
     refine ⟨M / μ, fun t₀ t ht₀ ht => ?_⟩
     have hd : ∀ τ ∈ Set.uIcc t₀ t, HasDerivAt (fun s => M / μ * Real.exp (-μ * (t - s)))
         (M * Real.exp (-μ * (t - τ))) τ := fun τ _ => by
@@ -852,13 +838,13 @@ theorem globallyExponentiallyStable_iff_integral_opNorm_two_stateTransitionMatri
     have : 0 ≤ M / μ * Real.exp (-μ * (t - t₀)) :=
       mul_nonneg (div_nonneg (by linarith) hμ.le) (Real.exp_pos _).le
     linarith
-  · -- `‖A‖₂ ≤ α'` and `∫ ≤ β'` with nonnegative constants
+  · -- `‖sys.stateMatrix‖₂ ≤ α'` and `∫ ≤ β'` with nonnegative constants
     set α' := max α 0
     set β' := max β 0
-    have hα' : ∀ t, 0 ≤ t → (lpNorm ℝ 2).opNorm (A t) ≤ α' :=
+    have hα' : ∀ t, 0 ≤ t → (lpNorm ℝ 2).opNorm (sys.stateMatrix t) ≤ α' :=
         fun t ht => (hα t ht).trans (le_max_left _ _)
     have hβ' : ∀ t₀ t : ℝ, 0 ≤ t₀ → t₀ ≤ t →
-        (∫ τ in t₀..t, (lpNorm ℝ 2).opNorm (stateTransitionMatrix A t τ)) ≤ β' :=
+        (∫ τ in t₀..t, (lpNorm ℝ 2).opNorm (sys.transitionMatrix t τ)) ≤ β' :=
       fun t₀ t ht₀ ht => (hβ t₀ t ht₀ ht).trans (le_max_left _ _)
     have hα0 : 0 ≤ α' := le_max_right _ _
     have hβ0 : 0 ≤ β' := le_max_right _ _
@@ -866,15 +852,15 @@ theorem globallyExponentiallyStable_iff_integral_opNorm_two_stateTransitionMatri
     have hγ0 : 0 ≤ γ := by positivity
     -- (a) `‖Φ(t, t₀)‖₂ ≤ 1 + αβ`
     have hS := countable_of_locallyFinite
-      (IsPiecewiseContinuousOn.discont_finite (I := Set.Ici (0 : ℝ)) hA)
-    have ha : ∀ t₀ t : ℝ, 0 ≤ t₀ → t₀ ≤ t → (lpNorm ℝ 2).opNorm (stateTransitionMatrix A t t₀) ≤
+      (IsPiecewiseContinuousOn.discont_finite (I := Set.Ici (0 : ℝ)) hA.stateMatrix)
+    have ha : ∀ t₀ t : ℝ, 0 ≤ t₀ → t₀ ≤ t → (lpNorm ℝ 2).opNorm (sys.transitionMatrix t t₀) ≤
         γ := by
       intro t₀ t ht₀ ht
       refine opNorm_le_bound _ _ hγ0 fun v => ?_
       have hsub : Set.Icc t₀ t ⊆ Set.Ici 0 := fun s hs => ht₀.trans hs.1
-      have hA' := hA.locallyIntegrableOn Set.ordConnected_Ici
+      have hA' := hA.stateMatrix.locallyIntegrableOn Set.ordConnected_Ici
       have hsnd := continuousOn_stateTransitionMatrix_snd Set.ordConnected_Ici hA' (ht₀.trans ht)
-      have hfc : ContinuousOn (fun s => stateTransitionMatrix A t s *ᵥ v) (Set.Icc t₀ t) := by
+      have hfc : ContinuousOn (fun s => sys.transitionMatrix t s *ᵥ v) (Set.Icc t₀ t) := by
         have := (hsnd.mono hsub)
         exact continuousOn_pi.2 fun i => by
           simp only [Matrix.mulVec, dotProduct]
@@ -882,26 +868,29 @@ theorem globallyExponentiallyStable_iff_integral_opNorm_two_stateTransitionMatri
             ((continuous_apply k).comp_continuousOn ((continuous_apply i).comp_continuousOn
               this)).mul continuousOn_const
       have hpi : IsPiecewiseContinuousOn (Set.Icc t₀ t)
-          (fun s => -(stateTransitionMatrix A t s *ᵥ (A s *ᵥ v))) :=
-        pwc_comp_triple (hsnd.mono hsub) (hA.mono hsub)
+          (fun s => -(sys.transitionMatrix t s *ᵥ (sys.stateMatrix s *ᵥ v))) :=
+        pwc_comp_triple (hsnd.mono hsub) (hA.stateMatrix.mono hsub)
           (isPiecewiseContinuousOn_of_continuousOn continuousOn_const)
           (φ := fun p : Matrix (Fin n) (Fin n) ℝ × Matrix (Fin n) (Fin n) ℝ × (Fin n → ℝ) =>
             -(p.1 *ᵥ (p.2.1 *ᵥ p.2.2))) (by fun_prop)
-      have hfi : IntervalIntegrable (fun s => -(stateTransitionMatrix A t s *ᵥ (A s *ᵥ v))) volume
+      have hfi : IntervalIntegrable
+        (fun s => -(sys.transitionMatrix t s *ᵥ (sys.stateMatrix s *ᵥ v))) volume
           t₀ t :=
         hpi.intervalIntegrable_vec ht (g := id) continuous_id
       have hftc := integral_eq_of_hasDerivAt_off_countable_of_le
-          (fun s => stateTransitionMatrix A t s *ᵥ v)
-        (fun s => -(stateTransitionMatrix A t s *ᵥ (A s *ᵥ v))) ht hS hfc (fun s hs => ?_) hfi
-      · rw [stateTransitionMatrix_self, Matrix.one_mulVec, intervalIntegral.integral_neg] at hftc
-        have e : stateTransitionMatrix A t t₀ *ᵥ v = v + ∫ s in t₀..t,
-            stateTransitionMatrix A t s *ᵥ (A s *ᵥ v) := by
+          (fun s => sys.transitionMatrix t s *ᵥ v)
+        (fun s => -(sys.transitionMatrix t s *ᵥ (sys.stateMatrix s *ᵥ v))) ht hS hfc
+        (fun s hs => ?_) hfi
+      · rw [ContinuousLTV.transitionMatrix, stateTransitionMatrix_self, Matrix.one_mulVec,
+          intervalIntegral.integral_neg] at hftc
+        have e : sys.transitionMatrix t t₀ *ᵥ v = v + ∫ s in t₀..t,
+            sys.transitionMatrix t s *ᵥ (sys.stateMatrix s *ᵥ v) := by
           have h2 := congrArg Neg.neg hftc
           rw [neg_neg, neg_sub] at h2
           rw [h2]; abel
-        have hI := lpNorm_two_intervalIntegral_le ht (g := fun s => stateTransitionMatrix A t s *ᵥ
-            (A s *ᵥ v))
-          (h := fun s => (lpNorm ℝ 2).opNorm (stateTransitionMatrix A t s) * (α' * lpNorm ℝ 2 v))
+        have hI := lpNorm_two_intervalIntegral_le ht (g := fun s => sys.transitionMatrix t s *ᵥ
+            (sys.stateMatrix s *ᵥ v))
+          (h := fun s => (lpNorm ℝ 2).opNorm (sys.transitionMatrix t s) * (α' * lpNorm ℝ 2 v))
           (fun s hs => (le_opNorm _ _ _).trans (mul_le_mul_of_nonneg_left
             ((le_opNorm _ _ _).trans (mul_le_mul_of_nonneg_right
               (hα' s (ht₀.trans hs.1)) (apply_nonneg _ _))) (opNorm_nonneg _ _)))
@@ -913,7 +902,7 @@ theorem globallyExponentiallyStable_iff_integral_opNorm_two_stateTransitionMatri
           (mul_nonneg hα0 (apply_nonneg (lpNorm ℝ 2 (n := Fin n)) v))
         nlinarith
       · have hs' : s ∈ Set.Ioo t₀ t := hs.1
-        have hAc : ContinuousWithinAt A (Set.Ici 0) s := by
+        have hAc : ContinuousWithinAt sys.stateMatrix (Set.Ici 0) s := by
           by_contra hc; exact hs.2 ⟨ht₀.trans hs'.1.le, hc⟩
         have hN : Set.Ici (0 : ℝ) ∈ 𝓝 s := Ici_mem_nhds (ht₀.trans_lt hs'.1)
         have hd := hasDerivWithinAt_mulVec (hasDerivWithinAt_stateTransitionMatrix_snd
@@ -922,19 +911,20 @@ theorem globallyExponentiallyStable_iff_integral_opNorm_two_stateTransitionMatri
         rw [Matrix.mulVec_zero, add_zero, Matrix.neg_mulVec, ← Matrix.mulVec_mulVec] at hd
         exact hd.hasDerivAt hN
     -- (b) `(t - t₀)‖Φ(t, t₀)‖₂ ≤ βγ`
-    have hb : ∀ t₀ t : ℝ, 0 ≤ t₀ → t₀ < t → (lpNorm ℝ 2).opNorm (stateTransitionMatrix A t t₀) ≤
+    have hb : ∀ t₀ t : ℝ, 0 ≤ t₀ → t₀ < t → (lpNorm ℝ 2).opNorm (sys.transitionMatrix t t₀) ≤
         β' * γ / (t - t₀) := by
       intro t₀ t ht₀ ht
       have hd : 0 < t - t₀ := sub_pos.2 ht
       refine opNorm_le_bound _ _ (by positivity) fun v => ?_
       have hle := intervalIntegral.integral_mono_on ht.le
         (intervalIntegrable_const (μ := volume)
-          (c := lpNorm ℝ 2 (stateTransitionMatrix A t t₀ *ᵥ v)))
+          (c := lpNorm ℝ 2 (sys.transitionMatrix t t₀ *ᵥ v)))
         ((hII t₀ t ht₀ ht.le).mul_const (γ * lpNorm ℝ 2 v))
         (fun τ hτ => by
-          rw [← stateTransitionMatrix_mul
-              (hA.intervalIntegrable (Set.ordConnected_Ici.uIcc_subset ht₀ (ht₀.trans hτ.1)))
-                  (hA.intervalIntegrable
+          rw [ContinuousLTV.transitionMatrix, ← stateTransitionMatrix_mul
+              (hA.stateMatrix.intervalIntegrable
+                (Set.ordConnected_Ici.uIcc_subset ht₀ (ht₀.trans hτ.1)))
+                  (hA.stateMatrix.intervalIntegrable
                       (Set.ordConnected_Ici.uIcc_subset (ht₀.trans hτ.1) (ht₀.trans ht.le))),
             ← Matrix.mulVec_mulVec]
           refine (le_opNorm _ _ _).trans (mul_le_mul_of_nonneg_left ?_
@@ -949,13 +939,13 @@ theorem globallyExponentiallyStable_iff_integral_opNorm_two_stateTransitionMatri
     -- halving time and the exponential bound
     have hT : 0 < 2 * (β' * γ) + 1 := by positivity
     have hh : ∀ t₀ t : ℝ, 0 ≤ t₀ → t₀ + (2 * (β' * γ) + 1) ≤ t →
-        (lpNorm ℝ 2).opNorm (stateTransitionMatrix A t t₀) ≤ 1 / 2 := by
+        (lpNorm ℝ 2).opNorm (sys.transitionMatrix t t₀) ≤ 1 / 2 := by
       intro t₀ t ht₀ ht
       have hd : 0 < t - t₀ := by linarith
       refine (hb t₀ t ht₀ (by linarith)).trans ?_
       rw [div_le_div_iff₀ hd (by norm_num)]
       nlinarith
-    exact globallyExponentiallyStable_of_opNorm_two_le_half hsys hA hT ha hh
+    exact globallyExponentiallyStable_of_opNorm_two_le_half sys hA hT ha hh
 
 /-- Helper (l11:cor:lti): a bound `‖e^{At}‖₂ ≤ Me^{-μt}` for `t ≥ 0`, with `μ > 0`, makes
 `t ↦ ‖e^{At}‖₂` integrable on `(0, ∞)`. -/
@@ -1003,15 +993,16 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     gives $M \ge 1$, $\mu > 0$ with $\lVert e^{At}\rVert_2 \le Me^{-\mu t}$ for $t \ge 0$, that is,
     $\lVert \Phi(t, t_0)\rVert_2 \le Me^{-\mu(t - t_0)}$; conclude with
     \cref{thm:globallyExponentiallyStable-iff-opNorm-two-stateTransitionMatrix-le}. -/)]
-theorem globallyExponentiallyStable_const_iff_integrableOn_opNorm_two_exp
+theorem globallyExponentiallyStable_const_iff_integrableOn_opNorm_two_exp {U Y : Type*}
+    [Fintype U] [Fintype Y] [DecidableEq U]
     (sys : ContinuousLTI (Fin n) U Y ℝ) :
-    sys.toLTV.toContinuousSystem.zeroInput.GloballyExponentiallyStable 0 ↔
+    sys.zeroInput.GloballyExponentiallyStable 0 ↔
       IntegrableOn (fun t : ℝ => (lpNorm ℝ 2).opNorm (NormedSpace.exp (t • sys.A))) (Set.Ioi 0) :=
         by
-  rw [globallyExponentiallyStable_iff_opNorm_two_stateTransitionMatrix_le
-    (A := fun _ => sys.A) (fun _ => rfl)
+  rw [globallyExponentiallyStable_iff_opNorm_two_stateTransitionMatrix_le sys.toLTV
     (isPiecewiseContinuousOn_of_continuousOn continuousOn_const)]
-  simp only [stateTransitionMatrix_const]
+  simp only [ContinuousLTV.transitionMatrix, ContinuousLTI.stateMatrix_toLTV,
+    stateTransitionMatrix_const]
   constructor
   · rintro ⟨M, -, μ, hμ, hb⟩
     refine integrableOn_opNorm_two_exp_of_le (M := M) hμ fun t ht => ?_
@@ -1101,31 +1092,31 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     globally exponentially stable, which gives the bound with $M(t_0) = M$ and
     $\mu(t_0) = \mu$
     (\cref{thm:globallyExponentiallyStable-iff-opNorm-two-stateTransitionMatrix-le}). -/)]
-theorem exponentialBound_const_iff_integrableOn_opNorm_two_exp (sys : ContinuousLTI (Fin n) U Y ℝ) :
+theorem exponentialBound_const_iff_integrableOn_opNorm_two_exp {U Y : Type*}
+    [Fintype U] [Fintype Y] [DecidableEq U] (sys : ContinuousLTI (Fin n) U Y ℝ) :
     (∀ t₀ : ℝ, 0 ≤ t₀ → ∃ M μ : ℝ, 0 < μ ∧ ∀ x : ℝ → Fin n → ℝ,
       sys.toLTV.IsTrajectoryOn 0 x (Set.Ici t₀) → ∀ t, t₀ ≤ t →
         lpNorm ℝ 2 (x t) ≤ M * Real.exp (-μ * (t - t₀)) * lpNorm ℝ 2 (x t₀)) ↔
       IntegrableOn (fun t : ℝ => (lpNorm ℝ 2).opNorm (NormedSpace.exp (t • sys.A))) (Set.Ioi 0) :=
         by
-  have hA : IsPiecewiseContinuousOn (Set.Ici 0) (fun _ : ℝ => sys.A) :=
+  have hA : IsPiecewiseContinuousOn (Set.Ici 0) sys.toLTV.A :=
     isPiecewiseContinuousOn_of_continuousOn continuousOn_const
   constructor
   · intro h
     obtain ⟨M, μ, hμ, hM⟩ := h 0 le_rfl
     refine integrableOn_opNorm_two_exp_of_le (M := max M 0) hμ fun t ht => ?_
-    have := opNorm_two_stateTransitionMatrix_le_of_isTrajectoryOn (sys := sys.toLTV) (fun _ => rfl)
-      hA (t := t) le_rfl
+    have := opNorm_two_stateTransitionMatrix_le_of_isTrajectoryOn sys.toLTV hA (t := t) le_rfl
       (by positivity : 0 ≤ max M 0 * Real.exp (-μ * t)) fun x hx => (hM x hx t ht).trans (by
         rw [sub_zero]
         gcongr
         exact le_max_left _ _)
-    rwa [stateTransitionMatrix_const, sub_zero] at this
+    rwa [ContinuousLTV.transitionMatrix, ContinuousLTI.stateMatrix_toLTV,
+      stateTransitionMatrix_const, sub_zero] at this
   · intro h t₀ ht₀
     obtain ⟨M, -, μ, hμ, hb⟩ :=
-      (globallyExponentiallyStable_iff_opNorm_two_stateTransitionMatrix_le (sys := sys.toLTV)
-        (fun _ => rfl) hA).1
+      (globallyExponentiallyStable_iff_opNorm_two_stateTransitionMatrix_le sys.toLTV hA).1
         ((globallyExponentiallyStable_const_iff_integrableOn_opNorm_two_exp sys).2 h)
-    refine ⟨M, μ, hμ, fun x hx t ht => (lpNorm_two_ltvSolution_le (fun _ => rfl) hA ht₀ hx
+    refine ⟨M, μ, hμ, fun x hx t ht => (lpNorm_two_ltvSolution_le sys.toLTV hA ht₀ hx
       ht).trans ?_⟩
     gcongr
     exact hb t₀ t ht₀ ht
@@ -1242,17 +1233,16 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     has derivative $A(t)x(t)$ within $I$, and there we apply
     \cref{thm:hasDerivWithinAt-quadForm-ltv-of-hasDerivWithinAt}. -/)]
 theorem exists_locallyFinite_hasDerivWithinAt_quadForm_ltv (I : Set ℝ) (hI : I.OrdConnected)
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn I A) (P P' : ℝ → Matrix (Fin n) (Fin n) ℝ)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn I sys.A) (P P' : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (hP : ∀ t ∈ I, HasDerivWithinAt P (P' t) I t)
     (x : ℝ → Fin n → ℝ) (hx : sys.IsTrajectoryOn 0 x I) :
     ∃ S : Set ℝ, (∀ a b, (S ∩ Set.Icc a b).Finite) ∧ ∀ t ∈ I, t ∉ S →
       HasDerivWithinAt (fun s => x s ⬝ᵥ (P s *ᵥ x s))
-        (x t ⬝ᵥ (((A t)ᵀ * P t + P t * A t + P' t) *ᵥ x t)) I t :=
-  ⟨{t ∈ I | ¬ContinuousWithinAt A I t}, hA.discont_finite, fun t ht htS =>
-    hasDerivWithinAt_quadForm_ltv_of_hasDerivWithinAt I A P P' hP x t ht <| by
-      simpa using ContinuousLTV.IsTrajectoryOn.hasDerivWithinAt_mulVec_add hsys hx hI ht
+        (x t ⬝ᵥ (((sys.stateMatrix t)ᵀ * P t + P t * sys.stateMatrix t + P' t) *ᵥ x t)) I t :=
+  ⟨{t ∈ I | ¬ContinuousWithinAt sys.A I t}, hA.discont_finite, fun t ht htS =>
+    hasDerivWithinAt_quadForm_ltv_of_hasDerivWithinAt I sys.stateMatrix P P' hP x t ht <| by
+      simpa using ContinuousLTV.IsTrajectoryOn.hasDerivWithinAt_mulVec_add sys hx hI ht
         (not_not.1 fun h => htS ⟨ht, h⟩) (by simpa using continuousWithinAt_const)⟩
 
 /-- `l11:lem:diffineq` Let `w : [t₀, ∞) → ℝ` be differentiable and `r` piecewise continuous. If
@@ -1305,21 +1295,21 @@ private theorem le_exp_integral_of_deriv_le (t₀ : ℝ) (w w' r : ℝ → ℝ)
 /-- Helper (l11:thm:lyapunov): if `xᵀ(AᵀP + PA + Ṗ)x ≤ -k xᵀPx` with `ηI ≤ P ≤ ρI`, every
 trajectory satisfies `‖x(t)‖₂² ≤ (ρ/η)e^{-k(t - t₀)}‖x(t₀)‖₂²`. -/
 theorem lyapunovLTV_sq_bound
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) (P P' : ℝ → Matrix (Fin n) (Fin n) ℝ)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn (Set.Ici 0) sys.A) (P P' : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (hP : ∀ t, 0 ≤ t → HasDerivWithinAt P (P' t) (Set.Ici 0) t)
     (η ρ : ℝ) (hη : 0 < η)
     (hPb : ∀ t, 0 ≤ t → ∀ x : Fin n → ℝ,
       η * lpNorm ℝ 2 x ^ 2 ≤ x ⬝ᵥ (P t *ᵥ x) ∧ x ⬝ᵥ (P t *ᵥ x) ≤ ρ * lpNorm ℝ 2 x ^ 2) (k : ℝ)
     (hdec : ∀ t, 0 ≤ t → ∀ x : Fin n → ℝ,
-      x ⬝ᵥ (((A t)ᵀ * P t + P t * A t + P' t) *ᵥ x) ≤ -k * (x ⬝ᵥ (P t *ᵥ x)))
+      x ⬝ᵥ (((sys.stateMatrix t)ᵀ * P t + P t * sys.stateMatrix t + P' t) *ᵥ x) ≤ -k *
+        (x ⬝ᵥ (P t *ᵥ x)))
     (t₀ : ℝ) (ht₀ : 0 ≤ t₀) (x : ℝ → Fin n → ℝ)
     (hx : sys.IsTrajectoryOn 0 x (Set.Ici t₀)) (t : ℝ) (ht : t₀ ≤ t) :
     lpNorm ℝ 2 (x t) ^ 2 ≤ ρ / η * Real.exp (-k * (t - t₀)) * lpNorm ℝ 2 (x t₀) ^ 2 := by
   have hsub : Set.Ici t₀ ⊆ Set.Ici 0 := Set.Ici_subset_Ici.2 ht₀
   obtain ⟨S, hS, hd⟩ := exists_locallyFinite_hasDerivWithinAt_quadForm_ltv (Set.Ici t₀)
-    Set.ordConnected_Ici hsys (hA.mono hsub) P P' (fun s hs => (hP s (hsub hs)).mono hsub) x hx
+    Set.ordConnected_Ici sys (hA.mono hsub) P P' (fun s hs => (hP s (hsub hs)).mono hsub) x hx
   have hxc := ContinuousSystem.IsTrajectoryOn.continuousOn hx Set.ordConnected_Ici
   have hPc : ContinuousOn P (Set.Ici t₀) := fun s hs =>
     ((hP s (hsub hs)).continuousWithinAt).mono hsub
@@ -1361,19 +1351,18 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $\eta\lVert x(t)\rVert_2^2 \le V(t) \le V(t_0) \le \rho\lVert x(t_0)\rVert_2^2$; divide by
     $\eta$ and take square roots. -/)]
 theorem lpNorm_two_le_of_lyapunov_nonpos
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) (P P' : ℝ → Matrix (Fin n) (Fin n) ℝ)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn (Set.Ici 0) sys.A) (P P' : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (hP : ∀ t, 0 ≤ t → HasDerivWithinAt P (P' t) (Set.Ici 0) t) (η ρ : ℝ) (hη : 0 < η) (hρ : 0 < ρ)
     (hPb : ∀ t, 0 ≤ t → ∀ x : Fin n → ℝ,
       η * lpNorm ℝ 2 x ^ 2 ≤ x ⬝ᵥ (P t *ᵥ x) ∧ x ⬝ᵥ (P t *ᵥ x) ≤ ρ * lpNorm ℝ 2 x ^ 2)
     (hdec : ∀ t, 0 ≤ t → ∀ x : Fin n → ℝ,
-      x ⬝ᵥ (((A t)ᵀ * P t + P t * A t + P' t) *ᵥ x) ≤ 0) :
+      x ⬝ᵥ (((sys.stateMatrix t)ᵀ * P t + P t * sys.stateMatrix t + P' t) *ᵥ x) ≤ 0) :
     ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ x : ℝ → Fin n → ℝ,
       sys.IsTrajectoryOn 0 x (Set.Ici t₀) → ∀ t, t₀ ≤ t →
         lpNorm ℝ 2 (x t) ≤ Real.sqrt (ρ / η) * lpNorm ℝ 2 (x t₀) := by
   intro t₀ ht₀ x hx t ht
-  have h := lyapunovLTV_sq_bound hsys hA P P' hP η ρ hη hPb 0
+  have h := lyapunovLTV_sq_bound sys hA P P' hP η ρ hη hPb 0
     (fun t ht x => by simpa using hdec t ht x) t₀ ht₀ x hx t ht
   rw [neg_zero, zero_mul, Real.exp_zero, mul_one] at h
   rwa [← sq_le_sq₀ (by positivity) (by positivity), mul_pow,
@@ -1409,19 +1398,18 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     independent of $t_0$. Conclude with
     \cref{thm:uniformlyStable-iff-opNorm-two-stateTransitionMatrix-le}. -/)]
 theorem uniformlyStable_ltv_of_lyapunov_nonpos
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) (P P' : ℝ → Matrix (Fin n) (Fin n) ℝ)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn (Set.Ici 0) sys.A) (P P' : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (hP : ∀ t, 0 ≤ t → HasDerivWithinAt P (P' t) (Set.Ici 0) t) (η ρ : ℝ) (hη : 0 < η) (hρ : 0 < ρ)
     (hPb : ∀ t, 0 ≤ t → ∀ x : Fin n → ℝ,
       η * lpNorm ℝ 2 x ^ 2 ≤ x ⬝ᵥ (P t *ᵥ x) ∧ x ⬝ᵥ (P t *ᵥ x) ≤ ρ * lpNorm ℝ 2 x ^ 2)
     (hdec : ∀ t, 0 ≤ t → ∀ x : Fin n → ℝ,
-      x ⬝ᵥ (((A t)ᵀ * P t + P t * A t + P' t) *ᵥ x) ≤ 0) :
-    sys.toContinuousSystem.zeroInput.UniformlyStable 0 :=
-  (uniformlyStable_iff_opNorm_two_stateTransitionMatrix_le hsys hA).2 ⟨_, fun t₀ t ht₀ ht =>
-    opNorm_two_stateTransitionMatrix_le_of_isTrajectoryOn hsys hA ht₀ (Real.sqrt_nonneg _) fun x hx
+      x ⬝ᵥ (((sys.stateMatrix t)ᵀ * P t + P t * sys.stateMatrix t + P' t) *ᵥ x) ≤ 0) :
+    sys.zeroInput.UniformlyStable 0 :=
+  (uniformlyStable_iff_opNorm_two_stateTransitionMatrix_le sys hA).2 ⟨_, fun t₀ t ht₀ ht =>
+    opNorm_two_stateTransitionMatrix_le_of_isTrajectoryOn sys hA ht₀ (Real.sqrt_nonneg _) fun x hx
       =>
-      lpNorm_two_le_of_lyapunov_nonpos hsys hA P P' hP η ρ hη hρ hPb hdec t₀ ht₀ x hx t ht⟩
+      lpNorm_two_le_of_lyapunov_nonpos sys hA P P' hP η ρ hη hρ hPb hdec t₀ ht₀ x hx t ht⟩
 
 /-- Under the hypotheses of `globallyExponentiallyStable_ltv_of_lyapunov_le_neg`, every trajectory
 of `ẋ = A(t)x` on `[t₀, ∞)`, `t₀ ≥ 0`, satisfies
@@ -1453,21 +1441,21 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $\eta\lVert x(t)\rVert_2^2 \le V(t) \le \rho\,e^{-\frac{\nu}{\rho}(t - t_0)}
     \lVert x(t_0)\rVert_2^2$; divide by $\eta$ and take square roots. -/)]
 theorem lpNorm_two_le_exp_of_lyapunov_le_neg
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) (P P' : ℝ → Matrix (Fin n) (Fin n) ℝ)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn (Set.Ici 0) sys.A) (P P' : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (hP : ∀ t, 0 ≤ t → HasDerivWithinAt P (P' t) (Set.Ici 0) t) (η ρ : ℝ) (hη : 0 < η) (hρ : 0 < ρ)
     (hPb : ∀ t, 0 ≤ t → ∀ x : Fin n → ℝ,
       η * lpNorm ℝ 2 x ^ 2 ≤ x ⬝ᵥ (P t *ᵥ x) ∧ x ⬝ᵥ (P t *ᵥ x) ≤ ρ * lpNorm ℝ 2 x ^ 2)
     (ν : ℝ) (hν : 0 < ν)
     (hdec : ∀ t, 0 ≤ t → ∀ x : Fin n → ℝ,
-      x ⬝ᵥ (((A t)ᵀ * P t + P t * A t + P' t) *ᵥ x) ≤ -ν * lpNorm ℝ 2 x ^ 2) :
+      x ⬝ᵥ (((sys.stateMatrix t)ᵀ * P t + P t * sys.stateMatrix t + P' t) *ᵥ x) ≤ -ν * lpNorm ℝ 2 x
+        ^ 2) :
     ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ x : ℝ → Fin n → ℝ,
       sys.IsTrajectoryOn 0 x (Set.Ici t₀) → ∀ t, t₀ ≤ t →
         lpNorm ℝ 2 (x t) ≤
           Real.sqrt (ρ / η) * Real.exp (-(ν / (2 * ρ)) * (t - t₀)) * lpNorm ℝ 2 (x t₀) := by
   intro t₀ ht₀ x hx t ht
-  have h := lyapunovLTV_sq_bound hsys hA P P' hP η ρ hη hPb (ν / ρ)
+  have h := lyapunovLTV_sq_bound sys hA P P' hP η ρ hη hPb (ν / ρ)
     (fun t ht x => by
       have h1 := hdec t ht x
       have h2 := (hPb t ht x).2
@@ -1522,20 +1510,20 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     apply \cref{thm:globallyExponentiallyStable-iff-exists-opNorm-two-stateTransitionMatrix-le} with
     $M = \sqrt{\rho/\eta}$ and $\mu = \nu/(2\rho)$. -/)]
 theorem globallyExponentiallyStable_ltv_of_lyapunov_le_neg
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) (P P' : ℝ → Matrix (Fin n) (Fin n) ℝ)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn (Set.Ici 0) sys.A) (P P' : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (hP : ∀ t, 0 ≤ t → HasDerivWithinAt P (P' t) (Set.Ici 0) t) (η ρ : ℝ) (hη : 0 < η) (hρ : 0 < ρ)
     (hPb : ∀ t, 0 ≤ t → ∀ x : Fin n → ℝ,
       η * lpNorm ℝ 2 x ^ 2 ≤ x ⬝ᵥ (P t *ᵥ x) ∧ x ⬝ᵥ (P t *ᵥ x) ≤ ρ * lpNorm ℝ 2 x ^ 2)
     (ν : ℝ) (hν : 0 < ν)
     (hdec : ∀ t, 0 ≤ t → ∀ x : Fin n → ℝ,
-      x ⬝ᵥ (((A t)ᵀ * P t + P t * A t + P' t) *ᵥ x) ≤ -ν * lpNorm ℝ 2 x ^ 2) :
-    sys.toContinuousSystem.zeroInput.GloballyExponentiallyStable 0 :=
-  (globallyExponentiallyStable_iff_exists_opNorm_two_stateTransitionMatrix_le hsys hA).2
+      x ⬝ᵥ (((sys.stateMatrix t)ᵀ * P t + P t * sys.stateMatrix t + P' t) *ᵥ x) ≤ -ν * lpNorm ℝ 2 x
+        ^ 2) :
+    sys.zeroInput.GloballyExponentiallyStable 0 :=
+  (globallyExponentiallyStable_iff_exists_opNorm_two_stateTransitionMatrix_le sys hA).2
     ⟨_, ν / (2 * ρ), by positivity, fun t t₀ ht₀ ht =>
-      opNorm_two_stateTransitionMatrix_le_of_isTrajectoryOn hsys hA ht₀ (by positivity) fun x hx =>
-        lpNorm_two_le_exp_of_lyapunov_le_neg hsys hA P P' hP η ρ hη hρ hPb ν hν hdec t₀ ht₀ x hx t
+      opNorm_two_stateTransitionMatrix_le_of_isTrajectoryOn sys hA ht₀ (by positivity) fun x hx =>
+        lpNorm_two_le_exp_of_lyapunov_le_neg sys hA P P' hP η ρ hη hρ hPb ν hν hdec t₀ ht₀ x hx t
           ht⟩
 
 /-- Helper (l11:thm:converse): polarization bound `|uᵀQv| ≤ (q/2)(‖u‖₂² + ‖v‖₂²)` for a
@@ -1993,23 +1981,25 @@ stable iff there are a differentiable symmetric `P(t)` and `η, ρ, ν > 0` with
 DECISION: continuity on `[0, ∞)`, "bounded" is `‖A(t)‖₂ ≤ α` for some `α` and all `t ≥ 0`;
 `P` differentiable within `[0, ∞)` with derivative `P'`; inequalities as quadratic forms. -/
 private theorem globallyExponentiallyStable_ltv_iff_lyapunov
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : ContinuousOn A (Set.Ici 0))
-    (hAb : ∃ α : ℝ, ∀ t, 0 ≤ t → (lpNorm ℝ 2).opNorm (A t) ≤ α) :
-    sys.toContinuousSystem.zeroInput.GloballyExponentiallyStable 0 ↔
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : ContinuousOn sys.A (Set.Ici 0))
+    (hAb : ∃ α : ℝ, ∀ t, 0 ≤ t → (lpNorm ℝ 2).opNorm (sys.stateMatrix t) ≤ α) :
+    sys.zeroInput.GloballyExponentiallyStable 0 ↔
       ∃ (P P' : ℝ → Matrix (Fin n) (Fin n) ℝ) (η ρ ν : ℝ), 0 < η ∧ 0 < ρ ∧ 0 < ν ∧
         ∀ t, 0 ≤ t → HasDerivWithinAt P (P' t) (Set.Ici 0) t ∧ (P t)ᵀ = P t ∧
           ∀ x : Fin n → ℝ, η * lpNorm ℝ 2 x ^ 2 ≤ x ⬝ᵥ (P t *ᵥ x) ∧
             x ⬝ᵥ (P t *ᵥ x) ≤ ρ * lpNorm ℝ 2 x ^ 2 ∧
-            x ⬝ᵥ (((A t)ᵀ * P t + P t * A t + P' t) *ᵥ x) ≤ -ν * lpNorm ℝ 2 x ^ 2 := by
-  have hpc : IsPiecewiseContinuousOn (Set.Ici 0) A := isPiecewiseContinuousOn_of_continuousOn hA
+            x ⬝ᵥ (((sys.stateMatrix t)ᵀ * P t + P t * sys.stateMatrix t + P' t) *ᵥ x) ≤ -ν * lpNorm
+              ℝ 2 x ^ 2 := by
+  have hpc : IsPiecewiseContinuousOn (Set.Ici 0) sys.A := isPiecewiseContinuousOn_of_continuousOn hA
   constructor
   · intro h
     obtain ⟨α, hα⟩ := hAb
     obtain ⟨M, hM, μ, hμ, hΦ⟩ :=
-      (globallyExponentiallyStable_iff_opNorm_two_stateTransitionMatrix_le hsys hpc).1 h
-    have hc := lyapunovLTV_converse A hA α hα M μ hM hμ hΦ (fun _ => 1) continuousOn_const
+      (globallyExponentiallyStable_iff_opNorm_two_stateTransitionMatrix_le sys hpc).1 h
+    have hc := lyapunovLTV_converse sys.stateMatrix
+      (LinearMap.continuous_toMatrix'_coe.comp_continuousOn hA) α hα M μ hM hμ hΦ (fun _ => 1)
+      continuousOn_const
       (fun _ _ => Matrix.transpose_one) 1 1 one_pos one_pos
       (fun _ _ x => by simp only [lpNorm_two_sq_eq_dotProduct_self, one_mulVec, one_mul, le_refl,
         and_self])
@@ -2017,7 +2007,7 @@ private theorem globallyExponentiallyStable_ltv_iff_lyapunov
     exact ⟨_, P', η, ρ, 1, hη, hρ, one_pos, fun t ht => ⟨(hP' t ht).1, (hsym t ht).1,
       fun x => ⟨(hb t ht x).1, (hb t ht x).2, by simpa using (hP' t ht).2.2 x⟩⟩⟩
   · rintro ⟨P, P', η, ρ, ν, hη, hρ, hν, h⟩
-    exact globallyExponentiallyStable_ltv_of_lyapunov_le_neg hsys hpc P P' (fun t ht => (h t ht).1)
+    exact globallyExponentiallyStable_ltv_of_lyapunov_le_neg sys hpc P P' (fun t ht => (h t ht).1)
       η ρ hη hρ (fun t ht x => ⟨((h t ht).2.2 x).1, ((h t ht).2.2 x).2.1⟩)
       ν hν fun t ht x => ((h t ht).2.2 x).2.2
 
@@ -2038,8 +2028,8 @@ private theorem globallyExponentiallyStable_const_add_of_lyapunov (hn : 0 < n)
     0 < (⨅ i, lamQ i) - 2 * β * (⨆ i, lamP i) ∧
     ∀ F : ℝ → Matrix (Fin n) (Fin n) ℝ, IsPiecewiseContinuousOn (Set.Ici 0) F →
       (∀ t, 0 ≤ t → (lpNorm ℝ 2).opNorm (F t) ≤ β) →
-      ∀ sys : ContinuousLTV (Fin n → ℝ) V W, (∀ t, sys.A t = (A + F t).toCLM) →
-      sys.toContinuousSystem.zeroInput.GloballyExponentiallyStable 0 ∧
+      ∀ sys : ContinuousLTV (Fin n → ℝ) U Y, (∀ t, sys.A t = (A + F t).toCLM) →
+      sys.zeroInput.GloballyExponentiallyStable 0 ∧
       ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 x (Set.Ici t₀) → ∀ t, t₀ ≤ t →
           lpNorm ℝ 2 (x t) ≤ Real.sqrt ((⨆ i, lamP i) / (⨅ i, lamP i)) *
             Real.exp (-(((⨅ i, lamQ i) - 2 * β * (⨆ i, lamP i)) / (2 * ⨆ i, lamP i)) * (t - t₀)) *
@@ -2055,7 +2045,8 @@ private theorem globallyExponentiallyStable_const_add_of_lyapunov (hn : 0 < n)
     rw [lt_div_iff₀ (by positivity)] at hβ; linarith
   refine ⟨hν, fun F hF hFb sys hsys => ?_⟩
   have hβ0 : 0 ≤ β := (opNorm_nonneg _ _).trans (hFb 0 le_rfl)
-  have hpc : IsPiecewiseContinuousOn (Set.Ici 0) (fun t => A + F t) :=
+  have hM : sys.stateMatrix = fun t => A + F t := ContinuousLTV.stateMatrix_eq hsys
+  have hpc : IsPiecewiseContinuousOn (Set.Ici 0) sys.A := .of_stateMatrix <| hM ▸
     hF.comp (g := fun X : Matrix (Fin n) (Fin n) ℝ => A + X) (by fun_prop)
   have hPx : ∀ y z : Fin n → ℝ, y ⬝ᵥ (P *ᵥ z) = z ⬝ᵥ (P *ᵥ y) := fun y z => by
     rw [Matrix.dotProduct_mulVec, ← Matrix.mulVec_transpose, hPs, dotProduct_comm]
@@ -2098,9 +2089,10 @@ private theorem globallyExponentiallyStable_const_add_of_lyapunov (hn : 0 < n)
         exact (map_eq_zero_iff_eq_zero _).1 (le_antisymm hu (apply_nonneg _ _))
       rw [this]; simp
   have hdec : ∀ t, 0 ≤ t → ∀ x : Fin n → ℝ,
-      x ⬝ᵥ (((A + F t)ᵀ * P + P * (A + F t) + 0) *ᵥ x) ≤
+      x ⬝ᵥ (((sys.stateMatrix t)ᵀ * P + P * sys.stateMatrix t + 0) *ᵥ x) ≤
         -((⨅ i, lamQ i) - 2 * β * (⨆ i, lamP i)) * lpNorm ℝ 2 x ^ 2 := by
     intro t ht x
+    simp only [hM]
     have e : (A + F t)ᵀ * P + P * (A + F t) + 0 = -Q + ((F t)ᵀ * P + P * F t) := by
       rw [Matrix.transpose_add, Matrix.add_mul, Matrix.mul_add, add_zero, ← hPQ]; abel
     rw [e, Matrix.add_mulVec, dotProduct_add, Matrix.neg_mulVec, dotProduct_neg]
@@ -2109,10 +2101,9 @@ private theorem globallyExponentiallyStable_const_add_of_lyapunov (hn : 0 < n)
     linarith
   have hd : ∀ t : ℝ, 0 ≤ t → HasDerivWithinAt (fun _ => P) 0 (Set.Ici 0) t :=
     fun t _ => hasDerivWithinAt_const _ _ _
-  exact ⟨globallyExponentiallyStable_ltv_of_lyapunov_le_neg hsys hpc (fun _ => P) (fun _ => 0) hd _
-    _
+  exact ⟨globallyExponentiallyStable_ltv_of_lyapunov_le_neg sys hpc (fun _ => P) (fun _ => 0) hd _ _
       hmin hmax (fun _ _ x => hb x) _ hν hdec,
-    lpNorm_two_le_exp_of_lyapunov_le_neg hsys hpc (fun _ => P) (fun _ => 0) hd _ _
+    lpNorm_two_le_exp_of_lyapunov_le_neg sys hpc (fun _ => P) (fun _ => 0) hd _ _
       hmin hmax (fun _ _ x => hb x) _ hν hdec⟩
 
 /-- `l11:thm:robustltv` Suppose the origin of `ẋ = A(t)x` is globally exponentially stable,
@@ -2131,8 +2122,8 @@ private theorem globallyExponentiallyStable_add_of_stateTransitionMatrix_bound
     (∀ t₀ t : ℝ, 0 ≤ t₀ → t₀ ≤ t →
       (lpNorm ℝ 2).opNorm (stateTransitionMatrix (fun s => A s + F s) t t₀) ≤
           M * Real.exp (-(μ - M * β) * (t - t₀))) ∧
-    (β < μ / M → ∀ sys : ContinuousLTV (Fin n → ℝ) V W, (∀ s, sys.A s = (A s + F s).toCLM) →
-      sys.toContinuousSystem.zeroInput.GloballyExponentiallyStable 0) := by
+    (β < μ / M → ∀ sys : ContinuousLTV (Fin n → ℝ) U Y, (∀ s, sys.A s = (A s + F s).toCLM) →
+      sys.zeroInput.GloballyExponentiallyStable 0) := by
   have hβ0 : 0 ≤ β := (opNorm_nonneg _ _).trans (hβ 0 le_rfl)
   have hM0 : 0 < M := by linarith
   have hAF : IsPiecewiseContinuousOn (Set.Ici 0) (fun s => A s + F s) :=
@@ -2144,19 +2135,28 @@ private theorem globallyExponentiallyStable_add_of_stateTransitionMatrix_bound
     intro t₀ t ht₀ ht v
     set y : ℝ → Fin n → ℝ := fun s => stateTransitionMatrix (fun s => A s + F s) s t₀ *ᵥ
         v with hy_def
-    have hy : (⟨fun s => (A s + F s).toCLM, 0, 0, 0⟩ :
-        ContinuousLTV (Fin n → ℝ) ℝ ℝ).IsTrajectoryOn 0 y (Set.Ici t₀) :=
-      isTrajectoryOn_mulVec_of_col (stateTransitionMatrix_isTrajectoryOn (fun _ => rfl)
-        Set.ordConnected_Ici (hAF.mono (Set.Ici_subset_Ici.2 ht₀)) Set.self_mem_Ici) v
+    -- the perturbed system, and the nominal one with the perturbation as its input
+    let sysF : ContinuousLTV (Fin n → ℝ) ℝ ℝ := ⟨fun s => (A s + F s).toCLM, 0, 0, 0⟩
+    let sysA : ContinuousLTV (Fin n → ℝ) (Fin n → ℝ) ℝ :=
+      ⟨fun s => (A s).toCLM, fun s => (F s).toCLM, 0, 0⟩
+    have hMF : sysF.stateMatrix = fun s => A s + F s := ContinuousLTV.stateMatrix_eq fun _ => rfl
+    have hMA : sysA.stateMatrix = A := ContinuousLTV.stateMatrix_eq fun _ => rfl
+    have hMB : sysA.inputMatrix = F := ContinuousLTV.inputMatrix_eq fun _ => rfl
+    have hy : sysF.IsTrajectoryOn 0 y (Set.Ici t₀) := by
+      have h := isTrajectoryOn_mulVec_of_col (stateTransitionMatrix_isTrajectoryOn sysF
+        Set.ordConnected_Ici ((hMF ▸ hAF).of_stateMatrix.mono (Set.Ici_subset_Ici.2 ht₀))
+        Set.self_mem_Ici) v
+      simpa only [ContinuousLTV.transitionMatrix, hMF] using h
     have hyc := ContinuousSystem.IsTrajectoryOn.continuousOn hy Set.ordConnected_Ici
     have hy0 : y t₀ = v := by simp [y, stateTransitionMatrix_self]
     have hsub : Set.Ici t₀ ⊆ Set.Ici 0 := Set.Ici_subset_Ici.2 ht₀
-    have hyf : (⟨fun s => (A s).toCLM, fun s => (F s).toCLM, 0, 0⟩ :
-        ContinuousLTV (Fin n → ℝ) (Fin n → ℝ) ℝ).IsTrajectoryOn y y (Set.Ici t₀) :=
-      ContinuousSystem.IsTrajectoryOn.congr_vectorField hy fun s _ => by simp [Matrix.add_mulVec]
+    have hyf : sysA.IsTrajectoryOn y y (Set.Ici t₀) :=
+      ContinuousSystem.IsTrajectoryOn.congr_vectorField hy fun s _ => by
+        simp [sysF, sysA, Matrix.add_mulVec]
     have hvoc := eq_stateTransitionMatrix_mulVec_add_integral_of_isTrajectoryOn (Set.Ici t₀)
-      Set.ordConnected_Ici (fun _ => rfl) (fun _ => rfl) y (hA.mono hsub) t₀ Set.self_mem_Ici v y
+      Set.ordConnected_Ici sysA y ((hMA ▸ hA).of_stateMatrix.mono hsub) t₀ Set.self_mem_Ici v y
         hyf hy0
+    simp only [ContinuousLTV.transitionMatrix, hMA, hMB] at hvoc
     -- `‖y‖₂` is continuous on `[t₀, ∞)`
     have hny : ContinuousOn (fun s => lpNorm ℝ 2 (y s)) (Set.Ici t₀) :=
       (lpNorm ℝ 2 (n := Fin n)).continuous.comp_continuousOn hyc
@@ -2246,28 +2246,30 @@ private theorem globallyExponentiallyStable_add_of_stateTransitionMatrix_bound
   refine ⟨hb, fun hlt sys hsys => ?_⟩
   have hpos : 0 < μ - M * β := by
     rw [lt_div_iff₀ hM0] at hlt; linarith
-  exact (globallyExponentiallyStable_iff_opNorm_two_stateTransitionMatrix_le hsys hAF).2
-    ⟨M, hM, μ - M * β, hpos, hb⟩
+  have hMs : sys.stateMatrix = fun s => A s + F s := ContinuousLTV.stateMatrix_eq hsys
+  exact (globallyExponentiallyStable_iff_opNorm_two_stateTransitionMatrix_le sys
+    (hMs ▸ hAF).of_stateMatrix).2 ⟨M, hM, μ - M * β, hpos, by
+      simpa only [ContinuousLTV.transitionMatrix, hMs] using hb⟩
 
 /-- `l11:pro:periodicuniform` Let `ẋ = A(t)x` be `T`-periodic. If the origin is stable, it is
 uniformly stable; if it is asymptotically stable, it is globally exponentially stable, hence
 uniformly asymptotically stable.
 DECISION: `T`-periodic is the approved `IsPeriodicLTV A T` (Ch. 8). -/
 private theorem uniformlyStable_of_isPeriodicLTV
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
     (T : ℝ)
-    (hA : IsPeriodicLTV A T) :
-    (sys.toContinuousSystem.zeroInput.Stable 0 →
-      sys.toContinuousSystem.zeroInput.UniformlyStable 0) ∧
-    (sys.toContinuousSystem.zeroInput.GloballyAsymptoticallyStable 0 →
-      sys.toContinuousSystem.zeroInput.GloballyExponentiallyStable
+    (hA : IsPeriodicLTV sys.stateMatrix T) :
+    (sys.zeroInput.Stable 0 →
+      sys.zeroInput.UniformlyStable 0) ∧
+    (sys.zeroInput.GloballyAsymptoticallyStable 0 →
+      sys.zeroInput.GloballyExponentiallyStable
         0) := by
-  have hsh := stateTransitionMatrix_add_add_of_isPeriodicLTV A T hA
+  have hsh := stateTransitionMatrix_add_add_of_isPeriodicLTV sys.stateMatrix T hA
   obtain ⟨hT, hApc, -⟩ := hA
-  have hA0 : IsPiecewiseContinuousOn (Set.Ici 0) A := hApc.mono (Set.subset_univ _)
-  have hshk : ∀ k : ℕ, ∀ t τ : ℝ, stateTransitionMatrix A (t + k * T) (τ + k * T) =
-      stateTransitionMatrix A t τ := by
+  have hA0 : IsPiecewiseContinuousOn (Set.Ici 0) sys.A :=
+    (hApc.mono (Set.subset_univ _)).of_stateMatrix
+  have hshk : ∀ k : ℕ, ∀ t τ : ℝ, stateTransitionMatrix sys.stateMatrix (t + k * T) (τ + k * T) =
+      stateTransitionMatrix sys.stateMatrix t τ := by
     intro k
     induction k with
     | zero => intro t τ; simp
@@ -2275,9 +2277,9 @@ private theorem uniformlyStable_of_isPeriodicLTV
       intro t τ
       rw [show t + ((k + 1 : ℕ) : ℝ) * T = (t + k * T) + T by push_cast; ring,
         show τ + ((k + 1 : ℕ) : ℝ) * T = (τ + k * T) + T by push_cast; ring, hsh, ih]
-  obtain ⟨C, hC⟩ : ∃ C, ∀ s ∈ Set.Icc 0 T, (lpNorm ℝ 2).opNorm (stateTransitionMatrix A 0 s) ≤ C :=
+  obtain ⟨C, hC⟩ : ∃ C, ∀ s ∈ Set.Icc 0 T, (lpNorm ℝ 2).opNorm (sys.transitionMatrix 0 s) ≤ C :=
       by
-    have hc : ContinuousOn (fun s => (lpNorm ℝ 2).opNorm (stateTransitionMatrix A 0 s))
+    have hc : ContinuousOn (fun s => (lpNorm ℝ 2).opNorm (sys.transitionMatrix 0 s))
         (Set.Icc 0 T) :=
       (lpNorm ℝ 2).continuous_opNorm.comp_continuousOn
           (((continuousOn_stateTransitionMatrix_snd Set.ordConnected_univ
@@ -2287,8 +2289,8 @@ private theorem uniformlyStable_of_isPeriodicLTV
     exact ⟨C, fun s hs => hC ⟨s, hs, rfl⟩⟩
   have hC0 : 0 ≤ C := (opNorm_nonneg _ _).trans (hC 0 ⟨le_rfl, hT.le⟩)
   have hred : ∀ t₀ t : ℝ, 0 ≤ t₀ → ∃ s ∈ Set.Icc 0 T, ∃ k : ℕ, s = t₀ - k * T ∧
-      stateTransitionMatrix A t t₀ = stateTransitionMatrix A (t - k * T) 0 *
-          stateTransitionMatrix A 0 s := by
+      sys.transitionMatrix t t₀ = sys.transitionMatrix (t - k * T) 0 *
+          sys.transitionMatrix 0 s := by
     intro t₀ t ht₀
     have hk1 : (⌊t₀ / T⌋₊ : ℝ) * T ≤ t₀ := by
       have := Nat.floor_le (div_nonneg ht₀ hT.le)
@@ -2297,40 +2299,40 @@ private theorem uniformlyStable_of_isPeriodicLTV
       have := Nat.lt_floor_add_one (t₀ / T)
       rwa [div_lt_iff₀ hT] at this
     refine ⟨t₀ - ⌊t₀ / T⌋₊ * T, ⟨by linarith, by linarith⟩, ⌊t₀ / T⌋₊, rfl, ?_⟩
-    rw [stateTransitionMatrix_mul
+    rw [ContinuousLTV.transitionMatrix, stateTransitionMatrix_mul
         (hApc.intervalIntegrable
             (Set.ordConnected_univ.uIcc_subset (Set.mem_univ _) (Set.mem_univ _)))
                 (hApc.intervalIntegrable
                     (Set.ordConnected_univ.uIcc_subset (Set.mem_univ _) (Set.mem_univ _))),
                         ← hshk ⌊t₀ / T⌋₊ (t - ⌊t₀ / T⌋₊ * T) (t₀ - ⌊t₀ / T⌋₊ * T),
       sub_add_cancel, sub_add_cancel]
-  have hUS : sys.toContinuousSystem.zeroInput.Stable 0 →
-      sys.toContinuousSystem.zeroInput.UniformlyStable 0 := by
+  have hUS : sys.zeroInput.Stable 0 →
+      sys.zeroInput.UniformlyStable 0 := by
     intro hs
-    obtain ⟨γ₀, hγ₀⟩ := (stable_iff_opNorm_two_stateTransitionMatrix_le hsys hA0).1 hs 0 le_rfl
-    refine (uniformlyStable_iff_opNorm_two_stateTransitionMatrix_le hsys hA0).2 ⟨γ₀ * C,
+    obtain ⟨γ₀, hγ₀⟩ := (stable_iff_opNorm_two_stateTransitionMatrix_le sys hA0).1 hs 0 le_rfl
+    refine (uniformlyStable_iff_opNorm_two_stateTransitionMatrix_le sys hA0).2 ⟨γ₀ * C,
       fun t₀ t ht₀ ht => ?_⟩
     obtain ⟨s, hs, k, hsk, he⟩ := hred t₀ t ht₀
     rw [he]
     exact (opNorm_mul_le _ _ _).trans (mul_le_mul (hγ₀ _ (by linarith [hs.1]))
       (hC s hs) (opNorm_nonneg _ _) ((opNorm_nonneg _ _).trans (hγ₀ 0 le_rfl)))
   refine ⟨hUS, fun has => ?_⟩
-  obtain ⟨hs, ht0⟩ := (globallyAsymptoticallyStable_iff_stateTransitionMatrix_tendsto hsys hA0).1
+  obtain ⟨hs, ht0⟩ := (globallyAsymptoticallyStable_iff_stateTransitionMatrix_tendsto sys hA0).1
     has
-  obtain ⟨γ, hγ⟩ := (uniformlyStable_iff_opNorm_two_stateTransitionMatrix_le hsys hA0).1 (hUS hs)
-  have hlim : Tendsto (fun t => (lpNorm ℝ 2).opNorm (stateTransitionMatrix A t 0)) atTop (𝓝 0) := by
+  obtain ⟨γ, hγ⟩ := (uniformlyStable_iff_opNorm_two_stateTransitionMatrix_le sys hA0).1 (hUS hs)
+  have hlim : Tendsto (fun t => (lpNorm ℝ 2).opNorm (sys.transitionMatrix t 0)) atTop (𝓝 0) := by
     simpa only [Function.comp_def, opNorm_zero] using
       ((lpNorm ℝ 2).continuous_opNorm.tendsto 0).comp (ht0 0 le_rfl)
   have hε : (0 : ℝ) < 1 / (2 * (C + 1)) := div_pos one_pos (by linarith)
   obtain ⟨R, hR⟩ := eventually_atTop.1 (hlim.eventually (gt_mem_nhds hε))
   have hR1 : 0 < max R 0 + 1 := by linarith [le_max_right R 0]
-  refine globallyExponentiallyStable_of_opNorm_two_le_half hsys hA0 hR1 hγ fun t₀ t ht₀ ht => ?_
+  refine globallyExponentiallyStable_of_opNorm_two_le_half sys hA0 hR1 hγ fun t₀ t ht₀ ht => ?_
   obtain ⟨s, hs, k, hsk, he⟩ := hred t₀ t ht₀
   rw [he]
-  have h1 : (lpNorm ℝ 2).opNorm (stateTransitionMatrix A (t - k * T) 0) ≤ 1 / (2 * (C + 1)) :=
+  have h1 : (lpNorm ℝ 2).opNorm (sys.transitionMatrix (t - k * T) 0) ≤ 1 / (2 * (C + 1)) :=
     (hR _ (by linarith [le_max_left R 0, hs.1])).le
-  calc _ ≤ (lpNorm ℝ 2).opNorm (stateTransitionMatrix A (t - k * T) 0) *
-      (lpNorm ℝ 2).opNorm (stateTransitionMatrix A 0 s) := opNorm_mul_le _ _ _
+  calc _ ≤ (lpNorm ℝ 2).opNorm (sys.transitionMatrix (t - k * T) 0) *
+      (lpNorm ℝ 2).opNorm (sys.transitionMatrix 0 s) := opNorm_mul_le _ _ _
     _ ≤ 1 / (2 * (C + 1)) * C := mul_le_mul h1 (hC s hs) (opNorm_nonneg _ _) hε.le
     _ ≤ 1 / 2 := by
         rw [div_mul_eq_mul_div, one_mul, div_le_div_iff₀ (by linarith) (by norm_num)]
@@ -2445,44 +2447,46 @@ DECISION: the multipliers are `spectrum ℂ (complexify M)` (`conv-floquet`); (i
 the negation of stability.
 The proof applies the eigenvalue criterion for bounded powers to the powers `Mᵏ`. -/
 private theorem isPeriodicLTV_stability_iff_monodromy
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
     (T : ℝ)
-    (hA : IsPeriodicLTV A T) :
-    (sys.toContinuousSystem.zeroInput.GloballyExponentiallyStable 0 ↔
-      IsSchur (monodromy A T)) ∧
-    (sys.toContinuousSystem.zeroInput.UniformlyStable 0 ↔
-      (∀ μ ∈ spectrum ℂ (complexify (monodromy A T)), ‖μ‖ ≤ 1) ∧
-      ∀ μ ∈ spectrum ℂ (complexify (monodromy A T)), ‖μ‖ = 1 →
-        IsSemisimpleEigenvalue (complexify (monodromy A T)) μ) ∧
-    (¬ ((∀ μ ∈ spectrum ℂ (complexify (monodromy A T)), ‖μ‖ ≤ 1) ∧
-      ∀ μ ∈ spectrum ℂ (complexify (monodromy A T)), ‖μ‖ = 1 →
-        IsSemisimpleEigenvalue (complexify (monodromy A T)) μ) →
-      ¬ sys.toContinuousSystem.zeroInput.Stable 0) := by
-  have hA0 : IsPiecewiseContinuousOn (Set.Ici 0) A := hA.2.1.mono (Set.subset_univ _)
+    (hA : IsPeriodicLTV sys.stateMatrix T) :
+    (sys.zeroInput.GloballyExponentiallyStable 0 ↔
+      IsSchur (monodromy sys.stateMatrix T)) ∧
+    (sys.zeroInput.UniformlyStable 0 ↔
+      (∀ μ ∈ spectrum ℂ (complexify (monodromy sys.stateMatrix T)), ‖μ‖ ≤ 1) ∧
+      ∀ μ ∈ spectrum ℂ (complexify (monodromy sys.stateMatrix T)), ‖μ‖ = 1 →
+        IsSemisimpleEigenvalue (complexify (monodromy sys.stateMatrix T)) μ) ∧
+    (¬ ((∀ μ ∈ spectrum ℂ (complexify (monodromy sys.stateMatrix T)), ‖μ‖ ≤ 1) ∧
+      ∀ μ ∈ spectrum ℂ (complexify (monodromy sys.stateMatrix T)), ‖μ‖ = 1 →
+        IsSemisimpleEigenvalue (complexify (monodromy sys.stateMatrix T)) μ) →
+      ¬ sys.zeroInput.Stable 0) := by
+  have hA0 : IsPiecewiseContinuousOn (Set.Ici 0) sys.A :=
+    (hA.2.1.mono (Set.subset_univ _)).of_stateMatrix
   have hT := hA.1
-  obtain ⟨K, hK0, hK⟩ := periodic_decomp A T hA
-  have hpow : ∀ k : ℕ, stateTransitionMatrix A (k * T) 0 = monodromy A T ^ k := fun k => by
-    have h := stateTransitionMatrix_add_mul A T hA 0 k
+  obtain ⟨K, hK0, hK⟩ := periodic_decomp sys.stateMatrix T hA
+  have hpow : ∀ k : ℕ, sys.transitionMatrix (k * T) 0 = monodromy sys.stateMatrix T ^ k := fun k =>
+    by
+    have h := stateTransitionMatrix_add_mul sys.stateMatrix T hA 0 k
     rwa [zero_add, stateTransitionMatrix_self, Matrix.one_mul] at h
   have hkT : ∀ k : ℕ, 0 ≤ (k : ℝ) * T := fun k => by positivity
-  have hbdd : ∀ B : ℝ, (∀ k : ℕ, (lpNorm ℝ 2).opNorm (monodromy A T ^ k) ≤ B) →
-      ∀ t₀ t : ℝ, 0 ≤ t₀ → t₀ ≤ t → (lpNorm ℝ 2).opNorm (stateTransitionMatrix A t t₀) ≤ K * B := by
+  have hbdd : ∀ B : ℝ, (∀ k : ℕ, (lpNorm ℝ 2).opNorm (monodromy sys.stateMatrix T ^ k) ≤ B) →
+      ∀ t₀ t : ℝ, 0 ≤ t₀ → t₀ ≤ t → (lpNorm ℝ 2).opNorm (sys.transitionMatrix t t₀) ≤ K * B := by
     intro B hB t₀ t ht₀ ht
     obtain ⟨j, -, hj⟩ := hK t₀ t ht₀ ht
     exact hj.trans (mul_le_mul_of_nonneg_left (hB j) hK0)
-  have hUS : sys.toContinuousSystem.zeroInput.UniformlyStable 0 ↔
-      ∃ B, ∀ k : ℕ, (lpNorm ℝ 2).opNorm (monodromy A T ^ k) ≤ B := by
-    rw [uniformlyStable_iff_opNorm_two_stateTransitionMatrix_le hsys hA0]
+  have hUS : sys.zeroInput.UniformlyStable 0 ↔
+      ∃ B, ∀ k : ℕ, (lpNorm ℝ 2).opNorm (monodromy sys.stateMatrix T ^ k) ≤ B := by
+    rw [uniformlyStable_iff_opNorm_two_stateTransitionMatrix_le sys hA0]
     constructor
     · rintro ⟨γ, hγ⟩
       exact ⟨γ, fun k => by rw [← hpow k]; exact hγ 0 _ le_rfl (hkT k)⟩
     · rintro ⟨B, hB⟩
       exact ⟨K * B, hbdd B hB⟩
   have hii := hUS.trans (exists_bound_opNorm_two_pow_iff _)
-  refine ⟨?_, hii, fun hn hL => hn (hii.1 ((uniformlyStable_of_isPeriodicLTV hsys T hA).1 hL))⟩
-  have hout : Tendsto (fun k : ℕ => (lpNorm ℝ 2).opNorm (monodromy A T ^ k)) atTop (𝓝 0) ↔
-      ∀ μ ∈ spectrum ℂ (complexify (monodromy A T)), ‖μ‖ < 1 :=
+  refine ⟨?_, hii, fun hn hL => hn (hii.1 ((uniformlyStable_of_isPeriodicLTV sys T hA).1 hL))⟩
+  have hout : Tendsto (fun k : ℕ => (lpNorm ℝ 2).opNorm (monodromy sys.stateMatrix T ^ k)) atTop
+    (𝓝 0) ↔
+      ∀ μ ∈ spectrum ℂ (complexify (monodromy sys.stateMatrix T)), ‖μ‖ < 1 :=
     ⟨spectrum_lt_one_of_tendsto_opNorm_two_pow _, fun h => by
       obtain ⟨M, ρ, -, hρ0, hρ1, hM⟩ := opNorm_two_pow_le_of_spectrum_lt_one _ h
       exact squeeze_zero (fun _ => opNorm_nonneg _ _) hM
@@ -2492,7 +2496,7 @@ private theorem isPeriodicLTV_stability_iff_monodromy
   constructor
   · intro h
     obtain ⟨M', -, μ, hμ, hb⟩ :=
-      (globallyExponentiallyStable_iff_opNorm_two_stateTransitionMatrix_le hsys hA0).1 h
+      (globallyExponentiallyStable_iff_opNorm_two_stateTransitionMatrix_le sys hA0).1 h
     have h1 : Tendsto (fun k : ℕ => -μ * ((k : ℝ) * T - 0)) atTop atBot := by
       simp only [sub_zero]
       exact (tendsto_natCast_atTop_atTop.atTop_mul_const hT).const_mul_atTop_of_neg (by linarith)
@@ -2502,12 +2506,13 @@ private theorem isPeriodicLTV_stability_iff_monodromy
       (fun k => by rw [← hpow k]; exact hb 0 _ le_rfl (hkT k)) hlim
   · intro h
     obtain ⟨B, hB⟩ := h.bddAbove_range
-    have hB' : ∀ k : ℕ, (lpNorm ℝ 2).opNorm (monodromy A T ^ k) ≤ B := fun k => hB ⟨k, rfl⟩
+    have hB' : ∀ k : ℕ, (lpNorm ℝ 2).opNorm (monodromy sys.stateMatrix T ^ k) ≤ B := fun k => hB
+      ⟨k, rfl⟩
     have hε : (0 : ℝ) < 1 / (2 * (K + 1)) := by positivity
     obtain ⟨N, hN⟩ := eventually_atTop.1 (h.eventually (gt_mem_nhds hε))
     have hNT : (0 : ℝ) < (N + 1) * T := by positivity
     have hh : ∀ t₀ t : ℝ, 0 ≤ t₀ → t₀ + (N + 1) * T ≤ t →
-        (lpNorm ℝ 2).opNorm (stateTransitionMatrix A t t₀) ≤
+        (lpNorm ℝ 2).opNorm (sys.transitionMatrix t t₀) ≤
         1 / 2 := by
       intro t₀ t ht₀ ht
       obtain ⟨j, hj1, hj⟩ := hK t₀ t ht₀ (by linarith)
@@ -2516,12 +2521,12 @@ private theorem isPeriodicLTV_stability_iff_monodromy
         have h3 := lt_of_mul_lt_mul_right h2 hT.le
         have h4 : (N : ℝ) < j := by linarith
         exact (Nat.cast_lt.1 h4).le
-      calc _ ≤ K * (lpNorm ℝ 2).opNorm (monodromy A T ^ j) := hj
+      calc _ ≤ K * (lpNorm ℝ 2).opNorm (monodromy sys.stateMatrix T ^ j) := hj
         _ ≤ K * (1 / (2 * (K + 1))) := mul_le_mul_of_nonneg_left (hN j hjN).le hK0
         _ ≤ 1 / 2 := by
           rw [mul_one_div, div_le_div_iff₀ (by positivity) (by norm_num)]
           nlinarith
-    exact globallyExponentiallyStable_of_opNorm_two_le_half hsys hA0 hNT (hbdd B hB') hh
+    exact globallyExponentiallyStable_of_opNorm_two_le_half sys hA0 hNT (hbdd B hB') hh
 
 /-- At integer times `t ≥ t₀ ≥ 0` the discrete-time state transition matrix `dtSTM` over `ℤ` is the
 state transition matrix over `ℕ` of the system `x(k + 1) = A(k)x(k)`, `k ≥ 0`. -/
@@ -2539,6 +2544,10 @@ theorem dtSTM_natCast (A : ℤ → Matrix (Fin n) (Fin n) ℝ) {t₀ t : ℕ} (h
   | base => rw [dtSTM_self, discStateTransitionMatrix_self]
   | succ t ht ih =>
     rw [Nat.cast_succ, dtSTM_succ A (Int.ofNat_le.2 ht), ih, discStateTransitionMatrix_succ _ ht]
+
+section DiscreteTime
+
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
 
 omit [Fintype Y] [DecidableEq U] in
 /-- The origin of `x(t + 1) = A(t)x(t)`, `t ≥ 0`, is uniformly stable iff there is `γ` with
@@ -2569,7 +2578,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 theorem uniformlyStable_iff_opNorm_two_dtSTM_le
     {A : ℤ → Matrix (Fin n) (Fin n) ℝ} {sys : DiscreteLTV (Fin n) U Y ℝ}
     (hsys : ∀ k : ℕ, sys.A k = A k) :
-    sys.toDiscreteSystem.zeroInput.UniformlyStable 0 ↔
+    sys.zeroInput.UniformlyStable 0 ↔
       ∃ γ : ℝ, ∀ t₀ t : ℤ, 0 ≤ t₀ → t₀ ≤ t → (lpNorm ℝ 2).opNorm (dtSTM A t t₀) ≤ γ := by
   rw [DiscreteLTV.uniformlyStable_iff_uniformlyBoundedStateTransition]
   simp only [funext hsys]
@@ -2619,7 +2628,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 theorem globallyExponentiallyStable_iff_opNorm_two_dtSTM_le
     {A : ℤ → Matrix (Fin n) (Fin n) ℝ} {sys : DiscreteLTV (Fin n) U Y ℝ}
     (hsys : ∀ k : ℕ, sys.A k = A k) :
-    sys.toDiscreteSystem.zeroInput.GloballyExponentiallyStable 0 ↔
+    sys.zeroInput.GloballyExponentiallyStable 0 ↔
       ∃ M ≥ (1 : ℝ), ∃ θ ∈ Set.Ioo (0 : ℝ) 1, ∀ t₀ t : ℤ, 0 ≤ t₀ → t₀ ≤ t →
         (lpNorm ℝ 2).opNorm (dtSTM A t t₀) ≤ M * θ ^ (t - t₀) := by
   rw [DiscreteLTV.globallyExponentiallyStable_iff_decayingStateTransition]
@@ -2702,7 +2711,7 @@ private theorem uniformlyStable_dtLTV_of_lyapunov {A : ℤ → Matrix (Fin n) (F
     (hPb : ∀ t, 0 ≤ t → ∀ x : Fin n → ℝ,
       η * lpNorm ℝ 2 x ^ 2 ≤ x ⬝ᵥ (P t *ᵥ x) ∧ x ⬝ᵥ (P t *ᵥ x) ≤ ρ * lpNorm ℝ 2 x ^ 2)
     (hdec : ∀ t, 0 ≤ t → ∀ x : Fin n → ℝ, x ⬝ᵥ (((A t)ᵀ * P (t + 1) * A t - P t) *ᵥ x) ≤ 0) :
-    sys.toDiscreteSystem.zeroInput.UniformlyStable 0 ∧
+    sys.zeroInput.UniformlyStable 0 ∧
     ∀ t₀ t : ℤ, 0 ≤ t₀ → t₀ ≤ t → (lpNorm ℝ 2).opNorm (dtSTM A t t₀) ≤ Real.sqrt (ρ / η) := by
   have hb : ∀ t₀ t : ℤ, 0 ≤ t₀ → t₀ ≤ t → (lpNorm ℝ 2).opNorm (dtSTM A t t₀) ≤
       Real.sqrt (ρ / η) := by
@@ -2733,7 +2742,7 @@ private theorem globallyExponentiallyStable_dtLTV_of_lyapunov (hn : 0 < n)
     (ν : ℝ) (hν : 0 < ν)
     (hdec : ∀ t, 0 ≤ t → ∀ x : Fin n → ℝ,
       x ⬝ᵥ (((A t)ᵀ * P (t + 1) * A t - P t) *ᵥ x) ≤ -ν * lpNorm ℝ 2 x ^ 2) :
-    ν ≤ ρ ∧ sys.toDiscreteSystem.zeroInput.GloballyExponentiallyStable 0 ∧
+    ν ≤ ρ ∧ sys.zeroInput.GloballyExponentiallyStable 0 ∧
     ∀ (t₀ : ℤ) (x : ℤ → Fin n → ℝ), 0 ≤ t₀ → (∀ t, t₀ ≤ t → x (t + 1) = A t *ᵥ x t) →
       ∀ t, t₀ ≤ t → lpNorm ℝ 2 (x t) ≤
         Real.sqrt (ρ / η) * (1 - ν / ρ) ^ (((t - t₀ : ℤ) : ℝ) / 2) * lpNorm ℝ 2 (x t₀) := by
@@ -2789,6 +2798,8 @@ private theorem globallyExponentiallyStable_dtLTV_of_lyapunov (hn : 0 < n)
     congr 1
     ring
 
+end DiscreteTime
+
 end S8
 
 /-! ## The chapter 11 results, one theorem per part
@@ -2807,9 +2818,8 @@ open MeasureTheory hiding lpNorm
 open scoped Matrix
 
 variable {n : ℕ}
-variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
+variable {U Y : Type*} [NormedAddCommGroup U] [NormedSpace ℝ U] [NormedAddCommGroup Y]
+  [NormedSpace ℝ Y]
 
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
@@ -3348,17 +3358,17 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     decrease condition with $\nu = 1$
     (\cref{thm:lyapunovIntegral-lyapunov-le-neg}). -/)]
 theorem globallyExponentiallyStable_ltv_iff_exists_lyapunov
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : ContinuousOn A (Set.Ici 0))
-    (hAb : ∃ α : ℝ, ∀ t, 0 ≤ t → (lpNorm ℝ 2).opNorm (A t) ≤ α) :
-    sys.toContinuousSystem.zeroInput.GloballyExponentiallyStable 0 ↔
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : ContinuousOn sys.A (Set.Ici 0))
+    (hAb : ∃ α : ℝ, ∀ t, 0 ≤ t → (lpNorm ℝ 2).opNorm (sys.stateMatrix t) ≤ α) :
+    sys.zeroInput.GloballyExponentiallyStable 0 ↔
       ∃ P ∈ {P : ℝ → Matrix (Fin n) (Fin n) ℝ | IsUniformlyBoundedPosDef P},
         ∃ P' : ℝ → Matrix (Fin n) (Fin n) ℝ, ∃ ν > (0 : ℝ), ∀ t, 0 ≤ t →
           HasDerivWithinAt P (P' t) (Set.Ici 0) t ∧
-            ∀ x : Fin n → ℝ, x ⬝ᵥ (((A t)ᵀ * P t + P t * A t + P' t) *ᵥ x) ≤
+            ∀ x : Fin n → ℝ, x ⬝ᵥ (((sys.stateMatrix t)ᵀ * P t + P t * sys.stateMatrix t + P' t) *ᵥ
+              x) ≤
                 -ν * lpNorm ℝ 2 x ^ 2 := by
-  refine (globallyExponentiallyStable_ltv_iff_lyapunov hsys hA hAb).trans ⟨?_, ?_⟩
+  refine (globallyExponentiallyStable_ltv_iff_lyapunov sys hA hAb).trans ⟨?_, ?_⟩
   · rintro ⟨P, P', η, ρ, ν, hη, hρ, hν, h⟩
     exact ⟨P, ⟨fun t ht => (h t ht).2.1, η, ρ, hη, hρ,
       fun t ht x => ⟨((h t ht).2.2 x).1, ((h t ht).2.2 x).2.1⟩⟩,
@@ -3399,14 +3409,15 @@ theorem iInf_sub_two_mul_mul_iSup_pos_of_lt_div (hn : 0 < n)
     (hlamP : P.charpoly = ∏ i, (X - C (lamP i))) (hlamQ : Q.charpoly = ∏ i, (X - C (lamQ i)))
     (β : ℝ) (hβ : β < (⨅ i, lamQ i) / (2 * ⨆ i, lamP i)) :
     0 < (⨅ i, lamQ i) - 2 * β * (⨆ i, lamP i) :=
-  (globallyExponentiallyStable_const_add_of_lyapunov (V := ℝ) (W := ℝ) hn A P Q hQ hP hPQ lamP lamQ
+  (globallyExponentiallyStable_const_add_of_lyapunov (U := ℝ) (Y := ℝ) hn A P Q hQ hP hPQ lamP lamQ
     hlamP hlamQ β hβ).1
 
 -- Robustness of exponential stability: global exponential stability of A + F(t)
 open Polynomial (X C) in
 /-- Let `Q > 0` and let `P > 0` solve `AᵀP + PA = -Q` (`n ≥ 1`), so that `A` is Hurwitz. If
 `β < λ_min(Q)/(2λ_max(P))`, then for every `F` piecewise continuous on `[0, ∞)` with
-`‖F(t)‖₂ ≤ β` for `t ≥ 0`, the origin of `ẋ = (A + F(t))x` is globally exponentially stable.
+`‖F(t)‖₂ ≤ β` for `t ≥ 0`, the origin of `ẋ = (A + F(t))x` is globally exponentially stable. The
+perturbed system is `sys`, so `F(t)` is `sys.stateMatrix t - A`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 11.8. -/
@@ -3439,14 +3450,13 @@ theorem globallyExponentiallyStable_const_add_of_opNorm_two_le (hn : 0 < n)
     (A P Q : Matrix (Fin n) (Fin n) ℝ)
     (hQ : Q.PosDef) (hP : P.PosDef) (hPQ : Aᵀ * P + P * A = -Q) (lamP lamQ : Fin n → ℝ)
     (hlamP : P.charpoly = ∏ i, (X - C (lamP i))) (hlamQ : Q.charpoly = ∏ i, (X - C (lamQ i)))
-    (β : ℝ) (hβ : β < (⨅ i, lamQ i) / (2 * ⨆ i, lamP i)) :
-    ∀ F : ℝ → Matrix (Fin n) (Fin n) ℝ, IsPiecewiseContinuousOn (Set.Ici 0) F →
-      (∀ t, 0 ≤ t → (lpNorm ℝ 2).opNorm (F t) ≤ β) →
-      ∀ sys : ContinuousLTV (Fin n → ℝ) V W, (∀ t, sys.A t = (A + F t).toCLM) →
-        sys.toContinuousSystem.zeroInput.GloballyExponentiallyStable 0 :=
-  fun F hF hFβ sys hsys => ((globallyExponentiallyStable_const_add_of_lyapunov hn A P Q hQ hP hPQ
-    lamP lamQ
-    hlamP hlamQ β hβ).2 F hF hFβ sys hsys).1
+    (β : ℝ) (hβ : β < (⨅ i, lamQ i) / (2 * ⨆ i, lamP i))
+    (sys : ContinuousLTV (Fin n → ℝ) U Y) (hA : IsPiecewiseContinuousOn (Set.Ici 0) sys.A)
+    (hF : ∀ t, 0 ≤ t → (lpNorm ℝ 2).opNorm (sys.stateMatrix t - A) ≤ β) :
+    sys.zeroInput.GloballyExponentiallyStable 0 :=
+  ((globallyExponentiallyStable_const_add_of_lyapunov hn A P Q hQ hP hPQ lamP lamQ hlamP hlamQ β
+    hβ).2 _ (hA.stateMatrix.comp (continuous_id.sub continuous_const)) hF sys
+      fun t => by simp [← sys.A_eq_toCLM]).1
 
 -- Robustness of exponential stability: the explicit bound
 open Polynomial (X C) in
@@ -3484,17 +3494,16 @@ theorem lpNorm_two_le_exp_of_const_add_of_opNorm_two_le (hn : 0 < n)
     (A P Q : Matrix (Fin n) (Fin n) ℝ)
     (hQ : Q.PosDef) (hP : P.PosDef) (hPQ : Aᵀ * P + P * A = -Q) (lamP lamQ : Fin n → ℝ)
     (hlamP : P.charpoly = ∏ i, (X - C (lamP i))) (hlamQ : Q.charpoly = ∏ i, (X - C (lamQ i)))
-    (β : ℝ) (hβ : β < (⨅ i, lamQ i) / (2 * ⨆ i, lamP i)) :
-    ∀ F : ℝ → Matrix (Fin n) (Fin n) ℝ, IsPiecewiseContinuousOn (Set.Ici 0) F →
-      (∀ t, 0 ≤ t → (lpNorm ℝ 2).opNorm (F t) ≤ β) →
-      ∀ sys : ContinuousLTV (Fin n → ℝ) V W, (∀ t, sys.A t = (A + F t).toCLM) →
-      ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 x (Set.Ici t₀) → ∀ t, t₀ ≤ t →
-          lpNorm ℝ 2 (x t) ≤ Real.sqrt ((⨆ i, lamP i) / (⨅ i, lamP i)) *
-            Real.exp (-(((⨅ i, lamQ i) - 2 * β * (⨆ i, lamP i)) / (2 * ⨆ i, lamP i)) * (t - t₀)) *
-              lpNorm ℝ 2 (x t₀) :=
-  fun F hF hFβ sys hsys => ((globallyExponentiallyStable_const_add_of_lyapunov hn A P Q hQ hP hPQ
-    lamP lamQ
-    hlamP hlamQ β hβ).2 F hF hFβ sys hsys).2
+    (β : ℝ) (hβ : β < (⨅ i, lamQ i) / (2 * ⨆ i, lamP i))
+    (sys : ContinuousLTV (Fin n → ℝ) U Y) (hA : IsPiecewiseContinuousOn (Set.Ici 0) sys.A)
+    (hF : ∀ t, 0 ≤ t → (lpNorm ℝ 2).opNorm (sys.stateMatrix t - A) ≤ β) :
+    ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 x (Set.Ici t₀) → ∀ t, t₀ ≤ t →
+      lpNorm ℝ 2 (x t) ≤ Real.sqrt ((⨆ i, lamP i) / (⨅ i, lamP i)) *
+        Real.exp (-(((⨅ i, lamQ i) - 2 * β * (⨆ i, lamP i)) / (2 * ⨆ i, lamP i)) * (t - t₀)) *
+          lpNorm ℝ 2 (x t₀) :=
+  ((globallyExponentiallyStable_const_add_of_lyapunov hn A P Q hQ hP hPQ lamP lamQ hlamP hlamQ β
+    hβ).2 _ (hA.stateMatrix.comp (continuous_id.sub continuous_const)) hF sys
+      fun t => by simp [← sys.A_eq_toCLM]).2
 
 -- Robustness via the transition matrix: the bound on Φ_{A+F}
 /-- Let `A` and `F` be piecewise continuous on `[0, ∞)`, let `‖Φ_A(t, t₀)‖₂ ≤ Me^{-μ(t - t₀)}`
@@ -3541,12 +3550,13 @@ theorem opNorm_two_stateTransitionMatrix_add_le_of_opNorm_two_le
     ∀ t₀ t : ℝ, 0 ≤ t₀ → t₀ ≤ t →
       (lpNorm ℝ 2).opNorm (stateTransitionMatrix (fun s => A s + F s) t t₀) ≤
           M * Real.exp (-(μ - M * β) * (t - t₀)) :=
-  (globallyExponentiallyStable_add_of_stateTransitionMatrix_bound (V := ℝ) (W := ℝ) A F hA hF M μ hM
+  (globallyExponentiallyStable_add_of_stateTransitionMatrix_bound (U := ℝ) (Y := ℝ) A F hA hF M μ hM
     hΦ β hβ).1
 
 -- Robustness via the transition matrix: global exponential stability
 /-- Under the hypotheses of `opNorm_two_stateTransitionMatrix_add_le_of_opNorm_two_le`, if
-`β < μ/M` the origin of `ẋ = (A(t) + F(t))x` is globally exponentially stable.
+`β < μ/M` the origin of `ẋ = (A(t) + F(t))x` is globally exponentially stable. The perturbed system
+is `sys`, so `F(t)` is `sys.stateMatrix t - A t`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 11.9. -/
@@ -3564,15 +3574,18 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \cref{thm:opNorm-two-stateTransitionMatrix-add-le-of-opNorm-two-le} bounds every trajectory by
     $\lVert x(t)\rVert_2 \le \lVert\Phi_{A+F}(t, t_0)\rVert_2\lVert x(t_0)\rVert_2
     \le Me^{-(\mu - M\beta)(t - t_0)}\lVert x(t_0)\rVert_2$. -/)]
-theorem globallyExponentiallyStable_add_of_lt_div (A F : ℝ → Matrix (Fin n) (Fin n) ℝ)
-    (hA : IsPiecewiseContinuousOn (Set.Ici 0) A) (hF : IsPiecewiseContinuousOn (Set.Ici 0) F)
+theorem globallyExponentiallyStable_add_of_lt_div (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y) (hA : IsPiecewiseContinuousOn (Set.Ici 0) A)
+    (hsys : IsPiecewiseContinuousOn (Set.Ici 0) sys.A)
     (M μ : ℝ) (hM : 1 ≤ M)
     (hΦ : ∀ t₀ t : ℝ, 0 ≤ t₀ → t₀ ≤ t → (lpNorm ℝ 2).opNorm (stateTransitionMatrix A t t₀) ≤
         M * Real.exp (-μ * (t - t₀)))
-    (β : ℝ) (hβ : ∀ t, 0 ≤ t → (lpNorm ℝ 2).opNorm (F t) ≤ β) :
-    β < μ / M → ∀ sys : ContinuousLTV (Fin n → ℝ) V W, (∀ s, sys.A s = (A s + F s).toCLM) →
-      sys.toContinuousSystem.zeroInput.GloballyExponentiallyStable 0 :=
-  (globallyExponentiallyStable_add_of_stateTransitionMatrix_bound A F hA hF M μ hM hΦ β hβ).2
+    (β : ℝ) (hF : ∀ t, 0 ≤ t → (lpNorm ℝ 2).opNorm (sys.stateMatrix t - A t) ≤ β)
+    (hβ : β < μ / M) :
+    sys.zeroInput.GloballyExponentiallyStable 0 :=
+  (globallyExponentiallyStable_add_of_stateTransitionMatrix_bound A _ hA
+    ((hsys.stateMatrix.prodMk hA).comp continuous_sub) M μ hM hΦ β hF).2 hβ sys
+      fun t => by simp [← sys.A_eq_toCLM]
 
 end PartsB
 
@@ -3587,9 +3600,8 @@ open Matrix intervalIntegral Filter Topology VectorNorm
 open MeasureTheory hiding lpNorm
 
 variable {n : ℕ}
-variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
+variable {U Y : Type*} [NormedAddCommGroup U] [NormedSpace ℝ U] [NormedAddCommGroup Y]
+  [NormedSpace ℝ Y]
 
 -- Periodic systems: stability is uniform
 /-- If `ẋ = A(t)x` is `T`-periodic and its origin is stable, the origin is uniformly stable: the
@@ -3624,12 +3636,11 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $\lVert \Phi(t, t_0)\rVert_2 \le c\gamma$ for all $t \ge t_0 \ge 0$, which is uniform stability
     (\cref{thm:uniformlyStable-iff-opNorm-two-stateTransitionMatrix-le}). -/)]
 theorem uniformlyStable_of_isPeriodicLTV_of_stable
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (T : ℝ) (hA : IsPeriodicLTV A T) :
-    sys.toContinuousSystem.zeroInput.Stable 0 →
-      sys.toContinuousSystem.zeroInput.UniformlyStable 0 :=
-  (uniformlyStable_of_isPeriodicLTV hsys T hA).1
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (T : ℝ) (hA : IsPeriodicLTV sys.stateMatrix T) :
+    sys.zeroInput.Stable 0 →
+      sys.zeroInput.UniformlyStable 0 :=
+  (uniformlyStable_of_isPeriodicLTV sys T hA).1
 
 -- Periodic systems: asymptotic stability is uniform
 /-- If `ẋ = A(t)x` is `T`-periodic and its origin is globally asymptotically stable, the origin is
@@ -3663,13 +3674,13 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     uniform asymptotic stability
     (\cref{thm:uniformlyAsymptoticallyStable-iff-iSup-stateTransitionMatrix-tendsto}). -/)]
 theorem uniformlyAsymptoticallyStable_of_isPeriodicLTV_of_globallyAsymptoticallyStable
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (T : ℝ) (hA : IsPeriodicLTV A T) :
-    sys.toContinuousSystem.zeroInput.GloballyAsymptoticallyStable 0 →
-      sys.toContinuousSystem.zeroInput.UniformlyAsymptoticallyStable 0 :=
-  fun h => (uniformlyAsymptoticallyStable_iff_globallyExponentiallyStable hsys
-    (hA.2.1.mono (Set.subset_univ _))).2 ((uniformlyStable_of_isPeriodicLTV hsys T hA).2 h)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (T : ℝ) (hA : IsPeriodicLTV sys.stateMatrix T) :
+    sys.zeroInput.GloballyAsymptoticallyStable 0 →
+      sys.zeroInput.UniformlyAsymptoticallyStable 0 :=
+  fun h => (uniformlyAsymptoticallyStable_iff_globallyExponentiallyStable sys
+    (hA.2.1.mono (Set.subset_univ _)).of_stateMatrix).2
+    ((uniformlyStable_of_isPeriodicLTV sys T hA).2 h)
 
 -- Periodic systems: asymptotic stability is exponential
 /-- If `ẋ = A(t)x` is `T`-periodic and its origin is globally asymptotically stable, the origin is
@@ -3697,12 +3708,11 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     (\cref{def:stateTransitionMatrix}, \cref{def:vectorNorm-opNorm}) and iterate the composition
     rule over intervals of length $s$. -/)]
 theorem globallyExponentiallyStable_of_isPeriodicLTV_of_globallyAsymptoticallyStable
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (T : ℝ) (hA : IsPeriodicLTV A T) :
-    sys.toContinuousSystem.zeroInput.GloballyAsymptoticallyStable 0 →
-      sys.toContinuousSystem.zeroInput.GloballyExponentiallyStable 0 :=
-  (uniformlyStable_of_isPeriodicLTV hsys T hA).2
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (T : ℝ) (hA : IsPeriodicLTV sys.stateMatrix T) :
+    sys.zeroInput.GloballyAsymptoticallyStable 0 →
+      sys.zeroInput.GloballyExponentiallyStable 0 :=
+  (uniformlyStable_of_isPeriodicLTV sys T hA).2
 
 -- Periodic systems: exponential stability from the Floquet multipliers
 /-- A `T`-periodic system `ẋ = A(t)x` is globally exponentially stable iff its monodromy matrix
@@ -3741,12 +3751,11 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $\lVert M^k\rVert_2 = \lVert \Phi(kT, 0)\rVert_2 \le c_0e^{-\mu_0kT} \to 0$, so every
     eigenvalue of $M$ has modulus less than $1$. -/)]
 theorem globallyExponentiallyStable_iff_isSchur_monodromy
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (T : ℝ) (hA : IsPeriodicLTV A T) :
-    sys.toContinuousSystem.zeroInput.GloballyExponentiallyStable 0 ↔
-      IsSchur (monodromy A T) :=
-  (isPeriodicLTV_stability_iff_monodromy hsys T hA).1
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (T : ℝ) (hA : IsPeriodicLTV sys.stateMatrix T) :
+    sys.zeroInput.GloballyExponentiallyStable 0 ↔
+      IsSchur (monodromy sys.stateMatrix T) :=
+  (isPeriodicLTV_stability_iff_monodromy sys T hA).1
 
 -- Periodic systems: uniform stability from the Floquet multipliers
 /-- A `T`-periodic system `ẋ = A(t)x` is uniformly stable iff every Floquet multiplier
@@ -3782,14 +3791,13 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     stability. Conversely, uniform stability bounds $\lVert \Phi(t, 0)\rVert_2$ for
     $t \ge 0$, and $M^k = \Phi(kT, 0)$. -/)]
 theorem uniformlyStable_iff_monodromy_norm_le_one_semisimple
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (T : ℝ) (hA : IsPeriodicLTV A T) :
-    sys.toContinuousSystem.zeroInput.UniformlyStable 0 ↔
-      (∀ μ ∈ spectrum ℂ (complexify (monodromy A T)), ‖μ‖ ≤ 1) ∧
-      ∀ μ ∈ spectrum ℂ (complexify (monodromy A T)), ‖μ‖ = 1 →
-        IsSemisimpleEigenvalue (complexify (monodromy A T)) μ :=
-  (isPeriodicLTV_stability_iff_monodromy hsys T hA).2.1
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (T : ℝ) (hA : IsPeriodicLTV sys.stateMatrix T) :
+    sys.zeroInput.UniformlyStable 0 ↔
+      (∀ μ ∈ spectrum ℂ (complexify (monodromy sys.stateMatrix T)), ‖μ‖ ≤ 1) ∧
+      ∀ μ ∈ spectrum ℂ (complexify (monodromy sys.stateMatrix T)), ‖μ‖ = 1 →
+        IsSemisimpleEigenvalue (complexify (monodromy sys.stateMatrix T)) μ :=
+  (isPeriodicLTV_stability_iff_monodromy sys T hA).2.1
 
 -- Periodic systems: instability from the Floquet multipliers
 /-- If the Floquet multipliers of a `T`-periodic system `ẋ = A(t)x` fail the condition of
@@ -3819,14 +3827,17 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     bounded in terms of $\lVert x_0\rVert_2$, so no $\delta$ works for $\varepsilon = 1$ at
     $t_0 = 0$. -/)]
 theorem not_stable_of_not_monodromy_norm_le_one_semisimple
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (T : ℝ) (hA : IsPeriodicLTV A T) :
-    ¬ ((∀ μ ∈ spectrum ℂ (complexify (monodromy A T)), ‖μ‖ ≤ 1) ∧
-      ∀ μ ∈ spectrum ℂ (complexify (monodromy A T)), ‖μ‖ = 1 →
-        IsSemisimpleEigenvalue (complexify (monodromy A T)) μ) →
-      ¬ sys.toContinuousSystem.zeroInput.Stable 0 :=
-  (isPeriodicLTV_stability_iff_monodromy hsys T hA).2.2
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (T : ℝ) (hA : IsPeriodicLTV sys.stateMatrix T) :
+    ¬ ((∀ μ ∈ spectrum ℂ (complexify (monodromy sys.stateMatrix T)), ‖μ‖ ≤ 1) ∧
+      ∀ μ ∈ spectrum ℂ (complexify (monodromy sys.stateMatrix T)), ‖μ‖ = 1 →
+        IsSemisimpleEigenvalue (complexify (monodromy sys.stateMatrix T)) μ) →
+      ¬ sys.zeroInput.Stable 0 :=
+  (isPeriodicLTV_stability_iff_monodromy sys T hA).2.2
+
+section DiscreteTime
+
+variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
 
 -- Discrete-time Lyapunov theorem: uniform stability
 omit [Fintype Y] [DecidableEq U] in
@@ -3866,7 +3877,7 @@ theorem uniformlyStable_of_dtLyapunov_nonpos {A : ℤ → Matrix (Fin n) (Fin n)
     (hPb : ∀ t, 0 ≤ t → ∀ x : Fin n → ℝ,
       η * lpNorm ℝ 2 x ^ 2 ≤ x ⬝ᵥ (P t *ᵥ x) ∧ x ⬝ᵥ (P t *ᵥ x) ≤ ρ * lpNorm ℝ 2 x ^ 2)
     (hdec : ∀ t, 0 ≤ t → ∀ x : Fin n → ℝ, x ⬝ᵥ (((A t)ᵀ * P (t + 1) * A t - P t) *ᵥ x) ≤ 0) :
-    sys.toDiscreteSystem.zeroInput.UniformlyStable 0 :=
+    sys.zeroInput.UniformlyStable 0 :=
   (uniformlyStable_dtLTV_of_lyapunov hsys P η ρ hη hρ hPb hdec).1
 
 -- Discrete-time Lyapunov theorem: the bound on the transition matrix
@@ -3987,7 +3998,7 @@ theorem globallyExponentiallyStable_of_dtLyapunov_le_neg (hn : 0 < n)
     (ν : ℝ) (hν : 0 < ν)
     (hdec : ∀ t, 0 ≤ t → ∀ x : Fin n → ℝ,
       x ⬝ᵥ (((A t)ᵀ * P (t + 1) * A t - P t) *ᵥ x) ≤ -ν * lpNorm ℝ 2 x ^ 2) :
-    sys.toDiscreteSystem.zeroInput.GloballyExponentiallyStable 0 :=
+    sys.zeroInput.GloballyExponentiallyStable 0 :=
   (globallyExponentiallyStable_dtLTV_of_lyapunov hn hsys P η ρ hη hρ hPb ν hν hdec).2.1
 
 -- Discrete-time Lyapunov theorem: the exponential bound on solutions
@@ -4040,6 +4051,8 @@ theorem lpNorm_two_le_rpow_of_dtLyapunov_le_neg (hn : 0 < n)
         Real.sqrt (ρ / η) * (1 - ν / ρ) ^ (((t - t₀ : ℤ) : ℝ) / 2) * lpNorm ℝ 2 (x t₀) :=
   (globallyExponentiallyStable_dtLTV_of_lyapunov hn (U := Fin 0) (Y := Fin 0)
     (sys := ⟨fun k => A k, 0, 0, 0⟩) (fun _ => rfl) P η ρ hη hρ hPb ν hν hdec).2.2
+
+end DiscreteTime
 
 end PartsC
 

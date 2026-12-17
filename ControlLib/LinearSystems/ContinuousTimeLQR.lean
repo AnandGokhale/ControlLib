@@ -33,8 +33,6 @@ open Matrix MeasureTheory intervalIntegral Filter Topology Set
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- `lqrValueCT sys Q Qf R T t z`: the least continuous-time LQR cost-to-go `V_T(t, z)` from
@@ -2523,8 +2521,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 attribute [-simp] Matrix.transpose_of
 open Polynomial
@@ -2536,8 +2532,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
@@ -2898,8 +2892,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 attribute [-simp] Matrix.transpose_of
 open Polynomial
@@ -2911,8 +2903,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 
 /-! ## The chapter 22 results, one theorem per part (the continuous-time infinite-horizon LQR
 problem, the cost of a stabilizing feedback)
@@ -3123,8 +3113,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 attribute [-simp] Matrix.transpose_of
 open Polynomial
@@ -3136,8 +3124,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
@@ -3823,8 +3809,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 attribute [-simp] Matrix.transpose_of
 open Polynomial
@@ -3836,8 +3820,6 @@ open scoped Matrix
 
 variable {n m : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 

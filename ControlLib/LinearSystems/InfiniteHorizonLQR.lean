@@ -35,8 +35,6 @@ open Matrix MeasureTheory intervalIntegral Filter Topology
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- `IsDARESolution A B Q R P`: `P` solves the discrete-time algebraic Riccati equation (DARE)
@@ -83,8 +81,6 @@ open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- `ihlqrCost Q R x u`: the infinite-horizon LQR cost
@@ -1555,8 +1551,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 attribute [-simp] Matrix.transpose_of
 open Polynomial
@@ -1568,8 +1562,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 
 /-! ## The chapter 21 results, one theorem per part (the infinite-horizon LQR problem, finite
 cost, stabilizing feedbacks)
@@ -1866,8 +1858,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 attribute [-simp] Matrix.transpose_of
 open Polynomial
@@ -1879,8 +1869,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
@@ -2404,8 +2392,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 attribute [-simp] Matrix.transpose_of
 open Polynomial
@@ -2417,8 +2403,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
@@ -2523,7 +2507,7 @@ theorem globallyExponentiallyStable_of_tendsto_riccati (sys : DiscreteLTI (Fin n
     (P : Matrix (Fin n) (Fin n) ℝ)
     (hP : Tendsto (fun N => (riccatiStep sys.A sys.B Q R)^[N] 0) atTop (𝓝 P)) :
     (sys.stateFeedback
-    (lqrGain sys.A sys.B R P)).toDiscreteSystem.zeroInput.GloballyExponentiallyStable 0 :=
+    (lqrGain sys.A sys.B R P)).zeroInput.GloballyExponentiallyStable 0 :=
   (DiscreteLTV.locallyExponentiallyStable_iff_globallyExponentiallyStable _).1
     ((sys.stateFeedback _).locallyExponentiallyStable_iff_isSchur.2
       (ihlqr_stabilizing_solution sys.A sys.B Q R sys.C hR hQC hAB hAC P hP).1.2)
@@ -2830,8 +2814,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 attribute [-simp] Matrix.transpose_of
 open Polynomial
@@ -2843,8 +2825,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 
 /-! ## The chapter 21 results, one theorem per part (optimality among stabilizing gains,
 receding-horizon control)

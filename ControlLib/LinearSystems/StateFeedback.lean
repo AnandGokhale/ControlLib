@@ -33,8 +33,6 @@ open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- Helper: `μ ∈ σ(M)` for a `2 × 2` matrix iff `det(μI - M) = 0`, written out. -/
@@ -90,8 +88,6 @@ open Matrix MeasureTheory intervalIntegral Filter Topology
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- Helper: `e^{diag(d)t} = diag(e^{dᵢt})`. -/
@@ -112,8 +108,6 @@ open Matrix MeasureTheory intervalIntegral Filter Topology
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 variable {ι κ : Type*} [Fintype ι] [Fintype κ]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
@@ -331,8 +325,6 @@ open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- Helper (no book label, l17:pro:charpoly): `A_cᵀ eₖ = eₖ₊₁` for `k + 1 < n`. -/
@@ -475,9 +467,8 @@ open Matrix intervalIntegral Filter Topology Polynomial VectorNorm
 open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
-variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
+variable {U Y : Type*} [NormedAddCommGroup U] [NormedSpace ℝ U] [NormedAddCommGroup Y]
+  [NormedSpace ℝ Y]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- Helper (no book label, l17:pro:ccfplacement): the coefficient of `λʲ`, `j < n`, in
@@ -1319,7 +1310,7 @@ private theorem gramian_feedback_ltv (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (T c₁ c₂ : ℝ) (hT : 0 < T) (hU : IsUniformlyControllable A B T c₁ c₂) :
     let H : ℝ → Matrix (Fin n) (Fin n) ℝ := fun t => (slidingGramian A B T t)⁻¹
     let K : ℝ → Matrix (Fin m) (Fin n) ℝ := fun t => -((B t)ᵀ * H t)
-    ∀ sys : ContinuousLTV (Fin n → ℝ) V W, (∀ t, sys.A t = (A t + B t * K t).toCLM) →
+    ∀ sys : ContinuousLTV (Fin n → ℝ) U Y, (∀ t, sys.A t = (A t + B t * K t).toCLM) →
     ∀ (t₀ : ℝ) (x : ℝ → Fin n → ℝ), sys.IsTrajectoryOn 0 x (Set.Ici t₀) →
       ∀ t, t₀ ≤ t →
         let w₁ := (B t)ᵀ *ᵥ (H t *ᵥ x t)
@@ -1388,9 +1379,9 @@ private theorem gramian_feedback_ltv (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
       dotProduct_mul_transpose_mulVec, dotProduct_mul_transpose_mulVec, Matrix.transpose_mul,
       ← mulVec_mulVec]
   have hxd : ∀ s, t₀ ≤ s → HasDerivWithinAt x (Acl s *ᵥ x s) (Set.Ici t₀) s := fun s hs => by
-    simpa using ContinuousLTV.IsTrajectoryOn.hasDerivWithinAt_mulVec_add hsys hx
-      Set.ordConnected_Ici hs
-      hAcl.continuousWithinAt (by simpa using continuousWithinAt_const)
+    simpa [hsys] using ContinuousLTV.IsTrajectoryOn.hasDerivWithinAt hx Set.ordConnected_Ici hs
+      (by rw [funext hsys]; exact (Matrix.continuous_toCLM.comp hAcl).continuousWithinAt)
+      (by simpa using continuousWithinAt_const)
   have hV : ∀ s, t₀ ≤ s → HasDerivWithinAt (fun r => x r ⬝ᵥ (H r *ᵥ x r))
       (x s ⬝ᵥ (((Acl s)ᵀ * H s + H s * Acl s + H' s) *ᵥ x s)) (Set.Ici t₀) s := fun s hs =>
     hasDerivWithinAt_quadForm_ltv_of_hasDerivWithinAt (Set.Ici t₀) Acl H H'
@@ -1663,7 +1654,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \]
     (\cref{def:weightedSlidingGramian}). Then for every $t_0 \in \mathbb{R}$, every solution
     $x$ of the closed loop $\dot x = \bigl(A(t) + B(t)K_\gamma(t)\bigr)x$ on $[t_0, \infty)$
-    (\cref{def:continuousLTV-isTrajectoryOn}) satisfies
+    (\cref{def:continuousLTV-isTrajectoryOn}, \cref{def:continuousLTV-stateFeedback}) satisfies
     \[
     \lVert x(t)\rVert_2 \le e^{\gamma T}\sqrt{c_2/c_1}\;e^{-\gamma(t - t_0)}\lVert x(t_0)\rVert_2
     \qquad\text{for all } t \ge t_0 .
@@ -1687,18 +1678,25 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $\lVert z(t)\rVert_2 \le \sqrt{c_2/(e^{-2\gamma T}c_1)}\,\lVert z(t_0)\rVert_2
     = e^{\gamma T}\sqrt{c_2/c_1}\,\lVert x(t_0)\rVert_2$, and
     $\lVert x(t)\rVert_2 = e^{-\gamma(t - t_0)}\lVert z(t)\rVert_2$. -/)]
-theorem gramian_feedback_rate (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
-    (B : ℝ → Matrix (Fin n) (Fin m) ℝ) (hA : Continuous A) (hB : Continuous B)
-    (hAb : ∃ M : ℝ, ∀ t i j, |A t i j| ≤ M) (hBb : ∃ M : ℝ, ∀ t i j, |B t i j| ≤ M)
-    (T c₁ c₂ : ℝ) (hT : 0 < T) (hU : IsUniformlyControllable A B T c₁ c₂) (γ : ℝ) (hγ : 0 < γ) :
+theorem gramian_feedback_rate
+    (sys : ContinuousLTV (Fin n → ℝ) (Fin m → ℝ) Y) (hA : Continuous sys.A) (hB : Continuous sys.B)
+    (hAb : ∃ M : ℝ, ∀ t i j, |sys.stateMatrix t i j| ≤ M)
+    (hBb : ∃ M : ℝ, ∀ t i j, |sys.inputMatrix t i j| ≤ M) (T c₁ c₂ : ℝ) (hT : 0 < T)
+    (hU : IsUniformlyControllable sys.stateMatrix sys.inputMatrix T c₁ c₂) (γ : ℝ) (hγ : 0 < γ) :
     let K : ℝ → Matrix (Fin m) (Fin n) ℝ :=
-      fun t => -((B t)ᵀ * (weightedSlidingGramian A B T γ t)⁻¹)
-    ∀ sys : ContinuousLTV (Fin n → ℝ) V W, (∀ t, sys.A t = (A t + B t * K t).toCLM) →
-    ∀ (t₀ : ℝ) (x : ℝ → Fin n → ℝ), sys.IsTrajectoryOn 0 x (Set.Ici t₀) →
+      fun t => -((sys.inputMatrix t)ᵀ *
+        (weightedSlidingGramian sys.stateMatrix sys.inputMatrix T γ t)⁻¹)
+    ∀ (t₀ : ℝ) (x : ℝ → Fin n → ℝ),
+      (sys.stateFeedback fun t => (K t).toCLM).IsTrajectoryOn 0 x (Set.Ici t₀) →
       ∀ t, t₀ ≤ t → lpNorm ℝ 2 (x t) ≤
         Real.exp (γ * T) * Real.sqrt (c₂ / c₁) * Real.exp (-γ * (t - t₀)) *
           lpNorm ℝ 2 (x t₀) := by
-  intro K sys hsys t₀ x hx t ht
+  intro K t₀ x hx t ht
+  have hsys := sys.stateFeedback_A_eq_toCLM K
+  replace hA : Continuous sys.stateMatrix := LinearMap.continuous_toMatrix'_coe.comp hA
+  replace hB : Continuous sys.inputMatrix := LinearMap.continuous_toMatrix'_coe.comp hB
+  set A := sys.stateMatrix
+  set B := sys.inputMatrix
   have ⟨hc₁, hc₁₂, _⟩ := hU
   set A' : ℝ → Matrix (Fin n) (Fin n) ℝ := fun s => A s + γ • (1 : Matrix (Fin n) (Fin n) ℝ)
   have hA' : Continuous A' := hA.add continuous_const
@@ -1711,24 +1709,25 @@ theorem gramian_feedback_rate (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
   -- both closed loops are continuous, so the state equation holds at every time
   have hAz := continuous_gramian_closedLoop hA' hB hAb' hBb hT hU'
   have hAx := continuous_weightedGramian_closedLoop hA hB hAb hBb hT hU hγ.le
-  let sysz : ContinuousLTV (Fin n → ℝ) V W :=
+  let sysz : ContinuousLTV (Fin n → ℝ) ℝ ℝ :=
     ⟨fun s => (A' s + B s * -((B s)ᵀ * (slidingGramian A' B T s)⁻¹)).toCLM, 0, 0, 0⟩
   have hz : sysz.IsTrajectoryOn 0 z (Set.Ici t₀) := by
     have hec : Continuous e := Real.continuous_exp.comp (continuous_const.mul
       (continuous_id.sub continuous_const))
-    refine ContinuousLTV.isTrajectoryOn_zero_of_hasDerivWithinAt (sys := sysz) (fun _ => rfl)
-      Set.ordConnected_Ici
+    refine ContinuousLTV.isTrajectoryOn_of_hasDerivWithinAt Set.ordConnected_Ici
       ((isPiecewiseContinuousOn_of_continuousOn hAz.continuousOn).locallyIntegrableOn_toCLM
-        Set.ordConnected_Ici) Set.countable_empty (hec.continuousOn.smul
+        Set.ordConnected_Ici) (by simpa using locallyIntegrableOn_const 0) Set.countable_empty
+          (hec.continuousOn.smul
         (ContinuousSystem.IsTrajectoryOn.continuousOn hx Set.ordConnected_Ici)) fun s hs _ => ?_
     have he : HasDerivWithinAt e (e s * (γ * 1)) (Set.Ici t₀) s :=
       ((Real.hasDerivAt_exp _).comp s (((hasDerivAt_id s).sub_const t₀).const_mul γ))
         |>.hasDerivWithinAt
-    convert he.smul (ContinuousLTV.IsTrajectoryOn.hasDerivWithinAt_mulVec_add hsys hx
-      Set.ordConnected_Ici hs hAx.continuousWithinAt
+    convert he.smul (ContinuousLTV.IsTrajectoryOn.hasDerivWithinAt hx
+      Set.ordConnected_Ici hs
+      (by rw [funext hsys]; exact (Matrix.continuous_toCLM.comp hAx).continuousWithinAt)
       (by simpa using continuousWithinAt_const)) using 1
-    simp [z, A', K, ← hG s, Matrix.add_mulVec, Matrix.mulVec_smul, Matrix.smul_mulVec,
-      smul_smul]
+    rw [hsys]
+    simp [sysz, z, A', K, ← hG s, Matrix.add_mulVec, Matrix.smul_mulVec, smul_smul]
     abel
   have key := (gramian_feedback_ltv A' B hA' hB hAb' hBb T _ c₂ hT hU' sysz (fun _ => rfl) t₀ z hz t
     ht).2.2
@@ -1779,20 +1778,26 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     state transition matrix of the closed loop is bounded by $\sqrt{c_2/c_1}$, uniformly in
     $t \ge t_0$. This is uniform stability
     (\cref{thm:uniformlyStable-iff-opNorm-two-stateTransitionMatrix-le}). -/)]
-theorem uniformlyStable_gramian_feedback (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
-    (B : ℝ → Matrix (Fin n) (Fin m) ℝ) (hA : Continuous A) (hB : Continuous B)
-    (hAb : ∃ M : ℝ, ∀ t i j, |A t i j| ≤ M) (hBb : ∃ M : ℝ, ∀ t i j, |B t i j| ≤ M)
-    (T c₁ c₂ : ℝ) (hT : 0 < T) (hU : IsUniformlyControllable A B T c₁ c₂)
-    {sys : ContinuousLTV (Fin n → ℝ) V W}
-    (hsys : ∀ t, sys.A t = (A t + B t * -((B t)ᵀ * (slidingGramian A B T t)⁻¹)).toCLM) :
-    sys.toContinuousSystem.zeroInput.UniformlyStable 0 := by
-  have hpc := isPiecewiseContinuousOn_of_continuousOn
-    (continuous_gramian_closedLoop hA hB hAb hBb hT hU).continuousOn (I := Set.Ici 0)
-  exact (uniformlyStable_iff_opNorm_two_stateTransitionMatrix_le hsys hpc).2
+theorem uniformlyStable_gramian_feedback
+    (sys : ContinuousLTV (Fin n → ℝ) (Fin m → ℝ) Y) (hA : Continuous sys.A) (hB : Continuous sys.B)
+    (hAb : ∃ M : ℝ, ∀ t i j, |sys.stateMatrix t i j| ≤ M)
+    (hBb : ∃ M : ℝ, ∀ t i j, |sys.inputMatrix t i j| ≤ M) (T c₁ c₂ : ℝ) (hT : 0 < T)
+    (hU : IsUniformlyControllable sys.stateMatrix sys.inputMatrix T c₁ c₂) :
+    let K : ℝ → Matrix (Fin m) (Fin n) ℝ := fun t => -((sys.inputMatrix t)ᵀ *
+      (slidingGramian sys.stateMatrix sys.inputMatrix T t)⁻¹)
+    (sys.stateFeedback fun t => (K t).toCLM).zeroInput.UniformlyStable 0 := by
+  intro K
+  have hpc : IsPiecewiseContinuousOn (Set.Ici 0) (sys.stateFeedback fun t => (K t).toCLM).A := by
+    rw [funext (sys.stateFeedback_A_eq_toCLM K)]
+    exact isPiecewiseContinuousOn_of_continuousOn (Matrix.continuous_toCLM.comp
+        (continuous_gramian_closedLoop (LinearMap.continuous_toMatrix'_coe.comp hA)
+          (LinearMap.continuous_toMatrix'_coe.comp hB) hAb hBb hT hU)).continuousOn
+  exact (uniformlyStable_iff_opNorm_two_stateTransitionMatrix_le _ hpc).2
     ⟨Real.sqrt (c₂ / c₁), fun t₀ t ht₀ ht =>
-      opNorm_two_stateTransitionMatrix_le_of_isTrajectoryOn hsys hpc ht₀ (Real.sqrt_nonneg _)
-        fun x hx => (gramian_feedback_ltv A B hA hB hAb hBb T c₁ c₂ hT hU sys hsys t₀ x hx t
-          ht).2.2⟩
+      opNorm_two_stateTransitionMatrix_le_of_isTrajectoryOn _ hpc ht₀ (Real.sqrt_nonneg _)
+        fun x hx => (gramian_feedback_ltv _ _ (LinearMap.continuous_toMatrix'_coe.comp hA)
+          (LinearMap.continuous_toMatrix'_coe.comp hB) hAb hBb T c₁ c₂ hT hU _
+          (sys.stateFeedback_A_eq_toCLM K) t₀ x hx t ht).2.2⟩
 
 /-- Under the hypotheses of `gramian_feedback_rate`, the closed loop
 `ẋ = (A(t) - B(t)B(t)ᵀ(W̄_T^{(γ)}(t))⁻¹)x` (`weightedSlidingGramian`) is globally exponentially
@@ -1822,20 +1827,24 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     is bounded by $e^{\gamma T}\sqrt{c_2/c_1}\,e^{-\gamma(t - t_0)}$, which is global exponential
     stability
     (\cref{thm:globallyExponentiallyStable-iff-exists-opNorm-two-stateTransitionMatrix-le}). -/)]
-theorem globallyExponentiallyStable_gramian_feedback (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
-    (B : ℝ → Matrix (Fin n) (Fin m) ℝ) (hA : Continuous A) (hB : Continuous B)
-    (hAb : ∃ M : ℝ, ∀ t i j, |A t i j| ≤ M) (hBb : ∃ M : ℝ, ∀ t i j, |B t i j| ≤ M)
-    (T c₁ c₂ : ℝ) (hT : 0 < T) (hU : IsUniformlyControllable A B T c₁ c₂) (γ : ℝ) (hγ : 0 < γ)
-    {sys : ContinuousLTV (Fin n → ℝ) V W}
-    (hsys : ∀ t, sys.A t =
-      (A t + B t * -((B t)ᵀ * (weightedSlidingGramian A B T γ t)⁻¹)).toCLM) :
-    sys.toContinuousSystem.zeroInput.GloballyExponentiallyStable 0 := by
-  have hpc := isPiecewiseContinuousOn_of_continuousOn
-    (continuous_weightedGramian_closedLoop hA hB hAb hBb hT hU hγ.le).continuousOn (I := Set.Ici 0)
-  exact (globallyExponentiallyStable_iff_exists_opNorm_two_stateTransitionMatrix_le hsys hpc).2
+theorem globallyExponentiallyStable_gramian_feedback
+    (sys : ContinuousLTV (Fin n → ℝ) (Fin m → ℝ) Y) (hA : Continuous sys.A) (hB : Continuous sys.B)
+    (hAb : ∃ M : ℝ, ∀ t i j, |sys.stateMatrix t i j| ≤ M)
+    (hBb : ∃ M : ℝ, ∀ t i j, |sys.inputMatrix t i j| ≤ M) (T c₁ c₂ : ℝ) (hT : 0 < T)
+    (hU : IsUniformlyControllable sys.stateMatrix sys.inputMatrix T c₁ c₂) (γ : ℝ) (hγ : 0 < γ) :
+    let K : ℝ → Matrix (Fin m) (Fin n) ℝ := fun t => -((sys.inputMatrix t)ᵀ *
+      (weightedSlidingGramian sys.stateMatrix sys.inputMatrix T γ t)⁻¹)
+    (sys.stateFeedback fun t => (K t).toCLM).zeroInput.GloballyExponentiallyStable 0 := by
+  intro K
+  have hpc : IsPiecewiseContinuousOn (Set.Ici 0) (sys.stateFeedback fun t => (K t).toCLM).A := by
+    rw [funext (sys.stateFeedback_A_eq_toCLM K)]
+    exact isPiecewiseContinuousOn_of_continuousOn (Matrix.continuous_toCLM.comp
+        (continuous_weightedGramian_closedLoop (LinearMap.continuous_toMatrix'_coe.comp hA)
+          (LinearMap.continuous_toMatrix'_coe.comp hB) hAb hBb hT hU hγ.le)).continuousOn
+  exact (globallyExponentiallyStable_iff_exists_opNorm_two_stateTransitionMatrix_le _ hpc).2
     ⟨Real.exp (γ * T) * Real.sqrt (c₂ / c₁), γ, hγ, fun t t₀ ht₀ ht =>
-      opNorm_two_stateTransitionMatrix_le_of_isTrajectoryOn hsys hpc ht₀ (by positivity) fun x hx =>
-        gramian_feedback_rate A B hA hB hAb hBb T c₁ c₂ hT hU γ hγ sys hsys t₀ x hx t ht⟩
+      opNorm_two_stateTransitionMatrix_le_of_isTrajectoryOn _ hpc ht₀ (by positivity) fun x hx =>
+        gramian_feedback_rate sys hA hB hAb hBb T c₁ c₂ hT hU γ hγ t₀ x hx t ht⟩
 
 /-- In the coordinates of a controllability decomposition (`IsCtrbBasis`, `r = dim ℛ(A, B)`,
 `A₁₁` and `A₂₂` the diagonal blocks of `P⁻¹AP` on the index ranges `0, …, r - 1` and
@@ -2243,8 +2252,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 attribute [-simp] Matrix.transpose_of
 open Polynomial
@@ -2256,8 +2263,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-! ## The chapter 17 results, one theorem per part (feedback, the placement theorem, the
@@ -2507,8 +2512,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 attribute [-simp] Matrix.transpose_of
 open Polynomial
@@ -2536,8 +2539,6 @@ open Matrix MeasureTheory intervalIntegral Filter Topology Polynomial
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-! ### Conversion to controllable canonical form (Theorem 17.2) -/
@@ -2943,8 +2944,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 attribute [-simp] Matrix.transpose_of
 open Polynomial
@@ -2956,9 +2955,7 @@ open MeasureTheory hiding lpNorm
 open scoped Matrix
 
 variable {n m p : ℕ}
-variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
+variable {Y : Type*} [NormedAddCommGroup Y] [NormedSpace ℝ Y]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-! ## The chapter 17 results, one theorem per part
@@ -3192,21 +3189,25 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \]
     and $x^{\mathsf{T}} HEHx = \lVert B(t + T)^{\mathsf{T}}\Phi(t, t + T)^{\mathsf{T}}
     Hx\rVert_2^2$. -/)]
-theorem hasDerivWithinAt_quadForm_inv_slidingGramian (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
-    (B : ℝ → Matrix (Fin n) (Fin m) ℝ) (hA : Continuous A) (hB : Continuous B)
-    (hAb : ∃ M : ℝ, ∀ t i j, |A t i j| ≤ M) (hBb : ∃ M : ℝ, ∀ t i j, |B t i j| ≤ M)
-    (T c₁ c₂ : ℝ) (hT : 0 < T) (hU : IsUniformlyControllable A B T c₁ c₂) :
-    let H : ℝ → Matrix (Fin n) (Fin n) ℝ := fun t => (slidingGramian A B T t)⁻¹
-    let K : ℝ → Matrix (Fin m) (Fin n) ℝ := fun t => -((B t)ᵀ * H t)
-    ∀ sys : ContinuousLTV (Fin n → ℝ) V W, (∀ t, sys.A t = (A t + B t * K t).toCLM) →
-    ∀ (t₀ : ℝ) (x : ℝ → Fin n → ℝ), sys.IsTrajectoryOn 0 x (Set.Ici t₀) →
+theorem hasDerivWithinAt_quadForm_inv_slidingGramian
+    (sys : ContinuousLTV (Fin n → ℝ) (Fin m → ℝ) Y) (hA : Continuous sys.A) (hB : Continuous sys.B)
+    (hAb : ∃ M : ℝ, ∀ t i j, |sys.stateMatrix t i j| ≤ M)
+    (hBb : ∃ M : ℝ, ∀ t i j, |sys.inputMatrix t i j| ≤ M) (T c₁ c₂ : ℝ) (hT : 0 < T)
+    (hU : IsUniformlyControllable sys.stateMatrix sys.inputMatrix T c₁ c₂) :
+    let H : ℝ → Matrix (Fin n) (Fin n) ℝ := fun t =>
+      (slidingGramian sys.stateMatrix sys.inputMatrix T t)⁻¹
+    let K : ℝ → Matrix (Fin m) (Fin n) ℝ := fun t => -((sys.inputMatrix t)ᵀ * H t)
+    ∀ (t₀ : ℝ) (x : ℝ → Fin n → ℝ),
+      (sys.stateFeedback fun t => (K t).toCLM).IsTrajectoryOn 0 x (Set.Ici t₀) →
       ∀ t, t₀ ≤ t →
-        let w₁ := (B t)ᵀ *ᵥ (H t *ᵥ x t)
-        let w₂ := (B (t + T))ᵀ *ᵥ ((stateTransitionMatrix A t (t + T))ᵀ *ᵥ (H t *ᵥ x t))
+        let w₁ := (sys.inputMatrix t)ᵀ *ᵥ (H t *ᵥ x t)
+        let w₂ := (sys.inputMatrix (t + T))ᵀ *ᵥ ((sys.transitionMatrix t (t + T))ᵀ *ᵥ (H t *ᵥ x t))
         HasDerivWithinAt (fun s => x s ⬝ᵥ (H s *ᵥ x s)) (-(w₁ ⬝ᵥ w₁) - w₂ ⬝ᵥ w₂)
           (Set.Ici t₀) t := by
-  intro H K sys hsys t₀ x hx t ht w₁ w₂
-  exact (gramian_feedback_ltv A B hA hB hAb hBb T c₁ c₂ hT hU sys hsys t₀ x hx t ht).1
+  intro H K t₀ x hx t ht w₁ w₂
+  exact (gramian_feedback_ltv _ _ (LinearMap.continuous_toMatrix'_coe.comp hA)
+    (LinearMap.continuous_toMatrix'_coe.comp hB) hAb hBb T c₁ c₂ hT hU
+    _ (sys.stateFeedback_A_eq_toCLM K) t₀ x hx t ht).1
 
 -- Gramian feedback makes the time-varying closed loop uniformly stable
 /-- Let `A(·)`, `B(·)` be continuous with bounded entries, let `ẋ = A(t)x + B(t)u` be uniformly
@@ -3229,7 +3230,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \]
     (\cref{def:slidingGramian}). Then for every $t_0 \in \mathbb{R}$, every solution $x$ of the
     closed loop $\dot x = \bigl(A(t) + B(t)K(t)\bigr)x$ on $[t_0, \infty)$
-    (\cref{def:continuousLTV-isTrajectoryOn}) satisfies
+    (\cref{def:continuousLTV-isTrajectoryOn}, \cref{def:continuousLTV-stateFeedback}) satisfies
     \[
     \lVert x(t)\rVert_2 \le \sqrt{c_2/c_1}\,\lVert x(t_0)\rVert_2 \qquad
     \text{for all } t \ge t_0 .
@@ -3246,17 +3247,21 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     c_2^{-1}\lVert x(t)\rVert_2^2 \le V(t) \le V(t_0) \le c_1^{-1}\lVert x(t_0)\rVert_2^2 ,
     \]
     which is the bound. -/)]
-theorem lpNorm_two_ltvSolution_le_of_isUniformlyControllable (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
-    (B : ℝ → Matrix (Fin n) (Fin m) ℝ) (hA : Continuous A) (hB : Continuous B)
-    (hAb : ∃ M : ℝ, ∀ t i j, |A t i j| ≤ M) (hBb : ∃ M : ℝ, ∀ t i j, |B t i j| ≤ M)
-    (T c₁ c₂ : ℝ) (hT : 0 < T) (hU : IsUniformlyControllable A B T c₁ c₂) :
-    let K : ℝ → Matrix (Fin m) (Fin n) ℝ := fun t => -((B t)ᵀ * (slidingGramian A B T t)⁻¹)
-    ∀ sys : ContinuousLTV (Fin n → ℝ) V W, (∀ t, sys.A t = (A t + B t * K t).toCLM) →
-    ∀ (t₀ : ℝ) (x : ℝ → Fin n → ℝ), sys.IsTrajectoryOn 0 x (Set.Ici t₀) →
+theorem lpNorm_two_ltvSolution_le_of_isUniformlyControllable
+    (sys : ContinuousLTV (Fin n → ℝ) (Fin m → ℝ) Y) (hA : Continuous sys.A) (hB : Continuous sys.B)
+    (hAb : ∃ M : ℝ, ∀ t i j, |sys.stateMatrix t i j| ≤ M)
+    (hBb : ∃ M : ℝ, ∀ t i j, |sys.inputMatrix t i j| ≤ M) (T c₁ c₂ : ℝ) (hT : 0 < T)
+    (hU : IsUniformlyControllable sys.stateMatrix sys.inputMatrix T c₁ c₂) :
+    let K : ℝ → Matrix (Fin m) (Fin n) ℝ := fun t =>
+      -((sys.inputMatrix t)ᵀ * (slidingGramian sys.stateMatrix sys.inputMatrix T t)⁻¹)
+    ∀ (t₀ : ℝ) (x : ℝ → Fin n → ℝ),
+      (sys.stateFeedback fun t => (K t).toCLM).IsTrajectoryOn 0 x (Set.Ici t₀) →
       ∀ t, t₀ ≤ t →
         lpNorm ℝ 2 (x t) ≤ Real.sqrt (c₂ / c₁) * lpNorm ℝ 2 (x t₀) := by
-  intro K sys hsys t₀ x hx t ht
-  exact (gramian_feedback_ltv A B hA hB hAb hBb T c₁ c₂ hT hU sys hsys t₀ x hx t ht).2.2
+  intro K t₀ x hx t ht
+  exact (gramian_feedback_ltv _ _ (LinearMap.continuous_toMatrix'_coe.comp hA)
+    (LinearMap.continuous_toMatrix'_coe.comp hB) hAb hBb T c₁ c₂ hT hU
+    _ (sys.stateFeedback_A_eq_toCLM K) t₀ x hx t ht).2.2
 
 end PartsC
 
@@ -3269,8 +3274,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 attribute [-simp] Matrix.transpose_of
 open Polynomial
@@ -3282,8 +3285,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-! ## The chapter 17 results, one theorem per part (stabilization and deadbeat control)

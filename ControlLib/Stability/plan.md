@@ -67,7 +67,7 @@ Files:
   `ContinuousSystem` with the certificates of `Continuous/LyapunovFunctions.lean`
 
 The predicates of `Continuous/Defs.lean` are also the ones the linear track uses, applied to the
-unforced system `s.toContinuousSystem.zeroInput`: Hespanha's Definition 8.1, stated on the state
+unforced system `s.zeroInput`: Hespanha's Definition 8.1, stated on the state
 transition matrix of `ẋ = A(t)x`, is proved equivalent to them in `LinearSystems/Stability/Continuous/LyapunovLTV.lean` rather than re-defined there. That
 file lives on the linear side because its subject is the linear system; see
 `ControlLib/LinearSystems/plan.md`.

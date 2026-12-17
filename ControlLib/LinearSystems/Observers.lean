@@ -36,8 +36,6 @@ open Matrix MeasureTheory intervalIntegral Filter Topology
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- Helper: if `F(0) = I` and every entry of `F` satisfies `Ḟᵢⱼ = (AF)ᵢⱼ`, then `F(t) = e^{At}`. -/
@@ -87,8 +85,6 @@ open Matrix MeasureTheory intervalIntegral Filter Topology
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- Helper (no book label, l10:ex:integral): `[a b; b d] > 0` when `a > 0` and `ad - b² > 0`. -/
@@ -123,8 +119,6 @@ open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 variable {ι κ : Type*} [Fintype ι] [Fintype κ]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
@@ -201,9 +195,8 @@ open Matrix intervalIntegral Filter Topology Polynomial VectorNorm
 open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
-variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
+variable {U Y : Type*} [NormedAddCommGroup U] [NormedSpace ℝ U] [NormedAddCommGroup Y]
+  [NormedSpace ℝ Y]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- `IsStateObserver sys obs`: the linear time-invariant system `obs`, `x̂' = Fx̂ + G(u, y)` (input
@@ -241,7 +234,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Definition~18.1.
   -/)]
-def IsStateObserver (sys : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ)
+def IsStateObserver {Y : Type*} [Fintype Y] (sys : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ)
     (obs : ContinuousLTI (Fin n) (Fin m ⊕ Fin p) Y ℝ) : Prop :=
   ∀ (u : ℝ → Fin m → ℝ) (x xh : ℝ → Fin n → ℝ), IsPiecewiseContinuous 0 u →
     sys.IsTrajectoryOn u x (Set.Ici 0) →
@@ -439,7 +432,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \]
     the two right-hand sides agree along $\hat x$
     (\cref{lem:continuousSystem-isTrajectoryOn-congr-vectorField}). -/)]
-theorem isTrajectoryOn_luenberger_iff {sys : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ}
+theorem isTrajectoryOn_luenberger_iff {Y : Type*} [Fintype Y]
+    {sys : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ}
     {L : Matrix (Fin n) (Fin p) ℝ} {inj : ContinuousLTI (Fin n) (Fin m ⊕ Fin p) Y ℝ}
     (hA : inj.A = sys.A) (hB : inj.B = Matrix.fromCols sys.B L) (u : ℝ → Fin m → ℝ)
     (y : ℝ → Fin p → ℝ) (xh : ℝ → Fin n → ℝ) :
@@ -1176,11 +1170,11 @@ theorem obsl_lyap_gain (A W W' Q : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin 
 
 /-- For the gain `L = W⁻¹Cᵀ`, with `A`, `C`, `W` continuous and `W` invertible on `[t₁, ∞)`, the
 error equation `ė = (A - LC)e` holds at every `t ≥ t₁`. -/
-private lemma hasDerivWithinAt_of_observer_gain {W' : Type*} [NormedAddCommGroup W']
-    [NormedSpace ℝ W'] {A W : ℝ → Matrix (Fin n) (Fin n) ℝ}
+private lemma hasDerivWithinAt_of_observer_gain {Z : Type*} [NormedAddCommGroup Z]
+    [NormedSpace ℝ Z] {A W : ℝ → Matrix (Fin n) (Fin n) ℝ}
     {C : ℝ → Matrix (Fin p) (Fin n) ℝ} {t₁ : ℝ} {e : ℝ → Fin n → ℝ} (hA : Continuous A)
     (hC : Continuous C) (hW : Continuous W) (hWu : ∀ t, t₁ ≤ t → IsUnit (W t).det)
-    {sys : ContinuousLTV (Fin n → ℝ) V W'}
+    {sys : ContinuousLTV (Fin n → ℝ) U Z}
     (hsys : ∀ t, sys.A t = (A t - (W t)⁻¹ * (C t)ᵀ * C t).toCLM)
     (he : sys.IsTrajectoryOn 0 e (Set.Ici t₁)) (t : ℝ) (ht : t₁ ≤ t) :
     HasDerivWithinAt e ((A t - (W t)⁻¹ * (C t)ᵀ * C t) *ᵥ e t) (Set.Ici t₁) t := by
@@ -1188,9 +1182,11 @@ private lemma hasDerivWithinAt_of_observer_gain {W' : Type*} [NormedAddCommGroup
     have hW' : ContinuousOn (fun t => (W t)⁻¹) (Set.Ici t₁) :=
       continuousOn_matrix_inv hW.continuousOn hWu
     fun_prop
-  simpa using ContinuousLTV.IsTrajectoryOn.hasDerivWithinAt_mulVec_add hsys he Set.ordConnected_Ici
-    ht
-    (hcl t ht) (by simpa using continuousWithinAt_const)
+  simpa [hsys] using ContinuousLTV.IsTrajectoryOn.hasDerivWithinAt he Set.ordConnected_Ici ht
+    (by
+      rw [funext hsys]
+      exact Matrix.continuous_toCLM.continuousAt.comp_continuousWithinAt (hcl t ht))
+        (by simpa using continuousWithinAt_const)
 
 /-- Helper (l18:thm:ltv): derivative of `x(t)ᵀP(t)x(t)` along `ẋ = Fx` (within a set). -/
 theorem obsl_quad_hasDerivWithinAt {P : ℝ → Matrix (Fin n) (Fin n) ℝ}
@@ -1263,7 +1259,7 @@ private theorem obsSlidingGramian_observer_gain {Z : Type*} [NormedAddCommGroup 
         (W t - η • (1 : Matrix (Fin n) (Fin n) ℝ)).PosSemidef ∧
           (ρ • (1 : Matrix (Fin n) (Fin n) ℝ) - W t).PosSemidef) →
       let L : ℝ → Matrix (Fin n) (Fin p) ℝ := fun t => (W t)⁻¹ * (C t)ᵀ
-      ∀ sys : ContinuousLTV (Fin n → ℝ) V Z, (∀ t, sys.A t = (A t - L t * C t).toCLM) →
+      ∀ sys : ContinuousLTV (Fin n → ℝ) U Z, (∀ t, sys.A t = (A t - L t * C t).toCLM) →
       ∀ t₁, t₀ + T ≤ t₁ → ∀ e : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 e (Set.Ici t₁) →
         (∀ t, t₁ ≤ t →
           lpNorm ℝ 2 (e t) ≤ Real.sqrt (ρ / η) * lpNorm ℝ 2 (e t₁)) ∧
@@ -1491,7 +1487,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \]
     (\cref{def:weightedObsSlidingGramian}). Then for every $t_1 \ge t_0 + T$, every solution
     $e$ of the error dynamics $\dot e = \bigl(A(t) - L_\gamma(t)C(t)\bigr)e$ on
-    $[t_1, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}) satisfies
+    $[t_1, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}, \cref{def:continuousLTV-observer})
+    satisfies
     \[
     \lVert e(t)\rVert_2 \le e^{\gamma T}\sqrt{\rho/\eta}\;e^{-\gamma(t - t_1)}
     \lVert e(t_1)\rVert_2 \qquad\text{for all } t \ge t_1 .
@@ -1512,21 +1509,29 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $\lVert z(t)\rVert_2 \le \sqrt{\rho/(e^{-2\gamma T}\eta)}\,\lVert z(t_1)\rVert_2
     = e^{\gamma T}\sqrt{\rho/\eta}\,\lVert e(t_1)\rVert_2$, and
     $\lVert e(t)\rVert_2 = e^{-\gamma(t - t_1)}\lVert z(t)\rVert_2$. -/)]
-theorem weightedObsSlidingGramian_observer_gain (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
-    (C : ℝ → Matrix (Fin p) (Fin n) ℝ) (hA : Continuous A) (hC : Continuous C)
+theorem weightedObsSlidingGramian_observer_gain
+    (sys : ContinuousLTV (Fin n → ℝ) U (Fin p → ℝ)) (hA : Continuous sys.A) (hC : Continuous sys.C)
     (t₀ T : ℝ) (hT : 0 < T) (η ρ : ℝ) (hη : 0 < η)
     (hW : ∀ t, t₀ + T ≤ t →
-      (obsSlidingGramian A C T t - η • (1 : Matrix (Fin n) (Fin n) ℝ)).PosSemidef ∧
-        (ρ • (1 : Matrix (Fin n) (Fin n) ℝ) - obsSlidingGramian A C T t).PosSemidef)
+      (obsSlidingGramian sys.stateMatrix sys.outputMatrix T t -
+        η • (1 : Matrix (Fin n) (Fin n) ℝ)).PosSemidef ∧
+      (ρ • (1 : Matrix (Fin n) (Fin n) ℝ) -
+        obsSlidingGramian sys.stateMatrix sys.outputMatrix T t).PosSemidef)
     (γ : ℝ) (hγ : 0 < γ) :
     let L : ℝ → Matrix (Fin n) (Fin p) ℝ :=
-      fun t => (weightedObsSlidingGramian A C T γ t)⁻¹ * (C t)ᵀ
-    ∀ sys : ContinuousLTV (Fin n → ℝ) V W, (∀ t, sys.A t = (A t - L t * C t).toCLM) →
-    ∀ t₁, t₀ + T ≤ t₁ → ∀ e : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 e (Set.Ici t₁) →
+      fun t => (weightedObsSlidingGramian sys.stateMatrix sys.outputMatrix T γ t)⁻¹ *
+        (sys.outputMatrix t)ᵀ
+    ∀ t₁, t₀ + T ≤ t₁ → ∀ e : ℝ → Fin n → ℝ,
+      (sys.observer fun t => (L t).toCLM).IsTrajectoryOn 0 e (Set.Ici t₁) →
       ∀ t, t₁ ≤ t → lpNorm ℝ 2 (e t) ≤
         Real.exp (γ * T) * Real.sqrt (ρ / η) * Real.exp (-γ * (t - t₁)) *
           lpNorm ℝ 2 (e t₁) := by
-  intro L sys hsys t₁ ht₁ e he
+  intro L t₁ ht₁ e he
+  have hsys := sys.observer_A_eq_toCLM L
+  replace hA : Continuous sys.stateMatrix := LinearMap.continuous_toMatrix'_coe.comp hA
+  replace hC : Continuous sys.outputMatrix := LinearMap.continuous_toMatrix'_coe.comp hC
+  set A := sys.stateMatrix
+  set C := sys.outputMatrix
   set W := weightedObsSlidingGramian A C T γ with hWd
   set c := Real.exp (-2 * γ * T) with hcd
   have hc : 0 < c := Real.exp_pos _
@@ -1819,8 +1824,6 @@ open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- `IsStabilizingObserverController sys K L`: the observer-based controller with feedback gain
@@ -2378,8 +2381,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 attribute [-simp] Matrix.transpose_of
 open Polynomial
@@ -2392,8 +2393,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-! ## The chapter 18 results, one theorem per part (observers, error dynamics, observer
@@ -2698,8 +2697,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 attribute [-simp] Matrix.transpose_of
 open Polynomial
@@ -2711,9 +2708,8 @@ open MeasureTheory hiding lpNorm
 open scoped Matrix
 
 variable {n m p : ℕ}
-variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
+variable {U Y : Type*} [NormedAddCommGroup U] [NormedSpace ℝ U] [NormedAddCommGroup Y]
+  [NormedSpace ℝ Y]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-! ## The chapter 18 results, one theorem per part (observers and detectability, Gramian
@@ -3055,7 +3051,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $\dot V = e^{\mathsf{T}}\bigl[(A - LC)^{\mathsf{T}}\bar W_{o,T} + \bar W_{o,T}(A - LC)\bigr]e$,
     and the bracket is $-(C^{\mathsf{T}} C + E)$ by \cref{thm:lyap-obsGramian-neg} together
     with $\bar W_{o,T}L = C^{\mathsf{T}}$ and $L^{\mathsf{T}}\bar W_{o,T} = C$. -/)]
-theorem hasDerivAt_quadForm_obsGramian_neg (sys : ContinuousLTI (Fin n) U (Fin p) ℝ)
+theorem hasDerivAt_quadForm_obsGramian_neg {U : Type*} [Fintype U] [DecidableEq U]
+    (sys : ContinuousLTI (Fin n) U (Fin p) ℝ)
     (ho : ∀ T, 0 < T → ObservableOn sys.A sys.C T) (T : ℝ) (hT : 0 < T) :
     let W := obsGramian (-sys.A) sys.C T
     let E := (NormedSpace.exp ((T : ℝ) • (-sys.A)))ᵀ * sys.Cᵀ * sys.C *
@@ -3102,7 +3099,7 @@ theorem posDef_obsSlidingGramian_iff_ltvObservableOn (A : ℝ → Matrix (Fin n)
     (C : ℝ → Matrix (Fin p) (Fin n) ℝ) (hA : Continuous A) (hC : Continuous C) (T : ℝ)
     (hT : 0 < T) (t : ℝ) :
     (obsSlidingGramian A C T t).PosDef ↔ LTVObservableOn A C (t - T) t :=
-  ((obsSlidingGramian_observer_gain (V := ℝ) (Z := ℝ) A C hA hC (t - T) T hT).1 t
+  ((obsSlidingGramian_observer_gain (U := ℝ) (Z := ℝ) A C hA hC (t - T) T hT).1 t
     (le_of_eq (sub_add_cancel t T))).2.2.1
 
 -- The window Gramian observer gain bounds the error
@@ -3130,7 +3127,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \]
     Then for every $t_1 \ge t_0 + T$, every solution $e$ of the error dynamics
     $\dot e = \bigl(A(t) - L(t)C(t)\bigr)e$ on $[t_1, \infty)$
-    (\cref{def:continuousLTV-isTrajectoryOn}) satisfies
+    (\cref{def:continuousLTV-isTrajectoryOn}, \cref{def:continuousLTV-observer}) satisfies
     \[
     \lVert e(t)\rVert_2 \le \sqrt{\rho/\eta}\;\lVert e(t_1)\rVert_2 \qquad
     \text{for all } t \ge t_1 .
@@ -3151,19 +3148,24 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Hence $\dot V = -e^{\mathsf{T}}(C^{\mathsf{T}} C + E)e \le 0$ on $[t_1, \infty)$, so $V$ is
     nonincreasing there, and
     $\eta\lVert e(t)\rVert_2^2 \le V(t) \le V(t_1) \le \rho\lVert e(t_1)\rVert_2^2$. -/)]
-theorem lpNorm_two_ltvSolution_le_obsSlidingGramian_observer (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
-    (C : ℝ → Matrix (Fin p) (Fin n) ℝ) (hA : Continuous A) (hC : Continuous C)
+theorem lpNorm_two_ltvSolution_le_obsSlidingGramian_observer
+    (sys : ContinuousLTV (Fin n → ℝ) U (Fin p → ℝ)) (hA : Continuous sys.A) (hC : Continuous sys.C)
     (t₀ T : ℝ) (hT : 0 < T) (η ρ : ℝ) (hη : 0 < η)
     (hW : ∀ t, t₀ + T ≤ t →
-      (obsSlidingGramian A C T t - η • (1 : Matrix (Fin n) (Fin n) ℝ)).PosSemidef ∧
-        (ρ • (1 : Matrix (Fin n) (Fin n) ℝ) - obsSlidingGramian A C T t).PosSemidef) :
-    let L : ℝ → Matrix (Fin n) (Fin p) ℝ := fun t => (obsSlidingGramian A C T t)⁻¹ * (C t)ᵀ
-    ∀ sys : ContinuousLTV (Fin n → ℝ) V W, (∀ t, sys.A t = (A t - L t * C t).toCLM) →
-    ∀ t₁, t₀ + T ≤ t₁ → ∀ e : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 e (Set.Ici t₁) →
+      (obsSlidingGramian sys.stateMatrix sys.outputMatrix T t -
+        η • (1 : Matrix (Fin n) (Fin n) ℝ)).PosSemidef ∧
+      (ρ • (1 : Matrix (Fin n) (Fin n) ℝ) -
+        obsSlidingGramian sys.stateMatrix sys.outputMatrix T t).PosSemidef) :
+    let L : ℝ → Matrix (Fin n) (Fin p) ℝ := fun t =>
+      (obsSlidingGramian sys.stateMatrix sys.outputMatrix T t)⁻¹ * (sys.outputMatrix t)ᵀ
+    ∀ t₁, t₀ + T ≤ t₁ → ∀ e : ℝ → Fin n → ℝ,
+      (sys.observer fun t => (L t).toCLM).IsTrajectoryOn 0 e (Set.Ici t₁) →
       ∀ t, t₁ ≤ t →
         lpNorm ℝ 2 (e t) ≤ Real.sqrt (ρ / η) * lpNorm ℝ 2 (e t₁) := by
-  intro L sys hsys t₁ ht₁ e he
-  exact ((obsSlidingGramian_observer_gain A C hA hC t₀ T hT).2 η ρ hη hW sys hsys t₁ ht₁ e he).1
+  intro L t₁ ht₁ e he
+  exact ((obsSlidingGramian_observer_gain _ _ (LinearMap.continuous_toMatrix'_coe.comp hA)
+    (LinearMap.continuous_toMatrix'_coe.comp hC) t₀ T hT).2 η ρ hη hW
+      _ (sys.observer_A_eq_toCLM L) t₁ ht₁ e he).1
 
 -- The window Gramian Lyapunov function is nonincreasing along the error
 /-- Under the hypotheses of `lpNorm_two_ltvSolution_le_obsSlidingGramian_observer`, with the gain
@@ -3183,7 +3185,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $\eta I \le \bar W_o(t) \le \rho I$ for all $t \ge t_0 + T$ (positive semidefinite
     differences), and let $L(t) = \bar W_o(t)^{-1}C(t)^{\mathsf{T}}$. Then for every
     $t_1 \ge t_0 + T$ and every solution $e$ of $\dot e = \bigl(A(t) - L(t)C(t)\bigr)e$ on
-    $[t_1, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}), the function
+    $[t_1, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}, \cref{def:continuousLTV-observer}),
+    the function
     \[
     V(t) = e(t)^{\mathsf{T}}\bar W_o(t)e(t)
     \]
@@ -3195,18 +3198,24 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (proof := /-- As in the proof of \cref{thm:lpNorm-two-ltvSolution-le-obsSlidingGramian-observer},
     $\dot V = -e^{\mathsf{T}}(C^{\mathsf{T}} C + E)e \le 0$ on $[t_1, \infty)$, where the
     derivative is one-sided at $t_1$ and $V$ is continuous; so $V$ is nonincreasing there. -/)]
-theorem antitoneOn_quadForm_obsSlidingGramian_observer (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
-    (C : ℝ → Matrix (Fin p) (Fin n) ℝ) (hA : Continuous A) (hC : Continuous C)
+theorem antitoneOn_quadForm_obsSlidingGramian_observer
+    (sys : ContinuousLTV (Fin n → ℝ) U (Fin p → ℝ)) (hA : Continuous sys.A) (hC : Continuous sys.C)
     (t₀ T : ℝ) (hT : 0 < T) (η ρ : ℝ) (hη : 0 < η)
     (hW : ∀ t, t₀ + T ≤ t →
-      (obsSlidingGramian A C T t - η • (1 : Matrix (Fin n) (Fin n) ℝ)).PosSemidef ∧
-        (ρ • (1 : Matrix (Fin n) (Fin n) ℝ) - obsSlidingGramian A C T t).PosSemidef) :
-    let L : ℝ → Matrix (Fin n) (Fin p) ℝ := fun t => (obsSlidingGramian A C T t)⁻¹ * (C t)ᵀ
-    ∀ sys : ContinuousLTV (Fin n → ℝ) V W, (∀ t, sys.A t = (A t - L t * C t).toCLM) →
-    ∀ t₁, t₀ + T ≤ t₁ → ∀ e : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 e (Set.Ici t₁) →
-      AntitoneOn (fun t => e t ⬝ᵥ (obsSlidingGramian A C T t *ᵥ e t)) (Set.Ici t₁) := by
-  intro L sys hsys t₁ ht₁ e he
-  exact ((obsSlidingGramian_observer_gain A C hA hC t₀ T hT).2 η ρ hη hW sys hsys t₁ ht₁ e he).2
+      (obsSlidingGramian sys.stateMatrix sys.outputMatrix T t -
+        η • (1 : Matrix (Fin n) (Fin n) ℝ)).PosSemidef ∧
+      (ρ • (1 : Matrix (Fin n) (Fin n) ℝ) -
+        obsSlidingGramian sys.stateMatrix sys.outputMatrix T t).PosSemidef) :
+    let L : ℝ → Matrix (Fin n) (Fin p) ℝ := fun t =>
+      (obsSlidingGramian sys.stateMatrix sys.outputMatrix T t)⁻¹ * (sys.outputMatrix t)ᵀ
+    ∀ t₁, t₀ + T ≤ t₁ → ∀ e : ℝ → Fin n → ℝ,
+      (sys.observer fun t => (L t).toCLM).IsTrajectoryOn 0 e (Set.Ici t₁) →
+      AntitoneOn (fun t => e t ⬝ᵥ (obsSlidingGramian sys.stateMatrix sys.outputMatrix T t *ᵥ e t))
+        (Set.Ici t₁) := by
+  intro L t₁ ht₁ e he
+  exact ((obsSlidingGramian_observer_gain _ _ (LinearMap.continuous_toMatrix'_coe.comp hA)
+    (LinearMap.continuous_toMatrix'_coe.comp hC) t₀ T hT).2 η ρ hη hW
+      _ (sys.observer_A_eq_toCLM L) t₁ ht₁ e he).2
 
 end PartsB
 
@@ -3219,8 +3228,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 attribute [-simp] Matrix.transpose_of
 open Polynomial
@@ -3251,8 +3258,6 @@ open Matrix MeasureTheory intervalIntegral Filter Topology Polynomial
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-! ### The separation principle (Theorem 18.5) -/
@@ -3744,8 +3749,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 attribute [-simp] Matrix.transpose_of
 open Polynomial
@@ -3757,8 +3760,6 @@ open scoped Matrix
 
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-! ## The chapter 18 results, one theorem per part (discrete-time observers)

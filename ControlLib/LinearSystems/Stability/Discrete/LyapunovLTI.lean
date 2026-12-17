@@ -77,7 +77,7 @@ Reference: Hespanha, *Linear Systems Theory* (2nd ed.), Chapter 8, Theorem 8.3(2
     $\|A^{k}x\| \le C\rho^{k}\|x\|$ (\cref{thm:isSchur-exists-norm-pow-mulVec-le}), which bounds
     the responses and makes them vanish. -/)]
 theorem locallyAsymptoticallyStable_iff_isSchur (sys : DiscreteLTI X U Y ℝ) :
-    sys.toDiscreteSystem.zeroInput.LocallyAsymptoticallyStable (0 : X → ℝ) ↔ IsSchur sys.A := by
+    sys.zeroInput.LocallyAsymptoticallyStable (0 : X → ℝ) ↔ IsSchur sys.A := by
   classical
   have hhr : ∀ (t₀ : ℕ) (x₀ : X → ℝ), discHomogeneousResponse sys.toLTV.A t₀ x₀ =
       fun t => sys.A ^ (t - t₀) *ᵥ x₀ := fun t₀ x₀ => by
@@ -122,7 +122,7 @@ Reference: Hespanha, *Linear Systems Theory* (2nd ed.), Chapter 8, Theorem 8.3(2
     (\cref{thm:isSchur-of-tendsto-pow-mulVec}); backwards is
     \cref{thm:isSchur-exists-norm-pow-mulVec-le}. -/)]
 theorem locallyExponentiallyStable_iff_isSchur (sys : DiscreteLTI X U Y ℝ) :
-    sys.toDiscreteSystem.zeroInput.LocallyExponentiallyStable (0 : X → ℝ) ↔ IsSchur sys.A := by
+    sys.zeroInput.LocallyExponentiallyStable (0 : X → ℝ) ↔ IsSchur sys.A := by
   classical
   rw [DiscreteLTV.locallyExponentiallyStable_iff_decayingStateTransition]
   simp only [discStateTransitionMatrix_toLTV]
@@ -172,8 +172,8 @@ Reference: Hespanha, *Linear Systems Theory* (2nd ed.), Chapter 8, Theorem 8.4. 
     $3 \Leftrightarrow 4$ is \cref{thm:isSchur-iff-forall-posDef-exists-discrete-solution}, and
     $3 \Leftrightarrow 5$ is \cref{thm:isSchur-iff-exists-posDef-discreteLyapunovResidual}. -/)]
 theorem lyapunovStability_tfae (sys : DiscreteLTI X U Y ℝ) :
-    [ sys.toDiscreteSystem.zeroInput.LocallyAsymptoticallyStable (0 : X → ℝ),
-      sys.toDiscreteSystem.zeroInput.LocallyExponentiallyStable (0 : X → ℝ),
+    [ sys.zeroInput.LocallyAsymptoticallyStable (0 : X → ℝ),
+      sys.zeroInput.LocallyExponentiallyStable (0 : X → ℝ),
       IsSchur sys.A,
       ∀ R : Matrix X X ℝ, R.PosDef →
         ∃ S : Matrix X X ℝ, S.PosDef ∧ DiscreteLyapunovEquation sys.A S R ∧

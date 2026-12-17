@@ -47,8 +47,6 @@ open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- Helper (abs_mul_apply_le). -/
@@ -73,8 +71,6 @@ open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- Helper: The continuous linear map `X ↦ Xᵀ`. -/
@@ -118,8 +114,6 @@ open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- `IsHurwitz` in spectrum form, the book's definition of a Hurwitz matrix: every eigenvalue `λ`
@@ -514,8 +508,6 @@ open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- Helper (no book label, l10:lem:growth): `e^{tM}v` grows at most like `p(t)e^{αt}`, `p` a
@@ -654,8 +646,6 @@ open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- The Jacobian `∂f/∂x (x̄, ū)` of `f(x, u)` with respect to `x`: the matrix whose `(i, j)` entry
@@ -708,8 +698,6 @@ open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- Helper: the quadratic form `y ↦ yᵀPy` is differentiable. -/
@@ -828,7 +816,7 @@ private theorem lpNorm_two_le_exp_of_lyapunov_eq (sys : ContinuousLTI (Fin n) U 
   have hmax : 0 < ⨆ i, lamP i := hmin.trans_le (ciInf_le_ciSup_fin hn lamP)
   simpa only [sub_zero] using
     lpNorm_two_le_of_lyapunov_decay (f := fun y => sys.A *ᵥ y) (V := fun y => y ⬝ᵥ (P *ᵥ y))
-      (s := sys.toContinuousSystem.zeroInput) (fun t x => by simp)
+      (s := sys.zeroInput) (fun t x => by simp)
       isOpen_univ (contDiff_quadForm P).contDiffOn hmin hmax hc
       (fun y _ => quadForm_bounds_of_charpoly_eq_prod P hPs lamP hlamP y)
       (fun y _ => by
@@ -1224,8 +1212,6 @@ open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 
 /-- Helper (no book label, l10:thm:lasalle): `xᵀ(AᵀP + PA)x = 2(Ax)ᵀPx` for `P = Pᵀ`. -/
 lemma dotProduct_lyap_mulVec (A P : Matrix (Fin n) (Fin n) ℝ) (hP : Pᵀ = P) (x : Fin n → ℝ) :
@@ -1308,7 +1294,7 @@ theorem locallyAsymptoticallyStable_linear_iff_lasalle (sys : ContinuousLTI (Fin
     (P Q : Matrix (Fin n) (Fin n) ℝ)
     (hP : P.PosDef) (hQ : Q.PosSemidef)
     (hPQ : sys.Aᵀ * P + P * sys.A = -Q) :
-    sys.toContinuousSystem.zeroInput.LocallyAsymptoticallyStable 0 ↔
+    sys.zeroInput.LocallyAsymptoticallyStable 0 ↔
       ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 x (Set.Ici 0) →
         (∀ t, 0 ≤ t → Q *ᵥ x t = 0) → ∀ t, 0 ≤ t → x t = 0 := by
   have hPs := transpose_eq_of_posSemidef hP.posSemidef
@@ -1422,8 +1408,6 @@ open MeasureTheory hiding lpNorm
 open scoped Matrix
 variable {n m p : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
 /-- Helper (no book label, l10:pro:exponential): `‖e^{As}‖₂` is bounded on `[0, T]`. -/
@@ -1468,7 +1452,7 @@ lemma lpNorm_two_expm_mulVec_le (A : Matrix (Fin n) (Fin n) ℝ) (g : ℝ → �
 /-- Helper (no book label, l10:pro:exponential): asymptotic stability of
 `ẋ = Ax` gives `‖e^{At}‖₂ → 0`. -/
 lemma tendsto_opNorm_two_expm_of_locallyAsymptoticallyStable (sys : ContinuousLTI (Fin n) U Y ℝ)
-    (h : sys.toContinuousSystem.zeroInput.LocallyAsymptoticallyStable 0) :
+    (h : sys.zeroInput.LocallyAsymptoticallyStable 0) :
     Tendsto (fun t => (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • sys.A))) atTop (𝓝 0) := by
   have hA : IsHurwitz sys.A := (ContinuousLTI.locallyAsymptoticallyStable_iff_isHurwitz _).1 h
   simpa only [Function.comp_def, opNorm_zero] using
@@ -1493,7 +1477,7 @@ private lemma norm_mulVec_le_of_abs_apply_le {B : Matrix (Fin n) (Fin n) ℝ} {C
 some constant `M` and all `t ≥ 0`. In that case `‖x(t)‖₂ ≤ M‖x₀‖₂` for every `x₀`, by
 `lpNorm_two_expm_mulVec_le`. -/
 private theorem stable_linear_iff_opNorm_two_expm_bounded (sys : ContinuousLTI (Fin n) U Y ℝ) :
-    sys.toContinuousSystem.zeroInput.Stable 0 ↔
+    sys.zeroInput.Stable 0 ↔
       ∃ M : ℝ, ∀ t, 0 ≤ t → (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • sys.A)) ≤ M := by
   rw [stable_iff_boundedStateTransition _ (locallyIntegrableOn_const _)]
   simp only [ContinuousLTI.stateTransition_toLTV, toCLM_apply]
@@ -1510,7 +1494,7 @@ omit [Fintype Y] [DecidableEq U] in
 /-- Helper (no book label, l10:thm:dtmain): the origin of `x(t+1) = Ax(t)` is stable iff the
 entries of the powers `Aᵗ` are bounded. -/
 lemma DiscreteLTI.stable_linear_iff_pow_bounded (sys : DiscreteLTI (Fin n) U Y ℝ) :
-    sys.toDiscreteSystem.zeroInput.Stable 0 ↔
+    sys.zeroInput.Stable 0 ↔
       ∃ B : ℝ, ∀ t : ℕ, ∀ i j, |(sys.A ^ t) i j| ≤ B := by
   have hΦ : ∀ t t₀ : ℕ, discStateTransitionMatrix sys.toLTV.A t t₀ =
       sys.A ^ (t - t₀) := discStateTransitionMatrix_const sys.A
@@ -1554,7 +1538,7 @@ omit [Fintype Y] [DecidableEq U] in
 stable iff `‖Aᵗ‖₂ → 0`. -/
 lemma DiscreteLTI.locallyAsymptoticallyStable_linear_iff_tendsto_opNorm_two_pow
     (sys : DiscreteLTI (Fin n) U Y ℝ) :
-    sys.toDiscreteSystem.zeroInput.LocallyAsymptoticallyStable 0 ↔
+    sys.zeroInput.LocallyAsymptoticallyStable 0 ↔
       Tendsto (fun t : ℕ => (lpNorm ℝ 2).opNorm (sys.A ^ t)) atTop (𝓝 0) := by
   rw [DiscreteLTI.locallyAsymptoticallyStable_iff_isSchur]
   refine ⟨fun hA => ?_, fun h => (isSchur_iff_forall_mem_spectrum sys.A).2
@@ -1589,7 +1573,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     spectral condition each generalized eigenvector has bounded orbit $A^t v$, and these span
     $\mathbb{C}^n$. -/)]
 theorem DiscreteLTI.stable_linear_iff_norm_le_one_semisimple (sys : DiscreteLTI (Fin n) U Y ℝ) :
-    sys.toDiscreteSystem.zeroInput.Stable 0 ↔
+    sys.zeroInput.Stable 0 ↔
       (∀ lam ∈ spectrum ℂ (complexify sys.A), ‖lam‖ ≤ 1) ∧
       ∀ lam ∈ spectrum ℂ (complexify sys.A), ‖lam‖ = 1 → IsSemisimpleEigenvalue (complexify sys.A)
         lam :=
@@ -1604,8 +1588,6 @@ open MeasureTheory hiding lpNorm
 
 variable {n : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 
 /-! ## The chapter 10 results, one theorem per part
 
@@ -1628,7 +1610,7 @@ is `tendsto_opNorm_two_expm_of_locallyAsymptoticallyStable`. -/
 theorem locallyAsymptoticallyStable_linear_of_tendsto_opNorm_two_expm
     (sys : ContinuousLTI (Fin n) U Y ℝ)
     (h : Tendsto (fun t => (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • sys.A))) atTop (𝓝 0)) :
-    sys.toContinuousSystem.zeroInput.LocallyAsymptoticallyStable 0 :=
+    sys.zeroInput.LocallyAsymptoticallyStable 0 :=
   (ContinuousLTI.locallyAsymptoticallyStable_iff_isHurwitz _).2
     (isHurwitz_of_tendsto_opNorm_two_expm sys.A h)
 
@@ -1656,10 +1638,10 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     linear system extends to $[t_0, \infty)$. -/)]
 theorem globallyAsymptoticallyStable_linear_of_locallyAsymptoticallyStable
     (sys : ContinuousLTI (Fin n) U Y ℝ)
-    (h : sys.toContinuousSystem.zeroInput.LocallyAsymptoticallyStable 0) :
-    sys.toContinuousSystem.zeroInput.GloballyAsymptoticallyStable 0 := by
+    (h : sys.zeroInput.LocallyAsymptoticallyStable 0) :
+    sys.zeroInput.GloballyAsymptoticallyStable 0 := by
   have hGES :
-      sys.toContinuousSystem.zeroInput.GloballyExponentiallyStable 0 :=
+      sys.zeroInput.GloballyExponentiallyStable 0 :=
     (locallyExponentiallyStable_iff_globallyExponentiallyStable _ (locallyIntegrableOn_const _)).1
       ((ContinuousLTI.locallyExponentiallyStable_iff_isHurwitz _).2
         ((ContinuousLTI.locallyAsymptoticallyStable_iff_isHurwitz _).1 h))
@@ -1693,7 +1675,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 theorem stable_linear_of_lyapunov_posSemidef (sys : ContinuousLTI (Fin n) U Y ℝ)
     (P Q : Matrix (Fin n) (Fin n) ℝ)
     (hP : P.PosDef) (hPQ : sys.Aᵀ * P + P * sys.A = -Q) (hQ : Q.PosSemidef) :
-    sys.toContinuousSystem.zeroInput.Stable 0 := by
+    sys.zeroInput.Stable 0 := by
   have hPs : Pᵀ = P := transpose_eq_of_posSemidef hP.posSemidef
   refine stable_of_lieDeriv_nonpos (f := fun y => sys.A *ᵥ y) (V := fun y => y ⬝ᵥ (P *ᵥ y))
     (fun t x => by simp) isOpen_univ (Set.mem_univ _)
@@ -1890,7 +1872,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $e^{At}w = e^{\lambda t}(w + t(A - \lambda I)w)$ is unbounded. An unbounded complex trajectory
     has an unbounded real or imaginary part, contradicting the bound on $e^{At}$. -/)]
 theorem stable_linear_iff_re_nonpos_semisimple (sys : ContinuousLTI (Fin n) U Y ℝ) :
-    sys.toContinuousSystem.zeroInput.Stable 0 ↔
+    sys.zeroInput.Stable 0 ↔
       (∀ lam ∈ spectrum ℂ (complexify sys.A), lam.re ≤ 0) ∧
       ∀ lam ∈ spectrum ℂ (complexify sys.A), lam.re = 0 → IsSemisimpleEigenvalue (complexify sys.A)
         lam :=
@@ -1921,7 +1903,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (proof := /-- Negate both sides of
     \cref{thm:stable-linear-iff-re-nonpos-semisimple}. -/)]
 theorem not_stable_linear_iff_re_pos_or_defective (sys : ContinuousLTI (Fin n) U Y ℝ) :
-    ¬ sys.toContinuousSystem.zeroInput.Stable 0 ↔
+    ¬ sys.zeroInput.Stable 0 ↔
       (∃ lam ∈ spectrum ℂ (complexify sys.A), 0 < lam.re) ∨
       ∃ lam ∈ spectrum ℂ (complexify sys.A), lam.re = 0 ∧
         ¬ IsSemisimpleEigenvalue (complexify sys.A) lam := by
@@ -1937,8 +1919,6 @@ open MeasureTheory hiding lpNorm
 
 variable {n : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 
 /-! ## The chapter 10 results, one theorem per part
 
@@ -2281,7 +2261,7 @@ theorem not_stable_of_lyapunov_eq_of_neg_eigenvalue (sys : ContinuousLTI (Fin n)
     (P Q : Matrix (Fin n) (Fin n) ℝ)
     (hP : Pᵀ = P) (hQ : Q.PosDef) (hPQ : sys.Aᵀ * P + P * sys.A = -Q) (μ : ℝ) (hμ : μ < 0)
     (hμP : (μ : ℂ) ∈ spectrum ℂ (complexify P)) :
-    ¬ sys.toContinuousSystem.zeroInput.Stable 0 := by
+    ¬ sys.zeroInput.Stable 0 := by
   intro hst
   obtain ⟨M, hM⟩ := (stable_linear_iff_opNorm_two_expm_bounded sys).1 hst
   obtain ⟨x₀, -, hesc⟩ := exists_near_zero_tendsto_atTop_of_lyapunov_eq sys P Q hP hQ hPQ μ hμ hμP
@@ -2425,8 +2405,6 @@ open Matrix Filter Topology VectorNorm
 
 variable {n : ℕ}
 variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
 
 -- The discrete Lyapunov solution as a series
 /-- If `A` is Schur, every solution `P` of the discrete Lyapunov equation `AᵀPA - P = -Q` is the

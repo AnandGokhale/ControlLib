@@ -43,9 +43,8 @@ open scoped Matrix
 namespace LinearSystems
 
 variable {n m p : ℕ}
-variable {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U]
-variable {V W : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup W]
-  [NormedSpace ℝ W]
+variable {U Y : Type*} [NormedAddCommGroup U] [NormedSpace ℝ U] [NormedAddCommGroup Y]
+  [NormedSpace ℝ Y]
 
 variable {ι κ : Type*} [Fintype ι] [Fintype κ]
 
@@ -267,25 +266,25 @@ the coefficients. -/
 theorem IsPiecewiseContinuousOn.locallyIntegrableOn_toCLM [DecidableEq κ] {I : Set ℝ}
     {A : ℝ → Matrix ι κ ℝ} (hA : IsPiecewiseContinuousOn I A) (hI : I.OrdConnected) :
     LocallyIntegrableOn (fun t => (A t).toCLM) I :=
-  (hA.comp (LinearMap.continuous_of_finiteDimensional
-    (LinearMap.toContinuousLinearMap.toLinearMap ∘ₗ Matrix.toLin'.toLinearMap :
-      Matrix ι κ ℝ →ₗ[ℝ] (κ → ℝ) →L[ℝ] ι → ℝ))).locallyIntegrableOn hI
+  (hA.comp Matrix.continuous_toCLM).locallyIntegrableOn hI
 
-/-- If the state operators of an LTV system are matrices `A(t)`, piecewise continuous on an interval
-`I`, they are locally integrable on `I`. -/
-@[blueprint "lem:isPiecewiseContinuousOn-locallyIntegrableOn-stateOperator"
-  (title := "Piecewise continuous state matrices are locally integrable")
-  (latexEnv := "lemma")
-  (statement := /-- If the state operator of an LTV system is a matrix $A(t)$ for every $t$, with
-    $A$ piecewise continuous on an interval $I$ (\cref{def:isPiecewiseContinuousOn}), it is
-    locally integrable on $I$. -/)
-  (proof := /-- \cref{lem:isPiecewiseContinuousOn-locallyIntegrableOn-toCLM}. -/)]
-theorem IsPiecewiseContinuousOn.locallyIntegrableOn_stateOperator [DecidableEq ι]
-    {A : ℝ → Matrix ι ι ℝ} {sys : ContinuousLTV (ι → ℝ) V W} {I : Set ℝ}
-    (hA : IsPiecewiseContinuousOn I A) (hsys : ∀ t, sys.A t = (A t).toCLM) (hI : I.OrdConnected) :
-    LocallyIntegrableOn sys.A I := by
-  rw [funext hsys]
-  exact hA.locallyIntegrableOn_toCLM hI
+/-- If the state operator of an LTV system is piecewise continuous, so is its state matrix. -/
+theorem IsPiecewiseContinuousOn.stateMatrix [DecidableEq ι] {sys : ContinuousLTV (ι → ℝ) U Y}
+    {I : Set ℝ} (hA : IsPiecewiseContinuousOn I sys.A) :
+    IsPiecewiseContinuousOn I sys.stateMatrix :=
+  hA.comp LinearMap.continuous_toMatrix'_coe
+
+/-- If the input operator of an LTV system is piecewise continuous, so is its input matrix. -/
+theorem IsPiecewiseContinuousOn.inputMatrix [DecidableEq κ]
+    {sys : ContinuousLTV (ι → ℝ) (κ → ℝ) Y} {I : Set ℝ} (hB : IsPiecewiseContinuousOn I sys.B) :
+    IsPiecewiseContinuousOn I sys.inputMatrix :=
+  hB.comp LinearMap.continuous_toMatrix'_coe
+
+/-- The state operator of an LTV system is piecewise continuous when its state matrix is. -/
+theorem IsPiecewiseContinuousOn.of_stateMatrix [DecidableEq ι] {sys : ContinuousLTV (ι → ℝ) U Y}
+    {I : Set ℝ} (hA : IsPiecewiseContinuousOn I sys.stateMatrix) :
+    IsPiecewiseContinuousOn I sys.A := by
+  simpa only [Function.comp_def, ← sys.A_eq_toCLM] using hA.comp Matrix.continuous_toCLM
 
 /-- **A continuous function satisfying the state equation off a countable set is a trajectory**: if
 `x` is continuous on an interval `I` with derivative `A(t)x(t) + B(t)u(t)` within `I` at every
@@ -305,7 +304,7 @@ jumps. The converse is `ContinuousLTV.IsTrajectoryOn.hasDerivWithinAt`. -/
   (proof := /-- $x$ is continuous, so $A(t)x(t) + B(t)u(t)$ is integrable on every segment of $I$;
     apply \cref{lem:continuousSystem-isTrajectoryOn-of-hasDerivWithinAt-off-countable}. -/)]
 theorem ContinuousLTV.isTrajectoryOn_of_hasDerivWithinAt {E : Type*} [NormedAddCommGroup E]
-    [NormedSpace ℝ E] [CompleteSpace E] {sys : ContinuousLTV E V W} {u : ℝ → V} {x : ℝ → E}
+    [NormedSpace ℝ E] [CompleteSpace E] {sys : ContinuousLTV E U Y} {u : ℝ → U} {x : ℝ → E}
     {I : Set ℝ} (hI : I.OrdConnected) (hA : LocallyIntegrableOn sys.A I)
     (hBu : LocallyIntegrableOn (fun t => sys.B t (u t)) I) {S : Set ℝ} (hS : S.Countable)
     (hx : ContinuousOn x I)
@@ -331,41 +330,35 @@ integrable on `I`, then `x` is a trajectory of `ẋ = A(t)x` on `I`. -/
     (\cref{def:continuousLTV-toContinuousSystem}) on $I$. -/)
   (proof := /-- \cref{lem:continuousLTV-isTrajectoryOn-of-hasDerivWithinAt} with no input. -/)]
 theorem ContinuousLTV.isTrajectoryOn_zero_of_hasDerivWithinAt [DecidableEq ι]
-    {A : ℝ → Matrix ι ι ℝ}
-    {sys : ContinuousLTV (ι → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
+    (sys : ContinuousLTV (ι → ℝ) U Y)
     {x : ℝ → ι → ℝ} {I : Set ℝ} (hI : I.OrdConnected)
-    (hA : LocallyIntegrableOn (fun t => (A t).toCLM) I) {S : Set ℝ} (hS : S.Countable)
-    (hx : ContinuousOn x I) (hd : ∀ t ∈ I, t ∉ S → HasDerivWithinAt x (A t *ᵥ x t) I t) :
+    (hA : LocallyIntegrableOn sys.A I) {S : Set ℝ} (hS : S.Countable) (hx : ContinuousOn x I)
+    (hd : ∀ t ∈ I, t ∉ S → HasDerivWithinAt x (sys.stateMatrix t *ᵥ x t) I t) :
     sys.IsTrajectoryOn 0 x I :=
-  ContinuousLTV.isTrajectoryOn_of_hasDerivWithinAt hI (by rwa [funext hsys])
+  ContinuousLTV.isTrajectoryOn_of_hasDerivWithinAt hI hA
     (by simpa using locallyIntegrableOn_const 0) hS hx
-    fun t ht htS => by simpa [hsys] using hd t ht htS
+    fun t ht htS => by simpa [sys.A_eq_toCLM] using hd t ht htS
 
-/-- A trajectory of an LTV system on `ℝ^ι` whose state operators are the matrices `A(t)` has
-derivative `A(t)x(t) + B(t)u(t)` within `I` wherever `A` and `t ↦ B(t)u(t)` are continuous: the
-matrix form of `ContinuousLTV.IsTrajectoryOn.hasDerivWithinAt`. -/
-@[blueprint "lem:continuousLTV-isTrajectoryOn-hasDerivWithinAt-mulVec-add"
+/-- A trajectory of an LTV system on `ℝ^ι` with state matrix `A(t)` has derivative `A(t)x(t) +
+B(t)u(t)` within `I` wherever `A` and `t ↦ B(t)u(t)` are continuous: the matrix form of
+`ContinuousLTV.IsTrajectoryOn.hasDerivWithinAt`. -/ @[blueprint
+"lem:continuousLTV-isTrajectoryOn-hasDerivWithinAt-mulVec-add"
   (title := "Trajectories of a system given by matrices satisfy the state equation")
   (latexEnv := "lemma")
   (statement := /-- Let $x$ be a trajectory on an interval $I$
-    (\cref{def:continuousLTV-isTrajectoryOn}) of an LTV system whose state operator is a matrix
-    $A(t)$ for every $t$. At every $t \in I$ at which $A$ and $s \mapsto B(s)u(s)$ are continuous
-    within $I$, $x$ is differentiable within $I$ with $\dot x(t) = A(t)x(t) + B(t)u(t)$. -/)
+    (\cref{def:continuousLTV-isTrajectoryOn}) of an LTV system with state matrix $A(t)$
+    (\cref{def:continuousLTV-stateMatrix}). At every $t \in I$ at which $A$ and $s \mapsto B(s)u(s)$
+    are continuous within $I$, $x$ is differentiable within $I$ with
+    $\dot x(t) = A(t)x(t) + B(t)u(t)$. -/)
   (proof := /-- \cref{lem:continuousLTV-isTrajectoryOn-hasDerivWithinAt}: the map
     taking a matrix to its operator is continuous. -/)]
 theorem ContinuousLTV.IsTrajectoryOn.hasDerivWithinAt_mulVec_add [DecidableEq ι]
-    {A : ℝ → Matrix ι ι ℝ}
-    {sys : ContinuousLTV (ι → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    {u : ℝ → V} {x : ℝ → ι → ℝ} {I : Set ℝ} (hx : sys.IsTrajectoryOn u x I)
-    (hI : I.OrdConnected) {t : ℝ} (ht : t ∈ I) (hA : ContinuousWithinAt A I t)
+    (sys : ContinuousLTV (ι → ℝ) U Y)
+    {u : ℝ → U} {x : ℝ → ι → ℝ} {I : Set ℝ} (hx : sys.IsTrajectoryOn u x I)
+    (hI : I.OrdConnected) {t : ℝ} (ht : t ∈ I) (hA : ContinuousWithinAt sys.A I t)
     (hBu : ContinuousWithinAt (fun τ => sys.B τ (u τ)) I t) :
-    HasDerivWithinAt x (A t *ᵥ x t + sys.B t (u t)) I t := by
-  have hA' : ContinuousWithinAt sys.A I t := by
-    rw [funext hsys]
-    exact (LinearMap.continuous_of_finiteDimensional
-      (LinearMap.toContinuousLinearMap.toLinearMap ∘ₗ Matrix.toLin'.toLinearMap :
-        Matrix ι ι ℝ →ₗ[ℝ] (ι → ℝ) →L[ℝ] ι → ℝ)).continuousAt.comp_continuousWithinAt hA
-  simpa [hsys] using hx.hasDerivWithinAt hI ht hA' hBu
+    HasDerivWithinAt x (sys.stateMatrix t *ᵥ x t + sys.B t (u t)) I t := by
+  simpa [sys.A_eq_toCLM] using hx.hasDerivWithinAt hI ht hA hBu
 
 /-! ## From `Foundations/MatrixFunction.lean` -/
 
@@ -602,7 +595,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Definition~8.2.
   -/)]
 def IsFundamentalMatrix (I : Set ℝ)
-    (sys : ContinuousLTV (Fin n → ℝ) V W)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
     (X : ℝ → Matrix (Fin n) (Fin n) ℝ) : Prop :=
   (∀ j, sys.IsTrajectoryOn 0 (fun t i => X t i j) I) ∧
     ∃ t₀ ∈ I, IsUnit (X t₀).det
@@ -1071,24 +1064,6 @@ theorem hasDerivWithinAt_entries_of_matrix {f : ℝ → Matrix (Fin n) (Fin n) �
     { toFun := fun X => X i j, map_add' := fun _ _ => rfl, map_smul' := fun _ _ => rfl }
   exact L.hasFDerivAt.comp_hasDerivWithinAt t h
 
-/-- Helper (no book label, l08 state transition matrix): a matrix function continuous on an interval
-`I` with derivative `A(t)X(t)` off a countable set solves `Ẋ = A(t)X`: each of its columns is a
-trajectory of `ẋ = A(t)x`. -/
-theorem isTrajectoryOn_col_of_hasDerivWithinAt
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    {I : Set ℝ} (hI : I.OrdConnected)
-    {X : ℝ → Matrix (Fin n) (Fin n) ℝ} (hA : LocallyIntegrableOn (fun t => (A t).toCLM) I)
-    (hc : ContinuousOn X I) {S : Set ℝ} (hS : S.Countable)
-    (hd : ∀ t ∈ I, t ∉ S → HasDerivWithinAt X (A t * X t) I t) (j : Fin n) :
-    sys.IsTrajectoryOn 0 (fun t i => X t i j) I :=
-  ContinuousLTV.isTrajectoryOn_zero_of_hasDerivWithinAt hsys hI hA hS
-    (continuousOn_pi.2 fun i =>
-      (by fun_prop : Continuous fun M : Matrix (Fin n) (Fin n) ℝ => M i j).comp_continuousOn hc)
-    fun t ht htS => hasDerivWithinAt_pi.2 fun i => by
-      simpa [Matrix.mul_apply, Matrix.mulVec, dotProduct] using
-        hasDerivWithinAt_entries_of_matrix (hd t ht htS) i j
-
 /-- Helper (no book label, l08:pro:cob): product rule for `M(t) *ᵥ v(t)`. -/
 theorem hasDerivWithinAt_mulVec {M : ℝ → Matrix (Fin n) (Fin n) ℝ} {M' : Matrix (Fin n) (Fin n) ℝ}
     {v : ℝ → Fin n → ℝ} {v' : Fin n → ℝ} {s : Set ℝ} {t : ℝ} (hM : HasDerivWithinAt M M' s t)
@@ -1112,7 +1087,7 @@ theorem continuousOn_sq_mulVec {I : Set ℝ} {Q : ℝ → Matrix (Fin n) (Fin n)
 /-- Helper (no book label, l08 state transition matrix): `X(t)c` is a trajectory of `ẋ = A(t)x` when
 every column of `X` is. -/
 theorem isTrajectoryOn_mulVec_of_col
-    {sys : ContinuousLTV (Fin n → ℝ) V W}
+    {sys : ContinuousLTV (Fin n → ℝ) U Y}
     {I : Set ℝ} {X : ℝ → Matrix (Fin n) (Fin n) ℝ}
     (hX : ∀ j, sys.IsTrajectoryOn 0 (fun t i => X t i j) I)
     (c : Fin n → ℝ) : sys.IsTrajectoryOn 0 (fun t => X t *ᵥ c) I := by
@@ -1130,7 +1105,7 @@ theorem isTrajectoryOn_mulVec_of_col
 /-- Helper (no book label, l08 state transition matrix): every column of `X(t)C` is a trajectory of
 `ẋ = A(t)x` when every column of `X` is. -/
 theorem isTrajectoryOn_col_mul
-    {sys : ContinuousLTV (Fin n → ℝ) V W}
+    {sys : ContinuousLTV (Fin n → ℝ) U Y}
     {I : Set ℝ} {X : ℝ → Matrix (Fin n) (Fin n) ℝ}
     (hX : ∀ j, sys.IsTrajectoryOn 0 (fun t i => X t i j) I)
     (C : Matrix (Fin n) (Fin n) ℝ) (j : Fin n) :
@@ -1163,16 +1138,15 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     (\cref{lem:continuousLTV-stateTransition-eq-toCLM}), a trajectory on $I$ because $A$ is
     locally integrable there (\cref{thm:isTrajectoryOn-homogeneousResponse}). -/)]
 theorem stateTransitionMatrix_isTrajectoryOn
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
     {I : Set ℝ} (hI : I.OrdConnected)
-    (hA : IsPiecewiseContinuousOn I A) {τ : ℝ} (hτ : τ ∈ I)
+    (hA : IsPiecewiseContinuousOn I sys.A) {τ : ℝ} (hτ : τ ∈ I)
     (j : Fin n) :
-    sys.IsTrajectoryOn 0 (fun t i => stateTransitionMatrix A t τ i j) I :=
+    sys.IsTrajectoryOn 0 (fun t i => sys.transitionMatrix t τ i j) I :=
     by
   have h := sys.isTrajectoryOn_homogeneousResponse hI
-    (hA.locallyIntegrableOn_stateOperator hsys hI) hτ (Pi.single j 1)
-  simp only [ContinuousLTV.stateTransition_eq_toCLM hsys, Matrix.toCLM_apply,
+    (hA.locallyIntegrableOn hI) hτ (Pi.single j 1)
+  simp only [ContinuousLTV.stateTransition_eq_toCLM sys, Matrix.toCLM_apply,
     Matrix.mulVec_single_one] at h
   exact h
 
@@ -1200,15 +1174,14 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $\tau$ (\cref{thm:eq-homogeneousResponse-of-isTrajectoryOn}), and the state transition operator
     is $\Phi(t, \tau)$ (\cref{lem:continuousLTV-stateTransition-eq-toCLM}). -/)]
 theorem ltvSolution_eq_stateTransitionMatrix_mulVec
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
     {I : Set ℝ} (hI : I.OrdConnected)
-    (hA : IsPiecewiseContinuousOn I A) {τ : ℝ} (hτ : τ ∈ I)
+    (hA : IsPiecewiseContinuousOn I sys.A) {τ : ℝ} (hτ : τ ∈ I)
     {x : ℝ → Fin n → ℝ} (hx : sys.IsTrajectoryOn 0 x I) {t : ℝ}
-    (ht : t ∈ I) : x t = stateTransitionMatrix A t τ *ᵥ x τ := by
+    (ht : t ∈ I) : x t = sys.transitionMatrix t τ *ᵥ x τ := by
   rw [sys.eq_homogeneousResponse_of_isTrajectoryOn hI
-    (hA.locallyIntegrableOn_stateOperator hsys hI) hx hτ ht,
-    ContinuousLTV.stateTransition_eq_toCLM hsys, Matrix.toCLM_apply]
+    (hA.locallyIntegrableOn hI) hx hτ ht,
+    ContinuousLTV.stateTransition_eq_toCLM sys, Matrix.toCLM_apply]
 
 /-- The forced response of an LTV system `ẋ = A(t)x + B(t)u` given by matrices is
 `Φ(t, t₀)x₀ + ∫_{t₀}^t Φ(t, τ)B(τ)u(τ) dτ`, with `Φ` the state transition matrix of `A`. -/
@@ -1223,29 +1196,47 @@ theorem ltvSolution_eq_stateTransitionMatrix_mulVec
     with $\Phi$ the state transition matrix of $A$ (\cref{def:stateTransitionMatrix}). -/)
   (proof := /-- \cref{lem:continuousLTV-stateTransition-eq-toCLM}. -/)]
 theorem ContinuousLTV.forcedResponse_eq_mulVec
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ} {B : ℝ → Matrix (Fin n) (Fin m) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) (Fin m → ℝ) W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hsysB : ∀ t, sys.B t = (B t).toCLM)
+    (sys : ContinuousLTV (Fin n → ℝ) (Fin m → ℝ) Y)
     (u : ℝ → Fin m → ℝ) (t₀ : ℝ) (x₀ : Fin n → ℝ) (t : ℝ) :
     sys.forcedResponse u t₀ x₀ t =
-      stateTransitionMatrix A t t₀ *ᵥ x₀ +
-        ∫ τ in t₀..t, stateTransitionMatrix A t τ *ᵥ (B τ *ᵥ u τ) := by
-  simp only [ContinuousLTV.forcedResponse, ContinuousLTV.stateTransition_eq_toCLM hsys, hsysB,
+      sys.transitionMatrix t t₀ *ᵥ x₀ +
+        ∫ τ in t₀..t, sys.transitionMatrix t τ *ᵥ (sys.inputMatrix τ *ᵥ u τ) := by
+  simp only [ContinuousLTV.forcedResponse, ContinuousLTV.stateTransition_eq_toCLM sys,
+    sys.B_eq_toCLM,
     Matrix.toCLM_apply]
 
-/-- Helper (no book label, l08 state transition matrix): every matrix solution satisfies `Y(t) =
-Φ(t, τ)Y(τ)`. -/
+/-- Helper (no book label, l08 state transition matrix): every matrix solution satisfies `X(t) =
+Φ(t, τ)X(τ)`. -/
 theorem ltvMatSolution_eq_stateTransitionMatrix_mul
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
     {I : Set ℝ} (hI : I.OrdConnected)
-    (hA : IsPiecewiseContinuousOn I A) {τ : ℝ} (hτ : τ ∈ I)
-    {Y : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    (hY : ∀ j, sys.IsTrajectoryOn 0 (fun t i => Y t i j) I) {t : ℝ}
-    (ht : t ∈ I) : Y t = stateTransitionMatrix A t τ * Y τ := by
+    (hA : IsPiecewiseContinuousOn I sys.A) {τ : ℝ} (hτ : τ ∈ I)
+    {X : ℝ → Matrix (Fin n) (Fin n) ℝ}
+    (hX : ∀ j, sys.IsTrajectoryOn 0 (fun t i => X t i j) I) {t : ℝ}
+    (ht : t ∈ I) : X t = sys.transitionMatrix t τ * X τ := by
   ext i j
-  have := congrFun (ltvSolution_eq_stateTransitionMatrix_mulVec hsys hI hA hτ (hY j) ht) i
+  have := congrFun (ltvSolution_eq_stateTransitionMatrix_mulVec sys hI hA hτ (hX j) ht) i
   simpa [Matrix.mul_apply, Matrix.mulVec, dotProduct] using this
+
+/-- Helper (no book label, l08 state transition matrix): a matrix function `X` continuous on an
+interval `I ∋ τ` with derivative `A(t)X(t)` off a countable set is `X(t) = Φ(t, τ)X(τ)` on `I`. -/
+theorem eq_stateTransitionMatrix_mul_of_hasDerivWithinAt {A X : ℝ → Matrix (Fin n) (Fin n) ℝ}
+    {I : Set ℝ} (hI : I.OrdConnected) (hA : IsPiecewiseContinuousOn I A) {τ : ℝ} (hτ : τ ∈ I)
+    (hX : ContinuousOn X I) {S : Set ℝ} (hS : S.Countable)
+    (hd : ∀ t ∈ I, t ∉ S → HasDerivWithinAt X (A t * X t) I t) {t : ℝ} (ht : t ∈ I) :
+    X t = stateTransitionMatrix A t τ * X τ := by
+  let sys : ContinuousLTV (Fin n → ℝ) ℝ ℝ := ⟨fun t => (A t).toCLM, 0, 0, 0⟩
+  have hsys : ∀ t, sys.A t = (A t).toCLM := fun _ => rfl
+  clear_value sys
+  obtain rfl : sys.stateMatrix = A := sys.stateMatrix_eq hsys
+  refine ltvMatSolution_eq_stateTransitionMatrix_mul sys hI hA.of_stateMatrix hτ (fun j => ?_) ht
+  refine ContinuousLTV.isTrajectoryOn_zero_of_hasDerivWithinAt sys hI
+    (hA.of_stateMatrix.locallyIntegrableOn hI) hS
+    (continuousOn_pi.2 fun i =>
+      (by fun_prop : Continuous fun M : Matrix (Fin n) (Fin n) ℝ => M i j).comp_continuousOn hX)
+    fun t ht htS => hasDerivWithinAt_pi.2 fun i => ?_
+  simpa [Matrix.mul_apply, Matrix.mulVec, dotProduct] using
+    hasDerivWithinAt_entries_of_matrix (hd t ht htS) i j
 
 /-- Helper (no book label, l08 state transition matrix): `u ↦ ∫_s^u g` is continuous on `I`, with
 derivative `g(t)` within `I` where `g` is continuous within `I`, for piecewise continuous `g`. -/
@@ -1315,16 +1306,15 @@ theorem det_stateTransitionMatrix_eq_exp {I : Set ℝ} (hI : I.OrdConnected)
 /-- Helper (no book label, l08 state transition matrix): for a fundamental matrix `X`: `X(τ)`
 invertible and `Φ(t, τ) = X(t)X(τ)⁻¹`. -/
 theorem stateTransitionMatrix_eq_fundamental
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
     {I : Set ℝ} (hI : I.OrdConnected)
-    (hA : IsPiecewiseContinuousOn I A)
+    (hA : IsPiecewiseContinuousOn I sys.A)
     {X : ℝ → Matrix (Fin n) (Fin n) ℝ}
     (hX : IsFundamentalMatrix I sys X) {t τ : ℝ} (ht : t ∈ I) (hτ : τ ∈ I) :
-    IsUnit (X τ).det ∧ stateTransitionMatrix A t τ = X t * (X τ)⁻¹ := by
+    IsUnit (X τ).det ∧ sys.transitionMatrix t τ = X t * (X τ)⁻¹ := by
   obtain ⟨hXs, t₀, ht₀, hu⟩ := hX
-  have e : ∀ {u}, u ∈ I → X u = stateTransitionMatrix A u τ * X τ := fun hu' =>
-    ltvMatSolution_eq_stateTransitionMatrix_mul hsys hI hA hτ hXs hu'
+  have e : ∀ {u}, u ∈ I → X u = sys.transitionMatrix u τ * X τ := fun hu' =>
+    ltvMatSolution_eq_stateTransitionMatrix_mul sys hI hA hτ hXs hu'
   have hτu : IsUnit (X τ).det := by
     rw [e ht₀, Matrix.det_mul] at hu; exact isUnit_of_mul_isUnit_right hu
   refine ⟨hτu, ?_⟩
@@ -1414,6 +1404,21 @@ theorem IsPiecewiseContinuousOn.mulVec {ι : Type*} {I : Set ℝ} {B : ℝ → M
     (hB : IsPiecewiseContinuousOn I B) (hu : IsPiecewiseContinuousOn I u) :
     IsPiecewiseContinuousOn I (fun t => B t *ᵥ u t) :=
   (hB.prodMk hu).comp (continuous_fst.matrix_mulVec continuous_snd)
+
+/-- If the operators `B(t)` and the vectors `u(t)` are piecewise continuous on `I`, so is
+`t ↦ B(t)u(t)`. -/
+@[blueprint "lem:isPiecewiseContinuousOn-clm-apply"
+  (title := "The input term is piecewise continuous, for operators")
+  (latexEnv := "lemma")
+  (statement := /-- Let $U$ and $Y$ be normed spaces.  If the bounded operators $B(t) : U \to Y$ and
+    the vectors $u(t) \in U$ are piecewise continuous in $t$ on $I$
+    (\cref{def:isPiecewiseContinuousOn}), then so is $t \mapsto B(t)u(t)$. -/)
+  (proof := /-- The pair $(B, u)$ is piecewise continuous on $I$, and $(M, v) \mapsto Mv$ is
+    continuous. -/)]
+theorem IsPiecewiseContinuousOn.clm_apply {I : Set ℝ} {B : ℝ → U →L[ℝ] Y}
+    {u : ℝ → U} (hB : IsPiecewiseContinuousOn I B) (hu : IsPiecewiseContinuousOn I u) :
+    IsPiecewiseContinuousOn I (fun t => B t (u t)) :=
+  (hB.prodMk hu).comp (continuous_fst.clm_apply continuous_snd)
 
 /-- Helper (no book label, l08:thm:forced): a continuous function of `(M(τ), B(τ), u(τ))` is
 piecewise continuous. -/
@@ -1528,13 +1533,15 @@ theorem stateTransitionMatrix_shift_of_periodic {A : ℝ → Matrix (Fin n) (Fin
   have hI : (Set.univ : Set ℝ).OrdConnected := Set.ordConnected_univ
   let sys : ContinuousLTV (Fin n → ℝ) ℝ ℝ := ⟨fun t => (A t).toCLM, 0, 0, 0⟩
   have hsys : ∀ t, sys.A t = (A t).toCLM := fun _ => rfl
+  clear_value sys
+  obtain rfl : sys.stateMatrix = A := sys.stateMatrix_eq hsys
   have hY : ∀ j, sys.IsTrajectoryOn 0
-      (fun s i => stateTransitionMatrix A (s + T) (τ + T) i j) Set.univ := fun j => by
-    simpa using (stateTransitionMatrix_isTrajectoryOn hsys hI hA
+      (fun s i => stateTransitionMatrix sys.stateMatrix (s + T) (τ + T) i j) Set.univ := fun j => by
+    simpa using (stateTransitionMatrix_isTrajectoryOn sys hI hA.of_stateMatrix
       (Set.mem_univ (τ + T)) j).comp_add_of_vectorField_eq (T := T) (u' := 0)
         fun s => funext fun x => by simp [hsys, hper]
-  have key := ltvMatSolution_eq_stateTransitionMatrix_mul hsys hI hA (Set.mem_univ τ) hY
-    (Set.mem_univ t)
+  have key := ltvMatSolution_eq_stateTransitionMatrix_mul sys hI hA.of_stateMatrix
+    (Set.mem_univ τ) hY (Set.mem_univ t)
   rw [key, stateTransitionMatrix_self, Matrix.mul_one]
 
 /-- Helper (no book label, l08:thm:floquet): `exp(-X) exp(X) = 1 = exp(X) exp(-X)` for complex
@@ -1609,12 +1616,15 @@ theorem stateTransitionMatrix_example_tri {τ t : ℝ} (hτ : 1 ≤ τ) (ht : 1 
   have hτ0 : τ ≠ 0 := by linarith
   let sys : ContinuousLTV (Fin 2 → ℝ) ℝ ℝ := ⟨fun t => (A t).toCLM, 0, 0, 0⟩
   have hsys : ∀ t, sys.A t = (A t).toCLM := fun _ => rfl
+  clear_value sys
+  have hM : sys.stateMatrix = A := sys.stateMatrix_eq hsys
+  have hA' : IsPiecewiseContinuousOn (Set.Ici 1) sys.A := (hM ▸ hA).of_stateMatrix
   have hX : ∀ j, sys.IsTrajectoryOn 0 (fun t i => Ψ t i j)
       (Set.Ici 1) := by
     intro j
-    refine ContinuousLTV.isTrajectoryOn_zero_of_hasDerivWithinAt hsys hI
-      (hA.locallyIntegrableOn_toCLM hI) Set.countable_empty ?_
-      fun s hs _ => hasDerivWithinAt_pi.2 fun i => ?_
+    refine ContinuousLTV.isTrajectoryOn_zero_of_hasDerivWithinAt sys hI
+      (hA'.locallyIntegrableOn hI) Set.countable_empty ?_
+      fun s hs _ => hM ▸ hasDerivWithinAt_pi.2 fun i => ?_
     · refine continuousOn_pi.2 fun i => ?_
       fin_cases i <;> fin_cases j <;> simp [Ψ] <;> fun_prop
     · have hs0 : s ≠ 0 := by simp only [Set.mem_Ici] at hs; linarith
@@ -1632,11 +1642,11 @@ theorem stateTransitionMatrix_example_tri {τ t : ℝ} (hτ : 1 ≤ τ) (ht : 1 
         convert h using 1
         · funext r; simp [Ψ]
         · simp [Ψ, A, Matrix.mulVec, dotProduct, Fin.sum_univ_two]; field_simp
-  have key := ltvMatSolution_eq_stateTransitionMatrix_mul hsys hI hA (Set.mem_Ici.2 hτ) hX
+  have key := ltvMatSolution_eq_stateTransitionMatrix_mul sys hI hA' (Set.mem_Ici.2 hτ) hX
       (Set.mem_Ici.2 ht)
   have h1 : Ψ τ = 1 := by
     ext i j; fin_cases i <;> fin_cases j <;> simp [Ψ, hτ0]
-  rw [h1, Matrix.mul_one] at key
+  rw [h1, Matrix.mul_one, ContinuousLTV.transitionMatrix, hM] at key
   exact key.symm
 
 end ForcedHelpers
@@ -1648,8 +1658,8 @@ DECISION: `A` piecewise continuous on `[t₀, ∞)` (§8.2 standing assumption);
 uniqueness on `[t₀, ∞)`; "the unique solution" is: the formula is a solution
 with value `x₀` at `t₀`, and every solution equals it for `t ≥ t₀`. -/
 private theorem stateTransitionMatrix_eq_exp_of_commute
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
+    {A : ℝ → Matrix (Fin n) (Fin n) ℝ} {sys : ContinuousLTV (Fin n → ℝ) U Y}
+    (hsys : ∀ t, sys.A t = (A t).toCLM)
     (t₀ : ℝ)
     (hA : IsPiecewiseContinuousOn (Set.Ici t₀) A)
     (hcomm : ∀ t, t₀ ≤ t → Commute (A t) (∫ s in t₀..t, A s)) (x₀ : Fin n → ℝ) :
@@ -1659,17 +1669,21 @@ private theorem stateTransitionMatrix_eq_exp_of_commute
       x t₀ = x₀ →
       ∀ t, t₀ ≤ t → x t = NormedSpace.exp (∫ s in t₀..t, A s) *ᵥ x₀) ∧
     ∀ t, t₀ ≤ t → stateTransitionMatrix A t t₀ = NormedSpace.exp (∫ s in t₀..t, A s) := by
+  obtain rfl : sys.stateMatrix = A := sys.stateMatrix_eq hsys
   have hI : (Set.Ici t₀).OrdConnected := Set.ordConnected_Ici
   have ht₀ : t₀ ∈ Set.Ici t₀ := Set.mem_Ici.2 le_rfl
-  have hstm : ∀ t, t₀ ≤ t → stateTransitionMatrix A t t₀ = NormedSpace.exp (∫ s in t₀..t, A s) := by
+  have hstm : ∀ t, t₀ ≤ t → stateTransitionMatrix sys.stateMatrix t t₀ = NormedSpace.exp
+    (∫ s in t₀..t, sys.stateMatrix s) := by
     intro t ht
     rw [stateTransitionMatrix, NormedSpace.exp_eq_tsum ℝ]
     exact tsum_congr fun k => peanoBakerTerm_eq_pow_of_commute hI hA ht₀ hcomm k t ht
-  refine ⟨(isTrajectoryOn_mulVec_of_col (stateTransitionMatrix_isTrajectoryOn hsys hI hA ht₀)
+  refine ⟨(isTrajectoryOn_mulVec_of_col
+    (stateTransitionMatrix_isTrajectoryOn sys hI hA.of_stateMatrix ht₀)
     x₀).congr
       fun t ht => by simp only [hstm t ht],
     fun x hx hx0 t ht => ?_, hstm⟩
-  rw [ltvSolution_eq_stateTransitionMatrix_mulVec hsys hI hA ht₀ hx ht, hx0, hstm t ht]
+  rw [ltvSolution_eq_stateTransitionMatrix_mulVec sys hI hA.of_stateMatrix ht₀ hx ht, hx0,
+    ContinuousLTV.transitionMatrix, hstm t ht]
 
 /-- `l08:pro:commutingcases` (part: (i)–(v)) Each of the following implies that `A(t)` commutes
 with `∫_{t₀}^t A(s) ds` for all `t`: (i) `A(t) = a(t)I`; (ii) `A(t) = A` constant;
@@ -1734,42 +1748,33 @@ private theorem stateTransitionMatrix_eq_exp_of_smul (I : Set ℝ) (hI : I.OrdCo
         NormedSpace.exp ((∫ s in t₀..t, f₁ s) • A₁) *
           NormedSpace.exp ((∫ s in t₀..t, f₂ s) • A₂) := by
   have key : ∀ (A X : ℝ → Matrix (Fin n) (Fin n) ℝ), IsPiecewiseContinuousOn I A →
-      (∀ j, (⟨fun t => (A t).toCLM, 0, 0, 0⟩ : ContinuousLTV (Fin n → ℝ) ℝ ℝ).IsTrajectoryOn 0
-        (fun t i => X t i j) I) → X t₀ = 1 →
-      ∀ t ∈ I, stateTransitionMatrix A t t₀ = X t := fun A X hA hX h1 t ht => by
-    rw [ltvMatSolution_eq_stateTransitionMatrix_mul (fun _ => rfl) hI hA ht₀ hX ht, h1,
-      Matrix.mul_one]
-  refine ⟨fun f A₀ hf t ht => key (fun s => f s • A₀)
-    (fun t => NormedSpace.exp ((∫ s in t₀..t, f s) • A₀))
-    (hf.comp (g := fun r : ℝ => r • A₀) (by fun_prop)) ?_ (by simp) t ht,
-    fun f₁ f₂ A₁ A₂ h hf₁ hf₂ t ht => key (fun s => f₁ s • A₁ + f₂ s • A₂)
-    (fun t => NormedSpace.exp ((∫ s in t₀..t, f₁ s) • A₁) *
-      NormedSpace.exp ((∫ s in t₀..t, f₂ s) • A₂))
-    ((hf₁.prodMk hf₂).comp (g := fun r : ℝ × ℝ => r.1 • A₁ + r.2 • A₂) (by fun_prop)) ?_
-    (by simp) t ht⟩
+      ContinuousOn X I → ∀ {S : Set ℝ}, S.Countable →
+      (∀ t ∈ I, t ∉ S → HasDerivWithinAt X (A t * X t) I t) → X t₀ = 1 →
+      ∀ t ∈ I, stateTransitionMatrix A t t₀ = X t := fun A X hA hXc S hS hX h1 t ht => by
+    rw [eq_stateTransitionMatrix_mul_of_hasDerivWithinAt hI hA ht₀ hXc hS hX ht, h1, Matrix.mul_one]
+  refine ⟨fun f A₀ hf t ht => ?_, fun f₁ f₂ A₁ A₂ h hf₁ hf₂ t ht => ?_⟩
   · obtain ⟨hgc, hgd⟩ := integral_pwc_local hI hf ht₀
-    refine isTrajectoryOn_col_of_hasDerivWithinAt (fun _ => rfl) hI
-      ((hf.comp (g := fun r : ℝ => r • A₀) (by fun_prop)).locallyIntegrableOn_toCLM hI)
+    refine key _ (fun t => NormedSpace.exp ((∫ s in t₀..t, f s) • A₀))
+      (hf.comp (g := fun r : ℝ => r • A₀) (by fun_prop))
       ((by fun_prop : Continuous fun r : ℝ => NormedSpace.exp (r • A₀)).comp_continuousOn hgc)
-      (countable_of_locallyFinite hf.discont_finite) fun t ht htS => ?_
+      (countable_of_locallyFinite hf.discont_finite) (fun t ht htS => ?_) (by simp) t ht
     have hft : ContinuousWithinAt f I t := by by_contra hc; exact htS ⟨ht, hc⟩
     have := (hasDerivAt_exp_smul_const' A₀ (∫ s in t₀..t, f s)).scomp_hasDerivWithinAt t
       (hgd t ht hft)
-    refine this.congr_deriv ?_
-    rw [smul_mul_assoc]; rfl
+    exact this.congr_deriv (smul_mul_assoc _ _ _).symm
   · obtain ⟨hgc₁, hgd₁⟩ := integral_pwc_local hI hf₁ ht₀
     obtain ⟨hgc₂, hgd₂⟩ := integral_pwc_local hI hf₂ ht₀
     have hS : ∀ a b, (({t | t ∈ I ∧ ¬ContinuousWithinAt f₁ I t} ∪
         {t | t ∈ I ∧ ¬ContinuousWithinAt f₂ I t}) ∩ Set.Icc a b).Finite := fun a b => by
       rw [Set.union_inter_distrib_right]
       exact (hf₁.discont_finite a b).union (hf₂.discont_finite a b)
-    refine isTrajectoryOn_col_of_hasDerivWithinAt (fun _ => rfl) hI
-      (((hf₁.prodMk hf₂).comp (g := fun r : ℝ × ℝ => r.1 • A₁ + r.2 • A₂)
-        (by fun_prop)).locallyIntegrableOn_toCLM hI)
+    refine key _ (fun t => NormedSpace.exp ((∫ s in t₀..t, f₁ s) • A₁) *
+        NormedSpace.exp ((∫ s in t₀..t, f₂ s) • A₂))
+      ((hf₁.prodMk hf₂).comp (g := fun r : ℝ × ℝ => r.1 • A₁ + r.2 • A₂) (by fun_prop))
       ((((by fun_prop : Continuous fun r : ℝ => NormedSpace.exp (r • A₁)).comp_continuousOn
         hgc₁)).mul
         ((by fun_prop : Continuous fun r : ℝ => NormedSpace.exp (r • A₂)).comp_continuousOn
-        hgc₂)) (countable_of_locallyFinite hS) fun t ht htS => ?_
+        hgc₂)) (countable_of_locallyFinite hS) (fun t ht htS => ?_) (by simp) t ht
     rw [Set.mem_union, not_or] at htS
     have h₁ : ContinuousWithinAt f₁ I t := by by_contra hc; exact htS.1 ⟨ht, hc⟩
     have h₂ : ContinuousWithinAt f₂ I t := by by_contra hc; exact htS.2 ⟨ht, hc⟩
@@ -1793,7 +1798,7 @@ private theorem stateTransitionMatrix_eq_exp_of_smul (I : Set ℝ) (hI : I.OrdCo
 `ẋ = A(t)x` whose initial values `x₁(t₀), …, xₙ(t₀)` are linearly independent.
 DECISION: on an interval `I`; `IsFundamentalMatrix I sys X`; "at one time" is `∃ t₀ ∈ I`. -/
 private theorem isFundamentalMatrix_iff (I : Set ℝ)
-    (sys : ContinuousLTV (Fin n → ℝ) V W)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
     (X : ℝ → Matrix (Fin n) (Fin n) ℝ) :
     (IsFundamentalMatrix I sys X ↔
       (∀ j, sys.IsTrajectoryOn 0 (fun t i => X t i j) I) ∧
@@ -1814,18 +1819,18 @@ private theorem isFundamentalMatrix_iff (I : Set ℝ)
 DECISION: `A` piecewise continuous on the interval `I` (standing assumption; the integral is
 genuine); `Ẋ = A(t)X` is: every column of `X` is a trajectory. -/
 private theorem det_ltvMatSolution_eq (I : Set ℝ) (hI : I.OrdConnected)
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn I A) (X : ℝ → Matrix (Fin n) (Fin n) ℝ)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn I sys.A) (X : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (hX : ∀ j, sys.IsTrajectoryOn 0 (fun t i => X t i j) I) (t₀ : ℝ)
     (ht₀ : t₀ ∈ I) :
-    (∀ t ∈ I, (X t).det = (X t₀).det * Real.exp (∫ s in t₀..t, (A s).trace)) ∧
+    (∀ t ∈ I, (X t).det = (X t₀).det * Real.exp (∫ s in t₀..t, (sys.stateMatrix s).trace)) ∧
     ((X t₀).det ≠ 0 → ∀ t ∈ I, (X t).det ≠ 0) ∧
     (IsFundamentalMatrix I sys X → ∀ t ∈ I, IsUnit (X t).det) := by
-  have e : ∀ {s u}, s ∈ I → u ∈ I → (X u).det = (X s).det * Real.exp (∫ σ in s..u, (A σ).trace) :=
+  have e : ∀ {s u}, s ∈ I → u ∈ I → (X u).det = (X s).det * Real.exp
+    (∫ σ in s..u, (sys.stateMatrix σ).trace) :=
     fun hs hu => by
-      rw [ltvMatSolution_eq_stateTransitionMatrix_mul hsys hI hA hs hX hu, Matrix.det_mul,
-          det_stateTransitionMatrix_eq_exp hI hA hu hs,
+      rw [ltvMatSolution_eq_stateTransitionMatrix_mul sys hI hA hs hX hu, Matrix.det_mul,
+          det_stateTransitionMatrix_eq_exp hI hA.stateMatrix hu hs,
         mul_comm]
   refine ⟨fun t ht => e ht₀ ht, fun h0 t ht => ?_, fun hF t ht => ?_⟩
   · rw [e ht₀ ht]; exact mul_ne_zero h0 (Real.exp_pos _).ne'
@@ -1840,9 +1845,8 @@ DECISION: on an interval `I` with `A` piecewise continuous; the formula holds fo
 (the definition's "one time" is existential, and both are invertible everywhere by
 `l08:thm:liouville`). -/
 private theorem isFundamentalMatrix_mul (I : Set ℝ) (hI : I.OrdConnected)
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn I A) (X : ℝ → Matrix (Fin n) (Fin n) ℝ)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn I sys.A) (X : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (hX : IsFundamentalMatrix I sys X) :
     (∀ C : Matrix (Fin n) (Fin n) ℝ, IsUnit C.det → IsFundamentalMatrix I sys (fun t => X t * C)) ∧
     ∀ Xt : ℝ → Matrix (Fin n) (Fin n) ℝ, IsFundamentalMatrix I sys Xt →
@@ -1850,17 +1854,16 @@ private theorem isFundamentalMatrix_mul (I : Set ℝ) (hI : I.OrdConnected)
   refine ⟨fun C hC => ?_, fun Xt hXt t₀ ht₀ t ht => ?_⟩
   · obtain ⟨hXs, t₀, ht₀, hu⟩ := hX
     exact ⟨isTrajectoryOn_col_mul hXs C, t₀, ht₀, by rw [Matrix.det_mul]; exact hu.mul hC⟩
-  · rw [ltvMatSolution_eq_stateTransitionMatrix_mul hsys hI hA ht₀ hXt.1 ht,
-      (stateTransitionMatrix_eq_fundamental hsys hI hA hX ht ht₀).2,
+  · rw [ltvMatSolution_eq_stateTransitionMatrix_mul sys hI hA ht₀ hXt.1 ht,
+      (stateTransitionMatrix_eq_fundamental sys hI hA hX ht ht₀).2,
       Matrix.mul_assoc]
 
 /-- `l08:pro:fmalgebra` (part: (ii)) Every solution of `ẋ = A(t)x` is `x(t) = X(t)c` for a constant
 `c ∈ ℝⁿ`, and conversely.
 DECISION: solutions are trajectories on the interval `I`. -/
 private theorem ltvSolution_eq_fundamental_mulVec (I : Set ℝ) (hI : I.OrdConnected)
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn I A)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn I sys.A)
     (X : ℝ → Matrix (Fin n) (Fin n) ℝ) (hX : IsFundamentalMatrix I sys X) :
     (∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 x I →
       ∃ c : Fin n → ℝ, ∀ t ∈ I, x t = X t *ᵥ c) ∧
@@ -1868,8 +1871,8 @@ private theorem ltvSolution_eq_fundamental_mulVec (I : Set ℝ) (hI : I.OrdConne
   refine ⟨fun x hx => ?_, isTrajectoryOn_mulVec_of_col hX.1⟩
   obtain ⟨-, t₀, ht₀, -⟩ := id hX
   refine ⟨(X t₀)⁻¹ *ᵥ x t₀, fun t ht => ?_⟩
-  rw [ltvSolution_eq_stateTransitionMatrix_mulVec hsys hI hA ht₀ hx ht,
-      (stateTransitionMatrix_eq_fundamental hsys hI hA hX ht ht₀).2,
+  rw [ltvSolution_eq_stateTransitionMatrix_mulVec sys hI hA ht₀ hx ht,
+      (stateTransitionMatrix_eq_fundamental sys hI hA hX ht ht₀).2,
     Matrix.mulVec_mulVec]
 
 /-- `l08:pro:fmalgebra` (part: (iii)) `X(t)⁻¹` is differentiable and `d/dt X(t)⁻¹ = -X(t)⁻¹A(t)`.
@@ -1877,31 +1880,30 @@ DECISION: "differentiable" in the book's convention for piecewise continuous `A`
 continuous on `I`, with derivative `-X(t)⁻¹A(t)` (within `I`) at every `t` where `A` is continuous
 within `I`. -/
 private theorem hasDerivWithinAt_fundamental_inv (I : Set ℝ) (hI : I.OrdConnected)
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn I A) (X : ℝ → Matrix (Fin n) (Fin n) ℝ)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn I sys.A) (X : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (hX : IsFundamentalMatrix I sys X) :
     ContinuousOn (fun t => (X t)⁻¹) I ∧
-    ∀ t ∈ I, ContinuousWithinAt A I t →
-      HasDerivWithinAt (fun s => (X s)⁻¹) (-((X t)⁻¹ * A t)) I t := by
+    ∀ t ∈ I, ContinuousWithinAt sys.stateMatrix I t →
+      HasDerivWithinAt (fun s => (X s)⁻¹) (-((X t)⁻¹ * sys.stateMatrix t)) I t := by
   obtain ⟨-, t₀, ht₀, -⟩ := id hX
-  have hinv : Set.EqOn (fun s => (X s)⁻¹) (fun s => (X t₀)⁻¹ * stateTransitionMatrix A t₀ s) I :=
+  have hinv : Set.EqOn (fun s => (X s)⁻¹) (fun s => (X t₀)⁻¹ * sys.transitionMatrix t₀ s) I :=
       fun s hs => by
-    obtain ⟨hsu, hst⟩ := stateTransitionMatrix_eq_fundamental hsys hI hA hX ht₀ hs
-    obtain ⟨ht₀u, -⟩ := stateTransitionMatrix_eq_fundamental hsys hI hA hX hs ht₀
-    have h1 : stateTransitionMatrix A t₀ s * X s = X t₀ := by
+    obtain ⟨hsu, hst⟩ := stateTransitionMatrix_eq_fundamental sys hI hA hX ht₀ hs
+    obtain ⟨ht₀u, -⟩ := stateTransitionMatrix_eq_fundamental sys hI hA hX hs ht₀
+    have h1 : sys.transitionMatrix t₀ s * X s = X t₀ := by
       rw [hst, Matrix.mul_assoc, Matrix.nonsing_inv_mul _ hsu, Matrix.mul_one]
     calc (X s)⁻¹ = (X t₀)⁻¹ * X t₀ * (X s)⁻¹ := by
           rw [Matrix.nonsing_inv_mul _ ht₀u, Matrix.one_mul]
-      _ = (X t₀)⁻¹ * stateTransitionMatrix A t₀ s := by
+      _ = (X t₀)⁻¹ * sys.transitionMatrix t₀ s := by
           rw [← h1, Matrix.mul_assoc, Matrix.mul_assoc, Matrix.mul_nonsing_inv _ hsu,
             Matrix.mul_one]
-  have hA' := hA.locallyIntegrableOn hI
+  have hA' := hA.stateMatrix.locallyIntegrableOn hI
   refine ⟨(continuousOn_const.mul (continuousOn_stateTransitionMatrix_snd hI hA' ht₀)).congr hinv,
       fun t ht hAt => ?_⟩
   refine ((hasDerivWithinAt_stateTransitionMatrix_snd hI hA' ht₀ ht hAt).const_mul
       (X t₀)⁻¹).congr_of_mem hinv ht |>.congr_deriv ?_
-  have e : (X t)⁻¹ = (X t₀)⁻¹ * stateTransitionMatrix A t₀ t := hinv ht
+  have e : (X t)⁻¹ = (X t₀)⁻¹ * sys.transitionMatrix t₀ t := hinv ht
   rw [e, Matrix.mul_neg, Matrix.mul_assoc]
 
 /-- `l08:def:stateTransitionMatrix` For any fundamental matrix `X(t)` of `ẋ = A(t)x`,
@@ -1913,35 +1915,33 @@ is stated as a theorem: on an interval `I` with `A` piecewise continuous, a fund
 exists (`I` nonempty), every fundamental matrix is invertible at `τ` (so `⁻¹` is genuine) and
 `stateTransitionMatrix A t τ = X(t)X(τ)⁻¹` for all `t, τ ∈ I`. -/
 private theorem stateTransitionMatrix_eq_mul_inv (I : Set ℝ) (hI : I.OrdConnected)
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn I A) :
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn I sys.A) :
     (I.Nonempty → ∃ X : ℝ → Matrix (Fin n) (Fin n) ℝ, IsFundamentalMatrix I sys X) ∧
     ∀ X : ℝ → Matrix (Fin n) (Fin n) ℝ, IsFundamentalMatrix I sys X → ∀ t ∈ I, ∀ τ ∈ I,
-      IsUnit (X τ).det ∧ stateTransitionMatrix A t τ = X t * (X τ)⁻¹ := by
-  refine ⟨fun ⟨τ, hτ⟩ => ⟨fun t => stateTransitionMatrix A t τ,
-      stateTransitionMatrix_isTrajectoryOn hsys hI hA hτ, τ, hτ, by
-    change IsUnit (stateTransitionMatrix A τ τ).det
+      IsUnit (X τ).det ∧ sys.transitionMatrix t τ = X t * (X τ)⁻¹ := by
+  refine ⟨fun ⟨τ, hτ⟩ => ⟨fun t => sys.transitionMatrix t τ,
+      stateTransitionMatrix_isTrajectoryOn sys hI hA hτ, τ, hτ, by
+    change IsUnit (stateTransitionMatrix sys.stateMatrix τ τ).det
     rw [stateTransitionMatrix_self, Matrix.det_one]; exact isUnit_one⟩, fun X hX t ht τ hτ =>
-    stateTransitionMatrix_eq_fundamental hsys hI hA hX ht hτ⟩
+    stateTransitionMatrix_eq_fundamental sys hI hA hX ht hτ⟩
 
 /-- `l08:pro:welldefined` `Φ(t, τ)` does not depend on the fundamental matrix used to compute it.
 It is the unique matrix function with `∂Φ(t, τ)/∂t = A(t)Φ(t, τ)` and `Φ(τ, τ) = I`.
 DECISION: on an interval `I`; "∂/∂t" in the solution sense (the columns are trajectories),
 uniqueness is equality on `I`. -/
 private theorem stateTransitionMatrix_unique (I : Set ℝ) (hI : I.OrdConnected)
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn I A) :
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn I sys.A) :
     (∀ X X' : ℝ → Matrix (Fin n) (Fin n) ℝ, IsFundamentalMatrix I sys X →
       IsFundamentalMatrix I sys X' → ∀ t ∈ I, ∀ τ ∈ I, X t * (X τ)⁻¹ = X' t * (X' τ)⁻¹) ∧
-    (∀ τ ∈ I, ∀ Y : ℝ → Matrix (Fin n) (Fin n) ℝ,
-      (∀ j, sys.IsTrajectoryOn 0 (fun t i => Y t i j) I) → Y τ = 1 →
-        ∀ t ∈ I, Y t = stateTransitionMatrix A t τ) := by
-  refine ⟨fun X X' hX hX' t ht τ hτ => ?_, fun τ hτ Y hY hY1 t ht => ?_⟩
-  · rw [← (stateTransitionMatrix_eq_fundamental hsys hI hA hX ht hτ).2,
-      ← (stateTransitionMatrix_eq_fundamental hsys hI hA hX' ht hτ).2]
-  · rw [ltvMatSolution_eq_stateTransitionMatrix_mul hsys hI hA hτ hY ht, hY1, Matrix.mul_one]
+    (∀ τ ∈ I, ∀ X : ℝ → Matrix (Fin n) (Fin n) ℝ,
+      (∀ j, sys.IsTrajectoryOn 0 (fun t i => X t i j) I) → X τ = 1 →
+        ∀ t ∈ I, X t = sys.transitionMatrix t τ) := by
+  refine ⟨fun X X' hX hX' t ht τ hτ => ?_, fun τ hτ X hX hX1 t ht => ?_⟩
+  · rw [← (stateTransitionMatrix_eq_fundamental sys hI hA hX ht hτ).2,
+      ← (stateTransitionMatrix_eq_fundamental sys hI hA hX' ht hτ).2]
+  · rw [ltvMatSolution_eq_stateTransitionMatrix_mul sys hI hA hτ hX ht, hX1, Matrix.mul_one]
 
 /-- `l08:thm:response` (part: in general neither is time-invariant) Neither the continuous-time
 nor the discrete-time LTV system is time-invariant in general: `Φ(t + T, t₀ + T) ≠ Φ(t, t₀)`,
@@ -2053,15 +2053,14 @@ theorem stateTransitionMatrix_change_of_variables (I : Set ℝ) (hI : I.OrdConne
           stateTransitionMatrix A t t₀ * (P t₀)⁻¹ := by
   intro t ht t₀ ht₀
   have hAh := isPiecewiseContinuousOn_changeOfVariables hA hPc hPinv hP'pc
-  let sys : ContinuousLTV (Fin n → ℝ) ℝ ℝ :=
-    ⟨fun s => (P' s * (P s)⁻¹ + P s * A s * (P s)⁻¹).toCLM, 0, 0, 0⟩
-  have hsys : ∀ s, sys.A s = (P' s * (P s)⁻¹ + P s * A s * (P s)⁻¹).toCLM := fun _ => rfl
-  have hX : ∀ j, sys.IsTrajectoryOn 0
-      (fun u i => (P u * stateTransitionMatrix A u t₀) i j) I := by
-    refine isTrajectoryOn_col_of_hasDerivWithinAt hsys hI (hAh.locallyIntegrableOn_toCLM hI)
+  have key : P t * stateTransitionMatrix A t t₀ =
+      stateTransitionMatrix (fun s => P' s * (P s)⁻¹ + P s * A s * (P s)⁻¹) t t₀ *
+        (P t₀ * stateTransitionMatrix A t₀ t₀) := by
+    refine eq_stateTransitionMatrix_mul_of_hasDerivWithinAt hI hAh ht₀
+      (X := fun u => P u * stateTransitionMatrix A u t₀)
       (hPc.mul (continuousOn_stateTransitionMatrix hI (hA.locallyIntegrableOn hI) ht₀))
       ((countable_of_locallyFinite hE).union (countable_of_locallyFinite hA.discont_finite))
-      fun s hs hsS => ?_
+      (fun s hs hsS => ?_) ht
     rw [Set.mem_union, not_or] at hsS
     have hAs : ContinuousWithinAt A I s := by_contra fun h => hsS.2 ⟨hs, h⟩
     refine ((hP' s hs hsS.1).mul (hasDerivWithinAt_stateTransitionMatrix hI
@@ -2069,7 +2068,6 @@ theorem stateTransitionMatrix_change_of_variables (I : Set ℝ) (hI : I.OrdConne
     have h := Matrix.nonsing_inv_mul _ (hPinv s hs)
     simp only [Matrix.add_mul, Matrix.mul_assoc]
     rw [← Matrix.mul_assoc (P s)⁻¹, h, Matrix.one_mul]
-  have key := ltvMatSolution_eq_stateTransitionMatrix_mul hsys hI hAh ht₀ hX ht
   rw [stateTransitionMatrix_self, Matrix.mul_one] at key
   rw [key, Matrix.mul_assoc, Matrix.mul_nonsing_inv _ (hPinv t₀ ht₀), Matrix.mul_one]
 
@@ -2078,20 +2076,21 @@ and `Φ(t + kT, τ) = Φ(t, τ)Φ(τ + T, τ)ᵏ` (`k = 0, 1, 2, …`). In parti
 every solution.
 DECISION: solutions are trajectories on `ℝ`. -/
 private theorem stateTransitionMatrix_periodic_shift
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (T : ℝ) (hA : IsPeriodicLTV A
-    T) :
+    {A : ℝ → Matrix (Fin n) (Fin n) ℝ} {sys : ContinuousLTV (Fin n → ℝ) U Y}
+    (hsys : ∀ t, sys.A t = (A t).toCLM)
+    (T : ℝ) (hA : IsPeriodicLTV A T) :
     (∀ t τ : ℝ, stateTransitionMatrix A (t + T) (τ + T) = stateTransitionMatrix A t τ) ∧
     (∀ (t τ : ℝ) (k : ℕ), stateTransitionMatrix A (t + k * T) τ = stateTransitionMatrix A t τ *
         stateTransitionMatrix A (τ + T) τ ^ k) ∧
     ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 x Set.univ →
       ∀ k : ℕ, x (k * T) = monodromy A T ^ k *ᵥ x 0 := by
+  obtain rfl : sys.stateMatrix = A := sys.stateMatrix_eq hsys
   obtain ⟨-, hApc, hper⟩ := hA
   have hI : (Set.univ : Set ℝ).OrdConnected := Set.ordConnected_univ
   have hsh := stateTransitionMatrix_shift_of_periodic hApc hper
-  have hpow : ∀ (k : ℕ) (t τ : ℝ), stateTransitionMatrix A (t + k * T) τ =
-      stateTransitionMatrix A t τ * stateTransitionMatrix A (τ + T) τ ^ k := by
+  have hpow : ∀ (k : ℕ) (t τ : ℝ), stateTransitionMatrix sys.stateMatrix (t + k * T) τ =
+      stateTransitionMatrix sys.stateMatrix t τ * stateTransitionMatrix sys.stateMatrix (τ + T) τ ^
+        k := by
     intro k
     induction k with
     | zero => intro t τ; simp
@@ -2103,10 +2102,11 @@ private theorem stateTransitionMatrix_periodic_shift
               (hApc.intervalIntegrable (hI.uIcc_subset (Set.mem_univ (τ + T)) (Set.mem_univ _))),
         hsh, pow_succ', Matrix.mul_assoc]
   refine ⟨hsh, fun t τ k => hpow k t τ, fun x hx k => ?_⟩
-  rw [ltvSolution_eq_stateTransitionMatrix_mulVec hsys hI hApc (Set.mem_univ 0) hx (Set.mem_univ _)]
+  rw [ltvSolution_eq_stateTransitionMatrix_mulVec sys hI hApc.of_stateMatrix (Set.mem_univ 0) hx
+    (Set.mem_univ _)]
   have := hpow k 0 0
   simp only [zero_add] at this
-  rw [this, stateTransitionMatrix_self, Matrix.one_mul, monodromy]
+  rw [ContinuousLTV.transitionMatrix, this, stateTransitionMatrix_self, Matrix.one_mul, monodromy]
 
 /-- `l08:pro:multipliers` For every `τ`, `Φ(τ + T, τ) = Φ(τ, 0)MΦ(τ, 0)⁻¹` is similar to `M`;
 hence its eigenvalues are the Floquet multipliers, whatever `τ` is. Moreover
@@ -2175,11 +2175,11 @@ of the multipliers, and every solution is `x(t) = Q(t)e^{Rt}x(0)`.
 DECISION: complex `R` and `Q` (the real `Φ`, `M`, `x` enter through `complexify` and the coercion
 `ℝ → ℂ`); `e^{Rt}` is `NormedSpace.exp ((t : ℂ) • R)`; solutions on `ℝ`. -/
 private theorem floquet
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
+    {A : ℝ → Matrix (Fin n) (Fin n) ℝ} {sys : ContinuousLTV (Fin n → ℝ) U Y}
+    (hsys : ∀ t, sys.A t = (A t).toCLM)
     (T : ℝ) (hA : IsPeriodicLTV A T)
-    (R : Matrix (Fin n) (Fin n) ℂ) (hR : NormedSpace.exp ((T : ℂ) • R) = complexify (monodromy A
-        T)) :
+    (R : Matrix (Fin n) (Fin n) ℂ) (hR : NormedSpace.exp ((T : ℂ) • R) = complexify (monodromy A T))
+    :
     let Q : ℝ → Matrix (Fin n) (Fin n) ℂ := fun t =>
       complexify (stateTransitionMatrix A t 0) * NormedSpace.exp (-((t : ℂ) • R))
     (∀ t : ℝ, complexify (stateTransitionMatrix A t 0) = Q t * NormedSpace.exp ((t : ℂ) • R)) ∧
@@ -2187,21 +2187,23 @@ private theorem floquet
     (∀ ρ ∈ spectrum ℂ R, Complex.exp (ρ * T) ∈ spectrum ℂ (complexify (monodromy A T))) ∧
     ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 x Set.univ → ∀ t : ℝ,
       (fun i => (x t i : ℂ)) = Q t *ᵥ (NormedSpace.exp ((t : ℂ) • R) *ᵥ fun i => (x 0 i : ℂ)) := by
+  obtain rfl : sys.stateMatrix = A := sys.stateMatrix_eq hsys
   intro Q
   obtain ⟨hT, hApc, hper⟩ := hA
   have hI : (Set.univ : Set ℝ).OrdConnected := Set.ordConnected_univ
   have u := Set.mem_univ (α := ℝ)
   have hE := fun X => exp_neg_mul_exp_cmatrix (n := n) X
-  have hrep : ∀ t : ℝ, complexify (stateTransitionMatrix A t 0) = Q t *
+  have hrep : ∀ t : ℝ, complexify (stateTransitionMatrix sys.stateMatrix t 0) = Q t *
       NormedSpace.exp ((t : ℂ) • R) := by
     intro t
     simp only [Q]
     rw [Matrix.mul_assoc, (hE _).1, Matrix.mul_one]
-  have hdetΦ : ∀ t, IsUnit (stateTransitionMatrix A t 0).det := fun t => by
+  have hdetΦ : ∀ t, IsUnit (stateTransitionMatrix sys.stateMatrix t 0).det := fun t => by
     rw [det_stateTransitionMatrix_eq_exp hI hApc (u _) (u _)]; exact (Real.exp_pos _).ne'.isUnit
   refine ⟨hrep, fun t => ?_, ?_, fun t => ?_, ?_, fun ρ hρ => ?_, fun x hx t => ?_⟩
   · simp only [Q]
-    have h1 : stateTransitionMatrix A (t + T) 0 = stateTransitionMatrix A t 0 * monodromy A T := by
+    have h1 : stateTransitionMatrix sys.stateMatrix (t + T) 0 = stateTransitionMatrix
+      sys.stateMatrix t 0 * monodromy sys.stateMatrix T := by
       rw [monodromy,
           ← stateTransitionMatrix_mul (hApc.intervalIntegrable (hI.uIcc_subset (u 0) (u T)))
               (hApc.intervalIntegrable (hI.uIcc_subset (u T) (u _)))]
@@ -2238,7 +2240,7 @@ private theorem floquet
   · have h := hrep t
     simp only [Q] at h
     rw [Matrix.mulVec_mulVec, ← h, complexify_mulVec_ofReal,
-      ← ltvSolution_eq_stateTransitionMatrix_mulVec hsys hI hApc (u 0) hx (u t)]
+      ← ltvSolution_eq_stateTransitionMatrix_mulVec sys hI hApc.of_stateMatrix (u 0) hx (u t)]
 
 /-- `l08:cor:reducible` With `Q`, `R` as in `l08:thm:floquet`, `z = Q(t)⁻¹x` is a Lyapunov
 transformation (complex in general), and in the new coordinates the system is time-invariant:
@@ -2247,20 +2249,20 @@ DECISION: the transformation is `P = Q⁻¹` (`IsLyapunovTransformation` over `�
 "`ż = Rz`" is: for every solution `x` on `ℝ`, `z = Q⁻¹x` (complexified) has derivative `Rz(t)` at
 every `t` (the transformed `Â = R` is constant, so no exceptional points). -/
 private theorem floquet_reducible
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (T : ℝ) (hA : IsPeriodicLTV A
-    T)
-    (R : Matrix (Fin n) (Fin n) ℂ) (hR : NormedSpace.exp ((T : ℂ) • R) = complexify (monodromy A
-        T)) :
+    {A : ℝ → Matrix (Fin n) (Fin n) ℝ} {sys : ContinuousLTV (Fin n → ℝ) U Y}
+    (hsys : ∀ t, sys.A t = (A t).toCLM)
+    (T : ℝ) (hA : IsPeriodicLTV A T)
+    (R : Matrix (Fin n) (Fin n) ℂ) (hR : NormedSpace.exp ((T : ℂ) • R) = complexify (monodromy A T))
+    :
     let Q : ℝ → Matrix (Fin n) (Fin n) ℂ := fun t =>
       complexify (stateTransitionMatrix A t 0) * NormedSpace.exp (-((t : ℂ) • R))
     IsLyapunovTransformation Set.univ (fun t => (Q t)⁻¹) ∧
     ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 x Set.univ → ∀ t : ℝ,
       HasDerivAt (fun s => (Q s)⁻¹ *ᵥ fun i => (x s i : ℂ))
         (R *ᵥ ((Q t)⁻¹ *ᵥ fun i => (x t i : ℂ))) t := by
+  obtain rfl : sys.stateMatrix = A := sys.stateMatrix_eq hsys
   intro Q
-  have hF := floquet hsys T hA R hR
+  have hF := floquet sys.A_eq_toCLM T hA R hR
   simp only at hF
   obtain ⟨-, hQper0, hQc0, hQdet0, -, -, hsol0⟩ := hF
   have hQper : ∀ t, Q (t + T) = Q t := hQper0
@@ -2275,7 +2277,7 @@ private theorem floquet_reducible
   have u := Set.mem_univ (α := ℝ)
   set E : ℝ → Matrix (Fin n) (Fin n) ℂ := fun s => NormedSpace.exp ((s : ℂ) • R) with hEdef
   set Φc : ℝ → Matrix (Fin n) (Fin n) ℂ :=
-      fun s => complexify (stateTransitionMatrix A 0 s) with hΦc
+      fun s => complexify (stateTransitionMatrix sys.stateMatrix 0 s) with hΦc
   have hPeq : ∀ s, (Q s)⁻¹ = E s * Φc s := fun s => by
     refine Matrix.inv_eq_left_inv ?_
     simp only [Q, E, Φc]
@@ -2292,8 +2294,9 @@ private theorem floquet_reducible
   have hPc : Continuous fun s => (Q s)⁻¹ := by
     simp only [hPeq]; exact hEc.mul hΦcc
   -- the derivative of `P = Q⁻¹`
-  set P' : ℝ → Matrix (Fin n) (Fin n) ℂ := fun t => R * (Q t)⁻¹ - (Q t)⁻¹ * complexify (A t)
-  have hPd : ∀ t, ContinuousWithinAt A Set.univ t →
+  set P' : ℝ → Matrix (Fin n) (Fin n) ℂ := fun t => R * (Q t)⁻¹ - (Q t)⁻¹ * complexify
+    (sys.stateMatrix t)
+  have hPd : ∀ t, ContinuousWithinAt sys.stateMatrix Set.univ t →
       HasDerivAt (fun s => (Q s)⁻¹) (P' t) t := by
     intro t hAt
     let L : Matrix (Fin n) (Fin n) ℝ →L[ℝ] Matrix (Fin n) (Fin n) ℂ :=
@@ -2303,7 +2306,8 @@ private theorem floquet_reducible
     have h1 := hasDerivWithinAt_univ.1
         (hasDerivWithinAt_stateTransitionMatrix_snd hI (hApc.locallyIntegrableOn hI) (u 0) (u t)
             hAt)
-    have h2 : HasDerivAt Φc (complexify (-(stateTransitionMatrix A 0 t * A t))) t :=
+    have h2 : HasDerivAt Φc (complexify
+      (-(stateTransitionMatrix sys.stateMatrix 0 t * sys.stateMatrix t))) t :=
         L.hasFDerivAt.comp_hasDerivAt t
         h1
     have h3 := (hasDerivAt_exp_ofReal_smul R t).mul h2
@@ -2311,8 +2315,9 @@ private theorem floquet_reducible
     rw [e]
     refine h3.congr_deriv ?_
     simp only [P', hPeq, E, Φc]
-    have ht : complexify (-(stateTransitionMatrix A 0 t * A t)) =
-        -(complexify (stateTransitionMatrix A 0 t) * complexify (A t)) := by
+    have ht : complexify (-(stateTransitionMatrix sys.stateMatrix 0 t * sys.stateMatrix t)) =
+        -(complexify (stateTransitionMatrix sys.stateMatrix 0 t) * complexify (sys.stateMatrix t))
+          := by
       rw [← complexify_mul]; ext; simp [complexify]
     rw [ht]
     have alg : ∀ (Rm Em F G : Matrix (Fin n) (Fin n) ℂ),
@@ -2320,7 +2325,7 @@ private theorem floquet_reducible
       simp only [Matrix.mul_neg, Matrix.mul_assoc, sub_eq_add_neg]
     exact alg _ _ _ _
   -- periodicity and bounds
-  have hg : Function.Periodic (fun t => ((Q t)⁻¹, Q t, A t)) T := fun t => by
+  have hg : Function.Periodic (fun t => ((Q t)⁻¹, Q t, sys.stateMatrix t)) T := fun t => by
     simp only [hQper, hper]
   obtain ⟨c1, hc1⟩ := exists_entry_bound_of_continuousOn (a := 0) (b := T) hPc.continuousOn
   obtain ⟨c2, hc2⟩ := exists_entry_bound_of_continuousOn (a := 0) (b := T) hQc.continuousOn
@@ -2333,7 +2338,8 @@ private theorem floquet_reducible
         (f := fun i => ∑ j, ‖R i j‖) (fun _ _ => Finset.sum_nonneg fun _ _ => norm_nonneg _)
         (Finset.mem_univ i))⟩
   set cA := ∑ i, ∑ j, max (c3 i j) 0
-  have hcA : ∀ s ∈ Set.Icc 0 T, ∀ i j, ‖complexify (A s) i j‖ ≤ cA := fun s hs i j => by
+  have hcA : ∀ s ∈ Set.Icc 0 T, ∀ i j, ‖complexify (sys.stateMatrix s) i j‖ ≤ cA := fun s hs i j =>
+    by
     simp only [complexify, Matrix.map_apply, Complex.coe_algebraMap, Complex.norm_real,
       Real.norm_eq_abs]
     refine (hc3 i j s hs).trans ((le_max_left _ 0).trans ?_)
@@ -2342,12 +2348,13 @@ private theorem floquet_reducible
     exact Finset.single_le_sum (f := fun i => ∑ j, max (c3 i j) 0)
       (fun _ _ => Finset.sum_nonneg fun _ _ => le_max_right _ _) (Finset.mem_univ i)
   set c := max (max c1 c2) (n * (cR * c1) + n * (c1 * cA))
-  have hred : ∀ t, ∃ y ∈ Set.Icc 0 T, (Q t)⁻¹ = (Q y)⁻¹ ∧ Q t = Q y ∧ A t = A y := fun t => by
+  have hred : ∀ t, ∃ y ∈ Set.Icc 0 T, (Q t)⁻¹ = (Q y)⁻¹ ∧ Q t = Q y ∧ sys.stateMatrix t =
+    sys.stateMatrix y := fun t => by
     obtain ⟨y, hy, hgy⟩ := hg.exists_mem_Ico₀ hT t
     simp only [Prod.mk.injEq] at hgy
     exact ⟨y, Set.Ico_subset_Icc_self hy, hgy⟩
   refine ⟨⟨hPc.continuousOn, fun t _ => Matrix.isUnit_nonsing_inv_det _ (hQdet t),
-    {t | t ∈ Set.univ ∧ ¬ContinuousWithinAt A Set.univ t}, P', c, hApc.discont_finite,
+    {t | t ∈ Set.univ ∧ ¬ContinuousWithinAt sys.stateMatrix Set.univ t}, P', c, hApc.discont_finite,
     fun t _ => ?_⟩, fun x hx t => ?_⟩
   · obtain ⟨y, hy, hPy, hQy, hAy⟩ := hred t
     refine ⟨fun i j => ⟨?_, ?_⟩, fun htS i j => ⟨?_, ?_⟩⟩
@@ -2356,7 +2363,7 @@ private theorem floquet_reducible
     · change ‖((Q t)⁻¹)⁻¹ i j‖ ≤ c
       rw [Matrix.nonsing_inv_nonsing_inv _ (hQdet t), hQy]
       exact (hc2 y hy i j).trans ((le_max_right _ _).trans (le_max_left _ _))
-    · have hAt : ContinuousWithinAt A Set.univ t := by
+    · have hAt : ContinuousWithinAt sys.stateMatrix Set.univ t := by
         by_contra h; exact htS ⟨Set.mem_univ _, h⟩
       let Lij : Matrix (Fin n) (Fin n) ℂ →L[ℝ] ℂ := LinearMap.toContinuousLinearMap
         { toFun := fun X => X i j, map_add' := fun _ _ => rfl, map_smul' := fun _ _ => rfl }
@@ -2712,14 +2719,14 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     of $\Phi(\cdot, t_0)$ are trajectories of $\dot x = A(t)x$ on $[t_0, \infty)$, hence so is
     $\Phi(\cdot, t_0)x_0$, which agrees with $e^{\int_{t_0}^tA(s)\,ds}x_0$ on $[t_0, \infty)$. -/)]
 theorem isTrajectoryOn_exp_integral_mulVec
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
     (t₀ : ℝ)
-    (hA : IsPiecewiseContinuousOn (Set.Ici t₀) A)
-    (hcomm : ∀ t, t₀ ≤ t → Commute (A t) (∫ s in t₀..t, A s)) (x₀ : Fin n → ℝ) :
+    (hA : IsPiecewiseContinuousOn (Set.Ici t₀) sys.A)
+    (hcomm : ∀ t, t₀ ≤ t → Commute (sys.stateMatrix t) (∫ s in t₀..t, sys.stateMatrix s))
+    (x₀ : Fin n → ℝ) :
     sys.IsTrajectoryOn 0
-      (fun t => NormedSpace.exp (∫ s in t₀..t, A s) *ᵥ x₀) (Set.Ici t₀) :=
-  (stateTransitionMatrix_eq_exp_of_commute hsys t₀ hA hcomm x₀).1
+      (fun t => NormedSpace.exp (∫ s in t₀..t, sys.stateMatrix s) *ᵥ x₀) (Set.Ici t₀) :=
+  (stateTransitionMatrix_eq_exp_of_commute sys.A_eq_toCLM t₀ hA.stateMatrix hcomm x₀).1
 
 -- The commuting case: every solution is the exponential formula
 /-- In the commuting case, every trajectory `x` of `ẋ = A(t)x` on `[t₀, ∞)` with `x(t₀) = x₀` is
@@ -2746,14 +2753,14 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $t \ge t_0$ (\cref{def:stateTransitionMatrix}), and $\Phi(t, t_0) = e^{\int_{t_0}^tA(s)\,ds}$ by
     \cref{thm:stateTransitionMatrix-eq-exp-integral}. -/)]
 theorem eq_exp_integral_mulVec_of_isTrajectoryOn
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (t₀ : ℝ) (hA : IsPiecewiseContinuousOn (Set.Ici t₀) A)
-    (hcomm : ∀ t, t₀ ≤ t → Commute (A t) (∫ s in t₀..t, A s)) (x₀ : Fin n → ℝ)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (t₀ : ℝ) (hA : IsPiecewiseContinuousOn (Set.Ici t₀) sys.A)
+    (hcomm : ∀ t, t₀ ≤ t → Commute (sys.stateMatrix t) (∫ s in t₀..t, sys.stateMatrix s))
+    (x₀ : Fin n → ℝ)
     (x : ℝ → Fin n → ℝ) (hx : sys.IsTrajectoryOn 0 x (Set.Ici t₀))
     (hx₀ : x t₀ = x₀) :
-    ∀ t, t₀ ≤ t → x t = NormedSpace.exp (∫ s in t₀..t, A s) *ᵥ x₀ :=
-  (stateTransitionMatrix_eq_exp_of_commute hsys t₀ hA hcomm x₀).2.1 x hx hx₀
+    ∀ t, t₀ ≤ t → x t = NormedSpace.exp (∫ s in t₀..t, sys.stateMatrix s) *ᵥ x₀ :=
+  (stateTransitionMatrix_eq_exp_of_commute sys.A_eq_toCLM t₀ hA.stateMatrix hcomm x₀).2.1 x hx hx₀
 
 -- The commuting case: the state transition matrix
 /-- If `A` is piecewise continuous on `[t₀, ∞)` and `A(t)` commutes with `∫_{t₀}^t A(s) ds` for
@@ -3056,7 +3063,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (proof := /-- The definition asks that $\det X(t_0)$ be invertible in $\mathbb{R}$ for some
     $t_0 \in I$, and a real number is invertible exactly when it is nonzero. -/)]
 theorem isFundamentalMatrix_iff_det_ne_zero (I : Set ℝ)
-    (sys : ContinuousLTV (Fin n → ℝ) V W)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
     (X : ℝ → Matrix (Fin n) (Fin n) ℝ) :
     IsFundamentalMatrix I sys X ↔
       (∀ j, sys.IsTrajectoryOn 0 (fun t i => X t i j) I) ∧
@@ -3090,7 +3097,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     linearly independent if and only if the matrix is invertible, that is, if and only if its
     determinant is nonzero. Now apply \cref{thm:isFundamentalMatrix-iff-det-ne-zero}. -/)]
 theorem isFundamentalMatrix_iff_linearIndependent (I : Set ℝ)
-    (sys : ContinuousLTV (Fin n → ℝ) V W)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
     (X : ℝ → Matrix (Fin n) (Fin n) ℝ) :
     IsFundamentalMatrix I sys X ↔
       (∀ j, sys.IsTrajectoryOn 0 (fun t i => X t i j) I) ∧
@@ -3131,14 +3138,13 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     every bounded interval, $d\,e^{-\gamma}$ is constant on $I$, equal to its value $1$ at
     $t_0$. Hence $\det\Phi(t, t_0) = e^{\gamma(t)}$, which gives the formula. -/)]
 theorem det_ltvMatSolution_eq_mul_exp (I : Set ℝ) (hI : I.OrdConnected)
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn I A)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn I sys.A)
     (X : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (hX : ∀ j, sys.IsTrajectoryOn 0 (fun t i => X t i j) I) (t₀ : ℝ)
     (ht₀ : t₀ ∈ I) :
-    ∀ t ∈ I, (X t).det = (X t₀).det * Real.exp (∫ s in t₀..t, (A s).trace) :=
-  (det_ltvMatSolution_eq I hI hsys hA X hX t₀ ht₀).1
+    ∀ t ∈ I, (X t).det = (X t₀).det * Real.exp (∫ s in t₀..t, (sys.stateMatrix s).trace) :=
+  (det_ltvMatSolution_eq I hI sys hA X hX t₀ ht₀).1
 
 -- A solution invertible at one time is invertible at all times
 /-- Let `A` be piecewise continuous on an interval `I` and let `X` solve `Ẋ = A(t)X` on `I`. If
@@ -3166,14 +3172,13 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $\det X(t) = \det X(t_0)\exp\bigl(\int_{t_0}^t \operatorname{tr} A(s)\,ds\bigr)$, a product
     of two nonzero numbers. -/)]
 theorem det_ltvMatSolution_ne_zero (I : Set ℝ) (hI : I.OrdConnected)
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn I A)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn I sys.A)
     (X : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (hX : ∀ j, sys.IsTrajectoryOn 0 (fun t i => X t i j) I) (t₀ : ℝ)
     (ht₀ : t₀ ∈ I) :
     (X t₀).det ≠ 0 → ∀ t ∈ I, (X t).det ≠ 0 :=
-  (det_ltvMatSolution_eq I hI hsys hA X hX t₀ ht₀).2.1
+  (det_ltvMatSolution_eq I hI sys hA X hX t₀ ht₀).2.1
 
 -- A fundamental matrix is invertible at all times
 /-- Let `A` be piecewise continuous on an interval `I`. Every fundamental matrix `X` of
@@ -3196,11 +3201,10 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (proof := /-- By definition $X$ solves $\dot X = A(t)X$ on $I$ and $\det X(t_0) \ne 0$ for some
     $t_0 \in I$. Apply \cref{thm:det-ltvMatSolution-ne-zero}. -/)]
 theorem isUnit_det_of_isFundamentalMatrix (I : Set ℝ) (hI : I.OrdConnected)
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn I A) :
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn I sys.A) :
     ∀ X : ℝ → Matrix (Fin n) (Fin n) ℝ, IsFundamentalMatrix I sys X → ∀ t ∈ I, IsUnit (X t).det :=
-  fun X hX t ht => ((stateTransitionMatrix_eq_mul_inv I hI hsys hA).2 X hX t ht t ht).1
+  fun X hX t ht => ((stateTransitionMatrix_eq_mul_inv I hI sys hA).2 X hX t ht t ht).1
 
 -- Right multiplication by an invertible constant keeps a fundamental matrix
 /-- Let `A` be piecewise continuous on an interval `I` and `X` a fundamental matrix of
@@ -3227,12 +3231,11 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \cref{lem:continuousLTV-isTrajectoryOn-const-smul}). So $XC$ solves $\dot X = A(t)X$ on $I$. If
     $\det X(t_0) \ne 0$ then $\det(X(t_0)C) = \det X(t_0)\det C \ne 0$. -/)]
 theorem isFundamentalMatrix_mul_right (I : Set ℝ) (hI : I.OrdConnected)
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn I A)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn I sys.A)
     (X : ℝ → Matrix (Fin n) (Fin n) ℝ) (hX : IsFundamentalMatrix I sys X) :
     ∀ C : Matrix (Fin n) (Fin n) ℝ, IsUnit C.det → IsFundamentalMatrix I sys (fun t => X t * C) :=
-  (isFundamentalMatrix_mul I hI hsys hA X hX).1
+  (isFundamentalMatrix_mul I hI sys hA X hX).1
 
 -- Every fundamental matrix is X(t)C
 /-- Let `A` be piecewise continuous on an interval `I` and `X` a fundamental matrix of
@@ -3262,13 +3265,12 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
         X(t)X(t_0)^{-1}$ by \cref{thm:stateTransitionMatrix-eq-mul-inv-of-isFundamentalMatrix}.
     Hence $\tilde X(t) = X(t)X(t_0)^{-1}\tilde X(t_0)$. -/)]
 theorem eq_mul_inv_mul_of_isFundamentalMatrix (I : Set ℝ) (hI : I.OrdConnected)
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn I A)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn I sys.A)
     (X : ℝ → Matrix (Fin n) (Fin n) ℝ) (hX : IsFundamentalMatrix I sys X) :
     ∀ Xt : ℝ → Matrix (Fin n) (Fin n) ℝ, IsFundamentalMatrix I sys Xt →
       ∀ t₀ ∈ I, ∀ t ∈ I, Xt t = X t * ((X t₀)⁻¹ * Xt t₀) :=
-  (isFundamentalMatrix_mul I hI hsys hA X hX).2
+  (isFundamentalMatrix_mul I hI sys hA X hX).2
 
 -- Every trajectory is X(t)c
 /-- Let `A` be piecewise continuous on an interval `I` and `X` a fundamental matrix of
@@ -3299,13 +3301,12 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
         X(t)X(t_0)^{-1}$ by \cref{thm:stateTransitionMatrix-eq-mul-inv-of-isFundamentalMatrix}, so
     $x(t) = X(t)c$. -/)]
 theorem exists_eq_fundamental_mulVec (I : Set ℝ) (hI : I.OrdConnected)
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn I A)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn I sys.A)
     (X : ℝ → Matrix (Fin n) (Fin n) ℝ) (hX : IsFundamentalMatrix I sys X) :
     ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 x I →
       ∃ c : Fin n → ℝ, ∀ t ∈ I, x t = X t *ᵥ c :=
-  (ltvSolution_eq_fundamental_mulVec I hI hsys hA X hX).1
+  (ltvSolution_eq_fundamental_mulVec I hI sys hA X hX).1
 
 -- X(t)c is a trajectory
 /-- Let `A` be piecewise continuous on an interval `I` and `X` a fundamental matrix of
@@ -3332,12 +3333,11 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     (\cref{lem:continuousLTV-isTrajectoryOn-add},
     \cref{lem:continuousLTV-isTrajectoryOn-const-smul}). -/)]
 theorem isTrajectoryOn_fundamental_mulVec (I : Set ℝ) (hI : I.OrdConnected)
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn I A)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn I sys.A)
     (X : ℝ → Matrix (Fin n) (Fin n) ℝ) (hX : IsFundamentalMatrix I sys X) :
     ∀ c : Fin n → ℝ, sys.IsTrajectoryOn 0 (fun t => X t *ᵥ c) I :=
-  (ltvSolution_eq_fundamental_mulVec I hI hsys hA X hX).2
+  (ltvSolution_eq_fundamental_mulVec I hI sys hA X hX).2
 
 -- The inverse of a fundamental matrix is continuous
 /-- Let `A` be piecewise continuous on an interval `I` and `X` a fundamental matrix of
@@ -3367,12 +3367,11 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     The map $s \mapsto \Phi(t_0, s)$ is continuous on $I$ by
     \cref{lem:continuousOn-stateTransitionMatrix-snd}. -/)]
 theorem continuousOn_fundamental_inv (I : Set ℝ) (hI : I.OrdConnected)
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn I A)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn I sys.A)
     (X : ℝ → Matrix (Fin n) (Fin n) ℝ) (hX : IsFundamentalMatrix I sys X) :
     ContinuousOn (fun t => (X t)⁻¹) I :=
-  (hasDerivWithinAt_fundamental_inv I hI hsys hA X hX).1
+  (hasDerivWithinAt_fundamental_inv I hI sys hA X hX).1
 
 -- Derivative of the inverse of a fundamental matrix
 /-- Let `A` be piecewise continuous on an interval `I` and `X` a fundamental matrix of
@@ -3404,13 +3403,12 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     left by the constant $X(t_0)^{-1}$ gives the derivative
     $-X(t_0)^{-1}\Phi(t_0, t)A(t) = -X(t)^{-1}A(t)$. -/)]
 theorem hasDerivWithinAt_fundamental_inv_of_continuousWithinAt (I : Set ℝ) (hI : I.OrdConnected)
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn I A)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn I sys.A)
     (X : ℝ → Matrix (Fin n) (Fin n) ℝ) (hX : IsFundamentalMatrix I sys X) :
-    ∀ t ∈ I, ContinuousWithinAt A I t →
-      HasDerivWithinAt (fun s => (X s)⁻¹) (-((X t)⁻¹ * A t)) I t :=
-  (hasDerivWithinAt_fundamental_inv I hI hsys hA X hX).2
+    ∀ t ∈ I, ContinuousWithinAt sys.stateMatrix I t →
+      HasDerivWithinAt (fun s => (X s)⁻¹) (-((X t)⁻¹ * sys.stateMatrix t)) I t :=
+  (hasDerivWithinAt_fundamental_inv I hI sys hA X hX).2
 
 -- Fundamental matrices exist
 /-- Let `A` be piecewise continuous on a nonempty interval `I`. Then `ẋ = A(t)x` has a
@@ -3433,11 +3431,10 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $\dot X = A(t)X$ on $I$ (\cref{thm:stateTransitionMatrix-isTrajectoryOn}) and
     $\det X(\tau) = \det I = 1$. -/)]
 theorem exists_isFundamentalMatrix (I : Set ℝ) (hI : I.OrdConnected)
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn I A) :
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn I sys.A) :
     I.Nonempty → ∃ X : ℝ → Matrix (Fin n) (Fin n) ℝ, IsFundamentalMatrix I sys X :=
-  (stateTransitionMatrix_eq_mul_inv I hI hsys hA).1
+  (stateTransitionMatrix_eq_mul_inv I hI sys hA).1
 
 -- The state transition matrix from a fundamental matrix
 /-- Let `A` be piecewise continuous on an interval `I`. For every fundamental matrix `X` of
@@ -3467,12 +3464,11 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     taking $u = t$ and multiplying on the right by $X(\tau)^{-1}$ gives
     $\Phi(t, \tau) = X(t)X(\tau)^{-1}$. -/)]
 theorem stateTransitionMatrix_eq_mul_inv_of_isFundamentalMatrix (I : Set ℝ) (hI : I.OrdConnected)
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn I A) :
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn I sys.A) :
     ∀ X : ℝ → Matrix (Fin n) (Fin n) ℝ, IsFundamentalMatrix I sys X → ∀ t ∈ I, ∀ τ ∈ I,
-      stateTransitionMatrix A t τ = X t * (X τ)⁻¹ :=
-  fun X hX t ht τ hτ => ((stateTransitionMatrix_eq_mul_inv I hI hsys hA).2 X hX t ht τ hτ).2
+      sys.transitionMatrix t τ = X t * (X τ)⁻¹ :=
+  fun X hX t ht τ hτ => ((stateTransitionMatrix_eq_mul_inv I hI sys hA).2 X hX t ht τ hτ).2
 
 -- X(t)X(τ)⁻¹ does not depend on the fundamental matrix
 /-- Let `A` be piecewise continuous on an interval `I`. For any two fundamental matrices `X`, `X'`
@@ -3497,16 +3493,15 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (proof := /-- Both sides equal $\Phi(t, \tau)$ by
     \cref{thm:stateTransitionMatrix-eq-mul-inv-of-isFundamentalMatrix}. -/)]
 theorem mul_inv_eq_mul_inv_of_isFundamentalMatrix (I : Set ℝ) (hI : I.OrdConnected)
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn I A) :
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn I sys.A) :
     ∀ X X' : ℝ → Matrix (Fin n) (Fin n) ℝ, IsFundamentalMatrix I sys X →
       IsFundamentalMatrix I sys X' → ∀ t ∈ I, ∀ τ ∈ I, X t * (X τ)⁻¹ = X' t * (X' τ)⁻¹ :=
-  (stateTransitionMatrix_unique I hI hsys hA).1
+  (stateTransitionMatrix_unique I hI sys hA).1
 
 -- Uniqueness: the solution with value I at τ is Φ(·, τ)
-/-- Let `A` be piecewise continuous on an interval `I` and `τ ∈ I`. Every solution `Y` of
-`Ẋ = A(t)X` on `I` (every column is a trajectory of `ẋ = A(t)x`) with `Y(τ) = I` equals
+/-- Let `A` be piecewise continuous on an interval `I` and `τ ∈ I`. Every solution `X` of
+`Ẋ = A(t)X` on `I` (every column is a trajectory of `ẋ = A(t)x`) with `X(τ) = I` equals
 `Φ(·, τ)` on `I`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
@@ -3517,11 +3512,11 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (statement := /-- Let $I \subseteq \mathbb{R}$ be an interval, let
     $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ be piecewise continuous on $I$
     (\cref{def:isPiecewiseContinuousOn}), and let $\tau \in I$. If
-    $Y : \mathbb{R} \to \mathbb{R}^{n\times n}$ solves $\dot Y = A(t)Y$ on $I$, that is,
+    $X : \mathbb{R} \to \mathbb{R}^{n\times n}$ solves $\dot X = A(t)X$ on $I$, that is,
     every column is a trajectory of $\dot x = A(t)x$ (\cref{def:continuousLTV-isTrajectoryOn}), and
-    $Y(\tau) = I$, then
+    $X(\tau) = I$, then
     \[
-    Y(t) = \Phi(t, \tau) \qquad \text{for every } t \in I ,
+    X(t) = \Phi(t, \tau) \qquad \text{for every } t \in I ,
     \]
     where $\Phi$ is the state transition matrix (\cref{def:stateTransitionMatrix}).
 
@@ -3530,15 +3525,14 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)
   (proof := /-- Every trajectory $x$ of $\dot x = A(t)x$ on $I$ satisfies
     $x(t) = \Phi(t, \tau)x(\tau)$ (\cref{thm:eq-homogeneousResponse-of-isTrajectoryOn}). Applied to
-    the columns of $Y$, this gives $Y(t) = \Phi(t, \tau)Y(\tau) = \Phi(t, \tau)$. -/)]
+    the columns of $X$, this gives $X(t) = \Phi(t, \tau)X(\tau) = \Phi(t, \tau)$. -/)]
 theorem eq_stateTransitionMatrix_of_isTrajectoryOn (I : Set ℝ) (hI : I.OrdConnected)
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hA : IsPiecewiseContinuousOn I A) :
-    ∀ τ ∈ I, ∀ Y : ℝ → Matrix (Fin n) (Fin n) ℝ,
-      (∀ j, sys.IsTrajectoryOn 0 (fun t i => Y t i j) I) → Y τ = 1 →
-      ∀ t ∈ I, Y t = stateTransitionMatrix A t τ :=
-  (stateTransitionMatrix_unique I hI hsys hA).2
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn I sys.A) :
+    ∀ τ ∈ I, ∀ X : ℝ → Matrix (Fin n) (Fin n) ℝ,
+      (∀ j, sys.IsTrajectoryOn 0 (fun t i => X t i j) I) → X τ = 1 →
+      ∀ t ∈ I, X t = sys.transitionMatrix t τ :=
+  (stateTransitionMatrix_unique I hI sys hA).2
 
 /-! ## The chapter 8 results (lane C), one theorem per part
 
@@ -3635,17 +3629,16 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     trajectory (\cref{thm:isTrajectoryOn-forcedResponse}). -/)]
 theorem isTrajectoryOn_stateTransitionMatrix_mulVec_add_integral (I : Set ℝ)
     (hI : I.OrdConnected)
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ} {B : ℝ → Matrix (Fin n) (Fin m) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) (Fin m → ℝ) W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hsysB : ∀ t, sys.B t = (B t).toCLM)
-    (u : ℝ → Fin m → ℝ) (hA : IsPiecewiseContinuousOn I A) (hB : IsPiecewiseContinuousOn I B)
+    (sys : ContinuousLTV (Fin n → ℝ) (Fin m → ℝ) Y)
+    (u : ℝ → Fin m → ℝ) (hA : IsPiecewiseContinuousOn I sys.A)
+    (hB : IsPiecewiseContinuousOn I sys.B)
     (hu : IsPiecewiseContinuousOn I u) (t₀ : ℝ) (ht₀ : t₀ ∈ I) (x₀ : Fin n → ℝ) :
     sys.IsTrajectoryOn u (fun t =>
-      stateTransitionMatrix A t t₀ *ᵥ x₀ + ∫ τ in t₀..t, stateTransitionMatrix A t τ *ᵥ
-          (B τ *ᵥ u τ)) I := by
-  simp only [← ContinuousLTV.forcedResponse_eq_mulVec hsys hsysB]
-  exact sys.isTrajectoryOn_forcedResponse hI (hA.locallyIntegrableOn_stateOperator hsys hI)
-    (by simpa [hsysB] using (hB.mulVec hu).locallyIntegrableOn hI) ht₀ x₀
+      sys.transitionMatrix t t₀ *ᵥ x₀ + ∫ τ in t₀..t, sys.transitionMatrix t τ *ᵥ
+          (sys.inputMatrix τ *ᵥ u τ)) I := by
+  simp only [← ContinuousLTV.forcedResponse_eq_mulVec sys]
+  exact sys.isTrajectoryOn_forcedResponse hI (hA.locallyIntegrableOn hI)
+    ((hB.clm_apply hu).locallyIntegrableOn hI) ht₀ x₀
 
 -- Variation of constants: every trajectory is the formula
 /-- Let `A(·)` be piecewise continuous on an interval `I` containing `t₀`. Every trajectory of
@@ -3678,17 +3671,15 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     (\cref{lem:continuousLTV-forcedResponse-eq-mulVec}). -/)]
 theorem eq_stateTransitionMatrix_mulVec_add_integral_of_isTrajectoryOn (I : Set ℝ)
     (hI : I.OrdConnected)
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ} {B : ℝ → Matrix (Fin n) (Fin m) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) (Fin m → ℝ) W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hsysB : ∀ t, sys.B t = (B t).toCLM)
-    (u : ℝ → Fin m → ℝ) (hA : IsPiecewiseContinuousOn I A) (t₀ : ℝ) (ht₀ : t₀ ∈ I)
+    (sys : ContinuousLTV (Fin n → ℝ) (Fin m → ℝ) Y)
+    (u : ℝ → Fin m → ℝ) (hA : IsPiecewiseContinuousOn I sys.A) (t₀ : ℝ) (ht₀ : t₀ ∈ I)
     (x₀ : Fin n → ℝ) (x : ℝ → Fin n → ℝ)
     (hx : sys.IsTrajectoryOn u x I) (hx₀ : x t₀ = x₀) :
-    ∀ t ∈ I, x t = stateTransitionMatrix A t t₀ *ᵥ x₀ + ∫ τ in t₀..t,
-        stateTransitionMatrix A t τ *ᵥ (B τ *ᵥ u τ) := fun t ht => by
-  rw [← ContinuousLTV.forcedResponse_eq_mulVec hsys hsysB, ← hx₀]
+    ∀ t ∈ I, x t = sys.transitionMatrix t t₀ *ᵥ x₀ + ∫ τ in t₀..t,
+        sys.transitionMatrix t τ *ᵥ (sys.inputMatrix τ *ᵥ u τ) := fun t ht => by
+  rw [← ContinuousLTV.forcedResponse_eq_mulVec sys, ← hx₀]
   exact sys.eq_forcedResponse_of_isTrajectoryOn hI
-    (hA.locallyIntegrableOn_stateOperator hsys hI) hx ht₀ ht
+    (hA.locallyIntegrableOn hI) hx ht₀ ht
 
 -- Complete response of an LTV system: the output formula
 /-- Let `A(·)` be piecewise continuous on an interval `I` containing `t₀`. If `x` is a trajectory of
@@ -3725,26 +3716,26 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     (\cref{lem:continuousLTV-isTrajectoryOn-intervalIntegrable-input}), and
     $\tau \mapsto \Phi(t, \tau)$ is continuous. -/)]
 theorem ltv_output_eq_of_isTrajectoryOn (I : Set ℝ) (hI : I.OrdConnected)
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ} {B : ℝ → Matrix (Fin n) (Fin m) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) (Fin m → ℝ) W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hsysB : ∀ t, sys.B t = (B t).toCLM)
+    (sys : ContinuousLTV (Fin n → ℝ) (Fin m → ℝ) Y)
     (C : ℝ → Matrix (Fin p) (Fin n) ℝ) (D : ℝ → Matrix (Fin p) (Fin m) ℝ)
-    (hA : IsPiecewiseContinuousOn I A) (t₀ : ℝ) (ht₀ : t₀ ∈ I) (u : ℝ → Fin m → ℝ)
+    (hA : IsPiecewiseContinuousOn I sys.A) (t₀ : ℝ) (ht₀ : t₀ ∈ I) (u : ℝ → Fin m → ℝ)
     (x : ℝ → Fin n → ℝ) (y : ℝ → Fin p → ℝ)
     (hx : sys.IsTrajectoryOn u x I)
     (hy : ∀ t ∈ I, y t = C t *ᵥ x t + D t *ᵥ u t) :
-    ∀ t ∈ I, y t = C t *ᵥ (stateTransitionMatrix A t t₀ *ᵥ x t₀) +
-      (∫ τ in t₀..t, C t *ᵥ (stateTransitionMatrix A t τ *ᵥ (B τ *ᵥ u τ))) + D t *ᵥ u t := by
+    ∀ t ∈ I, y t = C t *ᵥ (sys.transitionMatrix t t₀ *ᵥ x t₀) +
+      (∫ τ in t₀..t, C t *ᵥ (sys.transitionMatrix t τ *ᵥ (sys.inputMatrix τ *ᵥ u τ))) + D t *ᵥ u t
+      := by
   intro t ht
-  have hA' := hA.locallyIntegrableOn_stateOperator hsys hI
-  have hΦ : ContinuousOn (fun τ => (stateTransitionMatrix A t τ).toCLM) I := by
-    simpa only [ContinuousLTV.stateTransition_eq_toCLM hsys] using
+  have hA' := hA.locallyIntegrableOn hI
+  have hΦ : ContinuousOn (fun τ => (sys.transitionMatrix t τ).toCLM) I := by
+    simpa only [ContinuousLTV.stateTransition_eq_toCLM sys] using
       sys.continuousOn_stateTransition_snd hI hA' ht
-  have hint : IntervalIntegrable (fun τ => stateTransitionMatrix A t τ *ᵥ (B τ *ᵥ u τ))
+  have hint : IntervalIntegrable (fun τ => sys.transitionMatrix t τ *ᵥ (sys.inputMatrix τ *ᵥ u τ))
       volume t₀ t := by
-    simpa [hsysB] using (ContinuousLTV.IsTrajectoryOn.intervalIntegrable_input hI hA' hx ht₀
+    simpa [sys.B_eq_toCLM] using
+      (ContinuousLTV.IsTrajectoryOn.intervalIntegrable_input hI hA' hx ht₀
       ht).continuousOn_clm_apply (hΦ.mono (hI.uIcc_subset ht₀ ht))
-  rw [hy t ht, eq_stateTransitionMatrix_mulVec_add_integral_of_isTrajectoryOn I hI hsys hsysB u hA
+  rw [hy t ht, eq_stateTransitionMatrix_mulVec_add_integral_of_isTrajectoryOn I hI sys u hA
     t₀ ht₀ _ x hx rfl t ht, Matrix.mulVec_add]
   exact congrArg (_ + · + _) ((C t).toCLM.intervalIntegral_comp_comm hint).symm
 
@@ -4016,7 +4007,8 @@ theorem not_isTimeInvariantResponse_stateTransitionMatrix_triangular :
 /-- Let `P(t)` be continuous and invertible on an interval `I`, with derivative `Ṗ = P'` off a set
 with finitely many points in every bounded interval, `P'` piecewise continuous, and let `A`, `B` and
 `u` be piecewise continuous on `I`. If `x` is a trajectory of `ẋ = A(t)x + B(t)u` on `I`, then
-`z = P(t)x` is a trajectory of `ż = Â(t)z + B̂(t)u` on `I`, where `Â = ṖP⁻¹ + PAP⁻¹` and `B̂ = PB`.
+`z = P(t)x` is a trajectory of `ż = Â(t)z + B̂(t)u` on `I`, where `Â = ṖP⁻¹ + PAP⁻¹` and `B̂ = PB`
+(`ContinuousLTV.linearChangeOfCoordinates`).
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Proposition 8.5. -/
@@ -4024,16 +4016,18 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (title := "Time-varying change of state variables: $z = P(t)x$ solves the new equation")
   (latexEnv := "lemma")
   (statement := /-- Let $I \subseteq \mathbb{R}$ be an interval, and let
-    $A : \mathbb{R} \to \mathbb{R}^{n\times n}$, $B : \mathbb{R} \to \mathbb{R}^{n\times m}$ and
-    $u : \mathbb{R} \to \mathbb{R}^m$ be piecewise continuous on $I$
+    $\dot x = A(t)x + B(t)u$ be an LTV system on $\mathbb{R}^n$ (\cref{def:continuousLTV}), with
+    $A$, $B$ and the input $u$ piecewise continuous on $I$
     (\cref{def:isPiecewiseContinuousOn}). Let $P, P' : \mathbb{R} \to \mathbb{R}^{n\times n}$,
     with $P$ continuous on $I$, $P(t)$ invertible for every $t \in I$, and $P'$ piecewise
     continuous on $I$, and let $E \subseteq \mathbb{R}$ have finitely many points in every
     bounded interval, such that at every $t \in I \setminus E$ the restriction of $P$ to $I$ is
-    differentiable with $\dot P(t) = P'(t)$. Write
+    differentiable with $\dot P(t) = P'(t)$. Let
     \[
-    \hat A(t) = P'(t)P(t)^{-1} + P(t)A(t)P(t)^{-1}, \qquad \hat B(t) = P(t)B(t) .
+    \hat A(t) = P'(t)P(t)^{-1} + P(t)A(t)P(t)^{-1}, \qquad \hat B(t) = P(t)B(t)
     \]
+    be the coefficients of the system in the coordinates $z = P(t)x$
+    (\cref{def:continuousLTV-linearChangeOfCoordinates}).
     If $x : \mathbb{R} \to \mathbb{R}^n$ is a trajectory of $\dot x = A(t)x + B(t)u$ on $I$
     (\cref{def:continuousLTV-isTrajectoryOn}), then $z(t) = P(t)x(t)$ is a trajectory of
     $\dot z = \hat A(t)z + \hat B(t)u$ on $I$.
@@ -4052,38 +4046,30 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     using $x = P^{-1}z$. The coefficients $\hat A$ and $\hat Bu$ are piecewise continuous, so $z$ is
     a trajectory (\cref{lem:continuousLTV-isTrajectoryOn-of-hasDerivWithinAt}). -/)]
 theorem isTrajectoryOn_mulVec_of_changeOfVariables (I : Set ℝ) (hI : I.OrdConnected)
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ} {B : ℝ → Matrix (Fin n) (Fin m) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) (Fin m → ℝ) W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hsysB : ∀ t, sys.B t = (B t).toCLM)
-    (hA : IsPiecewiseContinuousOn I A) (hB : IsPiecewiseContinuousOn I B)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn I sys.A) (hB : IsPiecewiseContinuousOn I sys.B)
     (P P' : ℝ → Matrix (Fin n) (Fin n) ℝ) (hPc : ContinuousOn P I)
     (hPinv : ∀ t ∈ I, IsUnit (P t).det) (E : Set ℝ) (hE : ∀ a b, (E ∩ Set.Icc a b).Finite)
     (hP' : ∀ t ∈ I, t ∉ E → HasDerivWithinAt P (P' t) I t) (hP'pc : IsPiecewiseContinuousOn I P')
-    (u : ℝ → Fin m → ℝ) (hu : IsPiecewiseContinuousOn I u)
-    (x : ℝ → Fin n → ℝ) (hx : sys.IsTrajectoryOn u x I)
-    {sys' : ContinuousLTV (Fin n → ℝ) (Fin m → ℝ) W}
-    (hsys' : ∀ t, sys'.A t = (P' t * (P t)⁻¹ + P t * A t * (P t)⁻¹).toCLM)
-    (hsysB' : ∀ t, sys'.B t = (P t * B t).toCLM) :
-    sys'.IsTrajectoryOn u (fun t => P t *ᵥ x t) I := by
-  have hData := hA.prodMk (hB.mulVec hu)
-  have hBh : IsPiecewiseContinuousOn I (fun t => P t * B t) :=
-    ((isPiecewiseContinuousOn_of_continuousOn hPc).prodMk hB).comp
-      (continuous_fst.matrix_mul continuous_snd)
+    (u : ℝ → U) (hu : IsPiecewiseContinuousOn I u)
+    (x : ℝ → Fin n → ℝ) (hx : sys.IsTrajectoryOn u x I) :
+    (sys.linearChangeOfCoordinates P P').IsTrajectoryOn u (fun t => P t *ᵥ x t) I := by
+  have hBu := hB.clm_apply hu
+  have hData := hA.prodMk hBu
   refine ContinuousLTV.isTrajectoryOn_of_hasDerivWithinAt hI
-    ((isPiecewiseContinuousOn_changeOfVariables hA hPc hPinv
-      hP'pc).locallyIntegrableOn_stateOperator hsys' hI)
-    (by simpa [hsysB'] using (hBh.mulVec hu).locallyIntegrableOn hI)
+    ((isPiecewiseContinuousOn_changeOfVariables hA.stateMatrix hPc hPinv
+      hP'pc).locallyIntegrableOn_toCLM hI)
+    (((isPiecewiseContinuousOn_of_continuousOn hPc).mulVec hBu).locallyIntegrableOn hI)
     ((countable_of_locallyFinite hE).union (countable_of_locallyFinite hData.discont_finite))
     (continuousOn_sq_mulVec hPc (hx.continuousOn hI)) fun t ht htS => ?_
   rw [Set.mem_union, not_or] at htS
-  have hc : ContinuousWithinAt (fun t => (A t, B t *ᵥ u t)) I t :=
+  have hc : ContinuousWithinAt (fun t => (sys.A t, sys.B t (u t))) I t :=
     by_contra fun h => htS.2 ⟨ht, h⟩
   refine (hasDerivWithinAt_mulVec (hP' t ht htS.1)
-    (hx.hasDerivWithinAt_mulVec_add hsys hI ht hc.fst
-      (by simpa [hsysB] using hc.snd))).congr_deriv ?_
+    (hx.hasDerivWithinAt_mulVec_add sys hI ht hc.fst hc.snd)).congr_deriv ?_
   have h := Matrix.nonsing_inv_mul _ (hPinv t ht)
-  simp only [hsysB, hsys', hsysB', Matrix.toCLM_apply, Matrix.mulVec_add, Matrix.mulVec_mulVec,
-    Matrix.add_mul, Matrix.mul_assoc, h, Matrix.mul_one, Matrix.add_mulVec, add_assoc]
+  simp [Matrix.mulVec_add, Matrix.mulVec_mulVec, Matrix.add_mul, Matrix.mul_assoc, h,
+    Matrix.add_mulVec, add_assoc]
 
 -- Time-varying change of state variables: the output in the new coordinates
 /-- If `P(t)` is invertible on `I` and `y = C(t)x + D(t)u` on `I`, then `y = Ĉ(t)z + D(t)u` on `I`
@@ -4122,8 +4108,9 @@ theorem output_eq_mulVec_of_changeOfVariables (I : Set ℝ)
 
 -- Time-varying change of state variables: back to the original equation
 /-- With `P`, `A`, `B`, `u` as in `isTrajectoryOn_mulVec_of_changeOfVariables`: if `z` is a
-trajectory of `ż = Â(t)z + B̂(t)u` on `I`, where `Â = ṖP⁻¹ + PAP⁻¹` and `B̂ = PB`, then
-`x = P(t)⁻¹z` is a trajectory of `ẋ = A(t)x + B(t)u` on `I`.
+trajectory of `ż = Â(t)z + B̂(t)u` on `I`, where `Â = ṖP⁻¹ + PAP⁻¹` and `B̂ = PB`
+(`ContinuousLTV.linearChangeOfCoordinates`), then `x = P(t)⁻¹z` is a trajectory of `ẋ = A(t)x +
+B(t)u` on `I`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Proposition 8.5. -/
@@ -4131,16 +4118,18 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (title := "Time-varying change of state variables: the converse")
   (latexEnv := "lemma")
   (statement := /-- Let $I \subseteq \mathbb{R}$ be an interval, and let
-    $A : \mathbb{R} \to \mathbb{R}^{n\times n}$, $B : \mathbb{R} \to \mathbb{R}^{n\times m}$ and
-    $u : \mathbb{R} \to \mathbb{R}^m$ be piecewise continuous on $I$
+    $\dot x = A(t)x + B(t)u$ be an LTV system on $\mathbb{R}^n$ (\cref{def:continuousLTV}), with
+    $A$, $B$ and the input $u$ piecewise continuous on $I$
     (\cref{def:isPiecewiseContinuousOn}). Let $P, P' : \mathbb{R} \to \mathbb{R}^{n\times n}$,
     with $P$ continuous on $I$, $P(t)$ invertible for every $t \in I$, and $P'$ piecewise
     continuous on $I$, and let $E \subseteq \mathbb{R}$ have finitely many points in every
     bounded interval, such that at every $t \in I \setminus E$ the restriction of $P$ to $I$ is
-    differentiable with $\dot P(t) = P'(t)$. Write
+    differentiable with $\dot P(t) = P'(t)$. Let
     \[
-    \hat A(t) = P'(t)P(t)^{-1} + P(t)A(t)P(t)^{-1}, \qquad \hat B(t) = P(t)B(t) .
+    \hat A(t) = P'(t)P(t)^{-1} + P(t)A(t)P(t)^{-1}, \qquad \hat B(t) = P(t)B(t)
     \]
+    be the coefficients of the system in the coordinates $z = P(t)x$
+    (\cref{def:continuousLTV-linearChangeOfCoordinates}).
     If $z : \mathbb{R} \to \mathbb{R}^n$ is a trajectory of $\dot z = \hat A(t)z + \hat B(t)u$ on
     $I$ (\cref{def:continuousLTV-isTrajectoryOn}), then $x(t) = P(t)^{-1}z(t)$ is a trajectory of
     $\dot x = A(t)x + B(t)u$ on $I$.
@@ -4159,38 +4148,30 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \]
     Apply \cref{lem:continuousLTV-isTrajectoryOn-of-hasDerivWithinAt}. -/)]
 theorem isTrajectoryOn_inv_mulVec_of_changeOfVariables (I : Set ℝ) (hI : I.OrdConnected)
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ} {B : ℝ → Matrix (Fin n) (Fin m) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) (Fin m → ℝ) W} (hsys : ∀ t, sys.A t = (A t).toCLM)
-    (hsysB : ∀ t, sys.B t = (B t).toCLM)
-    (hA : IsPiecewiseContinuousOn I A) (hB : IsPiecewiseContinuousOn I B)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
+    (hA : IsPiecewiseContinuousOn I sys.A) (hB : IsPiecewiseContinuousOn I sys.B)
     (P P' : ℝ → Matrix (Fin n) (Fin n) ℝ) (hPc : ContinuousOn P I)
     (hPinv : ∀ t ∈ I, IsUnit (P t).det) (E : Set ℝ) (hE : ∀ a b, (E ∩ Set.Icc a b).Finite)
     (hP' : ∀ t ∈ I, t ∉ E → HasDerivWithinAt P (P' t) I t) (hP'pc : IsPiecewiseContinuousOn I P')
-    (u : ℝ → Fin m → ℝ) (hu : IsPiecewiseContinuousOn I u)
-    (z : ℝ → Fin n → ℝ) {sys' : ContinuousLTV (Fin n → ℝ) (Fin m → ℝ) W}
-    (hsys' : ∀ t, sys'.A t = (P' t * (P t)⁻¹ + P t * A t * (P t)⁻¹).toCLM)
-    (hsysB' : ∀ t, sys'.B t = (P t * B t).toCLM) (hz : sys'.IsTrajectoryOn u z I) :
+    (u : ℝ → U) (hu : IsPiecewiseContinuousOn I u)
+    (z : ℝ → Fin n → ℝ) (hz : (sys.linearChangeOfCoordinates P P').IsTrajectoryOn u z I) :
     sys.IsTrajectoryOn u (fun t => (P t)⁻¹ *ᵥ z t) I := by
-  have hBh : IsPiecewiseContinuousOn I (fun t => P t * B t) :=
-    ((isPiecewiseContinuousOn_of_continuousOn hPc).prodMk hB).comp
-      (continuous_fst.matrix_mul continuous_snd)
-  have hData := (isPiecewiseContinuousOn_changeOfVariables hA hPc hPinv hP'pc).prodMk
-    (hBh.mulVec hu)
+  have hBu := hB.clm_apply hu
+  have hData := ((isPiecewiseContinuousOn_changeOfVariables hA.stateMatrix hPc hPinv
+    hP'pc).comp Matrix.continuous_toCLM).prodMk
+      ((isPiecewiseContinuousOn_of_continuousOn hPc).mulVec hBu)
   refine ContinuousLTV.isTrajectoryOn_of_hasDerivWithinAt hI
-    (hA.locallyIntegrableOn_stateOperator hsys hI)
-    (by simpa [hsysB] using (hB.mulVec hu).locallyIntegrableOn hI)
+    (hA.locallyIntegrableOn hI) (hBu.locallyIntegrableOn hI)
     ((countable_of_locallyFinite hE).union (countable_of_locallyFinite hData.discont_finite))
     (continuousOn_sq_mulVec (continuousOn_matrix_inv hPc hPinv) (hz.continuousOn hI))
     fun t ht htS => ?_
   rw [Set.mem_union, not_or] at htS
-  have hc : ContinuousWithinAt (fun t => (P' t * (P t)⁻¹ + P t * A t * (P t)⁻¹,
-      (P t * B t) *ᵥ u t)) I t := by_contra fun h => htS.2 ⟨ht, h⟩
+  have hc := by_contra fun h => htS.2 ⟨ht, h⟩
   refine (hasDerivWithinAt_mulVec (hasDerivWithinAt_matrix_inv (hP' t ht htS.1) (hPinv t ht))
-    (hz.hasDerivWithinAt_mulVec_add hsys' hI ht hc.fst
-      (by simpa [hsysB'] using hc.snd))).congr_deriv ?_
+    (hz.hasDerivWithinAt hI ht hc.fst hc.snd)).congr_deriv ?_
   have h := Matrix.nonsing_inv_mul _ (hPinv t ht)
-  simp only [hsys, hsysB, hsysB', Matrix.toCLM_apply, Matrix.neg_mulVec, Matrix.add_mulVec,
-    Matrix.mulVec_add, Matrix.mulVec_mulVec, ← Matrix.mul_assoc, h, Matrix.one_mul]
+  simp [sys.A_eq_toCLM, Matrix.neg_mulVec, Matrix.add_mulVec, Matrix.mulVec_add,
+    Matrix.mulVec_mulVec, ← Matrix.mul_assoc, h]
   abel
 
 -- Time-varying change of state variables: the output in the original coordinates
@@ -4367,7 +4348,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 theorem stateTransitionMatrix_add_add_of_isPeriodicLTV (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (T : ℝ)
     (hA : IsPeriodicLTV A T) :
     ∀ t τ : ℝ, stateTransitionMatrix A (t + T) (τ + T) = stateTransitionMatrix A t τ :=
-  (stateTransitionMatrix_periodic_shift (V := ℝ) (W := ℝ) (sys := ⟨fun t => (A t).toCLM, 0, 0, 0⟩)
+  (stateTransitionMatrix_periodic_shift (U := ℝ) (Y := ℝ) (sys := ⟨fun t => (A t).toCLM, 0, 0, 0⟩)
     (fun _ => rfl) T hA).1
 
 -- Advancing by whole periods
@@ -4404,7 +4385,7 @@ theorem stateTransitionMatrix_add_nat_mul_of_isPeriodicLTV
     (hA : IsPeriodicLTV A T) :
     ∀ (t τ : ℝ) (k : ℕ), stateTransitionMatrix A (t + k * T) τ = stateTransitionMatrix A t τ *
         stateTransitionMatrix A (τ + T) τ ^ k :=
-  (stateTransitionMatrix_periodic_shift (V := ℝ) (W := ℝ) (sys := ⟨fun t => (A t).toCLM, 0, 0, 0⟩)
+  (stateTransitionMatrix_periodic_shift (U := ℝ) (Y := ℝ) (sys := ⟨fun t => (A t).toCLM, 0, 0, 0⟩)
     (fun _ => rfl) T hA).2.1
 
 -- Sampling a periodic solution once per period
@@ -4430,13 +4411,12 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \cref{thm:stateTransitionMatrix-add-nat-mul-of-isPeriodicLTV} gives
     $\Phi(kT, 0) = \Phi(0, 0)\Phi(T, 0)^k = M^k$. -/)]
 theorem ltvSolution_nat_mul_eq_monodromy_pow_mulVec
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
     (T : ℝ)
-    (hA : IsPeriodicLTV A T) :
+    (hA : IsPeriodicLTV sys.stateMatrix T) :
     ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 x Set.univ →
-      ∀ k : ℕ, x (k * T) = monodromy A T ^ k *ᵥ x 0 :=
-  (stateTransitionMatrix_periodic_shift hsys T hA).2.2
+      ∀ k : ℕ, x (k * T) = monodromy sys.stateMatrix T ^ k *ᵥ x 0 :=
+  (stateTransitionMatrix_periodic_shift sys.A_eq_toCLM T hA).2.2
 
 -- The one-period matrix from τ is similar to the monodromy matrix
 /-- If `ẋ = A(t)x` is `T`-periodic with monodromy matrix `M`, then for every real `τ` the
@@ -4642,7 +4622,7 @@ theorem floquet_stateTransitionMatrix_eq_mul_exp (A : ℝ → Matrix (Fin n) (Fi
     let Q : ℝ → Matrix (Fin n) (Fin n) ℂ := fun t =>
       complexify (stateTransitionMatrix A t 0) * NormedSpace.exp (-((t : ℂ) • R))
     ∀ t : ℝ, complexify (stateTransitionMatrix A t 0) = Q t * NormedSpace.exp ((t : ℂ) • R) :=
-  (floquet (V := ℝ) (W := ℝ) (sys := ⟨fun t => (A t).toCLM, 0, 0, 0⟩)
+  (floquet (U := ℝ) (Y := ℝ) (sys := ⟨fun t => (A t).toCLM, 0, 0, 0⟩)
     (fun _ => rfl) T hA R hR).1
 
 -- Floquet: Q is periodic
@@ -4679,7 +4659,7 @@ theorem floquet_periodic (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (T : ℝ)
     let Q : ℝ → Matrix (Fin n) (Fin n) ℂ := fun t =>
       complexify (stateTransitionMatrix A t 0) * NormedSpace.exp (-((t : ℂ) • R))
     ∀ t : ℝ, Q (t + T) = Q t :=
-  (floquet (V := ℝ) (W := ℝ) (sys := ⟨fun t => (A t).toCLM, 0, 0, 0⟩)
+  (floquet (U := ℝ) (Y := ℝ) (sys := ⟨fun t => (A t).toCLM, 0, 0, 0⟩)
     (fun _ => rfl) T hA R hR).2.1
 
 -- Floquet: Q is continuous
@@ -4708,7 +4688,7 @@ theorem floquet_continuous (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (T : ℝ)
     let Q : ℝ → Matrix (Fin n) (Fin n) ℂ := fun t =>
       complexify (stateTransitionMatrix A t 0) * NormedSpace.exp (-((t : ℂ) • R))
     Continuous Q :=
-  (floquet (V := ℝ) (W := ℝ) (sys := ⟨fun t => (A t).toCLM, 0, 0, 0⟩)
+  (floquet (U := ℝ) (Y := ℝ) (sys := ⟨fun t => (A t).toCLM, 0, 0, 0⟩)
     (fun _ => rfl) T hA R hR).2.2.1
 
 -- Floquet: Q is invertible
@@ -4737,7 +4717,7 @@ theorem floquet_isUnit_det (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (T : ℝ)
     let Q : ℝ → Matrix (Fin n) (Fin n) ℂ := fun t =>
       complexify (stateTransitionMatrix A t 0) * NormedSpace.exp (-((t : ℂ) • R))
     ∀ t : ℝ, IsUnit (Q t).det :=
-  (floquet (V := ℝ) (W := ℝ) (sys := ⟨fun t => (A t).toCLM, 0, 0, 0⟩)
+  (floquet (U := ℝ) (Y := ℝ) (sys := ⟨fun t => (A t).toCLM, 0, 0, 0⟩)
     (fun _ => rfl) T hA R hR).2.2.2.1
 
 -- Floquet: Q(0) = I
@@ -4763,7 +4743,7 @@ theorem floquet_zero (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (T : ℝ)
     let Q : ℝ → Matrix (Fin n) (Fin n) ℂ := fun t =>
       complexify (stateTransitionMatrix A t 0) * NormedSpace.exp (-((t : ℂ) • R))
     Q 0 = 1 :=
-  (floquet (V := ℝ) (W := ℝ) (sys := ⟨fun t => (A t).toCLM, 0, 0, 0⟩)
+  (floquet (U := ℝ) (Y := ℝ) (sys := ⟨fun t => (A t).toCLM, 0, 0, 0⟩)
     (fun _ => rfl) T hA R hR).2.2.2.2.1
 
 -- Floquet: the eigenvalues of R are Floquet exponents
@@ -4791,7 +4771,7 @@ theorem floquet_exp_mem_spectrum (A : ℝ → Matrix (Fin n) (Fin n) ℝ) (T : �
     (hA : IsPeriodicLTV A T) (R : Matrix (Fin n) (Fin n) ℂ)
     (hR : NormedSpace.exp ((T : ℂ) • R) = complexify (monodromy A T)) :
     ∀ ρ ∈ spectrum ℂ R, Complex.exp (ρ * T) ∈ spectrum ℂ (complexify (monodromy A T)) :=
-  (floquet (V := ℝ) (W := ℝ) (sys := ⟨fun t => (A t).toCLM, 0, 0, 0⟩)
+  (floquet (U := ℝ) (Y := ℝ) (sys := ⟨fun t => (A t).toCLM, 0, 0, 0⟩)
     (fun _ => rfl) T hA R hR).2.2.2.2.2.1
 
 -- Floquet: every solution is a periodic modulation of an LTI solution
@@ -4819,16 +4799,15 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (proof := /-- Every trajectory satisfies $x(t) = \Phi(t, 0)x(0)$, and
     $\Phi(t, 0) = Q(t)e^{Rt}$ by \cref{thm:floquet-stateTransitionMatrix-eq-mul-exp}. -/)]
 theorem floquet_ltvSolution_eq
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
     (T : ℝ)
-    (hA : IsPeriodicLTV A T) (R : Matrix (Fin n) (Fin n) ℂ)
-    (hR : NormedSpace.exp ((T : ℂ) • R) = complexify (monodromy A T)) :
+    (hA : IsPeriodicLTV sys.stateMatrix T) (R : Matrix (Fin n) (Fin n) ℂ)
+    (hR : NormedSpace.exp ((T : ℂ) • R) = complexify (monodromy sys.stateMatrix T)) :
     let Q : ℝ → Matrix (Fin n) (Fin n) ℂ := fun t =>
-      complexify (stateTransitionMatrix A t 0) * NormedSpace.exp (-((t : ℂ) • R))
+      complexify (sys.transitionMatrix t 0) * NormedSpace.exp (-((t : ℂ) • R))
     ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 x Set.univ → ∀ t : ℝ,
       (fun i => (x t i : ℂ)) = Q t *ᵥ (NormedSpace.exp ((t : ℂ) • R) *ᵥ fun i => (x 0 i : ℂ)) :=
-  (floquet hsys T hA R hR).2.2.2.2.2.2
+  (floquet sys.A_eq_toCLM T hA R hR).2.2.2.2.2.2
 
 -- Periodic systems are reducible: Q⁻¹ is a Lyapunov transformation
 /-- Let `ẋ = A(t)x` be `T`-periodic with monodromy matrix `M`, and let `R` be a complex matrix
@@ -4864,7 +4843,7 @@ theorem isLyapunovTransformation_floquet_inv (A : ℝ → Matrix (Fin n) (Fin n)
     let Q : ℝ → Matrix (Fin n) (Fin n) ℂ := fun t =>
       complexify (stateTransitionMatrix A t 0) * NormedSpace.exp (-((t : ℂ) • R))
     IsLyapunovTransformation Set.univ (fun t => (Q t)⁻¹) :=
-  (floquet_reducible (V := ℝ) (W := ℝ) (sys := ⟨fun t => (A t).toCLM, 0, 0, 0⟩)
+  (floquet_reducible (U := ℝ) (Y := ℝ) (sys := ⟨fun t => (A t).toCLM, 0, 0, 0⟩)
     (fun _ => rfl) T hA R hR).1
 
 -- Periodic systems are reducible: in the new coordinates ż = Rz
@@ -4896,16 +4875,15 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (proof := /-- By \cref{thm:floquet-ltvSolution-eq}, $x(t) = Q(t)e^{Rt}x(0)$, so
     $z(t) = e^{Rt}x(0)$, whose derivative is $Re^{Rt}x(0) = Rz(t)$ at every $t$. -/)]
 theorem hasDerivAt_floquet_inv_mulVec
-    {A : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    {sys : ContinuousLTV (Fin n → ℝ) V W} (hsys : ∀ t, sys.A t = (A t).toCLM)
+    (sys : ContinuousLTV (Fin n → ℝ) U Y)
     (T : ℝ)
-    (hA : IsPeriodicLTV A T) (R : Matrix (Fin n) (Fin n) ℂ)
-    (hR : NormedSpace.exp ((T : ℂ) • R) = complexify (monodromy A T)) :
+    (hA : IsPeriodicLTV sys.stateMatrix T) (R : Matrix (Fin n) (Fin n) ℂ)
+    (hR : NormedSpace.exp ((T : ℂ) • R) = complexify (monodromy sys.stateMatrix T)) :
     let Q : ℝ → Matrix (Fin n) (Fin n) ℂ := fun t =>
-      complexify (stateTransitionMatrix A t 0) * NormedSpace.exp (-((t : ℂ) • R))
+      complexify (sys.transitionMatrix t 0) * NormedSpace.exp (-((t : ℂ) • R))
     ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 x Set.univ → ∀ t : ℝ,
       HasDerivAt (fun s => (Q s)⁻¹ *ᵥ fun i => (x s i : ℂ))
         (R *ᵥ ((Q t)⁻¹ *ᵥ fun i => (x t i : ℂ))) t :=
-  (floquet_reducible hsys T hA R hR).2
+  (floquet_reducible sys.A_eq_toCLM T hA R hR).2
 
 end LinearSystems

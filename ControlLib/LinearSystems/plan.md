@@ -227,7 +227,7 @@ The last row is a bridge of a different kind from the five above it: those trans
 condition on `A` to a nonlinear conclusion, whereas this one says that the *definition* of
 stability used in `LinearSystems/` — Hespanha's Definition 8.1, stated on `Φ(t, t₀)` — is the
 definition already in `Stability/Continuous/Defs.lean`, applied to the unforced system
-`s.toContinuousSystem.zeroInput`, not a second one.  That is why `LinearSystems/Stability/` needs
+`s.zeroInput`, not a second one.  That is why `LinearSystems/Stability/` needs
 no stability predicate of its own.
 
 Two further connections between `Φ` and the nonlinear state transition map `φ`:

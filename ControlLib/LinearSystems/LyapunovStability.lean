@@ -1070,7 +1070,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 lemma stable_rotation
     {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U] {sys : ContinuousLTI (Fin 2) U Y ℝ}
     (hA : sys.A = !![0, 1; -1, 0]) :
-    sys.toContinuousSystem.zeroInput.Stable 0 := by
+    sys.zeroInput.Stable 0 := by
   have hV : ∀ x : Fin 2 → ℝ, HasFDerivAt (fun y : Fin 2 → ℝ => y 0 ^ 2 + y 1 ^ 2)
       ((2 * x 0) • ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin 2 => ℝ) 0 +
         (2 * x 1) • ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin 2 => ℝ) 1) x := fun x => by
@@ -1110,7 +1110,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 lemma not_locallyAsymptoticallyStable_rotation
     {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U] {sys : ContinuousLTI (Fin 2) U Y ℝ}
     (hA : sys.A = !![0, 1; -1, 0]) :
-    ¬ sys.toContinuousSystem.zeroInput.LocallyAsymptoticallyStable 0 := by
+    ¬ sys.zeroInput.LocallyAsymptoticallyStable 0 := by
   rw [ContinuousLTI.locallyAsymptoticallyStable_iff_isHurwitz, hA, isHurwitz_fin_two_iff]
   simp
 

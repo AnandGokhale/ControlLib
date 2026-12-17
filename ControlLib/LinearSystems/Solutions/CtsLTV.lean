@@ -135,20 +135,19 @@ lemma _root_.LinearSystems.toCLM_stateTransitionMatrix {X : Type*} [Fintype X] [
   exact map_stateTransitionMatrix e' A t t₀
 
 open scoped Matrix.Norms.Operator in
-/-- If the state operators of an LTV system on `ℝ^X` are the matrices `A(t)`, its state transition
-operator is the state transition matrix of `A` acting on states. -/
+/-- The state transition operator of an LTV system on `ℝ^X` is its state transition matrix acting
+on states. -/
 @[blueprint "lem:continuousLTV-stateTransition-eq-toCLM"
-  (title := "The state transition operator of a system given by matrices")
+  (title := "The state transition operator is the state transition matrix")
   (latexEnv := "lemma")
-  (statement := /-- If the state operator $A(t)$ of an LTV system on $\mathbb{R}^X$ is given by a
-    matrix for every $t$, the state transition operator (\cref{def:continuousLTV-stateTransition})
-    is the state transition matrix of $A$ (\cref{def:stateTransitionMatrix}) acting on
-    $\mathbb{R}^X$. -/)
+  (statement := /-- The state transition operator (\cref{def:continuousLTV-stateTransition}) of an
+    LTV system on $\mathbb{R}^X$ is its state transition matrix
+    (\cref{def:continuousLTV-transitionMatrix}) acting on $\mathbb{R}^X$. -/)
   (proof := /-- \cref{lem:toCLM-stateTransitionMatrix}. -/)]
 lemma stateTransition_eq_toCLM {X : Type*} [Fintype X] [DecidableEq X]
-    {s : ContinuousLTV (X → ℝ) U Y} {A : ℝ → Matrix X X ℝ} (hA : ∀ t, s.A t = (A t).toCLM)
-    (t t₀ : ℝ) : s.stateTransition t t₀ = (stateTransitionMatrix A t t₀).toCLM := by
-  rw [toCLM_stateTransitionMatrix, stateTransition, funext hA]
+    (s : ContinuousLTV (X → ℝ) U Y) (t t₀ : ℝ) :
+    s.stateTransition t t₀ = (s.transitionMatrix t t₀).toCLM := by
+  rw [toCLM_stateTransitionMatrix, stateTransition, funext s.A_eq_toCLM]
 
 /-! ## The forced response -/
 

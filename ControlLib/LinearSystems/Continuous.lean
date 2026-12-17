@@ -32,7 +32,7 @@ system to the general object agree definitionally with `ContinuousSystem.timeInv
 Interconnections are operations on these objects, so that a result about a closed loop is the
 general result at another system: `stateFeedback K` closes the loop `u = K x + v`, and `observer L`
 is the Luenberger observer driven by the input and the measured output.  In the same way
-`linearChangeOfCoordinates P` is the system in the coordinates `z = P x`.
+`linearChangeOfCoordinates` is the system in the coordinates `z = P x`.
 
 The discrete-time counterparts are in `LinearSystems.Discrete`.  The design of the general objects
 — separate continuous- and discrete-time objects, special cases as constructors with matching
@@ -142,6 +142,16 @@ abbrev outputMap (s : ContinuousLTV E U Y) (u : ℝ → U) : ℝ → E → Y :=
 
 @[simp] lemma outputMap_apply (s : ContinuousLTV E U Y) (u : ℝ → U) (t : ℝ) (z : E) :
     s.outputMap u t z = s.C t z + s.D t (u t) := rfl
+
+/-- The *unforced* system `ẋ = A(t) x`, `y = C(t) x`: the input held at `0`
+(`ContinuousSystem.zeroInput`).  Stability of a linear system is stability of this system. -/
+@[blueprint "def:continuousLTV-zeroInput"
+  (title := "The unforced system of an LTV system")
+  (statement := /-- The system $\dot x = A(t)x$, $y = C(t)x$: the unforced system
+    (\cref{def:continuousSystem-zeroInput}) of \cref{def:continuousLTV-toContinuousSystem}.
+    Stability of an LTV system means stability of this system. -/)]
+abbrev zeroInput (s : ContinuousLTV E U Y) : ContinuousSystem E Unit Y :=
+  s.toContinuousSystem.zeroInput
 
 /-- With the input switched off the state equation is `ẋ = A(t) x`: the input term vanishes. -/
 @[simp, blueprint "lem:continuousLTV-vectorField-zero-input"
@@ -347,6 +357,91 @@ lemma IsTrajectoryOn.hasDerivWithinAt {s : ContinuousLTV E U Y} {u : ℝ → U}
 
 end Trajectory
 
+/-! ### Coefficient matrices
+
+When the spaces are `ℝ^X`, `ℝ^I` and `ℝ^O` the coefficients are matrices.  They are functions of
+the system, so a theorem about matrices is stated on the system itself. -/
+
+section Matrices
+
+variable {X I O : Type*} [Fintype X] [Fintype I] [Fintype O]
+
+/-- The state matrix of an LTV system on `ℝ^X`: `A(t)` as a matrix. -/
+@[blueprint "def:continuousLTV-stateMatrix"
+  (title := "State matrix of an LTV system")
+  (statement := /-- For an LTV system (\cref{def:continuousLTV}) with state space $\mathbb{R}^X$,
+    the matrix of the state operator $A(t)$ in the standard basis. -/)]
+noncomputable def stateMatrix [DecidableEq X] (s : ContinuousLTV (X → ℝ) U Y) (t : ℝ) :
+    Matrix X X ℝ :=
+  LinearMap.toMatrix' (s.A t : (X → ℝ) →ₗ[ℝ] X → ℝ)
+
+/-- The input matrix of an LTV system on `ℝ^X` with inputs in `ℝ^I`: `B(t)` as a matrix. -/
+@[blueprint "def:continuousLTV-inputMatrix"
+  (title := "Input matrix of an LTV system")
+  (statement := /-- For an LTV system (\cref{def:continuousLTV}) with state space $\mathbb{R}^X$
+    and input space $\mathbb{R}^I$, the matrix of the input operator $B(t)$ in the standard
+    bases. -/)]
+noncomputable def inputMatrix [DecidableEq I] (s : ContinuousLTV (X → ℝ) (I → ℝ) Y) (t : ℝ) :
+    Matrix X I ℝ :=
+  LinearMap.toMatrix' (s.B t : (I → ℝ) →ₗ[ℝ] X → ℝ)
+
+/-- The output matrix of an LTV system on `ℝ^X` with outputs in `ℝ^O`: `C(t)` as a matrix. -/
+@[blueprint "def:continuousLTV-outputMatrix"
+  (title := "Output matrix of an LTV system")
+  (statement := /-- For an LTV system (\cref{def:continuousLTV}) with state space $\mathbb{R}^X$
+    and output space $\mathbb{R}^O$, the matrix of the output operator $C(t)$ in the standard
+    bases. -/)]
+noncomputable def outputMatrix [DecidableEq X] (s : ContinuousLTV (X → ℝ) U (O → ℝ)) (t : ℝ) :
+    Matrix O X ℝ :=
+  LinearMap.toMatrix' (s.C t : (X → ℝ) →ₗ[ℝ] O → ℝ)
+
+/-- The feedthrough matrix of an LTV system with inputs in `ℝ^I` and outputs in `ℝ^O`: `D(t)` as a
+matrix. -/
+@[blueprint "def:continuousLTV-feedthroughMatrix"
+  (title := "Feedthrough matrix of an LTV system")
+  (statement := /-- For an LTV system (\cref{def:continuousLTV}) with input space $\mathbb{R}^I$
+    and output space $\mathbb{R}^O$, the matrix of the feedthrough operator $D(t)$ in the standard
+    bases. -/)]
+noncomputable def feedthroughMatrix [DecidableEq I] (s : ContinuousLTV E (I → ℝ) (O → ℝ))
+    (t : ℝ) : Matrix O I ℝ :=
+  LinearMap.toMatrix' (s.D t : (I → ℝ) →ₗ[ℝ] O → ℝ)
+
+/-- The state operator is the state matrix acting on `ℝ^X`. -/
+lemma A_eq_toCLM [DecidableEq X] (s : ContinuousLTV (X → ℝ) U Y) (t : ℝ) :
+    s.A t = (s.stateMatrix t).toCLM := by
+  ext1 x; simp [stateMatrix, LinearMap.toMatrix'_mulVec]
+
+/-- The input operator is the input matrix acting on `ℝ^I`. -/
+lemma B_eq_toCLM [DecidableEq I] (s : ContinuousLTV (X → ℝ) (I → ℝ) Y) (t : ℝ) :
+    s.B t = (s.inputMatrix t).toCLM := by
+  ext1 x; simp [inputMatrix, LinearMap.toMatrix'_mulVec]
+
+/-- The output operator is the output matrix acting on `ℝ^X`. -/
+lemma C_eq_toCLM [DecidableEq X] (s : ContinuousLTV (X → ℝ) U (O → ℝ)) (t : ℝ) :
+    s.C t = (s.outputMatrix t).toCLM := by
+  ext1 x; simp [outputMatrix, LinearMap.toMatrix'_mulVec]
+
+/-- The feedthrough operator is the feedthrough matrix acting on `ℝ^I`. -/
+lemma D_eq_toCLM [DecidableEq I] (s : ContinuousLTV E (I → ℝ) (O → ℝ)) (t : ℝ) :
+    s.D t = (s.feedthroughMatrix t).toCLM := by
+  ext1 x; simp [feedthroughMatrix, LinearMap.toMatrix'_mulVec]
+
+/-- If the state operator is a matrix `A(t)` acting on `ℝ^X`, the state matrix is `A`. -/
+lemma stateMatrix_eq [DecidableEq X] {s : ContinuousLTV (X → ℝ) U Y} {A : ℝ → Matrix X X ℝ}
+    (h : ∀ t, s.A t = (A t).toCLM) : s.stateMatrix = A := by
+  funext t
+  rw [stateMatrix, h]
+  exact LinearMap.toMatrix'_toLin' _
+
+/-- If the input operator is a matrix `B(t)` acting on `ℝ^I`, the input matrix is `B`. -/
+lemma inputMatrix_eq [DecidableEq I] {s : ContinuousLTV (X → ℝ) (I → ℝ) Y}
+    {B : ℝ → Matrix X I ℝ} (h : ∀ t, s.B t = (B t).toCLM) : s.inputMatrix = B := by
+  funext t
+  rw [inputMatrix, h]
+  exact LinearMap.toMatrix'_toLin' _
+
+end Matrices
+
 /-! ### State feedback and observers -/
 
 /-- The closed loop of `s` under the state feedback `u = K(t) x + v`, with `v` the new input:
@@ -377,6 +472,13 @@ noncomputable def stateFeedback (s : ContinuousLTV E U Y) (K : ℝ → E →L[�
 
 @[simp] lemma stateFeedback_D (s : ContinuousLTV E U Y) (K : ℝ → E →L[ℝ] U) :
     (s.stateFeedback K).D = s.D := rfl
+
+/-- Under the matrix feedback `u = K(t) x + v` the state operator is the matrix `A + B K`. -/
+lemma stateFeedback_A_eq_toCLM {X I : Type*} [Fintype X] [Fintype I] [DecidableEq X]
+    [DecidableEq I] (s : ContinuousLTV (X → ℝ) (I → ℝ) Y) (K : ℝ → Matrix I X ℝ) (t : ℝ) :
+    (s.stateFeedback fun t => (K t).toCLM).A t =
+      (s.stateMatrix t + s.inputMatrix t * K t).toCLM := by
+  ext1 x; simp [s.A_eq_toCLM, s.B_eq_toCLM, add_mulVec, mulVec_mulVec]
 
 /-- **The closed loop is the system under the feedback law**: `x` is a trajectory of
 `s.stateFeedback K` under `v` exactly when it is a trajectory of `s` under `u = K(t) x + v`. -/
@@ -425,6 +527,13 @@ noncomputable def observer (s : ContinuousLTV E U Y) (L : ℝ → Y →L[ℝ] E)
 @[simp] lemma observer_D (s : ContinuousLTV E U Y) (L : ℝ → Y →L[ℝ] E) (t : ℝ) :
     (s.observer L).D t = 0 := rfl
 
+/-- With a matrix gain `L(t)` the state operator of the observer is the matrix `A - L C`. -/
+lemma observer_A_eq_toCLM {X O : Type*} [Fintype X] [Fintype O] [DecidableEq X] [DecidableEq O]
+    (s : ContinuousLTV (X → ℝ) U (O → ℝ)) (L : ℝ → Matrix X O ℝ) (t : ℝ) :
+    (s.observer fun t => (L t).toCLM).A t =
+      (s.stateMatrix t - L t * s.outputMatrix t).toCLM := by
+  ext1 x; simp [s.A_eq_toCLM, s.C_eq_toCLM, sub_mulVec, mulVec_mulVec]
+
 /-- **The observer is a copy of the system corrected by the output error**: its right-hand side at
 the estimate `z` is that of `s`, plus `L(t)` times the difference between the measured output
 `y(t)` and the output `s` would have at `z`. -/
@@ -443,6 +552,47 @@ lemma vectorField_observer (s : ContinuousLTV E U Y) (L : ℝ → Y →L[ℝ] E)
       s.vectorField u t z + L t (y t - s.outputMap u t z) := by
   simp
   abel
+
+/-! ### Change of coordinates -/
+
+section LinearChangeOfCoordinates
+
+variable {X : Type*} [Fintype X] [DecidableEq X]
+
+/-- The system `s` in the time-varying coordinates `z = P(t) x`, for invertible matrices `P(t)` with
+derivative `P'(t)`: `ż = (P' P⁻¹ + P A P⁻¹) z + P B u`, `y = C P⁻¹ z + D u`.  The derivative is an
+argument because `P` may fail to have one at isolated times. -/
+@[blueprint "def:continuousLTV-linearChangeOfCoordinates"
+  (title := "Time-varying change of coordinates of an LTV system")
+  (statement := /-- For an LTV system (\cref{def:continuousLTV}) with state space $\mathbb{R}^X$
+    and matrix functions $P, P' : \mathbb{R} \to \mathbb{R}^{X \times X}$, with $P(t)$ invertible
+    and $P'$ the derivative of $P$, the LTV system in the coordinates $z = P(t)x$:
+    \[
+      \dot z = \bigl(P'P^{-1} + PAP^{-1}\bigr)z + PBu, \qquad y = CP^{-1}z + Du.
+    \] -/)]
+noncomputable def linearChangeOfCoordinates (s : ContinuousLTV (X → ℝ) U Y)
+    (P P' : ℝ → Matrix X X ℝ) : ContinuousLTV (X → ℝ) U Y where
+  A t := (P' t * (P t)⁻¹ + P t * s.stateMatrix t * (P t)⁻¹).toCLM
+  B t := (P t).toCLM ∘L s.B t
+  C t := s.C t ∘L (P t)⁻¹.toCLM
+  D := s.D
+
+@[simp] lemma linearChangeOfCoordinates_A (s : ContinuousLTV (X → ℝ) U Y)
+    (P P' : ℝ → Matrix X X ℝ) (t : ℝ) : (s.linearChangeOfCoordinates P P').A t =
+      (P' t * (P t)⁻¹ + P t * s.stateMatrix t * (P t)⁻¹).toCLM := rfl
+
+@[simp] lemma linearChangeOfCoordinates_B (s : ContinuousLTV (X → ℝ) U Y)
+    (P P' : ℝ → Matrix X X ℝ) (t : ℝ) :
+    (s.linearChangeOfCoordinates P P').B t = (P t).toCLM ∘L s.B t := rfl
+
+@[simp] lemma linearChangeOfCoordinates_C (s : ContinuousLTV (X → ℝ) U Y)
+    (P P' : ℝ → Matrix X X ℝ) (t : ℝ) :
+    (s.linearChangeOfCoordinates P P').C t = s.C t ∘L (P t)⁻¹.toCLM := rfl
+
+@[simp] lemma linearChangeOfCoordinates_D (s : ContinuousLTV (X → ℝ) U Y)
+    (P P' : ℝ → Matrix X X ℝ) : (s.linearChangeOfCoordinates P P').D = s.D := rfl
+
+end LinearChangeOfCoordinates
 
 end ContinuousLTV
 
@@ -506,6 +656,14 @@ noncomputable def toLTV (sys : ContinuousLTI X U Y ℝ) :
 @[simp] lemma toLTV_D (sys : ContinuousLTI X U Y ℝ) (t : ℝ) :
     sys.toLTV.D t = sys.D.toCLM := rfl
 
+@[simp] lemma stateMatrix_toLTV (sys : ContinuousLTI X U Y ℝ) :
+    sys.toLTV.stateMatrix = fun _ => sys.A :=
+  ContinuousLTV.stateMatrix_eq fun _ => rfl
+
+@[simp] lemma inputMatrix_toLTV (sys : ContinuousLTI X U Y ℝ) :
+    sys.toLTV.inputMatrix = fun _ => sys.B :=
+  ContinuousLTV.inputMatrix_eq fun _ => rfl
+
 /-- The LTV system of an LTI system is time-invariant. -/
 @[blueprint "lem:continuousLTI-isTimeInvariant-toLTV"
   (title := "LTI systems are time-invariant LTV systems")
@@ -549,6 +707,17 @@ noncomputable abbrev vectorField (sys : ContinuousLTI X U Y ℝ) (u : ℝ → U 
 noncomputable abbrev outputMap (sys : ContinuousLTI X U Y ℝ) (u : ℝ → U → ℝ) :
     ℝ → (X → ℝ) → (Y → ℝ) :=
   sys.toLTV.outputMap u
+
+/-- The *unforced* system `ẋ = A x`, `y = C x`: the input held at `0`.  Stability of an LTI system
+is stability of this system. -/
+@[blueprint "def:continuousLTI-zeroInput"
+  (title := "The unforced system of an LTI system")
+  (statement := /-- The system $\dot x = Ax$, $y = Cx$: the unforced system
+    (\cref{def:continuousLTV-zeroInput}) of \cref{def:continuousLTI-toLTV}.  Stability of an LTI
+    system means stability of this system. -/)]
+noncomputable abbrev zeroInput (sys : ContinuousLTI X U Y ℝ) :
+    ContinuousSystem (X → ℝ) Unit (Y → ℝ) :=
+  sys.toLTV.zeroInput
 
 end Semantics
 

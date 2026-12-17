@@ -90,7 +90,7 @@ Reference: Hespanha, *Linear Systems Theory* (2nd ed.), Chapter 8, Theorem 8.1(2
     (\cref{lem:tendsto-const-mul-exp-neg}), which supplies the attractivity half. -/)]
 theorem locallyAsymptoticallyStable_iff_isHurwitz
     (sys : ContinuousLTI X U Y ℝ) :
-    sys.toContinuousSystem.zeroInput.LocallyAsymptoticallyStable (0 : X → ℝ) ↔
+    sys.zeroInput.LocallyAsymptoticallyStable (0 : X → ℝ) ↔
       IsHurwitz sys.A := by
   rw [locallyAsymptoticallyStable_iff_decayingHomogeneousResponse _
     (locallyIntegrableOn_const _)]
@@ -147,7 +147,7 @@ Reference: Hespanha, *Linear Systems Theory* (2nd ed.), Chapter 8, Theorem 8.1(3
     \cref{thm:isHurwitz-exists-norm-toCLM-exp-le} re-anchored from $0$ to $t_0$. -/)]
 theorem locallyExponentiallyStable_iff_isHurwitz
     (sys : ContinuousLTI X U Y ℝ) :
-    sys.toContinuousSystem.zeroInput.LocallyExponentiallyStable (0 : X → ℝ) ↔
+    sys.zeroInput.LocallyExponentiallyStable (0 : X → ℝ) ↔
       IsHurwitz sys.A := by
   rw [locallyExponentiallyStable_iff_decayingStateTransition _ (locallyIntegrableOn_const _)]
   simp only [stateTransition_toLTV, toCLM_apply]
@@ -214,8 +214,8 @@ Reference: Hespanha, *Linear Systems Theory* (2nd ed.), Chapter 8, Theorem 8.2. 
     $3 \Leftrightarrow 6$ is \cref{thm:isHurwitz-iff-exists-posDef-lyapunovRate}. -/)]
 theorem lyapunovStability_tfae
     (sys : ContinuousLTI X U Y ℝ) :
-    [ sys.toContinuousSystem.zeroInput.LocallyAsymptoticallyStable (0 : X → ℝ),
-      sys.toContinuousSystem.zeroInput.LocallyExponentiallyStable (0 : X → ℝ),
+    [ sys.zeroInput.LocallyAsymptoticallyStable (0 : X → ℝ),
+      sys.zeroInput.LocallyExponentiallyStable (0 : X → ℝ),
       IsHurwitz sys.A,
       ∀ R : Matrix X X ℝ, R.PosDef →
         ∃ S : Matrix X X ℝ, S.PosDef ∧ ContinuousLyapunovEquation sys.A S R ∧
