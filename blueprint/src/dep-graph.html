@@ -26,12 +26,20 @@
     MathJax.Hub.Config({tex2jax: {inlineMath: [ ['\\(','\\)']]}});
   {% endif %}
   </script>
-{% if config['mathjax-macros']['macros'] %}
 <script>
-  MathJax = { tex: { macros: { {% for key, val in config['mathjax-macros']['macros'].items() %}{{ key }}: {{ val }},{% endfor %} } } };
+  // MathJax loads in the background and typesets nothing by itself: the page holds every statement,
+  // so openModal typesets only the one it shows
+  window.mathJaxReady = new Promise(resolve => {
+    window.MathJax = {
+      startup: {
+        typeset: false,
+        ready() { MathJax.startup.defaultReady(); MathJax.startup.promise.then(resolve); }
+      },
+      {% if config['mathjax-macros']['macros'] %}tex: { macros: { {% for key, val in config['mathjax-macros']['macros'].items() %}{{ key }}: {{ val }},{% endfor %} } },{% endif %}
+    };
+  });
 </script>
-{% endif %}
-  <script type="text/javascript" src="{{ config.html5['mathjax-url'] }}"></script>
+  <script async type="text/javascript" src="{{ config.html5['mathjax-url'] }}"></script>
 {% endif %}
 {% for css in config.html5.get('extra-css', []) %}
 <link rel="stylesheet" href="styles/{{ css }}" />
@@ -676,12 +684,20 @@
     $id("statements").style.display = "none";
   }
 
+  const typesetModals = new Set();
+  function typesetModal(modalEl) {
+    if (!window.mathJaxReady || typesetModals.has(modalEl)) return;
+    typesetModals.add(modalEl);
+    window.mathJaxReady.then(() => MathJax.typesetPromise([modalEl]));
+  }
+
   function openModal(nodeId) {
     closeModals();
     const modalEl = $id(nodeId + "_modal");
     if (!modalEl) return;
     $id("statements").style.display = "block";
     modalEl.style.display = "block";
+    typesetModal(modalEl);
     modalEl.querySelectorAll(".thm").forEach(el => { el.style.display = "block"; });
     // One shared row of focus buttons, moved into whichever statement is open.
     const row = $id("dep-modal-focus");
