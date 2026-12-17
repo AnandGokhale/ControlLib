@@ -2,7 +2,15 @@
  * of the home page: home_page/assets/css/style.scss. The dependency graph page (dep-graph.html)
  * loads this file too, for its header. */
 
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap");
+/* The font files are the home page's: home_page/assets/fonts */
+@font-face {
+  font-family: "IBM Plex Sans"; font-style: normal; font-weight: 400 600; font-display: swap;
+  src: url("../../assets/fonts/ibm-plex-sans-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans"; font-style: italic; font-weight: 400; font-display: swap;
+  src: url("../../assets/fonts/ibm-plex-sans-italic.woff2") format("woff2");
+}
 
 :root {
   --ink: #16191d;
