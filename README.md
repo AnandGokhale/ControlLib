@@ -1,14 +1,15 @@
 # ControlLib
 
-A Lean 4 + mathlib formalization of linear-systems and control theory.
+A library for control theory in Lean 4, built on Mathlib. We seek to formalize every
+fundamental result in controls. Our goal is to help you formalize your next paper in Lean.
 
 ## Citing
 
 If you use ControlLib in your research, please cite it as:
 
 ```bibtex
-@misc{AG-FB:26-ControlLib,
-  author       = {Anand Gokhale and Francesco Bullo},
+@misc{AG-GJP-FB:26-ControlLib,
+  author       = {Anand Gokhale and George J. Pappas and Francesco Bullo},
   title        = {{ControlLib}: A Formal Library for Nonlinear Control Theory in {Lean 4}},
   year         = {2026},
   howpublished = {\url{https://github.com/AnandGokhale/ControlLib}},
@@ -80,12 +81,16 @@ keep it tight and faithful; trust the Lean source if they ever drift.
 
 ```
 ControlLib/                          ← Lean source
+├── Systems/                             ← continuous- and discrete-time systems, trajectories, flows
 ├── Stability/                           ← Lyapunov, LaSalle, and indirect-method theory
 ├── Comparison/                          ← class K / K∞ / KL / L comparison-function library
 ├── ODEs/                                ← comparison lemma, Gronwall–Bellman, ODE existence
 ├── Analysis/                            ← supporting analysis: Dini derivatives, limsup, integrals, derivative remainders
 ├── MatrixAlgebra/                       ← matrix facts with no system semantics (rank, spectrum, exp, quadratic forms)
-└── LinearSystems/                       ← solutions, controllability/observability, Hurwitz theory, Lyapunov equations
+├── LinearSystems/                       ← solutions, controllability/observability, Hurwitz theory, Lyapunov equations
+├── Contraction/                         ← norms, log norms, contracting and semicontracting systems
+├── NeuralNetworks/                      ← recurrent neural network models
+└── Examples/                            ← worked examples
 blueprint/src/                           ← .tex sources (run leanblueprint web to render)
 docbuild/                                ← nested project for doc-gen4
 home_page/                               ← Jekyll scaffold for the project's home page
@@ -107,9 +112,8 @@ directories don't have a written roadmap yet; check
 
 ## Contributing
 
-See `CONTRIBUTING.md` for the CI-enforced rules (no `sorry`/`admit`, docstrings, axiom
-policy) and the design conventions the library follows (file organization, naming,
-citation style, blueprint annotations).
+See `CONTRIBUTING.md`. New results start as an issue with the statements in Lean, before any
+proofs.
 
 ## Acknowledgments
 

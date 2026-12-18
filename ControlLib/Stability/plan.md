@@ -67,7 +67,7 @@ Files:
   `ContinuousSystem` with the certificates of `Continuous/LyapunovFunctions.lean`
 
 The predicates of `Continuous/Defs.lean` are also the ones the linear track uses, applied to the
-unforced system `s.toContinuousSystem.zeroInput`: Hespanha's Definition 8.1, stated on the state
+unforced system `s.zeroInput`: Hespanha's Definition 8.1, stated on the state
 transition matrix of `ẋ = A(t)x`, is proved equivalent to them in `LinearSystems/Stability/Continuous/LyapunovLTV.lean` rather than re-defined there. That
 file lives on the linear side because its subject is the linear system; see
 `ControlLib/LinearSystems/plan.md`.
@@ -271,7 +271,7 @@ and the `r/η` penalty (strictness and blow-up at `0⁺`). Every `W_fn_*` lemma 
 **The axiom route was considered and rejected — do not re-propose it.** Building time → radius
 directly and majorizing with a two-parameter analogue of `exists_strictMono_upper_bound` would
 delete ~500 lines, but that axiom *is* the Massera/Sontag majorization — the hard direction of
-Khalil 4.5 itself, which `CONTRIBUTING.md` §4 forbids axiomatizing. Keep the constructive proof.
+Khalil 4.5 itself, which `CONTRIBUTING.md` forbids axiomatizing. Keep the constructive proof.
 
 What is open is readability, in descending value:
 

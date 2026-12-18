@@ -6,6 +6,7 @@ Authors: George J. Pappas, Anand Gokhale
 module
 
 public import ControlLib.LinearSystems.MatrixFunctions
+public import ControlLib.LinearSystems.Solutions.CtsLTI
 public import ControlLib.MatrixAlgebra.Triangularization
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 public import Mathlib.Analysis.SpecialFunctions.Complex.Arg
@@ -26,9 +27,11 @@ trace–determinant classification, polar coordinates), the forced response (var
 for piecewise-continuous inputs, the output response, change of basis and the invariants of
 similarity, and sampled-data systems with a zero-order hold.
 
-George Pappas's statements and proofs, copied from LinearSystems. Solutions here are George's
-classical solutions (`IsCTSolutionOn`), not ControlLib's Carathéodory trajectories
-(`ContinuousLTI.IsTrajectoryOn`).
+The results about solutions are stated for an LTI system `sys : ContinuousLTI`, whose solutions on
+`[t₀, ∞)` are its trajectories (`ContinuousLTI.IsTrajectoryOn`). For a piecewise-continuous input
+these are the continuous functions that satisfy the state equation wherever the input is continuous
+(`ContinuousLTI.isTrajectoryOn_of_hasDerivWithinAt`,
+`ContinuousLTI.IsTrajectoryOn.hasDerivWithinAt`).
 -/
 
 open Matrix MeasureTheory intervalIntegral Filter Topology
@@ -46,36 +49,43 @@ attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebr
 
 /-! ## From `Foundations/Matrix.lean` -/
 
-/-- Helper (no book label): `(M, v) ↦ M *ᵥ v` is continuous (stated on pairs; composing
-`Continuous.matrix_mulVec` with `continuous_fst`/`continuous_snd` times out since Mathlib v4.36). -/
-theorem continuous_mulVec_fst_snd {κ ι : Type*} [Fintype ι] :
-    Continuous fun q : Matrix κ ι ℝ × (ι → ℝ) => q.1 *ᵥ q.2 := by
-  have h : (fun q : Matrix κ ι ℝ × (ι → ℝ) => q.1 *ᵥ q.2) =
-      fun q i => ∑ j, q.1 i j * q.2 j := by
-    ext q i; simp [mulVec, dotProduct]
-  rw [h]
-  exact continuous_pi fun i => continuous_finsetSum _ fun j _ =>
-    ((continuous_apply j).comp ((continuous_apply i).comp continuous_fst)).mul
-      ((continuous_apply j).comp continuous_snd)
-
 /-! ## From `Foundations/Integrals.lean` -/
 
 /-- Helper: an invertible matrix commutes with interval integrals of vector functions. -/
-lemma mulVec_intervalIntegral (M : Matrix (Fin n) (Fin n) ℝ) (hM : IsUnit M.det)
-    (f : ℝ → Fin n → ℝ) (a b : ℝ) :
+lemma mulVec_intervalIntegral [DecidableEq κ] (M : Matrix κ κ ℝ) (hM : IsUnit M.det)
+    (f : ℝ → κ → ℝ) (a b : ℝ) :
     M *ᵥ (∫ t in a..b, f t) = ∫ t in a..b, M *ᵥ f t := by
-  let L : (Fin n → ℝ) →L[ℝ] (Fin n → ℝ) := LinearMap.toContinuousLinearMap M.mulVecLin
+  let L : (κ → ℝ) →L[ℝ] (κ → ℝ) := LinearMap.toContinuousLinearMap M.mulVecLin
   by_cases hf : IntervalIntegrable f volume a b
   · exact (L.intervalIntegral_comp_comm hf).symm
   · have hMf : ¬ IntervalIntegrable (fun t => M *ᵥ f t) volume a b := by
       intro h
-      let L' : (Fin n → ℝ) →L[ℝ] (Fin n → ℝ) := LinearMap.toContinuousLinearMap M⁻¹.mulVecLin
+      let L' : (κ → ℝ) →L[ℝ] (κ → ℝ) := LinearMap.toContinuousLinearMap M⁻¹.mulVecLin
       apply hf
       have := (intervalIntegrable_iff.mp h)
       refine intervalIntegrable_iff.mpr ((L'.integrable_comp this).congr ?_)
       refine Filter.Eventually.of_forall fun t => ?_
       simp [L', mulVec_mulVec, Matrix.nonsing_inv_mul _ hM]
     rw [intervalIntegral.integral_undef hf, intervalIntegral.integral_undef hMf, mulVec_zero]
+
+/-- The product `τ ↦ M(τ) g(τ)` of a continuous matrix function and a function integrable between
+`a` and `b` is integrable between `a` and `b`. -/
+@[blueprint "lem:intervalIntegrable-mulVec"
+  (title := "A continuous matrix function times an integrable function")
+  (latexEnv := "lemma")
+  (statement := /-- Let $M : \mathbb{R} \to \mathbb{R}^{k\times l}$ be continuous and let
+    $g : \mathbb{R} \to \mathbb{R}^l$ be integrable between $a$ and $b$. Then
+    $\tau \mapsto M(\tau)g(\tau)$ is integrable between $a$ and $b$. -/)
+  (proof := /-- \cref{lem:intervalIntegrable-continuousOn-clm-apply}, the matrices read as
+    operators. -/)]
+theorem intervalIntegrable_mulVec {M : ℝ → Matrix κ ι ℝ} (hM : Continuous M) {g : ℝ → ι → ℝ}
+    {a b : ℝ} (hg : IntervalIntegrable g volume a b) :
+    IntervalIntegrable (fun τ => M τ *ᵥ g τ) volume a b := by
+  classical
+  let e : Matrix κ ι ℝ ≃ₗ[ℝ] (ι → ℝ) →L[ℝ] κ → ℝ :=
+    Matrix.toLin'.trans LinearMap.toContinuousLinearMap
+  exact hg.continuousOn_clm_apply (φ := fun τ => e (M τ))
+    ((LinearMap.continuous_of_finiteDimensional e.toLinearMap).comp hM).continuousOn
 
 /-- Dictionary entry `IsPiecewiseContinuous` (book chapter 7 standing assumption on inputs, before
 l07:thm:zi; module `Foundations/Integrals`): `u : [t₀, ∞) → ℝ^ι` is piecewise continuous: in every
@@ -116,8 +126,8 @@ private noncomputable def entryCLM (i j : Fin n) : Matrix (Fin n) (Fin n) ℝ �
       map_smul' := fun _ _ => rfl }
 
 /-- Helper (no book label): `t ↦ e^{At}` is continuous. -/
-lemma continuous_expm (A : Matrix (Fin n) (Fin n) ℝ) : Continuous ((fun t : ℝ => NormedSpace.exp (t
-    • A))) := by
+lemma continuous_expm [DecidableEq κ] (A : Matrix κ κ ℝ) :
+    Continuous fun t : ℝ => NormedSpace.exp (t • A) := by
   exact NormedSpace.exp_continuous.comp (continuous_id.smul continuous_const)
 
 /-- Helper: `e^{A·0} = I`. -/
@@ -691,46 +701,10 @@ private theorem real_jordan (A : Matrix (Fin 2) (Fin 2) ℝ) (α β : ℝ) (hβ 
 
 /-! ## From `Model/LTI.lean` -/
 
-/-- Dictionary entry `IsCTSolutionOn` (book l07:thm:forced and the chapter 7 introduction; module
-`Model/LTI`): `x` solves `ẋ = Ax + Bu` on `[t₀, ∞)` for a piecewise-continuous input: `x` is
-continuous on `[t₀, ∞)`, and at every `t ≥ t₀` at which `u` is continuous (within `[t₀, ∞)`) it
-has derivative `Ax(t) + Bu(t)` (one-sided at `t₀`, two-sided for `t > t₀`). At a jump of `u` only
-continuity of `x` is required (the book's one-sided derivatives there follow). Values of `x` before
-`t₀` play no role. This is the classical solution notion, not ControlLib's Carathéodory
-`ContinuousLTV.IsTrajectoryOn`. -/
-@[blueprint "def:isCTSolutionOn"
-  (title := "Classical solution of $\\dot x = Ax + Bu$")
-  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$ (the
-    columns indexed by a finite set), $t_0 \in \mathbb{R}$ and $u : \mathbb{R} \to \mathbb{R}^m$.
-    A function $x : \mathbb{R} \to \mathbb{R}^n$ is a \emph{solution of $\dot x = Ax + Bu$ on
-    $[t_0, \infty)$} if
-    \begin{itemize}
-    \item $x$ is continuous on $[t_0, \infty)$, and
-    \item at every $t \ge t_0$ at which the restriction of $u$ to $[t_0, \infty)$ is continuous,
-      the restriction of $x$ to $[t_0, \infty)$ is differentiable with
-      \[
-      \dot x(t) = Ax(t) + Bu(t)
-      \]
-      (a right derivative at $t = t_0$).
-    \end{itemize}
-    At a discontinuity of $u$ only continuity of $x$ is required; the values of $x$ before $t_0$
-    play no role. This is the classical solution notion, distinct from ControlLib's
-    trajectories \cref{def:continuousLTV-isTrajectoryOn} (Carath\'eodory solutions).
-
-    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Theorem~7.3 and the introduction to Chapter~7.
-  -/)]
-def IsCTSolutionOn {ι : Type*} [Fintype ι] (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) ι ℝ) (t₀ : ℝ) (u : ℝ → ι → ℝ) (x : ℝ → Fin n → ℝ) : Prop :=
-  ContinuousOn x (Set.Ici t₀) ∧
-    ∀ t, t₀ ≤ t → ContinuousWithinAt u (Set.Ici t₀) t →
-      HasDerivWithinAt x (A *ᵥ x t + B *ᵥ u t) (Set.Ici t₀) t
-
 /-- Dictionary entry `finalState` (book l07:thm:forced; module `Structure/Controllability`): the
 variation-of-constants formula from time `0`, `x(T) = e^{AT}x₀ + ∫₀ᵀ e^{A(T-τ)}Bu(τ) dτ`. For a
-piecewise-continuous `u` and `T ≥ 0` it is the state at time `T` of the solution of
-`ẋ = Ax + Bu`, `x(0) = x₀`, in the classical sense of `IsCTSolutionOn` (not ControlLib's
-Carathéodory `ContinuousLTV.IsTrajectoryOn`). -/
+piecewise-continuous `u` and `T ≥ 0` it is the state at time `T` of the trajectory of
+`ẋ = Ax + Bu` with `x(0) = x₀` (`isTrajectoryOn_finalState`, `eq_finalState_of_isTrajectoryOn`). -/
 @[blueprint "def:finalState"
   (title := "Variation-of-constants formula (final state)")
   (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$ (the
@@ -741,10 +715,9 @@ Carathéodory `ContinuousLTV.IsTrajectoryOn`). -/
     \]
     the integral being oriented ($\int_0^T = -\int_T^0$ for $T < 0$). For $u$ piecewise
     continuous on $[0, \infty)$ (\cref{def:isPiecewiseContinuous}) and $T \ge 0$ it is the value
-    at $T$ of the unique solution of $\dot x = Ax + Bu$, $x(0) = x_0$
-    (\cref{thm:isCTSolutionOn-finalState}, \cref{thm:eq-finalState-of-isCTSolutionOn}); that
-    solution is meant in the classical sense of \cref{def:isCTSolutionOn}, distinct from
-    ControlLib's trajectories \cref{def:continuousLTV-isTrajectoryOn} (Carath\'eodory solutions).
+    at $T$ of the unique trajectory (\cref{def:continuousLTV-isTrajectoryOn}) of
+    $\dot x = Ax + Bu$ with $x(0) = x_0$ (\cref{thm:isTrajectoryOn-finalState},
+    \cref{thm:eq-finalState-of-isTrajectoryOn}).
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Theorem~7.3.
@@ -792,7 +765,8 @@ theorem exists_norm_le_Icc_of_isPiecewiseContinuous {ι : Type*} [Fintype ι] {t
 
 /-- Helper (no book label, l07:thm:forced): a piecewise-continuous input is a.e. strongly
 measurable on every `(t₀, T]`. -/
-theorem aestronglyMeasurable_Ioc_of_isPiecewiseContinuous {t₀ : ℝ} {u : ℝ → Fin m → ℝ}
+theorem aestronglyMeasurable_Ioc_of_isPiecewiseContinuous {ι : Type*} [Finite ι] {t₀ : ℝ}
+    {u : ℝ → ι → ℝ}
     (hu : IsPiecewiseContinuous t₀ u) (T : ℝ) :
     AEStronglyMeasurable u (volume.restrict (Set.Ioc t₀ T)) := by
   obtain ⟨S, hc, -⟩ := hu T
@@ -812,83 +786,105 @@ theorem aestronglyMeasurable_Ioc_of_isPiecewiseContinuous {t₀ : ℝ} {u : ℝ 
   · rw [Measure.restrict_eq_zero.2 (hF.measure_zero volume)]
     exact aestronglyMeasurable_zero_measure _
 
-/-- Helper (no book label, l07:thm:forced): `‖Mv‖ ≤ (∑ᵢⱼ |Mᵢⱼ|) ‖v‖` (sup norms). -/
-theorem norm_mulVec_le_sum_abs_mul {k l : ℕ} (M : Matrix (Fin k) (Fin l) ℝ) (v : Fin l → ℝ) :
-    ‖M *ᵥ v‖ ≤ (∑ i, ∑ j, |M i j|) * ‖v‖ := by
-  have hS : 0 ≤ ∑ i, ∑ j, |M i j| :=
-    Finset.sum_nonneg fun i _ => Finset.sum_nonneg fun j _ => abs_nonneg _
-  refine (pi_norm_le_iff_of_nonneg (mul_nonneg hS (norm_nonneg v))).2 fun i => ?_
-  rw [Real.norm_eq_abs]
-  calc |∑ j, M i j * v j| ≤ ∑ j, |M i j * v j| := Finset.abs_sum_le_sum_abs _ _
-    _ ≤ ∑ j, |M i j| * ‖v‖ := Finset.sum_le_sum fun j _ => by
-        rw [abs_mul, ← Real.norm_eq_abs (v j)]
-        exact mul_le_mul_of_nonneg_left (norm_le_pi_norm v j) (abs_nonneg _)
-    _ = (∑ j, |M i j|) * ‖v‖ := Finset.sum_mul _ _ _ |>.symm
-    _ ≤ (∑ i, ∑ j, |M i j|) * ‖v‖ := mul_le_mul_of_nonneg_right
-        (Finset.single_le_sum (f := fun i => ∑ j, |M i j|)
-          (fun i _ => Finset.sum_nonneg fun j _ => abs_nonneg _) (Finset.mem_univ i))
-        (norm_nonneg v)
+/-- A piecewise-continuous input on `[t₀, ∞)` is locally integrable there. -/
+@[blueprint "lem:isPiecewiseContinuous-locallyIntegrableOn"
+  (title := "Piecewise-continuous inputs are locally integrable")
+  (latexEnv := "lemma")
+  (statement := /-- An input that is piecewise continuous on $[t_0, \infty)$
+    (\cref{def:isPiecewiseContinuous}) is locally integrable on $[t_0, \infty)$. -/)
+  (proof := /-- On a bounded interval $[t_0, T]$ the input is bounded, by compactness and the
+    existence of the one-sided limits, and continuous off a finite set. -/)]
+theorem IsPiecewiseContinuous.locallyIntegrableOn {t₀ : ℝ} {u : ℝ → ι → ℝ}
+    (hu : IsPiecewiseContinuous t₀ u) : LocallyIntegrableOn u (Set.Ici t₀) := by
+  refine (locallyIntegrableOn_iff isClosed_Ici.isLocallyClosed).2 fun K hK hK_compact => ?_
+  obtain ⟨T, hT⟩ := hK_compact.bddAbove
+  obtain ⟨C, hC⟩ := exists_norm_le_Icc_of_isPiecewiseContinuous hu T
+  have h_int : IntegrableOn u (Set.Ioc t₀ T) :=
+    Integrable.of_bound (aestronglyMeasurable_Ioc_of_isPiecewiseContinuous hu T) C
+      (ae_restrict_of_forall_mem measurableSet_Ioc fun t ht => hC t (Set.Ioc_subset_Icc_self ht))
+  exact ((integrableOn_Icc_iff_integrableOn_Ioc (by simp)).2 h_int).mono_set
+    fun t ht => ⟨hK ht, hT ht⟩
 
-/-- Helper (no book label, l07:thm:forced): `τ ↦ M(τ)u(τ)`, `M` continuous and `u` piecewise
-continuous, is a.e. strongly measurable on every `(t₀, T]`. -/
-theorem aestronglyMeasurable_mulVec_Ioc_of_isPiecewiseContinuous {k : ℕ} {t₀ : ℝ} {u : ℝ → Fin m →
-    ℝ}
-    (hu : IsPiecewiseContinuous t₀ u) {M : ℝ → Matrix (Fin k) (Fin m) ℝ} (hM : Continuous M)
-    (T : ℝ) : AEStronglyMeasurable (fun τ => M τ *ᵥ u τ) (volume.restrict (Set.Ioc t₀ T)) :=
-  Continuous.comp_aestronglyMeasurable₂ (g := fun τ v => M τ *ᵥ v)
-    (continuous_mulVec_fst_snd.comp ((hM.comp continuous_fst).prodMk continuous_snd))
-    aestronglyMeasurable_id
-    (aestronglyMeasurable_Ioc_of_isPiecewiseContinuous hu T)
+/-- A piecewise-continuous input on `[t₀, ∞)` has countably many discontinuities. -/
+@[blueprint "lem:isPiecewiseContinuous-countable-discontinuities"
+  (title := "Piecewise-continuous inputs have countably many discontinuities")
+  (latexEnv := "lemma")
+  (statement := /-- If $u$ is piecewise continuous on $[t_0, \infty)$
+    (\cref{def:isPiecewiseContinuous}), the set of times $t \ge t_0$ at which the restriction of
+    $u$ to $[t_0, \infty)$ is not continuous is countable. -/)
+  (proof := /-- There are finitely many in each $[t_0, k]$, $k \in \mathbb{N}$. -/)]
+theorem IsPiecewiseContinuous.countable_discontinuities {ι : Type*} {t₀ : ℝ} {u : ℝ → ι → ℝ}
+    (hu : IsPiecewiseContinuous t₀ u) :
+    {t ∈ Set.Ici t₀ | ¬ ContinuousWithinAt u (Set.Ici t₀) t}.Countable := by
+  choose S hS _ using hu
+  refine (Set.countable_iUnion fun k : ℕ => (S k).countable_toSet).mono fun t ht => ?_
+  obtain ⟨k, hk⟩ := exists_nat_ge t
+  exact Set.mem_iUnion.2 ⟨k, by_contra fun h => ht.2 (hS k t ⟨ht.1, hk⟩ h)⟩
+
+/-- **Solutions for piecewise-continuous inputs are trajectories.**  Let `u` be piecewise
+continuous on `[t₀, ∞)`, and let `x` be continuous there with `ẋ(t) = A x(t) + B u(t)` (one-sided
+at `t₀`) at every `t ≥ t₀` at which `u` is continuous.  Then `x` is a trajectory of
+`ẋ = A x + B u` on `[t₀, ∞)`.  At the jumps of `u` nothing but continuity of `x` is asked.  The
+converse is `ContinuousLTI.IsTrajectoryOn.hasDerivWithinAt`. -/
+@[blueprint "lem:continuousLTI-isTrajectoryOn-of-hasDerivWithinAt"
+  (title := "Solutions for piecewise-continuous inputs are trajectories")
+  (latexEnv := "lemma")
+  (statement := /-- Let $u$ be piecewise continuous on $[t_0, \infty)$
+    (\cref{def:isPiecewiseContinuous}), and let $x$ be continuous on $[t_0, \infty)$ with
+    \[
+    \dot x(t) = Ax(t) + Bu(t)
+    \]
+    (a right derivative at $t = t_0$) at every $t \ge t_0$ at which the restriction of $u$ to
+    $[t_0, \infty)$ is continuous. Then $x$ is a trajectory
+    (\cref{def:continuousLTV-isTrajectoryOn}) of the LTI system (\cref{def:continuousLTI}) on
+    $[t_0, \infty)$ under $u$. -/)
+  (proof := /-- The discontinuities of $u$ are countably many
+    (\cref{lem:isPiecewiseContinuous-countable-discontinuities}) and $Ax + Bu$ is integrable on
+    bounded intervals (\cref{lem:isPiecewiseContinuous-locallyIntegrableOn}): apply
+    \cref{lem:continuousSystem-isTrajectoryOn-of-hasDerivWithinAt-off-countable}. -/)]
+theorem ContinuousLTI.isTrajectoryOn_of_hasDerivWithinAt {Y : Type*} [Fintype Y] [DecidableEq ι]
+    [DecidableEq κ] {sys : ContinuousLTI κ ι Y ℝ} {t₀ : ℝ} {u : ℝ → ι → ℝ} {x : ℝ → κ → ℝ}
+    (hu : IsPiecewiseContinuous t₀ u) (hx : ContinuousOn x (Set.Ici t₀))
+    (hd : ∀ t, t₀ ≤ t → ContinuousWithinAt u (Set.Ici t₀) t →
+      HasDerivWithinAt x (sys.A *ᵥ x t + sys.B *ᵥ u t) (Set.Ici t₀) t) :
+    sys.IsTrajectoryOn u x (Set.Ici t₀) := by
+  refine ContinuousSystem.isTrajectoryOn_of_hasDerivWithinAt_off_countable
+    hu.countable_discontinuities hx (fun t ht => hd t ht.1 ?_) fun a b hab hI => ?_
+  · exact by_contra fun h => ht.2 ⟨ht.1, h⟩
+  · have ha := hI (Set.left_mem_Icc.2 hab)
+    have hb := hI (Set.right_mem_Icc.2 hab)
+    have hAx := (hx.mono (Set.ordConnected_Ici.uIcc_subset ha hb)).intervalIntegrable (μ := volume)
+    exact (intervalIntegrable_mulVec continuous_const hAx).add
+      (intervalIntegrable_mulVec continuous_const
+        (hu.locallyIntegrableOn.intervalIntegrable Set.ordConnected_Ici ha hb))
+
+/-- **For a continuous input the trajectories are the solutions of the state equation**: if `u` is
+continuous on the interval `I`, then `x` is a trajectory of an LTI system on `I` exactly when
+`ẋ(t) = A x(t) + B u(t)` (within `I`) at every `t ∈ I`. -/
+@[blueprint "lem:continuousLTI-isTrajectoryOn-iff-hasDerivWithinAt"
+  (title := "Trajectories of an LTI system for a continuous input")
+  (latexEnv := "lemma")
+  (statement := /-- Let $u$ be continuous on an interval $I$. Then $x$ is a trajectory
+    (\cref{def:continuousLTV-isTrajectoryOn}) of an LTI system (\cref{def:continuousLTI}) on $I$
+    under $u$ if and only if it is differentiable within $I$ with $\dot x(t) = Ax(t) + Bu(t)$ for
+    every $t \in I$. -/)
+  (proof := /-- \cref{thm:continuousLTV-isTrajectoryOn-iff-isIntegralCurveOn} with constant $A$
+    and $B$. -/)]
+theorem ContinuousLTI.isTrajectoryOn_iff_hasDerivWithinAt {Y : Type*} [Fintype Y] [DecidableEq ι]
+    [DecidableEq κ] {sys : ContinuousLTI κ ι Y ℝ} {u : ℝ → ι → ℝ} {x : ℝ → κ → ℝ} {I : Set ℝ}
+    (hu : ContinuousOn u I) (hI : I.OrdConnected) :
+    sys.IsTrajectoryOn u x I ↔ ∀ t ∈ I, HasDerivWithinAt x (sys.A *ᵥ x t + sys.B *ᵥ u t) I t :=
+  ContinuousLTV.isTrajectoryOn_iff_isIntegralCurveOn continuousOn_const
+    (sys.B.toCLM.continuous.comp_continuousOn hu) hI
 
 /-- Helper (no book label, l07:thm:forced): `τ ↦ M(τ)u(τ)`, `M` continuous and `u` piecewise
 continuous, is interval integrable on every interval in `[t₀, ∞)`. -/
-theorem intervalIntegrable_mulVec_of_isPiecewiseContinuous {k : ℕ} {t₀ : ℝ} {u : ℝ → Fin m → ℝ}
-    (hu : IsPiecewiseContinuous t₀ u) {M : ℝ → Matrix (Fin k) (Fin m) ℝ} (hM : Continuous M)
+theorem intervalIntegrable_mulVec_of_isPiecewiseContinuous {t₀ : ℝ} {u : ℝ → ι → ℝ}
+    (hu : IsPiecewiseContinuous t₀ u) {M : ℝ → Matrix κ ι ℝ} (hM : Continuous M)
     {a b : ℝ} (ha : t₀ ≤ a) (hb : t₀ ≤ b) :
-    IntervalIntegrable (fun τ => M τ *ᵥ u τ) volume a b := by
-  set T := max a b
-  obtain ⟨Ku, hKu⟩ := exists_norm_le_Icc_of_isPiecewiseContinuous hu T
-  have hf : Continuous fun τ => ∑ i, ∑ j, |M τ i j| :=
-    continuous_finsetSum _ fun i _ => continuous_finsetSum _ fun j _ =>
-      (hM.matrix_elem i j).abs
-  obtain ⟨KM, hKM⟩ := (isCompact_Icc (a := t₀) (b := T)).exists_bound_of_continuousOn
-    hf.continuousOn
-  have hI : IntegrableOn (fun τ => M τ *ᵥ u τ) (Set.Ioc t₀ T) volume := by
-    refine Integrable.of_bound (aestronglyMeasurable_mulVec_Ioc_of_isPiecewiseContinuous hu hM T)
-        (KM * Ku) ?_
-    refine ae_restrict_of_forall_mem measurableSet_Ioc fun τ hτ => ?_
-    have hτ' : τ ∈ Set.Icc t₀ T := Set.Ioc_subset_Icc_self hτ
-    have h1 := hKM τ hτ'
-    rw [Real.norm_eq_abs] at h1
-    calc ‖M τ *ᵥ u τ‖ ≤ (∑ i, ∑ j, |M τ i j|) * ‖u τ‖ := norm_mulVec_le_sum_abs_mul _ _
-      _ ≤ KM * Ku := mul_le_mul ((le_abs_self _).trans h1) (hKu τ hτ') (norm_nonneg _)
-          ((abs_nonneg _).trans h1)
-  rw [intervalIntegrable_iff]
-  exact hI.mono_set (Set.Ioc_subset_Ioc (le_min ha hb) le_rfl)
-
-/-- Helper (no book label, l07:thm:forced): fundamental theorem of calculus for
-`s ↦ ∫_{t₀}^s M(τ)u(τ) dτ` at a point `t ≥ t₀` where `u` is continuous (within `[t₀, ∞)`). -/
-theorem hasDerivWithinAt_integral_mulVec_of_isPiecewiseContinuous {k : ℕ} {t₀ : ℝ} {u : ℝ → Fin m →
-    ℝ}
-    (hu : IsPiecewiseContinuous t₀ u) {M : ℝ → Matrix (Fin k) (Fin m) ℝ} (hM : Continuous M)
-    {t : ℝ} (ht : t₀ ≤ t) (hct : ContinuousWithinAt u (Set.Ici t₀) t) :
-    HasDerivWithinAt (fun s => ∫ τ in t₀..s, M τ *ᵥ u τ) (M t *ᵥ u t) (Set.Ici t₀) t := by
-  have hg : ContinuousWithinAt (fun τ => M τ *ᵥ u τ) (Set.Ici t₀) t :=
-    (continuous_mulVec_fst_snd.comp
-      ((hM.comp continuous_fst).prodMk continuous_snd)).continuousAt.comp_continuousWithinAt
-      (continuousWithinAt_id.prodMk hct)
-  have hmeas : AEStronglyMeasurable (fun τ => M τ *ᵥ u τ)
-      (volume.restrict (Set.Ioo t₀ (t + 1))) :=
-    (aestronglyMeasurable_mulVec_Ioc_of_isPiecewiseContinuous hu hM (t + 1)).mono_set
-        Set.Ioo_subset_Ioc_self
-  rcases ht.eq_or_lt with rfl | hlt
-  · exact integral_hasDerivWithinAt_right (s := Set.Ici t₀) (t := Set.Ioi t₀)
-      IntervalIntegrable.refl ⟨_, Ioo_mem_nhdsGT (lt_add_one t₀), hmeas⟩
-      (hg.mono Set.Ioi_subset_Ici_self)
-  · exact (integral_hasDerivAt_right (intervalIntegrable_mulVec_of_isPiecewiseContinuous hu hM
-      le_rfl ht)
-      ⟨_, Ioo_mem_nhds hlt (lt_add_one t), hmeas⟩
-      (hg.continuousAt (Ici_mem_nhds hlt))).hasDerivWithinAt
+    IntervalIntegrable (fun τ => M τ *ᵥ u τ) volume a b :=
+  intervalIntegrable_mulVec hM
+    (hu.locallyIntegrableOn.intervalIntegrable Set.ordConnected_Ici ha hb)
 
 /-- Helper (no book label, l07:thm:forced): the product rule for `t ↦ M(t)v(t)`. -/
 theorem hasDerivWithinAt_matrix_mulVec {M : ℝ → Matrix (Fin n) (Fin n) ℝ}
@@ -902,185 +898,6 @@ theorem hasDerivWithinAt_matrix_mulVec {M : ℝ → Matrix (Fin n) (Fin n) ℝ}
   have h1 : HasDerivWithinAt (fun r => M r i j) (M' i j) s t :=
     (entryCLM i j).hasFDerivAt.comp_hasDerivWithinAt t hM
   exact h1.mul (hasDerivWithinAt_pi.1 hv j)
-
-/-- Helper (no book label, l07:thm:forced): `det e^{As} ≠ 0`. -/
-theorem isUnit_det_expm (A : Matrix (Fin n) (Fin n) ℝ) (s : ℝ) :
-    IsUnit (NormedSpace.exp (s • A)).det :=
-  Matrix.isUnit_det_of_right_inverse (expm_mul_expm_neg A s)
-
-/-- Helper (no book label, l07:thm:forced): the variation-of-constants formula from `t₀` solves
-`ẋ = Ax + Bu` on `[t₀, ∞)`. -/
-private theorem isCTSolutionOn_expm_add_integral (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (t₀ : ℝ) (x₀ : Fin n → ℝ) (u : ℝ → Fin m → ℝ)
-    (hu : IsPiecewiseContinuous t₀ u) :
-    IsCTSolutionOn A B t₀ u
-      (fun t => NormedSpace.exp ((t - t₀) • A) *ᵥ x₀ + ∫ τ in t₀..t, NormedSpace.exp ((t - τ) • A)
-          *ᵥ (B *ᵥ u τ)) := by
-  set M : ℝ → Matrix (Fin n) (Fin m) ℝ := fun τ => NormedSpace.exp ((t₀ - τ) • A) * B
-  have hM : Continuous M := continuous_expm_shift_mul A B t₀
-  set G : ℝ → Fin n → ℝ := fun s => ∫ τ in t₀..s, M τ *ᵥ u τ
-  have hx : (fun t => NormedSpace.exp ((t - t₀) • A) *ᵥ x₀ + ∫ τ in t₀..t, NormedSpace.exp ((t - τ)
-      • A) *ᵥ (B *ᵥ u τ)) =
-      fun t => NormedSpace.exp ((t - t₀) • A) *ᵥ (x₀ + G t) := by
-    funext t
-    rw [mulVec_add, mulVec_intervalIntegral _ (isUnit_det_expm A _)]
-    congr 2
-    funext τ
-    simp only [M, mulVec_mulVec, ← Matrix.mul_assoc, ← expm_add]
-    ring_nf
-  have hG : ContinuousOn G (Set.Ici t₀) := by
-    intro t ht
-    have h1 := continuousOn_primitive_interval'
-      (intervalIntegrable_mulVec_of_isPiecewiseContinuous hu hM le_rfl (le_trans ht
-          (le_add_of_nonneg_right zero_le_one)))
-      Set.left_mem_uIcc
-    rw [Set.uIcc_of_le (le_trans ht (le_add_of_nonneg_right zero_le_one))] at h1
-    refine (h1 t ⟨ht, le_add_of_nonneg_right zero_le_one⟩).mono_of_mem_nhdsWithin ?_
-    rw [← Set.Ici_inter_Iic]
-    exact inter_mem_nhdsWithin _ (Iic_mem_nhds (lt_add_one t))
-  rw [hx]
-  have hmv : Continuous fun q : Matrix (Fin n) (Fin n) ℝ × (Fin n → ℝ) => q.1 *ᵥ q.2 :=
-    continuous_mulVec_fst_snd
-  have hEc : Continuous fun s => NormedSpace.exp ((s - t₀) • A) :=
-    (continuous_expm A).comp (continuous_id.sub continuous_const)
-  have hcont : ContinuousOn (fun t => NormedSpace.exp ((t - t₀) • A) *ᵥ (x₀ + G t)) (Set.Ici t₀) :=
-    hmv.comp_continuousOn (f := fun t => (NormedSpace.exp ((t - t₀) • A), x₀ + G t))
-      (hEc.continuousOn.prodMk (continuousOn_const.add hG))
-  refine ⟨hcont, fun t ht hct => ?_⟩
-  have hE : HasDerivWithinAt (fun s => NormedSpace.exp ((s - t₀) • A)) (NormedSpace.exp ((t - t₀) •
-      A) * A) (Set.Ici t₀) t :=
-    ((hasDerivAt_expm A (t - t₀)).comp_sub_const t t₀).hasDerivWithinAt
-  have hV : HasDerivWithinAt (fun s => x₀ + G s) (M t *ᵥ u t) (Set.Ici t₀) t :=
-    (hasDerivWithinAt_integral_mulVec_of_isPiecewiseContinuous hu hM ht hct).const_add x₀
-  convert hasDerivWithinAt_matrix_mulVec hE hV using 1
-  simp only [M]
-  rw [← expm_commute, ← mulVec_mulVec]
-  congr 1
-  rw [mulVec_mulVec, ← Matrix.mul_assoc, ← expm_add, show t - t₀ + (t₀ - t) = 0 by ring,
-    expm_zero, Matrix.one_mul]
-
-/-- Helper (no book label, l07:thm:forced): two solutions of `ẋ = Ax + Bu` on `[t₀, ∞)` with
-the same value at `t₀` agree on `[t₀, ∞)`. -/
-theorem eq_of_isCTSolutionOn_of_eq_at {A : Matrix (Fin n) (Fin n) ℝ}
-    {B : Matrix (Fin n) (Fin m) ℝ} {t₀ : ℝ} {u : ℝ → Fin m → ℝ}
-    (hu : IsPiecewiseContinuous t₀ u) {x y : ℝ → Fin n → ℝ} (hx : IsCTSolutionOn A B t₀ u x)
-    (hy : IsCTSolutionOn A B t₀ u y) (h0 : x t₀ = y t₀) : ∀ t, t₀ ≤ t → x t = y t := by
-  intro T hT
-  obtain ⟨S, hc, -⟩ := hu T
-  set φ : ℝ → Fin n → ℝ := fun s => NormedSpace.exp ((t₀ - s) • A) *ᵥ (x s - y s)
-  have hmv : Continuous fun q : Matrix (Fin n) (Fin n) ℝ × (Fin n → ℝ) => q.1 *ᵥ q.2 :=
-    continuous_mulVec_fst_snd
-  have hEc : Continuous fun s => NormedSpace.exp ((t₀ - s) • A) :=
-    (continuous_expm A).comp (continuous_const.sub continuous_id)
-  have hφc : ContinuousOn φ (Set.Icc t₀ T) :=
-    hmv.comp_continuousOn (f := fun s => (NormedSpace.exp ((t₀ - s) • A), x s - y s))
-        (hEc.continuousOn.prodMk
-      ((hx.1.sub hy.1).mono Set.Icc_subset_Ici_self))
-  have hd : ∀ s ∈ Set.Ioo t₀ T \ ↑S, HasDerivAt φ 0 s := by
-    intro s hs
-    have hsI : t₀ < s := hs.1.1
-    have hcs := hc s (Set.Ioo_subset_Icc_self hs.1) hs.2
-    have hxd := (hx.2 s hsI.le hcs).hasDerivAt (Ici_mem_nhds hsI)
-    have hyd := (hy.2 s hsI.le hcs).hasDerivAt (Ici_mem_nhds hsI)
-    have hE : HasDerivAt (fun r => NormedSpace.exp ((t₀ - r) • A)) (-(NormedSpace.exp ((t₀ - s) •
-        A) * A)) s :=
-      (hasDerivAt_expm A (t₀ - s)).comp_const_sub t₀ s
-    have h := hasDerivWithinAt_matrix_mulVec (s := Set.univ) hE.hasDerivWithinAt
-      (hxd.sub hyd).hasDerivWithinAt
-    rw [hasDerivWithinAt_univ] at h
-    refine (h : HasDerivAt φ _ s).congr_deriv ?_
-    rw [add_sub_add_right_eq_sub, ← mulVec_sub, mulVec_mulVec, Pi.sub_apply, neg_mulVec,
-      neg_add_cancel]
-  have h := integral_eq_of_hasDerivAt_off_countable_of_le φ (fun _ => 0) hT S.countable_toSet
-    hφc hd intervalIntegrable_const
-  simp only [intervalIntegral.integral_zero, φ, sub_self, h0, mulVec_zero, sub_zero] at h
-  have h2 : NormedSpace.exp ((t₀ - T) • A) *ᵥ (x T - y T) = NormedSpace.exp ((t₀ - T) • A) *ᵥ 0 :=
-      by
-    rw [mulVec_zero]; exact h.symm
-  exact sub_eq_zero.1 (expm_mulVec_injective A _ h2)
-
-/-- `l07:thm:forced` Let `u : [0, ∞) → ℝᵐ` be piecewise continuous. `ẋ = Ax + Bu`, `x(0) = x₀`
-has exactly one continuous solution on `[0, ∞)`, differentiable wherever `u` is continuous,
-namely `x(t) = e^{At}x₀ + ∫₀ᵗ e^{A(t-τ)}Bu(τ) dτ`.
-DECISION: solutions are `IsCTSolutionOn A B 0 u x` (continuous on `[0, ∞)`, derivative
-`Ax + Bu` wherever `u` is continuous, one-sided at `0`); "exactly one" is: the formula
-(`finalState A B t x₀ u`) is a solution with `x(0) = x₀`, and every solution equals it on
-`[0, ∞)`. -/
-private theorem variation_of_constants (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (x₀ : Fin n → ℝ) (u : ℝ → Fin m → ℝ) (hu : IsPiecewiseContinuous 0 u) :
-    (IsCTSolutionOn A B 0 u (fun t => finalState A B t x₀ u) ∧ finalState A B 0 x₀ u = x₀) ∧
-    ∀ x : ℝ → Fin n → ℝ, IsCTSolutionOn A B 0 u x → x 0 = x₀ →
-      ∀ t, 0 ≤ t → x t = finalState A B t x₀ u := by
-  have hf : (fun t => finalState A B t x₀ u) =
-      fun t => NormedSpace.exp ((t - 0) • A) *ᵥ x₀ + ∫ τ in (0)..t, NormedSpace.exp ((t - τ) • A)
-          *ᵥ (B *ᵥ u τ) := by
-    funext t
-    simp only [finalState, sub_zero]
-  have hsol : IsCTSolutionOn A B 0 u (fun t => finalState A B t x₀ u) := by
-    rw [hf]
-    exact isCTSolutionOn_expm_add_integral A B 0 x₀ u hu
-  have h0 : finalState A B 0 x₀ u = x₀ := by
-    simp [finalState]
-  exact ⟨⟨hsol, h0⟩, fun x hx hx0 t ht =>
-    eq_of_isCTSolutionOn_of_eq_at hu hx hsol (hx0.trans h0.symm) t ht⟩
-
-/-- `l07:cor:forcedt0` For every `t₀` and `x₀`, the unique solution of `ẋ = Ax + Bu`,
-`x(t₀) = x₀`, on `[t₀, ∞)` is `x(t) = e^{A(t-t₀)}x₀ + ∫_{t₀}^t e^{A(t-τ)}Bu(τ) dτ`, `t ≥ t₀`.
-DECISION: `u` piecewise continuous on `[t₀, ∞)` (standing assumption); solutions and
-uniqueness as in `l07:thm:forced`, on `[t₀, ∞)`. -/
-private theorem forced_t0 (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) (t₀ : ℝ)
-    (x₀ : Fin n → ℝ) (u : ℝ → Fin m → ℝ) (hu : IsPiecewiseContinuous t₀ u) :
-    let xf : ℝ → Fin n → ℝ := fun t =>
-      NormedSpace.exp ((t - t₀) • A) *ᵥ x₀ + ∫ τ in t₀..t, NormedSpace.exp ((t - τ) • A) *ᵥ (B *ᵥ u
-          τ)
-    (IsCTSolutionOn A B t₀ u xf ∧ xf t₀ = x₀) ∧
-    ∀ x : ℝ → Fin n → ℝ, IsCTSolutionOn A B t₀ u x → x t₀ = x₀ →
-      ∀ t, t₀ ≤ t → x t = xf t := by
-  intro xf
-  have hsol : IsCTSolutionOn A B t₀ u xf := isCTSolutionOn_expm_add_integral A B t₀ x₀ u hu
-  have h0 : xf t₀ = x₀ := by
-    simp [xf]
-  exact ⟨⟨hsol, h0⟩, fun x hx hx0 t ht =>
-    eq_of_isCTSolutionOn_of_eq_at hu hx hsol (hx0.trans h0.symm) t ht⟩
-
-/-- Helper (no book label, l07:thm:response): a matrix passes through the integral of
-`τ ↦ e^{A(t-τ)}Bu(τ)` over `[t₀, t]`. -/
-theorem mulVec_intervalIntegral_expm_mulVec {k : ℕ} (C : Matrix (Fin k) (Fin n) ℝ)
-    (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) {t₀ t : ℝ}
-    {u : ℝ → Fin m → ℝ} (hu : IsPiecewiseContinuous t₀ u) (ht : t₀ ≤ t) :
-    C *ᵥ (∫ τ in t₀..t, NormedSpace.exp ((t - τ) • A) *ᵥ (B *ᵥ u τ)) =
-      ∫ τ in t₀..t, C *ᵥ (NormedSpace.exp ((t - τ) • A) *ᵥ (B *ᵥ u τ)) := by
-  have hint : IntervalIntegrable (fun τ => NormedSpace.exp ((t - τ) • A) *ᵥ (B *ᵥ u τ)) volume t₀ t
-      := by
-    simpa only [mulVec_mulVec] using
-      intervalIntegrable_mulVec_of_isPiecewiseContinuous hu (continuous_expm_shift_mul A B t) le_rfl
-          ht
-  have h := (LinearMap.toContinuousLinearMap (Matrix.mulVecLin C)).intervalIntegral_comp_comm hint
-  simp only [LinearMap.coe_toContinuousLinearMap', Matrix.mulVecLin_apply] at h
-  exact h.symm
-
-/-- `l07:thm:response` For `ẋ = Ax + Bu`, `y = Cx + Du`, `x(t₀) = x₀`, `u` piecewise continuous
-on `[t₀, ∞)`: for all `t ≥ t₀`, `x(t) = e^{A(t-t₀)}x₀ + ∫_{t₀}^t e^{A(t-τ)}Bu(τ) dτ` and
-`y(t) = 𝒮(t₀, x₀, u)(t) = Ce^{A(t-t₀)}x₀ + ∫_{t₀}^t Ce^{A(t-τ)}Bu(τ) dτ + Du(t)`.
-DECISION: `x` is any solution (`IsCTSolutionOn`) with `x(t₀) = x₀`, `y` any signal with
-`y = Cx + Du` on `[t₀, ∞)` (existence: `forced_t0`); `𝒮` is notation for the right side. -/
-private theorem response (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) (D : Matrix (Fin p) (Fin m) ℝ) (t₀ : ℝ) (x₀ : Fin n → ℝ)
-    (u : ℝ → Fin m → ℝ) (hu : IsPiecewiseContinuous t₀ u) (x : ℝ → Fin n → ℝ)
-    (y : ℝ → Fin p → ℝ) (hx : IsCTSolutionOn A B t₀ u x) (hx₀ : x t₀ = x₀)
-    (hy : ∀ t, t₀ ≤ t → y t = C *ᵥ x t + D *ᵥ u t) :
-    ∀ t, t₀ ≤ t →
-      x t = NormedSpace.exp ((t - t₀) • A) *ᵥ x₀ + (∫ τ in t₀..t, NormedSpace.exp ((t - τ) • A) *ᵥ
-          (B *ᵥ u τ)) ∧
-      y t = C *ᵥ (NormedSpace.exp ((t - t₀) • A) *ᵥ x₀) +
-        (∫ τ in t₀..t, C *ᵥ (NormedSpace.exp ((t - τ) • A) *ᵥ (B *ᵥ u τ))) + D *ᵥ u t := by
-  intro t ht
-  have hx' : x t = NormedSpace.exp ((t - t₀) • A) *ᵥ x₀ + (∫ τ in t₀..t, NormedSpace.exp ((t - τ) •
-      A) *ᵥ (B *ᵥ u τ)) :=
-    eq_of_isCTSolutionOn_of_eq_at hu hx (isCTSolutionOn_expm_add_integral A B t₀ x₀ u hu)
-      (by simp [hx₀]) t ht
-  refine ⟨hx', ?_⟩
-  rw [hy t ht, hx', mulVec_add, mulVec_intervalIntegral_expm_mulVec C A B hu ht]
 
 /-- Helper (no book label, l07:thm:similarity): the complexified characteristic polynomial is
 invariant under real similarity. -/
@@ -1233,85 +1050,6 @@ private theorem invariants (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) 
       rw [key, ← mulVec_smul] at h
       have h' := congrArg (Qi *ᵥ ·) h
       simpa only [mulVec_mulVec, ← Matrix.mul_assoc, hQi, Matrix.one_mul, one_mulVec] using h'
-
-/-- Helper (no book label, l07:pro:cob): `(CP⁻¹)e^{(PAP⁻¹)t}(Pv) = Ce^{At}v`. -/
-theorem mulVec_expm_conj_mulVec {k : ℕ} (A P : Matrix (Fin n) (Fin n) ℝ) (hP : IsUnit P.det)
-    (C : Matrix (Fin k) (Fin n) ℝ) (t : ℝ) (v : Fin n → ℝ) :
-    (C * P⁻¹) *ᵥ (NormedSpace.exp (t • (P * A * P⁻¹)) *ᵥ (P *ᵥ v)) = C *ᵥ (NormedSpace.exp (t • A)
-        *ᵥ v) := by
-  rw [expm_conj A P hP t]
-  simp only [mulVec_mulVec, Matrix.mul_assoc, Matrix.nonsing_inv_mul_cancel_left _ _ hP,
-    Matrix.nonsing_inv_mul _ hP, Matrix.mul_one]
-
-/-- Helper (no book label, l07:pro:cob): a constant matrix maps a solution on `[t₀, ∞)` of
-`ẋ = Ax + Bu` to a function with derivative `M(Ax + Bu)` wherever `u` is continuous. -/
-theorem isCTSolutionOn_mulVec_of_mulVec_add {A A' : Matrix (Fin n) (Fin n) ℝ} {B B' : Matrix (Fin n)
-    (Fin m) ℝ}
-    {t₀ : ℝ} {u : ℝ → Fin m → ℝ} {x : ℝ → Fin n → ℝ} (M : Matrix (Fin n) (Fin n) ℝ)
-    (hx : IsCTSolutionOn A B t₀ u x)
-    (hM : ∀ v w, M *ᵥ (A *ᵥ v + B *ᵥ w) = A' *ᵥ (M *ᵥ v) + B' *ᵥ w) :
-    IsCTSolutionOn A' B' t₀ u (fun t => M *ᵥ x t) := by
-  refine ⟨(continuous_const.matrix_mulVec continuous_id).comp_continuousOn hx.1,
-    fun t ht hc => ?_⟩
-  have h := hasDerivWithinAt_matrix_mulVec (hasDerivWithinAt_const t _ M) (hx.2 t ht hc)
-  refine h.congr_deriv ?_
-  rw [zero_mulVec, zero_add, hM]
-
--- DECISION: `LinearSystems.change_of_basis` was the Ch. 2 result (`l02:thm:cob`, in the
--- since-deleted Foundations/LinearMaps), so the Ch. 7 result `l07:pro:cob` is
--- `LinearSystems.LTI.change_of_basis`; the book name `LinearSystemsBook.Ch07.change_of_basis`
--- is unchanged.
-
-/-- `l07:pro:cob` Let `P` be invertible, `z = Px`. If `x` satisfies `ẋ = Ax + Bu`, `y = Cx + Du`,
-`x(t₀) = x₀`, then `ż = Âz + B̂u`, `y = Ĉz + D̂u`, `z(t₀) = Px₀` with `Â = PAP⁻¹`, `B̂ = PB`,
-`Ĉ = CP⁻¹`, `D̂ = D`; conversely, if `z` satisfies the transformed equations, `x = P⁻¹z`
-satisfies the original ones; and `𝒮̂(t₀, Px₀, u) = 𝒮(t₀, x₀, u)` for every `t₀`, `x₀`, `u`.
-DECISION: solutions on `[t₀, ∞)` (`IsCTSolutionOn`), `u` piecewise continuous; the response
-maps are the output formulas of `l07:thm:response`, compared at every `t ≥ t₀`. -/
-private theorem LTI.change_of_basis (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) (D : Matrix (Fin p) (Fin m) ℝ)
-    (P : Matrix (Fin n) (Fin n) ℝ) (hP : IsUnit P.det) (t₀ : ℝ) (u : ℝ → Fin m → ℝ)
-    (hu : IsPiecewiseContinuous t₀ u) :
-    let Ah := P * A * P⁻¹
-    let Bh := P * B
-    let Ch := C * P⁻¹
-    let Dh := D
-    (∀ (x₀ : Fin n → ℝ) (x : ℝ → Fin n → ℝ) (y : ℝ → Fin p → ℝ), IsCTSolutionOn A B t₀ u x →
-      (∀ t, t₀ ≤ t → y t = C *ᵥ x t + D *ᵥ u t) → x t₀ = x₀ →
-      IsCTSolutionOn Ah Bh t₀ u (fun t => P *ᵥ x t) ∧
-      (∀ t, t₀ ≤ t → y t = Ch *ᵥ (P *ᵥ x t) + Dh *ᵥ u t) ∧ P *ᵥ x t₀ = P *ᵥ x₀) ∧
-    (∀ (x₀ : Fin n → ℝ) (z : ℝ → Fin n → ℝ) (y : ℝ → Fin p → ℝ), IsCTSolutionOn Ah Bh t₀ u z →
-      (∀ t, t₀ ≤ t → y t = Ch *ᵥ z t + Dh *ᵥ u t) → z t₀ = P *ᵥ x₀ →
-      IsCTSolutionOn A B t₀ u (fun t => P⁻¹ *ᵥ z t) ∧
-      (∀ t, t₀ ≤ t → y t = C *ᵥ (P⁻¹ *ᵥ z t) + D *ᵥ u t) ∧ P⁻¹ *ᵥ z t₀ = x₀) ∧
-    ∀ (x₀ : Fin n → ℝ) (t : ℝ), t₀ ≤ t →
-      Ch *ᵥ (NormedSpace.exp ((t - t₀) • Ah) *ᵥ (P *ᵥ x₀)) +
-          (∫ τ in t₀..t, Ch *ᵥ (NormedSpace.exp ((t - τ) • Ah) *ᵥ (Bh *ᵥ u τ))) + Dh *ᵥ u t =
-        C *ᵥ (NormedSpace.exp ((t - t₀) • A) *ᵥ x₀) +
-          (∫ τ in t₀..t, C *ᵥ (NormedSpace.exp ((t - τ) • A) *ᵥ (B *ᵥ u τ))) + D *ᵥ u t := by
-  -- `hu` (the standing assumption) is not needed: every claim is algebraic.
-  have _ := hu
-  intro Ah Bh Ch Dh
-  refine ⟨fun x₀ x y hx hy hx0 => ⟨isCTSolutionOn_mulVec_of_mulVec_add P hx fun v w => ?_,
-    fun t ht => ?_, by rw [hx0]⟩, fun x₀ z y hz hy hz0 => ⟨isCTSolutionOn_mulVec_of_mulVec_add P⁻¹
-        hz
-    fun v w => ?_, fun t ht => ?_, ?_⟩, fun x₀ t _ => ?_⟩
-  · simp only [Ah, Bh, mulVec_add, mulVec_mulVec, Matrix.mul_assoc,
-      Matrix.nonsing_inv_mul _ hP, Matrix.mul_one]
-  · rw [hy t ht]
-    simp only [Ch, Dh, mulVec_mulVec, Matrix.mul_assoc, Matrix.nonsing_inv_mul _ hP,
-      Matrix.mul_one]
-  · simp only [Ah, Bh, mulVec_add, mulVec_mulVec, Matrix.mul_assoc,
-      Matrix.nonsing_inv_mul_cancel_left _ _ hP]
-  · rw [hy t ht]
-    simp only [Ch, Dh, mulVec_mulVec]
-  · rw [hz0, mulVec_mulVec, Matrix.nonsing_inv_mul _ hP, one_mulVec]
-  · have hint : ∀ τ, Ch *ᵥ (NormedSpace.exp ((t - τ) • Ah) *ᵥ (Bh *ᵥ u τ)) =
-        C *ᵥ (NormedSpace.exp ((t - τ) • A) *ᵥ (B *ᵥ u τ)) := fun τ => by
-      rw [show Bh *ᵥ u τ = P *ᵥ (B *ᵥ u τ) from (mulVec_mulVec _ _ _).symm]
-      exact mulVec_expm_conj_mulVec A P hP C (t - τ) _
-    simp only [hint]
-    rw [mulVec_expm_conj_mulVec A P hP C]
 
 /-! ## From `Model/PhasePortrait.lean` -/
 
@@ -1834,6 +1572,32 @@ noncomputable def sampledB {ι : Type*} (A : Matrix (Fin n) (Fin n) ℝ)
     (B : Matrix (Fin n) ι ℝ) (T : ℝ) : Matrix (Fin n) ι ℝ :=
   Matrix.of fun i j => ∫ s in (0)..T, (NormedSpace.exp (s • A) * B) i j
 
+/-- The **sampled-data system** of `sys` with sampling period `T` and a zero-order hold: the
+discrete-time LTI system with `A_d = e^{AT}`, `B_d = ∫₀ᵀ e^{As}B ds`, `C_d = C`, `D_d = D`, which
+maps the state at one sampling instant to the state at the next.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Theorem 7.6. -/
+@[blueprint "def:continuousLTI-sampled"
+  (title := "Sampled-data system")
+  (statement := /-- For an LTI system (\cref{def:continuousLTI}) and a sampling period
+    $T \in \mathbb{R}$, the \emph{sampled-data system} is the discrete-time LTI system
+    (\cref{def:discreteLTI}) with matrices
+    \[
+    A_d = e^{AT}, \qquad B_d = \int_0^T e^{As}B\,ds, \qquad C_d = C, \qquad D_d = D
+    \]
+    ($B_d$ as in \cref{def:sampledB}).
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Theorem~7.6.
+  -/)]
+noncomputable def ContinuousLTI.sampled {U Y : Type*} (sys : ContinuousLTI (Fin n) U Y ℝ) (T : ℝ) :
+    DiscreteLTI (Fin n) U Y ℝ where
+  A := NormedSpace.exp (T • sys.A)
+  B := sampledB sys.A sys.B T
+  C := sys.C
+  D := sys.D
+
 /-- Helper (no book label, l07:thm:sampled): `s ↦ (B_d(s))ᵢⱼ` has derivative `(e^{As}B)ᵢⱼ`. -/
 lemma hasDerivAt_sampledB_apply (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
     (i : Fin n) (j : Fin m) (s : ℝ) :
@@ -1842,106 +1606,42 @@ lemma hasDerivAt_sampledB_apply (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fi
     ((continuous_expm A).matrix_mul continuous_const).matrix_elem i j
   simpa [sampledB] using (hc.integral_hasStrictDerivAt 0 s).hasDerivAt
 
-/-- Helper (no book label, l07:thm:sampled, l08:ex:varsampling): one zero-order-hold step,
-`x(b) = e^{A(b-a)}x(a) + B_d(b-a)u(a)`, when `u` is held at `u(a)` on `[a, b)` and `x` solves
-`ẋ = Ax + Bu` on `[t₀, ∞)` with `t₀ ≤ a < b`. -/
-theorem sampled_step (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) {t₀ a b : ℝ}
-    (ha0 : t₀ ≤ a) (hab : a < b) (u : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ)
-    (hx : IsCTSolutionOn A B t₀ u x) (hhold : ∀ s, a ≤ s → s < b → u s = u a) :
-    x b = NormedSpace.exp ((b - a) • A) *ᵥ x a + sampledB A B (b - a) *ᵥ u a := by
-  set c := u a
-  have hxd : ∀ t ∈ Set.Ioo a b, HasDerivAt x (A *ᵥ x t + B *ᵥ c) t := by
-    intro t ht
-    have hev : u =ᶠ[𝓝 t] fun _ => c := by
-      filter_upwards [Ioo_mem_nhds ht.1 ht.2] with s hs
-      exact hhold s hs.1.le hs.2
-    have hcont : ContinuousWithinAt u (Set.Ici t₀) t :=
-      (continuousAt_const.congr hev.symm).continuousWithinAt
-    have := (hx.2 t (by linarith [ht.1]) hcont).hasDerivAt
-      (Ici_mem_nhds (by linarith [ht.1]))
-    rwa [hev.eq_of_nhds] at this
-  have hEd : ∀ i j s, HasDerivAt (fun s : ℝ => NormedSpace.exp (s • A) i j) ((NormedSpace.exp (s •
-      A) * A) i j) s :=
-    fun i j s => (entryCLM i j).hasFDerivAt.comp_hasDerivAt s (hasDerivAt_expm A s)
+/-- Helper (no book label, l07:thm:sampled): `B_d(h)c = ∫₀ʰ e^{As}Bc ds`. -/
+lemma sampledB_mulVec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) (h : ℝ)
+    (c : Fin m → ℝ) :
+    sampledB A B h *ᵥ c = ∫ s in (0)..h, (NormedSpace.exp (s • A) * B) *ᵥ c := by
+  have hM : Continuous fun s : ℝ => NormedSpace.exp (s • A) * B :=
+    (continuous_expm A).matrix_mul continuous_const
   ext i
-  let h : ℝ → ℝ := fun t =>
-    ∑ j, NormedSpace.exp ((b - t) • A) i j * x t j + ∑ j, sampledB A B (b - t) i j * c j
-  have hcont : ContinuousOn h (Set.Icc a b) := by
-    have hxc : ContinuousOn x (Set.Icc a b) :=
-      hx.1.mono fun t ht => le_trans ha0 ht.1
-    refine ContinuousOn.add (f := fun t => ∑ j, NormedSpace.exp ((b - t) • A) i j * x t j)
-      (g := fun t => ∑ j, sampledB A B (b - t) i j * c j)
-      (continuousOn_finsetSum _ fun j _ => ?_) (continuousOn_finsetSum _ fun j _ => ?_)
-    · exact ((((continuous_expm A).matrix_elem i j).comp
-        (continuous_const.sub continuous_id)).continuousOn).mul
-        ((continuous_apply j).comp_continuousOn hxc)
-    · exact (((continuous_iff_continuousAt.2 fun s =>
-        (hasDerivAt_sampledB_apply A B i j s).continuousAt).comp
-        (continuous_const.sub continuous_id)).mul continuous_const).continuousOn
-  have hderiv : ∀ t ∈ Set.Ioo a b, HasDerivAt h 0 t := by
-    intro t ht
-    have hxj := hasDerivAt_pi.1 (hxd t ht)
-    have hs := (hasDerivAt_id t).const_sub b
-    have h1 := HasDerivAt.fun_sum (u := Finset.univ) fun j _ =>
-      ((hEd i j (b - t)).comp t hs).mul (hxj j)
-    have h2 := HasDerivAt.fun_sum (u := Finset.univ) fun j _ =>
-      ((hasDerivAt_sampledB_apply A B i j (b - t)).comp t hs).mul_const (c j)
-    set E := NormedSpace.exp ((b - t) • A)
-    have e1 : ∑ j, (E * A) i j * x t j = (E *ᵥ (A *ᵥ x t)) i := by
-      rw [mulVec_mulVec]; rfl
-    have e2 : ∑ j, E i j * (A *ᵥ x t + B *ᵥ c) j = (E *ᵥ (A *ᵥ x t + B *ᵥ c)) i := rfl
-    have e3 : ∑ j, (E * B) i j * c j = (E *ᵥ (B *ᵥ c)) i := by
-      rw [mulVec_mulVec]; rfl
-    have hD : ∑ j, ((E * A) i j * -1 * x t j + E i j * (A *ᵥ x t + B *ᵥ c) j) +
-        ∑ j, (E * B) i j * -1 * c j = 0 := by
-      simp only [mul_neg, mul_one, neg_mul, Finset.sum_add_distrib, Finset.sum_neg_distrib]
-      rw [e1, e2, e3, mulVec_add]
-      simp only [Pi.add_apply]
-      ring
-    have h3 := h1.add h2
-    simp only [Function.comp_apply] at h3
-    rw [hD] at h3
-    exact h3
-  obtain ⟨ξ, -, hξ⟩ := exists_hasDerivAt_eq_slope h (fun _ => 0) hab hcont hderiv
-  have heq : h b = h a := by
-    have h0 : (h b - h a) / (b - a) = 0 := hξ.symm
-    rw [div_eq_zero_iff] at h0
-    rcases h0 with h0 | h0 <;> linarith
-  have hS0 : sampledB A B 0 = 0 := by
-    ext i j
-    simp [sampledB]
-  simp only [h, sub_self, expm_zero, hS0] at heq
-  simpa [mulVec, dotProduct, Matrix.one_apply] using heq
+  have h_proj := (ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin n => ℝ) i
+    ).intervalIntegral_comp_comm ((hM.matrix_mulVec continuous_const).intervalIntegrable
+      (μ := volume) (u := fun s => (NormedSpace.exp (s • A) * B) *ᵥ c) 0 h)
+  simp only [ContinuousLinearMap.proj_apply] at h_proj
+  rw [← h_proj]
+  simp only [mulVec, dotProduct, sampledB, Matrix.of_apply]
+  rw [intervalIntegral.integral_finsetSum fun j _ =>
+    ((hM.matrix_elem i j).intervalIntegrable 0 h).mul_const (c j)]
+  simp only [intervalIntegral.integral_mul_const]
 
-/-- `l07:thm:sampled` If `ẋ = Ax + Bu`, `y = Cx + Du` is driven by a zero-order-hold input with
-sampling period `T`, the samples satisfy the discrete-time LTI system
-`x((k+1)T) = A_d x(kT) + B_d u(kT)`, `y(kT) = C_d x(kT) + D_d u(kT)`, `k = 0, 1, 2, …`, with
-`A_d = e^{AT}`, `B_d = ∫₀ᵀ e^{As}B ds`, `C_d = C`, `D_d = D`.
-DECISION: `T > 0` (l07:def:zoh); initial time `0`; `x` a solution on `[0, ∞)`
-(`IsCTSolutionOn`), `y = Cx + Du` on `[0, ∞)`; the standing piecewise-continuity of `u` is kept
-as a hypothesis (it follows from the hold). -/
-private theorem sampled (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) (D : Matrix (Fin p) (Fin m) ℝ) (T : ℝ) (hT : 0 < T)
-    (u : ℝ → Fin m → ℝ) (hzoh : IsZOH T u) (hu : IsPiecewiseContinuous 0 u)
-    (x : ℝ → Fin n → ℝ) (hx : IsCTSolutionOn A B 0 u x) (y : ℝ → Fin p → ℝ)
-    (hy : ∀ t, 0 ≤ t → y t = C *ᵥ x t + D *ᵥ u t) :
-    (⟨NormedSpace.exp (T • A), sampledB A B T, C, D⟩ : DiscreteLTI (Fin n) (Fin m) (Fin p)
-        ℝ).IsTrajectory
-      (fun k : ℕ => u (k * T)) (fun k : ℕ => x (k * T)) ∧
-    (∀ k : ℕ, x ((k + 1) * T) = NormedSpace.exp (T • A) *ᵥ x (k * T) + sampledB A B T *ᵥ u (k * T))
-        ∧
-    ∀ k : ℕ, y (k * T) = C *ᵥ x (k * T) + D *ᵥ u (k * T) := by
-  -- the hold already makes `u` piecewise continuous; the hypothesis is not needed
-  have _ := hu
-  have key : ∀ k : ℕ,
-      x ((k + 1) * T) = NormedSpace.exp (T • A) *ᵥ x (k * T) + sampledB A B T *ᵥ u (k * T) := by
-    intro k
-    have hab : (k : ℝ) * T < (k + 1) * T := by nlinarith
-    have h := sampled_step A B (t₀ := 0) (by positivity) hab u x hx
-      (fun s h1 h2 => hzoh k s h1 h2)
-    rwa [show ((k : ℝ) + 1) * T - k * T = T by ring] at h
-  refine ⟨fun k => ?_, key, fun k => hy _ (by positivity)⟩
-  simpa using key k
+/-- One zero-order-hold step, `x(b) = e^{A(b-a)}x(a) + B_d(b-a)u(a)`, when `u` is held at `u(a)` on
+`[a, b)` and `x` is a trajectory of `sys` on `[t₀, ∞)` with `t₀ ≤ a < b`. -/
+theorem sampled_step {Y : Type*} [Fintype Y] {sys : ContinuousLTI (Fin n) (Fin m) Y ℝ} {t₀ a b : ℝ}
+    (ha0 : t₀ ≤ a) (hab : a < b) {u : ℝ → Fin m → ℝ} {x : ℝ → Fin n → ℝ}
+    (hx : sys.IsTrajectoryOn u x (Set.Ici t₀)) (hhold : ∀ s, a ≤ s → s < b → u s = u a) :
+    x b = NormedSpace.exp ((b - a) • sys.A) *ᵥ x a + sampledB sys.A sys.B (b - a) *ᵥ u a := by
+  calc x b
+    _ = NormedSpace.exp ((b - a) • sys.A) *ᵥ x a +
+          ∫ τ in a..b, NormedSpace.exp ((b - τ) • sys.A) *ᵥ (sys.B *ᵥ u τ) :=
+        (ContinuousLTV.eq_forcedResponse_of_isTrajectoryOn _ Set.ordConnected_Ici
+          (locallyIntegrableOn_const _) hx ha0 (ha0.trans hab.le)).trans
+          (ContinuousLTI.forcedResponse_toLTV _ u a (x a) b)
+    _ = NormedSpace.exp ((b - a) • sys.A) *ᵥ x a +
+          ∫ τ in a..b, (NormedSpace.exp ((b - τ) • sys.A) * sys.B) *ᵥ u a := by
+        rw [intervalIntegral.integral_congr_Ioo_of_le hab.le fun τ hτ => ?_]
+        simp only [hhold τ hτ.1.le hτ.2, mulVec_mulVec]
+    _ = NormedSpace.exp ((b - a) • sys.A) *ᵥ x a + sampledB sys.A sys.B (b - a) *ᵥ u a := by
+        rw [intervalIntegral.integral_comp_sub_left
+          (fun s => (NormedSpace.exp (s • sys.A) * sys.B) *ᵥ u a) b, sub_self, sampledB_mulVec]
 
 /-- Helper (no book label, l07:pro:Bd): powers of the block matrix `[A B; 0 0]`. -/
 lemma fromBlocks_zero_zero_pow_succ (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
@@ -3155,45 +2855,50 @@ theorem zero_mem_spectrum_complexify_of_det_eq_zero (A : Matrix (Fin 2) (Fin 2) 
 
 /-! ## The chapter 7 results (lane C), one theorem per part
 
-Each theorem below is one part of one of George's results above (`variation_of_constants`,
-`forced_t0`, `response`, `LTI.change_of_basis`, `similarity_invariance`, `invariants`), stated as
-he states it and proved from it. -/
+The variation-of-constants theorems are the solution theory of `ContinuousLTI` for
+piecewise-continuous inputs. Each of the other theorems below is one part of one of George's
+results above (`similarity_invariance`, `invariants`), stated as he states
+it and proved from it. -/
 
--- Variation of constants: the formula is a solution
+-- Variation of constants: the formula is a trajectory
 /-- For a piecewise-continuous input `u` on `[0, ∞)`, the variation-of-constants formula
-`x(t) = e^{At}x₀ + ∫₀ᵗ e^{A(t-τ)}Bu(τ) dτ` (`finalState A B t x₀ u`) solves `ẋ = Ax + Bu` on
-`[0, ∞)`: it is continuous there and has derivative `Ax(t) + Bu(t)` wherever `u` is continuous.
+`x(t) = e^{At}x₀ + ∫₀ᵗ e^{A(t-τ)}Bu(τ) dτ` (`finalState sys.A sys.B t x₀ u`) is a trajectory of
+`sys` on `[0, ∞)`. It is therefore continuous there and has derivative `Ax(t) + Bu(t)`
+wherever `u` is continuous (`ContinuousLTI.IsTrajectoryOn.hasDerivWithinAt`).
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 7.3. -/
-@[blueprint "thm:isCTSolutionOn-finalState"
-  (title := "Variation of constants: the formula is a solution")
-  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$,
+@[blueprint "thm:isTrajectoryOn-finalState"
+  (title := "Variation of constants: the formula is a trajectory")
+  (statement := /-- For an LTI system (\cref{def:continuousLTI}) with $n$ states, let
     $x_0 \in \mathbb{R}^n$, and let $u : \mathbb{R} \to \mathbb{R}^m$ be piecewise continuous on
     $[0, \infty)$ (\cref{def:isPiecewiseContinuous}). Then
     \[
     x(t) = e^{At}x_0 + \int_0^t e^{A(t-\tau)}Bu(\tau)\,d\tau
     \]
-    (\cref{def:finalState}) is a solution of $\dot x = Ax + Bu$ on $[0, \infty)$
-    (\cref{def:isCTSolutionOn}): $x$ is continuous on $[0, \infty)$ and
-    $\dot x(t) = Ax(t) + Bu(t)$ at every $t \ge 0$ at which $u$ is continuous.
+    (\cref{def:finalState}) is a trajectory (\cref{def:continuousLTV-isTrajectoryOn}) of the
+    system on $[0, \infty)$. In particular $x$ is continuous on $[0, \infty)$ and
+    $\dot x(t) = Ax(t) + Bu(t)$ at every $t \ge 0$ at which $u$ is continuous
+    (\cref{lem:continuousLTI-isTrajectoryOn-hasDerivWithinAt}).
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Theorem~7.3.
   -/)
-  (proof := /-- Write $x(t) = e^{At}\bigl(x_0 + G(t)\bigr)$ with
-    $G(t) = \int_0^t e^{-A\tau}Bu(\tau)\,d\tau$. A piecewise-continuous $u$ is bounded and
-    integrable on every $[0, T]$, so $G$ is continuous on $[0, \infty)$, and by the fundamental
-    theorem of calculus $\dot G(t) = e^{-At}Bu(t)$ wherever $u$ is continuous. The product rule
-    then gives
+  (proof := /-- A piecewise-continuous $u$ is locally integrable on $[0, \infty)$
+    (\cref{lem:isPiecewiseContinuous-locallyIntegrableOn}): apply
+    \cref{thm:isTrajectoryOn-timeInvariant} with $t_0 = 0$. The idea there is to write
+    $x(t) = e^{At}\bigl(x_0 + G(t)\bigr)$ with $G(t) = \int_0^t e^{-A\tau}Bu(\tau)\,d\tau$; the
+    product rule gives
     \[
     \dot x(t) = Ae^{At}\bigl(x_0 + G(t)\bigr) + e^{At}e^{-At}Bu(t) = Ax(t) + Bu(t) .
     \]
   -/)]
-theorem isCTSolutionOn_finalState (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (x₀ : Fin n → ℝ) (u : ℝ → Fin m → ℝ) (hu : IsPiecewiseContinuous 0 u) :
-    IsCTSolutionOn A B 0 u (fun t => finalState A B t x₀ u) :=
-  (variation_of_constants A B x₀ u hu).1.1
+theorem isTrajectoryOn_finalState {Y : Type*} [Fintype Y] [DecidableEq ι]
+    (sys : ContinuousLTI (Fin n) ι Y ℝ) (x₀ : Fin n → ℝ) {u : ℝ → ι → ℝ}
+    (hu : IsPiecewiseContinuous 0 u) :
+    sys.IsTrajectoryOn u (fun t => finalState sys.A sys.B t x₀ u) (Set.Ici 0) := by
+  simpa [finalState] using
+    sys.isTrajectoryOn Set.ordConnected_Ici hu.locallyIntegrableOn Set.self_mem_Ici x₀
 
 -- Variation of constants: the initial value
 /-- The variation-of-constants formula `x(t) = e^{At}x₀ + ∫₀ᵗ e^{A(t-τ)}Bu(τ) dτ` takes the value
@@ -3205,8 +2910,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (title := "Variation of constants: the initial value")
   (latexEnv := "lemma")
   (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$,
-    $x_0 \in \mathbb{R}^n$, and let $u : \mathbb{R} \to \mathbb{R}^m$ be piecewise continuous on
-    $[0, \infty)$ (\cref{def:isPiecewiseContinuous}), and let
+    $x_0 \in \mathbb{R}^n$, $u : \mathbb{R} \to \mathbb{R}^m$, and let
     \[
     x(t) = e^{At}x_0 + \int_0^t e^{A(t-\tau)}Bu(\tau)\,d\tau
     \]
@@ -3217,24 +2921,20 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)
   (proof := /-- $e^{A\cdot 0} = I$ and the integral over $[0, 0]$ is $0$. -/)]
 theorem finalState_zero (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (x₀ : Fin n → ℝ) (u : ℝ → Fin m → ℝ) (hu : IsPiecewiseContinuous 0 u) :
-    finalState A B 0 x₀ u = x₀ :=
-  (variation_of_constants A B x₀ u hu).1.2
+    (x₀ : Fin n → ℝ) (u : ℝ → Fin m → ℝ) : finalState A B 0 x₀ u = x₀ := by
+  simp [finalState]
 
--- Variation of constants: every solution is the formula
-/-- For a piecewise-continuous input `u` on `[0, ∞)`, every solution `x` of `ẋ = Ax + Bu` on
-`[0, ∞)` with `x(0) = x₀` is given by the variation-of-constants formula
-`x(t) = e^{At}x₀ + ∫₀ᵗ e^{A(t-τ)}Bu(τ) dτ` for every `t ≥ 0`.
+-- Variation of constants: every trajectory is the formula
+/-- Every trajectory `x` of an LTI system on `[0, ∞)` with `x(0) = x₀` is given by the
+variation-of-constants formula `x(t) = e^{At}x₀ + ∫₀ᵗ e^{A(t-τ)}Bu(τ) dτ` for every `t ≥ 0`.
+Nothing is asked of the input `u`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 7.3. -/
-@[blueprint "thm:eq-finalState-of-isCTSolutionOn"
+@[blueprint "thm:eq-finalState-of-isTrajectoryOn"
   (title := "Variation of constants: uniqueness")
-  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$,
-    $x_0 \in \mathbb{R}^n$, and let $u : \mathbb{R} \to \mathbb{R}^m$ be piecewise continuous on
-    $[0, \infty)$ (\cref{def:isPiecewiseContinuous}). If $x : \mathbb{R} \to \mathbb{R}^n$ is a
-    solution of $\dot x = Ax + Bu$ on $[0, \infty)$ (\cref{def:isCTSolutionOn}) with
-    $x(0) = x_0$, then
+  (statement := /-- If $x$ is a trajectory (\cref{def:continuousLTV-isTrajectoryOn}) of an LTI
+    system (\cref{def:continuousLTI}) on $[0, \infty)$ under $u$ with $x(0) = x_0$, then
     \[
     x(t) = e^{At}x_0 + \int_0^t e^{A(t-\tau)}Bu(\tau)\,d\tau \qquad \text{for all } t \ge 0
     \]
@@ -3243,350 +2943,101 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Theorem~7.3.
   -/)
-  (proof := /-- By \cref{thm:isCTSolutionOn-finalState} and \cref{thm:finalState-zero}, the
-    formula is a second solution $y$ with $y(0) = x_0$. Fix $T \ge 0$ and let $S$ be the finite
-    set of discontinuities of $u$ in $[0, T]$. The function
-    $\varphi(s) = e^{-As}\bigl(x(s) - y(s)\bigr)$ is continuous on $[0, T]$ and, by the product
-    rule, has derivative $e^{-As}\bigl(\dot x(s) - \dot y(s) - A(x(s) - y(s))\bigr) = 0$ off $S$.
-    A continuous function with zero derivative off a finite set is constant, so
-    $\varphi(T) = \varphi(0) = 0$; since $e^{-AT}$ is invertible, $x(T) = y(T)$. -/)]
-theorem eq_finalState_of_isCTSolutionOn (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (x₀ : Fin n → ℝ) (u : ℝ → Fin m → ℝ)
-    (hu : IsPiecewiseContinuous 0 u) (x : ℝ → Fin n → ℝ) (hx : IsCTSolutionOn A B 0 u x)
-    (hx₀ : x 0 = x₀) :
-    ∀ t, 0 ≤ t → x t = finalState A B t x₀ u :=
-  (variation_of_constants A B x₀ u hu).2 x hx hx₀
-
--- Response from an initial time t₀: the formula is a solution
-/-- For a piecewise-continuous input `u` on `[t₀, ∞)`, the formula
-`x(t) = e^{A(t-t₀)}x₀ + ∫_{t₀}^t e^{A(t-τ)}Bu(τ) dτ` solves `ẋ = Ax + Bu` on `[t₀, ∞)`.
-
-Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
-(1st ed.), Corollary 7.1. -/
-@[blueprint "thm:isCTSolutionOn-exp-sub-smul-mulVec-add-integral"
-  (title := "Response from $t_0$: the formula is a solution")
-  (latexEnv := "corollary")
-  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$,
-    $t_0 \in \mathbb{R}$, $x_0 \in \mathbb{R}^n$, and let $u : \mathbb{R} \to \mathbb{R}^m$ be
-    piecewise continuous on $[t_0, \infty)$ (\cref{def:isPiecewiseContinuous}). Then
-    \[
-    x(t) = e^{A(t-t_0)}x_0 + \int_{t_0}^t e^{A(t-\tau)}Bu(\tau)\,d\tau
-    \]
-    is a solution of $\dot x = Ax + Bu$ on $[t_0, \infty)$ (\cref{def:isCTSolutionOn}).
-
-    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Corollary~7.1.
-  -/)
-  (proof := /-- As in \cref{thm:isCTSolutionOn-finalState}, with $0$ replaced by $t_0$: write
-    $x(t) = e^{A(t-t_0)}\bigl(x_0 + \int_{t_0}^t e^{A(t_0-\tau)}Bu(\tau)\,d\tau\bigr)$ and
-    differentiate by the product rule and the fundamental theorem of calculus wherever $u$ is
-    continuous; continuity on $[t_0, \infty)$ comes from the continuity of the integral of a
-    function bounded on bounded intervals. -/)]
-theorem isCTSolutionOn_exp_sub_smul_mulVec_add_integral (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (t₀ : ℝ) (x₀ : Fin n → ℝ) (u : ℝ → Fin m → ℝ)
-    (hu : IsPiecewiseContinuous t₀ u) :
-    IsCTSolutionOn A B t₀ u (fun t => NormedSpace.exp ((t - t₀) • A) *ᵥ x₀ +
-      ∫ τ in t₀..t, NormedSpace.exp ((t - τ) • A) *ᵥ (B *ᵥ u τ)) :=
-  (forced_t0 A B t₀ x₀ u hu).1.1
-
--- Response from an initial time t₀: the initial value
-/-- The formula `x(t) = e^{A(t-t₀)}x₀ + ∫_{t₀}^t e^{A(t-τ)}Bu(τ) dτ` takes the value
-`x(t₀) = x₀`.
-
-Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
-(1st ed.), Corollary 7.1. -/
-@[blueprint "thm:exp-sub-smul-mulVec-add-integral-self"
-  (title := "Response from $t_0$: the initial value")
-  (latexEnv := "lemma")
-  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$,
-    $t_0 \in \mathbb{R}$, $x_0 \in \mathbb{R}^n$, and let $u : \mathbb{R} \to \mathbb{R}^m$ be
-    piecewise continuous on $[t_0, \infty)$ (\cref{def:isPiecewiseContinuous}). Let
-    \[
-    x(t) = e^{A(t-t_0)}x_0 + \int_{t_0}^t e^{A(t-\tau)}Bu(\tau)\,d\tau .
-    \]
-    Then $x(t_0) = x_0$.
-
-    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Corollary~7.1.
-  -/)
-  (proof := /-- $e^{A(t_0 - t_0)} = e^{0} = I$ and the integral over $[t_0, t_0]$ is $0$. -/)]
-theorem exp_sub_smul_mulVec_add_integral_self (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (t₀ : ℝ) (x₀ : Fin n → ℝ) (u : ℝ → Fin m → ℝ)
-    (hu : IsPiecewiseContinuous t₀ u) :
-    let x : ℝ → Fin n → ℝ := fun t => NormedSpace.exp ((t - t₀) • A) *ᵥ x₀ +
-      ∫ τ in t₀..t, NormedSpace.exp ((t - τ) • A) *ᵥ (B *ᵥ u τ)
-    x t₀ = x₀ :=
-  (forced_t0 A B t₀ x₀ u hu).1.2
-
--- Response from an initial time t₀: every solution is the formula
-/-- For a piecewise-continuous input `u` on `[t₀, ∞)`, every solution `x` of `ẋ = Ax + Bu` on
-`[t₀, ∞)` with `x(t₀) = x₀` is `x(t) = e^{A(t-t₀)}x₀ + ∫_{t₀}^t e^{A(t-τ)}Bu(τ) dτ` for every
-`t ≥ t₀`.
-
-Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
-(1st ed.), Corollary 7.1. -/
-@[blueprint "thm:eq-exp-sub-smul-mulVec-add-integral-of-isCTSolutionOn"
-  (title := "State response from an initial time $t_0$")
-  (latexEnv := "corollary")
-  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$,
-    $t_0 \in \mathbb{R}$, $x_0 \in \mathbb{R}^n$, and let $u : \mathbb{R} \to \mathbb{R}^m$ be
-    piecewise continuous on $[t_0, \infty)$ (\cref{def:isPiecewiseContinuous}). If
-    $x : \mathbb{R} \to \mathbb{R}^n$ is a solution of $\dot x = Ax + Bu$ on $[t_0, \infty)$
-    (\cref{def:isCTSolutionOn}) with $x(t_0) = x_0$, then
-    \[
-    x(t) = e^{A(t-t_0)}x_0 + \int_{t_0}^t e^{A(t-\tau)}Bu(\tau)\,d\tau,
-    \qquad t \ge t_0 .
-    \]
-
-    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Corollary~7.1.
-  -/)
-  (proof := /-- By \cref{thm:isCTSolutionOn-exp-sub-smul-mulVec-add-integral} and
-    \cref{thm:exp-sub-smul-mulVec-add-integral-self} the formula is a solution with the same
-    value $x_0$ at $t_0$. Two solutions on $[t_0, \infty)$ with the same value at $t_0$ agree on
-    $[t_0, \infty)$: as in \cref{thm:eq-finalState-of-isCTSolutionOn},
-    $s \mapsto e^{A(t_0 - s)}\bigl(x(s) - y(s)\bigr)$ is continuous with derivative $0$ off the
-    finitely many discontinuities of $u$ in $[t_0, T]$, hence constant and equal to $0$. -/)]
-theorem eq_exp_sub_smul_mulVec_add_integral_of_isCTSolutionOn (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (t₀ : ℝ) (x₀ : Fin n → ℝ) (u : ℝ → Fin m → ℝ)
-    (hu : IsPiecewiseContinuous t₀ u) (x : ℝ → Fin n → ℝ) (hx : IsCTSolutionOn A B t₀ u x)
-    (hx₀ : x t₀ = x₀) :
-    ∀ t, t₀ ≤ t → x t = NormedSpace.exp ((t - t₀) • A) *ᵥ x₀ +
-      ∫ τ in t₀..t, NormedSpace.exp ((t - τ) • A) *ᵥ (B *ᵥ u τ) :=
-  (forced_t0 A B t₀ x₀ u hu).2 x hx hx₀
+  (proof := /-- Every trajectory of a linear system is the forced response from its value at any
+    one time (\cref{thm:eq-forcedResponse-of-isTrajectoryOn}), which for constant $A$ and $B$ is
+    the formula (\cref{lem:forcedResponse-timeInvariant}); take the time $0$. -/)]
+theorem eq_finalState_of_isTrajectoryOn {Y : Type*} [Fintype Y] [DecidableEq ι]
+    {sys : ContinuousLTI (Fin n) ι Y ℝ} {x₀ : Fin n → ℝ} {u : ℝ → ι → ℝ} {x : ℝ → Fin n → ℝ}
+    (hx : sys.IsTrajectoryOn u x (Set.Ici 0)) (hx₀ : x 0 = x₀) :
+    ∀ t, 0 ≤ t → x t = finalState sys.A sys.B t x₀ u := by
+  intro t ht
+  have h := ContinuousLTV.eq_forcedResponse_of_isTrajectoryOn _ Set.ordConnected_Ici
+    (locallyIntegrableOn_const _) hx Set.self_mem_Ici ht
+  rw [h, ContinuousLTI.forcedResponse_toLTV, hx₀]
+  simp [finalState]
 
 -- Output response of a continuous-time LTI system
-/-- For `ẋ = Ax + Bu`, `y = Cx + Du`, `x(t₀) = x₀` with `u` piecewise continuous on `[t₀, ∞)`,
-the output is `y(t) = 𝒮(t₀, x₀, u)(t) = Ce^{A(t-t₀)}x₀ + ∫_{t₀}^t Ce^{A(t-τ)}Bu(τ) dτ + Du(t)`
-for every `t ≥ t₀`.
+/-- **The output along a trajectory**: on an interval containing `t₀`, the output of an LTI system
+along a trajectory `x` is
+`Ce^{A(t-t₀)}x(t₀) + ∫_{t₀}^t Ce^{A(t-τ)}Bu(τ) dτ + Du(t)`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 7.4. -/
-@[blueprint "thm:output-eq-of-isCTSolutionOn"
+@[blueprint "thm:continuousLTI-outputMap-eq-of-isTrajectoryOn"
   (title := "Output response of a continuous-time LTI system")
-  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$,
-    $C \in \mathbb{R}^{p\times n}$, $D \in \mathbb{R}^{p\times m}$, $t_0 \in \mathbb{R}$,
-    $x_0 \in \mathbb{R}^n$, and let $u : \mathbb{R} \to \mathbb{R}^m$ be piecewise continuous on
-    $[t_0, \infty)$ (\cref{def:isPiecewiseContinuous}). Let $x : \mathbb{R} \to \mathbb{R}^n$ be
-    a solution of $\dot x = Ax + Bu$ on $[t_0, \infty)$ (\cref{def:isCTSolutionOn}) with
-    $x(t_0) = x_0$, and let $y : \mathbb{R} \to \mathbb{R}^p$ satisfy $y(t) = Cx(t) + Du(t)$ for
-    all $t \ge t_0$. Then for all $t \ge t_0$
+  (statement := /-- Let $x$ be a trajectory (\cref{def:continuousLTV-isTrajectoryOn}) of an LTI
+    system (\cref{def:continuousLTI}) under $u$ on an interval $I$, and let $t_0, t \in I$.  Then
+    the output $y(t) = Cx(t) + Du(t)$ is
     \[
-    y(t) = \mathcal S(t_0, x_0, u)(t)
-    = Ce^{A(t-t_0)}x_0 + \int_{t_0}^t Ce^{A(t-\tau)}Bu(\tau)\,d\tau + Du(t) .
+    y(t) = Ce^{A(t-t_0)}x(t_0) + \int_{t_0}^t Ce^{A(t-\tau)}Bu(\tau)\,d\tau + Du(t) .
     \]
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Theorem~7.4.
   -/)
-  (proof := /-- By \cref{thm:eq-exp-sub-smul-mulVec-add-integral-of-isCTSolutionOn},
-    $x(t) = e^{A(t-t_0)}x_0 + \int_{t_0}^t e^{A(t-\tau)}Bu(\tau)\,d\tau$. Multiply by $C$, move
-    the constant matrix $C$ inside the integral (the integrand is integrable on $[t_0, t]$), and
-    add $Du(t)$. -/)]
-theorem output_eq_of_isCTSolutionOn (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) (D : Matrix (Fin p) (Fin m) ℝ)
-    (t₀ : ℝ) (x₀ : Fin n → ℝ) (u : ℝ → Fin m → ℝ) (hu : IsPiecewiseContinuous t₀ u)
-    (x : ℝ → Fin n → ℝ) (y : ℝ → Fin p → ℝ) (hx : IsCTSolutionOn A B t₀ u x) (hx₀ : x t₀ = x₀)
-    (hy : ∀ t, t₀ ≤ t → y t = C *ᵥ x t + D *ᵥ u t) :
-    ∀ t, t₀ ≤ t → y t = C *ᵥ (NormedSpace.exp ((t - t₀) • A) *ᵥ x₀) +
-      (∫ τ in t₀..t, C *ᵥ (NormedSpace.exp ((t - τ) • A) *ᵥ (B *ᵥ u τ))) + D *ᵥ u t :=
-  fun t ht => (response A B C D t₀ x₀ u hu x y hx hx₀ hy t ht).2
+  (proof := /-- The trajectory is the forced response from $x(t_0)$
+    (\cref{thm:eq-forcedResponse-of-isTrajectoryOn}, \cref{lem:forcedResponse-timeInvariant}),
+    $x(t) = e^{A(t-t_0)}x(t_0) + \int_{t_0}^t e^{A(t-\tau)}Bu(\tau)\,d\tau$. Multiply by $C$, move
+    the constant matrix $C$ inside the integral and add $Du(t)$. The integrand is integrable
+    between $t_0$ and $t$ because $Bu$ is, there being a trajectory
+    (\cref{lem:continuousLTV-isTrajectoryOn-intervalIntegrable-input}). -/)]
+theorem ContinuousLTI.outputMap_eq_of_isTrajectoryOn {Y : Type*} [Fintype Y] [DecidableEq ι]
+    [DecidableEq κ] {sys : ContinuousLTI κ ι Y ℝ} {u : ℝ → ι → ℝ} {x : ℝ → κ → ℝ} {I : Set ℝ}
+    (hI : I.OrdConnected) (hx : sys.IsTrajectoryOn u x I) {t₀ t : ℝ} (ht₀ : t₀ ∈ I) (ht : t ∈ I) :
+    sys.outputMap u t (x t) = sys.C *ᵥ (NormedSpace.exp ((t - t₀) • sys.A) *ᵥ x t₀) +
+      (∫ τ in t₀..t, sys.C *ᵥ (NormedSpace.exp ((t - τ) • sys.A) *ᵥ (sys.B *ᵥ u τ))) +
+        sys.D *ᵥ u t := by
+  have hBu : IntervalIntegrable (fun τ => sys.B *ᵥ u τ) volume t₀ t :=
+    ContinuousLTV.IsTrajectoryOn.intervalIntegrable_input hI (locallyIntegrableOn_const _) hx ht₀ ht
+  have h_int := intervalIntegrable_mulVec (M := fun τ => NormedSpace.exp ((t - τ) • sys.A))
+    ((continuous_expm sys.A).comp (continuous_const.sub continuous_id)) hBu
+  have hC : sys.C *ᵥ (∫ τ in t₀..t, NormedSpace.exp ((t - τ) • sys.A) *ᵥ (sys.B *ᵥ u τ)) =
+      ∫ τ in t₀..t, sys.C *ᵥ (NormedSpace.exp ((t - τ) • sys.A) *ᵥ (sys.B *ᵥ u τ)) :=
+    (sys.C.toCLM.intervalIntegral_comp_comm h_int).symm
+  rw [ContinuousLTV.eq_forcedResponse_of_isTrajectoryOn _ hI (locallyIntegrableOn_const _) hx ht₀
+    ht, ContinuousLTI.forcedResponse_toLTV, ← hC, ← mulVec_add]
+  rfl
 
--- Change of state variables: z = Px solves the transformed equation
-/-- Let `P` be invertible. If `x` solves `ẋ = Ax + Bu` on `[t₀, ∞)` (with `y = Cx + Du` and
-`x(t₀) = x₀`), then `z = Px` solves `ż = Âz + B̂u` on `[t₀, ∞)`, where `Â = PAP⁻¹`, `B̂ = PB`.
+-- Linear change of coordinates: the response
+/-- **The response in the new coordinates**: for `P` invertible, the forced response of the system
+in the coordinates `z = P x` from `P x₀` is `P` times the forced response of the original system
+from `x₀`. -/
+@[blueprint "lem:continuousLTI-forcedResponse-linearChangeOfCoordinates"
+  (title := "The forced response under a linear change of coordinates")
+  (latexEnv := "lemma")
+  (statement := /-- Let $P$ be invertible.  The forced response (\cref{def:forcedResponse}) of the
+    LTI system in the coordinates $z = Px$ (\cref{def:continuousLTI-linearChangeOfCoordinates})
+    from $Px_0$ at time $t_0$ is $P$ times the forced response of the original system from
+    $x_0$. -/)
+  (proof := /-- $e^{PAP^{-1}s} = Pe^{As}P^{-1}$ for every $s$, so the integrand of the new response
+    is $P$ times the original one; $P$ is an isomorphism, so it commutes with the integral. -/)]
+theorem ContinuousLTI.forcedResponse_linearChangeOfCoordinates {Y : Type*} [Fintype Y]
+    [DecidableEq ι] [DecidableEq κ] (sys : ContinuousLTI κ ι Y ℝ) {P : Matrix κ κ ℝ}
+    (hP : IsUnit P.det) (u : ℝ → ι → ℝ) (t₀ : ℝ) (x₀ : κ → ℝ) (t : ℝ) :
+    (sys.linearChangeOfCoordinates P).toLTV.forcedResponse u t₀ (P *ᵥ x₀) t =
+      P *ᵥ sys.toLTV.forcedResponse u t₀ x₀ t := by
+  have hexp : ∀ (s : ℝ) (v : κ → ℝ), NormedSpace.exp (s • (P * sys.A * P⁻¹)) *ᵥ (P *ᵥ v) =
+      P *ᵥ (NormedSpace.exp (s • sys.A) *ᵥ v) := fun s v => by
+    rw [show s • (P * sys.A * P⁻¹) = P * (s • sys.A) * P⁻¹ by simp,
+      Matrix.exp_conj _ _ ((Matrix.isUnit_iff_isUnit_det P).2 hP)]
+    simp only [mulVec_mulVec, Matrix.mul_assoc, Matrix.nonsing_inv_mul _ hP, Matrix.mul_one]
+  simp only [ContinuousLTI.forcedResponse_toLTV, ContinuousLTI.linearChangeOfCoordinates_A,
+    ContinuousLTI.linearChangeOfCoordinates_B, ← mulVec_mulVec _ P sys.B, hexp, mulVec_add,
+    mulVec_intervalIntegral P hP]
+
+/-- **The response map does not depend on the coordinates**: for `P` invertible, the system in the
+coordinates `z = P x` started at `P x₀` has the output of the original system started at `x₀`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Proposition 7.5. -/
-@[blueprint "thm:isCTSolutionOn-conj-mulVec"
-  (title := "Change of state variables: $z = Px$ solves the new equation")
+@[blueprint "thm:continuousLTI-outputMap-forcedResponse-linearChangeOfCoordinates"
+  (title := "The response map is unchanged by a linear change of coordinates")
   (latexEnv := "lemma")
-  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$,
-    $C \in \mathbb{R}^{p\times n}$, $D \in \mathbb{R}^{p\times m}$, let $P \in \mathbb{R}^{n\times
-    n}$ be invertible, $t_0 \in \mathbb{R}$, and let $u : \mathbb{R} \to \mathbb{R}^m$ be
-    piecewise continuous on $[t_0, \infty)$ (\cref{def:isPiecewiseContinuous}). Let
-    $x_0 \in \mathbb{R}^n$, let $x : \mathbb{R} \to \mathbb{R}^n$ be a solution of
-    $\dot x = Ax + Bu$ on $[t_0, \infty)$ (\cref{def:isCTSolutionOn}) with $x(t_0) = x_0$, and let
-    $y : \mathbb{R} \to \mathbb{R}^p$ satisfy $y(t) = Cx(t) + Du(t)$ for all $t \ge t_0$. Then
-    $z(t) = Px(t)$ is a solution of
-    \[
-    \dot z = \hat A z + \hat B u \quad \text{on } [t_0, \infty), \qquad
-    \hat A = PAP^{-1}, \quad \hat B = PB .
-    \]
-
-    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Proposition~7.5.
-  -/)
-  (proof := /-- $z = Px$ is continuous on $[t_0, \infty)$ because $x$ is. Since $P$ is constant,
-    wherever $u$ is continuous $\dot z = P\dot x = P(Ax + Bu) = PAP^{-1}(Px) + PBu
-    = \hat Az + \hat Bu$. -/)]
-theorem isCTSolutionOn_conj_mulVec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) (D : Matrix (Fin p) (Fin m) ℝ)
-    (P : Matrix (Fin n) (Fin n) ℝ) (hP : IsUnit P.det) (t₀ : ℝ) (u : ℝ → Fin m → ℝ)
-    (hu : IsPiecewiseContinuous t₀ u) (x₀ : Fin n → ℝ) (x : ℝ → Fin n → ℝ)
-    (y : ℝ → Fin p → ℝ) (hx : IsCTSolutionOn A B t₀ u x)
-    (hy : ∀ t, t₀ ≤ t → y t = C *ᵥ x t + D *ᵥ u t) (hx₀ : x t₀ = x₀) :
-    IsCTSolutionOn (P * A * P⁻¹) (P * B) t₀ u (fun t => P *ᵥ x t) :=
-  ((LTI.change_of_basis A B C D P hP t₀ u hu).1 x₀ x y hx hy hx₀).1
-
--- Change of state variables: the output in the new coordinates
-/-- Let `P` be invertible. If `x` solves `ẋ = Ax + Bu` on `[t₀, ∞)`, `x(t₀) = x₀`, and
-`y = Cx + Du` on `[t₀, ∞)`, then `y = Ĉz + D̂u` on `[t₀, ∞)` for `z = Px`, where `Ĉ = CP⁻¹`,
-`D̂ = D`.
-
-Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
-(1st ed.), Proposition 7.5. -/
-@[blueprint "thm:output-eq-conj-mulVec"
-  (title := "Change of state variables: the output in the new coordinates")
-  (latexEnv := "lemma")
-  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$,
-    $C \in \mathbb{R}^{p\times n}$, $D \in \mathbb{R}^{p\times m}$, let $P \in \mathbb{R}^{n\times
-    n}$ be invertible, $t_0 \in \mathbb{R}$, and let $u : \mathbb{R} \to \mathbb{R}^m$ be
-    piecewise continuous on $[t_0, \infty)$ (\cref{def:isPiecewiseContinuous}). Let
-    $x_0 \in \mathbb{R}^n$, let $x : \mathbb{R} \to \mathbb{R}^n$ be a solution of
-    $\dot x = Ax + Bu$ on $[t_0, \infty)$ (\cref{def:isCTSolutionOn}) with $x(t_0) = x_0$, and let
-    $y : \mathbb{R} \to \mathbb{R}^p$ satisfy $y(t) = Cx(t) + Du(t)$ for all $t \ge t_0$. Then,
-    with $\hat C = CP^{-1}$ and $\hat D = D$,
-    \[
-    y(t) = \hat C\bigl(Px(t)\bigr) + \hat D u(t) \qquad \text{for all } t \ge t_0 .
-    \]
-
-    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Proposition~7.5.
-  -/)
-  (proof := /-- $CP^{-1}(Px(t)) = Cx(t)$ because $P^{-1}P = I$. -/)]
-theorem output_eq_conj_mulVec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) (D : Matrix (Fin p) (Fin m) ℝ)
-    (P : Matrix (Fin n) (Fin n) ℝ) (hP : IsUnit P.det) (t₀ : ℝ) (u : ℝ → Fin m → ℝ)
-    (hu : IsPiecewiseContinuous t₀ u) (x₀ : Fin n → ℝ) (x : ℝ → Fin n → ℝ)
-    (y : ℝ → Fin p → ℝ) (hx : IsCTSolutionOn A B t₀ u x)
-    (hy : ∀ t, t₀ ≤ t → y t = C *ᵥ x t + D *ᵥ u t) (hx₀ : x t₀ = x₀) :
-    ∀ t, t₀ ≤ t → y t = (C * P⁻¹) *ᵥ (P *ᵥ x t) + D *ᵥ u t :=
-  ((LTI.change_of_basis A B C D P hP t₀ u hu).1 x₀ x y hx hy hx₀).2.1
-
--- Change of state variables: x = P⁻¹z solves the original equation
-/-- Let `P` be invertible. If `z` solves the transformed equation `ż = Âz + B̂u` on `[t₀, ∞)`
-(`Â = PAP⁻¹`, `B̂ = PB`, with `y = Ĉz + D̂u` and `z(t₀) = Px₀`), then `x = P⁻¹z` solves
-`ẋ = Ax + Bu` on `[t₀, ∞)`.
-
-Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
-(1st ed.), Proposition 7.5. -/
-@[blueprint "thm:isCTSolutionOn-inv-mulVec-of-conj"
-  (title := "Change of state variables: $x = P^{-1}z$ solves the original equation")
-  (latexEnv := "lemma")
-  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$,
-    $C \in \mathbb{R}^{p\times n}$, $D \in \mathbb{R}^{p\times m}$, let $P \in \mathbb{R}^{n\times
-    n}$ be invertible, $t_0 \in \mathbb{R}$, and let $u : \mathbb{R} \to \mathbb{R}^m$ be
-    piecewise continuous on $[t_0, \infty)$ (\cref{def:isPiecewiseContinuous}). Write
-    $\hat A = PAP^{-1}$, $\hat B = PB$, $\hat C = CP^{-1}$, $\hat D = D$. Let
-    $x_0 \in \mathbb{R}^n$, let $z : \mathbb{R} \to \mathbb{R}^n$ be a solution of
-    $\dot z = \hat Az + \hat Bu$ on $[t_0, \infty)$ (\cref{def:isCTSolutionOn}) with
-    $z(t_0) = Px_0$, and let $y : \mathbb{R} \to \mathbb{R}^p$ satisfy
-    $y(t) = \hat Cz(t) + \hat Du(t)$ for all $t \ge t_0$. Then $x(t) = P^{-1}z(t)$ is a solution
-    of $\dot x = Ax + Bu$ on $[t_0, \infty)$.
-
-    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Proposition~7.5.
-  -/)
-  (proof := /-- $x = P^{-1}z$ is continuous on $[t_0, \infty)$ because $z$ is, and wherever $u$
-    is continuous $\dot x = P^{-1}\dot z = P^{-1}(PAP^{-1}z + PBu) = A(P^{-1}z) + Bu$. -/)]
-theorem isCTSolutionOn_inv_mulVec_of_conj (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) (D : Matrix (Fin p) (Fin m) ℝ)
-    (P : Matrix (Fin n) (Fin n) ℝ) (hP : IsUnit P.det) (t₀ : ℝ) (u : ℝ → Fin m → ℝ)
-    (hu : IsPiecewiseContinuous t₀ u) (x₀ : Fin n → ℝ) (z : ℝ → Fin n → ℝ)
-    (y : ℝ → Fin p → ℝ) (hz : IsCTSolutionOn (P * A * P⁻¹) (P * B) t₀ u z)
-    (hy : ∀ t, t₀ ≤ t → y t = (C * P⁻¹) *ᵥ z t + D *ᵥ u t) (hz₀ : z t₀ = P *ᵥ x₀) :
-    IsCTSolutionOn A B t₀ u (fun t => P⁻¹ *ᵥ z t) :=
-  ((LTI.change_of_basis A B C D P hP t₀ u hu).2.1 x₀ z y hz hy hz₀).1
-
--- Change of state variables: the output in the original coordinates
-/-- Let `P` be invertible. If `z` solves `ż = Âz + B̂u` on `[t₀, ∞)` (`Â = PAP⁻¹`, `B̂ = PB`),
-`z(t₀) = Px₀`, and `y = Ĉz + D̂u` on `[t₀, ∞)` (`Ĉ = CP⁻¹`, `D̂ = D`), then `y = Cx + Du` on
-`[t₀, ∞)` for `x = P⁻¹z`.
-
-Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
-(1st ed.), Proposition 7.5. -/
-@[blueprint "thm:output-eq-inv-mulVec-of-conj"
-  (title := "Change of state variables: the output in the original coordinates")
-  (latexEnv := "lemma")
-  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$,
-    $C \in \mathbb{R}^{p\times n}$, $D \in \mathbb{R}^{p\times m}$, let $P \in \mathbb{R}^{n\times
-    n}$ be invertible, $t_0 \in \mathbb{R}$, and let $u : \mathbb{R} \to \mathbb{R}^m$ be
-    piecewise continuous on $[t_0, \infty)$ (\cref{def:isPiecewiseContinuous}). Write
-    $\hat A = PAP^{-1}$, $\hat B = PB$, $\hat C = CP^{-1}$, $\hat D = D$. Let
-    $x_0 \in \mathbb{R}^n$, let $z : \mathbb{R} \to \mathbb{R}^n$ be a solution of
-    $\dot z = \hat Az + \hat Bu$ on $[t_0, \infty)$ (\cref{def:isCTSolutionOn}) with
-    $z(t_0) = Px_0$, and let $y : \mathbb{R} \to \mathbb{R}^p$ satisfy
-    $y(t) = \hat Cz(t) + \hat Du(t)$ for all $t \ge t_0$. Then
-    \[
-    y(t) = C\bigl(P^{-1}z(t)\bigr) + Du(t) \qquad \text{for all } t \ge t_0 .
-    \]
-
-    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Proposition~7.5.
-  -/)
-  (proof := /-- $\hat Cz(t) = CP^{-1}z(t) = C\bigl(P^{-1}z(t)\bigr)$ and $\hat D = D$. -/)]
-theorem output_eq_inv_mulVec_of_conj (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) (D : Matrix (Fin p) (Fin m) ℝ)
-    (P : Matrix (Fin n) (Fin n) ℝ) (hP : IsUnit P.det) (t₀ : ℝ) (u : ℝ → Fin m → ℝ)
-    (hu : IsPiecewiseContinuous t₀ u) (x₀ : Fin n → ℝ) (z : ℝ → Fin n → ℝ)
-    (y : ℝ → Fin p → ℝ) (hz : IsCTSolutionOn (P * A * P⁻¹) (P * B) t₀ u z)
-    (hy : ∀ t, t₀ ≤ t → y t = (C * P⁻¹) *ᵥ z t + D *ᵥ u t) (hz₀ : z t₀ = P *ᵥ x₀) :
-    ∀ t, t₀ ≤ t → y t = C *ᵥ (P⁻¹ *ᵥ z t) + D *ᵥ u t :=
-  ((LTI.change_of_basis A B C D P hP t₀ u hu).2.1 x₀ z y hz hy hz₀).2.1
-
--- Change of state variables: the initial state in the original coordinates
-/-- Let `P` be invertible. If `z` solves `ż = Âz + B̂u` on `[t₀, ∞)` (`Â = PAP⁻¹`, `B̂ = PB`,
-with `y = Ĉz + D̂u`) and `z(t₀) = Px₀`, then `x = P⁻¹z` starts at `x(t₀) = x₀`.
-
-Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
-(1st ed.), Proposition 7.5. -/
-@[blueprint "thm:inv-mulVec-eq-of-conj"
-  (title := "Change of state variables: the initial state in the original coordinates")
-  (latexEnv := "lemma")
-  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$,
-    $C \in \mathbb{R}^{p\times n}$, $D \in \mathbb{R}^{p\times m}$, let $P \in \mathbb{R}^{n\times
-    n}$ be invertible, $t_0 \in \mathbb{R}$, and let $u : \mathbb{R} \to \mathbb{R}^m$ be
-    piecewise continuous on $[t_0, \infty)$ (\cref{def:isPiecewiseContinuous}). Write
-    $\hat A = PAP^{-1}$, $\hat B = PB$, $\hat C = CP^{-1}$, $\hat D = D$. Let
-    $x_0 \in \mathbb{R}^n$, let $z : \mathbb{R} \to \mathbb{R}^n$ be a solution of
-    $\dot z = \hat Az + \hat Bu$ on $[t_0, \infty)$ (\cref{def:isCTSolutionOn}) with
-    $z(t_0) = Px_0$, and let $y : \mathbb{R} \to \mathbb{R}^p$ satisfy
-    $y(t) = \hat Cz(t) + \hat Du(t)$ for all $t \ge t_0$. Then $P^{-1}z(t_0) = x_0$.
-
-    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
-    Proposition~7.5.
-  -/)
-  (proof := /-- $P^{-1}z(t_0) = P^{-1}Px_0 = x_0$. -/)]
-theorem inv_mulVec_eq_of_conj (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) (D : Matrix (Fin p) (Fin m) ℝ)
-    (P : Matrix (Fin n) (Fin n) ℝ) (hP : IsUnit P.det) (t₀ : ℝ) (u : ℝ → Fin m → ℝ)
-    (hu : IsPiecewiseContinuous t₀ u) (x₀ : Fin n → ℝ) (z : ℝ → Fin n → ℝ)
-    (y : ℝ → Fin p → ℝ) (hz : IsCTSolutionOn (P * A * P⁻¹) (P * B) t₀ u z)
-    (hy : ∀ t, t₀ ≤ t → y t = (C * P⁻¹) *ᵥ z t + D *ᵥ u t) (hz₀ : z t₀ = P *ᵥ x₀) :
-    P⁻¹ *ᵥ z t₀ = x₀ :=
-  ((LTI.change_of_basis A B C D P hP t₀ u hu).2.1 x₀ z y hz hy hz₀).2.2
-
--- Change of state variables: the response map is unchanged
-/-- Let `P` be invertible and `Â = PAP⁻¹`, `B̂ = PB`, `Ĉ = CP⁻¹`, `D̂ = D`. The response maps
-agree, `𝒮̂(t₀, Px₀, u)(t) = 𝒮(t₀, x₀, u)(t)` for every `x₀` and `t ≥ t₀`:
-`Ĉe^{Â(t-t₀)}Px₀ + ∫_{t₀}^t Ĉe^{Â(t-τ)}B̂u(τ) dτ + D̂u(t) =
-Ce^{A(t-t₀)}x₀ + ∫_{t₀}^t Ce^{A(t-τ)}Bu(τ) dτ + Du(t)`.
-
-Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
-(1st ed.), Proposition 7.5. -/
-@[blueprint "thm:response-conj-eq"
-  (title := "Change of state variables: the response map is unchanged")
-  (latexEnv := "lemma")
-  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$,
-    $C \in \mathbb{R}^{p\times n}$, $D \in \mathbb{R}^{p\times m}$, let $P \in \mathbb{R}^{n\times
-    n}$ be invertible, $t_0 \in \mathbb{R}$, and let $u : \mathbb{R} \to \mathbb{R}^m$ be
-    piecewise continuous on $[t_0, \infty)$ (\cref{def:isPiecewiseContinuous}). Write
-    $\hat A = PAP^{-1}$, $\hat B = PB$, $\hat C = CP^{-1}$, $\hat D = D$, and let
-    $\mathcal S$, $\hat{\mathcal S}$ be the response maps of $(A, B, C, D)$ and
-    $(\hat A, \hat B, \hat C, \hat D)$,
-    $\mathcal S(t_0, x_0, u)(t) = Ce^{A(t-t_0)}x_0 + \int_{t_0}^t Ce^{A(t-\tau)}Bu(\tau)\,d\tau +
-    Du(t)$. Then for every $x_0 \in \mathbb{R}^n$ and every $t \ge t_0$
+  (statement := /-- Let $P$ be invertible, and let
+    $\mathcal S(t_0, x_0, u)(t) = Cx(t) + Du(t)$, with $x$ the forced response
+    (\cref{def:forcedResponse}) from $x_0$ at time $t_0$, be the response map of an LTI system.  The
+    response map $\hat{\mathcal S}$ of the system in the coordinates $z = Px$
+    (\cref{def:continuousLTI-linearChangeOfCoordinates}) satisfies
     \[
     \hat{\mathcal S}(t_0, Px_0, u)(t) = \mathcal S(t_0, x_0, u)(t) .
     \]
@@ -3594,22 +3045,16 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Proposition~7.5.
   -/)
-  (proof := /-- Since $e^{\hat As} = Pe^{As}P^{-1}$ for every $s$ (\cref{thm:exp-smul-conj}),
-    $\hat Ce^{\hat As}Pv = CP^{-1}Pe^{As}P^{-1}Pv = Ce^{As}v$ for every $v$. Apply this with
-    $v = x_0$, $s = t - t_0$ in the first term and with $v = Bu(\tau)$, $s = t - \tau$ (note
-    $\hat Bu(\tau) = P\,Bu(\tau)$) inside the integral; the feedthrough terms are equal since
-    $\hat D = D$. -/)]
-theorem response_conj_eq (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
-    (C : Matrix (Fin p) (Fin n) ℝ) (D : Matrix (Fin p) (Fin m) ℝ)
-    (P : Matrix (Fin n) (Fin n) ℝ) (hP : IsUnit P.det) (t₀ : ℝ) (u : ℝ → Fin m → ℝ)
-    (hu : IsPiecewiseContinuous t₀ u) (x₀ : Fin n → ℝ) (t : ℝ) (ht : t₀ ≤ t) :
-    (C * P⁻¹) *ᵥ (NormedSpace.exp ((t - t₀) • (P * A * P⁻¹)) *ᵥ (P *ᵥ x₀)) +
-        (∫ τ in t₀..t,
-          (C * P⁻¹) *ᵥ (NormedSpace.exp ((t - τ) • (P * A * P⁻¹)) *ᵥ ((P * B) *ᵥ u τ))) +
-        D *ᵥ u t =
-      C *ᵥ (NormedSpace.exp ((t - t₀) • A) *ᵥ x₀) +
-        (∫ τ in t₀..t, C *ᵥ (NormedSpace.exp ((t - τ) • A) *ᵥ (B *ᵥ u τ))) + D *ᵥ u t :=
-  (LTI.change_of_basis A B C D P hP t₀ u hu).2.2 x₀ t ht
+  (proof := /-- The new response is $P$ times the original one
+    (\cref{lem:continuousLTI-forcedResponse-linearChangeOfCoordinates}), and the output at $Px$ is
+    the original output at $x$ (\cref{thm:continuousLTI-outputMap-linearChangeOfCoordinates}). -/)]
+theorem ContinuousLTI.outputMap_forcedResponse_linearChangeOfCoordinates {Y : Type*} [Fintype Y]
+    [DecidableEq ι] [DecidableEq κ] (sys : ContinuousLTI κ ι Y ℝ) {P : Matrix κ κ ℝ}
+    (hP : IsUnit P.det) (u : ℝ → ι → ℝ) (t₀ : ℝ) (x₀ : κ → ℝ) (t : ℝ) :
+    (sys.linearChangeOfCoordinates P).outputMap u t
+        ((sys.linearChangeOfCoordinates P).toLTV.forcedResponse u t₀ (P *ᵥ x₀) t) =
+      sys.outputMap u t (sys.toLTV.forcedResponse u t₀ x₀ t) := by
+  rw [sys.forcedResponse_linearChangeOfCoordinates hP, sys.outputMap_linearChangeOfCoordinates hP]
 
 -- Similarity invariance: the characteristic polynomial at every complex λ
 /-- Let `Â = PAP⁻¹` with `P` invertible. Then `χ_Â(λ) = χ_A(λ)` for every complex `λ` (the
@@ -3993,30 +3438,19 @@ Each theorem below is one part of one of George's results above, stated as he st
 proved from it. -/
 
 -- Sampled-data system: the state
-/-- If `ẋ = Ax + Bu`, `y = Cx + Du` on `[0, ∞)` is driven by an input `u` generated by a
-zero-order hold with sampling period `T > 0`, the samples `x(kT)` are a trajectory, under the
-input samples `u(kT)`, of the discrete-time LTI system with matrices `A_d = e^{AT}`,
-`B_d = ∫₀ᵀ e^{As}B ds`, `C_d = C`, `D_d = D`: `x((k+1)T) = A_d x(kT) + B_d u(kT)` for every
-`k = 0, 1, 2, …`.
+/-- **The samples of a trajectory are a trajectory of the sampled-data system**: if the input `u` of
+an LTI system is generated by a zero-order hold with sampling period `T > 0` and `x` is a trajectory
+on `[0, ∞)`, then `x((k+1)T) = A_d x(kT) + B_d u(kT)` for every `k = 0, 1, 2, …`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 7.6. -/
-@[blueprint "thm:isTrajectory-sampled-of-isZOH"
+@[blueprint "thm:continuousLTI-isTrajectory-sampled"
   (title := "Sampled-data system: the state")
-  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$,
-    $C \in \mathbb{R}^{p\times n}$, $D \in \mathbb{R}^{p\times m}$ and $T > 0$. Let
-    $u : \mathbb{R} \to \mathbb{R}^m$ be generated by a zero-order hold with sampling period $T$
-    (\cref{def:isZOH}) and piecewise continuous on $[0, \infty)$
-    (\cref{def:isPiecewiseContinuous}), let $x : \mathbb{R} \to \mathbb{R}^n$ be a solution of
-    $\dot x = Ax + Bu$ on $[0, \infty)$ (\cref{def:isCTSolutionOn}), and let
-    $y : \mathbb{R} \to \mathbb{R}^p$ satisfy $y(t) = Cx(t) + Du(t)$ for all $t \ge 0$. Then the
-    sequence $k \mapsto x(kT)$ is a trajectory (\cref{def:discreteLTV-isTrajectory},
-    \cref{def:discreteLTI-toLTV}), under the input $k \mapsto u(kT)$, of the discrete-time LTI
-    system (\cref{def:discreteLTI}) with matrices
-    \[
-    A_d = e^{AT}, \qquad B_d = \int_0^T e^{As}B\,ds, \qquad C_d = C, \qquad D_d = D
-    \]
-    ($B_d$ as in \cref{def:sampledB}), that is,
+  (statement := /-- Let $T > 0$, let $u$ be generated by a zero-order hold with sampling period $T$
+    (\cref{def:isZOH}), and let $x$ be a trajectory (\cref{def:continuousLTV-isTrajectoryOn}) of an
+    LTI system (\cref{def:continuousLTI}) under $u$ on $[0, \infty)$. Then the sequence
+    $k \mapsto x(kT)$ is a trajectory (\cref{def:discreteLTV-isTrajectory}), under the input
+    $k \mapsto u(kT)$, of the sampled-data system (\cref{def:continuousLTI-sampled}), that is,
     \[
     x\bigl((k+1)T\bigr) = A_d\,x(kT) + B_d\,u(kT), \qquad k = 0, 1, 2, \dots
     \]
@@ -4024,59 +3458,45 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Theorem~7.6.
   -/)
-  (proof := /-- Fix $k$ and write $a = kT < b = (k+1)T$ and $c = u(kT)$. On $(a, b)$ the input
-    is the constant $c$, so $u$ is continuous there and $\dot x = Ax + Bc$; $x$ is continuous on
-    $[a, b]$. With $B_d(s) = \int_0^s e^{Ar}B\,dr$, whose derivative is $e^{As}B$ and which
-    vanishes at $s = 0$, the function
+  (proof := /-- Fix $k$ and write $a = kT < b = (k+1)T$ and $c = u(kT)$. By variation of constants
+    from time $a$ (\cref{thm:eq-forcedResponse-of-isTrajectoryOn},
+    \cref{lem:forcedResponse-timeInvariant}), and since $u = c$ on $[a, b)$,
     \[
-    h(\tau) = e^{A(b - \tau)}x(\tau) + B_d(b - \tau)\,c
+    x(b) = e^{A(b-a)}x(a) + \int_a^b e^{A(b-\tau)}Bc\,d\tau
+    = e^{AT}x(a) + \Bigl(\int_0^T e^{As}B\,ds\Bigr)c ,
     \]
-    is continuous on $[a, b]$ with derivative
-    $-e^{A(b-\tau)}Ax(\tau) + e^{A(b-\tau)}(Ax(\tau) + Bc) - e^{A(b-\tau)}Bc = 0$ on $(a, b)$.
-    By the mean value theorem $h(b) = h(a)$, which reads
-    $x\bigl((k+1)T\bigr) = e^{AT}x(kT) + B_d(T)\,u(kT)$. -/)]
-theorem isTrajectory_sampled_of_isZOH (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) (D : Matrix (Fin p) (Fin m) ℝ)
-    (T : ℝ) (hT : 0 < T) (u : ℝ → Fin m → ℝ) (hzoh : IsZOH T u)
-    (hu : IsPiecewiseContinuous 0 u) (x : ℝ → Fin n → ℝ) (hx : IsCTSolutionOn A B 0 u x)
-    (y : ℝ → Fin p → ℝ) (hy : ∀ t, 0 ≤ t → y t = C *ᵥ x t + D *ᵥ u t) :
-    (⟨NormedSpace.exp (T • A), sampledB A B T, C, D⟩ :
-        DiscreteLTI (Fin n) (Fin m) (Fin p) ℝ).IsTrajectory
-      (fun k : ℕ => u (k * T)) (fun k : ℕ => x (k * T)) :=
-  (sampled A B C D T hT u hzoh hu x hx y hy).1
+    by the substitution $s = b - \tau$. This is
+    $x\bigl((k+1)T\bigr) = A_d\,x(kT) + B_d\,u(kT)$. -/)]
+theorem ContinuousLTI.isTrajectory_sampled {Y : Type*} [Fintype Y]
+    {sys : ContinuousLTI (Fin n) (Fin m) Y ℝ} {T : ℝ} (hT : 0 < T) {u : ℝ → Fin m → ℝ}
+    (hu : IsZOH T u) {x : ℝ → Fin n → ℝ} (hx : sys.IsTrajectoryOn u x (Set.Ici 0)) :
+    (sys.sampled T).IsTrajectory (fun k : ℕ => u (k * T)) fun k : ℕ => x (k * T) := by
+  intro k
+  have h_lt : (k : ℝ) * T < (k + 1) * T := by nlinarith
+  have h := sampled_step (by positivity) h_lt hx (hu k)
+  rw [show ((k : ℝ) + 1) * T - k * T = T by ring] at h
+  simpa [ContinuousLTI.sampled] using h
 
 -- Sampled-data system: the output
-/-- If `ẋ = Ax + Bu`, `y = Cx + Du` on `[0, ∞)` is driven by an input `u` generated by a
-zero-order hold with sampling period `T > 0`, the output samples satisfy
-`y(kT) = C_d x(kT) + D_d u(kT)` with `C_d = C`, `D_d = D`, for every `k = 0, 1, 2, …`.
+/-- **The samples of the output are the output of the sampled-data system**: at the sampling instant
+`kT` and the state `x`, both are `C x + D u(kT)`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 7.6. -/
-@[blueprint "thm:sampled-output-eq-of-isZOH"
+@[blueprint "thm:continuousLTI-outputMap-sampled"
   (title := "Sampled-data system: the output")
   (latexEnv := "lemma")
-  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$,
-    $C \in \mathbb{R}^{p\times n}$, $D \in \mathbb{R}^{p\times m}$ and $T > 0$. Let
-    $u : \mathbb{R} \to \mathbb{R}^m$ be generated by a zero-order hold with sampling period $T$
-    (\cref{def:isZOH}) and piecewise continuous on $[0, \infty)$
-    (\cref{def:isPiecewiseContinuous}), let $x : \mathbb{R} \to \mathbb{R}^n$ be a solution of
-    $\dot x = Ax + Bu$ on $[0, \infty)$ (\cref{def:isCTSolutionOn}), and let
-    $y : \mathbb{R} \to \mathbb{R}^p$ satisfy $y(t) = Cx(t) + Du(t)$ for all $t \ge 0$. Then
-    \[
-    y(kT) = C_d\,x(kT) + D_d\,u(kT), \qquad C_d = C, \quad D_d = D, \qquad k = 0, 1, 2, \dots
-    \]
+  (statement := /-- The output of the sampled-data system (\cref{def:continuousLTI-sampled}) at time
+    $k$ and state $x$, under the input $k \mapsto u(kT)$, is the output $Cx + Du(kT)$ of the
+    LTI system at time $kT$.
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Theorem~7.6.
   -/)
-  (proof := /-- The output equation holds at every $t \ge 0$, in particular at $t = kT \ge 0$. -/)]
-theorem sampled_output_eq_of_isZOH (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) (D : Matrix (Fin p) (Fin m) ℝ)
-    (T : ℝ) (hT : 0 < T) (u : ℝ → Fin m → ℝ) (hzoh : IsZOH T u)
-    (hu : IsPiecewiseContinuous 0 u) (x : ℝ → Fin n → ℝ) (hx : IsCTSolutionOn A B 0 u x)
-    (y : ℝ → Fin p → ℝ) (hy : ∀ t, 0 ≤ t → y t = C *ᵥ x t + D *ᵥ u t) :
-    ∀ k : ℕ, y (k * T) = C *ᵥ x (k * T) + D *ᵥ u (k * T) :=
-  (sampled A B C D T hT u hzoh hu x hx y hy).2.2
+  (proof := /-- $C_d = C$ and $D_d = D$. -/)]
+theorem ContinuousLTI.outputMap_sampled {Y : Type*} [Fintype Y]
+    (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ) (T : ℝ) (u : ℝ → Fin m → ℝ) (k : ℕ) (x : Fin n → ℝ) :
+    (sys.sampled T).outputMap (fun k : ℕ => u (k * T)) k x = sys.outputMap u (k * T) x := rfl
 
 -- Computing B_d: the series
 /-- With `B_d = ∫₀ᵀ e^{As}B ds`, the series `∑ₖ (T^{k+1}/(k+1)!) AᵏB` converges to `B_d`.

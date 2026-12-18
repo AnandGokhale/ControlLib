@@ -2459,6 +2459,10 @@ For a constant coefficient the Peano--Baker series sums to the exponential.
 
 \inputleannode{thm:stateTransitionMatrix-const}
 
+\inputleannode{lem:map-peanoBakerTerm}
+
+\inputleannode{thm:map-stateTransitionMatrix}
+
 \chapter{Systems}
 
 The most general systems the library considers are $\dot x = F(t, x, u)$ in continuous time and
@@ -3338,6 +3342,12 @@ trajectories stay, or end up and stay, within a prescribed distance of it.
 
 \inputleannode{lem:continuousSystem-globallyExponentiallyStableWithRateOn-of-time-rescaling}
 
+Stability says nothing about existence, but for a locally Lipschitz field it implies it: a solution
+that stays in a small ball exists for all forward time.
+
+\inputleannode{thm:continuousSystem-stableOn-exists-isForwardCompleteOn-ball}
+\inputleannode{thm:continuousSystem-stable-exists-isForwardCompleteOn-ball}
+
 For a time-invariant system forward complete from $C$ at time $0$, each notion may be read at the
 initial time $0$, on solutions defined for all $t \ge 0$.
 
@@ -3701,6 +3711,48 @@ The quadratic certificate is fed to Chetaev's theorem (\cref{thm:exponential-che
 
 \inputleannode{thm:unstable-linear-of-eigenvalue-re-pos}
 
+\section{Periodic orbits of planar systems}
+
+In the plane, a bounded trajectory that stays away from equilibria approaches a periodic orbit.
+
+\inputleannode{def:continuousSystem-isPeriodicTrajectory}
+\inputleannode{def:continuousSystem-isPeriodicOrbit}
+\inputleannode{def:divergence}
+\inputleannode{thm:continuousSystem-poincareBendixson}
+\inputleannode{thm:continuousSystem-poincareBendixson-criterion}
+\inputleannode{thm:continuousSystem-poincareBendixson-criterion-repelling}
+\inputleannode{thm:continuousSystem-bendixson-criterion}
+
+\subsection{The index of a planar vector field}
+
+The index counts the turns a vector field makes along a closed curve.  It relates a periodic orbit
+to the equilibria inside it.
+
+\inputleannode{def:enclosedBy}
+\inputleannode{def:windingNumber}
+\inputleannode{def:fieldIndex}
+\inputleannode{def:equilibriumIndex}
+\inputleannode{lem:equilibriumIndex-of-det-pos}
+\inputleannode{lem:equilibriumIndex-of-det-neg}
+\inputleannode{lem:fieldIndex-eq-sum}
+\inputleannode{lem:continuousSystem-abs-windingNumber-eq-one}
+\inputleannode{lem:continuousSystem-fieldIndex-periodic}
+\inputleannode{cor:continuousSystem-exists-equilibrium-enclosedBy}
+\inputleannode{cor:continuousSystem-ncard-equilibria-enclosedBy}
+
+\subsection{Closed curves in the plane}
+
+The results above rest on four facts about closed curves, stated in the complex plane.
+
+\inputleannode{def:isC1Curve}
+\inputleannode{def:windingIntegral}
+\inputleannode{def:isSimpleClosedCurve}
+\inputleannode{def:complexDivergence}
+\inputleannode{thm:isSimpleClosedCurve-exists-windingIntegral-eq-indicator}
+\inputleannode{thm:isSimpleClosedCurve-im-integral-div-velocity-eq}
+\inputleannode{thm:isC1Curve-integral-flux-eq}
+\inputleannode{thm:isC1Curve-im-windingIntegral-comp-eq-sum}
+
 \chapter{Stability of differential inclusions}
 
 Solutions of a differential inclusion need not be unique, so each stability notion comes in a weak
@@ -3971,6 +4023,11 @@ chapter, by definition.
 \inputleannode{lem:continuousLTV-vectorField-apply-zero}
 
 \inputleannode{def:continuousLTV-outputMap}
+\inputleannode{def:continuousLTV-zeroInput}
+\inputleannode{def:continuousLTV-stateMatrix}
+\inputleannode{def:continuousLTV-inputMatrix}
+\inputleannode{def:continuousLTV-outputMatrix}
+\inputleannode{def:continuousLTV-feedthroughMatrix}
 
 \inputleannode{def:continuousLTV-isTrajectoryOn}
 
@@ -3988,6 +4045,17 @@ chapter, by definition.
 
 \inputleannode{thm:continuousLTV-isTrajectory-zero-iff-isIntegralCurve}
 
+\inputleannode{lem:continuousLTV-isTrajectoryOn-hasDerivWithinAt}
+
+\inputleannode{def:continuousLTV-stateFeedback}
+
+\inputleannode{thm:continuousLTV-isTrajectoryOn-stateFeedback-iff}
+
+\inputleannode{def:continuousLTV-observer}
+\inputleannode{def:continuousLTV-linearChangeOfCoordinates}
+
+\inputleannode{lem:continuousLTV-vectorField-observer}
+
 \inputleannode{def:continuousLTV-isTimeInvariant}
 
 \inputleannode{lem:continuousLTV-isTimeInvariant-toContinuousSystem}
@@ -4001,8 +4069,31 @@ chapter, by definition.
 \inputleannode{lem:continuousLTI-isTimeInvariant-toLTV}
 
 \inputleannode{def:continuousLTI-toContinuousSystem}
+\inputleannode{def:continuousLTI-zeroInput}
 
 \inputleannode{lem:continuousLTI-toContinuousSystem-eq-timeInvariant}
+
+\inputleannode{lem:continuousLTI-isTrajectoryOn-hasDerivWithinAt}
+
+\inputleannode{def:continuousLTI-stateFeedback}
+
+\inputleannode{thm:continuousLTI-isTrajectoryOn-stateFeedback-iff}
+
+\inputleannode{def:continuousLTI-observer}
+
+\inputleannode{lem:continuousLTI-vectorField-observer}
+
+\inputleannode{def:continuousLTI-withDisturbance}
+
+\inputleannode{def:continuousLTI-integrator}
+
+\inputleannode{lem:continuousLTI-isTrajectoryOn-mulVec}
+
+\inputleannode{def:continuousLTI-linearChangeOfCoordinates}
+
+\inputleannode{thm:continuousLTI-isTrajectoryOn-linearChangeOfCoordinates-iff}
+
+\inputleannode{thm:continuousLTI-outputMap-linearChangeOfCoordinates}
 
 \subsection{Discrete-time LTV systems}
 
@@ -4017,6 +4108,7 @@ chapter, by definition.
 \inputleannode{lem:discreteLTV-vectorField-apply-zero}
 
 \inputleannode{def:discreteLTV-outputMap}
+\inputleannode{def:discreteLTV-zeroInput}
 
 \inputleannode{def:discreteLTV-isTrajectoryOn}
 
@@ -4037,8 +4129,13 @@ chapter, by definition.
 \inputleannode{lem:discreteLTV-isTimeInvariant-exists-eq}
 
 \inputleannode{def:discreteLTI-toDiscreteSystem}
+\inputleannode{def:discreteLTI-zeroInput}
 
 \inputleannode{lem:discreteLTI-toDiscreteSystem-eq-timeInvariant}
+
+\inputleannode{def:discreteLTI-stateFeedback}
+
+\inputleannode{thm:discreteLTI-isTrajectoryOn-stateFeedback-iff}
 
 \section{Linear system models}
 
@@ -4316,7 +4413,15 @@ interpolation formula $f(A) = p(A)$, and the spectral mapping theorem.
 \section{Solutions of continuous-time LTI systems}
 
 Zero-input and forced responses, modes, phase portraits, change of basis and sampled-data
-systems, with classical solutions for piecewise-continuous inputs (Pappas, Chapter 7).
+systems, for trajectories of the general system (\cref{def:continuousLTV-isTrajectoryOn}) (Pappas, Chapter 7).
+
+\subsection{The state transition matrix as a matrix exponential}
+
+For a constant state matrix the Peano--Baker series sums to the matrix exponential, which is \cref{thm:stateTransitionMatrix-const}. Every property of $\Phi$ established in the ODE chapter for a time-varying $A$ then holds for $e^{A(t-t_0)}$ by specialization, with no separate LTI theory. The two exponential facts that need no solution theory at all --- the semigroup law and the finite-polynomial form via Cayley--Hamilton --- are proved as statements about $\exp$ and $A$ alone.
+
+\inputleannode{thm:continuousLTI-stateTransition-toLTV}
+
+\inputleannode{thm:continuousLTI-eq-exp-of-isTrajectoryOn}
 
 \subsection{Zero-input solutions, modes and the state transition matrix}
 
@@ -4414,6 +4519,15 @@ complex eigenvalue pair, polar coordinates, and the trace--determinant classific
 
 \inputleannode{thm:zero-mem-spectrum-complexify-of-det-eq-zero}
 
+\subsection{The forced response of a time-invariant system}
+
+For a time-invariant system the state transition matrix is the matrix exponential, so the
+variation-of-constants formula (\cref{def:forcedResponse}) collapses to the closed form every textbook writes.
+
+\inputleannode{lem:forcedResponse-timeInvariant}
+
+\inputleannode{thm:isTrajectoryOn-timeInvariant}
+
 \subsection{The forced response, change of basis and invariants}
 
 Piecewise-continuous inputs and classical solutions, variation of constants, the output
@@ -4421,39 +4535,33 @@ response, change of state coordinates, and what a similarity transformation leav
 
 \inputleannode{def:isPiecewiseContinuous}
 
-\inputleannode{def:isJordanForm}
+\inputleannode{lem:isPiecewiseContinuous-locallyIntegrableOn}
 
-\inputleannode{def:isCTSolutionOn}
+\inputleannode{lem:isPiecewiseContinuous-countable-discontinuities}
+
+\inputleannode{lem:continuousLTI-isTrajectoryOn-of-hasDerivWithinAt}
+
+\inputleannode{lem:continuousLTI-isTrajectoryOn-iff-hasDerivWithinAt}
+
+\inputleannode{lem:intervalIntegrable-mulVec}
+
+\inputleannode{def:isJordanForm}
 
 \inputleannode{def:finalState}
 
 \inputleannode{thm:invariants-norm}
 
-\inputleannode{thm:isCTSolutionOn-finalState}
+\inputleannode{thm:isTrajectoryOn-finalState}
 
 \inputleannode{thm:finalState-zero}
 
-\inputleannode{thm:eq-finalState-of-isCTSolutionOn}
+\inputleannode{thm:eq-finalState-of-isTrajectoryOn}
 
-\inputleannode{thm:isCTSolutionOn-exp-sub-smul-mulVec-add-integral}
+\inputleannode{thm:continuousLTI-outputMap-eq-of-isTrajectoryOn}
 
-\inputleannode{thm:exp-sub-smul-mulVec-add-integral-self}
+\inputleannode{lem:continuousLTI-forcedResponse-linearChangeOfCoordinates}
 
-\inputleannode{thm:eq-exp-sub-smul-mulVec-add-integral-of-isCTSolutionOn}
-
-\inputleannode{thm:output-eq-of-isCTSolutionOn}
-
-\inputleannode{thm:isCTSolutionOn-conj-mulVec}
-
-\inputleannode{thm:output-eq-conj-mulVec}
-
-\inputleannode{thm:isCTSolutionOn-inv-mulVec-of-conj}
-
-\inputleannode{thm:output-eq-inv-mulVec-of-conj}
-
-\inputleannode{thm:inv-mulVec-eq-of-conj}
-
-\inputleannode{thm:response-conj-eq}
+\inputleannode{thm:continuousLTI-outputMap-forcedResponse-linearChangeOfCoordinates}
 
 \inputleannode{thm:eval-charpoly-complexify-conj}
 
@@ -4490,9 +4598,11 @@ the eigenvalues of $e^{AT}$.
 
 \inputleannode{def:sampledB}
 
-\inputleannode{thm:isTrajectory-sampled-of-isZOH}
+\inputleannode{def:continuousLTI-sampled}
 
-\inputleannode{thm:sampled-output-eq-of-isZOH}
+\inputleannode{thm:continuousLTI-isTrajectory-sampled}
+
+\inputleannode{thm:continuousLTI-outputMap-sampled}
 
 \inputleannode{thm:hasSum-sampledB}
 
@@ -4512,6 +4622,126 @@ the eigenvalues of $e^{AT}$.
 
 State transition matrices of $\dot x = A(t)x$ with piecewise-continuous $A$, fundamental
 matrices, responses, Lyapunov transformations and periodic systems (Pappas, Chapter 8).
+
+\subsection{Variation of constants and the forced response}
+
+With a forcing term $B(t)u(t)$, the solution acquires a convolution against $\Phi$. The
+difficulty is that the elapsed time appears both as the upper limit of integration and inside the
+integrand; the proof factors the two apart rather than differentiating $\Phi$ in its second
+argument.
+
+The variation-of-constants formula is a \emph{trajectory} of the system object of
+\cref{def:continuousLTV}, in the sense of \cref{def:continuousLTV-isTrajectoryOn}, which the
+stability theory quantifies over.
+
+\inputleannode{def:forcedResponse}
+
+\inputleannode{def:continuousLTV-stateTransition}
+\inputleannode{def:continuousLTV-transitionMatrix}
+
+\inputleannode{thm:continuousLTV-stateTransition-comp}
+
+\inputleannode{lem:toCLM-stateTransitionMatrix}
+\inputleannode{lem:continuousLTV-stateTransition-eq-toCLM}
+
+\inputleannode{lem:forcedResponse-zero}
+
+\inputleannode{thm:isTrajectoryOn-forcedResponse}
+
+\inputleannode{thm:continuousLTV-isTrajectoryOn-eqOn}
+
+\inputleannode{lem:continuousLTV-isTrajectoryOn-intervalIntegrable-input}
+
+\inputleannode{thm:eq-forcedResponse-of-isTrajectoryOn}
+
+\inputleannode{thm:isTrajectoryOn-homogeneousResponse}
+
+\inputleannode{thm:eq-homogeneousResponse-of-isTrajectoryOn}
+
+The log norm of $A(t)$, for any norm on the state space, bounds the growth of solutions.
+
+\inputleannode{lem:intervalIntegrable-logNorm}
+\inputleannode{thm:continuousLTV-norm-stateTransition-le}
+\inputleannode{thm:continuousLTV-le-norm-stateTransition}
+\inputleannode{thm:continuousLTV-norm-forcedResponse-le}
+\inputleannode{thm:continuousLTV-norm-forcedResponse-le-of-const}
+\inputleannode{ctds:lemma:continuous-time-bounds:i}
+\inputleannode{ctds:lemma:continuous-time-bounds:log-derivative}
+\inputleannode{ctds:lemma:continuous-time-bounds:iv:limsup}
+
+In discrete time the induced norm plays the role of the log norm.
+
+\inputleannode{ctds:lemma:discrete-time-bounds:i}
+\inputleannode{ctds:lemma:discrete-time-bounds:ii}
+\inputleannode{ctds:lemma:discrete-time-bounds:iv:sup}
+\inputleannode{ctds:lemma:discrete-time-bounds:iv:limsup}
+
+\inputleannode{thm:continuousLTV-isForwardCompleteOn}
+
+\inputleannode{thm:continuousLTV-hasUniqueSolutions}
+
+\inputleannode{thm:continuousLTV-stateTransitionMap-zero}
+
+\subsection{The discrete-time state transition matrix}
+
+For $x(t+1) = A(t)x(t)$ the state transition matrix is an ordered product rather than a series,
+and the whole theory becomes finite: every proof below is an induction, with no convergence,
+no differentiation and no Gronwall estimate. Two differences from the continuous case are
+substantive rather than merely technical. There is no standing bound on $A$ to carry, since a
+finite product always converges; and $\Phi$ need not be invertible, so the semigroup property
+genuinely requires $\tau \le s \le t$ instead of holding in any order.
+
+\inputleannode{def:discStateTransitionMatrix}
+
+\inputleannode{lem:discStateTransitionMatrix-self}
+
+\inputleannode{lem:discStateTransitionMatrix-succ}
+
+\inputleannode{thm:discStateTransitionMatrix-unique}
+
+\inputleannode{thm:discStateTransitionMatrix-mulVec-unique}
+
+\inputleannode{thm:discStateTransitionMatrix-col-unique}
+
+\inputleannode{thm:discStateTransitionMatrix-semigroup}
+
+\subsection{Discrete variation of constants}
+
+\inputleannode{lem:discVariationOfConstants-self}
+
+\inputleannode{thm:discVariationOfConstants-succ}
+
+\inputleannode{thm:discVariationOfConstants-unique}
+
+\subsection{The discrete responses as trajectories}
+
+The variation-of-constants formula and its unforced part, named, and read on the system object
+(\cref{def:discreteLTV}): they are exactly the trajectories of the system from a given initial
+state, which is the form in which the solution theory reaches the stability theory.
+
+\inputleannode{def:discForcedResponse}
+
+\inputleannode{def:discHomogeneousResponse}
+
+\inputleannode{lem:discForcedResponse-self}
+
+\inputleannode{lem:discForcedResponse-succ}
+
+\inputleannode{lem:discHomogeneousResponse-self}
+
+\inputleannode{lem:discHomogeneousResponse-succ}
+
+\inputleannode{thm:discStateTransitionMatrix-const}
+
+\inputleannode{thm:isTrajectoryOn-discForcedResponse}
+
+\inputleannode{thm:eq-discForcedResponse-of-isTrajectoryOn}
+
+\inputleannode{thm:isTrajectoryOn-discHomogeneousResponse}
+
+\inputleannode{thm:eq-discHomogeneousResponse-of-isTrajectoryOn}
+
+\inputleannode{ctds:lemma:discrete-time-bounds:iii}
 
 \subsection{Discrete-time and commuting state transition matrices}
 
@@ -4547,9 +4777,9 @@ The discrete-time state transition matrix $\Phi(k, k_0) = A(k-1)\cdots A(k_0)$ a
 
 \inputleannode{thm:dtSTM-extended-mul}
 
-\inputleannode{thm:isLTVSolutionOn-exp-integral-mulVec}
+\inputleannode{thm:isTrajectoryOn-exp-integral-mulVec}
 
-\inputleannode{thm:eq-exp-integral-mulVec-of-isLTVSolutionOn}
+\inputleannode{thm:eq-exp-integral-mulVec-of-isTrajectoryOn}
 
 \inputleannode{thm:stateTransitionMatrix-eq-exp-integral}
 
@@ -4575,8 +4805,6 @@ Matrix solutions of $\dot X = A(t)X$, fundamental matrices, the Jacobi--Liouvill
 
 \inputleannode{thm:hasDerivWithinAt-det}
 
-\inputleannode{def:isLTVMatSolutionOn}
-
 \inputleannode{def:isFundamentalMatrix}
 
 \inputleannode{thm:isFundamentalMatrix-iff-det-ne-zero}
@@ -4595,7 +4823,7 @@ Matrix solutions of $\dot X = A(t)X$, fundamental matrices, the Jacobi--Liouvill
 
 \inputleannode{thm:exists-eq-fundamental-mulVec}
 
-\inputleannode{thm:isLTVSolutionOn-fundamental-mulVec}
+\inputleannode{thm:isTrajectoryOn-fundamental-mulVec}
 
 \inputleannode{thm:continuousOn-fundamental-inv}
 
@@ -4607,7 +4835,7 @@ Matrix solutions of $\dot X = A(t)X$, fundamental matrices, the Jacobi--Liouvill
 
 \inputleannode{thm:mul-inv-eq-mul-inv-of-isFundamentalMatrix}
 
-\inputleannode{thm:eq-stateTransitionMatrix-of-isLTVMatSolutionOn}
+\inputleannode{thm:eq-stateTransitionMatrix-of-isTrajectoryOn}
 
 \subsection{Responses of LTV systems and Lyapunov transformations}
 
@@ -4615,31 +4843,39 @@ Zero-input and forced responses of $\dot x = A(t)x + B(t)u$ for piecewise-contin
 
 \inputleannode{def:isPiecewiseContinuousOn}
 
-\inputleannode{def:isLTVSolutionOn}
+\inputleannode{lem:isPiecewiseContinuousOn-locallyIntegrableOn-toCLM}
 
-\inputleannode{def:isLTVForcedSolutionOn}
+\inputleannode{lem:isPiecewiseContinuousOn-mulVec}
+
+\inputleannode{lem:continuousLTV-isTrajectoryOn-of-hasDerivWithinAt}
+
+\inputleannode{lem:isPiecewiseContinuousOn-clm-apply}
+
+\inputleannode{lem:continuousLTV-isTrajectoryOn-hasDerivWithinAt-mulVec-add}
+
+\inputleannode{lem:continuousLTV-isTrajectoryOn-zero-of-hasDerivWithinAt}
+
+\inputleannode{lem:continuousLTV-forcedResponse-eq-mulVec}
 
 \inputleannode{def:isLyapunovTransformation}
 
-\inputleannode{thm:stateTransitionMatrix-isLTVMatSolutionOn}
+\inputleannode{thm:stateTransitionMatrix-isTrajectoryOn}
 
 \inputleannode{thm:det-stateTransitionMatrix-eq-exp}
 
 \inputleannode{thm:stateTransitionMatrix-change-of-variables}
 
-\inputleannode{thm:isLTVSolutionOn-stateTransitionMatrix-mulVec}
-
-\inputleannode{thm:eq-stateTransitionMatrix-mulVec-of-isLTVSolutionOn}
+\inputleannode{thm:ltvSolution-eq-stateTransitionMatrix-mulVec}
 
 \inputleannode{thm:isUnit-det-stateTransitionMatrix}
 
 \inputleannode{thm:inv-stateTransitionMatrix}
 
-\inputleannode{thm:isLTVForcedSolutionOn-stateTransitionMatrix-mulVec-add-integral}
+\inputleannode{thm:isTrajectoryOn-stateTransitionMatrix-mulVec-add-integral}
 
-\inputleannode{thm:eq-stateTransitionMatrix-mulVec-add-integral-of-isLTVForcedSolutionOn}
+\inputleannode{thm:eq-stateTransitionMatrix-mulVec-add-integral-of-isTrajectoryOn}
 
-\inputleannode{thm:output-eq-of-isLTVForcedSolutionOn}
+\inputleannode{thm:ltv-output-eq-of-isTrajectoryOn}
 
 \inputleannode{thm:ltv-response-superposition}
 
@@ -4655,11 +4891,11 @@ Zero-input and forced responses of $\dot x = A(t)x + B(t)u$ for piecewise-contin
 
 \inputleannode{thm:not-isTimeInvariantResponse-stateTransitionMatrix-triangular}
 
-\inputleannode{thm:isLTVForcedSolutionOn-mulVec-of-changeOfVariables}
+\inputleannode{thm:isTrajectoryOn-mulVec-of-changeOfVariables}
 
 \inputleannode{thm:output-eq-mulVec-of-changeOfVariables}
 
-\inputleannode{thm:isLTVForcedSolutionOn-inv-mulVec-of-changeOfVariables}
+\inputleannode{thm:isTrajectoryOn-inv-mulVec-of-changeOfVariables}
 
 \inputleannode{thm:output-eq-inv-mulVec-of-changeOfVariables}
 
@@ -4720,31 +4956,17 @@ Lyapunov's theorems and LaSalle's invariance principle (Pappas, Chapter 9).
 
 \subsection{Stability notions and the stability hierarchy}
 
-Stability, asymptotic stability, region of attraction and exponential stability of the origin of $\dot x = f(x)$, where every notion includes the existence of solutions on $[0, \infty)$ inside the domain $D$; exponential stability implies asymptotic stability, and the harmonic oscillator and $\dot x = -x^3$ show that neither implication reverses.
+Stability, asymptotic stability, region of attraction and exponential stability of the origin of $\dot x = f(x)$, in the sense of \cref{def:continuousSystem-stable} and the definitions after it. Stability and exponential stability are bounds on the solutions that exist, so existence on $[0, \infty)$ is the separate statement of forward completeness (\cref{def:continuousSystem-isForwardCompleteOn}); asymptotic stability includes it. Exponential stability implies asymptotic stability, and the harmonic oscillator and $\dot x = -x^3$ show that neither implication reverses.
 
-\inputleannode{def:isODESolutionOn}
+\inputleannode{lem:globallyAsymptoticallyStable-cubic}
 
-\inputleannode{def:isLyapunovStable}
+\inputleannode{lem:not-locallyExponentiallyStable-cubic}
 
-\inputleannode{def:isAsymptoticallyStable}
+\inputleannode{lem:stable-rotation}
 
-\inputleannode{def:regionOfAttraction}
+\inputleannode{lem:not-locallyAsymptoticallyStable-rotation}
 
-\inputleannode{def:isGloballyAsymptoticallyStable}
-
-\inputleannode{def:isExponentiallyStable}
-
-\inputleannode{def:isGloballyExponentiallyStable}
-
-\inputleannode{lem:isGloballyAsymptoticallyStable-cubic}
-
-\inputleannode{lem:not-isExponentiallyStable-cubic}
-
-\inputleannode{lem:isLyapunovStable-rotation}
-
-\inputleannode{lem:not-isAsymptoticallyStable-rotation}
-
-\inputleannode{thm:isAsymptoticallyStable-of-isExponentiallyStable}
+\inputleannode{thm:locallyAsymptoticallyStable-of-locallyExponentiallyStable}
 
 \subsection{Lyapunov's theorems}
 
@@ -4752,64 +4974,200 @@ The derivative $\dot V$ along trajectories, Lyapunov's stability theorem, and ex
 
 \inputleannode{def:lieDeriv}
 
-\inputleannode{thm:isLyapunovStable-of-lyapunov}
+\inputleannode{thm:stable-of-lieDeriv-nonpos}
 
 \inputleannode{thm:lieDeriv-eq-sum}
 
 \inputleannode{thm:lieDeriv-eq-dotProduct}
 
-\inputleannode{thm:isExponentiallyStable-of-quadratic-bounds}
+\inputleannode{thm:hasDerivWithinAt-comp-of-isTrajectoryOn}
+
+\inputleannode{lem:antitoneOn-comp-of-isTrajectoryOn}
+
+\inputleannode{lem:isForwardInvariantWithin-sublevel}
+
+\inputleannode{thm:isForwardCompleteOn-sublevel}
+
+\inputleannode{thm:isForwardComplete-of-hasCompactSublevelsOn}
+
+\inputleannode{thm:lpNorm-two-le-of-lyapunov-decay}
+
+\inputleannode{thm:locallyExponentiallyStable-of-quadratic-bounds}
 
 \inputleannode{thm:exists-nhds-lpNorm-two-le-of-quadratic-bounds}
 
 \inputleannode{thm:lpNorm-two-le-of-quadratic-bounds-univ}
 
-\inputleannode{thm:isGloballyExponentiallyStable-of-quadratic-bounds}
+\inputleannode{thm:globallyExponentiallyStable-of-quadratic-bounds}
+
+\inputleannode{thm:isForwardComplete-of-quadratic-bounds}
 
 \subsection{LaSalle's invariance principle}
 
-Positively invariant sets, radially unbounded functions, and LaSalle's invariance principle for $f$ locally Lipschitz on $D$.
+Forward invariant sets (\cref{def:continuousSystem-isForwardInvariantWithin}), radially unbounded functions, and LaSalle's invariance principle for $f$ locally Lipschitz on $D$.
 
 \inputleannode{def:isRadiallyUnbounded}
 
-\inputleannode{def:isPosInvariantSet}
-
-\inputleannode{thm:isAsymptoticallyStable-of-lasalle}
+\inputleannode{thm:locallyAsymptoticallyStable-of-lasalle}
 
 \inputleannode{thm:tendsto-zero-of-lasalle}
 
 \inputleannode{thm:subset-regionOfAttraction-of-lasalle}
 
-\inputleannode{thm:isGloballyAsymptoticallyStable-of-lasalle}
+\inputleannode{thm:globallyAsymptoticallyStable-of-lasalle}
 
 \section{Stability of linear time-invariant systems}
 
-Stability of $\dot x = Ax$ and $x(t+1) = Ax(t)$, the Lyapunov equation, LaSalle's principle for linear systems and Lyapunov's indirect method (Pappas, Chapter 10). Hurwitz and Schur matrices are those of \cref{def:stability-isHurwitz} and \cref{def:stability-isSchur}; the stability notions are those of the previous section.
+Stability of $\dot x = Ax$ and $x(t+1) = Ax(t)$, the Lyapunov equation, LaSalle's principle for linear systems and Lyapunov's indirect method (Pappas, Chapter 10). Hurwitz and Schur matrices are those of \cref{def:stability-isHurwitz} and \cref{def:stability-isSchur}; the stability notions are those of the previous section, applied to the unforced system (\cref{def:continuousSystem-zeroInput}). What linearity adds is that each notion becomes a condition on the state transition matrix, and for constant $A$ a condition on its eigenvalues.
+
+\subsection{The Hurwitz condition and its rate-indexed refinement}
+
+For a real square matrix $A$, Hurwitz stability is expressed through the complex eigenpairs
+of its entrywise complexification, over an abstract index type. The rate-indexed predicate
+records a strict spectral margin. Ordinary Hurwitz stability is the zero-rate case, but is
+stated separately rather than derived, so that it unfolds directly to
+$\operatorname{Re}(\mu) < 0$.
+
+\inputleannode{def:stability-isHurwitz}
+
+\inputleannode{def:stability-isHurwitzWithRate}
+
+\inputleannode{thm:isHurwitzWithRate-iff-spectral-shift}
+
+\inputleannode{thm:isHurwitz-exists-pos-rate}
+
+The two predicates are related by a spectral shift
+(\cref{thm:isHurwitzWithRate-iff-spectral-shift}), and they agree at rate zero.
+
+\inputleannode{lem:isHurwitz-iff-isHurwitzWithRate-zero}
+
+\inputleannode{lem:isHurwitzWithRate-mono}
+
+\inputleannode{lem:isHurwitzWithRate-of-isEmpty}
+
+\inputleannode{lem:isHurwitzWithRate-neg-one-by-one}
+
+The Hurwitz condition bounds each eigenvalue away from the imaginary axis one at a time;
+because the spectrum is compact, that upgrades to a uniform margin
+(\cref{thm:isHurwitz-exists-pos-rate}). This is what turns a qualitative hypothesis into a
+quantitative rate, and it is used twice below.
+
+\subsection{Equivalent analytic conditions}
+
+Nothing in this subsection mentions a system: the Hurwitz condition, decay of $e^{At}$, and an
+explicit exponential envelope for $\|e^{At}\|$ are shown to be the same condition on the
+matrix. Two generic facts about exponential envelopes are recorded first.
+
+\inputleannode{lem:tendsto-const-mul-exp-neg}
+
+\inputleannode{lem:tendsto-zero-of-norm-le-envelope}
+
+\inputleannode{thm:isHurwitz-exists-norm-toCLM-exp-le}
+
+\inputleannode{thm:isHurwitz-exists-norm-toEuclideanCLM-exp-le}
+
+With a decay rate $c$, the envelope decays at the rate $c$ itself.
+
+\inputleannode{thm:isHurwitzWithRate-exists-norm-toEuclideanCLM-exp-le}
+
+\inputleannode{thm:isHurwitz-of-tendsto-exp}
+
+\inputleannode{thm:isHurwitz-of-tendsto-exp-mulVec}
+
+\inputleannode{thm:isHurwitz-iff-tendsto-exp}
+
+\inputleannode{thm:isHurwitz-iff-exists-tendsto-exp}
+
+\subsection{The \texorpdfstring{$2 \times 2$}{2x2} Hurwitz test}
+
+A real $2 \times 2$ matrix is Hurwitz exactly when its trace is negative and its determinant
+positive; for a Metzler matrix the test reads off the entries.
+
+\inputleannode{ctds:ex:2x2-Hurwitz:i}
+
+\inputleannode{ctds:ex:2x2-Hurwitz:ii}
+
+\subsection{Asymptotic stability and the Hurwitz condition}
+
+A time-invariant system is asymptotically stable, and then exponentially stable, exactly when $A$
+is Hurwitz. Marginal stability and instability also depend on whether the eigenvalues on the
+imaginary axis are semisimple (\cref{thm:stable-linear-iff-re-nonpos-semisimple},
+\cref{thm:not-stable-linear-iff-re-pos-or-defective}).
+
+\inputleannode{thm:continuousLTI-locallyAsymptoticallyStable-iff-isHurwitz}
+
+\inputleannode{thm:continuousLTI-locallyExponentiallyStable-iff-isHurwitz}
 
 \subsection{Eigenvalue criteria for $\dot x = Ax$}
 
 The spectrum form of Hurwitz and Schur matrices; asymptotic stability of a linear system is global; the growth bound $\lVert e^{At}\rVert_2 \le p(t)e^{\alpha t}$; semisimple eigenvalues; stability exactly when every eigenvalue has $\operatorname{Re}\lambda \le 0$ and those on the imaginary axis are semisimple.
 
 \inputleannode{thm:isHurwitz-iff-forall-mem-spectrum}
-\inputleannode{lem:isAsymptoticallyStable-linear-of-tendsto-opNorm-two-expm}
+\inputleannode{lem:locallyAsymptoticallyStable-linear-of-tendsto-opNorm-two-expm}
 
 \inputleannode{thm:isSchur-iff-forall-mem-spectrum}
 
-\inputleannode{thm:isGloballyAsymptoticallyStable-linear-of-isAsymptoticallyStable}
+\inputleannode{thm:globallyAsymptoticallyStable-linear-of-locallyAsymptoticallyStable}
 
 \inputleannode{thm:exists-poly-opNorm-two-exp-smul-le}
 
 \inputleannode{thm:isSemisimpleEigenvalue-iff-geoMult-eq-algMult}
 
-\inputleannode{thm:isLyapunovStable-linear-iff-re-nonpos-semisimple}
+\inputleannode{thm:stable-linear-iff-re-nonpos-semisimple}
 
-\inputleannode{thm:not-isLyapunovStable-linear-iff-re-pos-or-defective}
+\inputleannode{thm:not-stable-linear-iff-re-pos-or-defective}
 
 \subsection{The Lyapunov equation}
 
+\inputleannode{def:continuousLyapunovEquation}
+
+The Hurwitz condition is equivalent to solvability of $PA + A^{\mathsf T}P = -Q$.
+The direction a Lyapunov certificate is \emph{used} in comes first: exhibiting a single
+positive-definite $P$ proves the spectrum lies in the open left half-plane.
+
+\inputleannode{thm:isHurwitz-of-continuousLyapunovEquation}
+
+\inputleannode{thm:isHurwitz-of-posDef-neg-lyapunovResidual}
+
+The converse is a construction. One finite block of the integral
+$\int_{0}^{m} e^{tA^{\mathsf T}}Qe^{tA}\,\mathrm{d}t$ is summed into a convergent discrete
+Lyapunov series, with convergence and uniqueness both coming from the contraction
+$\|e^{Am}\| < 1$. A Hurwitz matrix supplies that contraction, which is
+\cref{thm:hurwitz-lyapunov-equation}.
+
+\inputleannode{thm:exists-posDef-unique-lyapunov-solution-of-contraction}
+
+\inputleannode{thm:hurwitz-lyapunov-equation}
+\inputleannode{lem:isHurwitz-existsUnique-continuousLyapunovEquation}
+\inputleannode{lem:isHurwitz-posSemidef-of-continuousLyapunovEquation}
+
+\inputleannode{lem:exists-posDef-neg-lyapunovResidual-of-forall-posDef}
+
+\subsection{The rate form}
+
+The Lyapunov inequality $PA + A^{\mathsf T}P \preceq -2cP$ carries an explicit decay rate:
+along a trajectory it gives $\dot V \le -2cV$ for $V = x^{\mathsf T}Px$. Contraction and
+guaranteed-decay-rate conditions are written in this form.
+
+\inputleannode{thm:isHurwitz-of-posDef-lyapunovRate}
+
+\inputleannode{thm:exists-posDef-lyapunovRate-of-isHurwitz}
+
+\subsection{Lyapunov characterizations of Hurwitz matrices}
+
+\inputleannode{thm:isHurwitz-iff-forall-posDef-exists-solution}
+
+\inputleannode{thm:isHurwitz-iff-exists-posDef-lyapunovResidual}
+
+\inputleannode{thm:isHurwitz-iff-exists-posDef-lyapunovRate}
+
+\inputleannode{thm:lyapunovStability-tfae}
+
+\subsection{Lyapunov functions and quadratic costs}
+
 Quadratic Lyapunov functions for $\dot x = Ax$; the solution $P = \int_0^\infty e^{A^{\mathsf{T}}t}Qe^{At}\,dt$ of $A^{\mathsf{T}}P + PA = -Q$; the spectrum of the Lyapunov operator and unique solvability; instability from an indefinite solution; the quadratic cost $\int_0^\infty x^{\mathsf{T}}Qx\,dt = x_0^{\mathsf{T}}Px_0$; LaSalle's principle for linear systems.
 
-\inputleannode{thm:isLyapunovStable-linear-of-lyapunov-posSemidef}
+\inputleannode{thm:stable-linear-of-lyapunov-posSemidef}
 
 \inputleannode{thm:lpNorm-two-le-of-lyapunov-posSemidef}
 
@@ -4829,7 +5187,7 @@ Quadratic Lyapunov functions for $\dot x = Ax$; the solution $P = \int_0^\infty 
 
 \inputleannode{thm:forall-existsUnique-lyapunov-eq-iff}
 
-\inputleannode{thm:not-isLyapunovStable-of-lyapunov-eq-of-neg-eigenvalue}
+\inputleannode{thm:not-stable-of-lyapunov-eq-of-neg-eigenvalue}
 
 \inputleannode{thm:exists-near-zero-tendsto-atTop-of-lyapunov-eq}
 
@@ -4841,17 +5199,147 @@ Quadratic Lyapunov functions for $\dot x = Ax$; the solution $P = \int_0^\infty 
 
 \inputleannode{thm:integral-dotProduct-self-exp-smul-mulVec-eq}
 
-\inputleannode{thm:isAsymptoticallyStable-linear-iff-lasalle}
+\inputleannode{thm:locallyAsymptoticallyStable-linear-iff-lasalle}
 
-\subsection{Discrete-time systems}
+\subsection{Weighted Euclidean log norms}
+
+Read through the LMI form of the weighted Euclidean log norm
+(\cref{thm:logNorm-weightedEuclidean-le-iff-lmi}), a Lyapunov certificate is a norm in which $A$ is
+contracting.
+
+\inputleannode{thm:isHurwitz-iff-exists-logNorm-weightedEuclidean-neg}
+
+Hurwitz matrices are those with negative spectral abscissa, and a negative log norm in any norm
+makes a matrix Hurwitz.
+
+\inputleannode{ctds:sec:spectral:isHurwitz-iff}
+
+A decay rate $c$ is the bound $\alpha(A) < -c$.
+
+\inputleannode{thm:isHurwitzWithRate-iff-spectralAbscissa-lt}
+
+\inputleannode{ctds:thm:spectrum-norm+monotonicity:hurwitz}
+
+\inputleannode{thm:isHurwitzWithRate-iff-exists-logNorm-weightedEuclidean-lt}
+
+\subsection{Quadratic forms along a linear vector field}
+
+What makes a solution of the Lyapunov equation a Lyapunov \emph{function}: the forcing matrix
+is exactly the dissipation rate of the associated quadratic form.
+
+\inputleannode{thm:fderiv-centeredQuadraticForm-linear-general}
+
+\inputleannode{lem:fderiv-centeredQuadraticForm-linear}
+
+\subsection{A quadratic certificate for an unstable eigenmode}
+
+The instability counterpart (\cref{thm:positive-real-eigenvalue-quadratic-certificate}): an
+eigenvalue with positive real part yields a real quadratic Chetaev certificate. The
+construction solves a shifted Lyapunov--Sylvester equation, whose injectivity rests on a
+nonresonance condition on the spectrum --- which is what the lemmas below supply.
+
+\inputleannode{lem:bilinear-eq-zero-on-genEigenspaces}
+
+\inputleannode{lem:hasEigenvalue-of-mem-maxGenEigenspace-ne-zero}
+
+\inputleannode{lem:bilinear-eq-zero-of-no-resonance}
+
+\inputleannode{lem:toBilin-right-mul}
+
+\inputleannode{lem:toBilin-left-transpose-mul}
+
+\inputleannode{lem:toBilin-symm-real}
+
+\inputleannode{thm:positive-real-eigenvalue-quadratic-certificate}
+
+\subsection{The Schur condition}
+
+For $x(t+1) = Ax(t)$ the spectral condition is the \emph{Schur} condition: every eigenvalue in the
+open unit disc.
+
+Nothing in this subsection mentions a system: the Schur condition, decay of $A^{k}$, and a
+geometric envelope for $\|A^{k}\|$ are the same condition on the matrix.  The proof runs through
+Gelfand's formula, as for the Hurwitz condition, with powers in place of the exponential.
+
+\inputleannode{def:stability-isSchur}
+
+\inputleannode{thm:isSchur-exists-norm-pow-le}
+
+\inputleannode{thm:isSchur-exists-norm-pow-mulVec-le}
+
+\inputleannode{thm:isSchur-of-tendsto-pow}
+
+\inputleannode{thm:isSchur-of-tendsto-pow-mulVec}
+
+\inputleannode{thm:isSchur-iff-tendsto-pow}
+
+\inputleannode{thm:isSchur-iff-exists-norm-pow-le}
+
+Schur matrices are those with spectral radius below one, and an induced norm below one makes a
+matrix Schur.
+
+\inputleannode{ctds:sec:spectral:isSchur-iff}
+
+\inputleannode{lem:isSchur-mul-comm}
+
+\inputleannode{ctds:thm:spectrum-norm+monotonicity:schur}
+
+Every rate above the spectral radius bounds the powers of a matrix geometrically.
+
+\inputleannode{thm:exists-norm-pow-le-of-realSpectralRadius-lt}
+
+\subsection{The \texorpdfstring{$2 \times 2$}{2x2} Schur test}
+
+A real $2 \times 2$ matrix is Schur exactly when three inequalities in its trace and determinant
+hold; for a nonnegative matrix two inequalities in the entries suffice.
+
+\inputleannode{ctds:ex:2x2-Schur:i}
+
+\inputleannode{ctds:ex:2x2-Schur:ii}
+
+\subsection{Asymptotic stability and the Schur condition}
+
+A time-invariant system is asymptotically stable, and then exponentially stable, exactly when $A$
+is Schur. Marginal stability also depends on whether the eigenvalues of magnitude one are
+semisimple (\cref{thm:discreteLTI-stable-linear-iff-norm-le-one-semisimple}).
+
+\inputleannode{thm:discreteLTI-locallyAsymptoticallyStable-iff-isSchur}
+
+\inputleannode{thm:discreteLTI-locallyExponentiallyStable-iff-isSchur}
+
+\subsection{The discrete Lyapunov equation}
+
+The discrete-time counterpart of $PA + A^{\mathsf T}P = -Q$ is $A^{\mathsf T}PA - P = -Q$.
+Unlike continuous time, the solution needs no integral: it is the convergent series
+$\sum_{k} (A^{\mathsf T})^{k}QA^{k}$.
+
+\inputleannode{def:discreteLyapunovEquation}
+
+\inputleannode{lem:discreteLyapunovEquation-dotProduct-mulVec-sub}
+
+\inputleannode{lem:isSchur-transpose}
+\inputleannode{lem:isSchur-tendsto-stein-recursion}
+\inputleannode{lem:isSchur-existsUnique-stein}
+\inputleannode{lem:isSchur-hasSum-stein}
+\inputleannode{lem:isSchur-posSemidef-stein}
+
+\inputleannode{thm:isSchur-exists-posDef-unique-discrete-lyapunov}
+
+\inputleannode{thm:isSchur-of-discreteLyapunovEquation}
+
+\inputleannode{thm:isSchur-of-posDef-neg-discreteLyapunovResidual}
+
+\inputleannode{thm:isSchur-iff-forall-posDef-exists-discrete-solution}
+
+\inputleannode{thm:isSchur-iff-exists-posDef-discreteLyapunovResidual}
+
+\inputleannode{thm:discreteLTI-lyapunovStability-tfae}
+
+\subsection{Marginal stability and the discrete Lyapunov series}
 
 Stability of $x(t+1) = f(x(t))$; marginal stability of $x(t+1) = Ax(t)$; the discrete Lyapunov solution as the series $\sum_{k\ge0}(A^{\mathsf{T}})^kQA^k$.
 
-\inputleannode{def:isLyapunovStableDT}
-
-\inputleannode{def:isAsymptoticallyStableDT}
-
-\inputleannode{thm:isLyapunovStableDT-linear-iff}
+\inputleannode{thm:discreteLTI-stable-linear-iff-norm-le-one-semisimple}
 
 \inputleannode{thm:hasSum-transpose-pow-mul-mul-pow-of-isSchur}
 
@@ -4861,57 +5349,92 @@ If the Jacobian of $f$ at the origin is Hurwitz, the origin of $\dot x = f(x)$ i
 
 \inputleannode{def:jacX}
 
-\inputleannode{thm:isExponentiallyStable-of-isHurwitz-jacX}
+\inputleannode{thm:locallyExponentiallyStable-of-isHurwitz-jacX}
 
-\inputleannode{thm:exists-ball-lieDeriv-quadForm-le-of-isHurwitz-jacX}
+\inputleannode{thm:exists-ball-lieDeriv-quadForm-le-of-lyapunov-jacX}
 
-\inputleannode{thm:exists-nhds-lpNorm-two-le-of-isHurwitz-jacX}
+\inputleannode{thm:exists-nhds-lpNorm-two-le-of-lyapunov-jacX}
 
 \section{Stability of linear time-varying systems}
 
 Stability notions for $\dot x = A(t)x$ with $A$ piecewise continuous on $[0, \infty)$, their characterizations through the state transition matrix $\Phi(t, t_0)$ (\cref{def:stateTransitionMatrix}), time-varying Lyapunov functions, robustness, periodic systems and discrete-time LTV systems (Pappas, Chapter 11).
 
+\subsection{Stability as a condition on the state transition matrix}
+
+Each stability notion of $\dot x = A(t)x$ is equivalent to a condition on the homogeneous response
+$x(t) = \Phi(t, t_0)x_0$. The notions quantify over trajectories and bound the response from a
+\emph{ball} of initial states; the conditions quantify over initial states and bound it from every
+one. Uniqueness of solutions closes the first gap and homogeneity the second. Homogeneity is also
+why a linear system has no nontrivial region of attraction
+(\cref{cor:continuousLTV-locallyExponentiallyStable-iff-globallyExponentiallyStable}).
+
+\inputleannode{lem:continuousLTV-stable-iff-boundedStateTransition}
+
+\inputleannode{thm:continuousLTV-stable-iff-boundedHomogeneousResponse}
+
+\inputleannode{thm:continuousLTV-uniformlyStable-iff-uniformlyBoundedStateTransition}
+
+\inputleannode{thm:continuousLTV-locallyAsymptoticallyStable-iff-decayingHomogeneousResponse}
+
+\inputleannode{thm:continuousLTV-globallyExponentiallyStable-iff-decayingStateTransition}
+
+\inputleannode{thm:continuousLTV-locallyExponentiallyStable-iff-decayingStateTransition}
+
+\inputleannode{cor:continuousLTV-locallyExponentiallyStable-iff-globallyExponentiallyStable}
+
+For a linear system, uniform asymptotic stability already forces exponential decay of the state
+transition matrix: splitting time into windows of a uniform convergence time, each window
+contracts by a fixed factor.
+
+\inputleannode{thm:continuousLTV-uniformlyAsymptoticallyStable-iff-decayingStateTransition}
+
+\inputleannode{cor:continuousLTV-globallyUniformlyAsymptoticallyStable-iff-decayingStateTransition}
+
+The time-varying form of the Lyapunov equation.
+
+\inputleannode{def:differentialLyapunovEquation}
+
+\inputleannode{lem:differentialLyapunovEquation-const-iff}
+
+\inputleannode{def:continuousLTV-lyapunovIntegrand}
+
+\inputleannode{def:continuousLTV-lyapunovIntegral}
+
+\inputleannode{thm:continuousLTV-exists-differentialLyapunovEquation}
+
+\inputleannode{thm:continuousLTV-isExponentialLyapunovFunction-of-differentialLyapunovEquation}
+
+\inputleannode{thm:continuousLTV-unstable-iff-unboundedHomogeneousResponse}
+
 \subsection{Stability notions and the state transition matrix}
 
 Stability, uniform stability, (uniform) asymptotic stability and (uniform) exponential stability; their characterizations by bounds on $\lVert\Phi(t, t_0)\rVert_2$; uniform asymptotic stability is uniform exponential stability; the integral criterion.
 
-\inputleannode{def:isLyapunovStableLTV}
+\inputleannode{lem:opNorm-two-stateTransitionMatrix-le-of-isTrajectoryOn}
 
-\inputleannode{def:isUniformlyStableLTV}
+\inputleannode{thm:stable-iff-opNorm-two-stateTransitionMatrix-le}
 
-\inputleannode{def:isAsymptoticallyStableLTV}
+\inputleannode{thm:globallyAsymptoticallyStable-iff-stateTransitionMatrix-tendsto}
 
-\inputleannode{def:isUniformlyAsymptoticallyStableLTV}
+\inputleannode{thm:uniformlyAsymptoticallyStable-iff-iSup-stateTransitionMatrix-tendsto}
 
-\inputleannode{def:isUniformlyExponentiallyStableLTV}
+\inputleannode{thm:uniformlyAsymptoticallyStable-iff-globallyExponentiallyStable}
 
-\inputleannode{def:isExponentiallyStableLTV}
-
-\inputleannode{thm:isLyapunovStableLTV-iff-stateTransitionMatrix-bounded}
-
-\inputleannode{thm:isAsymptoticallyStableLTV-iff-stateTransitionMatrix-tendsto}
-
-\inputleannode{thm:isUniformlyAsymptoticallyStableLTV-iff-stateTransitionMatrix}
-
-\inputleannode{thm:isUniformlyAsymptoticallyStableLTV-iff-exponential}
-
-\inputleannode{thm:isUniformlyStableLTV-iff-opNorm-two-stateTransitionMatrix-le}
+\inputleannode{thm:uniformlyStable-iff-opNorm-two-stateTransitionMatrix-le}
 
 \inputleannode{thm:lpNorm-two-ltvSolution-le-mul-of-opNorm-two-stateTransitionMatrix-le}
 
-\inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-opNorm-two-stateTransitionMatrix-le}
+\inputleannode{thm:globallyExponentiallyStable-iff-opNorm-two-stateTransitionMatrix-le}
 
-\inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-exists-opNorm-two-stateTransitionMatrix-le}
-
-\inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-exists-norm-stateTransitionMatrix-le}
+\inputleannode{thm:globallyExponentiallyStable-iff-exists-opNorm-two-stateTransitionMatrix-le}
 
 \inputleannode{thm:intervalIntegrable-opNorm-two-stateTransitionMatrix}
 
-\inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-integral-opNorm-two-stateTransitionMatrix-le}
+\inputleannode{thm:globallyExponentiallyStable-iff-integral-opNorm-two-stateTransitionMatrix-le}
 
-\inputleannode{thm:isUniformlyExponentiallyStableLTV-const-iff-integrableOn-opNorm-two-exp}
+\inputleannode{thm:globallyExponentiallyStable-const-iff-integrableOn-opNorm-two-exp}
 
-\inputleannode{thm:isExponentiallyStableLTV-const-iff-integrableOn-opNorm-two-exp}
+\inputleannode{thm:exponentialBound-const-iff-integrableOn-opNorm-two-exp}
 
 \subsection{Time-varying Lyapunov functions and robustness}
 
@@ -4929,11 +5452,11 @@ Uniformly bounded positive definite matrix functions; the derivative of $x^{\mat
 
 \inputleannode{thm:exp-integral-mul-le-of-mul-le-deriv}
 
-\inputleannode{thm:isUniformlyStableLTV-of-lyapunov-nonpos}
+\inputleannode{thm:uniformlyStable-ltv-of-lyapunov-nonpos}
 
 \inputleannode{thm:lpNorm-two-le-of-lyapunov-nonpos}
 
-\inputleannode{thm:isUniformlyExponentiallyStableLTV-of-lyapunov-le-neg}
+\inputleannode{thm:globallyExponentiallyStable-ltv-of-lyapunov-le-neg}
 
 \inputleannode{thm:lpNorm-two-le-exp-of-lyapunov-le-neg}
 
@@ -4953,49 +5476,74 @@ Uniformly bounded positive definite matrix functions; the derivative of $x^{\mat
 
 \inputleannode{thm:isUniformlyBoundedPosDef-lyapunovIntegral}
 
-\inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-exists-lyapunov}
+\inputleannode{thm:globallyExponentiallyStable-ltv-iff-exists-lyapunov}
 
 \inputleannode{thm:iInf-sub-two-mul-mul-iSup-pos-of-lt-div}
 
-\inputleannode{thm:isUniformlyExponentiallyStableLTV-const-add-of-opNorm-two-le}
+\inputleannode{thm:globallyExponentiallyStable-const-add-of-opNorm-two-le}
 
 \inputleannode{thm:lpNorm-two-le-exp-of-const-add-of-opNorm-two-le}
 
 \inputleannode{thm:opNorm-two-stateTransitionMatrix-add-le-of-opNorm-two-le}
 
-\inputleannode{thm:isUniformlyExponentiallyStableLTV-add-of-lt-div}
+\inputleannode{thm:globallyExponentiallyStable-add-of-lt-div}
 
 \subsection{Periodic systems}
 
 For $T$-periodic $A$, stability is uniform and asymptotic stability is uniform exponential stability; stability is decided by the monodromy matrix $\Phi(T, 0)$.
 
-\inputleannode{thm:isUniformlyStableLTV-of-isPeriodicLTV-of-isLyapunovStableLTV}
+\inputleannode{thm:uniformlyStable-of-isPeriodicLTV-of-stable}
 
-\inputleannode{thm:isUniformlyAsymptoticallyStableLTV-of-isPeriodicLTV-of-isAsymptoticallyStableLTV}
+\inputleannode{thm:uniformlyAsymptoticallyStable-of-isPeriodicLTV-of-globallyAsymptoticallyStable}
 
-\inputleannode{thm:isUniformlyExponentiallyStableLTV-of-isPeriodicLTV-of-isAsymptoticallyStableLTV}
+\inputleannode{thm:globallyExponentiallyStable-of-isPeriodicLTV-of-globallyAsymptoticallyStable}
 
-\inputleannode{thm:isUniformlyExponentiallyStableLTV-iff-isSchur-monodromy}
+\inputleannode{thm:globallyExponentiallyStable-iff-isSchur-monodromy}
 
-\inputleannode{thm:isUniformlyStableLTV-iff-monodromy-norm-le-one-semisimple}
+\inputleannode{thm:uniformlyStable-iff-monodromy-norm-le-one-semisimple}
 
-\inputleannode{thm:not-isLyapunovStableLTV-of-not-monodromy-norm-le-one-semisimple}
+\inputleannode{thm:not-stable-of-not-monodromy-norm-le-one-semisimple}
+
+\subsection{Discrete-time stability as a condition on the state transition matrix}
+
+For $x(t+1) = A(t)x(t)$ the conditions are again equivalent to the stability notions of the
+unforced system, now those of \cref{def:discreteSystem-stable} and the definitions after it.  The
+state transition matrix is a finite product, so no regularity of $A$ is needed, and trajectories
+always exist, so no forward completeness enters.
+
+\inputleannode{lem:discreteLTV-stable-iff-boundedStateTransition}
+
+\inputleannode{thm:discreteLTV-stable-iff-boundedHomogeneousResponse}
+
+\inputleannode{thm:discreteLTV-uniformlyStable-iff-uniformlyBoundedStateTransition}
+
+\inputleannode{thm:discreteLTV-locallyAsymptoticallyStable-iff-decayingHomogeneousResponse}
+
+\inputleannode{thm:discreteLTV-globallyExponentiallyStable-iff-decayingStateTransition}
+
+\inputleannode{thm:discreteLTV-locallyExponentiallyStable-iff-decayingStateTransition}
+
+\inputleannode{cor:discreteLTV-locallyExponentiallyStable-iff-globallyExponentiallyStable}
+
+\inputleannode{thm:discreteLTV-unstable-iff-unboundedHomogeneousResponse}
 
 \subsection{Discrete-time LTV systems}
 
 Uniform and uniform exponential stability of $x(t+1) = A(t)x(t)$, and Lyapunov's theorems for them.
 
-\inputleannode{def:isUniformlyStableDTLTV}
+\inputleannode{lem:dtSTM-natCast}
 
-\inputleannode{def:isUniformlyExponentiallyStableDTLTV}
+\inputleannode{thm:uniformlyStable-iff-opNorm-two-dtSTM-le}
 
-\inputleannode{thm:isUniformlyStableDTLTV-of-dtLyapunov-nonpos}
+\inputleannode{thm:globallyExponentiallyStable-iff-opNorm-two-dtSTM-le}
+
+\inputleannode{thm:uniformlyStable-of-dtLyapunov-nonpos}
 
 \inputleannode{thm:opNorm-two-dtSTM-le-sqrt-of-dtLyapunov-nonpos}
 
 \inputleannode{thm:le-of-dtLyapunov-le-neg}
 
-\inputleannode{thm:isUniformlyExponentiallyStableDTLTV-of-dtLyapunov-le-neg}
+\inputleannode{thm:globallyExponentiallyStable-of-dtLyapunov-le-neg}
 
 \inputleannode{thm:lpNorm-two-le-rpow-of-dtLyapunov-le-neg}
 
@@ -5062,7 +5610,7 @@ BIBO stability of Hurwitz systems and its converses, discrete-time BIBO stabilit
 
 \inputleannode{thm:isHurwitz-isBIBOStable}
 
-\inputleannode{thm:isBIBOStable-of-isAsymptoticallyStable}
+\inputleannode{thm:isBIBOStable-of-locallyAsymptoticallyStable}
 
 \inputleannode{thm:isUniformlyBIBOStableDT-const-iff-summable-vectorNorm}
 
@@ -5127,6 +5675,32 @@ Input-to-state stability with exponential decay and linear gain, its Lyapunov ch
 \section{Controllability of linear systems}
 
 Controllability of $\dot x = Ax + Bu$ on $[0, T]$ with square-integrable inputs, the controllability Gramian, the minimum-energy input, the Kalman rank and Popov--Belevitch--Hautus tests, the infinite-horizon Gramian, discrete-time reachability, the reachability operator and its adjoint, and controllability of linear time-varying systems (Pappas, Chapter 13).
+
+\subsection{Controllability matrix}
+
+\inputleannode{def:controllabilityMatrix}
+
+\inputleannode{lem:controllabilityMatrix-apply}
+
+\inputleannode{def:isControllable}
+
+\inputleannode{thm:isControllable-iff-rank}
+
+\subsection{Hautus controllability}
+
+\inputleannode{def:hautusControllabilityMatrix}
+
+\inputleannode{thm:isControllable-iff-hautus}
+
+\subsection{Reachable subspace}
+
+\inputleannode{def:reachableSubspace}
+
+\inputleannode{lem:mem-reachableSubspace-iff}
+
+\inputleannode{thm:reachableSubspace-eq-top-iff-controllable}
+
+\inputleannode{lem:reachableSubspace-invariant}
 
 \subsection{The controllability Gramian and the rank tests}
 
@@ -5323,6 +5897,40 @@ The reachability operator and its adjoint on square-integrable inputs, the equiv
 \section{Observability of linear systems}
 
 Observability of $\dot x = Ax$, $y = Cx$ on $[0, T]$, the observability operator, its adjoint and the observability Gramian, least-squares reconstruction, the rank, PBH and Jordan-form tests, the infinite-horizon Gramian, discrete-time observability and reconstructibility, duality with controllability, and observability of linear time-varying systems (Pappas, Chapter 14).
+
+\subsection{Observability matrix}
+
+\inputleannode{def:observabilityMatrix}
+
+\inputleannode{def:isObservable}
+
+\inputleannode{lem:observabilityMatrix-apply}
+
+\inputleannode{lem:observabilityMatrix-mulVec-apply}
+
+\subsection{Observability and the kernel of the observability matrix}
+
+\inputleannode{thm:isObservable-iff-ker-trivial}
+
+\inputleannode{thm:isObservable-iff-rank}
+
+\subsection{Hautus observability}
+
+\inputleannode{def:unobservableSubspace}
+
+\inputleannode{thm:unobservable-eq-bot-iff-observable}
+
+\inputleannode{lem:unobservableSubspace-invariant}
+
+\inputleannode{def:hautusObservabilityMatrix}
+
+\inputleannode{lem:hautus-mulVec-eq-zero-iff}
+
+\inputleannode{thm:not-isObservable-implies-hautus-failure}
+
+\inputleannode{thm:hautus-failure-implies-not-isObservable}
+
+\inputleannode{thm:isObservable-iff-hautus}
 
 \subsection{The observability operator and Gramian}
 
@@ -5552,6 +6160,16 @@ Observability and reconstructibility of $x(t+1) = Ax(t)$, $y = Cx$, duality with
 \section{Kalman decomposition, stabilizability and detectability}
 
 The reachable and unobservable subspaces over $\mathbb{R}$, the controllability and observability decompositions and the modes they separate, the Kalman decomposition with an explicit real change of basis, genericity of controllable and observable pairs, the input--output map and BIBO stability of the controllable and observable part, and stabilizability and detectability with their PBH tests, in continuous and discrete time (Pappas, Chapter 15).
+
+\subsection{The Kalman subspaces and the block zero pattern}
+
+\inputleannode{def:kalman-decomposition}
+
+\inputleannode{thm:kalman-subspaces-exist}
+
+\inputleannode{def:kalman-adapted-equivalence}
+
+\inputleannode{thm:kalman-block-matrix-zero-pattern}
 
 \subsection{Subspaces, bases and block notation}
 
@@ -5963,8 +6581,6 @@ The closed loop under state feedback, eigenvalue placement for controllable pair
 
 \inputleannode{def:isConjClosed}
 
-\inputleannode{def:isCTSolution}
-
 \inputleannode{def:slidingGramian}
 
 \inputleannode{def:weightedSlidingGramian}
@@ -5981,9 +6597,9 @@ The closed loop under state feedback, eigenvalue placement for controllable pair
 
 \inputleannode{thm:gramian-feedback-rate}
 
-\inputleannode{thm:isUniformlyStableLTV-gramian-feedback}
+\inputleannode{thm:uniformlyStable-gramian-feedback}
 
-\inputleannode{thm:isUniformlyExponentiallyStableLTV-gramian-feedback}
+\inputleannode{thm:globallyExponentiallyStable-gramian-feedback}
 
 \inputleannode{thm:spectrum-feedback-ctrbBasis}
 
@@ -5995,9 +6611,7 @@ The closed loop under state feedback, eigenvalue placement for controllable pair
 
 \subsection{The closed loop and eigenvalue placement}
 
-\inputleannode{thm:isCTSolution-stateFeedback-iff}
-
-\inputleannode{thm:isCTSolution-outputFeedback-iff}
+\inputleannode{thm:isTrajectory-outputFeedback-iff}
 
 \inputleannode{thm:controllableOn-iff-forall-isConjClosed-exists-charpoly-eq-prod}
 
@@ -6017,7 +6631,7 @@ The closed loop under state feedback, eigenvalue placement for controllable pair
 
 \inputleannode{thm:ccf-conversion-mul-eq-ccfB}
 
-\inputleannode{thm:ccf-conversion-isCTSolution-iff}
+\inputleannode{thm:ccf-conversion-isTrajectory-iff}
 
 \inputleannode{thm:ackermann-charpoly-eq}
 
@@ -6075,7 +6689,9 @@ State observers and the Luenberger observer, eigenvalue placement for observers 
 
 \inputleannode{thm:luenberger-error-eq-expm}
 
-\inputleannode{thm:isCTSolutionOn-luenberger-iff}
+\inputleannode{lem:isTrajectoryOn-luenberger-error}
+
+\inputleannode{thm:isTrajectoryOn-luenberger-iff}
 
 \inputleannode{thm:obsd-spectrum}
 
@@ -6092,7 +6708,7 @@ State observers and the Luenberger observer, eigenvalue placement for observers 
 
 \inputleannode{def:isStabilizingObserverController}
 
-\inputleannode{thm:isCTSolution-observer-controller-iff}
+\inputleannode{thm:isTrajectory-observer-controller-iff}
 
 \subsection{The Luenberger observer and observer placement}
 
@@ -6184,7 +6800,7 @@ Output regulation of constant references and disturbances, the regulator equatio
 
 \inputleannode{def:exoClass}
 
-\inputleannode{thm:isCTSolutionOn-const-exp-bound}
+\inputleannode{thm:isTrajectoryOn-const-exp-bound}
 
 \inputleannode{thm:regMatrix-eq-iff}
 
@@ -6417,7 +7033,7 @@ The discrete-time infinite-horizon LQR problem and its value function, finitenes
 
 \inputleannode{thm:isStabilizingDARESolution-of-tendsto-riccati}
 
-\inputleannode{thm:isExponentiallyStableDT-of-tendsto-riccati}
+\inputleannode{thm:globallyExponentiallyStable-of-tendsto-riccati}
 
 \inputleannode{thm:eq-of-isDARESolution-of-posSemidef-of-tendsto-riccati}
 
@@ -6483,7 +7099,7 @@ The Riccati differential equation as the limit of the discrete Riccati step, com
 
 \inputleannode{thm:lqrValueCT-eq-of-isRiccatiDESolution}
 
-\inputleannode{thm:exists-isCTSolutionOn-riccati-feedback}
+\inputleannode{thm:exists-isTrajectoryOn-riccati-feedback}
 
 \inputleannode{thm:cost-eq-lqrValueCT-of-riccati-feedback}
 
@@ -7274,592 +7890,6 @@ Chapter 26 of the book: the LQG problem with output feedback, the estimation err
 \inputleannode{thm:tendsto-avgStageCost-stationaryLQG}
 
 \inputleannode{thm:sInf-avgCost-lqg-eq-trace}
-
-\section{Continuous-time solutions}
-
-The state transition matrix of the ODE chapter (\cref{def:stateTransitionMatrix}) gives the
-solutions of a continuous-time linear system.
-
-\subsection{Variation of constants}
-
-With a forcing term $B(t)u(t)$, the solution acquires a convolution against $\Phi$. The
-difficulty is that the elapsed time appears both as the upper limit of integration and inside the
-integrand; the proof factors the two apart rather than differentiating $\Phi$ in its second
-argument.
-
-\subsection{The forced response as a trajectory}
-
-The solution theory above is stated on the coefficient maps $A$ and $B$, which is where the
-analysis lives. The results below restate it for the system object of
-\cref{def:continuousLTV}: the variation-of-constants formula is a \emph{trajectory} in the
-sense of \cref{def:continuousLTV-isTrajectoryOn}, which the stability theory
-quantifies over.
-
-\inputleannode{def:forcedResponse}
-
-\inputleannode{def:continuousLTV-stateTransition}
-
-\inputleannode{thm:continuousLTV-stateTransition-comp}
-
-\inputleannode{lem:forcedResponse-zero}
-
-\inputleannode{thm:isTrajectoryOn-forcedResponse}
-
-\inputleannode{thm:continuousLTV-isTrajectoryOn-eqOn}
-
-\inputleannode{lem:continuousLTV-isTrajectoryOn-intervalIntegrable-input}
-
-\inputleannode{thm:eq-forcedResponse-of-isTrajectoryOn}
-
-\inputleannode{thm:isTrajectoryOn-homogeneousResponse}
-
-\inputleannode{thm:eq-homogeneousResponse-of-isTrajectoryOn}
-
-The log norm of $A(t)$, for any norm on the state space, bounds the growth of solutions.
-
-\inputleannode{lem:intervalIntegrable-logNorm}
-\inputleannode{thm:continuousLTV-norm-stateTransition-le}
-\inputleannode{thm:continuousLTV-le-norm-stateTransition}
-\inputleannode{thm:continuousLTV-norm-forcedResponse-le}
-\inputleannode{thm:continuousLTV-norm-forcedResponse-le-of-const}
-\inputleannode{ctds:lemma:continuous-time-bounds:i}
-\inputleannode{ctds:lemma:continuous-time-bounds:log-derivative}
-\inputleannode{ctds:lemma:continuous-time-bounds:iv:limsup}
-
-In discrete time the induced norm plays the role of the log norm.
-
-\inputleannode{ctds:lemma:discrete-time-bounds:i}
-\inputleannode{ctds:lemma:discrete-time-bounds:ii}
-\inputleannode{ctds:lemma:discrete-time-bounds:iv:sup}
-\inputleannode{ctds:lemma:discrete-time-bounds:iv:limsup}
-
-\inputleannode{thm:continuousLTV-isForwardCompleteOn}
-
-\inputleannode{thm:continuousLTV-hasUniqueSolutions}
-
-\inputleannode{thm:continuousLTV-stateTransitionMap-zero}
-
-\subsection{The time-invariant case: the matrix exponential}
-
-For a constant state matrix the Peano--Baker series sums to the matrix exponential, which is
-Hespanha's (6.1)--(6.2) (\cref{thm:stateTransitionMatrix-const}). The point of proving it is
-economy: every property of $\Phi$ established in the ODE chapter for a time-varying $A$ then holds
-for $e^{A(t-t_0)}$ by specialization, with no separate LTI theory. The two exponential facts that need no solution theory at all — the semigroup law (P6.3)
-and the finite-polynomial form via Cayley--Hamilton (P6.5) — are proved as statements about
-$\exp$ and $A$ alone.
-
-\inputleannode{thm:continuousLTI-stateTransition-toLTV}
-
-\inputleannode{thm:continuousLTI-eq-exp-of-isTrajectoryOn}
-
-\subsection{The forced response of a time-invariant system}
-
-For a time-invariant system the state transition matrix is the matrix exponential, so the
-variation-of-constants formula collapses to the closed form every textbook writes.
-
-\inputleannode{lem:forcedResponse-timeInvariant}
-
-\inputleannode{thm:isTrajectoryOn-timeInvariant}
-
-\section{The discrete-time state transition matrix}
-
-For $x(t+1) = A(t)x(t)$ the state transition matrix is an ordered product rather than a series,
-and the whole theory becomes finite: every proof below is an induction, with no convergence,
-no differentiation and no Gronwall estimate. Two differences from the continuous case are
-substantive rather than merely technical. There is no standing bound on $A$ to carry, since a
-finite product always converges; and $\Phi$ need not be invertible, so the semigroup property
-genuinely requires $\tau \le s \le t$ instead of holding in any order.
-
-\inputleannode{def:discStateTransitionMatrix}
-
-\inputleannode{lem:discStateTransitionMatrix-self}
-
-\inputleannode{lem:discStateTransitionMatrix-succ}
-
-\inputleannode{thm:discStateTransitionMatrix-unique}
-
-\inputleannode{thm:discStateTransitionMatrix-mulVec-unique}
-
-\inputleannode{thm:discStateTransitionMatrix-col-unique}
-
-\inputleannode{thm:discStateTransitionMatrix-semigroup}
-
-\subsection{Discrete variation of constants}
-
-\inputleannode{lem:discVariationOfConstants-self}
-
-\inputleannode{thm:discVariationOfConstants-succ}
-
-\inputleannode{thm:discVariationOfConstants-unique}
-
-\subsection{The discrete responses as trajectories}
-
-The variation-of-constants formula and its unforced part, named, and read on the system object
-(\cref{def:discreteLTV}): they are exactly the trajectories of the system from a given initial
-state, which is the form in which the solution theory reaches the stability theory.
-
-\inputleannode{def:discForcedResponse}
-
-\inputleannode{def:discHomogeneousResponse}
-
-\inputleannode{lem:discForcedResponse-self}
-
-\inputleannode{lem:discForcedResponse-succ}
-
-\inputleannode{lem:discHomogeneousResponse-self}
-
-\inputleannode{lem:discHomogeneousResponse-succ}
-
-\inputleannode{thm:discStateTransitionMatrix-const}
-
-\inputleannode{thm:isTrajectoryOn-discForcedResponse}
-
-\inputleannode{thm:eq-discForcedResponse-of-isTrajectoryOn}
-
-\inputleannode{thm:isTrajectoryOn-discHomogeneousResponse}
-
-\inputleannode{thm:eq-discHomogeneousResponse-of-isTrajectoryOn}
-
-\inputleannode{ctds:lemma:discrete-time-bounds:iii}
-
-\chapter{Stability of linear systems}
-
-The stability notions of a linear system are those of
-\cref{def:continuousSystem-stable} and the definitions after it, applied to the unforced
-system (\cref{def:continuousSystem-zeroInput}): there is no separate notion of stability for
-linear systems.  What linearity adds is that each notion becomes a condition on the state
-transition matrix, and for constant $A$ a condition on its eigenvalues.
-
-\section{Linear time-varying systems}
-
-Hespanha states Lyapunov stability for the continuous-time linear time-varying system
-$\dot x = A(t)x$ as four conditions on its homogeneous state response
-$x(t) = \Phi(t, t_0)x_0$. None of them is taken as a definition here: each is proved
-\emph{equivalent} to the corresponding stability predicate of the unforced system, so the
-linear track and the nonlinear track share one notion of stability rather than two.
-
-Two things stand between the textbook conditions and the predicates, and both are settled in
-this section. The predicates quantify over trajectories where the textbook quantifies over
-initial conditions, which the trajectory characterization below closes in both directions; and
-the predicates bound the response from a \emph{ball} where the textbook bounds it from every
-initial state, which homogeneity closes. The second is why a linear system has no nontrivial
-region of attraction, recorded as
-\cref{cor:continuousLTV-locallyExponentiallyStable-iff-globallyExponentiallyStable}.
-
-\subsection{Hespanha's Definition 8.1}
-
-\inputleannode{lem:continuousLTV-stable-iff-boundedStateTransition}
-
-\inputleannode{thm:continuousLTV-stable-iff-boundedHomogeneousResponse}
-
-\inputleannode{thm:continuousLTV-uniformlyStable-iff-uniformlyBoundedStateTransition}
-
-\inputleannode{thm:continuousLTV-locallyAsymptoticallyStable-iff-decayingHomogeneousResponse}
-
-\inputleannode{thm:continuousLTV-globallyExponentiallyStable-iff-decayingStateTransition}
-
-\inputleannode{thm:continuousLTV-locallyExponentiallyStable-iff-decayingStateTransition}
-
-\inputleannode{cor:continuousLTV-locallyExponentiallyStable-iff-globallyExponentiallyStable}
-
-For a linear system, uniform asymptotic stability already forces exponential decay of the state
-transition matrix: splitting time into windows of a uniform convergence time, each window
-contracts by a fixed factor.
-
-\inputleannode{thm:continuousLTV-uniformlyAsymptoticallyStable-iff-decayingStateTransition}
-
-\inputleannode{cor:continuousLTV-globallyUniformlyAsymptoticallyStable-iff-decayingStateTransition}
-
-The time-varying form of the Lyapunov equation.
-
-\inputleannode{def:differentialLyapunovEquation}
-
-\inputleannode{lem:differentialLyapunovEquation-const-iff}
-
-\inputleannode{def:continuousLTV-lyapunovIntegrand}
-
-\inputleannode{def:continuousLTV-lyapunovIntegral}
-
-\inputleannode{thm:continuousLTV-exists-differentialLyapunovEquation}
-
-\inputleannode{thm:continuousLTV-isExponentialLyapunovFunction-of-differentialLyapunovEquation}
-
-\inputleannode{thm:continuousLTV-unstable-iff-unboundedHomogeneousResponse}
-
-\section{Linear time-invariant systems}
-
-For constant $A$ the state transition matrix is $e^{A(t-t_0)}$
-(\cref{thm:stateTransitionMatrix-const}), and the stability conditions of the previous section
-collapse to a condition on the eigenvalues of $A$ alone. This is Hespanha's Theorem 8.1.
-
-Clauses (1) and (4) of that theorem --- marginal stability and instability --- ask that the
-Jordan blocks at imaginary-axis eigenvalues be $1 \times 1$. They are not recorded here: they
-need a Jordan normal form, which is a project rather than a lemma.
-
-\subsection{The Hurwitz condition and its rate-indexed refinement}
-
-For a real square matrix $A$, Hurwitz stability is expressed through the complex eigenpairs
-of its entrywise complexification, over an abstract index type. The rate-indexed predicate
-records a strict spectral margin. Ordinary Hurwitz stability is the zero-rate case, but is
-stated separately rather than derived, so that it unfolds directly to
-$\operatorname{Re}(\mu) < 0$.
-
-\inputleannode{def:stability-isHurwitz}
-
-\inputleannode{def:stability-isHurwitzWithRate}
-
-\inputleannode{thm:isHurwitzWithRate-iff-spectral-shift}
-
-\inputleannode{thm:isHurwitz-exists-pos-rate}
-
-The two predicates are related by a spectral shift
-(\cref{thm:isHurwitzWithRate-iff-spectral-shift}), and they agree at rate zero.
-
-\inputleannode{lem:isHurwitz-iff-isHurwitzWithRate-zero}
-
-\inputleannode{lem:isHurwitzWithRate-mono}
-
-\inputleannode{lem:isHurwitzWithRate-of-isEmpty}
-
-\inputleannode{lem:isHurwitzWithRate-neg-one-by-one}
-
-The Hurwitz condition bounds each eigenvalue away from the imaginary axis one at a time;
-because the spectrum is compact, that upgrades to a uniform margin
-(\cref{thm:isHurwitz-exists-pos-rate}). This is what turns a qualitative hypothesis into a
-quantitative rate, and it is used twice below.
-
-\subsection{Equivalent analytic conditions}
-
-Nothing in this subsection mentions a system: the Hurwitz condition, decay of $e^{At}$, and an
-explicit exponential envelope for $\|e^{At}\|$ are shown to be the same condition on the
-matrix. Two generic facts about exponential envelopes are recorded first.
-
-\inputleannode{lem:tendsto-const-mul-exp-neg}
-
-\inputleannode{lem:tendsto-zero-of-norm-le-envelope}
-
-\inputleannode{thm:isHurwitz-exists-norm-toCLM-exp-le}
-
-\inputleannode{thm:isHurwitz-exists-norm-toEuclideanCLM-exp-le}
-
-With a decay rate $c$, the envelope decays at the rate $c$ itself.
-
-\inputleannode{thm:isHurwitzWithRate-exists-norm-toEuclideanCLM-exp-le}
-
-\inputleannode{thm:isHurwitz-of-tendsto-exp}
-
-\inputleannode{thm:isHurwitz-of-tendsto-exp-mulVec}
-
-\inputleannode{thm:isHurwitz-iff-tendsto-exp}
-
-\inputleannode{thm:isHurwitz-iff-exists-tendsto-exp}
-
-\subsection{The \texorpdfstring{$2 \times 2$}{2x2} Hurwitz test}
-
-A real $2 \times 2$ matrix is Hurwitz exactly when its trace is negative and its determinant
-positive; for a Metzler matrix the test reads off the entries.
-
-\inputleannode{ctds:ex:2x2-Hurwitz:i}
-
-\inputleannode{ctds:ex:2x2-Hurwitz:ii}
-
-\subsection{Hespanha's Theorem 8.1}
-
-\inputleannode{thm:continuousLTI-locallyAsymptoticallyStable-iff-isHurwitz}
-
-\inputleannode{thm:continuousLTI-locallyExponentiallyStable-iff-isHurwitz}
-
-\subsection{The Lyapunov equation}
-
-\inputleannode{def:continuousLyapunovEquation}
-
-Hespanha's Theorem 8.2 ties the spectral condition to solvability of $PA + A^{\mathsf T}P = -Q$.
-The direction a Lyapunov certificate is \emph{used} in comes first: exhibiting a single
-positive-definite $P$ proves the spectrum lies in the open left half-plane.
-
-\inputleannode{thm:isHurwitz-of-continuousLyapunovEquation}
-
-\inputleannode{thm:isHurwitz-of-posDef-neg-lyapunovResidual}
-
-The converse is a construction. One finite block of the integral
-$\int_{0}^{m} e^{tA^{\mathsf T}}Qe^{tA}\,\mathrm{d}t$ is summed into a convergent discrete
-Lyapunov series, with convergence and uniqueness both coming from the contraction
-$\|e^{Am}\| < 1$. A Hurwitz matrix supplies that contraction, which is
-\cref{thm:hurwitz-lyapunov-equation}.
-
-\inputleannode{thm:exists-posDef-unique-lyapunov-solution-of-contraction}
-
-\inputleannode{thm:hurwitz-lyapunov-equation}
-\inputleannode{lem:isHurwitz-existsUnique-continuousLyapunovEquation}
-\inputleannode{lem:isHurwitz-posSemidef-of-continuousLyapunovEquation}
-
-\inputleannode{lem:exists-posDef-neg-lyapunovResidual-of-forall-posDef}
-
-\subsection{The rate form}
-
-The Lyapunov inequality $PA + A^{\mathsf T}P \preceq -2cP$ carries an explicit decay rate:
-along a trajectory it gives $\dot V \le -2cV$ for $V = x^{\mathsf T}Px$. It is not one of
-Hespanha's clauses, but it is the shape every contraction and guaranteed-decay-rate condition
-is written in, so it is recorded as a sixth equivalent.
-
-\inputleannode{thm:isHurwitz-of-posDef-lyapunovRate}
-
-\inputleannode{thm:exists-posDef-lyapunovRate-of-isHurwitz}
-
-\subsection{Theorem 8.2}
-
-\inputleannode{thm:isHurwitz-iff-forall-posDef-exists-solution}
-
-\inputleannode{thm:isHurwitz-iff-exists-posDef-lyapunovResidual}
-
-\inputleannode{thm:isHurwitz-iff-exists-posDef-lyapunovRate}
-
-\inputleannode{thm:lyapunovStability-tfae}
-
-\subsection{Weighted Euclidean log norms}
-
-Read through the LMI form of the weighted Euclidean log norm
-(\cref{thm:logNorm-weightedEuclidean-le-iff-lmi}), a Lyapunov certificate is a norm in which $A$ is
-contracting.
-
-\inputleannode{thm:isHurwitz-iff-exists-logNorm-weightedEuclidean-neg}
-
-Hurwitz matrices are those with negative spectral abscissa, and a negative log norm in any norm
-makes a matrix Hurwitz.
-
-\inputleannode{ctds:sec:spectral:isHurwitz-iff}
-
-A decay rate $c$ is the bound $\alpha(A) < -c$.
-
-\inputleannode{thm:isHurwitzWithRate-iff-spectralAbscissa-lt}
-
-\inputleannode{ctds:thm:spectrum-norm+monotonicity:hurwitz}
-
-\inputleannode{thm:isHurwitzWithRate-iff-exists-logNorm-weightedEuclidean-lt}
-
-\subsection{Quadratic forms along a linear vector field}
-
-What makes a solution of the Lyapunov equation a Lyapunov \emph{function}: the forcing matrix
-is exactly the dissipation rate of the associated quadratic form.
-
-\inputleannode{thm:fderiv-centeredQuadraticForm-linear-general}
-
-\inputleannode{lem:fderiv-centeredQuadraticForm-linear}
-
-\subsection{A quadratic certificate for an unstable eigenmode}
-
-The instability counterpart (\cref{thm:positive-real-eigenvalue-quadratic-certificate}): an
-eigenvalue with positive real part yields a real quadratic Chetaev certificate. The
-construction solves a shifted Lyapunov--Sylvester equation, whose injectivity rests on a
-nonresonance condition on the spectrum --- which is what the lemmas below supply.
-
-\inputleannode{lem:bilinear-eq-zero-on-genEigenspaces}
-
-\inputleannode{lem:hasEigenvalue-of-mem-maxGenEigenspace-ne-zero}
-
-\inputleannode{lem:bilinear-eq-zero-of-no-resonance}
-
-\inputleannode{lem:toBilin-right-mul}
-
-\inputleannode{lem:toBilin-left-transpose-mul}
-
-\inputleannode{lem:toBilin-symm-real}
-
-\inputleannode{thm:positive-real-eigenvalue-quadratic-certificate}
-
-\section{Discrete-time linear systems}
-
-For $x(t+1) = A(t)x(t)$ Hespanha's conditions are again theorems about the stability predicates
-of the unforced system, now those of \cref{def:discreteSystem-stable} and the definitions after
-it.  The state transition matrix is a finite product, so no regularity of $A$ is needed, and
-trajectories always exist, so no forward completeness enters.  For constant $A$ the spectral
-condition is the \emph{Schur} condition: every eigenvalue in the open unit disc.
-
-\subsection{Hespanha's Definition 8.2}
-
-\inputleannode{lem:discreteLTV-stable-iff-boundedStateTransition}
-
-\inputleannode{thm:discreteLTV-stable-iff-boundedHomogeneousResponse}
-
-\inputleannode{thm:discreteLTV-uniformlyStable-iff-uniformlyBoundedStateTransition}
-
-\inputleannode{thm:discreteLTV-locallyAsymptoticallyStable-iff-decayingHomogeneousResponse}
-
-\inputleannode{thm:discreteLTV-globallyExponentiallyStable-iff-decayingStateTransition}
-
-\inputleannode{thm:discreteLTV-locallyExponentiallyStable-iff-decayingStateTransition}
-
-\inputleannode{cor:discreteLTV-locallyExponentiallyStable-iff-globallyExponentiallyStable}
-
-\inputleannode{thm:discreteLTV-unstable-iff-unboundedHomogeneousResponse}
-
-\subsection{The Schur condition}
-
-Nothing in this subsection mentions a system: the Schur condition, decay of $A^{k}$, and a
-geometric envelope for $\|A^{k}\|$ are the same condition on the matrix.  The proof runs through
-Gelfand's formula, as for the Hurwitz condition, with powers in place of the exponential.
-
-\inputleannode{def:stability-isSchur}
-
-\inputleannode{thm:isSchur-exists-norm-pow-le}
-
-\inputleannode{thm:isSchur-exists-norm-pow-mulVec-le}
-
-\inputleannode{thm:isSchur-of-tendsto-pow}
-
-\inputleannode{thm:isSchur-of-tendsto-pow-mulVec}
-
-\inputleannode{thm:isSchur-iff-tendsto-pow}
-
-\inputleannode{thm:isSchur-iff-exists-norm-pow-le}
-
-Schur matrices are those with spectral radius below one, and an induced norm below one makes a
-matrix Schur.
-
-\inputleannode{ctds:sec:spectral:isSchur-iff}
-
-\inputleannode{lem:isSchur-mul-comm}
-
-\inputleannode{ctds:thm:spectrum-norm+monotonicity:schur}
-
-Every rate above the spectral radius bounds the powers of a matrix geometrically.
-
-\inputleannode{thm:exists-norm-pow-le-of-realSpectralRadius-lt}
-
-\subsection{The \texorpdfstring{$2 \times 2$}{2x2} Schur test}
-
-A real $2 \times 2$ matrix is Schur exactly when three inequalities in its trace and determinant
-hold; for a nonnegative matrix two inequalities in the entries suffice.
-
-\inputleannode{ctds:ex:2x2-Schur:i}
-
-\inputleannode{ctds:ex:2x2-Schur:ii}
-
-
-\subsection{Hespanha's Theorem 8.3}
-
-Clauses (1) and (3) of the theorem, marginal stability and instability, ask that the Jordan
-blocks at eigenvalues of magnitude one be $1 \times 1$; as in continuous time they need a Jordan
-normal form and are not recorded here.
-
-\inputleannode{thm:discreteLTI-locallyAsymptoticallyStable-iff-isSchur}
-
-\inputleannode{thm:discreteLTI-locallyExponentiallyStable-iff-isSchur}
-
-\subsection{The discrete Lyapunov equation}
-
-The discrete-time counterpart of $PA + A^{\mathsf T}P = -Q$ is $A^{\mathsf T}PA - P = -Q$.
-Unlike continuous time, the solution needs no integral: it is the convergent series
-$\sum_{k} (A^{\mathsf T})^{k}QA^{k}$.
-
-\inputleannode{def:discreteLyapunovEquation}
-
-\inputleannode{lem:discreteLyapunovEquation-dotProduct-mulVec-sub}
-
-\inputleannode{lem:isSchur-transpose}
-\inputleannode{lem:isSchur-tendsto-stein-recursion}
-\inputleannode{lem:isSchur-existsUnique-stein}
-\inputleannode{lem:isSchur-hasSum-stein}
-\inputleannode{lem:isSchur-posSemidef-stein}
-
-\inputleannode{thm:isSchur-exists-posDef-unique-discrete-lyapunov}
-
-\inputleannode{thm:isSchur-of-discreteLyapunovEquation}
-
-\inputleannode{thm:isSchur-of-posDef-neg-discreteLyapunovResidual}
-
-\inputleannode{thm:isSchur-iff-forall-posDef-exists-discrete-solution}
-
-\inputleannode{thm:isSchur-iff-exists-posDef-discreteLyapunovResidual}
-
-\subsection{Hespanha's Theorem 8.4}
-
-\inputleannode{thm:discreteLTI-lyapunovStability-tfae}
-
-\chapter{Controllability and observability}
-
-For a finite-dimensional linear system
-\[
-  \dot{x} = A x + B u, \qquad y = C x,
-\]
-with state matrix $A$, input matrix $B$, and output matrix $C$, this chapter
-collects the (finite-horizon) observability and controllability matrices, the bridge theorem
-connecting the textbook observability predicate to the kernel of the observability matrix, the
-rank and Hautus tests, and the Kalman decomposition.
-
-\section{Observability}
-
-\subsection{Observability matrix}
-
-\inputleannode{def:observabilityMatrix}
-
-\inputleannode{def:isObservable}
-
-\inputleannode{lem:observabilityMatrix-apply}
-
-\inputleannode{lem:observabilityMatrix-mulVec-apply}
-
-\subsection{Milestone: observability iff trivial kernel of \texorpdfstring{$\mathcal{O}$}{O}}
-
-\inputleannode{thm:isObservable-iff-ker-trivial}
-
-\inputleannode{thm:isObservable-iff-rank}
-
-\subsection{Hautus observability}
-
-\inputleannode{def:unobservableSubspace}
-
-\inputleannode{thm:unobservable-eq-bot-iff-observable}
-
-\inputleannode{lem:unobservableSubspace-invariant}
-
-\inputleannode{def:hautusObservabilityMatrix}
-
-\inputleannode{lem:hautus-mulVec-eq-zero-iff}
-
-\inputleannode{thm:not-isObservable-implies-hautus-failure}
-
-\inputleannode{thm:hautus-failure-implies-not-isObservable}
-
-\inputleannode{thm:isObservable-iff-hautus}
-
-\section{Controllability}
-
-\subsection{Controllability matrix}
-
-\inputleannode{def:controllabilityMatrix}
-
-\inputleannode{lem:controllabilityMatrix-apply}
-
-\inputleannode{def:isControllable}
-
-\inputleannode{thm:isControllable-iff-rank}
-
-\subsection{Hautus controllability}
-
-\inputleannode{def:hautusControllabilityMatrix}
-
-\inputleannode{thm:isControllable-iff-hautus}
-
-\subsection{Reachable subspace}
-
-\inputleannode{def:reachableSubspace}
-
-\inputleannode{lem:mem-reachableSubspace-iff}
-
-\inputleannode{thm:reachableSubspace-eq-top-iff-controllable}
-
-\inputleannode{lem:reachableSubspace-invariant}
-
-\section{Kalman decomposition}
-
-\inputleannode{def:kalman-decomposition}
-
-\inputleannode{thm:kalman-subspaces-exist}
-
-\inputleannode{def:kalman-adapted-equivalence}
-
-\inputleannode{thm:kalman-block-matrix-zero-pattern}
 
 \chapter{Contraction theory}
 

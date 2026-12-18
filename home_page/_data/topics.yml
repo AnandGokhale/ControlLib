@@ -1,0 +1,57 @@
+# The topics on the home page. `source` is a folder of the repository; each result links to the
+# API documentation of the Lean declaration `decl`. `follows` (optional) names the books the topic
+# follows.
+- name: Stability
+  source: ControlLib/Stability
+  text: >-
+    Lyapunov’s direct and indirect methods, invariance principles, converse theorems and
+    input-to-state stability, in continuous and discrete time.
+  follows: Khalil, <cite>Nonlinear Systems</cite>
+  results:
+    - title: LaSalle’s invariance principle
+      decl: ContinuousSystem.lasalle_invariance_principle
+    - title: Converse Lyapunov theorem
+      decl: ContinuousSystem.exists_lyapunov_of_KLBounded
+    - title: Exponential stability from the linearization
+      decl: ContinuousSystem.locallyExponentiallyStable_iff_linearization
+
+- name: Linear systems
+  source: ControlLib/LinearSystems
+  text: >-
+    Solutions, controllability and observability, realization theory, state feedback and
+    observers, linear quadratic control and the Kalman filter.
+  follows: Pappas, <cite>Linear Systems Theory</cite>, and Hespanha, <cite>Linear Systems Theory</cite>
+  results:
+    - title: Controllability rank test
+      decl: LinearSystems.isControllable_iff_controllabilityMatrix_rank_eq
+    - title: Minimal realizations
+      decl: LinearSystems.minimal_iff
+    - title: Separation principle for LQG control
+      decl: LinearSystems.stochCost_lqgCtrl_eq_lqsMinCost
+
+- name: Contraction theory
+  source: ControlLib/Contraction
+  text: >-
+    Log norms and weak pairings, contracting and semicontracting systems, interconnections,
+    gradient flows, Lur’e systems and recurrent neural networks.
+  follows: Bullo, <cite>Contraction Theory for Dynamical Systems</cite>
+  results:
+    - title: Global exponential stability of contracting systems
+      decl: ContinuousSystem.globallyExponentiallyStableOn_of_oneSidedLipschitz_le
+    - title: Network contraction theorem
+      decl: Network.network_contraction
+    - title: Vertex criterion for Lur’e systems
+      decl: Lure.lure_osL_le_iff_vertices
+
+- name: Mathematical foundations
+  source: ControlLib/Analysis
+  text: >-
+    Existence and uniqueness for differential equations, comparison functions, fixed points,
+    Dini derivatives and matrix analysis.
+  results:
+    - title: Picard–Lindelöf theorem
+      decl: picard_lindelof
+    - title: Brouwer’s fixed point theorem
+      decl: brouwer
+    - title: Perron–Frobenius theorem
+      decl: Matrix.perron_frobenius

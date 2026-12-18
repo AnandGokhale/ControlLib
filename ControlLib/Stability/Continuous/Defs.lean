@@ -794,43 +794,55 @@ lemma HasUniformConvergenceTime.tendsto {c : ℝ} (h : s.HasUniformConvergenceTi
   HasUniformConvergenceTimeOn.tendsto h ht₀ hx trivial hx₀
 
 /-- Uniform asymptotic stability relative to `C` implies local asymptotic stability relative to
-`C`, for a forward-complete system. -/
+`C`, when solutions starting in `C` near `x_eq` exist for all forward time. -/
 @[blueprint "lem:continuousSystem-uniformlyAsymptoticallyStable-localOn"
   (title := "Uniform asymptotic stability implies local asymptotic stability, relative to a set")
   (latexEnv := "lemma")
-  (statement := /-- An equilibrium of a forward-complete system
-    (\cref{def:continuousSystem-isForwardComplete}) that is uniformly asymptotically stable
-    relative to a set $C \subseteq E$
-    (\cref{def:continuousSystem-uniformlyAsymptoticallyStableOn}) is locally asymptotically
-    stable relative to $C$ (\cref{def:continuousSystem-locallyAsymptoticallyStableOn}). -/)
+  (statement := /-- Let $x_{\mathrm{eq}}$ be uniformly asymptotically stable relative to a set
+    $C \subseteq E$ (\cref{def:continuousSystem-uniformlyAsymptoticallyStableOn}), and for every
+    $t_0 \ge 0$ let the system be forward complete
+    (\cref{def:continuousSystem-isForwardCompleteOn}) at $t_0$ from the points of $C$ in some ball
+    about $x_{\mathrm{eq}}$.  Then $x_{\mathrm{eq}}$ is locally asymptotically stable relative to
+    $C$ (\cref{def:continuousSystem-locallyAsymptoticallyStableOn}). -/)
   (proof := /-- Uniform stability relative to $C$ gives stability relative to $C$; a uniform
-    convergence time gives convergence of every trajectory on a ray starting in $C$, with the
-    same radius $c$ for every $t_0$. -/)]
+    convergence time gives convergence of every trajectory on a ray starting in $C$ within a
+    radius $c$ that does not depend on $t_0$.  At $t_0$ take the smaller of $c$ and the radius of
+    the forward complete ball. -/)]
 lemma UniformlyAsymptoticallyStableOn.locallyAsymptoticallyStableOn {C : Set E}
-    (h : s.UniformlyAsymptoticallyStableOn C x_eq) (hfc : s.IsForwardComplete (fun _ => ())) :
+    (h : s.UniformlyAsymptoticallyStableOn C x_eq)
+    (hfc : ∀ t₀ : ℝ, 0 ≤ t₀ →
+      ∃ r > 0, s.IsForwardCompleteOn (fun _ => ()) t₀ (Metric.ball x_eq r ∩ C)) :
     s.LocallyAsymptoticallyStableOn C x_eq := by
   obtain ⟨h_us, c, hc, h_time⟩ := h
-  exact ⟨h_us.stableOn, fun t₀ ht₀ => ⟨c, hc,
-    fun t₁ x ht hx _ => hfc t₀ t₁ x ht hx (mem_univ _),
-    fun x hx hxC hx₀ => h_time.tendsto ht₀ hx hxC hx₀⟩⟩
+  refine ⟨h_us.stableOn, fun t₀ ht₀ => ?_⟩
+  obtain ⟨r, hr, hfc₀⟩ := hfc t₀ ht₀
+  exact ⟨min c r, lt_min hc hr,
+    fun t₁ x ht hx hx₀ =>
+      hfc₀ t₁ x ht hx ⟨Metric.ball_subset_ball (min_le_right c r) hx₀.1, hx₀.2⟩,
+    fun x hx hxC hx₀ => h_time.tendsto ht₀ hx hxC (hx₀.trans_le (min_le_left c r))⟩
 
-/-- Uniform asymptotic stability implies local asymptotic stability, for a forward-complete
-system.  Completeness is a genuine hypothesis: uniform asymptotic stability bounds every solution
-segment but does not say that segments extend to `[t₀, ∞)`. -/
+/-- Uniform asymptotic stability implies local asymptotic stability, when solutions starting near
+`x_eq` exist for all forward time.  Completeness is a genuine hypothesis: uniform asymptotic
+stability bounds every solution segment but does not say that segments extend to `[t₀, ∞)`.  For a
+time-invariant system with a locally Lipschitz field it holds automatically
+(`Stable.exists_isForwardCompleteOn_ball`). -/
 @[blueprint "lem:continuousSystem-uniformlyAsymptoticallyStable-local"
   (title := "Uniform asymptotic stability implies local asymptotic stability")
   (latexEnv := "lemma")
-  (statement := /-- A uniformly asymptotically stable equilibrium
-    (\cref{def:continuousSystem-uniformlyAsymptoticallyStable}) of a forward-complete system
-    (\cref{def:continuousSystem-isForwardComplete}) is locally asymptotically stable
+  (statement := /-- Let $x_{\mathrm{eq}}$ be uniformly asymptotically stable
+    (\cref{def:continuousSystem-uniformlyAsymptoticallyStable}), and for every $t_0 \ge 0$ let the
+    system be forward complete (\cref{def:continuousSystem-isForwardCompleteOn}) at $t_0$ from some
+    ball about $x_{\mathrm{eq}}$.  Then $x_{\mathrm{eq}}$ is locally asymptotically stable
     (\cref{def:continuousSystem-locallyAsymptoticallyStable}).  Forward completeness is needed:
     bounds on solution segments do not by themselves make the segments extend. -/)
   (proof := /-- The case $C = E$ of
     \cref{lem:continuousSystem-uniformlyAsymptoticallyStable-localOn}. -/)]
 lemma UniformlyAsymptoticallyStable.locallyAsymptoticallyStable
-    (h : s.UniformlyAsymptoticallyStable x_eq) (hfc : s.IsForwardComplete (fun _ => ())) :
+    (h : s.UniformlyAsymptoticallyStable x_eq)
+    (hfc : ∀ t₀ : ℝ, 0 ≤ t₀ →
+      ∃ r > 0, s.IsForwardCompleteOn (fun _ => ()) t₀ (Metric.ball x_eq r)) :
     s.LocallyAsymptoticallyStable x_eq :=
-  UniformlyAsymptoticallyStableOn.locallyAsymptoticallyStableOn h hfc
+  UniformlyAsymptoticallyStableOn.locallyAsymptoticallyStableOn h (by simpa using hfc)
 
 /-- Global uniform asymptotic stability relative to `C` implies uniform asymptotic stability
 relative to `C`. -/
@@ -1002,18 +1014,22 @@ lemma LocallyExponentiallyStable.uniformlyAsymptoticallyStable
   LocallyExponentiallyStableOn.uniformlyAsymptoticallyStableOn h
 
 /-- Local exponential stability relative to `C` implies local asymptotic stability relative to
-`C`, for a forward-complete system. -/
+`C`, when solutions starting in `C` near `x_eq` exist for all forward time. -/
 lemma LocallyExponentiallyStableOn.locallyAsymptoticallyStableOn {C : Set E}
-    (h : s.LocallyExponentiallyStableOn C x_eq) (hfc : s.IsForwardComplete (fun _ => ())) :
+    (h : s.LocallyExponentiallyStableOn C x_eq)
+    (hfc : ∀ t₀ : ℝ, 0 ≤ t₀ →
+      ∃ r > 0, s.IsForwardCompleteOn (fun _ => ()) t₀ (Metric.ball x_eq r ∩ C)) :
     s.LocallyAsymptoticallyStableOn C x_eq :=
   h.uniformlyAsymptoticallyStableOn.locallyAsymptoticallyStableOn hfc
 
-/-- Local exponential stability implies local asymptotic stability, for a forward-complete
-system. -/
+/-- Local exponential stability implies local asymptotic stability, when solutions starting near
+`x_eq` exist for all forward time. -/
 lemma LocallyExponentiallyStable.locallyAsymptoticallyStable
-    (h : s.LocallyExponentiallyStable x_eq) (hfc : s.IsForwardComplete (fun _ => ())) :
+    (h : s.LocallyExponentiallyStable x_eq)
+    (hfc : ∀ t₀ : ℝ, 0 ≤ t₀ →
+      ∃ r > 0, s.IsForwardCompleteOn (fun _ => ()) t₀ (Metric.ball x_eq r)) :
     s.LocallyAsymptoticallyStable x_eq :=
-  LocallyExponentiallyStableOn.locallyAsymptoticallyStableOn h hfc
+  h.uniformlyAsymptoticallyStable.locallyAsymptoticallyStable hfc
 
 /-- Global exponential stability relative to `C` implies local exponential stability relative to
 `C`, with any radius. -/
@@ -1182,5 +1198,57 @@ lemma GloballyExponentiallyStableWithRateOn.of_time_rescaling {Y' : Type*}
 
 For a time-invariant system `ẋ = f(x)` that is forward complete from `C` at time `0`, each notion
 may be read with initial time `0` and with solutions on `[0, ∞)`. -/
+
+/-! ## Forward completeness near a stable equilibrium -/
+
+/-- **Solutions starting near a stable equilibrium exist for all forward time**, relative to `C`:
+let `ẋ = f(x)` with `f` locally Lipschitz on an open set `D ∋ x_eq` of a finite-dimensional space.
+If `x_eq` is stable relative to `C`, the system is forward complete from the points of `C` in some
+ball about `x_eq`, at every initial time.  Stability keeps these solutions in a compact ball inside
+`D`, so they cannot escape in finite time. -/
+@[blueprint "thm:continuousSystem-stableOn-exists-isForwardCompleteOn-ball"
+  (title := "Solutions starting near a stable equilibrium exist for all time, relative to a set")
+  (statement := /-- Let $\dot x = f(x)$ on a finite-dimensional space, with $f$ locally Lipschitz on
+    an open set $D$ containing $x_{\mathrm{eq}}$.  If $x_{\mathrm{eq}}$ is stable relative to $C$
+    (\cref{def:continuousSystem-stableOn}), there is $r > 0$ such that at every $t_0$ the system is
+    forward complete (\cref{def:continuousSystem-isForwardCompleteOn}) from the points of $C$ in
+    the ball of radius $r$ about $x_{\mathrm{eq}}$. -/)
+  (proof := /-- Take a closed ball $K \subseteq D$ about $x_{\mathrm{eq}}$, of radius
+    $\varepsilon$, and $\delta$ from stability for this $\varepsilon$ at the initial time $0$.
+    Solutions from the $\delta$-ball within $C$ stay in $K$, which is compact, so the system is
+    forward complete from there at time $0$
+    (\cref{thm:continuousSystem-isForwardCompleteOn-of-mapsTo-isCompact}), hence at every $t_0$
+    (\cref{lem:continuousSystem-isForwardCompleteOn-of-isForwardCompleteOn-zero}). -/)]
+theorem StableOn.exists_isForwardCompleteOn_ball [FiniteDimensional ℝ E] {f : E → E} {C D : Set E}
+    (h : s.StableOn C x_eq) (hF : ∀ t x, s.F t x () = f x) (hD : IsOpen D)
+    (hf : LocallyLipschitzOn D f) (hx_eq : x_eq ∈ D) :
+    ∃ r > 0, ∀ t₀ : ℝ, s.IsForwardCompleteOn (fun _ => ()) t₀ (Metric.ball x_eq r ∩ C) := by
+  obtain ⟨ε, hε, hεD⟩ := Metric.nhds_basis_closedBall.mem_iff.mp (hD.mem_nhds hx_eq)
+  obtain ⟨δ, hδ, h_stay⟩ := h ε hε 0 le_rfl
+  refine ⟨min δ ε, lt_min hδ hε, .of_zero hF ?_⟩
+  refine isForwardCompleteOn_of_mapsTo_isCompact hF hD hf (isCompact_closedBall x_eq ε) hεD
+    (inter_subset_left.trans
+      ((Metric.ball_subset_ball (min_le_right δ ε)).trans Metric.ball_subset_closedBall))
+    fun t₁ x hx hx₀ _ t ht => ?_
+  have hx₀_δ : ‖x 0 - x_eq‖ < δ := (mem_ball_iff_norm.1 hx₀.1).trans_le (min_le_left δ ε)
+  exact mem_closedBall_iff_norm.2 (h_stay t₁ x hx hx₀.2 hx₀_δ t ht).le
+
+/-- **Solutions starting near a stable equilibrium exist for all forward time**: let `ẋ = f(x)` with
+`f` locally Lipschitz on an open set `D ∋ x_eq` of a finite-dimensional space.  If `x_eq` is
+stable, the system is forward complete from some ball about it, at every initial time. -/
+@[blueprint "thm:continuousSystem-stable-exists-isForwardCompleteOn-ball"
+  (title := "Solutions starting near a stable equilibrium exist for all time")
+  (statement := /-- Let $\dot x = f(x)$ on a finite-dimensional space, with $f$ locally Lipschitz on
+    an open set $D$ containing $x_{\mathrm{eq}}$.  If $x_{\mathrm{eq}}$ is stable
+    (\cref{def:continuousSystem-stable}), there is $r > 0$ such that at every $t_0$ the system is
+    forward complete (\cref{def:continuousSystem-isForwardCompleteOn}) from the ball of radius $r$
+    about $x_{\mathrm{eq}}$. -/)
+  (proof := /-- The case $C = E$ of
+    \cref{thm:continuousSystem-stableOn-exists-isForwardCompleteOn-ball}. -/)]
+theorem Stable.exists_isForwardCompleteOn_ball [FiniteDimensional ℝ E] {f : E → E} {D : Set E}
+    (h : s.Stable x_eq) (hF : ∀ t x, s.F t x () = f x) (hD : IsOpen D)
+    (hf : LocallyLipschitzOn D f) (hx_eq : x_eq ∈ D) :
+    ∃ r > 0, ∀ t₀ : ℝ, s.IsForwardCompleteOn (fun _ => ()) t₀ (Metric.ball x_eq r) := by
+  simpa using StableOn.exists_isForwardCompleteOn_ball h hF hD hf hx_eq
 
 end ContinuousSystem

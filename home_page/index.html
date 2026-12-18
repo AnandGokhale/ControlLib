@@ -1,0 +1,158 @@
+---
+layout: default
+---
+<section class="hero wrap">
+  <div>
+    <h1>Control theory, formalized in Lean&nbsp;4</h1>
+    <p class="lead">ControlLib builds on Mathlib to formalize every fundamental result in controls. Our
+      goal is to help you formalize your next paper in Lean.</p>
+    <p class="actions">
+      <a class="button primary" href="{{ '/blueprint/' | relative_url }}">Read the theorems</a>
+      <a class="button" href="{{ '/docs/ControlLib.html' | relative_url }}">Browse the Lean library</a>
+    </p>
+    {% include search.html %}
+  </div>
+  <figure>
+    {% include phase-portrait.svg %}
+  </figure>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>One theorem, two forms</h2>
+    <p class="intro">Every result is stated in ordinary mathematics and linked to its Lean
+      version, and Lean checks every proof. This is Lyapunov’s criterion for global asymptotic stability, the theorem
+      behind the figure above.</p>
+    <div class="pair">
+      <div class="statement">
+        <h3>In mathematics</h3>
+        <p>Let <i>ẋ</i> = <i>f</i>(<i>x</i>) with <i>f</i> locally Lipschitz, and let
+          <i>V</i> : <i>E</i> → ℝ be continuously differentiable with</p>
+        <ul>
+          <li><i>V</i> positive definite about <i>x</i><sub>eq</sub>,</li>
+          <li><i>DV</i>(<i>x</i>) <i>f</i>(<i>x</i>) &lt; 0 for all <i>x</i> ≠ <i>x</i><sub>eq</sub>, and</li>
+          <li><i>V</i> proper.</li>
+        </ul>
+        <p>Then <i>x</i><sub>eq</sub> is globally asymptotically stable.</p>
+        <p class="example">In the figure, <i>ẋ</i><sub>1</sub> = −<i>x</i><sub>1</sub> + <i>x</i><sub>2</sub>,
+          <i>ẋ</i><sub>2</sub> = −<i>x</i><sub>1</sub> − <i>x</i><sub>2</sub><sup>3</sup> and
+          <i>V</i> = ½(<i>x</i><sub>1</sub><sup>2</sup> + <i>x</i><sub>2</sub><sup>2</sup>), so
+          <i>DV</i>(<i>x</i>) <i>f</i>(<i>x</i>) = −<i>x</i><sub>1</sub><sup>2</sup> − <i>x</i><sub>2</sub><sup>4</sup>.</p>
+      </div>
+      <div class="lean">
+        <h3>In Lean</h3>
+        <pre tabindex="0"><code><b>theorem</b> globallyAsymptoticallyStable_of_lyapunov
+    {s : ContinuousSystem E Unit Y} {f : E → E}
+    (hF : ∀ t x, s.F t x () = f x)
+    (hf : LocallyLipschitz f)
+    {V : E → ℝ}
+    {x_eq : E}
+    (hV : ContDiff ℝ 1 V)
+    (hV_pos : IsPositiveDefiniteOn V x_eq univ)
+    (hV_neg : ∀ x, x ≠ x_eq → fderiv ℝ V x (f x) &lt; 0)
+    (hV_proper : HasCompactSublevelsOn V univ) :
+    s.GloballyAsymptoticallyStable x_eq</code></pre>
+        <p><a href="{{ '/docs/find/?pattern=ContinuousSystem.globallyAsymptoticallyStable_of_lyapunov#doc' | relative_url }}">Open in the Lean docs</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap">
+  <h2>Current scope</h2>
+  <div class="topics">
+    {% for topic in site.data.topics %}
+    <article>
+      <h3>{{ topic.name }}</h3>
+      <p>{{ topic.text }}</p>
+      {% if topic.follows %}<p class="follows">Follows {{ topic.follows }}.</p>{% endif %}
+      <ul>
+        {% for result in topic.results %}
+        <li><a href="{{ '/docs/find/?pattern=' | append: result.decl | append: '#doc' | relative_url }}">{{ result.title }}</a></li>
+        {% endfor %}
+      </ul>
+      <p class="source"><a href="https://github.com/{{ site.repository }}/tree/main/{{ topic.source }}">Source files</a></p>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>What comes next</h2>
+    <p class="intro">Everything else. We want every fundamental result in controls to be here, and
+      contributions from any area are welcome. Open an issue with the definitions and theorems you
+      would like to add, stated in Lean, and we will agree on the statements before you prove
+      them.</p>
+    <p class="actions">
+      <a class="button primary" href="https://github.com/{{ site.repository }}/issues/new/choose">Propose a formalization</a>
+      <a class="button" href="https://github.com/{{ site.repository }}/blob/main/CONTRIBUTING.md">Read the contributor guide</a>
+    </p>
+  </div>
+</section>
+
+<section class="wrap">
+  <h2>Ways to read it</h2>
+  <dl class="ways">
+    <div>
+      <dt><a href="{{ '/blueprint/' | relative_url }}">Theorems</a></dt>
+      <dd>Statements and proof sketches in mathematical prose, also as a
+        <a href="{{ '/blueprint.pdf' | relative_url }}">PDF</a>. Lean users call this a
+        blueprint.</dd>
+    </div>
+    <div>
+      <dt><a href="{{ '/blueprint/dep_graph_document.html' | relative_url }}">Dependency graph</a></dt>
+      <dd>Which results each theorem uses, by chapter and section.</dd>
+    </div>
+    <div>
+      <dt><a href="{{ '/docs/' | relative_url }}">Lean docs</a></dt>
+      <dd>Every definition and theorem as written in Lean, with its source.</dd>
+    </div>
+    <div>
+      <dt><a href="https://github.com/{{ site.repository }}">Source</a></dt>
+      <dd>The proofs themselves. None uses <code>sorry</code> or a custom axiom.</dd>
+    </div>
+  </dl>
+</section>
+
+<section class="wrap columns">
+  <div>
+    <h2>Get started</h2>
+    <p>With <a href="https://lean-lang.org/install/">Lean installed</a>, clone the repository,
+      download Mathlib’s prebuilt files and build.</p>
+    <div class="copyable">
+      <pre tabindex="0"><code>git clone https://github.com/{{ site.repository }}.git
+cd ControlLib
+lake exe cache get
+lake build</code></pre>
+    </div>
+  </div>
+  <div>
+    <h2>Cite</h2>
+    <p>If you use ControlLib in your research, please cite it as follows.</p>
+    <div class="copyable">
+      <pre tabindex="0"><code>@misc{AG-GJP-FB:26-ControlLib,
+  author       = {Anand Gokhale and George J. Pappas and Francesco Bullo},
+  title        = {% raw %}{{ControlLib}: A Formal Library for Nonlinear
+                  Control Theory in {Lean 4}}{% endraw %},
+  year         = {2026},
+  howpublished = {\url{https://github.com/{{ site.repository }}}},
+  note         = {Version 0.1.0}
+}</code></pre>
+    </div>
+  </div>
+</section>
+
+<script>
+  for (const box of document.querySelectorAll(".copyable")) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Copy";
+    button.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(box.querySelector("code").textContent);
+      button.textContent = "Copied";
+      setTimeout(() => { button.textContent = "Copy"; }, 2000);
+    });
+    box.append(button);
+  }
+</script>

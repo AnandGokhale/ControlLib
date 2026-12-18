@@ -15,7 +15,7 @@ public import Architect
 
 Hespanha's four stability conditions for `ẋ = A(t) x` (Definition 8.1), stated on the homogeneous
 response `Φ(t, t₀) x₀`, proved *equivalent* to the stability predicates of
-`Stability/Continuous/Defs.lean` for the unforced system `s.toContinuousSystem.zeroInput`: nothing
+`Stability/Continuous/Defs.lean` for the unforced system `s.zeroInput`: nothing
 is re-defined, so a result proved on either side is available on the other.  The state space is
 any complete real normed space, and each result needs only that `A` is locally integrable on
 `[0, ∞)`.
@@ -81,7 +81,7 @@ it is a convergence time. -/
 private lemma bound_of_margin (s : ContinuousLTV E U Y) {t₀ a δ ε : ℝ}
     (hA : LocallyIntegrableOn s.A (Ici t₀)) (hta : t₀ ≤ a) (hδ : 0 < δ) (hε : 0 < ε)
     (hstab : ∀ (t₁ : ℝ) (φ : ℝ → E),
-      s.toContinuousSystem.zeroInput.IsTrajectoryOn (fun _ => ()) φ (Icc t₀ t₁) →
+      s.zeroInput.IsTrajectoryOn (fun _ => ()) φ (Icc t₀ t₁) →
         ‖φ t₀ - 0‖ < δ → ∀ t ∈ Icc a t₁, ‖φ t - 0‖ < ε) :
     ∀ t ≥ a, ∀ x : E,
       ‖s.stateTransition t t₀ x‖ ≤ 2 * ε / δ * ‖x‖ := by
@@ -112,7 +112,7 @@ private lemma margin_of_bound (s : ContinuousLTV E U Y) {t₀ C : ℝ}
     (hC : ∀ t ≥ t₀, ∀ x : E, ‖s.stateTransition t t₀ x‖ ≤ C * ‖x‖)
     {ε : ℝ} :
     ∀ (t₁ : ℝ) (φ : ℝ → E),
-      s.toContinuousSystem.zeroInput.IsTrajectoryOn (fun _ => ()) φ (Icc t₀ t₁) →
+      s.zeroInput.IsTrajectoryOn (fun _ => ()) φ (Icc t₀ t₁) →
         ‖φ t₀ - 0‖ < ε / (C + 1) → ∀ t ∈ Icc t₀ t₁, ‖φ t - 0‖ < ε := by
   intro t₁ φ hφ hφ0 t ht
   rw [sub_zero] at hφ0 ⊢
@@ -161,7 +161,7 @@ because the bound on every state, not the per-initial-condition one, is what lat
     $\|\varphi(t)\| \le C\|\varphi(t_{0})\| < \varepsilon$. -/)]
 theorem stable_iff_boundedStateTransition (s : ContinuousLTV E U Y)
     (hA : LocallyIntegrableOn s.A (Ici 0)) :
-    s.toContinuousSystem.zeroInput.Stable (0 : E) ↔
+    s.zeroInput.Stable (0 : E) ↔
       ∀ t₀ : ℝ, 0 ≤ t₀ → ∃ C ≥ (0 : ℝ), ∀ t ≥ t₀, ∀ x : E,
         ‖s.stateTransition t t₀ x‖ ≤ C * ‖x‖ := by
   constructor
@@ -206,7 +206,7 @@ norm-bounded. -/
     a Banach space is norm-bounded, by the uniform boundedness principle. -/)]
 theorem stable_iff_boundedHomogeneousResponse (s : ContinuousLTV E U Y)
     (hA : LocallyIntegrableOn s.A (Ici 0)) :
-    s.toContinuousSystem.zeroInput.Stable (0 : E) ↔
+    s.zeroInput.Stable (0 : E) ↔
       ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ x₀ : E, ∃ C : ℝ, ∀ t ≥ t₀,
         ‖s.stateTransition t t₀ x₀‖ ≤ C := by
   rw [stable_iff_boundedStateTransition s hA]
@@ -252,7 +252,7 @@ response may depend on `t₀`. -/
     margin $\delta$ and the bound $C$ both carried outside the quantifier on $t_{0}$. -/)]
 theorem uniformlyStable_iff_uniformlyBoundedStateTransition (s : ContinuousLTV E U Y)
     (hA : LocallyIntegrableOn s.A (Ici 0)) :
-    s.toContinuousSystem.zeroInput.UniformlyStable (0 : E) ↔
+    s.zeroInput.UniformlyStable (0 : E) ↔
       ∃ C ≥ (0 : ℝ), ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ t ≥ t₀, ∀ x : E,
         ‖s.stateTransition t t₀ x‖ ≤ C * ‖x‖ := by
   constructor
@@ -298,7 +298,7 @@ it is needed: a continuous response that converges is bounded. -/
     convergence of the trajectories, from any radius. -/)]
 theorem locallyAsymptoticallyStable_iff_decayingHomogeneousResponse (s : ContinuousLTV E U Y)
     (hA : LocallyIntegrableOn s.A (Ici 0)) :
-    s.toContinuousSystem.zeroInput.LocallyAsymptoticallyStable (0 : E) ↔
+    s.zeroInput.LocallyAsymptoticallyStable (0 : E) ↔
       (∀ t₀ : ℝ, 0 ≤ t₀ → ∀ x₀ : E, ∃ C : ℝ, ∀ t ≥ t₀,
         ‖s.stateTransition t t₀ x₀‖ ≤ C) ∧
       (∀ t₀ : ℝ, 0 ≤ t₀ → ∀ x₀ : E,
@@ -364,7 +364,7 @@ theorem locallyAsymptoticallyStable_iff_decayingHomogeneousResponse (s : Continu
     and conversely the estimate on any ball scales to the estimate everywhere. -/)]
 theorem globallyExponentiallyStable_iff_decayingStateTransition
     (s : ContinuousLTV E U Y) (hA : LocallyIntegrableOn s.A (Ici 0)) :
-    s.toContinuousSystem.zeroInput.GloballyExponentiallyStable (0 : E) ↔
+    s.zeroInput.GloballyExponentiallyStable (0 : E) ↔
       ∃ k > 0, ∃ γ > 0, ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ t ≥ t₀, ∀ x : E,
         ‖s.stateTransition t t₀ x‖ ≤ k * Real.exp (-γ * (t - t₀)) * ‖x‖ := by
   constructor
@@ -415,7 +415,7 @@ definition carries no information for a linear system. -/
     local. -/)]
 theorem locallyExponentiallyStable_iff_decayingStateTransition (s : ContinuousLTV E U Y)
     (hA : LocallyIntegrableOn s.A (Ici 0)) :
-    s.toContinuousSystem.zeroInput.LocallyExponentiallyStable (0 : E) ↔
+    s.zeroInput.LocallyExponentiallyStable (0 : E) ↔
       ∃ k > 0, ∃ γ > 0, ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ t ≥ t₀, ∀ x : E,
         ‖s.stateTransition t t₀ x‖ ≤ k * Real.exp (-γ * (t - t₀)) * ‖x‖ := by
   constructor
@@ -460,8 +460,8 @@ radius, and the response is homogeneous, so the radius scales away. -/
     \cref{thm:continuousLTV-globallyExponentiallyStable-iff-decayingStateTransition}. -/)]
 theorem locallyExponentiallyStable_iff_globallyExponentiallyStable (s : ContinuousLTV E U Y)
     (hA : LocallyIntegrableOn s.A (Ici 0)) :
-    s.toContinuousSystem.zeroInput.LocallyExponentiallyStable (0 : E) ↔
-      s.toContinuousSystem.zeroInput.GloballyExponentiallyStable (0 : E) :=
+    s.zeroInput.LocallyExponentiallyStable (0 : E) ↔
+      s.zeroInput.GloballyExponentiallyStable (0 : E) :=
   (locallyExponentiallyStable_iff_decayingStateTransition s hA).trans
     (globallyExponentiallyStable_iff_decayingStateTransition s hA).symm
 
@@ -496,7 +496,7 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), Theorem 4.11. -/
     gives $\|\Phi(t, t_0)\| \le \max(C, 1)\, e^{-N} \le e \max(C, 1)\, e^{-(t - t_0)/T}$. -/)]
 theorem uniformlyAsymptoticallyStable_iff_decayingStateTransition (s : ContinuousLTV E U Y)
     (hA : LocallyIntegrableOn s.A (Ici 0)) :
-    s.toContinuousSystem.zeroInput.UniformlyAsymptoticallyStable (0 : E) ↔
+    s.zeroInput.UniformlyAsymptoticallyStable (0 : E) ↔
       ∃ k > 0, ∃ γ > 0, ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ t ≥ t₀, ∀ x : E,
         ‖s.stateTransition t t₀ x‖ ≤ k * Real.exp (-γ * (t - t₀)) * ‖x‖ := by
   constructor
@@ -584,7 +584,7 @@ coincide for a linear time-varying system, both being exponential decay of `Φ(t
     global uniform asymptotic stability. -/)]
 theorem globallyUniformlyAsymptoticallyStable_iff_decayingStateTransition
     (s : ContinuousLTV E U Y) (hA : LocallyIntegrableOn s.A (Ici 0)) :
-    s.toContinuousSystem.zeroInput.GloballyUniformlyAsymptoticallyStable (0 : E) ↔
+    s.zeroInput.GloballyUniformlyAsymptoticallyStable (0 : E) ↔
       ∃ k > 0, ∃ γ > 0, ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ t ≥ t₀, ∀ x : E,
         ‖s.stateTransition t t₀ x‖ ≤ k * Real.exp (-γ * (t - t₀)) * ‖x‖ :=
   ⟨fun h => (uniformlyAsymptoticallyStable_iff_decayingStateTransition s hA).mp
@@ -614,7 +614,7 @@ some initial condition has an unbounded homogeneous response. -/
   (proof := /-- The negation of \cref{thm:continuousLTV-stable-iff-boundedHomogeneousResponse}. -/)]
 theorem unstable_iff_unboundedHomogeneousResponse (s : ContinuousLTV E U Y)
     (hA : LocallyIntegrableOn s.A (Ici 0)) :
-    s.toContinuousSystem.zeroInput.Unstable (0 : E) ↔
+    s.zeroInput.Unstable (0 : E) ↔
       ∃ t₀ : ℝ, 0 ≤ t₀ ∧ ∃ x₀ : E, ∀ C : ℝ, ∃ t ≥ t₀,
         C < ‖s.stateTransition t t₀ x₀‖ := by
   rw [ContinuousSystem.unstable_iff_not_stable, stable_iff_boundedHomogeneousResponse s hA]

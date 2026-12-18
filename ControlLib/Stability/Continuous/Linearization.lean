@@ -559,9 +559,9 @@ theorem ContinuousSystem.locallyExponentiallyStable_of_linearization_zero {Y : T
     exact ((hf.continuousOn_fderiv_of_isOpen h_open le_rfl).comp_continuous
       (continuous_id.prodMk continuous_const) h_mem).clm_comp continuous_const
   set sl : ContinuousLTV ℝⁿ ℝⁿ ℝⁿ := ⟨J, 0, 0, 0⟩
-  have hF : ∀ t y, sl.toContinuousSystem.zeroInput.F t y () = J t y := fun t y => by
+  have hF : ∀ t y, sl.zeroInput.F t y () = J t y := fun t y => by
     simp [sl]
-  have h_sl : sl.toContinuousSystem.zeroInput.LocallyExponentiallyStable 0 :=
+  have h_sl : sl.zeroInput.LocallyExponentiallyStable 0 :=
     h_lin.of_semiconj (x_eq := (0 : ℝⁿ)) (ContinuousLinearMap.id ℝ ℝⁿ) one_pos one_pos
       (fun v => by simp) (fun v => by simp) fun t v => by
         rw [hF, linearization_F_unit]

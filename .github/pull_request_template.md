@@ -1,5 +1,7 @@
 ## Summary
 
+<!-- Link the issue where the statements were approved, if there is one. -->
+
 <!-- What this PR adds or changes, in a few sentences. Source: author, title, edition. -->
 
 ## New public declarations
@@ -18,7 +20,10 @@
 ## Checks
 
 - [ ] `lake build --wfail`
+- [ ] `lake lint`
 - [ ] `lake exe mk_all`
 - [ ] `python3 scripts/check_rules.py --base origin/main`
 - [ ] `python3 scripts/check_blueprint_labels.py`
-- [ ] New axioms: none, or justified in `CONTRIBUTING.md` style below
+- [ ] No custom axioms
+- [ ] I have read every statement in this PR; each matches its source or is listed under
+      "Deviations", and I can explain it in review
