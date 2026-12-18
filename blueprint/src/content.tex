@@ -167,6 +167,8 @@ from Schur's test for a kernel whose rows and columns have integral at most the 
 
 \inputleannode{lem:eLpNorm-convolution-nat-le}
 
+\inputleannode{lem:inv-smul-intervalIntegral-mem-of-ae-mem}
+
 \subsection{Absolutely continuous functions}
 
 A Carath\'eodory solution of $\dot x = g(t)$ is a curve $x$ with $x(t) - x(a) =
@@ -207,6 +209,14 @@ function of an absolutely continuous curve.
 
 \inputleannode{lem:ordConnected-ae-mem-interior}
 
+In finite dimensions, an absolutely continuous curve is the integral of its derivative.
+
+\inputleannode{lem:absolutelyContinuousOnInterval-ae-hasDerivAt-sum-basis}
+
+\inputleannode{lem:absolutelyContinuousOnInterval-intervalIntegrable-deriv}
+
+\inputleannode{thm:absolutelyContinuousOnInterval-integral-deriv-eq-sub}
+
 \inputleannode{lem:hasDerivAt-abs-le-norm-of-norm}
 
 \inputleannode{lem:absolutelyContinuousOnInterval-integral-eq-sub-of-ae-hasDerivAt}
@@ -220,6 +230,8 @@ function of an absolutely continuous curve.
 \inputleannode{lem:absolutelyContinuousOnInterval-monotoneOn-of-deriv-nonneg}
 
 \inputleannode{lem:absolutelyContinuousOnInterval-le-max-of-deriv-nonpos}
+
+\inputleannode{lem:absolutelyContinuousOnInterval-le-max-sub-of-deriv-le-neg}
 
 \inputleannode{lem:absolutelyContinuousOnInterval-le-mul-exp-integral-of-deriv-le}
 
@@ -551,6 +563,255 @@ homogeneous and subadditive, and is submultiplicative under composition.
 \inputleannode{ctds:ex:cts-Lip:ii}
 
 \inputleannode{def:strictlyContractingOn}
+
+\subsection{Set-valued maps}
+
+Local boundedness, upper hemicontinuity and Lipschitz continuity in the Hausdorff distance for
+maps whose values are sets, and the one-sided Lipschitz condition for set-valued vector fields.
+
+\inputleannode{def:isLocallyBounded}
+
+\inputleannode{lem:isLocallyBounded-isBounded-biUnion-of-isCompact}
+
+\inputleannode{lem:upperHemicontinuousAt-iff-forall-thickening}
+
+\inputleannode{lem:upperHemicontinuousAt-neg}
+
+\inputleannode{def:hausdorffLocallyLipschitz}
+
+\inputleannode{lem:hausdorffLocallyLipschitz-upperHemicontinuousAt}
+
+\inputleannode{def:setValuedOneSidedLipschitzOn}
+
+\inputleannode{def:leastNorm}
+
+\inputleannode{lem:norm-sq-le-inner-of-mem-leastNorm}
+
+\inputleannode{lem:exists-leastNorm-eq-singleton}
+
+\subsection{The Filippov set-valued map}
+
+The Filippov set-valued map of a possibly discontinuous map takes, at each point, the closed convex
+hulls of its values nearby and discards every set of measure zero.  It replaces a discontinuous
+vector field by a set-valued one with convex compact values that depend upper hemicontinuously on
+the point.
+
+\inputleannode{lem:eventually-nhds-inf-ae}
+
+\inputleannode{lem:nhds-inf-ae-neBot}
+
+\inputleannode{def:isLocallyEssBounded}
+
+\inputleannode{def:filippovMap}
+
+\inputleannode{lem:mem-filippovMap-iff}
+
+\inputleannode{lem:filippovMap-eq-iInter-ball-diff}
+
+\inputleannode{lem:filippovMap-subset-closedConvexHull}
+
+\inputleannode{lem:convex-filippovMap}
+
+\inputleannode{lem:isClosed-filippovMap}
+
+\inputleannode{lem:filippovMap-congr-ae}
+
+\inputleannode{lem:filippovMap-subset-closedBall}
+
+\inputleannode{lem:isCompact-filippovMap}
+
+\inputleannode{lem:nonempty-filippovMap}
+
+\inputleannode{lem:isLocallyBounded-filippovMap}
+
+\inputleannode{lem:upperHemicontinuousAt-filippovMap}
+
+\inputleannode{lem:filippovMap-const}
+
+\inputleannode{lem:filippovMap-add-of-tendsto-zero}
+
+\inputleannode{lem:filippovMap-eq-singleton-of-continuousAt}
+
+\inputleannode{lem:filippovMap-const-add}
+
+\inputleannode{lem:image-filippovMap-subset}
+
+\inputleannode{lem:filippovMap-clm-comp}
+
+\inputleannode{lem:filippovMap-prod-subset}
+
+\inputleannode{lem:filippovMap-add-subset}
+
+\inputleannode{lem:filippovMap-add-eq-of-continuousAt}
+
+\inputleannode{lem:filippovMap-clm-apply}
+
+\inputleannode{lem:filippovMap-neg-sign-zero}
+
+\inputleannode{lem:filippovMap-neg-sign-of-ne-zero}
+
+\inputleannode{lem:inner-sub-le-of-mem-filippovMap}
+
+\inputleannode{def:essOneSidedLipschitzOn}
+
+\inputleannode{thm:essOneSidedLipschitzOn-setValuedOneSidedLipschitzOn-filippovMap}
+
+\subsection{Nonsmooth analysis}
+
+Clarke's generalized directional derivative and generalized gradient replace the derivative and
+the gradient for functions that are only locally Lipschitz.  Regular functions are those whose
+one-sided directional derivatives exist and agree with the generalized ones, and for them the
+derivative along a curve is determined by every element of the generalized gradient.  The
+set-valued Lie derivative collects the possible derivatives of a function along the solutions of
+a differential inclusion.
+
+\inputleannode{def:clarkeDirDeriv}
+
+\inputleannode{lem:eventually-abs-sub-div-le-of-lipschitzOnWith}
+
+\inputleannode{lem:abs-clarkeDirDeriv-le}
+
+\inputleannode{lem:le-clarkeDirDeriv-of-tendsto}
+
+\inputleannode{lem:clarkeDirDeriv-sub-const}
+
+\inputleannode{lem:eventually-clarkeDirDeriv-le}
+
+\inputleannode{lem:clarkeDirDeriv-le-of-eventually-le}
+
+\inputleannode{lem:eventually-lt-of-clarkeDirDeriv-lt}
+
+\inputleannode{lem:clarkeDirDeriv-zero}
+
+\inputleannode{lem:clarkeDirDeriv-add-le}
+
+\inputleannode{lem:clarkeDirDeriv-smul-le}
+
+\inputleannode{lem:clarkeDirDeriv-smul}
+
+\inputleannode{lem:hasStrictFDerivAt-tendsto-sub-div}
+
+\inputleannode{lem:clarkeDirDeriv-eq-of-hasStrictFDerivAt}
+
+\inputleannode{def:clarkeGradient}
+
+\inputleannode{lem:mem-clarkeGradient-iff}
+
+\inputleannode{lem:convex-clarkeGradient}
+
+\inputleannode{lem:isClosed-clarkeGradient}
+
+\inputleannode{lem:clarkeGradient-subset-closedBall}
+
+\inputleannode{lem:isCompact-clarkeGradient}
+
+\inputleannode{thm:nonempty-clarkeGradient}
+
+\inputleannode{lem:clarkeGradient-sub-const}
+
+\inputleannode{thm:upperHemicontinuousAt-clarkeGradient}
+
+\inputleannode{lem:isLocallyBounded-clarkeGradient}
+
+\inputleannode{thm:clarkeGradient-eq-singleton-of-hasStrictFDerivAt}
+
+\inputleannode{def:isClarkeCritical}
+
+\inputleannode{lem:isLocalMin-isClarkeCritical}
+
+\inputleannode{lem:isLocalMax-isClarkeCritical}
+
+\inputleannode{lem:isClosed-setOf-isClarkeCritical}
+
+\inputleannode{lem:tendsto-add-smul-prod}
+
+\inputleannode{lem:clarkeDirDeriv-neg-le}
+
+\inputleannode{lem:clarkeDirDeriv-neg}
+
+\inputleannode{lem:lipschitzOnWith-const-mul}
+
+\inputleannode{lem:clarkeDirDeriv-const-mul-le}
+
+\inputleannode{lem:clarkeDirDeriv-const-mul}
+
+\inputleannode{lem:clarkeDirDeriv-fun-add-le}
+
+\inputleannode{lem:lipschitzOnWith-iSup}
+
+\inputleannode{lem:lipschitzOnWith-iInf}
+
+\inputleannode{lem:clarkeDirDeriv-iSup-le}
+
+\inputleannode{lem:clarkeDirDeriv-iInf-le}
+
+\inputleannode{thm:exists-mem-clarkeGradient-inner-eq}
+
+\inputleannode{lem:clarkeGradient-subset-of-forall-exists}
+
+\inputleannode{lem:clarkeGradient-neg}
+
+\inputleannode{thm:clarkeGradient-const-mul}
+
+\inputleannode{thm:clarkeGradient-add-subset}
+
+\inputleannode{thm:clarkeGradient-const-mul-add-const-mul-subset}
+
+\inputleannode{thm:mem-clarkeGradient-of-tendsto-gradient}
+
+\inputleannode{thm:exists-forall-mem-Ioo-le-of-mem-leastNorm}
+
+\inputleannode{thm:clarkeGradient-iSup-subset}
+
+\inputleannode{thm:clarkeGradient-iInf-subset}
+
+\inputleannode{def:isClarkeRegularAt}
+
+\inputleannode{lem:isClarkeRegularAt-of-hasStrictFDerivAt}
+
+\inputleannode{lem:isClarkeRegularAt-eq-clarkeDirDeriv-of-hasDerivAt}
+
+\inputleannode{lem:convexOn-sub-div-le-sub-div}
+
+\inputleannode{lem:convexOn-clarkeDirDeriv-le}
+
+\inputleannode{thm:convexOn-isClarkeRegularAt}
+
+\inputleannode{lem:isClarkeRegularAt-inner-eq-of-hasDerivAt}
+
+\inputleannode{lem:isClarkeRegularAt-sub-const}
+
+\inputleannode{lem:le-clarkeDirDeriv-of-tendsto-right}
+
+\inputleannode{lem:isClarkeRegularAt-clarkeDirDeriv-fun-add}
+
+\inputleannode{lem:isClarkeRegularAt-add}
+
+\inputleannode{lem:isClarkeRegularAt-const-mul}
+
+\inputleannode{lem:clarkeDirDeriv-le-clarkeDirDeriv-iSup}
+
+\inputleannode{lem:clarkeDirDeriv-le-clarkeDirDeriv-iInf}
+
+\inputleannode{thm:isClarkeRegularAt-iSup}
+
+\inputleannode{thm:isClarkeRegularAt-neg-iInf}
+
+\inputleannode{thm:isClarkeRegularAt-clarkeGradient-add}
+
+\inputleannode{thm:isClarkeRegularAt-clarkeGradient-const-mul-add-const-mul}
+
+\inputleannode{thm:clarkeGradient-iSup-eq}
+
+\inputleannode{thm:clarkeGradient-iInf-eq}
+
+\inputleannode{def:setValuedLieDerivative}
+
+\inputleannode{lem:mem-setValuedLieDerivative-iff}
+
+\inputleannode{lem:setValuedLieDerivative-eq-image-of-hasStrictFDerivAt}
+
+\inputleannode{lem:setValuedLieDerivative-sub-const}
 
 \subsection{Fixed points}
 
@@ -2006,6 +2267,8 @@ Arzel\`a--Ascoli a subsequence converges uniformly, and the limit solves the ori
 
 \inputleannode{lem:exists-subseq-tendstoUniformlyOn-of-lipschitzOnWith}
 
+\inputleannode{lem:tendstoUniformlyOn-of-tendsto-of-lipschitzOnWith}
+
 \inputleannode{lem:tendstoUniformlyOn-comp-tendstoUniformlyOn}
 
 \inputleannode{lem:exists-lipschitzWith-forall-mem-Icc-eq-picard}
@@ -2542,6 +2805,112 @@ origin of a positive monotone system is nondecreasing and bounds the others from
 \inputleannode{def:continuousSystem-cascade}
 
 \inputleannode{lem:continuousSystem-cascade-isTrajectoryOn-iff}
+
+\section{Differential inclusions}
+
+A differential inclusion has a set of admissible velocities at each state.  Solutions are
+absolutely continuous curves whose derivative is admissible at almost every time; they need not
+exist or be unique.
+
+\inputleannode{def:differentialInclusion}
+
+\inputleannode{def:differentialInclusion-ofVectorField}
+
+\inputleannode{def:differentialInclusion-filippov}
+
+\inputleannode{lem:differentialInclusion-filippov-eq-ofVectorField-of-continuous}
+
+\inputleannode{def:differentialInclusion-clarkeGradientFlow}
+
+\inputleannode{def:differentialInclusion-proximalGradientFlow}
+
+\inputleannode{lem:differentialInclusion-proximalGradientFlow-eq-clarkeGradientFlow}
+
+\inputleannode{def:differentialInclusion-isEquilibrium}
+
+\inputleannode{def:differentialInclusion-isSolutionOn}
+
+\inputleannode{lem:differentialInclusion-isSolutionOn-const}
+
+\inputleannode{lem:differentialInclusion-isSolutionOn-mono}
+
+\inputleannode{lem:differentialInclusion-isSolutionOn-comp-add}
+
+\inputleannode{lem:differentialInclusion-isSolutionOn-of-forall-subset}
+
+\inputleannode{lem:differentialInclusion-isSolutionOn-congr}
+
+\inputleannode{lem:differentialInclusion-isSolutionOn-continuousOn}
+
+\inputleannode{lem:differentialInclusion-isSolutionOn-lipschitzOnWith}
+
+\inputleannode{thm:differentialInclusion-isSolutionOn-iff-ae-hasDerivAt}
+
+\inputleannode{lem:differentialInclusion-isSolutionOn-ofVectorField-iff-isTrajectoryOn}
+
+\inputleannode{lem:differentialInclusion-isSolutionOn-Ici-of-forall-Icc}
+
+\subsection{Invariance}
+
+\inputleannode{def:differentialInclusion-isWeaklyInvariant}
+
+\inputleannode{def:differentialInclusion-isStronglyInvariant}
+
+\inputleannode{def:differentialInclusion-largestWeaklyInvariantSubset}
+
+\inputleannode{lem:differentialInclusion-largestWeaklyInvariantSubset-subset}
+
+\inputleannode{lem:differentialInclusion-isWeaklyInvariant-largestWeaklyInvariantSubset}
+
+\inputleannode{lem:differentialInclusion-isWeaklyInvariant-subset-largestWeaklyInvariantSubset}
+
+\inputleannode{lem:differentialInclusion-isStronglyInvariant-mem-of-isSolutionOn-Ici}
+
+\subsection{Locally Lipschitz functions along solutions}
+
+\inputleannode{thm:differentialInclusion-isSolutionOn-ae-differentiableAt-comp}
+
+\inputleannode{thm:differentialInclusion-isSolutionOn-ae-deriv-comp-mem-setValuedLieDerivative}
+
+\inputleannode{lem:differentialInclusion-isSolutionOn-antitoneOn-comp}
+
+\subsection{Limits of solutions}
+
+Solutions with velocities bounded by one constant are equi-Lipschitz, so pointwise convergence is
+uniform on compact intervals.  A uniform limit of solutions is again a solution when $F$ is upper
+semicontinuous with closed convex values along the limit: the averages
+$h^{-1}(x(t + h) - x(t))$ stay close to the closed convex set $F(x(t))$.
+
+\inputleannode{thm:differentialInclusion-isSolutionOn-of-tendstoUniformlyOn}
+
+\inputleannode{thm:differentialInclusion-isSolutionOn-of-tendstoUniformlyOn-of-forall-subset}
+
+\subsection{Existence of solutions}
+
+Euler polygons with velocities chosen in $F$ at their vertices are equi-Lipschitz, and a uniformly
+convergent subsequence has a solution as its limit.
+
+\inputleannode{thm:differentialInclusion-exists-isSolutionOn-Icc}
+
+\inputleannode{thm:differentialInclusion-exists-isSolutionOn-filippov}
+
+\subsection{Uniqueness of solutions}
+
+On an inner product space, a one-sided Lipschitz bound on $F$ for every pair of points makes
+solutions of $\dot x \in F(x)$ unique forward in time.  A bound for almost every pair is not
+enough.
+
+\inputleannode{thm:differentialInclusion-isSolutionOn-norm-sub-le-exp-of-setValuedOneSidedLipschitzOn}
+
+\inputleannode{thm:differentialInclusion-isSolutionOn-eqOn-of-setValuedOneSidedLipschitzOn}
+
+\inputleannode{thm:differentialInclusion-isSolutionOn-eqOn-of-locally-oneSidedLipschitz}
+
+\inputleannode{thm:differentialInclusion-isSolutionOn-eqOn-ofVectorField-of-oneSidedLipschitz}
+
+\inputleannode{cor:differentialInclusion-isSolutionOn-eqOn-ofVectorField-of-locallyLipschitz}
+
+\inputleannode{thm:differentialInclusion-isSolutionOn-eqOn-filippov-of-essOneSidedLipschitzOn}
 
 \section{Discrete time}
 
@@ -3383,6 +3752,115 @@ The results above rest on four facts about closed curves, stated in the complex 
 \inputleannode{thm:isSimpleClosedCurve-im-integral-div-velocity-eq}
 \inputleannode{thm:isC1Curve-integral-flux-eq}
 \inputleannode{thm:isC1Curve-im-windingIntegral-comp-eq-sum}
+
+\chapter{Stability of differential inclusions}
+
+Solutions of a differential inclusion need not be unique, so each stability notion comes in a weak
+form, which asks for one well-behaved solution from each initial state, and a strong form, which
+constrains every solution.
+
+\inputleannode{def:differentialInclusion-weaklyStable}
+
+\inputleannode{def:differentialInclusion-stronglyStable}
+
+\inputleannode{def:differentialInclusion-stronglyAsymptoticallyStable}
+
+\section{Nonsmooth Lyapunov functions}
+
+A nonsmooth Lyapunov function is locally Lipschitz and regular, and its decrease along solutions
+is measured by the set-valued Lie derivative (\cref{def:setValuedLieDerivative}).
+
+\inputleannode{def:differentialInclusion-isNonsmoothLyapunovFunctionOn}
+
+\inputleannode{def:differentialInclusion-isStrictNonsmoothLyapunovFunctionOn}
+
+\inputleannode{thm:differentialInclusion-isNonsmoothLyapunovFunctionOn-stronglyStable}
+
+\inputleannode{thm:differentialInclusion-strictNonsmoothLyapunov-stronglyAsymptoticallyStable}
+
+\section{The invariance principle}
+
+A bounded solution approaches its $\omega$-limit set, which is weakly invariant and lies where the
+set-valued Lie derivative of a nonincreasing function can vanish.
+
+\inputleannode{thm:differentialInclusion-isSolutionOn-isWeaklyInvariant-omegaLimitSet}
+
+\inputleannode{lem:differentialInclusion-isSolutionOn-exists-forall-mem-omegaLimitSet-eq}
+
+\inputleannode{lem:differentialInclusion-isSolutionOn-omegaLimitSet-subset-closure}
+
+\inputleannode{thm:differentialInclusion-isSolutionOn-tendsto-infDist-largestWeaklyInvariantSubset}
+
+\inputleannode{thm:differentialInclusion-isSolutionOn-exists-tendsto-of-finite}
+
+\section{Nonsmooth gradient flows}
+
+Along the nonsmooth gradient flow $\dot x \in -\partial f(x)$, every element of the set-valued Lie
+derivative of $f$ is $-\|\zeta\|^2$ for some $\zeta \in \partial f(x)$, so $f$ decreases and stays
+constant only at critical points.
+
+\inputleannode{lem:setValuedLieDerivative-clarkeGradientFlow-nonpos}
+
+The proximal subdifferential collects the slopes of downward parabolas that fit under the graph
+of a function.  It needs no Lipschitz assumption, and for convex functions it agrees with the
+generalized gradient and with the subdifferential of convex analysis.
+
+\inputleannode{def:proximalSubdifferential}
+
+\inputleannode{lem:mem-proximalSubdifferential-iff}
+
+\inputleannode{lem:convex-proximalSubdifferential}
+
+\inputleannode{lem:isLocalMin-zero-mem-proximalSubdifferential}
+
+\inputleannode{lem:proximalSubdifferential-const-mul}
+
+\inputleannode{lem:add-subset-proximalSubdifferential-add}
+
+\inputleannode{lem:proximalSubdifferential-subset-singleton-of-hasGradientAt}
+
+\inputleannode{lem:gradient-mem-proximalSubdifferential-of-contDiffAt}
+
+\inputleannode{thm:proximalSubdifferential-eq-singleton-of-contDiffAt}
+
+\inputleannode{thm:proximalSubdifferential-add-eq-of-contDiffAt}
+
+\inputleannode{lem:proximalSubdifferential-subset-clarkeGradient}
+
+\inputleannode{thm:convexOn-mem-proximalSubdifferential-iff}
+
+\inputleannode{thm:convexOn-clarkeGradient-eq-proximalSubdifferential}
+
+\inputleannode{thm:convexOn-nonempty-proximalSubdifferential}
+
+\inputleannode{thm:convexOn-isCompact-proximalSubdifferential}
+
+\inputleannode{thm:convexOn-upperHemicontinuousAt-proximalSubdifferential}
+
+\inputleannode{thm:convexOn-isLocallyBounded-proximalSubdifferential}
+
+\inputleannode{thm:convexOn-proximalSubdifferential-eq-singleton-of-hasGradientAt}
+
+\inputleannode{thm:convexOn-isClarkeCritical-iff}
+
+\inputleannode{lem:isClarkeCritical-of-zero-mem-setValuedLieDerivative-clarkeGradientFlow}
+
+\inputleannode{thm:differentialInclusion-stronglyStable-clarkeGradientFlow}
+
+\inputleannode{thm:differentialInclusion-tendsto-infDist-setOf-isClarkeCritical}
+
+For a convex function the proximal gradient flow is the nonsmooth gradient flow.  It is monotone,
+so its solutions are unique, and its critical points are the minimizers of the function.
+
+\inputleannode{lem:differentialInclusion-setValuedOneSidedLipschitzOn-proximalGradientFlow}
+
+\inputleannode{thm:differentialInclusion-isSolutionOn-eqOn-proximalGradientFlow}
+
+\inputleannode{thm:differentialInclusion-exists-isSolutionOn-proximalGradientFlow}
+
+\inputleannode{thm:differentialInclusion-stronglyStable-proximalGradientFlow}
+
+\inputleannode{thm:differentialInclusion-tendsto-infDist-setOf-isMinOn-proximalGradientFlow}
 
 \chapter{Stability of discrete-time systems}
 

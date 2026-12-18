@@ -10,6 +10,7 @@ public import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 public import Mathlib.Analysis.SpecialFunctions.Integrability.Basic
 public import Mathlib.MeasureTheory.Function.LpSeminorm.Basic
 public import Mathlib.MeasureTheory.Measure.Count
+public import Mathlib.Analysis.Convex.Integral
 public import Mathlib.MeasureTheory.Function.LocallyIntegrable
 public import ControlLib.Analysis.OrderTopology
 
@@ -22,8 +23,8 @@ import Mathlib.Analysis.SpecialFunctions.ExpDeriv
 # Integrals
 
 Interval integrals: bounds, the derivative of an integral with moving endpoints, continuity of the
-primitive, mean values over moving windows, Lipschitz dependence on the integrand, and
-`L^p` bounds for convolutions with a kernel.
+primitive, mean values over moving windows, Lipschitz dependence on the integrand,
+`L^p` bounds for convolutions with a kernel, and averages with values in a closed convex set.
 -/
 
 
@@ -913,3 +914,24 @@ theorem eLpNorm_convolution_nat_le {k v : ℕ → ℝ} {q : ℝ≥0∞}
     refine (eNorm_sum_le _ _).trans ((Finset.sum_le_sum fun j hj => ?_).trans
       (sum_le_tsum (Finset.range (n + 1))))
     rw [eNorm_mul, ite_eq_left (Nat.lt_succ_iff.1 (Finset.mem_range.1 hj))]
+
+/-- **Averages stay in closed convex sets.**  If `v` is integrable on `[t, t + h]`, `h > 0`, and
+`v s` lies in a closed convex set `C` for almost every `s` in `(t, t + h]`, then its average
+`h⁻¹ • ∫ s in t..t + h, v s` lies in `C`. -/
+@[blueprint "lem:inv-smul-intervalIntegral-mem-of-ae-mem"
+  (title := "Averages stay in closed convex sets")
+  (latexEnv := "lemma")
+  (statement := /-- Let $C$ be a closed convex subset of a Banach space, $h > 0$, and $v$
+    integrable on $[t, t + h]$ with $v(s) \in C$ for almost every $s \in (t, t + h]$.  Then
+    $\frac{1}{h} \int_t^{t + h} v(s)\,\mathrm{d}s \in C$. -/)
+  (proof := /-- The left side is the average of $v$ over $(t, t + h]$, and averages of functions
+    with values in a closed convex set stay in it. -/)]
+theorem inv_smul_intervalIntegral_mem_of_ae_mem {E : Type*} [NormedAddCommGroup E]
+    [NormedSpace ℝ E] [CompleteSpace E] {C : Set E} {v : ℝ → E} {t h : ℝ} (hC : Convex ℝ C)
+    (hCc : IsClosed C) (hh : 0 < h) (hv : IntervalIntegrable v volume t (t + h))
+    (hvC : ∀ᵐ s, s ∈ Ioc t (t + h) → v s ∈ C) : h⁻¹ • ∫ s in t..t + h, v s ∈ C := by
+  have hmem := hC.set_average_mem hCc (μ := volume) (t := Ioc t (t + h)) (by simp [hh])
+    (by simp) ((ae_restrict_iff' measurableSet_Ioc).2 hvC) hv.1
+  rw [setAverage_eq] at hmem
+  simpa [intervalIntegral.integral_of_le (by linarith : t ≤ t + h), Real.volume_real_Ioc,
+    hh.le] using hmem
