@@ -39,14 +39,22 @@ jobs:
         with:
           fetch-depth: 0 # Fetch all history for all branches and tags
 
-      - name: Build and lint project
+      - name: Setup Lean and Mathlib cache
         uses: leanprover/lean-action@434f25c2f80ded67bba02502ad3a86f25db50709 # 2025-07-02
         with:
-          build: true
-          # any warning (unused hypothesis, sorry, style linter) fails the build
-          build-args: "--wfail"
-          lint: true
-          mk_all-check: true
+          # Lean Action CI already runs build --wfail, lint and mk_all-check on every push.
+          build: false
+          lint: false
+          mk_all-check: false
+          test: false
+
+      - name: Cache ControlLib build for blueprint-only updates
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .lake/build
+          key: blueprint-lake-build-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'lake-manifest.json', 'ControlLib.lean', 'ControlLib/**/*.lean') }}
+          restore-keys: |
+            blueprint-lake-build-${{ runner.os }}-
 
       - name: Check blueprint label integrity
         run: python3 scripts/check_blueprint_labels.py
