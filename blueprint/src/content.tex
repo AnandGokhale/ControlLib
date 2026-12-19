@@ -7413,6 +7413,50 @@ Chapter 26 of the book: the LQG problem with output feedback, the estimation err
 
 \inputleannode{thm:sInf-avgCost-lqg-eq-trace}
 
+\section{Witsenhausen's counterexample}
+
+A two-stage scalar linear-quadratic-Gaussian stochastic control problem with a nonclassical
+information pattern: the first controller observes the initial state $x_0$, while the second
+controller observes only a noisy measurement of $x_1 = x_0 + u_1$ without access to $x_0$.
+Below are the problem formulation, the exact expected cost of affine control laws, the
+one-dimensional reduction of the optimal affine cost, and a threshold lower bound on it.
+
+\subsection{Problem setup}
+
+\inputleannode{def:witsenhausenProblem}
+
+\inputleannode{def:witsenhausenProblem-stateMeasure}
+
+\inputleannode{def:witsenhausenProblem-jointMeasure}
+
+\inputleannode{def:witsenhausenProblem-isAffineLaw}
+
+\inputleannode{def:witsenhausenProblem-isAdmissible}
+
+\inputleannode{def:witsenhausenProblem-cost}
+
+\inputleannode{def:witsenhausenProblem-optimalAffineCost}
+
+\inputleannode{def:witsenhausenProblem-optimalCost}
+
+\inputleannode{def:witsenhausenProblem-affineReducedObj}
+
+\subsection{Admissibility and optimal affine cost}
+
+\inputleannode{lem:witsenhausenProblem-isAffineLaw-isAdmissible}
+
+\inputleannode{lem:witsenhausenProblem-optimalCost-le}
+
+\inputleannode{lem:witsenhausenProblem-optimalCost-le-optimalAffineCost}
+
+\inputleannode{thm:witsenhausenProblem-cost-affine}
+
+\inputleannode{thm:witsenhausenProblem-cost-linear-le-affine}
+
+\inputleannode{thm:witsenhausenProblem-optimalAffineCost-eq-iInf-affineReducedObj}
+
+\inputleannode{lem:witsenhausenProblem-min-le-optimalAffineCost}
+
 \chapter{Contraction theory}
 
 A \emph{pairing} replaces the inner product in contraction analysis for norms that come from no
