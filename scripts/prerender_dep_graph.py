@@ -25,7 +25,6 @@ import math
 import os
 import re
 import shutil
-import statistics
 import subprocess
 import sys
 import time
@@ -780,7 +779,7 @@ G_TAG_RE = re.compile(r"<g\b|</g>")
 NODE_G_RE = re.compile(r'<g\s+[^>]*class="node"[^>]*>')
 TITLE_RE = re.compile(r"<title>(.*?)</title>", re.DOTALL)
 POLY_PTS_RE = re.compile(r'<polygon[^>]*points="([^"]+)"')
-ID_ATTR_RE = re.compile(r'\bid="([^"]+)"')
+ID_ATTR_RE = re.compile(r'(?<![-\w])id="([^"]+)"')
 
 
 def parse_svg_geometry(svg: str, id_prefix: str) -> tuple[float, float, str]:
@@ -1086,25 +1085,28 @@ def main() -> None:
     data_dir = args.blueprint_dir / "dep_graph_data"
     stmt_dir = data_dir / "statements"
     svg_dir = data_dir / "svg"
-    if data_dir.exists():
-        shutil.rmtree(data_dir)
-    stmt_dir.mkdir(parents=True, exist_ok=True)
 
     # 1. Extract statement modals into per-section JSON chunks.
+    # Only rewrite stmt_dir when inline modals are present, so re-running the script on an
+    # already-processed HTML preserves previously extracted chunks instead of wiping them.
     stripped_html, modals = extract_statements(html)
     buckets: dict[str, dict[str, str]] = {}
-    for nid, modal_html in modals.items():
-        loc = model.node_loc.get(nid)
-        bucket = loc["sectionId"] if loc else "other"
-        buckets.setdefault(bucket, {})[nid] = modal_html
-    for bucket, chunk in buckets.items():
-        (stmt_dir / f"{bucket}.json").write_text(
-            json.dumps(chunk, separators=(",", ":")),
-            encoding="utf-8",
-        )
+    if modals:
+        if stmt_dir.exists():
+            shutil.rmtree(stmt_dir)
+        stmt_dir.mkdir(parents=True, exist_ok=True)
+        for nid, modal_html in modals.items():
+            loc = model.node_loc.get(nid)
+            bucket = loc["sectionId"] if loc else "other"
+            buckets.setdefault(bucket, {})[nid] = modal_html
+        for bucket, chunk in buckets.items():
+            (stmt_dir / f"{bucket}.json").write_text(
+                json.dumps(chunk, separators=(",", ":")),
+                encoding="utf-8",
+            )
 
     manifest: dict = {"graphs": {}}
-    if modals:
+    if modals or (stmt_dir.is_dir() and any(stmt_dir.glob("*.json"))):
         manifest["statementDir"] = "dep_graph_data/statements"
 
     # 2. Pre-render canonical views with native Graphviz dot.
@@ -1117,7 +1119,10 @@ def main() -> None:
 
     rendered = 0
     svg_bytes = 0
+    failed: list[str] = []
     if dot_bin:
+        if svg_dir.exists():
+            shutil.rmtree(svg_dir)
         svg_dir.mkdir(parents=True, exist_ok=True)
         workers = max(1, min(os.cpu_count() or 4, 8))
 
@@ -1143,6 +1148,7 @@ def main() -> None:
             for key, fname, stats, svg, err in pool.map(run_flat, views):
                 if svg is None:
                     print(f"warning: failed to render {fname}: {err}", file=sys.stderr)
+                    failed.append(fname)
                     continue
                 save_view(key, fname, stats, svg)
 
@@ -1163,6 +1169,7 @@ def main() -> None:
                 for sid, geom, err in pool.map(run_inner_sec, all_sections):
                     if geom is None:
                         print(f"warning: failed internal section {sid}: {err}", file=sys.stderr)
+                        failed.append(f"inner:{sid}")
                     else:
                         sec_inner[sid] = geom
 
@@ -1188,6 +1195,7 @@ def main() -> None:
                         ch_inner[cid] = parse_svg_geometry(ch_svg_inner, cid)
                     except Exception as exc:  # noqa: BLE001
                         print(f"warning: failed internal chapter {cid}: {exc}", file=sys.stderr)
+                        failed.append(f"inner:{cid}")
 
                 if len(ch["sections"]) > 1 and ch["nodeCount"] > CONFIG["shapeMaxNodes"]:
                     try:
@@ -1203,8 +1211,9 @@ def main() -> None:
                             print(f"  hierarchical {cid}_all.svg: {len(ch_svg)/1e6:.2f} MB, {w:.0f}x{h:.0f} ({w/h:.1f}:1)")
                     except Exception as exc:  # noqa: BLE001
                         print(f"warning: failed hierarchical {cid}_all.svg: {exc}", file=sys.stderr)
+                        failed.append(f"{cid}_all.svg")
 
-            # Compose full.svg from the 7 chapter boxes arranged by the chapter overview.
+            # Compose full.svg from the chapter boxes arranged by the chapter overview.
             if ch_inner:
                 try:
                     full_links, _ = model.group_links(None, include_external=False)
@@ -1219,6 +1228,10 @@ def main() -> None:
                         print(f"  hierarchical full.svg: {len(full_svg)/1e6:.2f} MB, {w:.0f}x{h:.0f} ({w/h:.1f}:1)")
                 except Exception as exc:  # noqa: BLE001
                     print(f"warning: failed hierarchical full.svg: {exc}", file=sys.stderr)
+                    failed.append("full.svg")
+
+        if args.require_dot and (failed or (model.all_ids and rendered == 0)):
+            sys.exit(f"Graphviz pre-rendering failed for {len(failed)} view(s): {', '.join(failed[:10])}")
 
     final_html = inject_manifest(stripped_html, manifest)
     page_path.write_text(final_html, encoding="utf-8")

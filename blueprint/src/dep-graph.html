@@ -773,7 +773,7 @@
     if (!stmtChunkCache.has(bucket)) {
       stmtChunkCache.set(bucket, fetch(PRECOMPUTED.statementDir + "/" + bucket + ".json")
         .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-        .catch(() => ({})));
+        .catch(() => { stmtChunkCache.delete(bucket); return {}; }));
     }
     stmtChunkCache.get(bucket).then(chunk => {
       if (seq !== modalSeq) return;
