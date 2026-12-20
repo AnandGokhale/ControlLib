@@ -679,14 +679,36 @@
   let activeZoom = null; // { svg, zb, initialTransform }
   let modalSeq = 0;
 
+  function baseBox(vb) {
+    const r = graphEl.getBoundingClientRect();
+    const rw = r.width || 1000, rh = r.height || 650;
+    const initScale = Math.min(rw / vb.width, rh / vb.height);
+    const baseW = rw / initScale, baseH = rh / initScale;
+    return { rw, rh, initScale, baseW, baseH, baseX: vb.x + (vb.width - baseW) / 2, baseY: vb.y + (vb.height - baseH) / 2 };
+  }
+
+  function maxZoomFor(svg, initScale) {
+    const minScale = parseFloat(svg.getAttribute("data-min-scale")) || 1;
+    return Math.max(20, Math.ceil(CONFIG.maxZoomMultiplier / (initScale * minScale)));
+  }
+
   function updateZoomExtent() {
     if (!activeZoom) return;
-    const { svg, zb } = activeZoom;
-    const vb = svg.viewBox && svg.viewBox.baseVal, r = svg.getBoundingClientRect();
-    if (!vb || !vb.width || !vb.height || !r.width || !r.height) return;
-    const initScale = Math.min(r.width / vb.width, r.height / vb.height);
-    const minScale = parseFloat(svg.getAttribute("data-min-scale")) || 1;
-    zb.scaleExtent([CONFIG.minZoom, Math.max(20, Math.ceil(CONFIG.maxZoomMultiplier / (initScale * minScale)))]);
+    const { svg, zb, vb } = activeZoom;
+    if (!vb || !vb.width || !vb.height) return;
+    const b = baseBox(vb);
+    zb.scaleExtent([CONFIG.minZoom, maxZoomFor(svg, b.initScale)]);
+  }
+
+  function zoomToSvgPoint(sx, sy, k, duration) {
+    if (!activeZoom) return;
+    const b = baseBox(activeZoom.vb);
+    const tx = b.rw / 2 - (sx - b.baseX) * k * b.initScale;
+    const ty = b.rh / 2 - (sy - b.baseY) * k * b.initScale;
+    d3.select(graphEl).transition().duration(duration).call(
+      activeZoom.zb.transform,
+      d3.zoomIdentity.translate(tx, ty).scale(k)
+    );
   }
 
   function hideModals() {
@@ -779,38 +801,31 @@
       }
     });
     if (zoomToFirst && first && activeZoom) {
-      const { svg, zb } = activeZoom;
-      // Reveal ancestor clusters before measuring so getBBox()/getCTM() are non-zero when zoomed out.
+      const { svg, vb } = activeZoom;
+      // Reveal ancestor clusters before measuring so getBBox()/getScreenCTM() are non-zero when zoomed out.
       for (let p = first.parentNode; p && p !== svg; p = p.parentNode) {
         if (p.classList && p.classList.contains("cluster")) p.classList.add("dep-open");
       }
-      const vb = svg.viewBox.baseVal, r = svg.getBoundingClientRect(), box = first.getBBox();
+      const box = first.getBBox();
       let cx = box.x + box.width / 2, cy = box.y + box.height / 2, nodeScale = 1;
-      const g0 = svg.querySelector("g");
-      if (g0 && g0.getCTM && first.getCTM) {
-        const m = g0.getCTM().inverse().multiply(first.getCTM());
+      if (svg.getScreenCTM && first.getScreenCTM) {
+        const m = svg.getScreenCTM().inverse().multiply(first.getScreenCTM());
         const nx = m.a * cx + m.c * cy + m.e, ny = m.b * cx + m.d * cy + m.f;
         cx = nx; cy = ny;
         nodeScale = Math.hypot(m.a, m.b) || 1;
       }
-      const initScale = Math.min(r.width / vb.width, r.height / vb.height);
-      const minScale = parseFloat(svg.getAttribute("data-min-scale")) || 1;
-      const maxK = Math.max(120, Math.ceil(CONFIG.maxZoomMultiplier / (initScale * minScale)));
-      const k = Math.min(Math.max(1 / (initScale * nodeScale), 2), maxK);
-      d3.select(svg).transition().duration(350).call(
-        zb.transform,
-        d3.zoomIdentity.translate(vb.width / 2 - cx * k, vb.height / 2 - cy * k).scale(k)
-      );
+      const b = baseBox(vb);
+      const maxK = Math.max(120, maxZoomFor(svg, b.initScale));
+      const k = Math.min(Math.max(1 / (b.initScale * nodeScale), 2), maxK);
+      zoomToSvgPoint(cx, cy, k, 350);
     }
   }
 
-  function updateLod(svg, k) {
+  function updateLod(svg, k, b) {
     if (!svg || !svg.hasAttribute("data-hierarchical")) return;
-    const vb = svg.viewBox && svg.viewBox.baseVal, r = svg.getBoundingClientRect();
-    if (!vb || !vb.width || !vb.height || !r.width || !r.height) return;
-    const pxPerUnit = k * Math.min(r.width / vb.width, r.height / vb.height);
-    const chW = Math.min(r.width * 0.42, 460), chH = Math.min(r.height * 0.34, 230);
-    const secW = Math.min(r.width * 0.45, 500), secH = Math.min(r.height * 0.34, 210);
+    const pxPerUnit = k * b.initScale;
+    const chW = Math.min(b.rw * 0.42, 460), chH = Math.min(b.rh * 0.25, 160);
+    const secW = Math.min(b.rw * 0.45, 500), secH = Math.min(b.rh * 0.22, 120);
     svg.querySelectorAll("g.cluster[data-lod]").forEach(el => {
       const lod = el.getAttribute("data-lod");
       const sw = (parseFloat(el.getAttribute("data-box-w")) || 0) * pxPerUnit;
@@ -823,10 +838,6 @@
 
   // Wheel, trackpad pinch (a wheel event with ctrlKey) and Ctrl+wheel zoom the graph, never the page.
   function configureZoom(zb) {
-    zb.on("zoom.actions", () => {
-      hideActions();
-      if (activeZoom) updateLod(activeZoom.svg, d3.event.transform.k);
-    }); // the action bar would drift away from its node
     zb.filter(() => d3.event.type === "wheel" || !d3.event.button)
       .wheelDelta(() => {
         const e = d3.event, unit = e.deltaMode === 1 ? 0.05 : e.deltaMode ? 1 : 0.002;
@@ -834,41 +845,32 @@
       });
   }
 
-  function finishView(svg, zb, initialTransform) {
-    if (zb) configureZoom(zb);
-    activeZoom = svg && zb ? { svg, zb, initialTransform } : null;
+  function finishView(svg, zb, vb) {
+    activeZoom = svg && zb && vb ? { svg, zb, vb } : null;
     loadingEl.style.display = "none";
     updateZoomExtent();
-    if (svg) updateLod(svg, initialTransform ? initialTransform.k : 1);
+    if (svg && vb) updateLod(svg, 1, baseBox(vb));
     d3.selectAll("#graph g.cluster > .dep-cluster-cover").on("click", function () {
       if (!activeZoom) return;
       d3.event.stopPropagation();
-      const cluster = this.parentNode, lod = cluster.getAttribute("data-lod");
+      const cluster = this.parentNode;
       const bg = cluster.querySelector(":scope > rect.dep-cluster-bg");
       if (!bg) return;
-      const { svg: s, zb: z } = activeZoom;
-      const vb = s.viewBox.baseVal, r = s.getBoundingClientRect(), g0 = s.querySelector("g");
-      if (!vb || !vb.width || !vb.height || !r.width || !r.height || !g0) return;
+      const { svg: s, vb: origVb } = activeZoom;
       const bx = parseFloat(bg.getAttribute("x")), by = parseFloat(bg.getAttribute("y"));
       const bw = parseFloat(bg.getAttribute("width")), bh = parseFloat(bg.getAttribute("height"));
       let x0 = bx, y0 = by, x1 = bx + bw, y1 = by + bh;
-      if (g0.getCTM && bg.getCTM) {
-        const m = g0.getCTM().inverse().multiply(bg.getCTM());
+      if (s.getScreenCTM && bg.getScreenCTM) {
+        const m = s.getScreenCTM().inverse().multiply(bg.getScreenCTM());
         const tx0 = m.a * x0 + m.c * y0 + m.e, ty0 = m.b * x0 + m.d * y0 + m.f;
         const tx1 = m.a * x1 + m.c * y1 + m.e, ty1 = m.b * x1 + m.d * y1 + m.f;
         x0 = Math.min(tx0, tx1); x1 = Math.max(tx0, tx1);
         y0 = Math.min(ty0, ty1); y1 = Math.max(ty0, ty1);
       }
       const w = x1 - x0, h = y1 - y0, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-      const initScale = Math.min(r.width / vb.width, r.height / vb.height);
-      const minScale = parseFloat(s.getAttribute("data-min-scale")) || 1;
-      const fitK = Math.min(vb.width / (w * 1.12), vb.height / (h * 1.12));
-      const maxK = Math.max(20, Math.ceil(CONFIG.maxZoomMultiplier / (initScale * minScale)));
-      const k = Math.min(fitK, maxK);
-      d3.select(s).transition().duration(400).call(
-        z.transform,
-        d3.zoomIdentity.translate(vb.width / 2 - cx * k, vb.height / 2 - cy * k).scale(k)
-      );
+      const b = baseBox(origVb);
+      const fitK = Math.min(b.baseW / (w * 1.12), b.baseH / (h * 1.12));
+      zoomToSvgPoint(cx, cy, Math.min(fitK, maxZoomFor(s, b.initScale)), 400);
     });
     d3.selectAll("#graph .node").attr("pointer-events", "fill").style("cursor", "pointer").on("click", function () {
       const id = d3.select(this).select("title").text().trim();
@@ -981,33 +983,33 @@
     return [focusView ? "focus:" + focusView.dir + ":" + focusView.id : "", chapterSelect.value, sectionSelect.value, statusSelect.value, clusterToggle.checked, externalToggle.checked, titlesToggle.checked].join("|");
   }
 
-  function graphvizInitialTransform(svg) {
-    const g = svg && svg.querySelector("g");
-    const tf = g ? (g.getAttribute("transform") || "") : "";
-    const sc = tf.match(/scale\(\s*([-\d.eE]+)/);
-    const tr = tf.match(/translate\(\s*([-\d.eE]+)[\s,]+([-\d.eE]+)/);
-    const k = sc ? parseFloat(sc[1]) : 1;
-    const tx = tr ? parseFloat(tr[1]) : 0;
-    const ty = tr ? parseFloat(tr[2]) : 0;
-    return d3.zoomIdentity.scale(k).translate(tx, ty);
-  }
-
-  function mountSvg(html, stats, initialTransform, w, h) {
+  // Zoom via SVG viewBox (rather than CSS/SVG scale() on <g>) so browsers always rasterize
+  // vectors sharply at any zoom level instead of stretching a blurry cached GPU bitmap.
+  function mountSvg(html, stats, origVb, w, h) {
     if (graphEl.__graphviz__) delete graphEl.__graphviz__;
+    d3.select(graphEl).on(".zoom", null);
     graphEl.innerHTML = html;
     statsEl.textContent = stats;
     const svg = graphEl.querySelector("svg");
     if (!svg) return null;
     svg.setAttribute("width", w);
     svg.setAttribute("height", h);
-    const init = initialTransform || graphvizInitialTransform(svg);
-    const zb = d3.zoom().scaleExtent([CONFIG.minZoom, 500]).on("zoom", () => {
-      const g = svg.querySelector("g");
-      if (g) d3.select(g).attr("transform", d3.event.transform);
+    const rawVb = svg.viewBox && svg.viewBox.baseVal;
+    const vb = origVb || (rawVb && rawVb.width && rawVb.height
+      ? { x: rawVb.x, y: rawVb.y, width: rawVb.width, height: rawVb.height }
+      : { x: 0, y: 0, width: w, height: h });
+    const zb = d3.zoom().on("zoom", () => {
+      hideActions();
+      const t = d3.event.transform, b = baseBox(vb);
+      const vx = b.baseX - t.x / (t.k * b.initScale);
+      const vy = b.baseY - t.y / (t.k * b.initScale);
+      svg.setAttribute("viewBox", vx + " " + vy + " " + (b.baseW / t.k) + " " + (b.baseH / t.k));
+      updateLod(svg, t.k, b);
     });
-    d3.select(svg).call(zb).call(zb.transform, init);
-    finishView(svg, zb, init);
-    return { svg, initialTransform: init };
+    configureZoom(zb);
+    d3.select(graphEl).call(zb).call(zb.transform, d3.zoomIdentity);
+    finishView(svg, zb, vb);
+    return { svg, vb };
   }
 
   let renderSeq = 0; // only the latest renderGraph() call may draw or fill the cache
@@ -1019,15 +1021,15 @@
       if (seq !== renderSeq) return; // a newer view was requested meanwhile
       // Clear container before each render so d3-graphviz never diffs/drops nodes across views
       if (graphEl.__graphviz__) delete graphEl.__graphviz__;
+      d3.select(graphEl).on(".zoom", null);
       graphEl.innerHTML = "";
-      const gv = d3.select("#graph").graphviz({ useWorker: false, fade: false, tweenShapes: false, tweenPaths: false })
-        .width(w).height(h).fit(true).zoomScaleExtent([CONFIG.minZoom, 500])
+      d3.select("#graph").graphviz({ useWorker: false, fade: false, tweenShapes: false, tweenPaths: false, zoom: false })
+        .width(w).height(h).fit(true)
         .on("end.depgraph", () => {
           if (seq !== renderSeq) return;
-          const svg = graphEl.querySelector("svg"), zb = gv.zoomBehavior();
-          const initialTransform = svg ? d3.zoomTransform(svg) : d3.zoomIdentity;
-          if (svg) svgCache.set(key, { html: graphEl.innerHTML, stats: statsEl.textContent, initialTransform });
-          finishView(svg, zb, initialTransform);
+          const html = graphEl.innerHTML, stats = statsEl.textContent;
+          const res = mountSvg(html, stats, null, w, h);
+          if (res) svgCache.set(key, { html, stats, vb: res.vb });
         })
         .renderDot(dot);
     }, 20);
@@ -1040,7 +1042,7 @@
     const key = currentViewKey();
     const w = graphEl.clientWidth || 1000, h = graphEl.clientHeight || 650;
     const cached = svgCache.get(key);
-    if (cached && mountSvg(cached.html, cached.stats, cached.initialTransform, w, h)) return;
+    if (cached && mountSvg(cached.html, cached.stats, cached.vb, w, h)) return;
 
     const pre = PRECOMPUTED && PRECOMPUTED.graphs && PRECOMPUTED.graphs[key];
     if (pre) {
@@ -1051,7 +1053,7 @@
         .then(html => {
           if (seq !== renderSeq) return;
           const res = mountSvg(html, pre.stats, null, w, h);
-          if (res) svgCache.set(key, { html: graphEl.innerHTML, stats: pre.stats, initialTransform: res.initialTransform });
+          if (res) svgCache.set(key, { html, stats: pre.stats, vb: res.vb });
           else renderWithGraphviz(seq, key, w, h);
         })
         .catch(() => { if (seq === renderSeq) renderWithGraphviz(seq, key, w, h); });
@@ -1101,9 +1103,9 @@
   $id("exit-focus-btn").addEventListener("click", exitFocus);
   searchInput.addEventListener("input", () => applySearch(false));
   searchInput.addEventListener("keydown", e => { if (e.key === "Enter") applySearch(true); });
-  $id("reset-zoom-btn").addEventListener("click", () => { if (activeZoom) d3.select(activeZoom.svg).transition().duration(250).call(activeZoom.zb.transform, activeZoom.initialTransform); });
-  $id("zoom-in-btn").addEventListener("click", () => { if (activeZoom) d3.select(activeZoom.svg).transition().duration(180).call(activeZoom.zb.scaleBy, 1.8); });
-  $id("zoom-out-btn").addEventListener("click", () => { if (activeZoom) d3.select(activeZoom.svg).transition().duration(180).call(activeZoom.zb.scaleBy, 1 / 1.8); });
+  $id("reset-zoom-btn").addEventListener("click", () => { if (activeZoom) d3.select(graphEl).transition().duration(250).call(activeZoom.zb.transform, d3.zoomIdentity); });
+  $id("zoom-in-btn").addEventListener("click", () => { if (activeZoom) d3.select(graphEl).transition().duration(180).call(activeZoom.zb.scaleBy, 1.8); });
+  $id("zoom-out-btn").addEventListener("click", () => { if (activeZoom) d3.select(graphEl).transition().duration(180).call(activeZoom.zb.scaleBy, 1 / 1.8); });
   $id("legend_title").addEventListener("click", () => { $id("legend_arrow").textContent = $id("Legend").classList.toggle("open") ? "\u25b4" : "\u25be"; });
   document.addEventListener("keydown", e => { // Escape: close the open statement, otherwise clear the pin
     if (e.key !== "Escape") return;
