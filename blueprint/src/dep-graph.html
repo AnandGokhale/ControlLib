@@ -128,6 +128,11 @@
   #graph svg.dep-focus g.edge.dep-anc polygon { stroke: var(--dep-prereq); fill: var(--dep-prereq); }
   #graph svg.dep-focus g.edge.dep-desc path { stroke: var(--dep-dependent); stroke-width: 2.5px; }
   #graph svg.dep-focus g.edge.dep-desc polygon { stroke: var(--dep-dependent); fill: var(--dep-dependent); }
+  /* Semantic zoom (per-cluster level of detail) for two-stage hierarchical SVGs */
+  #graph svg[data-hierarchical] g.cluster[data-lod] > .dep-cluster-detail { display: none; }
+  #graph svg[data-hierarchical] g.cluster[data-lod] > .dep-cluster-cover { display: inline; cursor: pointer; }
+  #graph svg[data-hierarchical] g.cluster[data-lod].dep-open > .dep-cluster-detail { display: inline; }
+  #graph svg[data-hierarchical] g.cluster[data-lod].dep-open > .dep-cluster-cover { display: none; }
 </style>
 </head>
 
@@ -204,6 +209,7 @@
 </div>
 </div>
 
+<script>window.__DEP_PRECOMPUTED = /* __DEP_PRECOMPUTED__ */ null /* __END_DEP_PRECOMPUTED__ */;</script>
 <script src="js/jquery.min.js" type="text/javascript"></script>
 <script src="js/d3.min.js"></script>
 <script src="js/hpcc.min.js"></script>
@@ -506,7 +512,7 @@
     ];
     for (const u of units) {
       const progress = u.unprovedCount > 0 ? " \u00b7 " + (u.nodeCount - u.unprovedCount) + "/" + u.nodeCount + " proved" : "";
-      lines.push('  "' + escDot(u.id) + '" [label="' + escDot(u.fullTitle) + "\\n(" + u.nodeCount + " nodes" + progress + ' \u2014 click to open)"];');
+      lines.push('  "' + escDot(u.id) + '" [label="' + escDot(u.fullTitle) + "\\n(" + u.nodeCount + " nodes" + progress + ')"];');
     }
     if (extUsed.size) {
       const ids = [...extUsed.keys()].sort((a, b) => GROUP_ORDER.get(a) - GROUP_ORDER.get(b));
@@ -667,21 +673,52 @@
   const nodeName = id => cleanTex(NODE_TITLES[id]) || smartId(id);
 
   // === 7. Rendering, SVG view cache, dynamic zoom cap, search, and modals ===
+  const PRECOMPUTED = window.__DEP_PRECOMPUTED || null;
   const svgCache = new Map();
+  const stmtChunkCache = new Map();
   let activeZoom = null; // { svg, zb, initialTransform }
+  let modalSeq = 0;
+
+  function baseBox(vb) {
+    const r = graphEl.getBoundingClientRect();
+    const rw = r.width || 1000, rh = r.height || 650;
+    const initScale = Math.min(rw / vb.width, rh / vb.height);
+    const baseW = rw / initScale, baseH = rh / initScale;
+    return { rw, rh, initScale, baseW, baseH, baseX: vb.x + (vb.width - baseW) / 2, baseY: vb.y + (vb.height - baseH) / 2 };
+  }
+
+  function maxZoomFor(svg, initScale) {
+    const minScale = parseFloat(svg.getAttribute("data-min-scale")) || 1;
+    return Math.max(20, Math.ceil(CONFIG.maxZoomMultiplier / (initScale * minScale)));
+  }
 
   function updateZoomExtent() {
     if (!activeZoom) return;
-    const { svg, zb } = activeZoom;
-    const vb = svg.viewBox && svg.viewBox.baseVal, r = svg.getBoundingClientRect();
-    if (!vb || !vb.width || !vb.height || !r.width || !r.height) return;
-    const initScale = Math.min(r.width / vb.width, r.height / vb.height);
-    zb.scaleExtent([CONFIG.minZoom, Math.max(20, Math.ceil(CONFIG.maxZoomMultiplier / initScale))]);
+    const { svg, zb, vb } = activeZoom;
+    if (!vb || !vb.width || !vb.height) return;
+    const b = baseBox(vb);
+    zb.scaleExtent([CONFIG.minZoom, maxZoomFor(svg, b.initScale)]);
+  }
+
+  function zoomToSvgPoint(sx, sy, k, duration) {
+    if (!activeZoom) return;
+    const b = baseBox(activeZoom.vb);
+    const tx = b.rw / 2 - (sx - b.baseX) * k * b.initScale;
+    const ty = b.rh / 2 - (sy - b.baseY) * k * b.initScale;
+    d3.select(graphEl).transition().duration(duration).call(
+      activeZoom.zb.transform,
+      d3.zoomIdentity.translate(tx, ty).scale(k)
+    );
+  }
+
+  function hideModals() {
+    document.querySelectorAll("#statements > .dep-modal-container").forEach(el => { el.style.display = "none"; });
+    $id("statements").style.display = "none";
   }
 
   function closeModals() {
-    document.querySelectorAll("#statements > .dep-modal-container").forEach(el => { el.style.display = "none"; });
-    $id("statements").style.display = "none";
+    modalSeq++;
+    hideModals();
   }
 
   const typesetModals = new Set();
@@ -691,10 +728,32 @@
     window.mathJaxReady.then(() => MathJax.typesetPromise([modalEl]));
   }
 
-  function openModal(nodeId) {
-    closeModals();
-    const modalEl = $id(nodeId + "_modal");
-    if (!modalEl) return;
+  // Cross-references inside statements ("definition 587", linking to a chapter page): show the referenced
+  // result's human title instead (number kept as tooltip), and open its statement here when clicked.
+  const refTarget = a => {
+    const h = a.getAttribute("href") || "", i = h.indexOf("#");
+    try { return i >= 0 ? decodeURIComponent(h.slice(i + 1)) : ""; } catch (err) { return ""; }
+  };
+
+  function prepareModal(modalEl) {
+    if (modalEl.dataset.depInit) return;
+    modalEl.dataset.depInit = "1";
+    modalEl.querySelectorAll(".dep-modal-breadcrumb").forEach(el => {
+      const loc = NODE_LOC[el.getAttribute("data-node-id")];
+      if (loc) el.textContent = loc.chapterTitle + "  \u203a  " + loc.sectionTitle;
+    });
+    modalEl.querySelectorAll(".thm_thmcontent a[href*='#']").forEach(a => {
+      const t = refTarget(a);
+      if (!DOT_NODES[t]) return;
+      a.title = a.textContent.trim();
+      if (NODE_TITLES[t]) a.textContent = cleanTex(NODE_TITLES[t]);
+      a.classList.add("dep-ref");
+    });
+  }
+
+  function showModal(modalEl, nodeId) {
+    hideModals();
+    prepareModal(modalEl);
     $id("statements").style.display = "block";
     modalEl.style.display = "block";
     typesetModal(modalEl);
@@ -703,6 +762,30 @@
     const row = $id("dep-modal-focus");
     row.setAttribute("data-node-id", nodeId);
     modalEl.querySelector(".dep-modal-content").appendChild(row);
+  }
+
+  function openModal(nodeId) {
+    const seq = ++modalSeq;
+    const existing = $id(nodeId + "_modal");
+    if (existing) { showModal(existing, nodeId); return; }
+    if (!PRECOMPUTED || !PRECOMPUTED.statementDir) return;
+    const bucket = NODE_LOC[nodeId] ? NODE_LOC[nodeId].sectionId : "other";
+    if (!stmtChunkCache.has(bucket)) {
+      stmtChunkCache.set(bucket, fetch(PRECOMPUTED.statementDir + "/" + bucket + ".json")
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .catch(() => { stmtChunkCache.delete(bucket); return {}; }));
+    }
+    stmtChunkCache.get(bucket).then(chunk => {
+      if (seq !== modalSeq) return;
+      let modalEl = $id(nodeId + "_modal");
+      if (!modalEl && chunk[nodeId]) {
+        const tpl = document.createElement("template");
+        tpl.innerHTML = chunk[nodeId].trim();
+        modalEl = tpl.content.firstElementChild;
+        if (modalEl) $id("statements").appendChild(modalEl);
+      }
+      if (modalEl) showModal(modalEl, nodeId);
+    });
   }
 
   function applySearch(zoomToFirst) {
@@ -718,19 +801,43 @@
       }
     });
     if (zoomToFirst && first && activeZoom) {
-      const { svg, zb } = activeZoom;
-      const vb = svg.viewBox.baseVal, r = svg.getBoundingClientRect(), box = first.getBBox();
-      const k = Math.min(Math.max(1 / Math.min(r.width / vb.width, r.height / vb.height), 2), 120);
-      d3.select(svg).transition().duration(350).call(
-        zb.transform,
-        d3.zoomIdentity.translate(vb.width / 2 - (box.x + box.width / 2) * k, vb.height / 2 - (box.y + box.height / 2) * k).scale(k)
-      );
+      const { svg, vb } = activeZoom;
+      // Reveal ancestor clusters before measuring so getBBox()/getScreenCTM() are non-zero when zoomed out.
+      for (let p = first.parentNode; p && p !== svg; p = p.parentNode) {
+        if (p.classList && p.classList.contains("cluster")) p.classList.add("dep-open");
+      }
+      const box = first.getBBox();
+      let cx = box.x + box.width / 2, cy = box.y + box.height / 2, nodeScale = 1;
+      if (svg.getScreenCTM && first.getScreenCTM) {
+        const m = svg.getScreenCTM().inverse().multiply(first.getScreenCTM());
+        const nx = m.a * cx + m.c * cy + m.e, ny = m.b * cx + m.d * cy + m.f;
+        cx = nx; cy = ny;
+        nodeScale = Math.hypot(m.a, m.b) || 1;
+      }
+      const b = baseBox(vb);
+      const maxK = Math.max(120, maxZoomFor(svg, b.initScale));
+      const k = Math.min(Math.max(1 / (b.initScale * nodeScale), 2), maxK);
+      zoomToSvgPoint(cx, cy, k, 350);
     }
+  }
+
+  function updateLod(svg, k, b) {
+    if (!svg || !svg.hasAttribute("data-hierarchical")) return;
+    const pxPerUnit = k * b.initScale;
+    const chW = Math.min(b.rw * 0.42, 460), chH = Math.min(b.rh * 0.25, 160);
+    const secW = Math.min(b.rw * 0.45, 500), secH = Math.min(b.rh * 0.22, 120);
+    svg.querySelectorAll("g.cluster[data-lod]").forEach(el => {
+      const lod = el.getAttribute("data-lod");
+      const sw = (parseFloat(el.getAttribute("data-box-w")) || 0) * pxPerUnit;
+      const sh = (parseFloat(el.getAttribute("data-box-h")) || 0) * pxPerUnit;
+      const ns = (parseFloat(el.getAttribute("data-node-scale")) || 1) * pxPerUnit;
+      const open = lod === "chapter" ? (sw >= chW && sh >= chH) : ((sw >= secW && sh >= secH) || ns >= 0.14);
+      el.classList.toggle("dep-open", open);
+    });
   }
 
   // Wheel, trackpad pinch (a wheel event with ctrlKey) and Ctrl+wheel zoom the graph, never the page.
   function configureZoom(zb) {
-    zb.on("zoom.actions", hideActions); // the action bar would drift away from its node
     zb.filter(() => d3.event.type === "wheel" || !d3.event.button)
       .wheelDelta(() => {
         const e = d3.event, unit = e.deltaMode === 1 ? 0.05 : e.deltaMode ? 1 : 0.002;
@@ -738,11 +845,33 @@
       });
   }
 
-  function finishView(svg, zb, initialTransform) {
-    if (zb) configureZoom(zb);
-    activeZoom = svg && zb ? { svg, zb, initialTransform } : null;
+  function finishView(svg, zb, vb) {
+    activeZoom = svg && zb && vb ? { svg, zb, vb } : null;
     loadingEl.style.display = "none";
     updateZoomExtent();
+    if (svg && vb) updateLod(svg, 1, baseBox(vb));
+    d3.selectAll("#graph g.cluster > .dep-cluster-cover").on("click", function () {
+      if (!activeZoom) return;
+      d3.event.stopPropagation();
+      const cluster = this.parentNode;
+      const bg = cluster.querySelector(":scope > rect.dep-cluster-bg");
+      if (!bg) return;
+      const { svg: s, vb: origVb } = activeZoom;
+      const bx = parseFloat(bg.getAttribute("x")), by = parseFloat(bg.getAttribute("y"));
+      const bw = parseFloat(bg.getAttribute("width")), bh = parseFloat(bg.getAttribute("height"));
+      let x0 = bx, y0 = by, x1 = bx + bw, y1 = by + bh;
+      if (s.getScreenCTM && bg.getScreenCTM) {
+        const m = s.getScreenCTM().inverse().multiply(bg.getScreenCTM());
+        const tx0 = m.a * x0 + m.c * y0 + m.e, ty0 = m.b * x0 + m.d * y0 + m.f;
+        const tx1 = m.a * x1 + m.c * y1 + m.e, ty1 = m.b * x1 + m.d * y1 + m.f;
+        x0 = Math.min(tx0, tx1); x1 = Math.max(tx0, tx1);
+        y0 = Math.min(ty0, ty1); y1 = Math.max(ty0, ty1);
+      }
+      const w = x1 - x0, h = y1 - y0, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      const b = baseBox(origVb);
+      const fitK = Math.min(b.baseW / (w * 1.12), b.baseH / (h * 1.12));
+      zoomToSvgPoint(cx, cy, Math.min(fitK, maxZoomFor(s, b.initScale)), 400);
+    });
     d3.selectAll("#graph .node").attr("pointer-events", "fill").style("cursor", "pointer").on("click", function () {
       const id = d3.select(this).select("title").text().trim();
       const isMap = hasChapters && !focusView && (chapterSelect.value === "OVERVIEW" || sectionSelect.value === "OVERVIEW");
@@ -750,6 +879,9 @@
         chapterSelect.value = id; populateSections(); renderGraph();
       } else if (isMap && GROUP_ORDER.has(id)) { // section box: open that section
         sectionSelect.value = id; renderGraph();
+      } else if (id.startsWith("@ch:")) { // summary box of external chapter: open that chapter
+        const chId = id.slice(4);
+        if (CLEAN_CHAPTERS.some(c => c.id === chId)) { focusView = null; chapterSelect.value = chId; populateSections(); renderGraph(); }
       } else if (id.startsWith("@sec:")) { // summary box of external prerequisites: open that section
         const ch = CLEAN_CHAPTERS.find(c => c.sections.some(s => s.id === id.slice(5)));
         if (ch) { focusView = null; chapterSelect.value = ch.id; populateSections(); sectionSelect.value = id.slice(5); renderGraph(); }
@@ -776,7 +908,8 @@
     const nodes = d3.select(svg).selectAll("g.node"), nid = el => el.querySelector("title").textContent.trim();
     const ids = new Set(nodes.nodes().map(nid));
     const show = id => {
-      const anc = reach(id, up), desc = reach(id, down);
+      const useGlobal = svg.hasAttribute("data-hierarchical") && !!DOT_NODES[id];
+      const anc = reach(id, useGlobal ? UP : up), desc = reach(id, useGlobal ? DOWN : down);
       svg.classList.add("dep-focus");
       nodes.each(function () {
         const n = nid(this);
@@ -850,7 +983,58 @@
     return [focusView ? "focus:" + focusView.dir + ":" + focusView.id : "", chapterSelect.value, sectionSelect.value, statusSelect.value, clusterToggle.checked, externalToggle.checked, titlesToggle.checked].join("|");
   }
 
+  // Zoom via SVG viewBox (rather than CSS/SVG scale() on <g>) so browsers always rasterize
+  // vectors sharply at any zoom level instead of stretching a blurry cached GPU bitmap.
+  function mountSvg(html, stats, origVb, w, h) {
+    if (graphEl.__graphviz__) delete graphEl.__graphviz__;
+    d3.select(graphEl).on(".zoom", null);
+    graphEl.innerHTML = html;
+    statsEl.textContent = stats;
+    const svg = graphEl.querySelector("svg");
+    if (!svg) return null;
+    svg.setAttribute("width", w);
+    svg.setAttribute("height", h);
+    const rawVb = svg.viewBox && svg.viewBox.baseVal;
+    const vb = origVb || (rawVb && rawVb.width && rawVb.height
+      ? { x: rawVb.x, y: rawVb.y, width: rawVb.width, height: rawVb.height }
+      : { x: 0, y: 0, width: w, height: h });
+    const zb = d3.zoom().on("zoom", () => {
+      hideActions();
+      const t = d3.event.transform, b = baseBox(vb);
+      const vx = b.baseX - t.x / (t.k * b.initScale);
+      const vy = b.baseY - t.y / (t.k * b.initScale);
+      svg.setAttribute("viewBox", vx + " " + vy + " " + (b.baseW / t.k) + " " + (b.baseH / t.k));
+      updateLod(svg, t.k, b);
+    });
+    configureZoom(zb);
+    d3.select(graphEl).call(zb).call(zb.transform, d3.zoomIdentity);
+    finishView(svg, zb, vb);
+    return { svg, vb };
+  }
+
   let renderSeq = 0; // only the latest renderGraph() call may draw or fill the cache
+  function renderWithGraphviz(seq, key, w, h) {
+    loadingEl.textContent = "Laying out graph\u2026";
+    loadingEl.style.display = "block";
+    const dot = buildDot();
+    setTimeout(() => {
+      if (seq !== renderSeq) return; // a newer view was requested meanwhile
+      // Clear container before each render so d3-graphviz never diffs/drops nodes across views
+      if (graphEl.__graphviz__) delete graphEl.__graphviz__;
+      d3.select(graphEl).on(".zoom", null);
+      graphEl.innerHTML = "";
+      d3.select("#graph").graphviz({ useWorker: false, fade: false, tweenShapes: false, tweenPaths: false, zoom: false })
+        .width(w).height(h).fit(true)
+        .on("end.depgraph", () => {
+          if (seq !== renderSeq) return;
+          const html = graphEl.innerHTML, stats = statsEl.textContent;
+          const res = mountSvg(html, stats, null, w, h);
+          if (res) svgCache.set(key, { html, stats, vb: res.vb });
+        })
+        .renderDot(dot);
+    }, 20);
+  }
+
   function renderGraph() {
     const seq = ++renderSeq;
     hideActions();
@@ -858,42 +1042,25 @@
     const key = currentViewKey();
     const w = graphEl.clientWidth || 1000, h = graphEl.clientHeight || 650;
     const cached = svgCache.get(key);
-    if (cached) {
-      if (graphEl.__graphviz__) delete graphEl.__graphviz__;
-      graphEl.innerHTML = cached.html;
-      statsEl.textContent = cached.stats;
-      const svg = graphEl.querySelector("svg");
-      if (svg) {
-        svg.setAttribute("width", w);
-        svg.setAttribute("height", h);
-        const zb = d3.zoom().scaleExtent([CONFIG.minZoom, 500]).on("zoom", () => {
-          const g = svg.querySelector("g");
-          if (g) d3.select(g).attr("transform", d3.event.transform);
-        });
-        d3.select(svg).call(zb).call(zb.transform, cached.initialTransform);
-        finishView(svg, zb, cached.initialTransform);
-        return;
-      }
+    if (cached && mountSvg(cached.html, cached.stats, cached.vb, w, h)) return;
+
+    const pre = PRECOMPUTED && PRECOMPUTED.graphs && PRECOMPUTED.graphs[key];
+    if (pre) {
+      loadingEl.textContent = "Loading graph\u2026";
+      loadingEl.style.display = "block";
+      fetch(pre.file)
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+        .then(html => {
+          if (seq !== renderSeq) return;
+          const res = mountSvg(html, pre.stats, null, w, h);
+          if (res) svgCache.set(key, { html, stats: pre.stats, vb: res.vb });
+          else renderWithGraphviz(seq, key, w, h);
+        })
+        .catch(() => { if (seq === renderSeq) renderWithGraphviz(seq, key, w, h); });
+      return;
     }
 
-    loadingEl.style.display = "block";
-    const dot = buildDot();
-    setTimeout(() => {
-      if (seq !== renderSeq) return; // a newer view was requested meanwhile
-      // Clear container before each render so d3-graphviz never diffs/drops nodes across views
-      if (graphEl.__graphviz__) delete graphEl.__graphviz__;
-      graphEl.innerHTML = "";
-      const gv = d3.select("#graph").graphviz({ useWorker: false, fade: false, tweenShapes: false, tweenPaths: false })
-        .width(w).height(h).fit(true).zoomScaleExtent([CONFIG.minZoom, 500])
-        .on("end.depgraph", () => {
-          if (seq !== renderSeq) return;
-          const svg = graphEl.querySelector("svg"), zb = gv.zoomBehavior();
-          const initialTransform = svg ? d3.zoomTransform(svg) : d3.zoomIdentity;
-          if (svg) svgCache.set(key, { html: graphEl.innerHTML, stats: statsEl.textContent, initialTransform });
-          finishView(svg, zb, initialTransform);
-        })
-        .renderDot(dot);
-    }, 20);
+    renderWithGraphviz(seq, key, w, h);
   }
 
   function populateSections() {
@@ -913,24 +1080,10 @@
   renderLegend();
   graphEl.style.setProperty("--dep-prereq", CONFIG.highlight.prereq);
   graphEl.style.setProperty("--dep-dependent", CONFIG.highlight.dependent);
-  document.querySelectorAll(".dep-modal-breadcrumb").forEach(el => {
-    const loc = NODE_LOC[el.getAttribute("data-node-id")];
-    if (loc) el.textContent = loc.chapterTitle + "  \u203a  " + loc.sectionTitle;
-  });
-  // Cross-references inside statements ("definition 587", linking to a chapter page): show the referenced
-  // result's human title instead (number kept as tooltip), and open its statement here when clicked.
-  const refTarget = a => {
-    const h = a.getAttribute("href") || "", i = h.indexOf("#");
-    try { return i >= 0 ? decodeURIComponent(h.slice(i + 1)) : ""; } catch (err) { return ""; }
-  };
-  document.querySelectorAll("#statements .thm_thmcontent a[href*='#']").forEach(a => {
-    const t = refTarget(a);
-    if (!DOT_NODES[t]) return;
-    a.title = a.textContent.trim();
-    if (NODE_TITLES[t]) a.textContent = cleanTex(NODE_TITLES[t]);
-    a.classList.add("dep-ref");
-  });
   $id("statements").addEventListener("click", e => {
+    if (e.target.closest(".dep-closebtn") || e.target.classList.contains("dep-modal-container")) {
+      closeModals(); return;
+    }
     const a = e.target.closest("a.dep-ref");
     if (a) { e.preventDefault(); openModal(refTarget(a)); }
   });
@@ -938,8 +1091,8 @@
   if (!hasChapters) {
     ["chapter-wrap", "section-wrap", "cluster-wrap", "external-wrap"].forEach(id => { $id(id).style.display = "none"; });
   } else {
-    chapterSelect.add(new Option("All chapters \u2014 Overview (" + CLEAN_CHAPTERS.length + " chapters)", "OVERVIEW"));
-    chapterSelect.add(new Option("All chapters \u2014 Full graph (" + ALL_IDS.length + " nodes)", "ALL"));
+    chapterSelect.add(new Option("Overview (" + CLEAN_CHAPTERS.length + " chapters)", "OVERVIEW"));
+    chapterSelect.add(new Option("Full graph (" + ALL_IDS.length + " nodes)", "ALL"));
     CLEAN_CHAPTERS.forEach(ch => chapterSelect.add(new Option(ch.fullTitle + " (" + ch.nodeCount + ")", ch.id)));
     chapterSelect.value = CONFIG.defaultView;
   }
@@ -950,12 +1103,10 @@
   $id("exit-focus-btn").addEventListener("click", exitFocus);
   searchInput.addEventListener("input", () => applySearch(false));
   searchInput.addEventListener("keydown", e => { if (e.key === "Enter") applySearch(true); });
-  $id("reset-zoom-btn").addEventListener("click", () => { if (activeZoom) d3.select(activeZoom.svg).transition().duration(250).call(activeZoom.zb.transform, activeZoom.initialTransform); });
-  $id("zoom-in-btn").addEventListener("click", () => { if (activeZoom) d3.select(activeZoom.svg).transition().duration(180).call(activeZoom.zb.scaleBy, 1.8); });
-  $id("zoom-out-btn").addEventListener("click", () => { if (activeZoom) d3.select(activeZoom.svg).transition().duration(180).call(activeZoom.zb.scaleBy, 1 / 1.8); });
+  $id("reset-zoom-btn").addEventListener("click", () => { if (activeZoom) d3.select(graphEl).transition().duration(250).call(activeZoom.zb.transform, d3.zoomIdentity); });
+  $id("zoom-in-btn").addEventListener("click", () => { if (activeZoom) d3.select(graphEl).transition().duration(180).call(activeZoom.zb.scaleBy, 1.8); });
+  $id("zoom-out-btn").addEventListener("click", () => { if (activeZoom) d3.select(graphEl).transition().duration(180).call(activeZoom.zb.scaleBy, 1 / 1.8); });
   $id("legend_title").addEventListener("click", () => { $id("legend_arrow").textContent = $id("Legend").classList.toggle("open") ? "\u25b4" : "\u25be"; });
-  document.querySelectorAll(".dep-closebtn").forEach(btn => btn.addEventListener("click", closeModals));
-  document.querySelectorAll("#statements > .dep-modal-container").forEach(c => c.addEventListener("click", e => { if (e.target === c) closeModals(); }));
   document.addEventListener("keydown", e => { // Escape: close the open statement, otherwise clear the pin
     if (e.key !== "Escape") return;
     if ($id("statements").style.display === "block") closeModals();

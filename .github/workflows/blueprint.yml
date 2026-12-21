@@ -71,6 +71,11 @@ jobs:
           homepage: home_page
           ruby-version: "3.1"
 
+      - name: Pre-render dependency graph and split statements
+        run: |
+          command -v dot >/dev/null || (sudo apt-get update && sudo apt-get install -y graphviz)
+          python3 scripts/prerender_dep_graph.py --require-dot home_page/_site/blueprint
+
       # Copied after Jekyll so that Jekyll does not process the thousands of doc pages.
       - name: Add API documentation from the latest successful docs run
         env:
