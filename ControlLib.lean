@@ -9,6 +9,7 @@ public import ControlLib.Analysis.ConvexAnalysis.Prox
 public import ControlLib.Analysis.ConvexAnalysis.StrongConvex
 public import ControlLib.Analysis.ConvexAnalysis.Subdifferential
 public import ControlLib.Analysis.DiniDeriv
+public import ControlLib.Analysis.Filippov
 public import ControlLib.Analysis.FixedPoint
 public import ControlLib.Analysis.FrechetDerivative
 public import ControlLib.Analysis.IntegralCurves
@@ -20,11 +21,16 @@ public import ControlLib.Analysis.Lipschitz
 public import ControlLib.Analysis.Metric.Geodesic
 public import ControlLib.Analysis.Metric.HilbertMetric
 public import ControlLib.Analysis.MonotoneFunctions
+public import ControlLib.Analysis.Nonsmooth.ClarkeGradient
+public import ControlLib.Analysis.Nonsmooth.Proximal
+public import ControlLib.Analysis.Nonsmooth.Regular
+public import ControlLib.Analysis.Nonsmooth.SetValuedLieDerivative
 public import ControlLib.Analysis.Norm
 public import ControlLib.Analysis.OmegaLimit
 public import ControlLib.Analysis.OrderTopology
 public import ControlLib.Analysis.PositiveDefinite
 public import ControlLib.Analysis.SLemma
+public import ControlLib.Analysis.SetValued
 public import ControlLib.Analysis.SpecialFunctions.Activation
 public import ControlLib.Analysis.SpecialFunctions.Exp
 public import ControlLib.Analysis.SpecialFunctions.LambertW
@@ -111,6 +117,7 @@ public import ControlLib.Contraction.Semicontraction.VirtualSystems
 public import ControlLib.Contraction.Systems.ContractionBound
 public import ControlLib.Contraction.Systems.Defs
 public import ControlLib.Examples.Analysis.LeastSquares
+public import ControlLib.Examples.DiscontinuousSystems
 public import ControlLib.Examples.FixedPoint
 public import ControlLib.Examples.Gradient
 public import ControlLib.Examples.HilbertMetric
@@ -204,6 +211,9 @@ public import ControlLib.ODEs.Analytic
 public import ControlLib.ODEs.ComparisonLemma
 public import ControlLib.ODEs.DefsPeanoBaker
 public import ControlLib.ODEs.GronwallBellman
+public import ControlLib.ODEs.InclusionConvergence
+public import ControlLib.ODEs.InclusionExistence
+public import ControlLib.ODEs.InclusionUniqueness
 public import ControlLib.ODEs.ODE_properties
 public import ControlLib.ODEs.PeanoBaker
 public import ControlLib.ODEs.PicardLindelof
@@ -221,6 +231,11 @@ public import ControlLib.Stability.Continuous.LyapunovTheorems
 public import ControlLib.Stability.Discrete.Defs
 public import ControlLib.Stability.Discrete.ISS
 public import ControlLib.Stability.Discrete.LyapunovTheorems
+public import ControlLib.Stability.Inclusion.Defs
+public import ControlLib.Stability.Inclusion.GradientFlow
+public import ControlLib.Stability.Inclusion.LaSalle
+public import ControlLib.Stability.Inclusion.LyapunovFunctions
+public import ControlLib.Stability.Inclusion.LyapunovTheorems
 public import ControlLib.Stability.Planar.Crossing
 public import ControlLib.Stability.Planar.Defs
 public import ControlLib.Stability.Planar.EnclosedRegion
@@ -234,4 +249,5 @@ public import ControlLib.Stability.Planar.Transfer
 public import ControlLib.Stability.Planar.WindingIntegral
 public import ControlLib.Stability.Planar.ZeroIndex
 public import ControlLib.Systems.Continuous
+public import ControlLib.Systems.DifferentialInclusion
 public import ControlLib.Systems.Discrete
