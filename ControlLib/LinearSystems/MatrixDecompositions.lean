@@ -1385,4 +1385,168 @@ theorem IsJordanChain.mul_eq_mul_jordanBlock {n : ℕ} {A : Matrix (Fin n) (Fin 
     A * Matrix.of (fun r j => x j r) = Matrix.of (fun r j => x j r) * jordanBlock k μ :=
   mul_eq_mul_jordanBlock_of_chain A μ x (fun i hi => (hx.2.1 i hi).2) hx.2.2
 
+-- A Hermitian matrix is diagonalizable
+/-- A Hermitian matrix over `ℝ` or `ℂ` (a symmetric one over `ℝ`) is diagonalizable.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter* (1st ed.),
+Theorem 4.11. -/
+@[blueprint "thm:isHermitian-isDiagonalizable"
+  (title := "Hermitian matrices are diagonalizable")
+  (statement := /-- Every Hermitian $A \in \mathbb{K}^{n \times n}$, $\mathbb{K} = \mathbb{R}$
+    or $\mathbb{C}$, is diagonalizable (\cref{def:isDiagonalizable}).
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Theorem~4.11.
+  -/)
+  (proof := /-- The spectral theorem gives $A = U \Lambda U^*$ with $U$ unitary, so
+    $U^{-1} = U^*$. -/)]
+theorem isDiagonalizable_of_isHermitian {𝕜 : Type*} [RCLike 𝕜] {A : Matrix (Fin n) (Fin n) 𝕜}
+    (hA : A.IsHermitian) : IsDiagonalizable A := by
+  set U : Matrix (Fin n) (Fin n) 𝕜 := ↑hA.eigenvectorUnitary
+  have hU : star U * U = 1 := Unitary.coe_star_mul_self _
+  refine ⟨U, RCLike.ofReal ∘ hA.eigenvalues, Matrix.isUnit_det_of_left_inverse hU, ?_⟩
+  rw [Matrix.inv_eq_left_inv hU]
+  exact hA.spectral_theorem
+
+/-! ## The Jordan form: chains and multiplicities
+
+`Matrix.jordan_form` gives a Jordan form `T A T⁻¹ = J`; the results below hold for every Jordan
+form of `A`. Part (iii) of the book's theorem is `Matrix.card_jordanBlocks_ge_add_rank_pow`. -/
+
+-- The columns of a Jordan form's change of basis are Jordan chains
+/-- In a Jordan form `T A T⁻¹ = J` with blocks of positive size, the columns of `M = T⁻¹`
+belonging to block `b` form a Jordan chain of `A` for the block's eigenvalue `μ b`.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter* (1st ed.),
+Theorem 4.8. -/
+@[blueprint "thm:jordan-form-isJordanChain"
+  (title := "The columns of a Jordan basis are Jordan chains")
+  (statement := /-- If $T A T^{-1}$ is a Jordan matrix (\cref{def:jordanMatrix}) with blocks
+    $J_{k_b}(\mu_b)$ of positive size, then the columns of $M = T^{-1}$ belonging to block $b$
+    form a Jordan chain of $A$ for $\mu_b$ (\cref{def:isJordanChain}).
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Theorem~4.8.
+  -/)
+  (proof := /-- From $AM = MJ$, column $j$ of block $b$ satisfies
+    $A x_j = \mu_b x_j + x_{j-1}$ (and $A x_0 = \mu_b x_0$); $x_0 \ne 0$ because $M$ is
+    invertible. -/)]
+theorem isJordanChain_of_jordanForm {A : Matrix (Fin n) (Fin n) ℂ} {T : GL (Fin n) ℂ} {q : ℕ}
+    {μ : Fin q → ℂ} {k : Fin q → ℕ} {e : (Σ b, Fin (k b)) ≃ Fin n} (hk : ∀ b, 0 < k b)
+    (hJ : (T : Matrix (Fin n) (Fin n) ℂ) * A * (↑T⁻¹ : Matrix (Fin n) (Fin n) ℂ) =
+      jordanMatrix μ k e) (b : Fin q) :
+    IsJordanChain A (μ b) (fun j r => (↑T⁻¹ : Matrix (Fin n) (Fin n) ℂ) r (e ⟨b, j⟩)) := by
+  classical
+  set M : Matrix (Fin n) (Fin n) ℂ := ↑T⁻¹
+  have hAM : A * M = M * jordanMatrix μ k e := by
+    rw [← hJ, ← Matrix.mul_assoc, ← Matrix.mul_assoc, Units.inv_mul, Matrix.one_mul]
+  -- column `(b, j)` of `AM = MJ`: `A x_j = Σ_i x_i (J_{k_b}(μ_b))_{ij}`
+  have hcol : ∀ (j : Fin (k b)) (r : Fin n), (A *ᵥ fun r => M r (e ⟨b, j⟩)) r =
+      ∑ i : Fin (k b), M r (e ⟨b, i⟩) * jordanBlock (k b) (μ b) i j := by
+    intro j r
+    change (A * M) r (e ⟨b, j⟩) = _
+    rw [hAM, Matrix.mul_apply, ← e.sum_comp, Fintype.sum_sigma, Finset.sum_eq_single b]
+    · simp [blockDiagonal'_apply]
+    · intro b' _ hb'
+      refine Finset.sum_eq_zero fun j' _ => ?_
+      simp [blockDiagonal'_apply, hb']
+    · simp
+  -- so `(A - μ_b I) x_j = x_{j-1}` (and `0` for `j = 0`)
+  have hsub : ∀ (j : Fin (k b)) (r : Fin n),
+      ((A - μ b • (1 : Matrix (Fin n) (Fin n) ℂ)) *ᵥ fun r => M r (e ⟨b, j⟩)) r =
+        ∑ i : Fin (k b), if (j : ℕ) = (i : ℕ) + 1 then M r (e ⟨b, i⟩) else 0 := by
+    intro j r
+    have hsplit : ∀ i : Fin (k b), M r (e ⟨b, i⟩) * jordanBlock (k b) (μ b) i j =
+        (if i = j then M r (e ⟨b, i⟩) * μ b else 0) +
+          (if (j : ℕ) = (i : ℕ) + 1 then M r (e ⟨b, i⟩) else 0) := by
+      intro i
+      rw [jordanBlock_apply]
+      by_cases h1 : i = j
+      · subst h1
+        simp
+      · by_cases h2 : (j : ℕ) = i + 1 <;> simp [h1, h2]
+    rw [Matrix.sub_mulVec, Matrix.smul_mulVec, Matrix.one_mulVec, Pi.sub_apply, hcol,
+      Finset.sum_congr rfl fun i _ => hsplit i, Finset.sum_add_distrib, Finset.sum_ite_eq']
+    simp [mul_comm]
+  refine ⟨hk b, fun i hi => ⟨fun h0 => ?_, ?_⟩, fun i j hij => ?_⟩
+  · -- a column of the invertible `M` is not zero
+    have h1 : M *ᵥ Pi.single (e ⟨b, i⟩) 1 = 0 := by
+      rw [Matrix.mulVec_single_one]
+      exact h0
+    have h2 := congrArg ((T : Matrix (Fin n) (Fin n) ℂ) *ᵥ ·) h1
+    simp only [M, Matrix.mulVec_mulVec, Units.mul_inv, Matrix.one_mulVec, Matrix.mulVec_zero] at h2
+    simpa using congrFun h2 (e ⟨b, i⟩)
+  · ext r
+    rw [hsub]
+    exact Finset.sum_eq_zero fun l _ => ite_eq_right (by omega)
+  · ext r
+    rw [hsub, Finset.sum_eq_single i (fun l _ hl => ite_eq_right fun h => hl (Fin.ext (by omega)))
+      (by simp), ite_eq_left hij]
+
+-- Number of Jordan blocks = geometric multiplicity
+/-- In a Jordan form of `A` with blocks of positive size, the number of blocks with eigenvalue
+`c` is the geometric multiplicity of `c`.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter* (1st ed.),
+Theorem 4.8 (i). -/
+@[blueprint "thm:jordan-form-card-blocks"
+  (title := "Number of Jordan blocks")
+  (statement := /-- If $T A T^{-1}$ is a Jordan matrix (\cref{def:jordanMatrix}) with blocks
+    $J_{k_b}(\mu_b)$ of positive size, then for every $c \in \mathbb{C}$ the number of blocks
+    with $\mu_b = c$ is the geometric multiplicity of $c$ (\cref{def:geoMult}).
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Theorem~4.8 (i).
+  -/)
+  (proof := /-- Take $j = 1$ in \cref{thm:jordan-form-card-blocks-ge}: the number of blocks
+    is $n - \operatorname{rank}(A - cI) = \dim \mathcal{N}(A - cI)$. -/)]
+theorem geoMult_eq_card_jordanBlocks {A : Matrix (Fin n) (Fin n) ℂ} {T : GL (Fin n) ℂ} {q : ℕ}
+    {μ : Fin q → ℂ} {k : Fin q → ℕ} {e : (Σ b, Fin (k b)) ≃ Fin n} (hk : ∀ b, 0 < k b)
+    (hJ : (T : Matrix (Fin n) (Fin n) ℂ) * A * (↑T⁻¹ : Matrix (Fin n) (Fin n) ℂ) =
+      jordanMatrix μ k e) (c : ℂ) :
+    geoMult A c = (Finset.univ.filter fun b => μ b = c).card := by
+  have h := Matrix.card_jordanBlocks_ge_add_rank_pow hJ c le_rfl
+  rw [Finset.filter_congr fun b _ => and_iff_left (show 1 ≤ k b from hk b)] at h
+  simp only [pow_one, Nat.sub_self, pow_zero, Matrix.rank_one, Fintype.card_fin] at h
+  -- rank–nullity for `A - cI`
+  rw [geoMult]
+  set N := A - c • (1 : Matrix (Fin n) (Fin n) ℂ)
+  have hrn := LinearMap.finrank_range_add_finrank_ker N.mulVecLin
+  rw [Module.finrank_fin_fun] at hrn
+  have hrank : N.rank = Module.finrank ℂ (LinearMap.range N.mulVecLin) := rfl
+  omega
+
+-- Total size of the Jordan blocks = algebraic multiplicity
+/-- In a Jordan form of `A`, the sizes of the blocks with eigenvalue `c` add up to the algebraic
+multiplicity of `c`.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter* (1st ed.),
+Theorem 4.8 (ii). -/
+@[blueprint "thm:jordan-form-sum-blocks"
+  (title := "Total size of the Jordan blocks")
+  (statement := /-- If $T A T^{-1}$ is a Jordan matrix (\cref{def:jordanMatrix}) with blocks
+    $J_{k_b}(\mu_b)$, then for every $c \in \mathbb{C}$ the sizes $k_b$ of the blocks with
+    $\mu_b = c$ add up to the algebraic multiplicity of $c$ (\cref{def:algMult}).
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Theorem~4.8 (ii).
+  -/)
+  (proof := /-- Similar matrices have the same characteristic polynomial, and that of $J$ is
+    $\prod_b (s - \mu_b)^{k_b}$ (\cref{lem:charpoly-jordanMatrix}). -/)]
+theorem algMult_eq_sum_jordanBlocks {A : Matrix (Fin n) (Fin n) ℂ} {T : GL (Fin n) ℂ} {q : ℕ}
+    {μ : Fin q → ℂ} {k : Fin q → ℕ} {e : (Σ b, Fin (k b)) ≃ Fin n}
+    (hJ : (T : Matrix (Fin n) (Fin n) ℂ) * A * (↑T⁻¹ : Matrix (Fin n) (Fin n) ℂ) =
+      jordanMatrix μ k e) (c : ℂ) :
+    algMult A c = ∑ b ∈ Finset.univ.filter (fun b => μ b = c), k b := by
+  classical
+  have hchar : A.charpoly = (jordanMatrix μ k e).charpoly := by
+    rw [← hJ, Matrix.coe_units_inv, Matrix.charpoly_units_conj]
+  have hne : ∏ b, (Polynomial.X - Polynomial.C (μ b)) ^ k b ≠ 0 :=
+    Finset.prod_ne_zero_iff.2 fun b _ => pow_ne_zero _ (Polynomial.X_sub_C_ne_zero _)
+  -- count the root `c` of `χ_J = ∏_b (s - μ_b)^{k_b}`
+  rw [algMult, ← Polynomial.count_roots, hchar, Matrix.charpoly_jordanMatrix,
+    Polynomial.roots_prod _ _ hne, Multiset.count_bind, Finset.sum_filter]
+  simp [Polynomial.roots_pow, Polynomial.roots_X_sub_C, Multiset.count_singleton, eq_comm,
+    List.sum_ofFn]
+
 end LinearSystems

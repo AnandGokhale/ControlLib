@@ -124,6 +124,7 @@ public import ControlLib.Examples.NonlinearSystems
 public import ControlLib.Examples.Norms
 public import ControlLib.Examples.StrongContraction
 public import ControlLib.Examples.Thompson
+public import ControlLib.LinearAlgebra.Basis
 public import ControlLib.LinearSystems.Continuous
 public import ControlLib.LinearSystems.ContinuousTimeLQR
 public import ControlLib.LinearSystems.Controllability.Controllability

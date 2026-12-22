@@ -626,8 +626,8 @@ private theorem exists_chains_span_of_nilpotent {K W : Type*} [Field K] [AddComm
 
 /-- A nilpotent `N` on a finite-dimensional space has chains `N^{k-1}w, …, Nw, w`, with
 `Nᵏw = 0` and `N^{k-1}w ≠ 0`, that together are linearly independent and span the space. -/
-private theorem exists_chains_basis_of_isNilpotent {K W : Type*} [Field K] [AddCommGroup W]
-    [Module K W] [FiniteDimensional K W] (N : W →ₗ[K] W) (hN : IsNilpotent N) :
+private theorem exists_chains_basis_of_isNilpotent {K W : Type*} [Field K]
+    [AddCommGroup W] [Module K W] [FiniteDimensional K W] (N : W →ₗ[K] W) (hN : IsNilpotent N) :
     ∃ (p : ℕ) (w : Fin p → W) (k : Fin p → ℕ),
       (∀ b, 1 ≤ k b ∧ (N ^ k b) (w b) = 0 ∧ (N ^ (k b - 1)) (w b) ≠ 0) ∧
       LinearIndependent K (fun c : (Σ b, Fin (k b)) => (N ^ (k c.1 - 1 - c.2)) (w c.1)) ∧
@@ -659,6 +659,33 @@ private theorem exists_chains_basis_of_isNilpotent {K W : Type*} [Field K] [AddC
   · rw [hfam]
     exact hli.comp σ σ.injective
   · rw [hfam, σ.surjective.range_comp, hspan]
+
+/-- **Chain basis of a nilpotent map.** A nilpotent `N` on a finite-dimensional space has a basis
+made of chains `N^{k_b-1}w_b, …, Nw_b, w_b` of lengths `k_b ≥ 1` with `N^{k_b}w_b = 0`.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter* (1st ed.),
+Theorem 4.10. -/
+@[blueprint "thm:nilpotent-chains"
+  (title := "Chain basis of a nilpotent map")
+  (statement := /-- Let $N$ be a nilpotent linear map on a finite-dimensional vector space $W$.
+    Then there are vectors $w_1, \dots, w_p \in W$ and lengths $k_1, \dots, k_p \ge 1$ with
+    $N^{k_b} w_b = 0$ such that the chain vectors $N^{k_b - 1} w_b, \dots, N w_b, w_b$,
+    $b = 1, \dots, p$, together form a basis of $W$. In particular $N^{k_b - 1} w_b \ne 0$.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Theorem~4.10.
+  -/)
+  (proof := /-- The induction of \cref{thm:nilpotent-chain-basis}: chains spanning the smaller
+    invariant space $N(W)$ are extended by preimages and completed by a basis of the rest of
+    $\ker N$; rank--nullity shows their total length is $\dim W$. -/)]
+theorem _root_.Module.End.exists_chains_basis {K W : Type*} [Field K] [AddCommGroup W]
+    [Module K W] [FiniteDimensional K W] (N : W →ₗ[K] W) (hN : IsNilpotent N) :
+    ∃ (p : ℕ) (w : Fin p → W) (k : Fin p → ℕ+) (B : Module.Basis (Σ b, Fin (k b)) K W),
+      (∀ b, (N ^ (k b : ℕ)) (w b) = 0) ∧
+        ∀ c, B c = (N ^ ((k c.1 : ℕ) - 1 - c.2)) (w c.1) := by
+  obtain ⟨p, w, k, hk, hli, hsp⟩ := exists_chains_basis_of_isNilpotent N hN
+  exact ⟨p, w, fun b => ⟨k b, (hk b).1⟩, Module.Basis.mk hli hsp.ge, fun b => (hk b).2.1,
+    fun c => Module.Basis.mk_apply _ _ _⟩
 
 /-- **Jordan form of a nilpotent map.** A nilpotent endomorphism `N` of a finite-dimensional
 vector space, over any field, has a basis in which its matrix is the Jordan matrix
@@ -1146,7 +1173,154 @@ theorem jordan_form_unique {A : Matrix n n ℂ} {T T' : GL n ℂ} {q q' : ℕ}
     rw [hcnt c m hm, hcnt c (m + 1) (by omega)] at e1
     omega
 
+open JordanFormProof in
+/-- **Block sizes from ranks.** In a Jordan form `T A T⁻¹ = J` of `A`, for every `c` and
+`j ≥ 1`, the number of blocks with eigenvalue `c` and size at least `j` is
+`rank (A - cI)^{j-1} - rank (A - cI)^j`.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter* (1st ed.),
+Theorem 4.8 (iii). -/
+@[blueprint "thm:jordan-form-card-blocks-ge"
+  (title := "Jordan block sizes from ranks")
+  (statement := /-- If $T A T^{-1}$ is a Jordan matrix (\cref{def:jordanMatrix}) with blocks
+    $J_{k_b}(\mu_b)$, then for every $c \in \mathbb{C}$ and $j \ge 1$
+    \[
+      \#\{b : \mu_b = c,\ k_b \ge j\}
+        = \operatorname{rank} (A - cI)^{j-1} - \operatorname{rank} (A - cI)^{j}.
+    \]
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Theorem~4.8 (iii).
+  -/)
+  (proof := /-- A block $J_k(\mu)$ with $\mu \ne c$ contributes rank $k$ to every power of
+    $J - cI$, and $J_k(c) - cI$ is the shift, whose $j$-th power has rank $k - j$. Similarity
+    does not change these ranks. -/)]
+theorem card_jordanBlocks_ge_add_rank_pow {A : Matrix n n ℂ} {T : GL n ℂ} {q : ℕ}
+    {μ : Fin q → ℂ} {k : Fin q → ℕ} {e : (Σ b, Fin (k b)) ≃ n}
+    (hJ : (T : Matrix n n ℂ) * A * (↑T⁻¹ : Matrix n n ℂ) = jordanMatrix μ k e) (c : ℂ) {j : ℕ}
+    (hj : 1 ≤ j) :
+    (Finset.univ.filter fun b => μ b = c ∧ j ≤ k b).card +
+        ((A - c • (1 : Matrix n n ℂ)) ^ j).rank =
+      ((A - c • (1 : Matrix n n ℂ)) ^ (j - 1)).rank := by
+  have hT : IsUnit (T : Matrix n n ℂ).det := (Matrix.isUnit_iff_isUnit_det _).1 T.isUnit
+  rw [Matrix.coe_units_inv] at hJ
+  replace hJ : (T : Matrix n n ℂ)⁻¹⁻¹ * A * (T : Matrix n n ℂ)⁻¹ = jordanMatrix μ k e := by
+    rwa [Matrix.nonsing_inv_nonsing_inv _ hT]
+  have hM := isUnit_nonsing_inv_det _ hT
+  have h := card_jordanBlocks_add_rank_pow μ k e c j hj
+  rwa [rank_sub_smul_one_pow_of_conj A _ _ hM hJ, rank_sub_smul_one_pow_of_conj A _ _ hM hJ] at h
+
 end JordanForm
+
+/-! ### Generalized eigenspaces -/
+
+section GenEigenspace
+
+variable {n : Type*} [Fintype n] [DecidableEq n]
+
+/-- Membership in a generalized eigenspace of a matrix: `(M - μI)^j x = 0` for some `j`. -/
+theorem mem_maxGenEigenspace_iff_mulVec {K : Type*} [Field K] (M : Matrix n n K) (μ : K)
+    (x : n → K) :
+    x ∈ Module.End.maxGenEigenspace M.mulVecLin μ ↔ ∃ j : ℕ, (M - μ • 1) ^ j *ᵥ x = 0 := by
+  have h : M.mulVecLin - μ • 1 = Matrix.toLin' (M - μ • 1) :=
+    LinearMap.ext fun x => by simp
+  simp only [Module.End.mem_maxGenEigenspace, h, ← Matrix.toLin'_pow, Matrix.toLin'_apply]
+
+/-- The generalized eigenspace of an `n × n` matrix `M` for `μ` is `𝒩((M - μI)ⁿ)`.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter* (1st ed.),
+Definition 4.5. -/
+@[blueprint "lem:mem-maxGenEigenspace-iff-pow-card"
+  (title := "Generalized eigenspace as a null space")
+  (statement := /-- For $M \in K^{n \times n}$ over a field $K$ and $\mu \in K$, the generalized
+    eigenspace of $M$ for $\mu$ (the vectors with $(M - \mu I)^j x = 0$ for some $j$) is
+    $\mathcal{N}\bigl((M - \mu I)^n\bigr)$.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Definition~4.5.
+  -/)
+  (proof := /-- The kernels of the powers of $M - \mu I$ increase and stabilize by the
+    dimension $n$. -/)]
+theorem mem_maxGenEigenspace_iff_pow_card_mulVec {K : Type*} [Field K] (M : Matrix n n K)
+    (μ : K) (x : n → K) :
+    x ∈ Module.End.maxGenEigenspace M.mulVecLin μ ↔
+      (M - μ • 1) ^ Fintype.card n *ᵥ x = 0 := by
+  have h : M.mulVecLin - μ • 1 = Matrix.toLin' (M - μ • 1) :=
+    LinearMap.ext fun x => by simp
+  rw [Module.End.maxGenEigenspace_eq_genEigenspace_finrank, Module.finrank_fintype_fun_eq_card,
+    Module.End.mem_genEigenspace_nat, LinearMap.mem_ker, h, ← Matrix.toLin'_pow,
+    Matrix.toLin'_apply]
+
+/-- A nonzero generalized eigenvector for `λ` that is an eigenvector is one for `λ`: the only
+eigenvalue of `f` on its generalized eigenspace for `λ` is `λ`.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter* (1st ed.),
+Theorem 4.9 (ii). -/
+@[blueprint "thm:eigenvalue-on-maxGenEigenspace"
+  (title := "The eigenvalue on a generalized eigenspace")
+  (statement := /-- Let $f$ be a linear map and $x \ne 0$ a vector in the generalized eigenspace
+    of $f$ for $\lambda$. If $f x = \mu x$, then $\mu = \lambda$.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Theorem~4.9 (ii).
+  -/)
+  (proof := /-- $x$ lies in the eigenspace for $\mu$, hence in the generalized eigenspace for
+    $\mu$; generalized eigenspaces for distinct scalars meet only in $0$. -/)]
+theorem _root_.Module.End.eq_of_mem_maxGenEigenspace_of_apply_eq_smul {R M : Type*} [CommRing R]
+    [IsDomain R] [AddCommGroup M] [Module R M] [Module.IsTorsionFree R M]
+    {f : Module.End R M} {lam μ : R} {x : M} (hx : x ∈ f.maxGenEigenspace lam) (hx0 : x ≠ 0)
+    (hfx : f x = μ • x) : μ = lam := by
+  by_contra hne
+  have hxμ : x ∈ f.maxGenEigenspace μ :=
+    Module.End.eigenspace_le_maxGenEigenspace (Module.End.mem_eigenspace_iff.2 hfx)
+  exact hx0 (Submodule.disjoint_def.1 (f.independent_maxGenEigenspace.pairwiseDisjoint hne)
+    x hxμ hx)
+
+/-- **Generalized eigenspace decomposition.** Over an algebraically closed field, let
+`λ₁, …, λ_s` be distinct scalars that include every eigenvalue of `f`. Every vector is, in exactly
+one way, a sum `y₁ + ⋯ + y_s` with `yᵢ` in the generalized eigenspace for `λᵢ`.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter* (1st ed.),
+Theorem 4.9 (iv). -/
+@[blueprint "thm:existsUnique-sum-maxGenEigenspace"
+  (title := "Generalized eigenspace decomposition")
+  (statement := /-- Let $f$ be a linear map on a finite-dimensional vector space $V$ over an
+    algebraically closed field, and let $\lambda_1, \dots, \lambda_s$ be distinct scalars that
+    include every eigenvalue of $f$. Then every $x \in V$ is, in exactly one way, a sum
+    $x = y_1 + \dots + y_s$ with $y_i$ in the generalized eigenspace of $f$ for $\lambda_i$.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Theorem~4.9 (iv).
+  -/)
+  (proof := /-- The generalized eigenspaces span $V$ and are independent; those for scalars
+    that are not eigenvalues are $0$. -/)]
+theorem _root_.Module.End.existsUnique_sum_mem_maxGenEigenspace {K V : Type*} [Field K]
+    [IsAlgClosed K] [AddCommGroup V] [Module K V] [FiniteDimensional K V] (f : Module.End K V)
+    {ι : Type*} [Fintype ι] (lam : ι → K) (hlam : Function.Injective lam)
+    (hσ : ∀ μ, f.HasEigenvalue μ → μ ∈ Set.range lam) (x : V) :
+    ∃! y : ι → V, (∀ i, y i ∈ f.maxGenEigenspace (lam i)) ∧ ∑ i, y i = x := by
+  classical
+  have hind : iSupIndep fun i => f.maxGenEigenspace (lam i) :=
+    f.independent_maxGenEigenspace.comp hlam
+  -- the generalized eigenspaces for the `λᵢ` already span `V`
+  have htop : ⨆ i ∈ Finset.univ, f.maxGenEigenspace (lam i) = ⊤ := by
+    rw [eq_top_iff, ← f.iSup_maxGenEigenspace_eq_top]
+    refine iSup_le fun μ => ?_
+    by_cases hμ : f.HasEigenvalue μ
+    · obtain ⟨i, rfl⟩ := hσ μ hμ
+      exact le_iSup₂_of_le i (Finset.mem_univ i) le_rfl
+    · have h0 : f.maxGenEigenspace μ = ⊥ := by
+        by_contra h
+        rw [Module.End.maxGenEigenspace_eq_genEigenspace_finrank] at h
+        exact hμ (Module.End.hasEigenvalue_of_hasGenEigenvalue h)
+      rw [h0]
+      exact bot_le
+  obtain ⟨y, hy⟩ := (Submodule.mem_iSup_finset_iff_exists_sum _ x).1 (htop ▸ Submodule.mem_top)
+  refine ⟨fun i => y i, ⟨fun i => (y i).2, hy⟩, fun y' ⟨hy'm, hy'⟩ => funext fun i => ?_⟩
+  exact ((iSupIndep_iff_finsetSum_eq_imp_eq _).1 hind Finset.univ y' (fun i => y i)
+    (fun i _ => ⟨hy'm i, (y i).2⟩) (hy'.trans hy.symm) i (Finset.mem_univ i))
+
+end GenEigenspace
 
 /-! ### The real Jordan form -/
 
@@ -1305,14 +1479,6 @@ private theorem conj_eq_realJordanMatrix_iff {A : Matrix n n ℝ} {T : GL n ℝ}
     _ ↔ _ := by
         rw [submatrix_mul _ _ id id e Function.bijective_id, submatrix_mul _ _ id e e e.bijective,
           submatrix_id_id, hJ]
-
-/-- Membership in a generalized eigenspace of a matrix: `(M - μI)^j x = 0` for some `j`. -/
-private theorem mem_maxGenEigenspace_iff_mulVec {K : Type*} [Field K] (M : Matrix n n K) (μ : K)
-    (x : n → K) :
-    x ∈ Module.End.maxGenEigenspace M.mulVecLin μ ↔ ∃ j : ℕ, (M - μ • 1) ^ j *ᵥ x = 0 := by
-  have h : M.mulVecLin - μ • 1 = Matrix.toLin' (M - μ • 1) :=
-    LinearMap.ext fun x => by simp
-  simp only [Module.End.mem_maxGenEigenspace, h, ← Matrix.toLin'_pow, Matrix.toLin'_apply]
 
 /-- A generalized eigenspace of a matrix at a scalar outside its spectrum is zero. -/
 private theorem maxGenEigenspace_eq_bot {K : Type*} [Field K] (M : Matrix n n K) {μ : K}

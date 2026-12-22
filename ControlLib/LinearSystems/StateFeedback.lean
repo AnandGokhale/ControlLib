@@ -2780,6 +2780,34 @@ theorem ackermann_unique (A : Matrix (Fin n) (Fin n) ℝ) (b : Matrix (Fin n) (F
     ∀ k' : Matrix (Fin 1) (Fin n) ℝ, (A + b * k').charpoly = χd → k' = k :=
   (ackermann A b hc χd hm hd).2.2
 
+/-- **A characteristic polynomial determines the single-input feedback gain.** If `(A, b)` is
+controllable (`rank [b Ab ⋯ Aⁿ⁻¹b] = n`) and `det(λI - A - bk') = det(λI - A - bk)`, then
+`k' = k`: a single-input gain is fixed by the eigenvalues (with multiplicity) it places.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Proposition 26.5. -/
+@[blueprint "thm:eq-of-charpoly-add-mul-eq"
+  (title := "A characteristic polynomial determines the feedback gain")
+  (latexEnv := "corollary")
+  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$ and $b \in \mathbb{R}^{n\times 1}$ with
+    $\operatorname{rank}[b\ Ab\ \cdots\ A^{n-1}b] = n$ (\cref{def:controllabilityMatrix}), and
+    let $k, k' \in \mathbb{R}^{1\times n}$. If $\det(\lambda I - A - bk') =
+    \det(\lambda I - A - bk)$, then $k' = k$.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Proposition~26.5.
+  -/)
+  (proof := /-- The rank condition is controllability on every interval
+    (\cref{thm:controllableOn-iff-rank-ctrb}).
+    With $\chi_d = \det(\lambda I - A - bk)$, monic of degree $n$, both $k$ and $k'$ equal
+    Ackermann's gain (\cref{thm:ackermann-unique}). -/)]
+theorem eq_of_charpoly_add_mul_eq (A : Matrix (Fin n) (Fin n) ℝ) (b : Matrix (Fin n) (Fin 1) ℝ)
+    (hc : (controllabilityMatrix A b).rank = n) {k k' : Matrix (Fin 1) (Fin n) ℝ}
+    (h : (A + b * k').charpoly = (A + b * k).charpoly) : k' = k := by
+  have hu := ackermann_unique A b ((rank_ctrb_eq_iff_controllable A b).1 hc)
+    (A + b * k).charpoly (charpoly_monic _) (charpoly_natDegree_eq_dim _ |>.trans (by simp))
+  exact (hu k' h).trans (hu k rfl).symm
+
 /-! ### Multi-input placement (Theorem 17.3) -/
 
 -- Multi-input placement: Heymann's gain plus Ackermann's gain

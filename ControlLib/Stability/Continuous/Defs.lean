@@ -282,23 +282,76 @@ relative to all of `E`. -/
 abbrev GloballyAsymptoticallyStable (s : ContinuousSystem E Unit Y) (x_eq : E) : Prop :=
   s.GloballyAsymptoticallyStableOn univ x_eq
 
-/-- The **region of attraction** of `x_eq` relative to `C`: the initial states `x₀ ∈ C` from
-which, at every initial time `t₀ ≥ 0`, the system is forward complete and every trajectory on
-`[t₀, ∞)` converges to `x_eq`.  It is defined for any `x_eq`; it is of interest when `x_eq` is
-locally asymptotically stable. -/
+/-- The **region of attraction** of `x_eq` relative to `C`, **within** `D`: the initial states
+`x₀ ∈ C` from which, at every initial time `t₀ ≥ 0`, every trajectory segment that stays in `D`
+extends to a trajectory on `[t₀, ∞)` that stays in `D`, and every trajectory on `[t₀, ∞)` that
+stays in `D` converges to `x_eq`.  This is the region of attraction of the system with state
+space `D`: trajectories that leave `D` are not counted, so it depends on `f` only on `D`.  At
+`D = univ` it is `regionOfAttraction`.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter* (1st ed.),
+Definition 9.4. -/
+@[blueprint "def:continuousSystem-regionOfAttractionWithin"
+  (title := "Region of attraction within a set")
+  (statement := /-- The \emph{region of attraction} of $x_{\mathrm{eq}}$ relative to a set
+    $C \subseteq E$, \emph{within} $D \subseteq E$, is the set of $x_0 \in C$ such that for every
+    $t_0 \ge 0$:
+    \begin{itemize}
+      \item every trajectory on a segment $[t_0, t_1]$
+        (\cref{def:continuousSystem-isTrajectoryOn}) with $x(t_0) = x_0$ and values in $D$
+        agrees on that segment with a trajectory on $[t_0, \infty)$ with values in $D$; and
+      \item every trajectory on $[t_0, \infty)$ with $x(t_0) = x_0$ and values in $D$ satisfies
+        $x(t) \to x_{\mathrm{eq}}$.
+    \end{itemize}
+    For $D = E$ this is the region of attraction
+    (\cref{def:continuousSystem-regionOfAttraction}).
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Definition~9.4. -/)]
+def regionOfAttractionWithin (s : ContinuousSystem E Unit Y) (D C : Set E) (x_eq : E) :
+    Set E :=
+  {x₀ ∈ C |
+    ∀ t₀ : ℝ, 0 ≤ t₀ →
+      (∀ (t₁ : ℝ) (x : ℝ → E), t₀ ≤ t₁ → s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) →
+        x t₀ = x₀ → MapsTo x (Icc t₀ t₁) D →
+        ∃ y : ℝ → E, s.IsTrajectoryOn (fun _ => ()) y (Ici t₀) ∧ MapsTo y (Ici t₀) D ∧
+          EqOn y x (Icc t₀ t₁)) ∧
+      ∀ x : ℝ → E, s.IsTrajectoryOn (fun _ => ()) x (Ici t₀) → x t₀ = x₀ →
+        MapsTo x (Ici t₀) D → Tendsto x atTop (𝓝 x_eq)}
+
+/-- The **region of attraction** of `x_eq` relative to `C`: the region of attraction within all
+of `E`.  It is defined for any `x_eq`; it is of interest when `x_eq` is locally asymptotically
+stable.  `regionOfAttraction_eq` unfolds it: from `x₀`, at every `t₀ ≥ 0`, the system is forward
+complete and every trajectory on `[t₀, ∞)` converges to `x_eq`. -/
 @[blueprint "def:continuousSystem-regionOfAttraction"
   (title := "Region of attraction")
   (statement := /-- The \emph{region of attraction} of $x_{\mathrm{eq}}$ relative to a set
-    $C \subseteq E$ is the set of $x_0 \in C$ such that for every $t_0 \ge 0$ the system is
-    forward complete from $x_0$ at $t_0$ (\cref{def:continuousSystem-isForwardCompleteOn}) and
-    every trajectory on $[t_0, \infty)$ (\cref{def:continuousSystem-isTrajectoryOn}) with
-    $x(t_0) = x_0$ satisfies $x(t) \to x_{\mathrm{eq}}$. -/)]
-def regionOfAttraction (s : ContinuousSystem E Unit Y) (C : Set E) (x_eq : E) : Set E :=
-  {x₀ ∈ C |
-    ∀ t₀ : ℝ, 0 ≤ t₀ →
-      s.IsForwardCompleteOn (fun _ => ()) t₀ {x₀} ∧
-      ∀ x : ℝ → E, s.IsTrajectoryOn (fun _ => ()) x (Ici t₀) → x t₀ = x₀ →
-        Tendsto x atTop (𝓝 x_eq)}
+    $C \subseteq E$ is its region of attraction relative to $C$ within all of $E$
+    (\cref{def:continuousSystem-regionOfAttractionWithin}). -/)]
+abbrev regionOfAttraction (s : ContinuousSystem E Unit Y) (C : Set E) (x_eq : E) : Set E :=
+  s.regionOfAttractionWithin univ C x_eq
+
+/-- The region of attraction relative to `C`, unfolded: the `x₀ ∈ C` from which, at every
+`t₀ ≥ 0`, the system is forward complete and every trajectory on `[t₀, ∞)` converges to `x_eq`. -/
+@[blueprint "lem:continuousSystem-regionOfAttraction-eq"
+  (title := "The region of attraction, unfolded")
+  (latexEnv := "lemma")
+  (statement := /-- The region of attraction of $x_{\mathrm{eq}}$ relative to $C$
+    (\cref{def:continuousSystem-regionOfAttraction}) is the set of $x_0 \in C$ such that for
+    every $t_0 \ge 0$ the system is forward complete from $x_0$ at $t_0$
+    (\cref{def:continuousSystem-isForwardCompleteOn}) and every trajectory on $[t_0, \infty)$
+    (\cref{def:continuousSystem-isTrajectoryOn}) with $x(t_0) = x_0$ satisfies
+    $x(t) \to x_{\mathrm{eq}}$. -/)
+  (proof := /-- At $D = E$ the conditions ``with values in $D$'' hold trivially. -/)]
+theorem regionOfAttraction_eq (s : ContinuousSystem E Unit Y) (C : Set E) (x_eq : E) :
+    s.regionOfAttraction C x_eq =
+      {x₀ ∈ C |
+        ∀ t₀ : ℝ, 0 ≤ t₀ →
+          s.IsForwardCompleteOn (fun _ => ()) t₀ {x₀} ∧
+          ∀ x : ℝ → E, s.IsTrajectoryOn (fun _ => ()) x (Ici t₀) → x t₀ = x₀ →
+            Tendsto x atTop (𝓝 x_eq)} := by
+  ext x₀
+  simp [regionOfAttractionWithin, IsForwardCompleteOn]
 
 /-- Trajectories starting in `C` within `c` of `x_eq` are within any `η > 0` of it after a time
 `T(η)` that depends neither on the initial time nor on the trajectory.  The convergence half of
@@ -448,6 +501,61 @@ relative to all of `E`. -/
     (\cref{def:continuousSystem-globallyExponentiallyStableOn}). -/)]
 abbrev GloballyExponentiallyStable (s : ContinuousSystem E Unit Y) (x_eq : E) : Prop :=
   s.GloballyExponentiallyStableOn univ x_eq
+
+/-- The equilibrium `x_eq` is **non-uniformly exponentially stable relative to** `C`: for every
+initial time `t₀ ≥ 0` there are `k(t₀), γ(t₀) > 0` such that every trajectory starting in `C` at
+`t₀` satisfies `‖x(t) - x_eq‖ ≤ k ‖x(t₀) - x_eq‖ e^{-γ (t - t₀)}`.  Global exponential stability is
+the case where `k` and `γ` do not depend on `t₀`
+(`GloballyExponentiallyStableOn.nonuniformlyExponentiallyStableOn`).
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter* (1st ed.),
+Definition 11.3. -/
+@[blueprint "def:continuousSystem-nonuniformlyExponentiallyStableOn"
+  (title := "Non-uniform exponential stability relative to a set")
+  (statement := /-- The equilibrium is \emph{(non-uniformly) exponentially stable relative to} a
+    set $C \subseteq E$ of initial states when for every $t_0 \ge 0$ there are
+    $k = k(t_0) > 0$ and $\gamma = \gamma(t_0) > 0$ such that every trajectory on a segment
+    $[t_0, t_1]$ (\cref{def:continuousSystem-isTrajectoryOn}) with $x(t_0) \in C$ satisfies
+    \[
+      \|x(t) - x_{\mathrm{eq}}\| \le k\,\|x(t_0) - x_{\mathrm{eq}}\|\,e^{-\gamma (t - t_0)}
+      \qquad \forall\, t \in [t_0, t_1].
+    \]
+    When $k$ and $\gamma$ can be chosen independently of $t_0$ this is global exponential
+    stability (\cref{def:continuousSystem-globallyExponentiallyStableOn}).
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Definition~11.3. -/)]
+def NonuniformlyExponentiallyStableOn (s : ContinuousSystem E Unit Y) (C : Set E) (x_eq : E) :
+    Prop :=
+  ∀ t₀ : ℝ, 0 ≤ t₀ → ∃ k > 0, ∃ γ > 0, ∀ (t₁ : ℝ) (x : ℝ → E),
+    s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → x t₀ ∈ C →
+      ∀ t ∈ Icc t₀ t₁, ‖x t - x_eq‖ ≤ k * ‖x t₀ - x_eq‖ * Real.exp (-γ * (t - t₀))
+
+/-- The equilibrium `x_eq` is **non-uniformly exponentially stable**: non-uniformly exponentially
+stable relative to all of `E`. -/
+@[blueprint "def:continuousSystem-nonuniformlyExponentiallyStable"
+  (title := "Non-uniform exponential stability")
+  (statement := /-- The equilibrium is \emph{(non-uniformly) exponentially stable} when it is
+    non-uniformly exponentially stable relative to all of $E$
+    (\cref{def:continuousSystem-nonuniformlyExponentiallyStableOn}). -/)]
+abbrev NonuniformlyExponentiallyStable (s : ContinuousSystem E Unit Y) (x_eq : E) : Prop :=
+  s.NonuniformlyExponentiallyStableOn univ x_eq
+
+/-- Global exponential stability is non-uniform exponential stability with constants that do not
+depend on the initial time. -/
+@[blueprint "lem:continuousSystem-globallyExponentiallyStableOn-nonuniformlyExponentiallyStableOn"
+  (title := "Global exponential stability is non-uniform exponential stability")
+  (latexEnv := "lemma")
+  (statement := /-- If the equilibrium is globally exponentially stable relative to $C$
+    (\cref{def:continuousSystem-globallyExponentiallyStableOn}), it is non-uniformly
+    exponentially stable relative to $C$
+    (\cref{def:continuousSystem-nonuniformlyExponentiallyStableOn}). -/)
+  (proof := /-- Take $k(t_0) = k$ and $\gamma(t_0) = \gamma$ for every $t_0$. -/)]
+theorem GloballyExponentiallyStableOn.nonuniformlyExponentiallyStableOn
+    {s : ContinuousSystem E Unit Y} {C : Set E} {x_eq : E}
+    (h : s.GloballyExponentiallyStableOn C x_eq) : s.NonuniformlyExponentiallyStableOn C x_eq := by
+  obtain ⟨k, hk, γ, hγ, hb⟩ := h
+  exact fun t₀ ht₀ => ⟨k, hk, γ, hγ, hb t₀ ht₀⟩
 
 /-- The equilibrium `x_eq` is **globally exponentially stable with rate** `c` **relative to** `C`:
 there is `k > 0` such that every trajectory starting in `C` satisfies
@@ -1250,5 +1358,72 @@ theorem Stable.exists_isForwardCompleteOn_ball [FiniteDimensional ℝ E] {f : E 
     (hf : LocallyLipschitzOn D f) (hx_eq : x_eq ∈ D) :
     ∃ r > 0, ∀ t₀ : ℝ, s.IsForwardCompleteOn (fun _ => ()) t₀ (Metric.ball x_eq r) := by
   simpa using StableOn.exists_isForwardCompleteOn_ball h hF hD hf hx_eq
+
+/-- **Solutions starting near a stable equilibrium exist**: let `ẋ = f(x)` with `f` locally
+Lipschitz on an open set `D ∋ x_eq` of a finite-dimensional space.  If `x_eq` is stable relative
+to `C`, there is `r > 0` such that from every `x₀ ∈ C` within `r` of `x_eq`, at every initial
+time `t₀`, a trajectory on `[t₀, ∞)` exists.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter* (1st ed.),
+Definition 9.2. -/
+@[blueprint "thm:continuousSystem-stableOn-exists-isTrajectoryOn-ball"
+  (title := "Solutions starting near a stable equilibrium exist")
+  (statement := /-- Let $\dot x = f(x)$ on a finite-dimensional space, with $f$ locally Lipschitz on
+    an open set $D$ containing $x_{\mathrm{eq}}$.  If $x_{\mathrm{eq}}$ is stable relative to a set
+    $C$ (\cref{def:continuousSystem-stableOn}), there is $r > 0$ such that for every $t_0$ and
+    every $x_0 \in C$ with $\|x_0 - x_{\mathrm{eq}}\| < r$ there is a trajectory $x$ on
+    $[t_0, \infty)$ (\cref{def:continuousSystem-isTrajectoryOn}) with $x(t_0) = x_0$.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Definition~9.2. -/)
+  (proof := /-- The system is forward complete from such $x_0$
+    (\cref{thm:continuousSystem-stableOn-exists-isForwardCompleteOn-ball}), and forward
+    completeness from a state gives a trajectory on $[t_0, \infty)$ from it. -/)]
+theorem StableOn.exists_isTrajectoryOn_ball [FiniteDimensional ℝ E] {f : E → E} {C D : Set E}
+    (h : s.StableOn C x_eq) (hF : ∀ t x, s.F t x () = f x) (hD : IsOpen D)
+    (hf : LocallyLipschitzOn D f) (hx_eq : x_eq ∈ D) :
+    ∃ r > 0, ∀ (t₀ : ℝ), ∀ x₀ ∈ C, ‖x₀ - x_eq‖ < r →
+      ∃ x : ℝ → E, s.IsTrajectoryOn (fun _ => ()) x (Ici t₀) ∧ x t₀ = x₀ := by
+  obtain ⟨r, hr, hfc⟩ := h.exists_isForwardCompleteOn_ball hF hD hf hx_eq
+  exact ⟨r, hr, fun t₀ x₀ hx₀ hr₀ =>
+    (hfc t₀).exists_isTrajectoryOn ⟨mem_ball_iff_norm.2 hr₀, hx₀⟩⟩
+
+/-- **Solutions of a globally exponentially stable system exist for all forward time**: let
+`ẋ = f(x)` with `f` locally Lipschitz on a finite-dimensional space.  If `x_eq` is globally
+exponentially stable relative to `C`, the system is forward complete from `C` at every initial
+time.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter* (1st ed.),
+Definition 9.5. -/
+@[blueprint "thm:continuousSystem-globallyExponentiallyStableOn-isForwardCompleteOn"
+  (title := "Global exponential stability gives forward completeness")
+  (statement := /-- Let $\dot x = f(x)$ on a finite-dimensional space, with $f$ locally
+    Lipschitz.  If $x_{\mathrm{eq}}$ is globally exponentially stable relative to a set $C$
+    (\cref{def:continuousSystem-globallyExponentiallyStableOn}), then at every $t_0$ the system
+    is forward complete from $C$ (\cref{def:continuousSystem-isForwardCompleteOn}).
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Definition~9.5. -/)
+  (proof := /-- It suffices to take $t_0 = 0$
+    (\cref{lem:continuousSystem-isForwardCompleteOn-of-isForwardCompleteOn-zero}).  A trajectory
+    from $x_0 \in C$ satisfies $\|x(t) - x_{\mathrm{eq}}\| \le k \|x_0 - x_{\mathrm{eq}}\|$, so it
+    stays in a closed ball, which is compact, and continuation in a compact set
+    (\cref{thm:continuousSystem-isForwardCompleteOn-of-mapsTo-isCompact}) extends it to
+    $[0, \infty)$. -/)]
+theorem GloballyExponentiallyStableOn.isForwardCompleteOn [FiniteDimensional ℝ E] {f : E → E}
+    {C : Set E} (h : s.GloballyExponentiallyStableOn C x_eq) (hF : ∀ t x, s.F t x () = f x)
+    (hf : LocallyLipschitz f) (t₀ : ℝ) : s.IsForwardCompleteOn (fun _ => ()) t₀ C := by
+  obtain ⟨k, hk, γ, hγ, hbound⟩ := h
+  refine IsForwardCompleteOn.of_zero hF (fun t₁ x ht₁ hx hx₀ => ?_) t₀
+  refine isForwardCompleteOn_of_mapsTo_isCompact hF isOpen_univ
+    (locallyLipschitzOn_univ.2 hf) (isCompact_closedBall x_eq (k * ‖x 0 - x_eq‖))
+    (subset_univ _) (singleton_subset_iff.2 (mem_closedBall_iff_norm.2 (by
+      simpa using hbound 0 le_rfl t₁ x hx hx₀ 0 ⟨le_rfl, ht₁⟩)))
+    (fun t₂ y hy hy₀ _ t ht => ?_) t₁ x ht₁ hx rfl
+  rw [mem_singleton_iff] at hy₀
+  have hle := hbound 0 le_rfl t₂ y hy (hy₀ ▸ hx₀) t ht
+  rw [mem_closedBall_iff_norm, ← hy₀]
+  refine hle.trans (mul_le_of_le_one_right (by positivity) (Real.exp_le_one_iff.2 ?_))
+  nlinarith [ht.1]
 
 end ContinuousSystem

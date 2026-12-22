@@ -3117,6 +3117,7 @@ example {astar : ℝ} {s : ContinuousSystem ℝ Unit Y}
   have hs₀mem : s₀ ∈ s.regionOfAttraction univ 0 := by
     rw [h]
     exact mem_univ s₀
+  rw [ContinuousSystem.regionOfAttraction_eq] at hs₀mem
   exact hs₀pos.ne' (tendsto_const_nhds_iff.1 ((hs₀mem.2 0 le_rfl).2 (fun _ => s₀)
     (ContinuousSystem.isTrajectoryOn_const hF₀) rfl))
 

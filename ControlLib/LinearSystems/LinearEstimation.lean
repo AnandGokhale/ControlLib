@@ -34,77 +34,6 @@ George Pappas's statements and proofs, copied from LinearSystems.
 
 namespace LinearSystems
 
-/-! ## From `Foundations/Matrix.lean` -/
-
-section S0
-
-open Matrix MeasureTheory intervalIntegral Filter Topology ProbabilityTheory
-open scoped Matrix
-variable {n m p : ℕ}
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `l24:lem:schur` For `Σ = [Σ_x, Σ_xy; Σ_yx, Σ_y]` symmetric positive definite, `L = Σ_xyΣ_y⁻¹`,
-`Λ = Σ_x - Σ_xyΣ_y⁻¹Σ_yx`: `Σ = [I, L; 0, I][Λ, 0; 0, Σ_y][I, 0; Lᵀ, I]`, `Λ > 0`,
-`det Σ = det Λ det Σ_y`, and `Σ⁻¹ = [Λ⁻¹, -Λ⁻¹L; -LᵀΛ⁻¹, Σ_y⁻¹ + LᵀΛ⁻¹L]`.
-DECISION: symmetry is `Σ_yx = Σ_xyᵀ`, so `Σ = fromBlocks Σ_x Σ_xy Σ_xyᵀ Σ_y`, positive definite. -/
-private theorem fromBlocks_schur_factorization (Sx : Matrix (Fin n) (Fin n) ℝ)
-    (Sxy : Matrix (Fin n) (Fin m) ℝ)
-    (Sy : Matrix (Fin m) (Fin m) ℝ) (_hS : (fromBlocks Sx Sxy Sxyᵀ Sy).PosDef) :
-    let L := Sxy * Sy⁻¹
-    let Λ := Sx - Sxy * Sy⁻¹ * Sxyᵀ
-    fromBlocks Sx Sxy Sxyᵀ Sy = fromBlocks 1 L 0 1 * fromBlocks Λ 0 0 Sy * fromBlocks 1 0 Lᵀ 1 ∧
-    Λ.PosDef ∧ (fromBlocks Sx Sxy Sxyᵀ Sy).det = Λ.det * Sy.det ∧
-    (fromBlocks Sx Sxy Sxyᵀ Sy)⁻¹ = fromBlocks Λ⁻¹ (-(Λ⁻¹ * L)) (-(Lᵀ * Λ⁻¹))
-      (Sy⁻¹ + Lᵀ * Λ⁻¹ * L) := by
-  intro L Λ
-  have hSy : Sy.PosDef := by
-    have := _hS.submatrix (e := (Sum.inr : Fin m → Fin n ⊕ Fin m)) Sum.inr_injective
-    convert this using 1
-    ext i j; rfl
-  have hSyt : Syᵀ = Sy := by
-    simpa [conjTranspose_eq_transpose_of_trivial] using hSy.isHermitian.eq
-  let : Invertible Sy := invertibleOfIsUnitDet Sy (isUnit_iff_ne_zero.mpr hSy.det_pos.ne')
-  have hinv : ⅟Sy = Sy⁻¹ := invOf_eq_nonsing_inv Sy
-  have hLt : Lᵀ = Sy⁻¹ * Sxyᵀ := by
-    simp only [L, transpose_mul, transpose_nonsing_inv, hSyt]
-  have hfac : fromBlocks Sx Sxy Sxyᵀ Sy =
-      fromBlocks 1 L 0 1 * fromBlocks Λ 0 0 Sy * fromBlocks 1 0 Lᵀ 1 := by
-    have := fromBlocks_eq_of_invertible₂₂ Sx Sxy Sxyᵀ Sy
-    rw [hinv] at this; rw [this, hLt]
-  -- conjugate by Q = P⁻¹
-  set Q : Matrix (Fin n ⊕ Fin m) (Fin n ⊕ Fin m) ℝ := fromBlocks 1 (-L) 0 1
-  have hQP : Q * fromBlocks 1 L 0 1 = 1 := by
-    simp [Q, fromBlocks_multiply, fromBlocks_one]
-  have hPQ : fromBlocks (1 : Matrix (Fin n) (Fin n) ℝ) 0 Lᵀ 1 * Qᵀ = 1 := by
-    simp [Q, fromBlocks_transpose, fromBlocks_multiply, fromBlocks_one]
-  have hD : (fromBlocks Λ 0 0 Sy) = Q * fromBlocks Sx Sxy Sxyᵀ Sy * Qᵀ := by
-    rw [hfac]
-    simp only [← Matrix.mul_assoc]
-    rw [hQP, Matrix.one_mul, Matrix.mul_assoc, hPQ, Matrix.mul_one]
-  have hQinj : Function.Injective (Qᵀ).mulVec := by
-    intro u v huv
-    have := congrArg (fun z => fromBlocks (1 : Matrix (Fin n) (Fin n) ℝ) 0 Lᵀ 1 *ᵥ z) huv
-    simpa [mulVec_mulVec, hPQ] using this
-  have hDpd : (fromBlocks Λ 0 0 Sy).PosDef := by
-    rw [hD]
-    have := _hS.conjTranspose_mul_mul_same hQinj
-    simpa [conjTranspose_eq_transpose_of_trivial] using this
-  have hΛ : Λ.PosDef := by
-    have := hDpd.submatrix (e := (Sum.inl : Fin n → Fin n ⊕ Fin m)) Sum.inl_injective
-    convert this using 1
-    ext i j; rfl
-  let : Invertible Λ := invertibleOfIsUnitDet Λ (isUnit_iff_ne_zero.mpr hΛ.det_pos.ne')
-  refine ⟨hfac, hΛ, ?_, ?_⟩
-  · rw [det_fromBlocks₂₂, hinv, mul_comm]
-  · let : Invertible (fromBlocks Sx Sxy Sxyᵀ Sy) :=
-      invertibleOfIsUnitDet _ (isUnit_iff_ne_zero.mpr _hS.det_pos.ne')
-    let : Invertible (Sx - Sxy * ⅟Sy * Sxyᵀ) := by rw [hinv]; infer_instance
-    rw [← invOf_eq_nonsing_inv, invOf_fromBlocks₂₂_eq]
-    simp only [invOf_eq_nonsing_inv, hLt]
-    simp only [L, Λ, Matrix.mul_assoc]
-
-end S0
-
 /-! ## From `Foundations/Numerics.lean` -/
 
 section S6
@@ -767,10 +696,8 @@ private theorem gaussian_confidence_ellipsoid [IsProbabilityMeasure (volume : Me
     E = {v | ∃ s : Fin n → ℝ, v = μ + ∑ i, s i • u i ∧
       ∑ i, (s i / Real.sqrt (α * lam i)) ^ 2 ≤ 1} ∧
     (∀ c : Fin n → ℝ, c ⬝ᵥ c = 1 → variance (fun ω => c ⬝ᵥ x ω) volume = c ⬝ᵥ (S *ᵥ c)) ∧
-    (∀ i, (∀ j, lam i ≤ lam j) →
-      (∀ c : Fin n → ℝ, c ⬝ᵥ c = 1 → lam i ≤ c ⬝ᵥ (S *ᵥ c)) ∧ u i ⬝ᵥ (S *ᵥ u i) = lam i) ∧
-    (∀ i, (∀ j, lam j ≤ lam i) →
-      (∀ c : Fin n → ℝ, c ⬝ᵥ c = 1 → c ⬝ᵥ (S *ᵥ c) ≤ lam i) ∧ u i ⬝ᵥ (S *ᵥ u i) = lam i) ∧
+    (∀ i, (∀ j, lam i ≤ lam j) → ∀ c : Fin n → ℝ, c ⬝ᵥ c = 1 → lam i ≤ c ⬝ᵥ (S *ᵥ c)) ∧
+    (∀ i, (∀ j, lam j ≤ lam i) → ∀ c : Fin n → ℝ, c ⬝ᵥ c = 1 → c ⬝ᵥ (S *ᵥ c) ≤ lam i) ∧
     -- (ii)
     volume (x ⁻¹' E) = gaussianMeasure (0 : Fin n → ℝ) 1 {v | v ⬝ᵥ v ≤ α} ∧
     ∀ w : Ω → Fin n → ℝ, IsGaussianVec w 0 1 → volume (x ⁻¹' E) = volume {ω | w ω ⬝ᵥ w ω ≤ α} := by
@@ -842,12 +769,6 @@ private theorem gaussian_confidence_ellipsoid [IsProbabilityMeasure (volume : Me
     · rw [← hc]
       conv_rhs => rw [← hQQt c]
       rw [hdotQ]; simp only [dotProduct, sq]
-  have hui : ∀ i, u i ⬝ᵥ (S *ᵥ u i) = lam i := by
-    intro i
-    have : u i = Q *ᵥ Pi.single i 1 := by
-      rw [← hsum]; simp [Pi.single_apply]
-    rw [this, hquad]
-    simp [Pi.single_apply]
   -- (ii)
   obtain ⟨R, -, hRu, hRR⟩ := exists_sqrt_of_posDef _hx.2.1
   set w' : Ω → Fin n → ℝ := fun ω => R⁻¹ *ᵥ (x ω - μ) with hw'
@@ -871,7 +792,7 @@ private theorem gaussian_confidence_ellipsoid [IsProbabilityMeasure (volume : Me
     rw [← hw.2.2.2, Measure.map_apply hw.2.2.1 hB]; rfl
   have hpre : x ⁻¹' E = {ω | w' ω ⬝ᵥ w' ω ≤ α} := by
     ext ω; simp only [Set.mem_preimage, E, Set.mem_ofPred_eq, hkey]
-  refine ⟨hEq, hvar, fun i hi => ⟨fun c hc => ?_, hui i⟩, fun i hi => ⟨fun c hc => ?_, hui i⟩,
+  refine ⟨hEq, hvar, fun i hi c hc => ?_, fun i hi c hc => ?_,
     by rw [hpre, hstd w' hw], fun w hw2 => by rw [hpre, hstd w' hw, hstd w hw2]⟩
   · obtain ⟨h1, h2⟩ := hray c hc
     rw [h1]
@@ -2284,11 +2205,12 @@ private theorem ridge_estimator (C : Matrix (Fin m) (Fin n) ℝ) (α β : ℝ) (
 
 /-- `l24:pro:limits` (part: i, uninformative prior) With `v̄ = 0`, `Σ_v > 0`, `C` of full column
 rank and `Σ_x = α²Σ₀`, `Σ₀ > 0`: as `α → ∞`, `x̂ → (CᵀΣ_v⁻¹C)⁻¹CᵀΣ_v⁻¹y` and `Λ → (CᵀΣ_v⁻¹C)⁻¹`; the
-limit is the weighted least-squares solution (minimizer of `(y - Cz)ᵀΣ_v⁻¹(y - Cz)`), and for
-`Σ_v = β²I` it is the least-squares solution `(CᵀC)⁻¹Cᵀy`.
+limit is the weighted least-squares solution (minimizer of `(y - Cz)ᵀΣ_v⁻¹(y - Cz)`). (For
+`Σ_v = β²I` it is the least-squares solution `(CᵀC)⁻¹Cᵀy`:
+`weightedLeastSquares_eq_of_eq_smul_one`.)
 DECISION: `x̂`, `Λ` are the formulas of `l24:thm:linmeas` at a measured value `η`, for any prior
 mean `μ_x`; "the weighted least-squares solution of Exercise l03:prob:wls" is stated as the
-minimizer of the weighted residual; `β ≠ 0`. -/
+minimizer of the weighted residual. -/
 private theorem linearMeasurement_limit_uninformative (C : Matrix (Fin m) (Fin n) ℝ) (_hC : C.rank
     = n)
     (Sv : Matrix (Fin m) (Fin m) ℝ) (S0 : Matrix (Fin n) (Fin n) ℝ) (_hSv : Sv.PosDef)
@@ -2299,8 +2221,7 @@ private theorem linearMeasurement_limit_uninformative (C : Matrix (Fin m) (Fin n
       α ^ 2 • S0 - (α ^ 2 • S0) * Cᵀ * (C * (α ^ 2 • S0) * Cᵀ + Sv)⁻¹ * C * (α ^ 2 • S0)
     let zwls := ((Cᵀ * Sv⁻¹ * C)⁻¹ * Cᵀ * Sv⁻¹) *ᵥ η
     Tendsto xh atTop (𝓝 zwls) ∧ Tendsto Λ atTop (𝓝 (Cᵀ * Sv⁻¹ * C)⁻¹) ∧
-    (∀ z, (η - C *ᵥ zwls) ⬝ᵥ (Sv⁻¹ *ᵥ (η - C *ᵥ zwls)) ≤ (η - C *ᵥ z) ⬝ᵥ (Sv⁻¹ *ᵥ (η - C *ᵥ z))) ∧
-    ∀ β : ℝ, β ≠ 0 → Sv = β ^ 2 • 1 → zwls = ((Cᵀ * C)⁻¹ * Cᵀ) *ᵥ η := by
+    ∀ z, (η - C *ᵥ zwls) ⬝ᵥ (Sv⁻¹ *ᵥ (η - C *ᵥ zwls)) ≤ (η - C *ᵥ z) ⬝ᵥ (Sv⁻¹ *ᵥ (η - C *ᵥ z)) := by
   intro xh Λ zwls
   have hnm : n ≤ m := _hC ▸ C.rank_le_height
   have hCCu : IsUnit (Cᵀ * C).det := (left_inverse C hnm _hC).1
@@ -2340,7 +2261,7 @@ private theorem linearMeasurement_limit_uninformative (C : Matrix (Fin m) (Fin n
     simp only [zero_smul, add_zero] at this
     exact this
   have hev : ∀ᶠ α : ℝ in atTop, α ≠ 0 := eventually_ne_atTop 0
-  refine ⟨?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_⟩
   · have h0 : Continuous fun X : Matrix (Fin n) (Fin n) ℝ => (X * Cᵀ * Sv⁻¹) *ᵥ (η - C *ᵥ μx) :=
       ((continuous_id.matrix_mul continuous_const).matrix_mul continuous_const).matrix_mulVec
         continuous_const
@@ -2375,20 +2296,6 @@ private theorem linearMeasurement_limit_uninformative (C : Matrix (Fin m) (Fin n
     have hnn := _hSv.inv.posSemidef.dotProduct_mulVec_nonneg (-(C *ᵥ (z - zwls)))
     simp only [star_trivial] at hnn
     rw [hcross]; linarith
-  · intro β hβ hSv
-    have hb : 0 < β ^ 2 := by positivity
-    have hSvi : Sv⁻¹ = (β ^ 2)⁻¹ • 1 := by
-      rw [hSv]; apply inv_eq_left_inv
-      rw [smul_mul_smul_comm, Matrix.one_mul, inv_mul_cancel₀ hb.ne', one_smul]
-    have hGi : (Cᵀ * Sv⁻¹ * C)⁻¹ = β ^ 2 • (Cᵀ * C)⁻¹ := by
-      rw [hSvi]
-      apply inv_eq_left_inv
-      simp only [Matrix.mul_smul, Matrix.smul_mul, Matrix.mul_one, smul_smul]
-      rw [inv_mul_cancel₀ hb.ne', one_smul, nonsing_inv_mul _ hCCu]
-    simp only [zwls]
-    rw [hGi, hSvi]
-    simp only [Matrix.mul_smul, Matrix.smul_mul, Matrix.mul_one, smul_smul]
-    rw [inv_mul_cancel₀ hb.ne', one_smul]
 
 /-- `l24:pro:limits` (part: ii, noise-free measurement) With `v̄ = 0`, `C` of full row rank,
 `Σ_x > 0`, `Σ_v = β²I`: as `β → 0`, `x̂ → μ_x + Σ_xCᵀ(CΣ_xCᵀ)⁻¹(y - Cμ_x)` and
@@ -3888,17 +3795,17 @@ proved from it: Proposition 24.3 (`linearMeasurement_information_form`, wrapped 
 `information`), Theorem 24.3 (`regularizedLeastSquares_estimator`, wrapped by `regls`),
 Corollary 24.1 (`ridge_estimator`, wrapped by `ridge`), Proposition 24.4
 (`linearMeasurement_limit_uninformative` and `linearMeasurement_limit_noiseFree`, wrapped by
-`limits_prior` and `limits_noisefree`) and Lemma 24.3 (`fromBlocks_schur_factorization`).
+`limits_prior` and `limits_noisefree`). The four parts of Lemma 24.3 are proved directly from
+Mathlib's `Matrix.fromBlocks_eq_of_invertible₂₂`, `Matrix.det_fromBlocks₂₂`,
+`Matrix.PosDef.fromBlocks₂₂` and `Matrix.invOf_fromBlocks₂₂_eq`, for any finite index types.
 
 Parts that get no theorem here. Of Proposition 24.3, `Λ = (CᵀΣ_v⁻¹C + Σ_x⁻¹)⁻¹` is the Woodbury
-identity (Mathlib's `Matrix.add_mul_mul_inv_eq_sub`). Of Proposition 24.4, the two `Σ = I` cases
-are ControlLib's least-squares and minimum-norm results: `(CᵀC)⁻¹Cᵀy` is the least-squares
-solution (`Matrix.pseudoinverse_eq_inv_mul_transpose`,
-`Matrix.isMinOn_norm_sub_mulVec_iff_eq_of_rank_eq_card_cols`) and `Cᵀ(CCᵀ)⁻¹y` the minimum-norm
-solution (`Matrix.pseudoinverse_eq_transpose_mul_inv`, `LinearMap.apply_minNorm`,
-`LinearMap.norm_minNorm_lt`). Of Lemma 24.3, the factorization, the determinant and the block
-inverse are Mathlib's `Matrix.fromBlocks_eq_of_invertible₂₂`, `Matrix.det_fromBlocks₂₂` and
-`Matrix.invOf_fromBlocks₂₂_eq`.
+identity (Mathlib's `Matrix.add_mul_mul_inv_eq_sub`). Of Proposition 24.4, that `(CᵀC)⁻¹Cᵀy` is
+the least-squares solution and `Cᵀ(CCᵀ)⁻¹y` the minimum-norm solution are ControlLib's
+least-squares and minimum-norm results (`Matrix.pseudoinverse_eq_inv_mul_transpose`,
+`Matrix.isMinOn_norm_sub_mulVec_iff_eq_of_rank_eq_card_cols`,
+`Matrix.pseudoinverse_eq_transpose_mul_inv`, `LinearMap.apply_minNorm`,
+`LinearMap.norm_minNorm_lt`).
 
 Conventions: `Σ > 0` is `PosDef`, which includes symmetry; the measured value of `y` is `η`; the
 gain and error covariance are the formulas `L = Σ_xCᵀ(CΣ_xCᵀ + Σ_v)⁻¹` and
@@ -4374,7 +4281,61 @@ theorem weightedLeastSquares_solution_le (C : Matrix (Fin m) (Fin n) ℝ) (hC : 
     (Sv : Matrix (Fin m) (Fin m) ℝ) (hSv : Sv.PosDef) (η : Fin m → ℝ) :
     let zwls := ((Cᵀ * Sv⁻¹ * C)⁻¹ * Cᵀ * Sv⁻¹) *ᵥ η
     ∀ z, (η - C *ᵥ zwls) ⬝ᵥ (Sv⁻¹ *ᵥ (η - C *ᵥ zwls)) ≤ (η - C *ᵥ z) ⬝ᵥ (Sv⁻¹ *ᵥ (η - C *ᵥ z)) :=
-  (linearMeasurement_limit_uninformative C hC Sv 1 hSv Matrix.PosDef.one 0 η).2.2.1
+  (linearMeasurement_limit_uninformative C hC Sv 1 hSv Matrix.PosDef.one 0 η).2.2
+
+-- Uninformative prior with white noise: the limit is the least-squares solution
+/-- For white measurement noise `Σ_v = β²I` (`β ≠ 0`), the weighted least-squares solution
+`(CᵀΣ_v⁻¹C)⁻¹CᵀΣ_v⁻¹η`, the limit of the estimate under an uninformative prior, is the
+least-squares solution `(CᵀC)⁻¹Cᵀη`. No rank condition is needed: when `CᵀC` is singular both
+sides are `0` (Mathlib's inverse is `0` for a singular matrix). Over any field.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Proposition 24.4. -/
+@[blueprint "thm:weightedLeastSquares-eq-of-eq-smul-one"
+  (title := "White noise: the weighted least-squares solution is the least-squares solution")
+  (latexEnv := "lemma")
+  (statement := /-- Let $C \in \mathbb{R}^{m\times n}$, $\eta \in \mathbb{R}^m$ and
+    $\beta \ne 0$, and let $\Sigma_v = \beta^2 I$. Then
+    \[
+    \bigl(C^{\mathsf{T}}\Sigma_v^{-1}C\bigr)^{-1}C^{\mathsf{T}}\Sigma_v^{-1}\eta
+    = \bigl(C^{\mathsf{T}}C\bigr)^{-1}C^{\mathsf{T}}\eta ,
+    \]
+    so the limit of the estimate in \cref{thm:tendsto-linearMeasurement-estimate-atTop} is the
+    least-squares solution. For $C$ of full column rank $C^{\mathsf{T}}C$ is invertible; otherwise
+    the identity holds with the convention $A^{-1} = 0$ for singular $A$. It holds over any field.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Proposition~24.4.
+  -/)
+  (proof := /-- $\Sigma_v^{-1} = \beta^{-2}I$, so
+    $C^{\mathsf{T}}\Sigma_v^{-1}C = \beta^{-2}C^{\mathsf{T}}C$ and
+    $(C^{\mathsf{T}}\Sigma_v^{-1}C)^{-1} = \beta^2(C^{\mathsf{T}}C)^{-1}$ (both sides are $0$ when
+    $C^{\mathsf{T}}C$ is singular). Hence
+    $(C^{\mathsf{T}}\Sigma_v^{-1}C)^{-1}C^{\mathsf{T}}\Sigma_v^{-1}\eta
+    = \beta^2\beta^{-2}(C^{\mathsf{T}}C)^{-1}C^{\mathsf{T}}\eta
+    = (C^{\mathsf{T}}C)^{-1}C^{\mathsf{T}}\eta$. -/)]
+theorem weightedLeastSquares_eq_of_eq_smul_one {K : Type*} [Field K] {ι κ : Type*} [Fintype ι]
+    [DecidableEq ι] [Fintype κ] [DecidableEq κ] (C : Matrix κ ι K) (Sv : Matrix κ κ K) {β : K}
+    (hβ : β ≠ 0) (hSv : Sv = β ^ 2 • 1) (η : κ → K) :
+    ((Cᵀ * Sv⁻¹ * C)⁻¹ * Cᵀ * Sv⁻¹) *ᵥ η = ((Cᵀ * C)⁻¹ * Cᵀ) *ᵥ η := by
+  have hb : β ^ 2 ≠ 0 := pow_ne_zero 2 hβ
+  have hSvi : Sv⁻¹ = (β ^ 2)⁻¹ • 1 := by
+    rw [hSv]; apply inv_eq_left_inv
+    rw [smul_mul_smul_comm, Matrix.one_mul, inv_mul_cancel₀ hb, one_smul]
+  have hG : Cᵀ * Sv⁻¹ * C = (β ^ 2)⁻¹ • (Cᵀ * C) := by
+    rw [hSvi, Matrix.mul_smul, Matrix.mul_one, Matrix.smul_mul]
+  have hGi : (Cᵀ * Sv⁻¹ * C)⁻¹ = β ^ 2 • (Cᵀ * C)⁻¹ := by
+    rw [hG]
+    by_cases h : IsUnit (Cᵀ * C).det
+    · apply inv_eq_left_inv
+      rw [smul_mul_smul_comm, nonsing_inv_mul _ h, mul_inv_cancel₀ hb, one_smul]
+    · have h' : ¬IsUnit ((β ^ 2)⁻¹ • (Cᵀ * C)).det := by
+        rwa [det_smul, IsUnit.mul_iff, not_and_or, or_iff_right]
+        exact not_not.mpr (isUnit_iff_ne_zero.mpr (pow_ne_zero _ (inv_ne_zero hb)))
+      rw [nonsing_inv_apply_not_isUnit _ h', nonsing_inv_apply_not_isUnit _ h, smul_zero]
+  rw [hGi, hSvi]
+  simp only [Matrix.mul_smul, Matrix.smul_mul, Matrix.mul_one, smul_smul]
+  rw [inv_mul_cancel₀ hb, one_smul]
 
 -- Noise-free measurement: limit of the estimate
 /-- With `v̄ = 0`, `C` of full row rank `m`, `Σ_x > 0` and `Σ_v = β²I`: as `β → 0⁺`, the estimate
@@ -4525,7 +4486,112 @@ theorem noiseFreeEstimate_weightedNorm_le (C : Matrix (Fin m) (Fin n) ℝ) (hC :
 
 /-! ### The Schur complement (Lemma 24.3) -/
 
+section Schur
+
+/-- The lower-right block of a positive definite block matrix is positive definite. -/
+private lemma posDef_of_posDef_fromBlocks {ι κ : Type*} {Sx : Matrix ι ι ℝ}
+    {Sxy : Matrix ι κ ℝ} {Sy : Matrix κ κ ℝ} (hS : (fromBlocks Sx Sxy Sxyᵀ Sy).PosDef) :
+    Sy.PosDef := by
+  have h := hS.submatrix (e := (Sum.inr : κ → ι ⊕ κ)) Sum.inr_injective
+  have he : (fromBlocks Sx Sxy Sxyᵀ Sy).submatrix Sum.inr Sum.inr = Sy := by
+    ext i j; simp
+  rwa [he] at h
+
+/-- For a positive definite block matrix, `(Σ_xyΣ_y⁻¹)ᵀ = Σ_y⁻¹Σ_xyᵀ`. -/
+private lemma transpose_schurGain {ι κ : Type*} [Fintype κ] [DecidableEq κ]
+    {Sx : Matrix ι ι ℝ} {Sxy : Matrix ι κ ℝ} {Sy : Matrix κ κ ℝ}
+    (hS : (fromBlocks Sx Sxy Sxyᵀ Sy).PosDef) : (Sxy * Sy⁻¹)ᵀ = Sy⁻¹ * Sxyᵀ := by
+  have hSyt : Syᵀ = Sy := by
+    simpa [conjTranspose_eq_transpose_of_trivial] using
+      (posDef_of_posDef_fromBlocks hS).isHermitian.eq
+  rw [transpose_mul, transpose_nonsing_inv, hSyt]
+
+variable {ι κ : Type*} [Fintype ι] [Fintype κ] [DecidableEq ι] [DecidableEq κ]
+
+-- The block factorization of a positive definite block matrix
+/-- If the symmetric block matrix `Σ = [Σ_x, Σ_xy; Σ_xyᵀ, Σ_y]` is positive definite, then with
+`L = Σ_xyΣ_y⁻¹` and the Schur complement `Λ = Σ_x - Σ_xyΣ_y⁻¹Σ_xyᵀ`,
+`Σ = [I, L; 0, I][Λ, 0; 0, Σ_y][I, 0; Lᵀ, I]`.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Lemma 24.3. -/
+@[blueprint "thm:fromBlocks-eq-schur-factorization"
+  (title := "Block factorization by the Schur complement")
+  (latexEnv := "lemma")
+  (statement := /-- Let $\Sigma_x \in \mathbb{R}^{n\times n}$,
+    $\Sigma_{xy} \in \mathbb{R}^{n\times m}$ and $\Sigma_y \in \mathbb{R}^{m\times m}$, and suppose
+    \[
+    \Sigma = \begin{bmatrix}\Sigma_x & \Sigma_{xy}\\ \Sigma_{xy}^{\mathsf{T}} &
+    \Sigma_y\end{bmatrix}
+    \]
+    is symmetric positive definite. Let $L = \Sigma_{xy}\Sigma_y^{-1}$ and
+    $\Lambda = \Sigma_x - \Sigma_{xy}\Sigma_y^{-1}\Sigma_{xy}^{\mathsf{T}}$. Then
+    \[
+    \Sigma = \begin{bmatrix}I & L\\ 0 & I\end{bmatrix}
+    \begin{bmatrix}\Lambda & 0\\ 0 & \Sigma_y\end{bmatrix}
+    \begin{bmatrix}I & 0\\ L^{\mathsf{T}} & I\end{bmatrix} .
+    \]
+    The index sets of the blocks may be any finite sets.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Lemma~24.3.
+  -/)
+  (proof := /-- $\Sigma_y > 0$ as a principal submatrix of $\Sigma > 0$, so $\Sigma_y$ is
+    invertible and symmetric, and $L^{\mathsf{T}} = \Sigma_y^{-1}\Sigma_{xy}^{\mathsf{T}}$.
+    Multiplying out,
+    $\left[\begin{smallmatrix}I & L\\ 0 & I\end{smallmatrix}\right]
+    \left[\begin{smallmatrix}\Lambda & 0\\ 0 & \Sigma_y\end{smallmatrix}\right]
+    \left[\begin{smallmatrix}I & 0\\ L^{\mathsf{T}} & I\end{smallmatrix}\right]
+    = \left[\begin{smallmatrix}\Lambda + L\Sigma_yL^{\mathsf{T}} & L\Sigma_y\\
+    \Sigma_yL^{\mathsf{T}} & \Sigma_y\end{smallmatrix}\right]$, and
+    $L\Sigma_y = \Sigma_{xy}$, $\Sigma_yL^{\mathsf{T}} = \Sigma_{xy}^{\mathsf{T}}$,
+    $\Lambda + L\Sigma_yL^{\mathsf{T}} = \Sigma_x$. -/)]
+theorem fromBlocks_eq_schur_factorization (Sx : Matrix ι ι ℝ) (Sxy : Matrix ι κ ℝ)
+    (Sy : Matrix κ κ ℝ) (hS : (fromBlocks Sx Sxy Sxyᵀ Sy).PosDef) :
+    let L := Sxy * Sy⁻¹
+    let Λ := Sx - Sxy * Sy⁻¹ * Sxyᵀ
+    fromBlocks Sx Sxy Sxyᵀ Sy = fromBlocks 1 L 0 1 * fromBlocks Λ 0 0 Sy * fromBlocks 1 0 Lᵀ 1 := by
+  intro L Λ
+  have : Invertible Sy := (posDef_of_posDef_fromBlocks hS).isUnit.invertible
+  rw [transpose_schurGain hS, fromBlocks_eq_of_invertible₂₂ Sx Sxy Sxyᵀ Sy, invOf_eq_nonsing_inv]
+
+-- The determinant of a positive definite block matrix
+/-- If the symmetric block matrix `Σ = [Σ_x, Σ_xy; Σ_xyᵀ, Σ_y]` is positive definite, then
+`det Σ = det Λ · det Σ_y` with the Schur complement `Λ = Σ_x - Σ_xyΣ_y⁻¹Σ_xyᵀ`.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Lemma 24.3. -/
+@[blueprint "thm:det-fromBlocks-eq-det-schurComplement-mul"
+  (title := "Determinant of a block matrix by the Schur complement")
+  (latexEnv := "lemma")
+  (statement := /-- Let $\Sigma_x \in \mathbb{R}^{n\times n}$,
+    $\Sigma_{xy} \in \mathbb{R}^{n\times m}$ and $\Sigma_y \in \mathbb{R}^{m\times m}$, and suppose
+    \[
+    \Sigma = \begin{bmatrix}\Sigma_x & \Sigma_{xy}\\ \Sigma_{xy}^{\mathsf{T}} &
+    \Sigma_y\end{bmatrix}
+    \]
+    is symmetric positive definite. Then, with
+    $\Lambda = \Sigma_x - \Sigma_{xy}\Sigma_y^{-1}\Sigma_{xy}^{\mathsf{T}}$,
+    \[
+    \det\Sigma = \det\Lambda\,\det\Sigma_y .
+    \]
+    The index sets of the blocks may be any finite sets.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Lemma~24.3.
+  -/)
+  (proof := /-- $\Sigma_y > 0$ as a principal submatrix of $\Sigma > 0$, so $\Sigma_y$ is
+    invertible. In the factorization of \cref{thm:fromBlocks-eq-schur-factorization} the two
+    outer factors are block triangular with identity diagonal blocks, so they have determinant
+    $1$, and the middle factor is block diagonal with determinant $\det\Lambda\,\det\Sigma_y$. -/)]
+theorem det_fromBlocks_eq_det_schurComplement_mul (Sx : Matrix ι ι ℝ) (Sxy : Matrix ι κ ℝ)
+    (Sy : Matrix κ κ ℝ) (hS : (fromBlocks Sx Sxy Sxyᵀ Sy).PosDef) :
+    (fromBlocks Sx Sxy Sxyᵀ Sy).det = (Sx - Sxy * Sy⁻¹ * Sxyᵀ).det * Sy.det := by
+  have : Invertible Sy := (posDef_of_posDef_fromBlocks hS).isUnit.invertible
+  rw [det_fromBlocks₂₂, invOf_eq_nonsing_inv, mul_comm]
+
 -- The Schur complement of a positive definite block matrix is positive definite
+omit [Fintype ι] [DecidableEq ι] in
 /-- If the symmetric block matrix `Σ = [Σ_x, Σ_xy; Σ_xyᵀ, Σ_y]` is positive definite, then so is
 the Schur complement `Λ = Σ_x - Σ_xyΣ_y⁻¹Σ_xyᵀ`. (Mathlib's `Matrix.PosDef.fromBlocks₂₂` is the
 semidefinite version.)
@@ -4543,13 +4609,13 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \]
     is symmetric positive definite. Then
     $\Lambda = \Sigma_x - \Sigma_{xy}\Sigma_y^{-1}\Sigma_{xy}^{\mathsf{T}}$ is symmetric positive
-    definite.
+    definite. The index sets of the blocks may be any finite sets.
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Lemma~24.3.
   -/)
   (proof := /-- $\Sigma_y > 0$ as a principal submatrix of $\Sigma > 0$, so
-    $L = \Sigma_{xy}\Sigma_y^{-1}$ is defined, and
+    $L = \Sigma_{xy}\Sigma_y^{-1}$ is defined, and by \cref{thm:fromBlocks-eq-schur-factorization}
     $\Sigma = \left[\begin{smallmatrix}I & L\\ 0 & I\end{smallmatrix}\right]
     \left[\begin{smallmatrix}\Lambda & 0\\ 0 & \Sigma_y\end{smallmatrix}\right]
     \left[\begin{smallmatrix}I & 0\\ L^{\mathsf{T}} & I\end{smallmatrix}\right]$. For $a \ne 0$
@@ -4561,11 +4627,77 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \begin{bmatrix}\Lambda & 0\\ 0 & \Sigma_y\end{bmatrix}(a, 0) = a^{\mathsf{T}}\Lambda a ,
     \]
     so $\Lambda > 0$. Symmetry of $\Lambda$ follows from that of $\Sigma_x$ and $\Sigma_y$. -/)]
-theorem posDef_schurComplement_of_fromBlocks (Sx : Matrix (Fin n) (Fin n) ℝ)
-    (Sxy : Matrix (Fin n) (Fin m) ℝ) (Sy : Matrix (Fin m) (Fin m) ℝ)
-    (hS : (fromBlocks Sx Sxy Sxyᵀ Sy).PosDef) :
-    (Sx - Sxy * Sy⁻¹ * Sxyᵀ).PosDef :=
-  (fromBlocks_schur_factorization Sx Sxy Sy hS).2.1
+theorem posDef_schurComplement_of_fromBlocks [Finite ι] (Sx : Matrix ι ι ℝ)
+    (Sxy : Matrix ι κ ℝ) (Sy : Matrix κ κ ℝ) (hS : (fromBlocks Sx Sxy Sxyᵀ Sy).PosDef) :
+    (Sx - Sxy * Sy⁻¹ * Sxyᵀ).PosDef := by
+  classical
+  have := Fintype.ofFinite ι
+  have hSy := posDef_of_posDef_fromBlocks hS
+  have : Invertible Sy := hSy.isUnit.invertible
+  have hpsd := (PosDef.fromBlocks₂₂ Sx Sxy hSy).mp (by
+    simpa [conjTranspose_eq_transpose_of_trivial] using hS.posSemidef)
+  simp only [conjTranspose_eq_transpose_of_trivial] at hpsd
+  refine hpsd.posDef_iff_isUnit.mpr ((isUnit_iff_isUnit_det _).mpr ?_)
+  have h0 := hS.det_pos.ne'
+  rw [det_fromBlocks_eq_det_schurComplement_mul Sx Sxy Sy hS] at h0
+  exact isUnit_iff_ne_zero.mpr (left_ne_zero_of_mul h0)
+
+-- The inverse of a positive definite block matrix
+/-- If the symmetric block matrix `Σ = [Σ_x, Σ_xy; Σ_xyᵀ, Σ_y]` is positive definite, then with
+`L = Σ_xyΣ_y⁻¹` and the Schur complement `Λ = Σ_x - Σ_xyΣ_y⁻¹Σ_xyᵀ`,
+`Σ⁻¹ = [Λ⁻¹, -Λ⁻¹L; -LᵀΛ⁻¹, Σ_y⁻¹ + LᵀΛ⁻¹L]`.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Lemma 24.3. -/
+@[blueprint "thm:inv-fromBlocks-eq-schur"
+  (title := "Inverse of a block matrix by the Schur complement")
+  (latexEnv := "lemma")
+  (statement := /-- Let $\Sigma_x \in \mathbb{R}^{n\times n}$,
+    $\Sigma_{xy} \in \mathbb{R}^{n\times m}$ and $\Sigma_y \in \mathbb{R}^{m\times m}$, and suppose
+    \[
+    \Sigma = \begin{bmatrix}\Sigma_x & \Sigma_{xy}\\ \Sigma_{xy}^{\mathsf{T}} &
+    \Sigma_y\end{bmatrix}
+    \]
+    is symmetric positive definite. Let $L = \Sigma_{xy}\Sigma_y^{-1}$ and
+    $\Lambda = \Sigma_x - \Sigma_{xy}\Sigma_y^{-1}\Sigma_{xy}^{\mathsf{T}}$. Then
+    \[
+    \Sigma^{-1} = \begin{bmatrix}\Lambda^{-1} & -\Lambda^{-1}L\\ -L^{\mathsf{T}}\Lambda^{-1} &
+    \Sigma_y^{-1} + L^{\mathsf{T}}\Lambda^{-1}L\end{bmatrix} .
+    \]
+    The index sets of the blocks may be any finite sets.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Lemma~24.3.
+  -/)
+  (proof := /-- $\Sigma_y$ is invertible as a principal submatrix of $\Sigma > 0$, and $\Lambda$
+    is invertible because $\det\Sigma = \det\Lambda\,\det\Sigma_y \ne 0$
+    (\cref{thm:det-fromBlocks-eq-det-schurComplement-mul}). Inverting the three factors of
+    \cref{thm:fromBlocks-eq-schur-factorization},
+    \[
+    \Sigma^{-1} = \begin{bmatrix}I & 0\\ -L^{\mathsf{T}} & I\end{bmatrix}
+    \begin{bmatrix}\Lambda^{-1} & 0\\ 0 & \Sigma_y^{-1}\end{bmatrix}
+    \begin{bmatrix}I & -L\\ 0 & I\end{bmatrix},
+    \]
+    and multiplying out gives the stated blocks. -/)]
+theorem inv_fromBlocks_eq_schur (Sx : Matrix ι ι ℝ) (Sxy : Matrix ι κ ℝ)
+    (Sy : Matrix κ κ ℝ) (hS : (fromBlocks Sx Sxy Sxyᵀ Sy).PosDef) :
+    let L := Sxy * Sy⁻¹
+    let Λ := Sx - Sxy * Sy⁻¹ * Sxyᵀ
+    (fromBlocks Sx Sxy Sxyᵀ Sy)⁻¹ =
+      fromBlocks Λ⁻¹ (-(Λ⁻¹ * L)) (-(Lᵀ * Λ⁻¹)) (Sy⁻¹ + Lᵀ * Λ⁻¹ * L) := by
+  intro L Λ
+  have : Invertible Sy := (posDef_of_posDef_fromBlocks hS).isUnit.invertible
+  have : Invertible (fromBlocks Sx Sxy Sxyᵀ Sy) := hS.isUnit.invertible
+  have hΛ : IsUnit (Sx - Sxy * ⅟Sy * Sxyᵀ).det := by
+    have h0 := hS.det_pos.ne'
+    rw [det_fromBlocks_eq_det_schurComplement_mul Sx Sxy Sy hS] at h0
+    rw [invOf_eq_nonsing_inv]
+    exact isUnit_iff_ne_zero.mpr (left_ne_zero_of_mul h0)
+  have : Invertible (Sx - Sxy * ⅟Sy * Sxyᵀ) := invertibleOfIsUnitDet _ hΛ
+  rw [← invOf_eq_nonsing_inv, invOf_fromBlocks₂₂_eq]
+  simp only [L, Λ, invOf_eq_nonsing_inv, transpose_schurGain hS, Matrix.mul_assoc]
+
+end Schur
 
 end PartsB
 
@@ -4609,17 +4741,19 @@ here:
 - Proposition 24.5 (`isGaussianVec_moments`) is Mathlib's, for the law and for every `Σ ≥ 0`:
   `ProbabilityTheory.IsGaussian.memLp_two_id`, `ProbabilityTheory.integral_id_multivariateGaussian`,
   `ProbabilityTheory.covariance_eval_multivariateGaussian`; its three parts for `IsGaussianVec` are
-  `IsGaussianVec.hasFiniteSecondMoments`, `IsGaussianVec.meanVec_eq`, `IsGaussianVec.covMat_eq`;
-- Proposition 24.7 (`indepFun_of_gaussian_uncorrelated`) is Mathlib's
-  `ProbabilityTheory.HasGaussianLaw.indepFun_of_covariance_eval`, with no `Σ > 0`.
+  `IsGaussianVec.hasFiniteSecondMoments`, `IsGaussianVec.meanVec_eq`, `IsGaussianVec.covMat_eq`.
+
+Proposition 24.7 (`indepFun_of_isGaussianVec_of_crossCovMat_eq_zero`) is proved directly from
+Mathlib's `ProbabilityTheory.HasGaussianLaw.indepFun_of_covariance_eval`.
 
 Conventions: the probability space is `(Ω, volume)`; `x ~ 𝒩(μ, Σ)` is `IsGaussianVec x μ Σ`
 (`Σ = Σᵀ > 0`, `x` measurable, law `gaussianMeasure μ Σ`); standard is `IsGaussianVec w 0 1`.
 In Proposition 24.6 "`λ_min` along its eigenvector" is: the variance of `cᵀx` over unit vectors
 `c` has least value `λᵢ` for any `λᵢ` below all others, attained at `uᵢ` (`IsLeast`); likewise for
-`λ_max` (`IsGreatest`). The parts of Proposition 24.6 that do not involve `α` are proved from the
-bundle at `α = 1` and drop `α`; the variance formula drops the spectral data and the unit length
-of `c`, which it never uses. -/
+`λ_max` (`IsGreatest`), and `uᵢᵀΣuᵢ = λᵢ` (`dotProduct_mulVec_eq_of_orthonormal`) is pure
+algebra, proved directly. The other parts of Proposition 24.6 that do not involve `α` are
+proved from the bundle at `α = 1` and drop `α`; the variance formula drops the spectral data and
+the unit length of `c`, which it never uses. -/
 
 /-! ### Standardization (Lemma 24.2) -/
 
@@ -4830,6 +4964,47 @@ theorem variance_dotProduct_of_isGaussianVec [IsProbabilityMeasure (volume : Mea
     (((continuous_const.dotProduct continuous_id).measurable).comp hx.2.2.1).aemeasurable,
     ← hcov, dotProduct_covMat_mulVec hfm]
 
+-- The quadratic form along an eigenvector is its eigenvalue
+/-- If `u₁, …, u_k` are orthonormal (`uᵢᵀuⱼ = δᵢⱼ`) and `Σ = ∑ⱼ λⱼuⱼuⱼᵀ`, then `uᵢᵀΣuᵢ = λᵢ`:
+for `x ~ 𝒩(μ, Σ)` the variance of `uᵢᵀx` is `λᵢ`, so the least and greatest variances over unit
+vectors are attained along the eigenvectors of `λ_min` and `λ_max`. Over any commutative
+semiring, for any finite family of orthonormal vectors.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Proposition 24.6. -/
+@[blueprint "thm:dotProduct-mulVec-eq-of-orthonormal"
+  (title := "The variance along an eigenvector is its eigenvalue")
+  (latexEnv := "lemma")
+  (statement := /-- Let $u_1, \dots, u_k \in \mathbb{R}^n$ be orthonormal
+    ($u_i^{\mathsf{T}} u_j = \delta_{ij}$), let $\lambda_1, \dots, \lambda_k \in \mathbb{R}$ and
+    $\Sigma = \sum_{j=1}^k \lambda_j u_j u_j^{\mathsf{T}}$. Then for every $i$,
+    \[
+    u_i^{\mathsf{T}}\Sigma u_i = \lambda_i .
+    \]
+    In particular, if $x \sim \mathcal{N}(\mu, \Sigma)$ then
+    $\operatorname{var}(u_i^{\mathsf{T}} x) = \lambda_i$
+    (\cref{thm:variance-dotProduct-of-isGaussianVec}): the smallest and largest variances of
+    \cref{thm:isLeast-variance-dotProduct-unit} and \cref{thm:isGreatest-variance-dotProduct-unit}
+    are attained along the eigenvectors $u_i$ of $\lambda_{\min}$ and $\lambda_{\max}$. The
+    identity holds over any commutative semiring, and $k$ need not equal $n$.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Proposition~24.6.
+  -/)
+  (proof := /-- $\Sigma u_i = \sum_j \lambda_j u_j (u_j^{\mathsf{T}} u_i)$, so
+    $u_i^{\mathsf{T}}\Sigma u_i = \sum_j \lambda_j (u_i^{\mathsf{T}} u_j)(u_j^{\mathsf{T}} u_i)
+    = \sum_j \lambda_j\delta_{ij} = \lambda_i$. -/)]
+theorem dotProduct_mulVec_eq_of_orthonormal {R : Type*} [CommSemiring R] {ι κ : Type*}
+    [Fintype ι] [DecidableEq ι] [Fintype κ] (lam : ι → R) (u : ι → κ → R)
+    (hu : ∀ i j, u i ⬝ᵥ u j = if i = j then 1 else 0) (S : Matrix κ κ R)
+    (hS : S = ∑ j, lam j • vecMulVec (u j) (u j)) (i : ι) :
+    u i ⬝ᵥ (S *ᵥ u i) = lam i := by
+  have h : ∀ j, u i ⬝ᵥ (vecMulVec (u j) (u j) *ᵥ u i) = (u i ⬝ᵥ u j) * (u j ⬝ᵥ u i) := by
+    intro j
+    rw [dotProduct_mulVec, vecMul_vecMulVec, smul_dotProduct, smul_eq_mul]
+  simp only [hS, sum_mulVec, smul_mulVec, dotProduct_sum, dotProduct_smul, h, hu, smul_eq_mul]
+  simp
+
 -- The smallest variance is the smallest eigenvalue
 /-- Let `x ~ 𝒩(μ, Σ)` with `Σ = ∑ λⱼuⱼuⱼᵀ` (orthonormal `uⱼ`, `λⱼ > 0`), and let `λᵢ` be the
 smallest eigenvalue (`λᵢ ≤ λⱼ` for all `j`). Over unit vectors `c`, the variance of `cᵀx` has
@@ -4866,12 +5041,12 @@ theorem isLeast_variance_dotProduct_unit [IsProbabilityMeasure (volume : Measure
     (hi : ∀ j, lam i ≤ lam j) :
     IsLeast ((fun c : Fin n → ℝ => variance (fun ω => c ⬝ᵥ x ω) volume) ''
       {c : Fin n → ℝ | c ⬝ᵥ c = 1}) (lam i) := by
-  obtain ⟨hle, heq⟩ :=
-    (gaussian_confidence_ellipsoid x μ S hx lam u hu hS hlam 1 one_pos).2.2.1 i hi
+  have hle := (gaussian_confidence_ellipsoid x μ S hx lam u hu hS hlam 1 one_pos).2.2.1 i hi
   have hu1 : u i ⬝ᵥ u i = 1 := (hu i i).trans (by simp)
   refine ⟨⟨u i, hu1, ?_⟩, ?_⟩
   · change variance (fun ω => u i ⬝ᵥ x ω) volume = lam i
-    rw [variance_dotProduct_of_isGaussianVec x μ S hx (u i), heq]
+    rw [variance_dotProduct_of_isGaussianVec x μ S hx (u i),
+      dotProduct_mulVec_eq_of_orthonormal lam u hu S hS i]
   · rintro _ ⟨c, hc, rfl⟩
     change lam i ≤ variance (fun ω => c ⬝ᵥ x ω) volume
     rw [variance_dotProduct_of_isGaussianVec x μ S hx c]
@@ -4913,12 +5088,12 @@ theorem isGreatest_variance_dotProduct_unit [IsProbabilityMeasure (volume : Meas
     (hi : ∀ j, lam j ≤ lam i) :
     IsGreatest ((fun c : Fin n → ℝ => variance (fun ω => c ⬝ᵥ x ω) volume) ''
       {c : Fin n → ℝ | c ⬝ᵥ c = 1}) (lam i) := by
-  obtain ⟨hle, heq⟩ :=
-    (gaussian_confidence_ellipsoid x μ S hx lam u hu hS hlam 1 one_pos).2.2.2.1 i hi
+  have hle := (gaussian_confidence_ellipsoid x μ S hx lam u hu hS hlam 1 one_pos).2.2.2.1 i hi
   have hu1 : u i ⬝ᵥ u i = 1 := (hu i i).trans (by simp)
   refine ⟨⟨u i, hu1, ?_⟩, ?_⟩
   · change variance (fun ω => u i ⬝ᵥ x ω) volume = lam i
-    rw [variance_dotProduct_of_isGaussianVec x μ S hx (u i), heq]
+    rw [variance_dotProduct_of_isGaussianVec x μ S hx (u i),
+      dotProduct_mulVec_eq_of_orthonormal lam u hu S hS i]
   · rintro _ ⟨c, hc, rfl⟩
     change variance (fun ω => c ⬝ᵥ x ω) volume ≤ lam i
     rw [variance_dotProduct_of_isGaussianVec x μ S hx c]
@@ -5071,6 +5246,48 @@ theorem IsGaussianVecPSD.map_eq_gaussianMeasurePSD
     (h : IsGaussianVecPSD x μ S) :
     volume.map x = gaussianMeasurePSD μ S :=
   ((isGaussianVecPSD_law x μ S).1 h).2
+
+/-! ### Uncorrelated jointly Gaussian vectors are independent (Proposition 24.7) -/
+
+-- Uncorrelated jointly Gaussian vectors are independent
+/-- If `x ∈ ℝⁿ` and `y ∈ ℝᵐ` are jointly Gaussian, `(x, y) ~ 𝒩(μ, Σ)`, and uncorrelated,
+`Σ_xy = 0`, then `x` and `y` are independent.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Proposition 24.7. -/
+@[blueprint "thm:indepFun-of-isGaussianVec-of-crossCovMat-eq-zero"
+  (title := "Uncorrelated jointly Gaussian vectors are independent")
+  (latexEnv := "lemma")
+  (statement := /-- Let $(\Omega, P)$ be a probability space and let
+    $x : \Omega \to \mathbb{R}^n$, $y : \Omega \to \mathbb{R}^m$ be jointly Gaussian:
+    $(x, y) \sim \mathcal{N}(\mu, \Sigma)$ in $\mathbb{R}^{n+m}$ (\cref{def:isGaussianVec}).
+    If $x$ and $y$ are uncorrelated, $\Sigma_{xy} = 0$ (\cref{def:crossCovMat}), then $x$ and $y$
+    are independent.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Proposition~24.7.
+  -/)
+  (proof := /-- The law $\mathcal{N}(\mu, \Sigma)$ of $(x, y)$ is a Gaussian measure, so its image
+    under the linear map splitting $\mathbb{R}^{n+m}$ into $\mathbb{R}^n \times \mathbb{R}^m$ is
+    Gaussian as well. For a Gaussian pair, the two components are independent as soon as every
+    entry $x_i$ is uncorrelated with every entry $y_j$, $\operatorname{cov}(x_i, y_j) = 0$, and
+    these covariances are the entries of $\Sigma_{xy} = 0$. -/)]
+theorem indepFun_of_isGaussianVec_of_crossCovMat_eq_zero (x : Ω → Fin n → ℝ)
+    (y : Ω → Fin m → ℝ) (μ : Fin n ⊕ Fin m → ℝ) (S : Matrix (Fin n ⊕ Fin m) (Fin n ⊕ Fin m) ℝ)
+    (hxy : IsGaussianVec (fun ω => Sum.elim (x ω) (y ω)) μ S) (hc : crossCovMat x y = 0) :
+    IndepFun x y := by
+  obtain ⟨-, hS, hzm, hlaw⟩ := hxy
+  have : IsGaussian (volume.map fun ω => Sum.elim (x ω) (y ω)) :=
+    hlaw ▸ isGaussian_gaussianMeasure μ S hS
+  have hz : HasGaussianLaw (fun ω => Sum.elim (x ω) (y ω)) volume :=
+    IsGaussian.hasGaussianLaw hzm.aemeasurable
+  let P : (Fin n ⊕ Fin m → ℝ) →L[ℝ] (Fin n → ℝ) × (Fin m → ℝ) :=
+    (ContinuousLinearMap.pi fun i => ContinuousLinearMap.proj (Sum.inl i)).prod
+      (ContinuousLinearMap.pi fun j => ContinuousLinearMap.proj (Sum.inr j))
+  have hpair : HasGaussianLaw (fun ω => (fun i => x ω i, fun j => y ω j)) volume :=
+    hz.map_fun P
+  exact hpair.indepFun_of_covariance_eval (X := fun i ω => x ω i) (Y := fun j ω => y ω j)
+    fun i j => congrFun (congrFun hc i) j
 
 end PartsC
 

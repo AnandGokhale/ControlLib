@@ -2685,6 +2685,33 @@ theorem observer_ackermann_unique (A : Matrix (Fin n) (Fin n) ℝ)
     ∀ L' : Matrix (Fin n) (Fin 1) ℝ, (A - L' * c).charpoly = χd → L' = L :=
   (observer_ackermann A c ho χd hm hd).2
 
+/-- **A characteristic polynomial determines the single-output observer gain.** If `(A, c)` is
+observable (`rank [c; cA; ⋯; cAⁿ⁻¹] = n`) and `det(λI - A + L'c) = det(λI - A + Lc)`, then
+`L' = L`: a single-output observer gain is fixed by the eigenvalues (with multiplicity) it places.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Proposition 26.5. -/
+@[blueprint "thm:eq-of-charpoly-sub-mul-eq"
+  (title := "A characteristic polynomial determines the observer gain")
+  (latexEnv := "corollary")
+  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$ and $c \in \mathbb{R}^{1\times n}$ with
+    $\operatorname{rank}[c;\ cA;\ \cdots;\ cA^{n-1}] = n$ (\cref{def:observabilityMatrix}), and
+    let $L, L' \in \mathbb{R}^{n\times 1}$. If $\det(\lambda I - A + L'c) =
+    \det(\lambda I - A + Lc)$, then $L' = L$.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Proposition~26.5.
+  -/)
+  (proof := /-- The rank condition is observability on every interval. With
+    $\chi_d = \det(\lambda I - A + Lc)$, monic of degree $n$, both $L$ and $L'$ equal Ackermann's
+    observer gain (\cref{thm:observer-ackermann-unique}). -/)]
+theorem eq_of_charpoly_sub_mul_eq (A : Matrix (Fin n) (Fin n) ℝ) (c : Matrix (Fin 1) (Fin n) ℝ)
+    (ho : (observabilityMatrix A c).rank = n) {L L' : Matrix (Fin n) (Fin 1) ℝ}
+    (h : (A - L' * c).charpoly = (A - L * c).charpoly) : L' = L := by
+  have hu := observer_ackermann_unique A c (fun T hT => (observableOn_iff_rank A c hT).2 ho)
+    (A - L * c).charpoly (charpoly_monic _) (charpoly_natDegree_eq_dim _ |>.trans (by simp))
+  exact (hu L' h).trans (hu L rfl).symm
+
 end PartsA
 
 end PartsA

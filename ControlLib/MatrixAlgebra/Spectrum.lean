@@ -364,6 +364,50 @@ theorem spectrum_complexify_of_isHermitian {S : Matrix n n ℝ} (hS : S.IsHermit
 
 end RealSpectrum
 
+section HermitianEigenvectors
+
+open scoped ComplexOrder
+
+variable {n : Type*} [Fintype n]
+
+/-- **Eigenvectors of a Hermitian matrix are orthogonal.** For a Hermitian `A` over `ℝ` or `ℂ`,
+eigenvectors for distinct eigenvalues are orthogonal: `x* y = 0`. Over `ℝ` this reads `xᵀy = 0`
+for a symmetric `A`.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter* (1st ed.),
+Theorem 4.11 (ii)–(iii). -/
+@[blueprint "thm:isHermitian-dotProduct-eq-zero"
+  (title := "Eigenvectors of a Hermitian matrix are orthogonal")
+  (statement := /-- Let $A \in \mathbb{K}^{n \times n}$, $\mathbb{K} = \mathbb{R}$ or $\mathbb{C}$,
+    be Hermitian ($A^* = A$; symmetric when $\mathbb{K} = \mathbb{R}$). If $A x = a x$ and
+    $A y = b y$ with $a \ne b$, then $x^* y = 0$.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Theorem~4.11 (ii)--(iii).
+  -/)
+  (proof := /-- $x^* A y$ equals $b\, x^* y$, and also $(A x)^* y = \bar a\, x^* y$. Taking
+    $y = x \ne 0$ shows $\bar a = a$; then $(a - b)\, x^* y = 0$. -/)]
+theorem IsHermitian.dotProduct_eq_zero_of_mulVec_eq_smul {𝕜 : Type*} [RCLike 𝕜]
+    {A : Matrix n n 𝕜} (hA : A.IsHermitian) {x y : n → 𝕜} {a b : 𝕜} (hx : A *ᵥ x = a • x)
+    (hy : A *ᵥ y = b • y) (hab : a ≠ b) : star x ⬝ᵥ y = 0 := by
+  -- `x* (A v) = (A x)* v = ā x* v`
+  have key : ∀ v, star x ⬝ᵥ (A *ᵥ v) = star a * (star x ⬝ᵥ v) := by
+    intro v
+    rw [dotProduct_mulVec, ← hA.eq, ← star_mulVec, hx, star_smul, smul_dotProduct, smul_eq_mul]
+  by_cases hx0 : x = 0
+  · simp [hx0]
+  have hs : star x ⬝ᵥ x ≠ 0 := mt dotProduct_star_self_eq_zero.1 hx0
+  have ha : star a = a := by
+    have h := key x
+    rw [hx, dotProduct_smul, smul_eq_mul] at h
+    exact (mul_right_cancel₀ hs h).symm
+  have h := key y
+  rw [hy, dotProduct_smul, smul_eq_mul, ha] at h
+  by_contra hne
+  exact hab (mul_right_cancel₀ hne h).symm
+
+end HermitianEigenvectors
+
 section SpectralRadius
 
 variable {n : Type*} [Fintype n] [DecidableEq n]

@@ -1052,74 +1052,63 @@ theorem globallyExponentiallyStable_const_iff_integrableOn_opNorm_two_exp {U Y :
     obtain ⟨M, μ, hM, hμ, hb⟩ := opNorm_two_expm_exp_bound_of_tendsto sys.A hto
     exact ⟨M, hM, μ, hμ, fun t₀ t _ ht => hb _ (sub_nonneg.2 ht)⟩
 
-/-- The trajectories of `ẋ = Ax` (the time-varying system with `A(t) = A`) decay exponentially
-from every `t₀ ≥ 0`, with constants `M` and `μ > 0` that may depend on `t₀`, iff
+/-- The origin of `ẋ = Ax` (the time-varying system with `A(t) = A`) is non-uniformly
+exponentially stable, with constants that may depend on the initial time, iff
 `∫_0^∞ ‖e^{At}‖₂ dt < ∞`, that is, `t ↦ ‖e^{At}‖₂` is integrable on `(0, ∞)`. So for constant `A`
-exponential stability that is not uniform in the initial time is already global exponential
-stability (`globallyExponentiallyStable_const_iff_integrableOn_opNorm_two_exp`).
+non-uniform exponential stability is already global exponential stability
+(`globallyExponentiallyStable_const_iff_integrableOn_opNorm_two_exp`).
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Corollary 11.1. -/
-@[blueprint "thm:exponentialBound-const-iff-integrableOn-opNorm-two-exp"
+@[blueprint "thm:nonuniformlyExponentiallyStable-const-iff-integrableOn-opNorm-two-exp"
   (title := "LTI exponential stability by an integral")
   (latexEnv := "corollary")
   (statement := /-- Let $A \in \mathbb{R}^{n\times n}$ and view $\dot x = Ax$ as the
-    time-varying system with $A(t) = A$ for all $t$. The following are equivalent.
-    \begin{enumerate}
-      \item For every $t_0 \ge 0$ there are $M(t_0) \in \mathbb{R}$ and $\mu(t_0) > 0$ such that
-        every trajectory $x$ on $[t_0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn})
-        satisfies
-        \[
-        \lVert x(t)\rVert_2 \le M(t_0)e^{-\mu(t_0)(t - t_0)}\lVert x(t_0)\rVert_2
-        \qquad\text{for all } t \ge t_0 .
-        \]
-      \item The function $t \mapsto \lVert e^{At}\rVert_2$ is integrable on $(0, \infty)$
-        (\cref{def:vectorNorm-opNorm}), that is,
-        \[
-        \int_0^\infty \lVert e^{At}\rVert_2\,dt < \infty .
-        \]
-    \end{enumerate}
+    time-varying system with $A(t) = A$ for all $t$. The origin is (non-uniformly) exponentially
+    stable (\cref{def:continuousSystem-nonuniformlyExponentiallyStable}) if and only if
+    $t \mapsto \lVert e^{At}\rVert_2$ is integrable on $(0, \infty)$
+    (\cref{def:vectorNorm-opNorm}), that is,
+    \[
+    \int_0^\infty \lVert e^{At}\rVert_2\,dt < \infty .
+    \]
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Corollary~11.1.
   -/)
   (proof := /-- ($\Rightarrow$) The bound at $t_0 = 0$, applied to the trajectories
-    $t \mapsto e^{At}v$, gives $\lVert e^{At}\rVert_2 \le \max(M, 0)e^{-\mu t}$ for $t \ge 0$,
-    which is integrable on $(0, \infty)$.
+    $t \mapsto e^{At}v$, gives $\lVert e^{At}\rVert_2 \le \sqrt{n}\,k e^{-\gamma t}$ for
+    $t \ge 0$, which is integrable on $(0, \infty)$.
 
     ($\Leftarrow$) By
     \cref{thm:globallyExponentiallyStable-const-iff-integrableOn-opNorm-two-exp} the origin is
-    globally exponentially stable, which gives the bound with $M(t_0) = M$ and
-    $\mu(t_0) = \mu$
-    (\cref{thm:globallyExponentiallyStable-iff-opNorm-two-stateTransitionMatrix-le}). -/)]
-theorem exponentialBound_const_iff_integrableOn_opNorm_two_exp {U Y : Type*}
+    globally exponentially stable, hence non-uniformly exponentially stable
+    (\cref{lem:continuousSystem-globallyExponentiallyStableOn-nonuniformlyExponentiallyStableOn}).
+    -/)]
+theorem nonuniformlyExponentiallyStable_const_iff_integrableOn_opNorm_two_exp {U Y : Type*}
     [Fintype U] [Fintype Y] [DecidableEq U] (sys : ContinuousLTI (Fin n) U Y ℝ) :
-    (∀ t₀ : ℝ, 0 ≤ t₀ → ∃ M μ : ℝ, 0 < μ ∧ ∀ x : ℝ → Fin n → ℝ,
-      sys.toLTV.IsTrajectoryOn 0 x (Set.Ici t₀) → ∀ t, t₀ ≤ t →
-        lpNorm ℝ 2 (x t) ≤ M * Real.exp (-μ * (t - t₀)) * lpNorm ℝ 2 (x t₀)) ↔
+    sys.zeroInput.NonuniformlyExponentiallyStable 0 ↔
       IntegrableOn (fun t : ℝ => (lpNorm ℝ 2).opNorm (NormedSpace.exp (t • sys.A))) (Set.Ioi 0) :=
         by
   have hA : IsPiecewiseContinuousOn (Set.Ici 0) sys.toLTV.A :=
     isPiecewiseContinuousOn_of_continuousOn continuousOn_const
   constructor
   · intro h
-    obtain ⟨M, μ, hμ, hM⟩ := h 0 le_rfl
-    refine integrableOn_opNorm_two_exp_of_le (M := max M 0) hμ fun t ht => ?_
-    have := opNorm_two_stateTransitionMatrix_le_of_isTrajectoryOn sys.toLTV hA (t := t) le_rfl
-      (by positivity : 0 ≤ max M 0 * Real.exp (-μ * t)) fun x hx => (hM x hx t ht).trans (by
-        rw [sub_zero]
-        gcongr
-        exact le_max_left _ _)
+    obtain ⟨k, hk, γ, hγ, hb⟩ := h 0 le_rfl
+    refine integrableOn_opNorm_two_exp_of_le (M := Real.sqrt n * k) hγ fun t ht => ?_
+    have hΦ : ∀ v : Fin n → ℝ,
+        ‖sys.toLTV.stateTransition t 0 v‖ ≤ k * Real.exp (-γ * t) * ‖v‖ := by
+      intro v
+      have := hb t _ (sys.toLTV.isTrajectoryOn_homogeneousResponse Set.ordConnected_Icc
+        ((hA.locallyIntegrableOn Set.ordConnected_Ici).mono_set fun _ h => h.1)
+        (Set.left_mem_Icc.2 ht) v) trivial t ⟨ht, le_rfl⟩
+      simpa [mul_right_comm] using this
+    simp only [ContinuousLTV.stateTransition_eq_toCLM sys.toLTV, Matrix.toCLM_apply] at hΦ
+    have := opNorm_two_le_of_norm_mulVec_le (by positivity) hΦ
     rwa [ContinuousLTV.transitionMatrix, ContinuousLTI.stateMatrix_toLTV,
-      stateTransitionMatrix_const, sub_zero] at this
-  · intro h t₀ ht₀
-    obtain ⟨M, -, μ, hμ, hb⟩ :=
-      (globallyExponentiallyStable_iff_opNorm_two_stateTransitionMatrix_le sys.toLTV hA).1
-        ((globallyExponentiallyStable_const_iff_integrableOn_opNorm_two_exp sys).2 h)
-    refine ⟨M, μ, hμ, fun x hx t ht => (lpNorm_two_ltvSolution_le sys.toLTV hA ht₀ hx
-      ht).trans ?_⟩
-    gcongr
-    exact hb t₀ t ht₀ ht
+      stateTransitionMatrix_const, sub_zero, ← mul_assoc] at this
+  · intro h
+    exact ((globallyExponentiallyStable_const_iff_integrableOn_opNorm_two_exp sys).2
+      h).nonuniformlyExponentiallyStableOn
 
 /-- `l11:def:ubpd` A symmetric matrix function `P(t)`, `t ≥ 0`, is uniformly bounded and positive
 definite if there are `η, ρ > 0` with `ηI ≤ P(t) ≤ ρI` for all `t ≥ 0`, that is,
