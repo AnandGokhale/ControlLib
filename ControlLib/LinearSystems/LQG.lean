@@ -5704,11 +5704,10 @@ Not restated here.
   involve `μ₀`, `Σ₀`).
 * Proposition 26.5: `u(t) = Kx̂(t ∣ t)` is the
   definition of `IsStationaryLQGInput`; the current-observer form
-  `x̂(t+1 ∣ t+1) = x̄ + M(y(t+1) - Cx̄)`, `x̄ = Ax̂(t ∣ t) + Bu(t)`, is the recursion of
-  `observerPred` with gain `AM` together with ControlLib's `currentObserver_update_eq`
-  (Definition 18.5); the uniqueness of `K` and of `L = AM` for `m = p = 1` is ControlLib's
-  `ackermann_unique` (Corollary 17.1) and `observer_ackermann_unique`, applied with
-  `χ_d = χ_{A+BK}` and `χ_d = χ_{A-AMC}` (monic of degree `n`).
+  `x̂(t+1 ∣ t+1) = x̄ + M(y(t+1) - Cx̄)`, `x̄ = Ax̂(t ∣ t) + Bu(t)`, is
+  `observerPred_filtered_succ_eq_currentObserver` below; the uniqueness of `K` and of `L = AM`
+  for `m = p = 1` is `eq_of_charpoly_add_mul_eq` and `eq_of_charpoly_sub_mul_eq` (any gains,
+  under the rank conditions), applied to `K = lqrGain A B R P` and `L = A * kfGain C V Σ̂`.
 
 Hypotheses dropped (parts that never use them):
 * Proposition 26.4, the closed-loop dynamics and the independence of the noise from the state:
@@ -5722,6 +5721,9 @@ Hypotheses dropped (parts that never use them):
 * Theorem 26.4 (ii): admissibility, the average cost and the convergence of the running average
   of the stationary controller use neither `Q = C_QᵀC_Q` nor the stabilizability and
   detectability hypotheses (George's helper `average_ii`); they are dropped.
+* Proposition 26.5, the current-observer form: it holds for any gain `M` and any inputs and
+  outputs, so the LQG data (`Q`, `R`, `P`, `Σ̂`, `W`, `V`), the noise model and the closed loop
+  are dropped, and it is stated for deterministic sequences (apply it sample by sample).
 
 Conventions: `Ω` carries a probability measure (`volume`); the model is
 `IsGaussMarkov W V μ₀ S₀ x₀ w v`; the stationary LQG controller with gains `K`, `M` from
@@ -6384,6 +6386,62 @@ theorem sInf_avgCost_lqg_eq_trace [IsProbabilityMeasure (volume : Measure Ω)]
         ((trace (W * P) + trace (Kᵀ * S * K * Shf) : ℝ) : EReal) :=
   (lqg_average_cost_optimal A B C Q R hQ hR W V CQ G hQC hWG hAB hACQ hAC hAG P hP Sh hSh μ₀ S₀
     x₀ w v hgm).2.2.1
+
+/-! ### The current-observer form of the controller (Proposition 26.5) -/
+
+-- The corrected predictions of the observer with gain AM form a current observer with gain M
+/-- Let `x̂(t ∣ t-1)` be the predictions of the observer with gain `L = AM` driven by inputs `u`
+and outputs `y` from `x̂(0 ∣ -1) = ξ` (`observerPred`), and let
+`x̂(t ∣ t) = x̂(t ∣ t-1) + M(y(t) - Cx̂(t ∣ t-1))` be their corrections by `M`. Then `x̂(t ∣ t)` is
+the current observer with gain `M`: with `x̄(t+1) = Ax̂(t ∣ t) + Bu(t)`,
+`x̂(t+1 ∣ t+1) = x̄(t+1) + M(y(t+1) - Cx̄(t+1))`. Since the stationary LQG controller
+(`IsStationaryLQGInput`) applies `u(t) = Kx̂(t ∣ t)` to exactly these estimates, it is the
+current-observer-based controller with feedback gain `K` and observer gain `M`. The identity
+holds for all inputs and outputs, so it needs neither the closed loop nor the noise model.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Proposition 26.5. -/
+@[blueprint "thm:observerPred-filtered-succ-eq-currentObserver"
+  (title := "The stationary LQG controller is a current-observer-based controller")
+  (latexEnv := "lemma")
+  (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$,
+    $C \in \mathbb{R}^{p\times n}$ and $M \in \mathbb{R}^{n\times p}$, let
+    $u(0), u(1), \ldots \in \mathbb{R}^m$, $y(0), y(1), \ldots \in \mathbb{R}^p$ and
+    $\xi \in \mathbb{R}^n$, and let $\hat x(t\mid t-1)$ be the predictions of the observer
+    with gain $L = AM$ from $\hat x(0\mid -1) = \xi$ (\cref{def:observerPred}), and
+    $\hat x(t\mid t) = \hat x(t\mid t-1) + M\bigl(y(t) - C\hat x(t\mid t-1)\bigr)$. Then for
+    every $t \in \mathbb{N}$, $\hat x(t\mid t)$ follows the current observer with gain $M$
+    (\cref{thm:currentObserver-update-eq}):
+    \[
+    \begin{aligned}
+    \bar x(t+1) &= A\hat x(t\mid t) + Bu(t) ,\\
+    \hat x(t+1\mid t+1) &= \bar x(t+1) + M\bigl(y(t+1) - C\bar x(t+1)\bigr) .
+    \end{aligned}
+    \]
+    In particular the stationary LQG controller (\cref{def:isStationaryLQGInput}), which applies
+    $u(t) = K\hat x(t\mid t)$, is the current-observer-based controller with feedback gain $K$
+    and observer gain $M$.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Proposition~26.5.
+  -/)
+  (proof := /-- By the observer recursion,
+    $\hat x(t+1\mid t) = A\hat x(t\mid t-1) + Bu(t) + AM\bigl(y(t) - C\hat x(t\mid t-1)\bigr)
+    = A\hat x(t\mid t) + Bu(t) = \bar x(t+1)$, and $\hat x(t+1\mid t+1)$ is the correction of
+    $\hat x(t+1\mid t)$ by $M$. -/)]
+theorem observerPred_filtered_succ_eq_currentObserver (A : Matrix (Fin n) (Fin n) ℝ)
+    (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) (M : Matrix (Fin n) (Fin p) ℝ)
+    (u : ℕ → Fin m → ℝ) (ξ : Fin n → ℝ) (y : ℕ → Fin p → ℝ) (t : ℕ) :
+    let xh := observerPred A B C (A * M) u ξ y
+    let xf : ℕ → Fin n → ℝ := fun s => xh s + M *ᵥ (y s - C *ᵥ xh s)
+    let xbar := A *ᵥ xf t + B *ᵥ u t
+    xf (t + 1) = xbar + M *ᵥ (y (t + 1) - C *ᵥ xbar) := by
+  intro xh xf xbar
+  have hx : xh (t + 1) = xbar := by
+    simp only [xh, xbar, xf, observerPred, Matrix.mulVec_add, Matrix.mulVec_mulVec]
+    abel
+  change xh (t + 1) + M *ᵥ (y (t + 1) - C *ᵥ xh (t + 1)) = _
+  rw [hx]
 
 end PartsD
 

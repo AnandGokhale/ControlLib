@@ -155,6 +155,29 @@ theorem cols_transpose_mul_self_eq_one_iff {K : Type*} [CommRing K] (q : Fin n �
   refine forall_congr' fun i => forall_congr' fun j => ?_
   simp [Matrix.mul_apply, dotProduct, Matrix.one_apply]
 
+/-- Orthonormal vectors `q₁, …, qₙ` (`qᵢ · qⱼ = δᵢⱼ`) in `Kⁿ` span `Kⁿ`.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter* (1st ed.),
+Theorem 4.11 (iv). -/
+@[blueprint "lem:span-eq-top-of-orthonormal"
+  (title := "Orthonormal vectors span")
+  (statement := /-- Over a field $K$, vectors $q_1, \dots, q_n \in K^n$ with
+    $q_i^\top q_j = \delta_{ij}$ span $K^n$.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Theorem~4.11 (iv).
+  -/)
+  (proof := /-- The matrix $M = [q_1 \cdots q_n]$ has $M^\top M = I$, so it is invertible and
+    its $n$ columns are linearly independent in the $n$-dimensional space $K^n$. -/)]
+theorem span_eq_top_of_orthonormal {K : Type*} [Field K] (q : Fin n → Fin n → K)
+    (hq : ∀ i j, q i ⬝ᵥ q j = if i = j then 1 else 0) :
+    Submodule.span K (Set.range q) = ⊤ := by
+  set M : Matrix (Fin n) (Fin n) K := Matrix.of fun r j => q j r
+  have h1 : Mᵀ * M = 1 := (cols_transpose_mul_self_eq_one_iff q).2 hq
+  have hM : IsUnit M := (Matrix.isUnit_iff_isUnit_det M).2 (Matrix.isUnit_det_of_left_inverse h1)
+  have hli : LinearIndependent K M.col := Matrix.linearIndependent_col_iff_isUnit.2 hM
+  exact hli.span_eq_top_of_card_eq_finrank' (by simp)
+
 /-- Helper (no book label, l04:thm:spectral): `Q qᵢ = λᵢ qᵢ` for all `i` iff `QM = MΛ`. -/
 theorem mulVec_eigen_iff_mul_cols_eq {K : Type*} [CommRing K] (Q : Matrix (Fin n) (Fin n) K)
     (q : Fin n → Fin n → K) (lam : Fin n → K) :

@@ -853,6 +853,7 @@ theorem subset_regionOfAttraction_of_lasalle (hF : ∀ t x, s.F t x () = f x) (h
     {Ω : Set (Fin n → ℝ)} (hΩ : IsCompact Ω) (hΩD : Ω ⊆ D)
     (hΩinv : s.IsForwardInvariantWithin (fun _ => ()) D Ω) :
     Ω ⊆ s.regionOfAttraction D 0 := by
+  rw [ContinuousSystem.regionOfAttraction_eq]
   refine fun x₀ hx₀ => ⟨hΩD hx₀, fun t₀ _ => ⟨?_, ?_⟩⟩
   · refine s.isForwardCompleteOn_of_mapsTo_isCompact hF hD hf hΩ hΩD
       (singleton_subset_iff.2 hx₀) fun t₁ x hx hxx₀ hxD => ?_

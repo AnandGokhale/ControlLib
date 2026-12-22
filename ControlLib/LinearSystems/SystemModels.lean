@@ -872,7 +872,21 @@ the entry `(i, j)` of the matrix of its derivative at `x` is the partial derivat
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 5.2. -/
-private theorem DifferentiableAt.toMatrix'_fderiv_apply_eq_deriv {𝕜 ι κ : Type*}
+@[blueprint "thm:toMatrix-fderiv-apply-eq-deriv"
+  (title := "The Jacobian matrix has the partial derivatives as entries")
+  (statement := /-- Let $g : \mathbb{K}^n \to \mathbb{K}^p$ be differentiable at $x$. Then
+    the entry $(i, j)$ of the matrix of the derivative $Dg(x)$ is the partial derivative
+    $\partial g_i / \partial x_j\,(x)$: the derivative of $g_i$ along the $j$-th coordinate,
+    the other coordinates of $x$ held fixed. In particular the matrices
+    $A = \partial f/\partial x$, $B = \partial f/\partial u$, $C = \partial h/\partial x$,
+    $D = \partial h/\partial u$ of a linearization are the Jacobians of the book.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Theorem~5.2.
+  -/)
+  (proof := /-- By the chain rule the slice $s \mapsto g(x_1, \dots, s, \dots, x_n)$ has
+    derivative $Dg(x) e_j$ at $s = x_j$; its $i$-th component is the entry $(i, j)$. -/)]
+theorem DifferentiableAt.toMatrix'_fderiv_apply_eq_deriv {𝕜 ι κ : Type*}
     [NontriviallyNormedField 𝕜] [Fintype ι] [DecidableEq ι] [Fintype κ]
     {g : (ι → 𝕜) → κ → 𝕜} {x : ι → 𝕜}
     (hg : DifferentiableAt 𝕜 g x) (i : κ) (j : ι) :
@@ -1034,30 +1048,120 @@ private lemma vec1_eq_smul (r : ℝ) : (![r]) = r • (![(1 : ℝ)]) := by
   fin_cases i
   simp
 
-/-- With a continuous input, each component of a trajectory of the companion form has the
-classical derivative given by the corresponding row of `A_c x + B_c u`. -/
-private lemma companion_hasDerivAt_component_of_isTrajectory {n : ℕ} {α : Fin n → ℝ} {β₀ : ℝ}
-    {u : ℝ → ℝ} {x : ℝ → Fin n → ℝ} (hu : Continuous u)
-    (hx : (ContinuousLTI.companion α β₀).IsTrajectory (fun t => ![u t]) x) (k : Fin n)
-    (t : ℝ) :
+/-- Each component of a classical solution of the companion form has the derivative given by the
+corresponding row of `A_c x + B_c u`. -/
+private lemma companion_hasDerivAt_component_of_isIntegralCurve {n : ℕ} {α : Fin n → ℝ}
+    {β₀ : ℝ} {u : ℝ → ℝ} {x : ℝ → Fin n → ℝ}
+    (hx : IsIntegralCurve x ((ContinuousLTI.companion α β₀).vectorField fun t => ![u t]))
+    (k : Fin n) (t : ℝ) :
     HasDerivAt (fun s => x s k)
       ((Matrix.companion α *ᵥ x t) k + if (k : ℕ) + 1 = n then β₀ * u t else 0) t := by
-  set c := ContinuousLTI.companion α β₀
-  -- The input term `B_c u(t) = u(t) • B_c 1` is continuous because `u` is.
-  have hBu : Continuous fun t => c.toLTV.B t ![u t] := by
-    have hBu_eq : (fun t => c.toLTV.B t ![u t]) =
-        fun t => u t • c.toLTV.B 0 (![(1 : ℝ)]) := by
-      funext t
-      rw [vec1_eq_smul (u t), map_smul]
-      rfl
-    rw [hBu_eq]
-    exact hu.smul continuous_const
-  -- So the trajectory is a classical solution, and we read off its `k`-th component.
-  have hclassical : IsIntegralCurve x (c.vectorField fun t => ![u t]) :=
-    (ContinuousLTV.isTrajectory_iff_isIntegralCurve continuous_const hBu).1 hx
-  have hcomponent := hasDerivAt_pi.1 (hclassical t) k
+  have hcomponent := hasDerivAt_pi.1 (hx t) k
   rw [companion_vectorField_apply] at hcomponent
   exact hcomponent
+
+/-- In every row but the last, the companion form has no input: along a trajectory, for any
+input, the `k`-th state has classical derivative the `(k + 1)`-st. -/
+private lemma companion_hasDerivAt_component_of_isTrajectory_of_lt {n : ℕ} {α : Fin n → ℝ}
+    {β₀ : ℝ} {u : ℝ → ℝ} {x : ℝ → Fin n → ℝ}
+    (hx : (ContinuousLTI.companion α β₀).IsTrajectory (fun t => ![u t]) x) (k : ℕ)
+    (hk : k + 1 < n) (t : ℝ) :
+    HasDerivAt (fun s => x s ⟨k, by omega⟩) (x t ⟨k + 1, hk⟩) t := by
+  set c := ContinuousLTI.companion α β₀
+  have hcont : Continuous x :=
+    continuousOn_univ.1 (hx.continuousOn Set.ordConnected_univ)
+  have hnext : Continuous fun s => x s ⟨k + 1, hk⟩ := (continuous_apply _).comp hcont
+  -- The `k`-th row of the field along `x` is `x_{k+1}`: no input in this row.
+  have hrow : ∀ τ, c.vectorField (fun t => ![u t]) τ (x τ) ⟨k, by omega⟩ = x τ ⟨k + 1, hk⟩ := by
+    intro τ
+    rw [companion_vectorField_apply, companion_mulVec_apply_of_succ_lt _ _ _ hk,
+      ite_eq_right (by simp only; omega), add_zero]
+  -- The `k`-th row of the integral form: `x_k(b) - x_k(a) = ∫ₐᵇ x_{k+1}`.
+  have hint : ∀ a b, a ≤ b →
+      x b ⟨k, by omega⟩ - x a ⟨k, by omega⟩ = ∫ τ in a..b, x τ ⟨k + 1, hk⟩ := by
+    intro a b hab
+    obtain ⟨hI, heq⟩ := hx a b hab (Set.subset_univ _)
+    have h := congrFun heq ⟨k, by omega⟩
+    have hc := (ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin n => ℝ)
+      ⟨k, by omega⟩).intervalIntegral_comp_comm hI
+    simp only [ContinuousLinearMap.proj_apply] at hc
+    rw [Pi.sub_apply] at h
+    rw [h, ← hc]
+    exact intervalIntegral.integral_congr fun τ _ => hrow τ
+  -- So `x_k(s) = x_k(t - 1) + ∫_{t-1}^s x_{k+1}` near `t`, and the fundamental theorem applies.
+  have hFTC := intervalIntegral.integral_hasDerivAt_right (hnext.intervalIntegrable (t - 1) t)
+    hnext.aestronglyMeasurable.stronglyMeasurableAtFilter hnext.continuousAt
+  refine (hFTC.const_add (x (t - 1) ⟨k, by omega⟩)).congr_of_eventuallyEq ?_
+  filter_upwards [Ioi_mem_nhds (show t - 1 < t by linarith)] with s hs
+  rw [← hint (t - 1) s (le_of_lt hs)]
+  ring
+
+/-- If every state but the last has classical derivative the next state, the state is the
+derivative vector of its first component. -/
+private lemma eq_iteratedDerivVector_of_hasDerivAt_succ {n : ℕ} [NeZero n] {x : ℝ → Fin n → ℝ}
+    (h : ∀ (k : ℕ) (hk : k + 1 < n) (t : ℝ),
+      HasDerivAt (fun s => x s ⟨k, by omega⟩) (x t ⟨k + 1, hk⟩) t) :
+    x = iteratedDerivVector n (fun t => x t 0) := by
+  -- Induction on `k`: `x₁⁽ᵏ⁾ = x_{k+1}`.
+  have hstate : ∀ k (hk : k < n), iteratedDeriv k (fun t => x t 0) = fun t => x t ⟨k, hk⟩ := by
+    intro k
+    induction k with
+    | zero =>
+      intro hk
+      have hzero : (⟨0, hk⟩ : Fin n) = 0 := Fin.ext (by simp)
+      rw [hzero, iteratedDeriv_zero]
+    | succ k ih =>
+      intro hk
+      rw [iteratedDeriv_succ, ih (by omega)]
+      funext t
+      exact (h k hk t).deriv
+  funext t
+  ext k
+  rw [iteratedDerivVector_apply, hstate k k.isLt]
+
+/-- **From input–output to state space, classically.** If `(u, y)` satisfies the I/O model, for
+any input `u`, the derivative vector `x = (y, ẏ, …, y⁽ⁿ⁻¹⁾)` is a classical solution of the
+companion form `ẋ = A_c x + B_c u`: it has derivative `A_c x(t) + B_c u(t)` at every `t`.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Theorem 5.1. -/
+@[blueprint "thm:isIOSolution-isIntegralCurve-companion"
+  (title := "From input–output to state space, classically")
+  (statement := /-- Let $u$ be any scalar signal and let $(u, y)$ satisfy the I/O model
+    (\cref{def:isIOSolution}). Then the derivative vector
+    $x = (y, \dot y, \dots, y^{(n-1)})^{\mathsf{T}}$ (\cref{def:iteratedDerivVector}) is
+    differentiable with $\dot x(t) = A_c x(t) + B_c u(t)$ for every $t$, where $A_c$, $B_c$ are
+    the matrices of the companion form (\cref{def:continuousLTI-companion}).
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Theorem 5.1.
+  -/)
+  (proof := /-- For $i = 1, \dots, n-1$, $\dot x_i = y^{(i)} = x_{i+1}$, which are the first
+    $n - 1$ rows of $A_c$ with no input. For the last state, $\dot x_n = y^{(n)}$, and the I/O
+    equation solved for $y^{(n)}$ is the last row of $A_c$ together with the last entry of
+    $B_c$. -/)]
+theorem IsIOSolution.isIntegralCurve_companion {n : ℕ} {α : Fin n → ℝ} {β₀ : ℝ} {u y : ℝ → ℝ}
+    (hy : IsIOSolution α β₀ u y) :
+    IsIntegralCurve (iteratedDerivVector n y)
+      ((ContinuousLTI.companion α β₀).vectorField fun t => ![u t]) := by
+  obtain ⟨hdiff, hio⟩ := hy
+  intro t
+  refine hasDerivAt_pi.2 fun k => ?_
+  -- The `k`-th state `y⁽ᵏ⁾` has derivative `y⁽ᵏ⁺¹⁾`.
+  have hderiv : HasDerivAt (fun s => iteratedDeriv k y s) (iteratedDeriv (k + 1) y t) t := by
+    rw [iteratedDeriv_succ]
+    exact (hdiff k k.isLt t).hasDerivAt
+  refine hderiv.congr_deriv ?_
+  rw [companion_vectorField_apply]
+  by_cases hlast : (k : ℕ) + 1 = n
+  · -- Last row: `y⁽ⁿ⁾ = -Σ αᵢ y⁽ⁱ⁾ + β₀ u`, which is the I/O equation.
+    rw [companion_mulVec_apply_of_succ_eq _ _ _ hlast, ite_eq_left hlast, hlast]
+    have hio_t := hio t
+    simp only [iteratedDerivVector_apply]
+    linarith
+  · -- Other rows: `y⁽ᵏ⁺¹⁾` is the next state, with no input.
+    rw [companion_mulVec_apply_of_succ_lt _ _ _ (by omega), ite_eq_right hlast, add_zero]
+    rfl
 
 /-- **From input–output to state space.** If `(u, y)` satisfies the I/O model and `u` is locally
 integrable, the derivative vector `x = (y, ẏ, …, y⁽ⁿ⁻¹⁾)` is a trajectory of the companion form
@@ -1093,29 +1197,10 @@ theorem IsIOSolution.isTrajectory_companion {n : ℕ} {α : Fin n → ℝ} {β�
     (hu : LocallyIntegrable u)
     (hy : IsIOSolution α β₀ u y) :
     (ContinuousLTI.companion α β₀).IsTrajectory (fun t => ![u t]) (iteratedDerivVector n y) := by
-  obtain ⟨hdiff, hio⟩ := hy
   set c := ContinuousLTI.companion α β₀
-  -- Step 1: `x = (y, ẏ, …, y⁽ⁿ⁻¹⁾)` is a classical solution of `ẋ = A_c x + B_c u`,
-  -- checked one component (row) at a time.
-  have hclassical :
-      IsIntegralCurve (iteratedDerivVector n y) (c.vectorField fun t => ![u t]) := by
-    intro t
-    refine hasDerivAt_pi.2 fun k => ?_
-    -- The `k`-th state `y⁽ᵏ⁾` has derivative `y⁽ᵏ⁺¹⁾`.
-    have hderiv : HasDerivAt (fun s => iteratedDeriv k y s) (iteratedDeriv (k + 1) y t) t := by
-      rw [iteratedDeriv_succ]
-      exact (hdiff k k.isLt t).hasDerivAt
-    refine hderiv.congr_deriv ?_
-    rw [companion_vectorField_apply]
-    by_cases hlast : (k : ℕ) + 1 = n
-    · -- Last row: `y⁽ⁿ⁾ = -Σ αᵢ y⁽ⁱ⁾ + β₀ u`, which is the I/O equation.
-      rw [companion_mulVec_apply_of_succ_eq _ _ _ hlast, ite_eq_left hlast, hlast]
-      have hio_t := hio t
-      simp only [iteratedDerivVector_apply]
-      linarith
-    · -- Other rows: `y⁽ᵏ⁺¹⁾` is the next state, with no input.
-      rw [companion_mulVec_apply_of_succ_lt _ _ _ (by omega), ite_eq_right hlast, add_zero]
-      rfl
+  -- Step 1: `x = (y, ẏ, …, y⁽ⁿ⁻¹⁾)` is a classical solution of `ẋ = A_c x + B_c u`.
+  have hclassical : IsIntegralCurve (iteratedDerivVector n y) (c.vectorField fun t => ![u t]) :=
+    hy.isIntegralCurve_companion
   -- Step 2: the right-hand side `A_c x(τ) + u(τ) • B_c 1` is locally integrable, because `x` is
   -- continuous and `u` is locally integrable; so `x` is a trajectory.
   have hsplit : ∀ τ, c.toContinuousSystem.vectorField (fun t => ![u t]) τ
@@ -1160,7 +1245,7 @@ theorem ContinuousLTI.outputMap_companion_iteratedDerivVector {n : ℕ} [NeZero 
   fin_cases i
   simp [ContinuousLTI.companion, Matrix.mulVec, dotProduct]
 
-/-- **The state of the companion form is a derivative vector.** If `u` is continuous and `x` is a
+/-- **The state of the companion form is a derivative vector.** For any input `u`, if `x` is a
 trajectory of the companion form `ẋ = A_c x + B_c u`, then `x = (x₁, ẋ₁, …, x₁⁽ⁿ⁻¹⁾)`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
@@ -1168,70 +1253,57 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 @[blueprint "lem:continuousLTI-eq-iteratedDerivVector-of-isTrajectory-companion"
   (title := "The state of the companion form is a derivative vector")
   (latexEnv := "lemma")
-  (statement := /-- Let $n \ge 1$, let $u$ be continuous and let $x$ be a trajectory for all time
-    of the companion form (\cref{def:continuousLTI-companion}), $\dot x = A_c x + B_c u$. Then
-    $x$ is the derivative vector (\cref{def:iteratedDerivVector}) of its first component:
-    $x_{k+1} = x_1^{(k)}$ for $k = 0, \dots, n - 1$.
+  (statement := /-- Let $n \ge 1$, let $u$ be any scalar signal and let $x$ be a trajectory for
+    all time of the companion form (\cref{def:continuousLTI-companion}),
+    $\dot x = A_c x + B_c u$. Then $x$ is the derivative vector
+    (\cref{def:iteratedDerivVector}) of its first component: $x_{k+1} = x_1^{(k)}$ for
+    $k = 0, \dots, n - 1$.
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Theorem 5.1.
   -/)
-  (proof := /-- With $u$ continuous the trajectory is a classical solution
-    (\cref{thm:continuousLTV-isTrajectory-iff-isIntegralCurve}). The first $n - 1$ rows give
-    $x_2 = \dot x_1$, $x_3 = \dot x_2 = \ddot x_1$, and inductively $x_{k+1} = x_1^{(k)}$. -/)]
+  (proof := /-- The first $n - 1$ rows of the companion form contain no input: they say
+    $x_{k+1}(b) - x_{k+1}(a) = \int_a^b x_{k+2}$, and $x_{k+2}$ is continuous, so
+    $\dot x_{k+1} = x_{k+2}$ everywhere. Inductively $x_{k+1} = x_1^{(k)}$. -/)]
 theorem ContinuousLTI.eq_iteratedDerivVector_of_isTrajectory_companion {n : ℕ} [NeZero n]
     {α : Fin n → ℝ} {β₀ : ℝ} {u : ℝ → ℝ} {x : ℝ → Fin n → ℝ}
-    (hu : Continuous u)
     (hx : (companion α β₀).IsTrajectory (fun t => ![u t]) x) :
-    x = iteratedDerivVector n (fun t => x t 0) := by
-  have hcomponent := companion_hasDerivAt_component_of_isTrajectory hu hx
-  -- Induction on `k`: `x₁⁽ᵏ⁾ = x_{k+1}`, using the non-last rows `ẋ_{k+1} = x_{k+2}`.
-  have hstate : ∀ k (hk : k < n), iteratedDeriv k (fun t => x t 0) = fun t => x t ⟨k, hk⟩ := by
-    intro k
-    induction k with
-    | zero =>
-      intro hk
-      have hzero : (⟨0, hk⟩ : Fin n) = 0 := Fin.ext (by simp)
-      rw [hzero, iteratedDeriv_zero]
-    | succ k ih =>
-      intro hk
-      rw [iteratedDeriv_succ, ih (by omega)]
-      funext t
-      have hnot_last : ¬ (k + 1 = n) := by omega
-      rw [(hcomponent ⟨k, by omega⟩ t).deriv, companion_mulVec_apply_of_succ_lt _ _ _ hk,
-        ite_eq_right hnot_last, add_zero]
-  funext t
-  ext k
-  rw [iteratedDerivVector_apply, hstate k k.isLt]
+    x = iteratedDerivVector n (fun t => x t 0) :=
+  eq_iteratedDerivVector_of_hasDerivAt_succ
+    (companion_hasDerivAt_component_of_isTrajectory_of_lt hx)
 
-/-- **From state space to input–output.** If `u` is continuous and `x` is a trajectory of the
-companion form `ẋ = A_c x + B_c u`, then `(u, x₁)` satisfies the I/O model.
+/-- **From state space to input–output, classically.** For any input `u`, if `x` is a classical
+solution of the companion form `ẋ = A_c x + B_c u` (derivative at every `t`), then `(u, x₁)`
+satisfies the I/O model.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 5.1. -/
-@[blueprint "thm:continuousLTI-isIOSolution-of-isTrajectory-companion"
-  (title := "From state space to input–output")
-  (statement := /-- Let $n \ge 1$, let $u$ be continuous and let $x$ be a trajectory for all time
-    of the companion form (\cref{def:continuousLTI-companion}), $\dot x = A_c x + B_c u$. Then
-    $(u, x_1)$ satisfies the I/O model (\cref{def:isIOSolution}).
+@[blueprint "thm:continuousLTI-isIOSolution-of-isIntegralCurve-companion"
+  (title := "From state space to input–output, classically")
+  (statement := /-- Let $n \ge 1$, let $u$ be any scalar signal and let $x$ be differentiable with
+    $\dot x(t) = A_c x(t) + B_c u(t)$ for every $t$, where $A_c$, $B_c$ are the matrices of the
+    companion form (\cref{def:continuousLTI-companion}). Then $(u, x_1)$ satisfies the I/O model
+    (\cref{def:isIOSolution}).
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Theorem 5.1.
   -/)
-  (proof := /-- Set $y = x_1$. By
-    \cref{lem:continuousLTI-eq-iteratedDerivVector-of-isTrajectory-companion},
-    $x_{k+1} = y^{(k)}$ for $k \le n - 1$; in particular $y, \dot y, \dots, y^{(n-1)}$ are
-    differentiable, since each $x_k$ is. The last row then says
+  (proof := /-- Set $y = x_1$. The first $n - 1$ rows give $\dot x_{k+1} = x_{k+2}$, so
+    inductively $x_{k+1} = y^{(k)}$ for $k \le n - 1$; in particular
+    $y, \dot y, \dots, y^{(n-1)}$ are differentiable, since each $x_k$ is. The last row then says
     $y^{(n)} = \dot x_n = -\sum_{i=0}^{n-1}\alpha_i\, y^{(i)} + \beta_0 u$, which is the I/O
     model. -/)]
-theorem ContinuousLTI.isIOSolution_of_isTrajectory_companion {n : ℕ} [NeZero n]
+theorem ContinuousLTI.isIOSolution_of_isIntegralCurve_companion {n : ℕ} [NeZero n]
     {α : Fin n → ℝ} {β₀ : ℝ} {u : ℝ → ℝ} {x : ℝ → Fin n → ℝ}
-    (hu : Continuous u)
-    (hx : (companion α β₀).IsTrajectory (fun t => ![u t]) x) :
+    (hx : IsIntegralCurve x ((companion α β₀).vectorField fun t => ![u t])) :
     IsIOSolution α β₀ u (fun t => x t 0) := by
-  have hcomponent := companion_hasDerivAt_component_of_isTrajectory hu hx
+  have hcomponent := companion_hasDerivAt_component_of_isIntegralCurve hx
   -- The state is the derivative vector of `y = x₁`: `y⁽ᵏ⁾ = x_{k+1}` for `k < n`.
-  have hx_eq := eq_iteratedDerivVector_of_isTrajectory_companion hu hx
+  have hx_eq : x = iteratedDerivVector n (fun t => x t 0) :=
+    eq_iteratedDerivVector_of_hasDerivAt_succ fun k hk t => by
+      have h := hcomponent ⟨k, by omega⟩ t
+      rwa [companion_mulVec_apply_of_succ_lt _ _ _ hk, ite_eq_right (by simp; omega),
+        add_zero] at h
   have hstate : ∀ k (hk : k < n), iteratedDeriv k (fun t => x t 0) = fun t => x t ⟨k, hk⟩ :=
     fun k hk => funext fun t => (congrArg (· ⟨k, hk⟩) (congrFun hx_eq t)).symm
   refine ⟨fun k hk => ?_, fun t => ?_⟩
@@ -1247,6 +1319,41 @@ theorem ContinuousLTI.isIOSolution_of_isTrajectory_companion {n : ℕ} [NeZero n
       Finset.sum_congr rfl fun i _ => by rw [hstate i i.isLt]
     rw [hsum]
     ring
+
+/-- **From state space to input–output.** If `u` is continuous and `x` is a trajectory of the
+companion form `ẋ = A_c x + B_c u`, then `(u, x₁)` satisfies the I/O model.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Theorem 5.1. -/
+@[blueprint "thm:continuousLTI-isIOSolution-of-isTrajectory-companion"
+  (title := "From state space to input–output")
+  (statement := /-- Let $n \ge 1$, let $u$ be continuous and let $x$ be a trajectory for all time
+    of the companion form (\cref{def:continuousLTI-companion}), $\dot x = A_c x + B_c u$. Then
+    $(u, x_1)$ satisfies the I/O model (\cref{def:isIOSolution}).
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Theorem 5.1.
+  -/)
+  (proof := /-- With $u$ continuous the trajectory is a classical solution
+    (\cref{thm:continuousLTV-isTrajectory-iff-isIntegralCurve}), and
+    \cref{thm:continuousLTI-isIOSolution-of-isIntegralCurve-companion} applies. -/)]
+theorem ContinuousLTI.isIOSolution_of_isTrajectory_companion {n : ℕ} [NeZero n]
+    {α : Fin n → ℝ} {β₀ : ℝ} {u : ℝ → ℝ} {x : ℝ → Fin n → ℝ}
+    (hu : Continuous u)
+    (hx : (companion α β₀).IsTrajectory (fun t => ![u t]) x) :
+    IsIOSolution α β₀ u (fun t => x t 0) := by
+  set c := companion α β₀
+  -- The input term `B_c u(t) = u(t) • B_c 1` is continuous because `u` is.
+  have hBu : Continuous fun t => c.toLTV.B t ![u t] := by
+    have hBu_eq : (fun t => c.toLTV.B t ![u t]) =
+        fun t => u t • c.toLTV.B 0 (![(1 : ℝ)]) := by
+      funext t
+      rw [vec1_eq_smul (u t), map_smul]
+      rfl
+    rw [hBu_eq]
+    exact hu.smul continuous_const
+  exact isIOSolution_of_isIntegralCurve_companion
+    ((ContinuousLTV.isTrajectory_iff_isIntegralCurve continuous_const hBu).1 hx)
 
 end LinearSystems
 

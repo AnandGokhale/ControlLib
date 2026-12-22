@@ -2359,12 +2359,12 @@ private theorem kalman_measurement_update [IsProbabilityMeasure (volume : Measur
     simp [Matrix.mul_assoc, sub_eq_add_neg]
 
 /-- `l25:cor:measurement` With `Σ = Σ(t | t-1)` and `Λ = Σ(t | t)`: (i) `0 ≤ Λ ≤ Σ`; (ii) if
-`Σ > 0`, then `Λ > 0`, `Λ⁻¹ = Σ⁻¹ + CᵀV⁻¹C` and `M_t = ΛCᵀV⁻¹`; (iii) `x̂(t | t)` is the
-minimum-variance linear estimate of `x(t)` from `Y_t`, with mean-square error `Tr Σ(t | t)`.
-DECISION: in the linear Gauss–Markov model; "linear estimate from `Y_t`" is `LY_t + b` (affine,
-as l24:def:mse) with `Y_t = outStack y (t + 1)`; "minimum-variance" is: `x̂(t | t)` is such an
-estimate (a.e.) and its error second-moment matrix is `≤` (Loewner) that of every other one; the
-mean-square error is `E[(x - x̂)ᵀ(x - x̂)]`. -/
+`Σ > 0`, then `Λ > 0`, `Λ⁻¹ = Σ⁻¹ + CᵀV⁻¹C` and `M_t = ΛCᵀV⁻¹`. Part (iii) (`x̂(t | t)` is the
+minimum-variance linear estimate, with mean-square error `Tr Σ(t | t)`) is proved, for any number
+of outputs, by `gaussMarkov_condEst_ae_eq_affine`,
+`gaussMarkov_condErrCov_le_secondMomentMat_affine` and
+`gaussMarkov_integral_error_dotProduct_eq_trace`.
+DECISION: in the linear Gauss–Markov model. -/
 private theorem kalman_measurement_update_optimal [IsProbabilityMeasure (volume : Measure Ω)]
     (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
     (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ)
@@ -2375,30 +2375,23 @@ private theorem kalman_measurement_update_optimal [IsProbabilityMeasure (volume 
     ∀ t : ℕ,
       let S := condErrCov x y t t
       let Λ := condErrCov x y t (t + 1)
-      let Y := outStack y (t + 1)
       (Λ.PosSemidef ∧ (S - Λ).PosSemidef) ∧
-      (S.PosDef → Λ.PosDef ∧ Λ⁻¹ = S⁻¹ + Cᵀ * V⁻¹ * C ∧ kfGain C V S = Λ * Cᵀ * V⁻¹) ∧
-      ((∃ (L : Matrix (Fin n) (Fin ((t + 1) * p)) ℝ) (b : Fin n → ℝ),
-          condEst x y t (t + 1) =ᵐ[volume] fun ω => L *ᵥ Y ω + b) ∧
-        (∀ (L : Matrix (Fin n) (Fin ((t + 1) * p)) ℝ) (b : Fin n → ℝ),
-          (secondMomentMat (fun ω => x t ω - (L *ᵥ Y ω + b)) - Λ).PosSemidef) ∧
-        ∫ ω, (x t ω - condEst x y t (t + 1) ω) ⬝ᵥ (x t ω - condEst x y t (t + 1) ω) =
-          Λ.trace) := by
-  intro x y t S Λ Y
+      (S.PosDef → Λ.PosDef ∧ Λ⁻¹ = S⁻¹ + Cᵀ * V⁻¹ * C ∧ kfGain C V S = Λ * Cᵀ * V⁻¹) := by
+  intro x y t S Λ
   have hgm := _hgm
   obtain ⟨c₁, L₁, -, hfm₁, -, -, hcov₁, -⟩ := gm_err A B C W V μ₀ S₀ u x₀ w v hgm t t
-  obtain ⟨c, L, hce, hfmε, hmε, hcrε, hcovε, -⟩ := gm_err A B C W V μ₀ S₀ u x₀ w v hgm t (t + 1)
+  obtain ⟨c, L, -, hfmε, -, -, hcovε, -⟩ := gm_err A B C W V μ₀ S₀ u x₀ w v hgm t (t + 1)
   obtain ⟨-, -, hΛeq, -, -⟩ := kalman_measurement_update A B C W V μ₀ S₀ u x₀ w v hgm t
   replace hΛeq : Λ = S - kfGain C V S * C * S := hΛeq
   replace hcov₁ : covMat (fun ω => x t ω - (c₁ + L₁ *ᵥ outStack y t ω)) = S := hcov₁
-  replace hcovε : covMat (fun ω => x t ω - (c + L *ᵥ Y ω)) = Λ := hcovε
+  replace hcovε : covMat (fun ω => x t ω - (c + L *ᵥ outStack y (t + 1) ω)) = Λ := hcovε
   have hSpsd : S.PosSemidef := hcov₁ ▸ covMat_posSemidef hfm₁
   have hSt : Sᵀ = S := hcov₁ ▸ covMat_transpose _
   have hSe : (C * S * Cᵀ + V).PosDef := by
     refine Matrix.PosDef.posSemidef_add ?_ hgm.1
     simpa using hSpsd.mul_mul_conjTranspose_same C
   set M := kfGain C V S with hM
-  refine ⟨⟨hcovε ▸ covMat_posSemidef hfmε, ?_⟩, fun hS => ?_, ?_⟩
+  refine ⟨⟨hcovε ▸ covMat_posSemidef hfmε, ?_⟩, fun hS => ?_⟩
   · rw [hΛeq, sub_sub_cancel]
     have h := hSe.inv.posSemidef.conjTranspose_mul_mul_same (C * S)
     rw [conjTranspose_eq_transpose_of_trivial, transpose_mul, hSt] at h
@@ -2423,35 +2416,6 @@ private theorem kalman_measurement_update_optimal [IsProbabilityMeasure (volume 
             rw [add_comm V, Matrix.mul_assoc, Matrix.mul_nonsing_inv _ huSe, Matrix.mul_one]
     rw [Matrix.mul_assoc, ← h1, ← Matrix.mul_assoc, Matrix.mul_nonsing_inv _ huΛ,
       Matrix.one_mul]
-  · refine ⟨⟨L, c, by filter_upwards [hce] with ω h; rw [h, add_comm]⟩, fun L' b' => ?_, ?_⟩
-    · obtain ⟨K, Ξ, hΞ, -, hya, -, -⟩ := gm_affine_stack A B C W V μ₀ S₀ u x₀ w v hgm (t + 1)
-      have hY := (IsAffineIn.outStack hya (k := t + 1) (by omega)).hasFiniteSecondMoments hΞ
-      set ε : Ω → Fin n → ℝ := fun ω => x t ω - (c + L *ᵥ Y ω) with hεdef
-      set d : Ω → Fin n → ℝ := fun ω => (L - L') *ᵥ Y ω + (c - b') with hd
-      have hfd : HasFiniteSecondMoments d := hY.affine _ _
-      have hsplit : (fun ω => x t ω - (L' *ᵥ Y ω + b')) = fun ω => ε ω + d ω := by
-        funext ω; simp only [ε, d, Matrix.sub_mulVec]; abel
-      have hεd : crossCovMat ε d = 0 := by
-        rw [crossCovMat_affine_right hfmε hY, hcrε, Matrix.zero_mul]
-      have hdε : crossCovMat d ε = 0 := by
-        rw [crossCovMat_affine_left hY hfmε, crossCovMat_comm, hcrε, transpose_zero,
-          Matrix.mul_zero]
-      have hsm := secondMomentMat_eq_covMat_add (hfmε.add' hfd)
-      rw [hsplit, hsm, covMat_add' hfmε hfd, hεd, hdε, meanVec_add' hfmε hfd, hmε, zero_add,
-        hcovε]
-      have hpsd : (covMat d + vecMulVec (meanVec d) (meanVec d)).PosSemidef :=
-        (covMat_posSemidef hfd).add (by simpa using posSemidef_vecMulVec_self_star (meanVec d))
-      convert hpsd using 1
-      abel
-    · have herr : (fun ω => x t ω - condEst x y t (t + 1) ω) =ᵐ[volume]
-          fun ω => x t ω - (c + L *ᵥ Y ω) := by
-        filter_upwards [hce] with ω h; rw [h]
-      have hfe : HasFiniteSecondMoments (fun ω => x t ω - condEst x y t (t + 1) ω) :=
-        fun i => (hfmε i).ae_eq (by filter_upwards [herr] with ω h; rw [h])
-      have hq := integral_dotProduct_mulVec_eq_trace_mul_secondMomentMat _ hfe 1
-      simp only [one_mulVec, Matrix.one_mul] at hq
-      rw [hq]
-      rfl
 
 /-- `l25:pro:time` In the linear Gauss–Markov model, for every `t ≥ 0`,
 `x̂(t+1 | t) = Ax̂(t | t) + Bu(t)`, `Σ(t+1 | t) = AΣ(t | t)Aᵀ + W`, and the error
@@ -2661,66 +2625,18 @@ lemma kf_measurable (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m)
   simp only [kfPred_snd_eq A B C W V u μ₀ S₀ _ 0]
   exact (hp s).add ((hlin _).comp ((hext s).sub ((hlin C).comp (hp s))))
 
-/-- Helper (no book label, l25:thm:filter): `x̂(s | k-1) = E[x(s) | Y_{k-1}]` has the least
-mean-square error among all measurable functions of `(y(0), …, y(k-1))`. -/
-theorem condEst_mmse [IsProbabilityMeasure (volume : Measure Ω)] (A : Matrix (Fin n) (Fin n) ℝ)
-    (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) (W : Matrix (Fin n) (Fin n) ℝ)
-    (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ) (S₀ : Matrix (Fin n) (Fin n) ℝ)
-    (u : ℕ → Fin m → ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ) (v : ℕ → Ω → Fin p → ℝ)
-    (hgm : IsGaussMarkov W V μ₀ S₀ x₀ w v) (s k : ℕ) :
-    let x := gmState A B u x₀ w
-    let y := gmOutput C x v
-    ∀ g : (Fin k → Fin p → ℝ) → Fin n → ℝ, Measurable g →
-      Integrable (fun ω => (x s ω - g (fun i => y i ω)) ⬝ᵥ (x s ω - g (fun i => y i ω))) →
-      ∫ ω, (x s ω - condEst x y s k ω) ⬝ᵥ (x s ω - condEst x y s k ω) ≤
-        ∫ ω, (x s ω - g (fun i => y i ω)) ⬝ᵥ (x s ω - g (fun i => y i ω)) := by
-  intro x y g hg hint
-  obtain ⟨K, Ξ, hΞ, hxa, hya, -, -⟩ := gm_affine_stack A B C W V μ₀ S₀ u x₀ w v hgm (s + k)
-  have hx := (hxa s (by omega)).hasFiniteSecondMoments hΞ
-  have hY := (IsAffineIn.outStack hya (k := k) (by omega)).hasFiniteSecondMoments hΞ
-  obtain ⟨hxm, -, hYm⟩ := gm_measurable hgm A B C u
-  obtain ⟨φs, hφce, hφ⟩ :=
-    exists_isMMSEEstimator_ae_eq_condExp (x s) (outStack y k) hx hY (hxm s) (hYm k)
-  obtain ⟨hYf, hunm⟩ := outFun_eq_comp_outStack y k
-  have hsym : ∀ a b : Fin n → ℝ, (a - b) ⬝ᵥ (a - b) = (b - a) ⬝ᵥ (b - a) := by
-    intro a b; rw [← neg_sub, neg_dotProduct, dotProduct_neg, neg_neg]
-  have hgy : ∀ ω, g (fun i => y i ω) =
-      (g ∘ fun F (i : Fin k) (l : Fin p) => F (finProdFinEquiv (i, l))) (outStack y k ω) :=
-    fun ω => congrArg g (congrFun hYf ω)
-  have hce : condEst x y s k =
-      volume[x s | MeasurableSpace.comap (outStack y k) inferInstance] := by
-    simp only [condEst]; rw [outSigma_eq_comap_outStack]
-  have h1 : mse (g ∘ fun F (i : Fin k) (l : Fin p) => F (finProdFinEquiv (i, l))) (x s)
-      (outStack y k) = ∫ ω, (x s ω - g (fun i => y i ω)) ⬝ᵥ (x s ω - g (fun i => y i ω)) := by
-    unfold mse; congr 1; funext ω; rw [hsym, hgy]
-  have h2 : mse φs (x s) (outStack y k) =
-      ∫ ω, (x s ω - condEst x y s k ω) ⬝ᵥ (x s ω - condEst x y s k ω) := by
-    unfold mse
-    refine integral_congr_ae ?_
-    filter_upwards [hφce] with ω h
-    rw [h, hsym, hce]
-  have hint' : Integrable fun ω =>
-      ((g ∘ fun F (i : Fin k) (l : Fin p) => F (finProdFinEquiv (i, l))) (outStack y k ω) - x s ω)
-        ⬝ᵥ ((g ∘ fun F (i : Fin k) (l : Fin p) => F (finProdFinEquiv (i, l))) (outStack y k ω)
-          - x s ω) := by
-    refine hint.congr (ae_of_all _ fun ω => ?_)
-    simp only; rw [hsym, hgy]
-  rw [← h1, ← h2]
-  exact hφ.2.2 _ (hg.comp hunm) hint'
-
 /-- `l25:thm:filter` In the linear Gauss–Markov model the estimates `x̂(t | t)`, `x̂(t+1 | t)` and
 their error covariances are generated by the Kalman filter recursion (initialized at
 `x̂(0 | -1) = μ₀`, `Σ(0 | -1) = Σ₀`; `M_t`, the innovation `e(t) = y(t) - Cx̂(t | t-1)`, the
-measurement update and the time update). At every `t`, `x̂(t | t) = E[x(t) | Y_t]` and
+measurement update and the time update). At every `t` the conditional distributions are
+`𝒩(x̂(t | t), Σ(t | t))` and `𝒩(x̂(t+1 | t), Σ(t+1 | t))`. That `x̂(t | t) = E[x(t) | Y_t]` and
 `x̂(t+1 | t) = E[x(t+1) | Y_t]` are the minimum mean-square error estimates over all functions of
-`Y_t`, and the conditional distributions are `𝒩(x̂(t | t), Σ(t | t))` and
-`𝒩(x̂(t+1 | t), Σ(t+1 | t))`.
+`Y_t` is `condEst_mmse` (any number of outputs).
 DECISION: the recursion is the `kfPred` / `kfFilt` run on the observed values (the
 covariances do not depend on them); "generated by" is: the recursion's estimates equal the
-conditional expectations a.e. and its covariances equal the error covariances; "over all
-functions of `Y_t`" is over measurable `g` with `E‖x - g(Y_t)‖² < ∞`; the conditional distributions
-are `condDistrib` given `Y_t = (y(0), …, y(t))`, with the recursion run on data extended by `0`
-after `t` (it reads only `y(0), …, y(t)`). -/
+conditional expectations a.e. and its covariances equal the error covariances; the conditional
+distributions are `condDistrib` given `Y_t = (y(0), …, y(t))`, with the recursion run on data
+extended by `0` after `t` (it reads only `y(0), …, y(t)`). -/
 private theorem kalman_filter [IsProbabilityMeasure (volume : Measure Ω)] (A : Matrix (Fin n) (Fin
     n) ℝ)
     (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) (W : Matrix (Fin n) (Fin n) ℝ)
@@ -2741,16 +2657,6 @@ private theorem kalman_filter [IsProbabilityMeasure (volume : Measure Ω)] (A : 
       (∀ yv, (kf yv t).2 = condErrCov x y t (t + 1)) ∧
       (condEst x y (t + 1) (t + 1) =ᵐ[volume] fun ω => (kp (fun s => y s ω) (t + 1)).1) ∧
       (∀ yv, (kp yv (t + 1)).2 = condErrCov x y (t + 1) (t + 1)) ∧
-      (∀ g : (Fin (t + 1) → Fin p → ℝ) → Fin n → ℝ, Measurable g →
-        Integrable (fun ω => (x t ω - g (fun i => y i ω)) ⬝ᵥ (x t ω - g (fun i => y i ω))) →
-        ∫ ω, (x t ω - condEst x y t (t + 1) ω) ⬝ᵥ (x t ω - condEst x y t (t + 1) ω) ≤
-          ∫ ω, (x t ω - g (fun i => y i ω)) ⬝ᵥ (x t ω - g (fun i => y i ω))) ∧
-      (∀ g : (Fin (t + 1) → Fin p → ℝ) → Fin n → ℝ, Measurable g →
-        Integrable (fun ω => (x (t + 1) ω - g (fun i => y i ω)) ⬝ᵥ
-          (x (t + 1) ω - g (fun i => y i ω))) →
-        ∫ ω, (x (t + 1) ω - condEst x y (t + 1) (t + 1) ω) ⬝ᵥ
-            (x (t + 1) ω - condEst x y (t + 1) (t + 1) ω) ≤
-          ∫ ω, (x (t + 1) ω - g (fun i => y i ω)) ⬝ᵥ (x (t + 1) ω - g (fun i => y i ω))) ∧
       condDistrib (x t) (fun ω (i : Fin (t + 1)) => y i ω) volume
         =ᵐ[volume.map (fun ω (i : Fin (t + 1)) => y i ω)]
           (fun c => gaussianMeasurePSD (kf (ext t c) t).1 (kf (ext t c) t).2) ∧
@@ -2795,8 +2701,7 @@ private theorem kalman_filter [IsProbabilityMeasure (volume : Measure Ω)] (A : 
   have hYf : ∀ t, Measurable fun ω (i : Fin (t + 1)) => y i ω := fun t =>
     measurable_pi_iff.2 fun i => hym i
   refine ⟨fun yv => rfl, fun t => ⟨(key t).1, (key t).2, (keyf t).1, (keyf t).2,
-    (key (t + 1)).1, (key (t + 1)).2, condEst_mmse A B C W V μ₀ S₀ u x₀ w v hgm t (t + 1),
-    condEst_mmse A B C W V μ₀ S₀ u x₀ w v hgm (t + 1) (t + 1), ?_, ?_⟩⟩
+    (key (t + 1)).1, (key (t + 1)).2, ?_, ?_⟩⟩
   · obtain ⟨-, h1, -, -, -, -⟩ := gm_cond A B C W V μ₀ S₀ u x₀ w v hgm t (t + 1)
     have hcd := gm_condDistrib_outFun A B C W V μ₀ S₀ u x₀ w v hgm t (t + 1)
     have hae : ∀ᵐ ω ∂volume, (fun ω (i : Fin (t + 1)) => y i ω) ω ∈
@@ -4606,7 +4511,8 @@ proved from it: Definition 25.2 (`condEst_spec`, wrapped by `hat_spec`), Lemma 2
 (`gaussian_conditioning_psd`, wrapped by `conditioning`), Proposition 25.4 (George's helper
 `gm_cond`, any number `k` of outputs; the book's case is `k = s + 1`), Theorem 25.1
 (`kalman_measurement_update`, wrapped by `measurement`),
-Corollary 25.2 (`kalman_measurement_update_optimal`, wrapped by `cor_measurement`) and
+Corollary 25.2 (`kalman_measurement_update_optimal`, wrapped by `cor_measurement`; its part
+(iii) is proved here directly, for any number `k` of outputs) and
 Proposition 25.5 (`kalman_time_update`, wrapped by `time`). Some parts get no theorem here:
 - of Definition 25.2, `x̂(t | s) = E[x(t) | Y_s]` and `Σ(t | s) = E[(x(t) - x̂)(x(t) - x̂)ᵀ]` are
   the definitions `condEst` and `condErrCov` (`rfl`); the definitions are tagged in
@@ -4618,11 +4524,7 @@ Proposition 25.5 (`kalman_time_update`, wrapped by `time`). Some parts get no th
   `x̃(t | t)` and `Y_t` is `gaussMarkov_error_indepFun_outStack` at `k = t + 1` (`Y_t` stacked;
   George's `IndepFun.outFun` passes to the tuple `(y(0), …, y(t))`);
 - of Proposition 25.5, `x̃(t+1 | t) ~ 𝒩(0, Σ(t+1 | t))` and its independence of `Y_t` are the
-  same two theorems at time `t + 1` and `k = t + 1`;
-- Corollary 25.2(iii) is chapter 24's Theorem 24.1 (`minVarianceLinearEstimator_errorCov_le_affine`
-  and `mse_minVarianceLinearEstimator`, George's `minVarianceLinearEstimator_spec`, wrapped by
-  `mvle`) applied to `x(t)` and `Y_t`, with `x̂(t | t)` affine in `Y_t` by
-  `gaussMarkov_condEst_ae_eq_batch`.
+  same two theorems at time `t + 1` and `k = t + 1`.
 
 Conventions: the probability space is `(Ω, volume)`; the model is `IsGaussMarkov W V μ₀ Σ₀ x₀ w v`
 with states `x = gmState A B u x₀ w` and outputs `y = gmOutput C x v`; `x̂(t | k-1)` is
@@ -5344,7 +5246,7 @@ theorem gaussMarkov_condErrCov_measurementUpdate_posDef
     let Λ := condErrCov x y t (t + 1)
     S.PosDef → Λ.PosDef := by
   intro _ _ _ _ hS
-  exact ((kalman_measurement_update_optimal A B C W V μ₀ S₀ u x₀ w v hgm t).2.1 hS).1
+  exact ((kalman_measurement_update_optimal A B C W V μ₀ S₀ u x₀ w v hgm t).2 hS).1
 
 -- The information form of the measurement update
 /-- In the linear Gauss–Markov model, for every `t`, if `Σ = Σ(t | t-1) > 0` then
@@ -5387,7 +5289,7 @@ theorem gaussMarkov_condErrCov_measurementUpdate_inv [IsProbabilityMeasure (volu
     let Λ := condErrCov x y t (t + 1)
     S.PosDef → Λ⁻¹ = S⁻¹ + Cᵀ * V⁻¹ * C := by
   intro _ _ _ _ hS
-  exact ((kalman_measurement_update_optimal A B C W V μ₀ S₀ u x₀ w v hgm t).2.1 hS).2.1
+  exact ((kalman_measurement_update_optimal A B C W V μ₀ S₀ u x₀ w v hgm t).2 hS).2.1
 
 -- The gain from the filtered error covariance
 /-- In the linear Gauss–Markov model, for every `t`, if `Σ = Σ(t | t-1) > 0` then the gain
@@ -5431,7 +5333,183 @@ theorem gaussMarkov_kfGain_eq_condErrCov_mul [IsProbabilityMeasure (volume : Mea
     let Λ := condErrCov x y t (t + 1)
     S.PosDef → kfGain C V S = Λ * Cᵀ * V⁻¹ := by
   intro _ _ _ _ hS
-  exact ((kalman_measurement_update_optimal A B C W V μ₀ S₀ u x₀ w v hgm t).2.1 hS).2.2
+  exact ((kalman_measurement_update_optimal A B C W V μ₀ S₀ u x₀ w v hgm t).2 hS).2.2
+
+-- The estimate is an affine function of the outputs
+/-- In the linear Gauss–Markov model, for every `t` and `k`, with `Y` the first `k` outputs
+stacked (`outStack`), the estimate `x̂(t | k-1)` is almost everywhere an affine function `LY + b`
+of `Y`; at `k = t + 1` this is `x̂(t | t)` and `Y = Y_t`.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Corollary 25.2. -/
+@[blueprint "thm:gaussMarkov-condEst-ae-eq-affine"
+  (title := "The estimate is an affine function of the outputs")
+  (latexEnv := "corollary")
+  (statement := /-- Let $(\Omega, P)$ be a probability space, $A \in \mathbb{R}^{n\times n}$,
+    $B \in \mathbb{R}^{n\times m}$, $C \in \mathbb{R}^{p\times n}$, $W \in \mathbb{R}^{n\times n}$,
+    $V \in \mathbb{R}^{p\times p}$, $\mu_0 \in \mathbb{R}^n$, $\Sigma_0 \in \mathbb{R}^{n\times n}$
+    and $u(0), u(1), \ldots \in \mathbb{R}^m$, and let $x(0)$, $w(0), w(1), \ldots$ and
+    $v(0), v(1), \ldots$ form a linear Gauss--Markov model with these data
+    (\cref{def:isGaussMarkov}), with states $x(t)$ (\cref{def:gmState}) and outputs
+    $y(t) = Cx(t) + v(t)$ (\cref{def:gmOutput}). Let $t, k \ge 0$ and let
+    $Y \in \mathbb{R}^{kp}$ be the outputs $y(0), \dots, y(k-1)$ stacked into one vector
+    (\cref{def:outStack}). Then there are $L \in \mathbb{R}^{n\times kp}$ and
+    $b \in \mathbb{R}^n$ such that the estimate of $x(t)$ from these outputs
+    (\cref{def:condEst}) is
+    \[
+    \hat x(t\mid k-1) = LY + b \quad \text{almost surely.}
+    \]
+    For $k = t + 1$ this says that $\hat x(t\mid t)$ is a linear estimate of $x(t)$ from
+    $Y_t$.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Corollary~25.2.
+  -/)
+  (proof := /-- Take $L = \Sigma_{x(t)Y}\Sigma_Y^{-1}$ and $b = \mu_x(t) - L\mu_Y$ in
+    \cref{thm:gaussMarkov-condEst-ae-eq-batch}. -/)]
+theorem gaussMarkov_condEst_ae_eq_affine [IsProbabilityMeasure (volume : Measure Ω)]
+    (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
+    (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ)
+    (S₀ : Matrix (Fin n) (Fin n) ℝ) (u : ℕ → Fin m → ℝ) (x₀ : Ω → Fin n → ℝ)
+    (w : ℕ → Ω → Fin n → ℝ) (v : ℕ → Ω → Fin p → ℝ) (hgm : IsGaussMarkov W V μ₀ S₀ x₀ w v)
+    (t k : ℕ) :
+    let x := gmState A B u x₀ w
+    let y := gmOutput C x v
+    let Y := outStack y k
+    ∃ (L : Matrix (Fin n) (Fin (k * p)) ℝ) (b : Fin n → ℝ),
+      condEst x y t k =ᵐ[volume] fun ω => L *ᵥ Y ω + b := by
+  intro x y Y
+  obtain ⟨c, L, hce, -⟩ := gm_err A B C W V μ₀ S₀ u x₀ w v hgm t k
+  exact ⟨L, c, by filter_upwards [hce] with ω h; rw [h, add_comm]⟩
+
+-- The estimate has minimum variance among affine estimates
+/-- In the linear Gauss–Markov model, for every `t` and `k`, with `Y` the first `k` outputs
+stacked (`outStack`), the error covariance `Λ = Σ(t | k-1)` is at most the error second-moment
+matrix of every affine estimate `LY + b` of `x(t)`:
+`Λ ≤ E[(x(t) - LY - b)(x(t) - LY - b)ᵀ]` (Loewner order). At `k = t + 1`, `Λ = Σ(t | t)`.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Corollary 25.2. -/
+@[blueprint "thm:gaussMarkov-condErrCov-le-secondMomentMat-affine"
+  (title := "The estimate has minimum variance among linear estimates")
+  (latexEnv := "corollary")
+  (statement := /-- Let $(\Omega, P)$ be a probability space, $A \in \mathbb{R}^{n\times n}$,
+    $B \in \mathbb{R}^{n\times m}$, $C \in \mathbb{R}^{p\times n}$, $W \in \mathbb{R}^{n\times n}$,
+    $V \in \mathbb{R}^{p\times p}$, $\mu_0 \in \mathbb{R}^n$, $\Sigma_0 \in \mathbb{R}^{n\times n}$
+    and $u(0), u(1), \ldots \in \mathbb{R}^m$, and let $x(0)$, $w(0), w(1), \ldots$ and
+    $v(0), v(1), \ldots$ form a linear Gauss--Markov model with these data
+    (\cref{def:isGaussMarkov}), with states $x(t)$ (\cref{def:gmState}) and outputs
+    $y(t) = Cx(t) + v(t)$ (\cref{def:gmOutput}). Let $t, k \ge 0$, let
+    $Y \in \mathbb{R}^{kp}$ be the outputs $y(0), \dots, y(k-1)$ stacked into one vector
+    (\cref{def:outStack}), and let $\Lambda = \Sigma(t\mid k-1)$ (\cref{def:condErrCov}). For
+    every $L \in \mathbb{R}^{n\times kp}$ and $b \in \mathbb{R}^n$,
+    \[
+    \Lambda \le \mathbb{E}\bigl[(x(t) - LY - b)(x(t) - LY - b)^{\mathsf{T}}\bigr]
+    \]
+    (\cref{def:secondMomentMat}). For $k = t + 1$, together with
+    \cref{thm:gaussMarkov-condEst-ae-eq-affine}, this says that $\hat x(t\mid t)$ is the
+    minimum-variance linear estimate of $x(t)$ from $Y_t$.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Corollary~25.2.
+  -/)
+  (proof := /-- By \cref{thm:gaussMarkov-condEst-ae-eq-batch} the error
+    $\varepsilon = x(t) - \hat x(t\mid k-1)$ is almost surely $x(t) - cY - d$ for some $c$, $d$;
+    it has mean $0$, covariance $\Lambda$, and is uncorrelated with $Y$. Write
+    $x(t) - LY - b = \varepsilon + \delta$ with $\delta = (c - L)Y + (d - b)$, an affine function
+    of $Y$, so $\varepsilon$ and $\delta$ are uncorrelated. The second-moment matrix of
+    $\varepsilon + \delta$ is then
+    $\Lambda + \operatorname{cov}(\delta) + \mathbb{E}[\delta]\mathbb{E}[\delta]^{\mathsf{T}}
+    \ge \Lambda$. -/)]
+theorem gaussMarkov_condErrCov_le_secondMomentMat_affine
+    [IsProbabilityMeasure (volume : Measure Ω)]
+    (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
+    (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ)
+    (S₀ : Matrix (Fin n) (Fin n) ℝ) (u : ℕ → Fin m → ℝ) (x₀ : Ω → Fin n → ℝ)
+    (w : ℕ → Ω → Fin n → ℝ) (v : ℕ → Ω → Fin p → ℝ) (hgm : IsGaussMarkov W V μ₀ S₀ x₀ w v)
+    (t k : ℕ) (L : Matrix (Fin n) (Fin (k * p)) ℝ) (b : Fin n → ℝ) :
+    let x := gmState A B u x₀ w
+    let y := gmOutput C x v
+    let Y := outStack y k
+    let Λ := condErrCov x y t k
+    (secondMomentMat (fun ω => x t ω - (L *ᵥ Y ω + b)) - Λ).PosSemidef := by
+  intro x y Y Λ
+  obtain ⟨c, L₀, -, hfmε, hmε, hcrε, hcovε, -⟩ := gm_err A B C W V μ₀ S₀ u x₀ w v hgm t k
+  obtain ⟨K, Ξ, hΞ, -, hya, -, -⟩ := gm_affine_stack A B C W V μ₀ S₀ u x₀ w v hgm k
+  have hY := (IsAffineIn.outStack hya (k := k) (Nat.le_succ k)).hasFiniteSecondMoments hΞ
+  set ε : Ω → Fin n → ℝ := fun ω => x t ω - (c + L₀ *ᵥ Y ω) with hεdef
+  set d : Ω → Fin n → ℝ := fun ω => (L₀ - L) *ᵥ Y ω + (c - b) with hd
+  have hfd : HasFiniteSecondMoments d := hY.affine _ _
+  have hsplit : (fun ω => x t ω - (L *ᵥ Y ω + b)) = fun ω => ε ω + d ω := by
+    funext ω; simp only [ε, d, Matrix.sub_mulVec]; abel
+  have hεd : crossCovMat ε d = 0 := by
+    rw [crossCovMat_affine_right hfmε hY, hcrε, Matrix.zero_mul]
+  have hdε : crossCovMat d ε = 0 := by
+    rw [crossCovMat_affine_left hY hfmε, crossCovMat_comm, hcrε, transpose_zero, Matrix.mul_zero]
+  have hsm := secondMomentMat_eq_covMat_add (hfmε.add' hfd)
+  rw [hsplit, hsm, covMat_add' hfmε hfd, hεd, hdε, meanVec_add' hfmε hfd, hmε, zero_add, hcovε]
+  have hpsd : (covMat d + vecMulVec (meanVec d) (meanVec d)).PosSemidef :=
+    (covMat_posSemidef hfd).add (by simpa using posSemidef_vecMulVec_self_star (meanVec d))
+  convert hpsd using 1
+  abel
+
+-- The mean-square error of the estimate is the trace of its error covariance
+/-- In the linear Gauss–Markov model, for every `t` and `k`, the mean-square error of the
+estimate `x̂(t | k-1)` is the trace of its error covariance:
+`E[(x(t) - x̂(t | k-1))ᵀ(x(t) - x̂(t | k-1))] = tr Σ(t | k-1)`. At `k = t + 1` this is
+`tr Σ(t | t)`.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Corollary 25.2. -/
+@[blueprint "thm:gaussMarkov-integral-error-dotProduct-eq-trace"
+  (title := "The mean-square error of the estimate")
+  (latexEnv := "corollary")
+  (statement := /-- Let $(\Omega, P)$ be a probability space, $A \in \mathbb{R}^{n\times n}$,
+    $B \in \mathbb{R}^{n\times m}$, $C \in \mathbb{R}^{p\times n}$, $W \in \mathbb{R}^{n\times n}$,
+    $V \in \mathbb{R}^{p\times p}$, $\mu_0 \in \mathbb{R}^n$, $\Sigma_0 \in \mathbb{R}^{n\times n}$
+    and $u(0), u(1), \ldots \in \mathbb{R}^m$, and let $x(0)$, $w(0), w(1), \ldots$ and
+    $v(0), v(1), \ldots$ form a linear Gauss--Markov model with these data
+    (\cref{def:isGaussMarkov}), with states $x(t)$ (\cref{def:gmState}) and outputs
+    $y(t) = Cx(t) + v(t)$ (\cref{def:gmOutput}). For every $t, k \ge 0$ the estimate
+    $\hat x(t\mid k-1)$ of $x(t)$ from $y(0), \dots, y(k-1)$ (\cref{def:condEst}) has
+    mean-square error
+    \[
+    \mathbb{E}\bigl[(x(t) - \hat x(t\mid k-1))^{\mathsf{T}}(x(t) - \hat x(t\mid k-1))\bigr] =
+    \operatorname{tr}\Sigma(t\mid k-1)
+    \]
+    (\cref{def:condErrCov}). For $k = t + 1$ the mean-square error of $\hat x(t\mid t)$ is
+    $\operatorname{tr}\Sigma(t\mid t)$.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Corollary~25.2.
+  -/)
+  (proof := /-- The error $x(t) - \hat x(t\mid k-1)$ has finite second moments: by
+    \cref{thm:gaussMarkov-condEst-ae-eq-batch} it is almost surely an affine function of the
+    Gaussian vectors $x(t)$ and $Y$. Its second-moment matrix is $\Sigma(t\mid k-1)$, so
+    \cref{thm:integral-dotProduct-mulVec-eq-trace-mul-secondMomentMat} with $P = I$ gives the
+    claim. -/)]
+theorem gaussMarkov_integral_error_dotProduct_eq_trace
+    [IsProbabilityMeasure (volume : Measure Ω)]
+    (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ)
+    (W : Matrix (Fin n) (Fin n) ℝ) (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ)
+    (S₀ : Matrix (Fin n) (Fin n) ℝ) (u : ℕ → Fin m → ℝ) (x₀ : Ω → Fin n → ℝ)
+    (w : ℕ → Ω → Fin n → ℝ) (v : ℕ → Ω → Fin p → ℝ) (hgm : IsGaussMarkov W V μ₀ S₀ x₀ w v)
+    (t k : ℕ) :
+    let x := gmState A B u x₀ w
+    let y := gmOutput C x v
+    ∫ ω, (x t ω - condEst x y t k ω) ⬝ᵥ (x t ω - condEst x y t k ω) =
+      (condErrCov x y t k).trace := by
+  intro x y
+  obtain ⟨c, L, hce, hfmε, -⟩ := gm_err A B C W V μ₀ S₀ u x₀ w v hgm t k
+  have herr : (fun ω => x t ω - condEst x y t k ω) =ᵐ[volume]
+      fun ω => x t ω - (c + L *ᵥ outStack y k ω) := by
+    filter_upwards [hce] with ω h; rw [h]
+  have hfe : HasFiniteSecondMoments (fun ω => x t ω - condEst x y t k ω) :=
+    fun i => (hfmε i).ae_eq (by filter_upwards [herr] with ω h; rw [h])
+  have hq := integral_dotProduct_mulVec_eq_trace_mul_secondMomentMat _ hfe 1
+  simp only [one_mulVec, Matrix.one_mul] at hq
+  rw [hq]
+  rfl
 
 /-! ### The time update (Proposition 25.5) -/
 
@@ -5584,7 +5662,8 @@ attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebr
 recursion, the Joseph form, the observer form, the innovations)
 
 Each theorem below is one part of one of George's results above, stated as he states it and
-proved from it: Theorem 25.2 (`kalman_filter`, wrapped by `filter`), Proposition 25.6
+proved from it: Theorem 25.2 (`kalman_filter`, wrapped by `filter`, and George's helper
+`condEst_mmse`), Proposition 25.6
 (`kalman_riccati_recursion`, wrapped by `riccati`), Lemma 25.2 (`kfRic_joseph_form`, wrapped by
 `joseph`), Proposition 25.7 (`kalman_filter_observer_form`, wrapped by `observer`) and
 Proposition 25.8 (`kalman_innovations`, wrapped by `innovations`).
@@ -5593,9 +5672,8 @@ Not restated here:
 - Theorem 25.2: the initialization `x̂(0 | -1) = μ₀`, `Σ(0 | -1) = Σ₀` of the recursion is the
   definition of `kfPred` at `0`; the statements at `t + 1` (`x̂(t+1 | t) = E[x(t+1) | Y_t]` a.e.
   and its covariance) are `condEst_ae_eq_kfPred_fst` and `kfPred_snd_eq_condErrCov` at `t + 1`;
-  the two minimum mean-square error statements are Theorem 24.5 (chapter 24 `condmean`, George's
-  `condExp_isMMSEEstimator`, part `exists_isMMSEEstimator_ae_eq_condExp`) applied to
-  `x(t)`, `x(t+1)` and `Y_t`.
+  the two minimum mean-square error statements are both `condEst_mmse` (any number of outputs)
+  at `k = t + 1`, with `s = t` and `s = t + 1`.
 - Proposition 25.6: `Σ_0 = Σ₀` is the definition of `kfPred` at `0`; the explicit form
   `Σ_{t+1} = AΣ_tAᵀ + W - AΣ_tCᵀ(CΣ_tCᵀ + V)⁻¹CΣ_tAᵀ` is `kfPred_snd_succ` with `kfRic`
   unfolded; `Σ(t | t) = Σ_t - Σ_tCᵀ(CΣ_tCᵀ + V)⁻¹CΣ_t` is the definition of `kfFilt` and `kfGain`.
@@ -5803,6 +5881,94 @@ theorem kfFilt_snd_eq_condErrCov [IsProbabilityMeasure (volume : Measure Ω)]
     (kfFilt A B C W V u μ₀ S₀ yv t).2 = condErrCov x y t (t + 1) :=
   ((kalman_filter A B C W V μ₀ S₀ u x₀ w v hgm).2 t).2.2.2.1 yv
 
+-- The conditional mean has the least mean-square error
+/-- In the linear Gauss–Markov model, for every `s` and `k`, the estimate
+`x̂(s | k-1) = E[x(s) | y(0), …, y(k-1)]` has the least mean-square error among all estimates
+`g(y(0), …, y(k-1))` with `g` measurable and `E[(x(s) - g(…))ᵀ(x(s) - g(…))] < ∞`. At `k = t + 1`
+and `s = t`, `s = t + 1` these are the filtered estimate `x̂(t | t)` and the prediction
+`x̂(t+1 | t)` of the Kalman filter.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Theorem 25.2. -/
+@[blueprint "thm:condEst-mmse"
+  (title := "The Kalman filter estimates have the least mean-square error")
+  (statement := /-- Let $\Omega$ be a probability space, $A \in \mathbb{R}^{n\times n}$,
+    $B \in \mathbb{R}^{n\times m}$, $C \in \mathbb{R}^{p\times n}$, and let $x(0)$,
+    $w(0), w(1), \ldots$ and $v(0), v(1), \ldots$ be the random data of a linear Gauss--Markov
+    model with parameters $W$, $V$, $\mu_0$, $\Sigma_0$ (\cref{def:isGaussMarkov}). Let
+    $u : \mathbb{N} \to \mathbb{R}^m$ be a deterministic input, $x(t)$ the states
+    (\cref{def:gmState}) and $y(t) = Cx(t) + v(t)$ the outputs (\cref{def:gmOutput}). Let
+    $s, k \in \mathbb{N}$ and let $\hat x(s \mid k-1) = \mathbb{E}[x(s) \mid y(0), \dots,
+    y(k-1)]$ (\cref{def:condEst}). For every measurable
+    $g : (\mathbb{R}^p)^k \to \mathbb{R}^n$ such that
+    $\bigl(x(s) - g(y(0), \dots, y(k-1))\bigr)^{\mathsf{T}}\bigl(x(s) - g(y(0), \dots,
+    y(k-1))\bigr)$ is integrable,
+    \[
+    \mathbb{E}\bigl[(x(s) - \hat x(s \mid k-1))^{\mathsf{T}}(x(s) - \hat x(s \mid k-1))\bigr]
+    \le \mathbb{E}\bigl[(x(s) - g(y(0), \dots, y(k-1)))^{\mathsf{T}}(x(s) - g(y(0), \dots,
+    y(k-1)))\bigr] .
+    \]
+    In particular, for $k = t + 1$, the filtered estimate $\hat x(t \mid t)$
+    (\cref{thm:condEst-ae-eq-kfFilt-fst}) and the prediction $\hat x(t+1 \mid t)$
+    (\cref{thm:condEst-ae-eq-kfPred-fst}) are the minimum mean-square error estimates of $x(t)$
+    and $x(t+1)$ over all functions of $Y_t = (y(0), \dots, y(t))$.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Theorem~25.2.
+  -/)
+  (proof := /-- The state $x(s)$ and the stacked outputs $Y$ of $y(0), \dots, y(k-1)$ are
+    affine functions of the Gaussian primitives, so they are measurable with finite second
+    moments. By \cref{thm:exists-isMMSEEstimator-ae-eq-condExp} there is a function
+    $\varphi^\star$ with $\varphi^\star(Y) = \mathbb{E}[x(s) \mid Y] = \hat x(s \mid k-1)$
+    almost surely that is an MMSE estimator of $x(s)$ from $Y$. The $\sigma$-algebras of $Y$
+    and of $(y(0), \dots, y(k-1))$ coincide, and $g(y(0), \dots, y(k-1))$ is the measurable
+    function $g$ composed with the unstacking of $Y$; so the mean-square error of
+    $\hat x(s \mid k-1)$ is at most that of $g$. -/)]
+theorem condEst_mmse [IsProbabilityMeasure (volume : Measure Ω)] (A : Matrix (Fin n) (Fin n) ℝ)
+    (B : Matrix (Fin n) (Fin m) ℝ) (C : Matrix (Fin p) (Fin n) ℝ) (W : Matrix (Fin n) (Fin n) ℝ)
+    (V : Matrix (Fin p) (Fin p) ℝ) (μ₀ : Fin n → ℝ) (S₀ : Matrix (Fin n) (Fin n) ℝ)
+    (u : ℕ → Fin m → ℝ) (x₀ : Ω → Fin n → ℝ) (w : ℕ → Ω → Fin n → ℝ) (v : ℕ → Ω → Fin p → ℝ)
+    (hgm : IsGaussMarkov W V μ₀ S₀ x₀ w v) (s k : ℕ) :
+    let x := gmState A B u x₀ w
+    let y := gmOutput C x v
+    ∀ g : (Fin k → Fin p → ℝ) → Fin n → ℝ, Measurable g →
+      Integrable (fun ω => (x s ω - g (fun i => y i ω)) ⬝ᵥ (x s ω - g (fun i => y i ω))) →
+      ∫ ω, (x s ω - condEst x y s k ω) ⬝ᵥ (x s ω - condEst x y s k ω) ≤
+        ∫ ω, (x s ω - g (fun i => y i ω)) ⬝ᵥ (x s ω - g (fun i => y i ω)) := by
+  intro x y g hg hint
+  obtain ⟨K, Ξ, hΞ, hxa, hya, -, -⟩ := gm_affine_stack A B C W V μ₀ S₀ u x₀ w v hgm (s + k)
+  have hx := (hxa s (by omega)).hasFiniteSecondMoments hΞ
+  have hY := (IsAffineIn.outStack hya (k := k) (by omega)).hasFiniteSecondMoments hΞ
+  obtain ⟨hxm, -, hYm⟩ := gm_measurable hgm A B C u
+  obtain ⟨φs, hφce, hφ⟩ :=
+    exists_isMMSEEstimator_ae_eq_condExp (x s) (outStack y k) hx hY (hxm s) (hYm k)
+  obtain ⟨hYf, hunm⟩ := outFun_eq_comp_outStack y k
+  have hsym : ∀ a b : Fin n → ℝ, (a - b) ⬝ᵥ (a - b) = (b - a) ⬝ᵥ (b - a) := by
+    intro a b; rw [← neg_sub, neg_dotProduct, dotProduct_neg, neg_neg]
+  have hgy : ∀ ω, g (fun i => y i ω) =
+      (g ∘ fun F (i : Fin k) (l : Fin p) => F (finProdFinEquiv (i, l))) (outStack y k ω) :=
+    fun ω => congrArg g (congrFun hYf ω)
+  have hce : condEst x y s k =
+      volume[x s | MeasurableSpace.comap (outStack y k) inferInstance] := by
+    simp only [condEst]; rw [outSigma_eq_comap_outStack]
+  have h1 : mse (g ∘ fun F (i : Fin k) (l : Fin p) => F (finProdFinEquiv (i, l))) (x s)
+      (outStack y k) = ∫ ω, (x s ω - g (fun i => y i ω)) ⬝ᵥ (x s ω - g (fun i => y i ω)) := by
+    unfold mse; congr 1; funext ω; rw [hsym, hgy]
+  have h2 : mse φs (x s) (outStack y k) =
+      ∫ ω, (x s ω - condEst x y s k ω) ⬝ᵥ (x s ω - condEst x y s k ω) := by
+    unfold mse
+    refine integral_congr_ae ?_
+    filter_upwards [hφce] with ω h
+    rw [h, hsym, hce]
+  have hint' : Integrable fun ω =>
+      ((g ∘ fun F (i : Fin k) (l : Fin p) => F (finProdFinEquiv (i, l))) (outStack y k ω) - x s ω)
+        ⬝ᵥ ((g ∘ fun F (i : Fin k) (l : Fin p) => F (finProdFinEquiv (i, l))) (outStack y k ω)
+          - x s ω) := by
+    refine hint.congr (ae_of_all _ fun ω => ?_)
+    simp only; rw [hsym, hgy]
+  rw [← h1, ← h2]
+  exact hφ.2.2 _ (hg.comp hunm) hint'
+
 -- The conditional law of the state given the outputs so far
 /-- In the linear Gauss–Markov model, for every `t`, the conditional distribution of `x(t)` given
 `Y_t = (y(0), …, y(t)) = c` is `𝒩(x̂(t | t), Σ(t | t))` (`gaussianMeasurePSD`) for almost every
@@ -5856,7 +6022,7 @@ theorem condDistrib_ae_eq_kfFilt [IsProbabilityMeasure (volume : Measure Ω)]
     condDistrib (x t) (fun ω (i : Fin (t + 1)) => y i ω) volume
       =ᵐ[volume.map (fun ω (i : Fin (t + 1)) => y i ω)]
         (fun c => gaussianMeasurePSD (kf (ext c) t).1 (kf (ext c) t).2) :=
-  ((kalman_filter A B C W V μ₀ S₀ u x₀ w v hgm).2 t).2.2.2.2.2.2.2.2.1
+  ((kalman_filter A B C W V μ₀ S₀ u x₀ w v hgm).2 t).2.2.2.2.2.2.1
 
 -- The conditional law of the next state given the outputs so far
 /-- In the linear Gauss–Markov model, for every `t`, the conditional distribution of `x(t+1)`
@@ -5910,7 +6076,7 @@ theorem condDistrib_succ_ae_eq_kfPred [IsProbabilityMeasure (volume : Measure Ω
     condDistrib (x (t + 1)) (fun ω (i : Fin (t + 1)) => y i ω) volume
       =ᵐ[volume.map (fun ω (i : Fin (t + 1)) => y i ω)]
         (fun c => gaussianMeasurePSD (kp (ext c) (t + 1)).1 (kp (ext c) (t + 1)).2) :=
-  ((kalman_filter A B C W V μ₀ S₀ u x₀ w v hgm).2 t).2.2.2.2.2.2.2.2.2
+  ((kalman_filter A B C W V μ₀ S₀ u x₀ w v hgm).2 t).2.2.2.2.2.2.2
 
 /-! ### The Riccati recursion of the filter (Proposition 25.6) -/
 
