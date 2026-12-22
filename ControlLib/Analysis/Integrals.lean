@@ -578,6 +578,111 @@ lemma tendsto_integral_average_atTop_zero {f a b : ℝ → ℝ}
       _ = f (a η) * (b η - a η) := by
           rw [intervalIntegral.integral_const_eq]; ring
 
+/-- **Barbalat's lemma.** If `f` is uniformly continuous on `[a, ∞)` and its integral from `a`
+to `t` has a limit as `t → ∞`, then `f t → 0`.
+
+Reference: Khalil, *Nonlinear Systems* (3rd ed.), Lemma 8.2. -/
+@[blueprint "lem:barbalat"
+  (title := "Barbalat's lemma")
+  (latexEnv := "lemma")
+  (statement := /-- Let $E$ be a Banach space and let $f : \mathbb{R} \to E$ be uniformly
+    continuous on $[a, \infty)$. If $\int_a^t f(\tau)\,\mathrm{d}\tau$ has a limit as
+    $t \to \infty$, then $f(t) \to 0$ as $t \to \infty$.
+
+    Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), Lemma 8.2. -/)
+  (proof := /-- Fix $\varepsilon > 0$ and take $\delta > 0$ with
+    $\|f(s) - f(t)\| \le \varepsilon / 3$ whenever $s, t \ge a$ and $|s - t| \le \delta$. The
+    integral of $f$ over $[t, t + \delta]$ is the difference of two integrals from $a$ with the
+    same limit, so its norm is below $\delta \varepsilon / 3$ for large $t$. Since
+    \[
+      \delta f(t) = \int_t^{t + \delta} f(\tau)\,\mathrm{d}\tau
+        + \int_t^{t + \delta} \bigl(f(t) - f(\tau)\bigr)\,\mathrm{d}\tau
+    \]
+    and the second integral has norm at most $\delta \varepsilon / 3$, it follows that
+    $\|f(t)\| < 2 \varepsilon / 3$ for large $t$. -/)]
+theorem barbalat {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+    {f : ℝ → E} {a : ℝ} {L : E} (hf : UniformContinuousOn f (Ici a))
+    (hL : Tendsto (fun t ↦ ∫ τ in a..t, f τ) atTop (𝓝 L)) :
+    Tendsto f atTop (𝓝 0) := by
+  have hcont : ContinuousOn f (Ici a) := hf.continuousOn
+  -- `f` is integrable on every interval inside `[a, ∞)`
+  have hI : ∀ x y, a ≤ x → x ≤ y → IntervalIntegrable f volume x y :=
+    fun x y hx hxy =>
+      (hcont.mono fun s (hs : s ∈ Icc x y) => hx.trans hs.1).intervalIntegrable_of_Icc hxy
+  rw [Metric.tendsto_nhds]
+  intro ε hε
+  -- Step 1: uniform continuity gives a window length `δ`
+  obtain ⟨δ, hδ, hfδ⟩ := Metric.uniformContinuousOn_iff_le.1 hf (ε / 3) (by positivity)
+  -- Step 2: the integral over `[t, t + δ]` tends to zero
+  have hwin :
+      Tendsto (fun t ↦ (∫ τ in a..(t + δ), f τ) - ∫ τ in a..t, f τ) atTop (𝓝 (L - L)) :=
+    (hL.comp (tendsto_atTop_add_const_right _ δ tendsto_id)).sub hL
+  rw [sub_self] at hwin
+  filter_upwards [Metric.tendsto_nhds.1 hwin (δ * (ε / 3)) (by positivity),
+    eventually_ge_atTop a] with t ht hta
+  have e : t + δ - t = δ := by ring
+  have hsub : (∫ τ in a..(t + δ), f τ) - ∫ τ in a..t, f τ = ∫ τ in t..(t + δ), f τ :=
+    intervalIntegral.integral_interval_sub_left (hI a (t + δ) le_rfl (by linarith))
+      (hI a t le_rfl hta)
+  rw [dist_zero_right, hsub] at ht
+  -- Step 3: `δ • f t` is the window integral plus an error term
+  have hsplit :
+      ∫ τ in t..(t + δ), (f t - f τ) = (t + δ - t) • f t - ∫ τ in t..(t + δ), f τ := by
+    rw [intervalIntegral.integral_sub intervalIntegrable_const (hI t (t + δ) hta (by linarith)),
+      intervalIntegral.integral_const]
+  have key : δ • f t = (∫ τ in t..(t + δ), f τ) + ∫ τ in t..(t + δ), (f t - f τ) := by
+    rw [hsplit, e]; abel
+  -- Step 4: the error term is small because `f` changes little over the window
+  have hbound : ‖∫ τ in t..(t + δ), (f t - f τ)‖ ≤ ε / 3 * |t + δ - t| := by
+    apply intervalIntegral.norm_integral_le_of_norm_le_const
+    intro x hx
+    rw [Set.uIoc_of_le (by linarith)] at hx
+    rw [← dist_eq_norm]
+    apply hfδ t hta x (hta.trans hx.1.le)
+    rw [Real.dist_eq, abs_sub_comm, abs_of_nonneg (by linarith [hx.1])]
+    linarith [hx.2]
+  rw [e, abs_of_pos hδ] at hbound
+  -- Step 5: combine
+  have htri := norm_add_le (∫ τ in t..(t + δ), f τ) (∫ τ in t..(t + δ), (f t - f τ))
+  rw [← key, norm_smul, Real.norm_of_nonneg hδ.le] at htri
+  have hnorm : δ * ‖f t‖ < δ * (2 * ε / 3) := by linarith
+  rw [dist_zero_right]
+  have := lt_of_mul_lt_mul_left hnorm hδ.le
+  linarith
+
+/-- **Barbalat's lemma, derivative form.** If `g` has a limit at infinity and its derivative is
+uniformly continuous on `[a, ∞)`, then the derivative tends to zero.
+
+Reference: Slotine and Li, *Applied Nonlinear Control* (1991), Lemma 4.2. -/
+@[blueprint "lem:barbalat-deriv"
+  (title := "Barbalat's lemma, derivative form")
+  (latexEnv := "lemma")
+  (statement := /-- Let $E$ be a Banach space and let $g : \mathbb{R} \to E$ have a right
+    derivative $g'(t)$ within $[a, \infty)$ at every $t \ge a$. If $g(t)$ has a limit as
+    $t \to \infty$ and $g'$ is uniformly continuous on $[a, \infty)$, then $g'(t) \to 0$ as
+    $t \to \infty$.
+
+    Reference: Slotine and Li, \emph{Applied Nonlinear Control} (1991), Lemma 4.2. -/)
+  (proof := /-- For $t \ge a$ the fundamental theorem of calculus gives
+    $\int_a^t g'(\tau)\,\mathrm{d}\tau = g(t) - g(a)$, which tends to $L - g(a)$. Barbalat's
+    lemma (\cref{lem:barbalat}) applies to $g'$. -/)]
+theorem barbalat_deriv {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+    {g g' : ℝ → E} {a : ℝ} {L : E}
+    (hg : ∀ t ∈ Ici a, HasDerivWithinAt g (g' t) (Ici a) t)
+    (hg' : UniformContinuousOn g' (Ici a)) (hL : Tendsto g atTop (𝓝 L)) :
+    Tendsto g' atTop (𝓝 0) := by
+  have hcont' : ContinuousOn g' (Ici a) := hg'.continuousOn
+  refine barbalat (L := L - g a) hg' ?_
+  -- for `t ≥ a`, the integral of `g'` from `a` to `t` is `g t - g a`
+  have heq : (fun t ↦ g t - g a) =ᶠ[atTop] fun t ↦ ∫ τ in a..t, g' τ := by
+    filter_upwards [eventually_ge_atTop a] with t ht
+    symm
+    apply intervalIntegral.integral_eq_sub_of_hasDeriv_right_of_le ht
+    · exact fun x hx => (hg x hx.1).continuousWithinAt.mono Icc_subset_Ici_self
+    · exact fun x hx => (hg x hx.1.le).mono (Ioi_subset_Ici hx.1.le)
+    · exact (hcont'.mono fun s (hs : s ∈ Icc a t) => hs.1).intervalIntegrable_of_Icc ht
+  exact (hL.sub_const (g a)).congr' heq
+
 /-- **Translating an integral over a half-line**: `∫_a^∞ w(σ + c) dσ = ∫_{a+c}^∞ w`.  Lebesgue
 measure is translation invariant. -/
 @[blueprint "lem:setIntegral-Ioi-comp-add-right"
