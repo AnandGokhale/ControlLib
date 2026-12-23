@@ -10,7 +10,7 @@ If you use ControlLib in your research, please cite it as:
 ```bibtex
 @misc{AG-GJP-FB:26-ControlLib,
   author       = {Anand Gokhale and George J. Pappas and Francesco Bullo},
-  title        = {{ControlLib}: A Formal Library for Nonlinear Control Theory in {Lean 4}},
+  title        = {{ControlLib}: A Formal Library for Control Theory in {Lean 4}},
   year         = {2026},
   howpublished = {\url{https://github.com/AnandGokhale/ControlLib}},
   note         = {Version 1.0.0}
