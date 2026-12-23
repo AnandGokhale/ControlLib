@@ -179,6 +179,7 @@ public import ControlLib.LinearSystems.Stability.Discrete.Schur
 public import ControlLib.LinearSystems.StateFeedback
 public import ControlLib.LinearSystems.StochasticLQ
 public import ControlLib.LinearSystems.SystemModels
+public import ControlLib.LinearSystems.Witsenhausen
 public import ControlLib.MatrixAlgebra.BlockForms
 public import ControlLib.MatrixAlgebra.CayleyHamilton
 public import ControlLib.MatrixAlgebra.Complexify
