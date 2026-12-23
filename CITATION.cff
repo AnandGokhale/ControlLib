@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: "If you use this library in your research, please cite it as below."
 title: "ControlLib: A Formal Library for Nonlinear Control Theory in Lean 4"
-version: 0.1.0
-date-released: 2026-04-18
+version: 1.0.0
+date-released: 2026-12-22
 license: Apache-2.0
 repository-code: https://github.com/AnandGokhale/ControlLib
 url: https://anandgokhale.github.io/ControlLib/
@@ -44,8 +44,8 @@ preferred-citation:
     - family-names: Bullo
       given-names: Francesco
       email: bullo@ucsb.edu
-  version: 0.1.0
-  date-released: 2026-04-18
+  version: 1.0.0
+  date-released: 2026-12-22
   license: Apache-2.0
   repository-code: https://github.com/AnandGokhale/ControlLib
   url: https://anandgokhale.github.io/ControlLib/
