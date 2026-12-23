@@ -1,17 +1,24 @@
 cff-version: 1.2.0
 message: "If you use this library in your research, please cite it as below."
-title: "ControlLib: A Formal Library for Nonlinear Control Theory in Lean 4"
-version: 0.1.0
-date-released: 2026-04-18
+title: "ControlLib: A Formal Library for Control Theory in Lean 4"
+version: 1.0.0
+date-released: 2026-12-22
 license: Apache-2.0
 repository-code: https://github.com/AnandGokhale/ControlLib
 url: https://anandgokhale.github.io/ControlLib/
 abstract: >
-  ControlLib is a Lean 4 / Mathlib library providing machine-checked
-  formalizations of core results in nonlinear control theory. It covers
-  comparison functions (class K, K∞, KL), Lyapunov stability theory for
-  autonomous and non-autonomous systems, LaSalle's invariance principle,
-  input-to-state stability building blocks, and related ODE results.
+  ControlLib is a Lean 4 / Mathlib library of machine-checked results in
+  control theory. It covers existence and uniqueness of solutions of
+  ordinary differential equations; comparison functions and Lyapunov
+  stability theory in continuous and discrete time, with LaSalle's
+  invariance principle, converse theorems, input-to-state stability and
+  Lyapunov's indirect method; linear systems, from solutions and stability
+  through controllability, observability, realization, state feedback,
+  observers and output regulation to linear quadratic regulation, the
+  Kalman filter and LQG control; and contraction theory, with
+  non-Euclidean norms and log norms, contracting, nonexpansive and
+  semicontracting systems, gradient and primal-dual dynamics, Lur'e
+  systems and recurrent neural networks.
 authors:
   - family-names: Gokhale
     given-names: Anand
@@ -30,11 +37,14 @@ keywords:
   - Lyapunov stability
   - comparison functions
   - nonlinear systems
+  - linear systems
+  - contraction theory
+  - optimal control
   - interactive theorem proving
   - mathlib
 preferred-citation:
   type: software
-  title: "ControlLib: A Formal Library for Nonlinear Control Theory in Lean 4"
+  title: "ControlLib: A Formal Library for Control Theory in Lean 4"
   authors:
     - family-names: Gokhale
       given-names: Anand
@@ -44,8 +54,8 @@ preferred-citation:
     - family-names: Bullo
       given-names: Francesco
       email: bullo@ucsb.edu
-  version: 0.1.0
-  date-released: 2026-04-18
+  version: 1.0.0
+  date-released: 2026-12-22
   license: Apache-2.0
   repository-code: https://github.com/AnandGokhale/ControlLib
   url: https://anandgokhale.github.io/ControlLib/

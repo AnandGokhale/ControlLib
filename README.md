@@ -10,10 +10,10 @@ If you use ControlLib in your research, please cite it as:
 ```bibtex
 @misc{AG-GJP-FB:26-ControlLib,
   author       = {Anand Gokhale and George J. Pappas and Francesco Bullo},
-  title        = {{ControlLib}: A Formal Library for Nonlinear Control Theory in {Lean 4}},
+  title        = {{ControlLib}: A Formal Library for Control Theory in {Lean 4}},
   year         = {2026},
   howpublished = {\url{https://github.com/AnandGokhale/ControlLib}},
-  note         = {Version 0.1.0}
+  note         = {Version 1.0.0}
 }
 ```
 
@@ -98,6 +98,10 @@ home_page/                               ← Jekyll scaffold for the project's h
 ```
 
 ## What's next
+
+After 1.0, the next step is one reorganization of the library at its current scale: files and
+folders regrouped by concept, and the blueprint restructured to match. It will rename and move
+declarations, so a project that builds on ControlLib should pin version 1.0 until then.
 
 `ControlLib/Stability/plan.md` is the maintained roadmap for the stability corner of
 the library. It records the autonomous and non-autonomous Lyapunov theory, LaSalle, and both
