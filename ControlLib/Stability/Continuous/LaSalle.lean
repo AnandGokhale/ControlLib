@@ -1205,13 +1205,13 @@ theorem unstable_of_neg_gradient
     (hHess : fderiv ℝ (gradient V) x_eq = Matrix.toEuclideanCLM (n := Fin n) (𝕜 := ℝ) Hess)
     (hneg : ∃ μ ∈ spectrum ℝ Hess, μ < 0) :
     (autonomousTI fun x => -gradient V x).Unstable x_eq := by
-  -- The Jacobian of the field `-∇V` at `x_eq` is `-Hess`.
-  refine unstable_of_exists_complex_eigenvalue_re_pos (-Hess)
-    (hV.gradient le_rfl).neg (by simp [hcrit]) (by rw [fderiv_fun_neg, hHess, map_neg]) ?_
-  -- A real eigenvector `w` of `Hess` for `μ < 0` is a complex eigenvector of `-Hess` for `-μ`.
   obtain ⟨μ, hμ, hμneg⟩ := hneg
   obtain ⟨w, hw, hHw⟩ := (Matrix.mem_spectrum_iff_exists_eigenpair Hess μ).1 hμ
-  refine ⟨(-μ : ℝ), fun i => (w i : ℂ), ?_, ?_, by simpa using hμneg⟩
+  -- The Jacobian of the field `-∇V` at `x_eq` is `-Hess`, and a real eigenvector `w` of `Hess`
+  -- for `μ < 0` is a complex eigenvector of `-Hess` for `-μ`.
+  refine unstable_of_exists_complex_eigenvalue_re_pos (-Hess)
+    (hV.gradient le_rfl).neg (by simp [hcrit]) (by rw [fderiv_fun_neg, hHess, map_neg])
+    (-μ : ℝ) (fun i => (w i : ℂ)) ?_ ?_ (by simpa using hμneg)
   · contrapose hw
     ext i
     simpa using congrFun hw i

@@ -32,7 +32,10 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), the comparison-function charac
   `‖x(t) - x_eq‖ ≤ α(‖x(t₀) - x_eq‖)` on every trajectory segment.
 * `exists_classLSingular_decayBound` — a uniform convergence time and a class `K` bound give a
   single decay envelope, a function of elapsed time alone bounding every trajectory from a ball.
-* `exists_decayBound_family` — the global version, a family of envelopes indexed by the radius.
+* `decayBound` — the global version, a family of envelopes indexed by the radius; it is positive
+  (`decayBound_pos`), antitone (`antitoneOn_decayBound`) and vanishing at `+∞`
+  (`tendsto_decayBound`) in elapsed time, monotone in the radius
+  (`monotoneOn_decayBound_add_one`), and bounds the trajectories (`norm_sub_le_decayBound`).
 * `stable_iff_classK`, `uniformlyStable_iff_classK` — stability is a class `K` bound for each
   initial time; uniform stability is one class `K` bound for all of them.
 * `uniformlyAsymptoticallyStable_iff_classKL`, `globallyUniformlyAsymptoticallyStable_iff_classKL`
@@ -49,7 +52,7 @@ characterization; Sontag's smoothing construction below builds it.
 
 Reference for the construction: Sontag, *Comments on integral variants of ISS* (1998).
 
-## The construction (private)
+## The construction
 
 `Tbar_fn sys x_eq η r` is the least delay `T` after which *every* trajectory starting within `r`
 of `x_eq` is inside the `η`-ball, as far as it is defined — the infimum of the `T`s that
@@ -505,88 +508,151 @@ private lemma HasUniformClassKInftyBound.toClassK {sys : ContinuousSystem E Unit
     sys.HasUniformClassKBound x_eq (mk_ClassK_from_KInfty α hb) :=
   fun t₀ ht₀ t₁ x hx _ t ht => h t₀ ht₀ t₁ x hx t ht
 
-/-- **Global uniform decay envelope.** Uniform convergence times from every ball together with a
-    uniform class `K∞` bound produce a family `U` of decay envelopes, indexed by the radius of
-    the ball the trajectory starts in: `U r` is positive, antitone and vanishing at `+∞`, the
-    family is monotone in `r`, and `U r (t - t₀)` bounds every trajectory starting within `r` of
-    `x_eq`.
-
-    The four shape conditions are exactly the hypotheses of
-    `ClassKLGlobal.exists_ge_min_of_decay`, which is what consumes this result.
+/-- **Global uniform decay envelope** at radius `r`: the inverse on `(0, ∞)` of an averaged
+    optimal convergence time from the `r`-ball. With uniform convergence times from every ball
+    and a uniform class `K∞` bound, `decayBound sys x_eq r (t - t₀)` bounds every trajectory
+    starting within `r` of `x_eq` (`norm_sub_le_decayBound`). Its construction is not exposed: it
+    is used through the five lemmas that follow.
 
     Reference: Khalil, *Nonlinear Systems* (3rd ed.), the comparison-function characterization
     (global case). -/
-@[blueprint "lem:continuousSystem-exists-decayBound-family"
+@[no_expose, blueprint "def:continuousSystem-decayBound"
   (title := "Global uniform decay envelope")
+  (statement := /-- With $\bar{T}(\eta, r)$ the smallest time after which every trajectory
+    starting within $r$ of $x_{\mathrm{eq}}$ is within $\eta$ of it, let
+    \[
+      W(r, \eta) = \frac{2}{\eta}\int_{\eta/2}^{\eta}
+        \Bigl[\bar{T}(s, r) + \frac{r}{\eta}\Bigr]\,ds.
+    \]
+    The \emph{global uniform decay envelope} at radius $r$ is the inverse $U(r, \cdot)$ on
+    $(0, \infty)$ of $W(r, \cdot)$.  Unlike the local case
+    (\cref{lem:continuousSystem-exists-classLSingular-decayBound}) no single envelope can serve
+    every initial state, so the radius remains a parameter.
+
+    Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), the comparison-function
+    characterization (global case). -/)]
+noncomputable def decayBound (sys : ContinuousSystem E Unit) (x_eq : E) (r : ℝ) : ℝ → ℝ :=
+  Function.invFunOn (W_fn sys x_eq r) (Set.Ioi 0)
+
+/-- The global decay envelope is positive at every positive radius and elapsed time. -/
+@[blueprint "lem:continuousSystem-decayBound-pos"
+  (title := "The global decay envelope is positive")
   (latexEnv := "lemma")
   (statement := /-- Suppose the trajectories of $s$ have a uniform convergence time from every
     ball (\cref{def:continuousSystem-hasUniformConvergenceTime}) and a uniform class
     $\mathcal{K}_{\infty}$ bound (\cref{def:continuousSystem-hasUniformClassKInftyBound}).  Then
-    there is a family $U : (0,\infty) \times (0,\infty) \to \mathbb{R}$ with
-    \begin{enumerate}
-      \item $U(r, s) > 0$ for all $r > 0$ and $s > 0$;
-      \item $U(r, \cdot)$ antitone on $(0,\infty)$ for each $r > 0$;
-      \item $U(r, s) \to 0$ as $s \to \infty$, for each $r > 0$;
-      \item $r \mapsto U(r+1, s)$ monotone on $[0,\infty)$ for each $s > 0$;
-      \item $\|x(t) - x_{\mathrm{eq}}\| \le U(r, t - t_{0})$ for every $r > 0$, every trajectory
-        on a segment $[t_0, t_1]$ with $t_0 \ge 0$ and $\|x(t_0) - x_{\mathrm{eq}}\| < r$, and
-        every $t \in (t_0, t_1]$.
-    \end{enumerate}
-    Conditions (1)--(4) are exactly the hypotheses of
-    \cref{lem:classKLGlobal-exists-ge-min-of-decay}; (5) is the decay bound.  Unlike the
-    local case (\cref{lem:continuousSystem-exists-classLSingular-decayBound}) no single envelope
-    can serve every initial state, so the radius remains a parameter.
-
-    Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), the comparison-function
-    characterization (global case).
-  -/)
-  (proof := /-- Every radius is finite, so at radius $r$ the global hypotheses restrict to the
-    local ones (a uniform convergence time from the $r$-ball, and the class $\mathcal{K}_{\infty}$
-    bound read as a class $\mathcal{K}$ bound on $[0, r+1)$).  Take $U(r, \cdot)$ to be the
-    envelope of \cref{lem:continuousSystem-exists-classLSingular-decayBound} at that radius,
-    namely the inverse of $W(r, \cdot)$.  Conditions (1)--(3) and (5) are then that lemma's
-    conclusions, and (4) holds because $W$ is monotone in $r$ — a larger ball has larger optimal
-    convergence times — so inverting reverses nothing. -/)]
-theorem exists_decayBound_family {sys : ContinuousSystem E Unit} {x_eq : E} (α : ClassKInfty)
+    the decay envelope $U$ (\cref{def:continuousSystem-decayBound}) satisfies $U(r, s) > 0$ for
+    all $r > 0$ and $s > 0$. -/)
+  (proof := /-- At radius $r$ the global hypotheses restrict to a uniform convergence time from
+    the $r$-ball and a class $\mathcal{K}$ bound on $[0, r+1)$.  So $W(r, \cdot)$ is continuous on
+    $(0, \infty)$, tends to $+\infty$ at $0^{+}$ and to $0$ at $+\infty$, and its inverse takes
+    values in $(0, \infty)$ (\cref{lem:invFunOnPos}). -/)]
+theorem decayBound_pos {sys : ContinuousSystem E Unit} {x_eq : E} (α : ClassKInfty)
     (hGUC : ∀ c > 0, sys.HasUniformConvergenceTime x_eq c)
     (h_bound : sys.HasUniformClassKInftyBound x_eq α) :
-    ∃ U : ℝ → ℝ → ℝ,
-      (∀ r > 0, ∀ s > 0, 0 < U r s) ∧
-      (∀ r > 0, AntitoneOn (U r) (Set.Ioi 0)) ∧
-      (∀ r > 0, Filter.Tendsto (U r) Filter.atTop (nhds 0)) ∧
-      (∀ s > 0, MonotoneOn (fun r => U (r + 1) s) (Set.Ici 0)) ∧
-      (∀ r > 0, ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-        sys.IsTrajectoryOn x (Icc t₀ t₁) → ‖x t₀ - x_eq‖ < r →
-          ∀ t ∈ Ioc t₀ t₁, ‖x t - x_eq‖ ≤ U r (t - t₀)) := by
+    ∀ r > 0, ∀ s > 0, 0 < decayBound sys x_eq r s := by
+  intro r hr s hs
   -- At radius `r` the global hypotheses restrict to the local ones, with `c = r` and the class
   -- `K∞` bound read as a class `K` bound on `[0, r+1)`.
-  have shape : ∀ r : ℝ, 0 < r →
-      ContinuousOn (W_fn sys x_eq r) (Set.Ioi 0) ∧ StrictAntiOn (W_fn sys x_eq r) (Set.Ioi 0) ∧
-        Filter.Tendsto (W_fn sys x_eq r) Filter.atTop (nhds 0) ∧
-        Filter.Tendsto (W_fn sys x_eq r) (𝓝[>] 0) Filter.atTop := fun r hr =>
-    W_fn_invertible (hGUC r hr) (mk_ClassK_from_KInfty α (by linarith : (0:ℝ) < r + 1))
-      (h_bound.toClassK _) le_rfl (by linarith) ⟨hr, le_rfl⟩
-  refine ⟨fun r => Function.invFunOn (W_fn sys x_eq r) (Set.Ioi 0), ?_, ?_, ?_, ?_, ?_⟩
-  · intro r hr s hs
-    obtain ⟨hc, _, hz, htop⟩ := shape r hr
-    exact invFunOn_pos hc hz htop hs
-  · intro r hr
-    obtain ⟨hc, hanti, hz, htop⟩ := shape r hr
-    exact (strictAntiOn_invFunOn hc hanti hz htop).antitoneOn
-  · intro r hr
-    obtain ⟨hc, hanti, hz, htop⟩ := shape r hr
-    exact invFunOn_tendsto_zero hc hanti hz htop
-  · -- Monotone in the radius: localize at the larger radius `r₂ + 1`, which contains both.
-    intro s hs r₁ hr₁ r₂ hr₂ h_le
-    have hr1_nn : (0 : ℝ) ≤ r₁ := hr₁
-    have hr2_nn : (0 : ℝ) ≤ r₂ := hr₂
-    exact invFunOn_mono_r (hGUC (r₂ + 1) (by linarith))
-      (mk_ClassK_from_KInfty α (by linarith : (0:ℝ) < r₂ + 2)) (h_bound.toClassK _)
-      le_rfl (by linarith) ⟨by linarith, by linarith⟩ ⟨by linarith, by linarith⟩
-      (by linarith) hs
-  · intro r hr t₀ ht₀ t₁ x hx h_init t ht
-    exact U_decay_bound (hGUC r hr) (mk_ClassK_from_KInfty α (by linarith : (0:ℝ) < r + 1))
-      (h_bound.toClassK _) le_rfl (by linarith) ⟨hr, le_rfl⟩ ht₀ hx h_init ht
+  obtain ⟨hc, _, hz, htop⟩ :=
+    W_fn_invertible (hGUC r hr) (mk_ClassK_from_KInfty α (by linarith : (0 : ℝ) < r + 1))
+      (h_bound.toClassK _) le_rfl (by linarith) (⟨hr, le_rfl⟩ : r ∈ Set.Ioc 0 r)
+  exact invFunOn_pos hc hz htop hs
+
+/-- The global decay envelope is antitone in elapsed time at every positive radius. -/
+@[blueprint "lem:continuousSystem-antitoneOn-decayBound"
+  (title := "The global decay envelope is antitone in elapsed time")
+  (latexEnv := "lemma")
+  (statement := /-- Suppose the trajectories of $s$ have a uniform convergence time from every
+    ball (\cref{def:continuousSystem-hasUniformConvergenceTime}) and a uniform class
+    $\mathcal{K}_{\infty}$ bound (\cref{def:continuousSystem-hasUniformClassKInftyBound}).  Then
+    the decay envelope $U(r, \cdot)$ (\cref{def:continuousSystem-decayBound}) is antitone on
+    $(0,\infty)$ for each $r > 0$. -/)
+  (proof := /-- $W(r, \cdot)$ is strictly antitone on $(0, \infty)$, hence so is its inverse
+    (\cref{lem:strictAntiOnInvFunOn}). -/)]
+theorem antitoneOn_decayBound {sys : ContinuousSystem E Unit} {x_eq : E} (α : ClassKInfty)
+    (hGUC : ∀ c > 0, sys.HasUniformConvergenceTime x_eq c)
+    (h_bound : sys.HasUniformClassKInftyBound x_eq α) :
+    ∀ r > 0, AntitoneOn (decayBound sys x_eq r) (Set.Ioi 0) := by
+  intro r hr
+  obtain ⟨hc, hanti, hz, htop⟩ :=
+    W_fn_invertible (hGUC r hr) (mk_ClassK_from_KInfty α (by linarith : (0 : ℝ) < r + 1))
+      (h_bound.toClassK _) le_rfl (by linarith) (⟨hr, le_rfl⟩ : r ∈ Set.Ioc 0 r)
+  exact (strictAntiOn_invFunOn hc hanti hz htop).antitoneOn
+
+/-- The global decay envelope vanishes as the elapsed time grows, at every positive radius. -/
+@[blueprint "lem:continuousSystem-tendsto-decayBound"
+  (title := "The global decay envelope vanishes at infinity")
+  (latexEnv := "lemma")
+  (statement := /-- Suppose the trajectories of $s$ have a uniform convergence time from every
+    ball (\cref{def:continuousSystem-hasUniformConvergenceTime}) and a uniform class
+    $\mathcal{K}_{\infty}$ bound (\cref{def:continuousSystem-hasUniformClassKInftyBound}).  Then
+    the decay envelope $U$ (\cref{def:continuousSystem-decayBound}) satisfies $U(r, s) \to 0$ as
+    $s \to \infty$, for each $r > 0$. -/)
+  (proof := /-- $W(r, \cdot)$ is strictly antitone and tends to $+\infty$ at $0^{+}$, so its
+    inverse tends to $0$ at $+\infty$ (\cref{lem:invFunOnTendstoZero}). -/)]
+theorem tendsto_decayBound {sys : ContinuousSystem E Unit} {x_eq : E} (α : ClassKInfty)
+    (hGUC : ∀ c > 0, sys.HasUniformConvergenceTime x_eq c)
+    (h_bound : sys.HasUniformClassKInftyBound x_eq α) :
+    ∀ r > 0, Filter.Tendsto (decayBound sys x_eq r) Filter.atTop (nhds 0) := by
+  intro r hr
+  obtain ⟨hc, hanti, hz, htop⟩ :=
+    W_fn_invertible (hGUC r hr) (mk_ClassK_from_KInfty α (by linarith : (0 : ℝ) < r + 1))
+      (h_bound.toClassK _) le_rfl (by linarith) (⟨hr, le_rfl⟩ : r ∈ Set.Ioc 0 r)
+  exact invFunOn_tendsto_zero hc hanti hz htop
+
+/-- The global decay envelope is monotone in the radius at every positive elapsed time. The
+    radius is shifted by one, the form `ClassKLGlobal.exists_ge_min_of_decay` consumes. -/
+@[blueprint "lem:continuousSystem-monotoneOn-decayBound-add-one"
+  (title := "The global decay envelope is monotone in the radius")
+  (latexEnv := "lemma")
+  (statement := /-- Suppose the trajectories of $s$ have a uniform convergence time from every
+    ball (\cref{def:continuousSystem-hasUniformConvergenceTime}) and a uniform class
+    $\mathcal{K}_{\infty}$ bound (\cref{def:continuousSystem-hasUniformClassKInftyBound}).  Then,
+    for the decay envelope $U$ (\cref{def:continuousSystem-decayBound}), the map
+    $r \mapsto U(r+1, s)$ is monotone on $[0,\infty)$ for each $s > 0$. -/)
+  (proof := /-- $W$ is monotone in $r$, since a larger ball has larger optimal convergence times,
+    and antitone in $\eta$; so its inverse in $\eta$ is monotone in $r$. -/)]
+theorem monotoneOn_decayBound_add_one {sys : ContinuousSystem E Unit} {x_eq : E}
+    (α : ClassKInfty) (hGUC : ∀ c > 0, sys.HasUniformConvergenceTime x_eq c)
+    (h_bound : sys.HasUniformClassKInftyBound x_eq α) :
+    ∀ s > 0, MonotoneOn (fun r => decayBound sys x_eq (r + 1) s) (Set.Ici 0) := by
+  -- Localize at the larger radius `r₂ + 1`, which contains both.
+  intro s hs r₁ hr₁ r₂ hr₂ h_le
+  have hr1_nn : (0 : ℝ) ≤ r₁ := hr₁
+  have hr2_nn : (0 : ℝ) ≤ r₂ := hr₂
+  exact invFunOn_mono_r (hGUC (r₂ + 1) (by linarith))
+    (mk_ClassK_from_KInfty α (by linarith : (0 : ℝ) < r₂ + 2)) (h_bound.toClassK _)
+    le_rfl (by linarith) ⟨by linarith, by linarith⟩ ⟨by linarith, by linarith⟩
+    (by linarith) hs
+
+/-- The global decay envelope at radius `r` bounds every trajectory starting within `r` of
+    `x_eq`, at every positive elapsed time. -/
+@[blueprint "lem:continuousSystem-norm-sub-le-decayBound"
+  (title := "The global decay envelope bounds the trajectories")
+  (latexEnv := "lemma")
+  (statement := /-- Suppose the trajectories of $s$ have a uniform convergence time from every
+    ball (\cref{def:continuousSystem-hasUniformConvergenceTime}) and a uniform class
+    $\mathcal{K}_{\infty}$ bound (\cref{def:continuousSystem-hasUniformClassKInftyBound}).  Then
+    the decay envelope $U$ (\cref{def:continuousSystem-decayBound}) satisfies
+    \[
+      \|x(t) - x_{\mathrm{eq}}\| \le U(r, t - t_{0})
+    \]
+    for every $r > 0$, every trajectory on a segment $[t_0, t_1]$ with $t_0 \ge 0$ and
+    $\|x(t_0) - x_{\mathrm{eq}}\| < r$, and every $t \in (t_0, t_1]$. -/)
+  (proof := /-- With $\bar{T}$ and $W$ as in \cref{def:continuousSystem-decayBound},
+    $W(r, U(r, s)) = s$ and
+    $W(r, \eta) \ge \bar{T}(\eta, r) + r/\eta$ give $\bar{T}(U(r, s), r) < s$.  So $s = t - t_0$
+    is itself a valid convergence time to the $U(r, s)$-ball. -/)]
+theorem norm_sub_le_decayBound {sys : ContinuousSystem E Unit} {x_eq : E} (α : ClassKInfty)
+    (hGUC : ∀ c > 0, sys.HasUniformConvergenceTime x_eq c)
+    (h_bound : sys.HasUniformClassKInftyBound x_eq α) :
+    ∀ r > 0, ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
+      sys.IsTrajectoryOn x (Icc t₀ t₁) → ‖x t₀ - x_eq‖ < r →
+        ∀ t ∈ Ioc t₀ t₁, ‖x t - x_eq‖ ≤ decayBound sys x_eq r (t - t₀) := by
+  intro r hr t₀ ht₀ t₁ x hx h_init t ht
+  exact U_decay_bound (hGUC r hr) (mk_ClassK_from_KInfty α (by linarith : (0 : ℝ) < r + 1))
+    (h_bound.toClassK _) le_rfl (by linarith) ⟨hr, le_rfl⟩ ht₀ hx h_init ht
 
 
 /-! ## Class `K` bounds -/
@@ -967,8 +1033,13 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), the comparison-function charac
     characterization, global case. -/)
   (proof := /-- Forward: global uniform stability gives a class $\mathcal{K}_\infty$ bound, the
     convergence times from every ball a family of decay envelopes
-    (\cref{lem:continuousSystem-exists-decayBound-family}), and
-    \cref{lem:classKLGlobal-exists-ge-min-of-decay} combines them.  Backward: replace
+    (\cref{def:continuousSystem-decayBound}) bounding the trajectories
+    (\cref{lem:continuousSystem-norm-sub-le-decayBound}).  The envelopes are positive
+    (\cref{lem:continuousSystem-decayBound-pos}), antitone
+    (\cref{lem:continuousSystem-antitoneOn-decayBound}), vanishing at $+\infty$
+    (\cref{lem:continuousSystem-tendsto-decayBound}) and monotone in the radius
+    (\cref{lem:continuousSystem-monotoneOn-decayBound-add-one}), so
+    \cref{lem:classKLGlobal-exists-ge-min-of-decay} combines the two bounds.  Backward: replace
     $\beta$ by a radially unbounded majorant
     (\cref{lem:classKLGlobal-exists-le-radiallyUnbounded}); then $\alpha = \beta(\cdot, 0)$ is
     class $\mathcal{K}_\infty$ and $\delta = \alpha^{-1}$ gives global uniform stability; from the
@@ -981,17 +1052,18 @@ theorem globallyUniformlyAsymptoticallyStable_iff_classKL (s : ContinuousSystem 
   constructor
   · rintro ⟨hGUS, hGUC⟩
     obtain ⟨α, hα⟩ := exists_classKInfty_of_globallyUniformlyStable hGUS
-    obtain ⟨U, hU_pos, hU_anti, hU_tendsto, hU_mono_r, hU_decay⟩ :=
-      exists_decayBound_family α hGUC hα
     obtain ⟨β, hβ_zero, hβ_pos⟩ :=
-      ClassKLGlobal.exists_ge_min_of_decay α U hU_pos hU_anti hU_tendsto hU_mono_r
+      ClassKLGlobal.exists_ge_min_of_decay α (decayBound s x_eq) (decayBound_pos α hGUC hα)
+        (antitoneOn_decayBound α hGUC hα) (tendsto_decayBound α hGUC hα)
+        (monotoneOn_decayBound_add_one α hGUC hα)
     refine ⟨β, fun t₀ ht₀ t₁ x hx t ht => ?_⟩
     have h_α : ‖x t - x_eq‖ ≤ α.toFun ‖x t₀ - x_eq‖ := hα t₀ ht₀ t₁ x hx t ht
     rcases ht.1.eq_or_lt with rfl | ht_strict
     · rw [sub_self]
       exact h_α.trans (hβ_zero _ (norm_nonneg _))
-    · exact (le_min h_α (hU_decay _ (by positivity) t₀ ht₀ t₁ x hx (lt_add_one _) t
-        ⟨ht_strict, ht.2⟩)).trans (hβ_pos _ (norm_nonneg _) _ (sub_pos.mpr ht_strict))
+    · exact (le_min h_α (norm_sub_le_decayBound α hGUC hα _ (by positivity) t₀ ht₀ t₁ x hx
+        (lt_add_one _) t ⟨ht_strict, ht.2⟩)).trans
+          (hβ_pos _ (norm_nonneg _) _ (sub_pos.mpr ht_strict))
   · rintro ⟨β₀, hβ₀_bound⟩
     -- A radially unbounded majorant `β ≥ β₀`, so that `β(·, 0)` can be inverted.
     obtain ⟨β, hβ_le, hβ_unbdd⟩ := β₀.exists_le_radiallyUnbounded

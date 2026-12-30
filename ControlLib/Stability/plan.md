@@ -189,9 +189,10 @@ completed path is:
 
 The conclusion is `Unstable f x_eq`. This is the appropriate instability notion for a general
 nonlinear field because it tests every finite forward segment and does not assume that
-solutions extend globally in time. The existential wrapper
-`unstable_of_exists_complex_eigenvalue_re_pos` is the direct formal counterpart of the
-statement that the Jacobian has an eigenvalue in the open right half-plane.
+solutions extend globally in time. The theorem
+`unstable_of_exists_complex_eigenvalue_re_pos`, which takes the eigenvalue, an eigenvector and
+the sign of its real part, is the direct formal counterpart of the statement that the Jacobian
+has an eigenvalue in the open right half-plane.
 
 References for the two branches: Khalil, *Nonlinear Systems*; Hahn,
 *Stability of Motion*.

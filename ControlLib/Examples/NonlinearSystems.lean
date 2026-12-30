@@ -104,15 +104,17 @@ example :
   refine ContinuousSystem.IsExponentialLyapunovFunction.locallyExponentiallyStable
     (V := fun _ x => x ^ 2) (D := ball 0 1) (a := 2)
     (.of_timeInvariant_of_contDiffAt (by simpa using ball_mem_nhds (0 : ℝ) one_pos)
-      (fun x _ => by fun_prop) two_pos ⟨1, one_pos, 1, one_pos, 1, one_pos, fun t _ x hx => ?_⟩)
-  rw [Real.rpow_two, sub_zero, Real.norm_eq_abs, sq_abs, fderiv_eq_smul_deriv,
-    (hasDerivAt_pow 2 x).deriv, smul_eq_mul]
-  rw [mem_ball_zero_iff, Real.norm_eq_abs] at hx
-  refine ⟨(one_mul _).le, (one_mul _).ge, ?_⟩
-  calc _ = -(2 * x ^ 2 / (1 + x ^ 2)) := by simp; ring
-    _ ≤ -(1 * x ^ 2) := by
-      rw [neg_le_neg_iff, le_div_iff₀ (by positivity)]
-      nlinarith [sq_nonneg x, (sq_lt_one_iff_abs_lt_one x).2 hx]
+      (fun x _ => by fun_prop) two_pos (k₁ := 1) (k₂ := 1) (k₃ := 1) one_pos one_pos one_pos
+      (fun x _ => ?_) (fun x _ => ?_) (fun t _ x hx => ?_))
+  · rw [Real.rpow_two, sub_zero, Real.norm_eq_abs, sq_abs, one_mul]
+  · rw [Real.rpow_two, sub_zero, Real.norm_eq_abs, sq_abs, one_mul]
+  · rw [Real.rpow_two, sub_zero, Real.norm_eq_abs, sq_abs, fderiv_eq_smul_deriv,
+      (hasDerivAt_pow 2 x).deriv, smul_eq_mul]
+    rw [mem_ball_zero_iff, Real.norm_eq_abs] at hx
+    calc _ = -(2 * x ^ 2 / (1 + x ^ 2)) := by simp; ring
+      _ ≤ -(1 * x ^ 2) := by
+        rw [neg_le_neg_iff, le_div_iff₀ (by positivity)]
+        nlinarith [sq_nonneg x, (sq_lt_one_iff_abs_lt_one x).2 hx]
 
 -- With `y = x²`, `ẏ = -2y/(1 + y) ≥ -2`, so `|x(x(0)²/4)| ≥ |x(0)|/√2`, which no bound
 -- `|x(t)| ≤ k|x(0)|e^{-λt}` allows for large `|x(0)|`.  Departure: the proof compares with

@@ -138,7 +138,8 @@ private theorem isExponentialLyapunovFunction_of_continuousLyapunovEquation
     (centeredQuadraticForm_contDiff P x_eq).of_le (by norm_num)
   refine ⟨r, hr, .of_timeInvariant_of_contDiffAt
     (mem_nhdsWithin_of_mem_nhds (Metric.ball_mem_nhds x_eq hr)) (fun _ _ => hV.contDiffAt) two_pos
-    ⟨m, hm, ‖p‖ + 1, by positivity, 1 / 2, by norm_num, fun t _ x hx => ⟨?_, ?_, ?_⟩⟩⟩
+    (k₁ := m) (k₂ := ‖p‖ + 1) (k₃ := 1 / 2) hm (by positivity) (by norm_num)
+    (fun x _ => ?_) (fun x _ => ?_) (fun t _ x hx => ?_)⟩
   · rw [Real.rpow_two]
     simpa [centeredQuadraticForm] using hm_lower (x - x_eq)
   · rw [Real.rpow_two]
@@ -313,8 +314,8 @@ open Matrix
 /-- An equilibrium of `ẋ = f(x)`, with `f` of class `C¹`, is forward unstable if the Jacobian of
 `f` there has some complex eigenvalue with positive real part.
 
-Here existence of an eigenvalue is stated concretely by a nonzero eigenvector,
-matching the repository's matrix spectral API.
+The eigenvalue `μ` is given together with a nonzero eigenvector `v`, matching the repository's
+matrix spectral API.
 
 Reference: Khalil, *Nonlinear Systems* (Lyapunov's indirect method).
 -/
@@ -339,10 +340,9 @@ theorem unstable_of_exists_complex_eigenvalue_re_pos
     (heq : f x_eq = 0)
     (hJac : fderiv ℝ f x_eq =
       Matrix.toEuclideanCLM (n := Fin n) (𝕜 := ℝ) A)
-    (hunstable : ∃ (μ : ℂ) (v : Fin n → ℂ),
-      v ≠ 0 ∧ A.complexify *ᵥ v = μ • v ∧ 0 < μ.re) :
+    (μ : ℂ) (v : Fin n → ℂ) (hv : v ≠ 0) (heig : A.complexify *ᵥ v = μ • v)
+    (hμ : 0 < μ.re) :
     (ContinuousSystem.autonomousTI f).Unstable x_eq := by
-  obtain ⟨μ, v, hv, heig, hμ⟩ := hunstable
   obtain ⟨α, H, w, hα, _hH, hw, hHw, hshift⟩ :=
     LinearSystems.exists_instability_quadratic_certificate_of_complex_eigenvalue_re_pos
       A hv heig hμ
@@ -375,7 +375,7 @@ theorem unstable_linear_of_eigenvalue_re_pos
     (ContinuousSystem.autonomousTI fun x : ℝⁿ => A • x).Unstable 0 :=
   unstable_of_exists_complex_eigenvalue_re_pos A
     (Matrix.toEuclideanCLM (n := Fin n) (𝕜 := ℝ) A).contDiff (smul_zero A)
-    (Matrix.toEuclideanCLM (n := Fin n) (𝕜 := ℝ) A).fderiv ⟨mu, v, hv, hAv, hmu⟩
+    (Matrix.toEuclideanCLM (n := Fin n) (𝕜 := ℝ) A).fderiv mu v hv hAv hmu
 
 end Unstable
 

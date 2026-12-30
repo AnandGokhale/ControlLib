@@ -3470,7 +3470,7 @@ theorem unstable_flow_of_spectralAbscissa_pos {f : (ι → ℝ) → ι → ℝ} 
       LinearMap.coe_toContinuousLinearMap', toLin'_apply]
   intro hst
   refine unstable_of_exists_complex_eigenvalue_re_pos (f := g) ME hg
-    (by simp [g, hfix]) hJ ⟨μ, w ∘ eqv.symm, ?_, ?_, by rw [hμre]; exact hM⟩
+    (by simp [g, hfix]) hJ μ (w ∘ eqv.symm) ?_ ?_ (by rw [hμre]; exact hM)
     (stable_of_stable_flow e (f := f) hst)
   · intro h0
     apply hw

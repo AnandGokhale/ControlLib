@@ -504,19 +504,21 @@ theorem IsStrictUniformLyapunovFunctionOn.of_autonomousTI_of_neg {f : E → E}
     fun t _ x _ => by rw [vectorField_autonomousTI, neg_neg]
 
 /-- **A time-invariant exponential Lyapunov function.**  If `V(x)` is locally Lipschitz and
-differentiable on a neighbourhood `D` of `x_eq` within `C`, sandwiched between multiples of
-`‖x - x_eq‖ᵃ`, with `∇V · f` at most a negative multiple of it, then `V(t, x) = V(x)` is an
-exponential Lyapunov function on `D` within `C`. -/
+differentiable on a neighbourhood `D` of `x_eq` within `C`, with `k₁‖x - x_eq‖ᵃ ≤ V(x)`,
+`V(x) ≤ k₂‖x - x_eq‖ᵃ` and `∇V · f ≤ -k₃‖x - x_eq‖ᵃ` there for constants `k₁, k₂, k₃ > 0`, then
+`V(t, x) = V(x)` is an exponential Lyapunov function on `D` within `C`. -/
 @[blueprint "lem:continuousSystem-isExponentialLyapunovFunction-of-timeInvariant"
   (title := "Time-invariant exponential Lyapunov functions")
   (latexEnv := "lemma")
   (statement := /-- Let $V : E \to \mathbb{R}$ be locally Lipschitz on a neighbourhood $D$ of
     $x_{\mathrm{eq}}$ within $C$ and differentiable at its points, $a > 0$ and
-    $k_1, k_2, k_3 > 0$ with, for all $t \ge 0$ and $x \in D$,
+    $k_1, k_2, k_3 > 0$ with, for all $x \in D$,
     \[
-      k_1 \|x - x_{\mathrm{eq}}\|^{a} \le V(x) \le k_2 \|x - x_{\mathrm{eq}}\|^{a},
-      \qquad \nabla V(x) \cdot f(t, x) \le -k_3 \|x - x_{\mathrm{eq}}\|^{a}.
+      k_1 \|x - x_{\mathrm{eq}}\|^{a} \le V(x), \qquad
+      V(x) \le k_2 \|x - x_{\mathrm{eq}}\|^{a},
     \]
+    and $\nabla V(x) \cdot f(t, x) \le -k_3 \|x - x_{\mathrm{eq}}\|^{a}$ for all $t \ge 0$ and
+    $x \in D$.
     Then $(t, x) \mapsto V(x)$ is an exponential Lyapunov function with exponent $a$ on $D$
     within $C$ (\cref{def:continuousSystem-isExponentialLyapunovFunctionOn}). -/)
   (proof := /-- $(t, x) \mapsto V(x)$ is locally Lipschitz (\cref{lem:locallyLipschitzOn-comp-snd})
@@ -525,20 +527,20 @@ exponential Lyapunov function on `D` within `C`. -/
 theorem IsExponentialLyapunovFunctionOn.of_timeInvariant {s : ContinuousSystem E Unit}
     {V : E → ℝ} {x_eq : E} {C D : Set E} {a : ℝ} (hD : D ∈ 𝓝[C] x_eq)
     (hV_diff : ∀ x ∈ D, DifferentiableAt ℝ V x) (hV_lip : LocallyLipschitzOn D V) (ha : 0 < a)
-    (h_bounds : ∃ k₁ > 0, ∃ k₂ > 0, ∃ k₃ > 0, ∀ t : ℝ, 0 ≤ t → ∀ x ∈ D,
-      k₁ * ‖x - x_eq‖ ^ a ≤ V x ∧ V x ≤ k₂ * ‖x - x_eq‖ ^ a ∧
-        fderiv ℝ V x (s.vectorField t x) ≤ -(k₃ * ‖x - x_eq‖ ^ a)) :
+    {k₁ k₂ k₃ : ℝ} (hk₁ : 0 < k₁) (hk₂ : 0 < k₂) (hk₃ : 0 < k₃)
+    (h_lower : ∀ x ∈ D, k₁ * ‖x - x_eq‖ ^ a ≤ V x)
+    (h_upper : ∀ x ∈ D, V x ≤ k₂ * ‖x - x_eq‖ ^ a)
+    (h_deriv : ∀ t : ℝ, 0 ≤ t → ∀ x ∈ D,
+      fderiv ℝ V x (s.vectorField t x) ≤ -(k₃ * ‖x - x_eq‖ ^ a)) :
     s.IsExponentialLyapunovFunctionOn (fun _ => V) x_eq C D a where
   nhds := hD
   differentiableAt := fun _ _ x hx => (hV_diff x hx).comp _ differentiableAt_snd
   locallyLipschitzOn := hV_lip.comp_snd.mono fun _ hp => hp.2
   exponent_pos := ha
   bounds :=
-    let ⟨k₁, hk₁, k₂, hk₂, k₃, hk₃, hb⟩ := h_bounds
     ⟨k₁, hk₁, k₂, hk₂, k₃, hk₃, fun t ht x hx =>
-      ⟨(hb t ht x hx).1, (hb t ht x hx).2.1,
-        (lieDerivative_const (v := s.vectorField) (hV_diff x hx)).trans_le
-          (hb t ht x hx).2.2⟩⟩
+      ⟨h_lower x hx, h_upper x hx,
+        (lieDerivative_const (v := s.vectorField) (hV_diff x hx)).trans_le (h_deriv t ht x hx)⟩⟩
 
 /-- **A `C¹` time-invariant exponential Lyapunov function**:
 `IsExponentialLyapunovFunctionOn.of_timeInvariant` for `V` continuously differentiable at the
@@ -555,12 +557,14 @@ points of `D`, where it is then locally Lipschitz. -/
 theorem IsExponentialLyapunovFunctionOn.of_timeInvariant_of_contDiffAt
     {s : ContinuousSystem E Unit} {V : E → ℝ} {x_eq : E} {C D : Set E} {a : ℝ}
     (hD : D ∈ 𝓝[C] x_eq) (hV_c1 : ∀ x ∈ D, ContDiffAt ℝ 1 V x) (ha : 0 < a)
-    (h_bounds : ∃ k₁ > 0, ∃ k₂ > 0, ∃ k₃ > 0, ∀ t : ℝ, 0 ≤ t → ∀ x ∈ D,
-      k₁ * ‖x - x_eq‖ ^ a ≤ V x ∧ V x ≤ k₂ * ‖x - x_eq‖ ^ a ∧
-        fderiv ℝ V x (s.vectorField t x) ≤ -(k₃ * ‖x - x_eq‖ ^ a)) :
+    {k₁ k₂ k₃ : ℝ} (hk₁ : 0 < k₁) (hk₂ : 0 < k₂) (hk₃ : 0 < k₃)
+    (h_lower : ∀ x ∈ D, k₁ * ‖x - x_eq‖ ^ a ≤ V x)
+    (h_upper : ∀ x ∈ D, V x ≤ k₂ * ‖x - x_eq‖ ^ a)
+    (h_deriv : ∀ t : ℝ, 0 ≤ t → ∀ x ∈ D,
+      fderiv ℝ V x (s.vectorField t x) ≤ -(k₃ * ‖x - x_eq‖ ^ a)) :
     s.IsExponentialLyapunovFunctionOn (fun _ => V) x_eq C D a :=
   of_timeInvariant hD (fun x hx => (hV_c1 x hx).differentiableAt one_ne_zero)
-    (locallyLipschitzOn_of_contDiffAt hV_c1) ha h_bounds
+    (locallyLipschitzOn_of_contDiffAt hV_c1) ha hk₁ hk₂ hk₃ h_lower h_upper h_deriv
 
 /-! ## Chetaev certificate -/
 

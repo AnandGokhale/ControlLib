@@ -98,6 +98,7 @@ About 1,200 declarations keep their name and changed only in these ways. They ar
 | `ContinuousSystem.constInput_h` | deleted: a system has no output |
 | `ContinuousSystem.constInput_isTrajectoryOn_iff` | deleted: both sides are now the same expression |
 | `ContinuousSystem.continuous_uncurry_vectorField_of_timeInvariant` | `ContinuousSystem.continuous_uncurry_vectorField_of_autonomousTI` |
+| `ContinuousSystem.exists_decayBound_family` | split: the family is `ContinuousSystem.decayBound`, with `decayBound_pos`, `antitoneOn_decayBound`, `tendsto_decayBound`, `monotoneOn_decayBound_add_one`, `norm_sub_le_decayBound` |
 | `ContinuousSystem.h` | `ContinuousSystemWithOutput.h` |
 | `ContinuousSystem.hasUniqueSolutionsOn_of_locallyLipschitzOn_timeInvariant` | `ContinuousSystem.hasUniqueSolutionsOn_of_locallyLipschitzOn_autonomousTI` |
 | `ContinuousSystem.isAutonomous_autonomous` | deleted: a system with no controls is one whose input type is `Unit` |
@@ -198,6 +199,7 @@ About 1,200 declarations keep their name and changed only in these ways. They ar
 | `lem:continuousSystem-F-eq-of-timeInvariant` | deleted with its declaration |
 | `lem:continuousSystem-constInput-isTrajectoryOn-iff` | deleted with its declaration |
 | `lem:continuousSystem-continuous-uncurry-vectorField-of-timeInvariant` | `lem:continuousSystem-continuous-uncurry-vectorField-of-autonomousTI` |
+| `lem:continuousSystem-exists-decayBound-family` | `def:continuousSystem-decayBound` |
 | `lem:continuousSystem-hasUniqueSolutionsOn-of-locallyLipschitzOn-timeInvariant` | `lem:continuousSystem-hasUniqueSolutionsOn-of-locallyLipschitzOn-autonomousTI` |
 | `lem:continuousSystem-isAutonomous-autonomous` | deleted with its declaration |
 | `lem:continuousSystem-isAutonomous-constInput` | deleted with its declaration |
