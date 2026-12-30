@@ -1932,18 +1932,19 @@ def IsForwardInvariantWithin (s : ContinuousSystem E Unit) (D S : Set E) : Prop 
   ∀ (t₀ t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn x (Set.Icc t₀ t₁) → x t₀ ∈ S →
     (∀ t ∈ Set.Icc t₀ t₁, x t ∈ D) → ∀ t ∈ Set.Icc t₀ t₁, x t ∈ S
 
-/-- `S` is **invariant relative to** `D`: along every trajectory segment `[t₀, t₁]` that stays in
-`D`, `x(t₀) ∈ S` iff `x(t₁) ∈ S`.  Forward in time this is `IsForwardInvariantWithin`
-(`IsInvariantWithin.isForwardInvariantWithin`); backward in time it says a segment that ends in
-`S` started in `S`, so trajectories inside `D` neither enter nor leave `S`.  At `D = univ` it is
-invariance in both time directions.  No existence of solutions is required.
+/-- `S` is **invariant relative to** `D`: along every trajectory segment `[t₀, t₁]`, `t₀ ≤ t₁`,
+that stays in `D`, `x(t₀) ∈ S` iff `x(t₁) ∈ S`.  Forward in time this is
+`IsForwardInvariantWithin` (`IsInvariantWithin.isForwardInvariantWithin`); backward in time it
+says a segment that ends in `S` started in `S`, so trajectories inside `D` neither enter nor
+leave `S`.  At `D = univ` it is invariance in both time directions.  No existence of solutions is
+required.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter* (1st ed.),
 Definition 9.8. -/
 @[blueprint "def:continuousSystem-isInvariantWithin"
   (title := "Invariant set relative to a set")
   (statement := /-- A set $S \subseteq E$ is \emph{invariant relative to} $D \subseteq E$ for a
-    system $s$ with no controls when every trajectory on a segment $[t_0, t_1]$
+    system $s$ with no controls when every trajectory on a segment $[t_0, t_1]$ with $t_0 \le t_1$
     (\cref{def:continuousSystem-isTrajectoryOn}) that takes its values in $D$ satisfies
     \[
       x(t_0) \in S \iff x(t_1) \in S .
@@ -1955,7 +1956,7 @@ Definition 9.8. -/
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Definition~9.8. -/)]
 def IsInvariantWithin (s : ContinuousSystem E Unit) (D S : Set E) : Prop :=
-  ∀ (t₀ t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn x (Set.Icc t₀ t₁) →
+  ∀ (t₀ t₁ : ℝ) (x : ℝ → E), t₀ ≤ t₁ → s.IsTrajectoryOn x (Set.Icc t₀ t₁) →
     (∀ t ∈ Set.Icc t₀ t₁, x t ∈ D) → (x t₀ ∈ S ↔ x t₁ ∈ S)
 
 /-- An invariant set is forward invariant. -/
@@ -1970,7 +1971,7 @@ def IsInvariantWithin (s : ContinuousSystem E Unit) (D S : Set E) : Prop :=
 lemma IsInvariantWithin.isForwardInvariantWithin {D S : Set E}
     (h : s.IsInvariantWithin D S) : s.IsForwardInvariantWithin D S :=
   fun t₀ _ x hx hx₀ hxD t ht =>
-    (h t₀ t x (hx.mono (Set.Icc_subset_Icc_right ht.2))
+    (h t₀ t x ht.1 (hx.mono (Set.Icc_subset_Icc_right ht.2))
       (fun τ hτ => hxD τ ⟨hτ.1, hτ.2.trans ht.2⟩)).1 hx₀
 
 /-- **Trajectories stay in a forward invariant set**: a trajectory on `[t₀, ∞)` that starts in a
