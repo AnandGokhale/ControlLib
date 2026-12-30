@@ -261,8 +261,8 @@ end VectorNorm
 
 namespace ContinuousSystem
 
-variable {n Y : Type*} [Fintype n] {N : VectorNorm ℝ (n → ℝ)}
-  {s : ContinuousSystem (WithVectorNorm N) Unit Y} {F : WithVectorNorm N → WithVectorNorm N}
+variable {n : Type*} [Fintype n] {N : VectorNorm ℝ (n → ℝ)}
+  {F : WithVectorNorm N → WithVectorNorm N}
   {C : Set (WithVectorNorm N)} {x : ℝ → WithVectorNorm N} {v : ℝ}
 
 /-- **A bounded solution with velocity of constant polyhedral norm is an equilibrium**: for the
@@ -295,9 +295,8 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     $F(x(0)) = F(x(1)) = \dot x(1) = \mathbf{0}_n$. -/)]
 theorem IsTrajectoryOn.eq_equilibrium_of_norm_apply_eq
     (hN : N.IsPolyhedral)
-    (hF : ∀ t x, s.F t x () = F x)
     (hFC : AnalyticOnNhd ℝ F C)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (autonomousTI F).IsTrajectoryOn x (Ici 0))
     (hxC : MapsTo x (Ici 0) C)
     (hbdd : Bornology.IsBounded (x '' Ici 0))
     (hv : ∀ t ∈ Ici 0, ‖F (x t)‖ = v) :
@@ -306,19 +305,20 @@ theorem IsTrajectoryOn.eq_equilibrium_of_norm_apply_eq
   have hxC' := hxC.mono_left Ioi_subset_Ici_self
   -- `ẋ(t) = F(x(t))` for `t > 0`
   have hderiv : ∀ t ∈ Ioi (0 : ℝ), HasDerivAt x (F (x t)) t := by
-    have hcont : ContinuousOn (fun τ => s.vectorField (fun _ => ()) τ (x τ)) (Ioi 0) := by
-      simp only [vectorField, hF]
+    have hcont : ContinuousOn (fun τ => (autonomousTI F).vectorField τ (x τ)) (Ioi 0) := by
+      simp only [vectorField_autonomousTI]
       exact hFC.continuousOn.comp (hx'.continuousOn ordConnected_Ioi) hxC'
     intro t ht
-    simpa [vectorField, hF] using
-      (hx'.isIntegralCurveOn ordConnected_Ioi hcont t ht).hasDerivAt (isOpen_Ioi.mem_nhds ht)
+    have h := (hx'.isIntegralCurveOn ordConnected_Ioi hcont t ht).hasDerivAt
+      (isOpen_Ioi.mem_nhds ht)
+    rwa [vectorField_autonomousTI] at h
   -- in coordinates, `y(t) = x(t)` is a bounded analytic curve with `‖W ẏ(t)‖∞ = v`
   obtain ⟨m, W, hW, hNW⟩ := hN.exists_eq_comap_lpNorm_top
   let e := ((WithVectorNorm.continuousLinearEquiv N).symm : WithVectorNorm N →L[ℝ] n → ℝ)
   have hdy (t : ℝ) (ht : t ∈ Ioi 0) : deriv (e ∘ x) t = e (F (x t)) :=
     (e.hasFDerivAt.comp_hasDerivAt t (hderiv t ht)).deriv
   have hy0 := VectorNorm.deriv_eq_zero_of_comap_lpNorm_top_deriv_eq hW (v := v)
-    (e.comp_analyticOnNhd (hx'.analyticOnNhd hF hFC isOpen_Ioi hxC'))
+    (e.comp_analyticOnNhd (hx'.analyticOnNhd hFC isOpen_Ioi hxC'))
     (by rw [image_comp]; exact e.lipschitzWith.isBounded_image (hbdd.subset (image_mono
       Ioi_subset_Ici_self)))
     (fun t ht => by rw [hdy t ht, ← hNW]; exact hv t (mem_Ici.2 (le_of_lt ht)))
@@ -394,25 +394,24 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     $x(t) \to x^\infty = q$. -/)]
 theorem IsTrajectoryOn.exists_tendsto_equilibrium_of_isPolyhedral {t₀ : ℝ}
     (hN : N.IsPolyhedral)
-    (hF : ∀ t x, s.F t x () = F x)
     (hFC : AnalyticOnNhd ℝ F C)
     (hosL : osL F on C ≤ 0)
     (hC : IsClosed C)
-    (hC_inv : s.IsForwardInvariant (fun _ => ()) C)
-    (hcomplete : s.IsForwardCompleteOn (fun _ => ()) 0 C)
+    (hC_inv : (autonomousTI F).IsForwardInvariant C)
+    (hcomplete : (autonomousTI F).IsForwardCompleteOn 0 C)
     (hE : {z ∈ C | F z = 0}.Nonempty)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici t₀))
+    (hx : (autonomousTI F).IsTrajectoryOn x (Ici t₀))
     (hx₀ : x t₀ ∈ C) :
     ∃ xinf ∈ {z ∈ C | F z = 0}, Tendsto x atTop (𝓝 xinf) := by
   -- the trajectory stays in `C`, and it is bounded, its `ω`-limit set `Ω` lying in `C`
   obtain ⟨xstar, hxstar, hFxstar⟩ := hE
   have hxC := hx.mapsTo_of_isForwardInvariant hC_inv hx₀
-  have hbdd := hx.isBounded_image_of_oneSidedLipschitz_nonpos hF hosL hxstar hFxstar hxC
+  have hbdd := hx.isBounded_image_of_oneSidedLipschitz_nonpos hosL hxstar hFxstar hxC
   have hΩC : omegaLimitSet x ⊆ C :=
     omegaLimitSet_subset_of_eventually_mem hC ((eventually_ge_atTop t₀).mono hxC)
   -- the speed `‖F(x(t))‖` is nonincreasing on `[t₀, ∞)`, so it converges, to some `v`
   have hanti : AntitoneOn (fun t => ‖F (x t)‖) (Ici t₀) := fun a ha b hb hab =>
-    (hx.mono Icc_subset_Ici_self).antitoneOn_norm_apply_of_oneSidedLipschitz_nonpos (t₁ := b) hF
+    (hx.mono Icc_subset_Ici_self).antitoneOn_norm_apply_of_oneSidedLipschitz_nonpos (t₁ := b)
       hFC.continuousOn hosL (hxC.mono_left Icc_subset_Ici_self) ⟨ha, hab⟩
       ⟨(mem_Ici.1 ha).trans hab, le_rfl⟩ hab
   have hmono : Antitone fun t => ‖F (x (max t t₀))‖ := fun a b hab =>
@@ -425,9 +424,9 @@ theorem IsTrajectoryOn.exists_tendsto_equilibrium_of_isPolyhedral {t₀ : ℝ}
     intro q hq
     obtain ⟨y, hy, hy₀⟩ := hcomplete.exists_isTrajectoryOn (hΩC hq)
     have hyΩ : MapsTo y (Ici 0) (omegaLimitSet x) := fun t ht =>
-      isForwardInvariant_omegaLimitSet hF (K := 0) (by simpa using hosL) hC hC_inv hx hx₀ 0 t y
+      isForwardInvariant_omegaLimitSet (K := 0) (by simpa using hosL) hC hC_inv hx hx₀ 0 t y
         (hy.mono Icc_subset_Ici_self) (hy₀ ▸ hq) t ⟨ht, le_rfl⟩
-    have h := hy.eq_equilibrium_of_norm_apply_eq hN hF hFC (hyΩ.mono_right hΩC)
+    have h := hy.eq_equilibrium_of_norm_apply_eq hN hFC (hyΩ.mono_right hΩC)
       ((isCompact_omegaLimitSet_of_isBounded hbdd).isBounded.subset (image_subset_iff.2 hyΩ))
       fun t ht => eq_of_tendsto_of_mem_omegaLimitSet (g := fun z => ‖F z‖)
         (hFC _ (hΩC (hyΩ ht))).continuousAt.norm hv (hyΩ ht)
@@ -437,7 +436,7 @@ theorem IsTrajectoryOn.exists_tendsto_equilibrium_of_isPolyhedral {t₀ : ℝ}
   refine ⟨q, hΩE hq, tendsto_iff_dist_tendsto_zero.2 ?_⟩
   have h := tendsto_infDist_of_antitoneOn (S := {q}) (t₀ := t₀) (fun a ha b hb hab => by
     simpa [Metric.infDist_singleton, dist_eq_norm] using
-      (hx.mono Icc_subset_Ici_self).antitoneOn_norm_sub_of_oneSidedLipschitz_nonpos (t₁ := b) hF
+      (hx.mono Icc_subset_Ici_self).antitoneOn_norm_sub_of_oneSidedLipschitz_nonpos (t₁ := b)
         hosL (hΩE hq).1 (hΩE hq).2 (hxC.mono_left Icc_subset_Ici_self) ⟨ha, hab⟩
         ⟨(mem_Ici.1 ha).trans hab, le_rfl⟩ hab) ⟨q, hq, rfl⟩
   simpa [Metric.infDist_singleton] using h
@@ -461,18 +460,17 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     $x^\infty \in E_F$, so $V_{E_F}(x(t)) \le \|x(t) - x^\infty\| \to 0$. -/)]
 theorem IsTrajectoryOn.tendsto_infDist_equilibria_of_isPolyhedral {t₀ : ℝ}
     (hN : N.IsPolyhedral)
-    (hF : ∀ t x, s.F t x () = F x)
     (hFC : AnalyticOnNhd ℝ F C)
     (hosL : osL F on C ≤ 0)
     (hC : IsClosed C)
-    (hC_inv : s.IsForwardInvariant (fun _ => ()) C)
-    (hcomplete : s.IsForwardCompleteOn (fun _ => ()) 0 C)
+    (hC_inv : (autonomousTI F).IsForwardInvariant C)
+    (hcomplete : (autonomousTI F).IsForwardCompleteOn 0 C)
     (hE : {z ∈ C | F z = 0}.Nonempty)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici t₀))
+    (hx : (autonomousTI F).IsTrajectoryOn x (Ici t₀))
     (hx₀ : x t₀ ∈ C) :
     Tendsto (fun t => Metric.infDist (x t) {z ∈ C | F z = 0}) atTop (𝓝 0) := by
   obtain ⟨xinf, hxinf, hlim⟩ :=
-    hx.exists_tendsto_equilibrium_of_isPolyhedral hN hF hFC hosL hC hC_inv hcomplete hE hx₀
+    hx.exists_tendsto_equilibrium_of_isPolyhedral hN hFC hosL hC hC_inv hcomplete hE hx₀
   exact squeeze_zero (fun t => Metric.infDist_nonneg)
     (fun t => Metric.infDist_le_dist_of_mem hxinf) (tendsto_iff_dist_tendsto_zero.1 hlim)
 
@@ -484,8 +482,8 @@ namespace ContinuousSystem
 
 section RadialComparison
 
-variable {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-  {s : ContinuousSystem E U Y} {u : ℝ → U} {C : Set E}
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+  {s : ContinuousSystem E Unit} {C : Set E}
 
 /-- The radial point `x⋆ + (R / ‖p - x⋆‖)(p - x⋆)`, for `R ≤ ‖p - x⋆‖`, lies on the segment from
 `x⋆` to `p`, at distance at most `‖p - x⋆‖ - R` from `p`. -/
@@ -541,9 +539,9 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), equation (
     $\|x(t') - y(t')\| \le \|x(t) - \widetilde{x}\| \le d(t) - R$. -/)]
 theorem IsInfinitesimallyContractingOn.radial_comparison {x y : ℝ → E} {xstar : E}
     {t t' R : ℝ}
-    (hs : s.IsInfinitesimallyContractingOn u C 0)
-    (hx : s.IsTrajectoryOn u x (Icc t t'))
-    (hy : s.IsTrajectoryOn u y (Icc t t'))
+    (hs : s.IsInfinitesimallyContractingOn C 0)
+    (hx : s.IsTrajectoryOn x (Icc t t'))
+    (hy : s.IsTrajectoryOn y (Icc t t'))
     (hxC : MapsTo x (Icc t t') C)
     (hyC : MapsTo y (Icc t t') C)
     (htt' : t ≤ t')
@@ -566,8 +564,8 @@ section LocalToGlobal
 open Filter Topology
 open scoped LogNorm
 
-variable {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-  {s : ContinuousSystem E Unit Y} {F : E → E} {C : Set E} {xstar : E}
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+  {F : E → E} {C : Set E} {xstar : E}
 
 /-- One round of the radial comparison: if every trajectory from `C` within `δ` of `x⋆` satisfies
 `‖y(u) - x⋆‖ ≤ κ e^{-cu} ‖y(0) - x⋆‖`, then every trajectory `x` on `[0, ∞)` from `C` satisfies
@@ -576,27 +574,26 @@ estimate from time `t` if `d(t) ≤ δ`, the radial comparison with a trajectory
 point at distance `δ` otherwise. -/
 private lemma IsTrajectoryOn.norm_sub_add_le_of_norm_sub_le_mul_exp_mul {x : ℝ → E}
     {c δ κ t u : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
     (hosL : osL F on C ≤ 0)
     (hC_conv : Convex ℝ C)
-    (hC_inv : s.IsForwardInvariant (fun _ => ()) C)
-    (hcomplete : s.IsForwardCompleteOn (fun _ => ()) 0 C)
+    (hC_inv : (autonomousTI F).IsForwardInvariant C)
+    (hcomplete : (autonomousTI F).IsForwardCompleteOn 0 C)
     (hxstar : xstar ∈ C)
     (hδ : 0 < δ)
-    (hloc : ∀ y : ℝ → E, s.IsTrajectoryOn (fun _ => ()) y (Ici 0) → y 0 ∈ C →
+    (hloc : ∀ y : ℝ → E, (autonomousTI F).IsTrajectoryOn y (Ici 0) → y 0 ∈ C →
       ‖y 0 - xstar‖ ≤ δ →
       ∀ t ∈ Ici (0 : ℝ), ‖y t - xstar‖ ≤ κ * Real.exp (-c * t) * ‖y 0 - xstar‖)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (autonomousTI F).IsTrajectoryOn x (Ici 0))
     (hx₀ : x 0 ∈ C)
     (ht : 0 ≤ t)
     (hu : 0 ≤ u) :
     ‖x (t + u) - xstar‖ ≤ ‖x t - xstar‖ - min ‖x t - xstar‖ δ +
       κ * Real.exp (-c * u) * min ‖x t - xstar‖ δ := by
   -- the local estimate along a trajectory from time `t`, applied to its shift to time `0`
-  have hlocal {z : ℝ → E} (hz : s.IsTrajectoryOn (fun _ => ()) z (Ici t)) (hzC : z t ∈ C)
+  have hlocal {z : ℝ → E} (hz : (autonomousTI F).IsTrajectoryOn z (Ici t)) (hzC : z t ∈ C)
       (hzδ : ‖z t - xstar‖ ≤ δ) :
       ‖z (u + t) - xstar‖ ≤ κ * Real.exp (-c * u) * ‖z t - xstar‖ := by
-    simpa using hloc _ (hz.comp_add_of_mapsTo (F_eq_of_timeInvariant hF) t
+    simpa using hloc _ (hz.comp_add_of_mapsTo (isTimeInvariant_autonomousTI F) t
       fun τ hτ => by simpa using hτ) (by simpa using hzC) (by simpa using hzδ) u hu
   have hxC := hx.mapsTo_of_isForwardInvariant hC_inv hx₀
   rw [add_comm t u]
@@ -611,12 +608,12 @@ private lemma IsTrajectoryOn.norm_sub_add_le_of_norm_sub_le_mul_exp_mul {x : ℝ
   have hpC : p ∈ C :=
     hC_conv.add_smul_sub_mem hxstar (hxC ht) ⟨by positivity, (div_le_one hd₀).2 hd.le⟩
   -- a trajectory `y` on `[t, ∞)` from `x̃`, which stays in `C`
-  obtain ⟨y, hy, hy₀⟩ := (hcomplete.of_zero hF t).exists_isTrajectoryOn hpC
+  obtain ⟨y, hy, hy₀⟩ := (hcomplete.of_zero t).exists_isTrajectoryOn hpC
   have hyC := hy.mapsTo_of_isForwardInvariant hC_inv (hy₀ ▸ hpC)
   have hyδ : ‖y t - xstar‖ = δ := hy₀ ▸ norm_radialPoint_sub hδ.le hd₀
   -- the system is nonexpansive on `C`
-  have hs : s.IsInfinitesimallyContractingOn (fun _ => ()) C 0 :=
-    isInfinitesimallyContractingOn_of_oneSidedLipschitz_le hF (by simpa using hosL)
+  have hs : (autonomousTI F).IsInfinitesimallyContractingOn C 0 :=
+    isInfinitesimallyContractingOn_of_oneSidedLipschitz_le (by simpa using hosL)
   -- the radial comparison on `[t, u + t]`
   have hsub : Icc t (u + t) ⊆ Ici 0 := fun τ hτ => ht.trans hτ.1
   calc ‖x (u + t) - xstar‖ ≤ ‖x t - xstar‖ - δ + ‖y (u + t) - xstar‖ :=
@@ -669,28 +666,28 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     Since $d(t + u) \ge \bar d$, letting $u \to \infty$ gives $\bar d \le d(t) - R$, and taking
     the infimum over $t$ gives $\bar d \le \bar d - R$, a contradiction since $R > 0$. -/)]
 theorem globallyAsymptoticallyStableOn_of_locallyAsymptoticallyStableOn
-    (hF : ∀ t x, s.F t x () = F x)
     (hosL : osL F on C ≤ 0)
     (hC_conv : Convex ℝ C)
-    (hC_inv : s.IsForwardInvariant (fun _ => ()) C)
-    (hcomplete : s.IsForwardCompleteOn (fun _ => ()) 0 C)
+    (hC_inv : (autonomousTI F).IsForwardInvariant C)
+    (hcomplete : (autonomousTI F).IsForwardCompleteOn 0 C)
     (hxstar : xstar ∈ C)
     (hFxstar : F xstar = 0)
-    (hlas : s.LocallyAsymptoticallyStableOn C xstar) :
-    s.GloballyAsymptoticallyStableOn C xstar := by
+    (hlas : (autonomousTI F).LocallyAsymptoticallyStableOn C xstar) :
+    (autonomousTI F).GloballyAsymptoticallyStableOn C xstar := by
   -- the system is nonexpansive on `C`
-  have hs : s.IsInfinitesimallyContractingOn (fun _ => ()) C 0 :=
-    isInfinitesimallyContractingOn_of_oneSidedLipschitz_le hF (by simpa using hosL)
+  have hs : (autonomousTI F).IsInfinitesimallyContractingOn C 0 :=
+    isInfinitesimallyContractingOn_of_oneSidedLipschitz_le (by simpa using hosL)
   -- every trajectory starting in `W_R = C ∩ B̄(x⋆, R)`, `R < c`, at any time, converges to `x⋆`
   obtain ⟨c, hc, -, hconv⟩ := hlas.2 0 le_rfl
   obtain ⟨R, hR, hRc⟩ : ∃ R, 0 < R ∧ R < c := ⟨c / 2, half_pos hc, half_lt_self hc⟩
-  have hattr (t₁ : ℝ) (z : ℝ → E) (hz : s.IsTrajectoryOn (fun _ => ()) z (Ici t₁))
+  have hattr (t₁ : ℝ) (z : ℝ → E) (hz : (autonomousTI F).IsTrajectoryOn z (Ici t₁))
       (hzC : z t₁ ∈ C) (hzR : ‖z t₁ - xstar‖ ≤ R) : Tendsto z atTop (𝓝 xstar) :=
     -- the time shift `t ↦ z(t + t₁)` is a trajectory on `[0, ∞)` from `z(t₁)`
-    (tendsto_add_atTop_iff t₁).1 (hconv _ (hz.comp_add_of_mapsTo (F_eq_of_timeInvariant hF) t₁
-      fun t ht => by simpa using ht) (by simpa using hzC) (by simpa using hzR.trans_lt hRc))
-  refine ⟨stableOn_of_oneSidedLipschitz_nonpos hF hosL hC_inv hxstar hFxstar,
-    fun t₀ _ => ⟨hcomplete.of_zero hF t₀, fun x hx hx₀ => ?_⟩⟩
+    (tendsto_add_atTop_iff t₁).1 (hconv _ (hz.comp_add_of_mapsTo
+      (isTimeInvariant_autonomousTI F) t₁ fun t ht => by simpa using ht) (by simpa using hzC)
+      (by simpa using hzR.trans_lt hRc))
+  refine ⟨stableOn_of_oneSidedLipschitz_nonpos hosL hC_inv hxstar hFxstar,
+    fun t₀ _ => ⟨hcomplete.of_zero t₀, fun x hx hx₀ => ?_⟩⟩
   have hxC := hx.mapsTo_of_isForwardInvariant hC_inv hx₀
   -- the error `d(t) = ‖x(t) - x⋆‖` reaches `R`
   obtain ⟨t₁, ht₁, hxt₁⟩ : ∃ t₁ ∈ Ici t₀, ‖x t₁ - xstar‖ ≤ R := by
@@ -706,7 +703,7 @@ theorem globallyAsymptoticallyStableOn_of_locallyAsymptoticallyStableOn
     have hpC : p ∈ C :=
       hC_conv.add_smul_sub_mem hxstar (hxC ht) ⟨by positivity, (div_le_one hd).2 (hfar t ht).le⟩
     -- the trajectory `y` on `[t, ∞)` from `x̃` stays in `C` and converges to `x⋆`
-    obtain ⟨y, hy, hy₀⟩ := (hcomplete.of_zero hF t).exists_isTrajectoryOn hpC
+    obtain ⟨y, hy, hy₀⟩ := (hcomplete.of_zero t).exists_isTrajectoryOn hpC
     have hyC := hy.mapsTo_of_isForwardInvariant hC_inv (hy₀ ▸ hpC)
     have hylim := hattr t y hy (hyC self_mem_Ici) (by
       rw [hy₀]; exact (norm_radialPoint_sub hR.le hd).le)
@@ -749,16 +746,15 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     $z = x^\star$.  That is, any other equilibrium would be a constant trajectory not converging
     to $x^\star$. -/)]
 theorem equilibria_eq_singleton_of_globallyAsymptoticallyStableOn
-    (hF : ∀ t x, s.F t x () = F x)
     (hxstar : xstar ∈ C)
     (hFxstar : F xstar = 0)
-    (hgas : s.GloballyAsymptoticallyStableOn C xstar) :
+    (hgas : (autonomousTI F).GloballyAsymptoticallyStableOn C xstar) :
     {z ∈ C | F z = 0} = {xstar} := by
   ext z
   refine ⟨fun ⟨hz, hFz⟩ => ?_, fun hz => by rw [mem_singleton_iff.1 hz]; exact ⟨hxstar, hFxstar⟩⟩
   -- the constant trajectory at the equilibrium `z` converges to `x⋆`
-  have hconst : s.IsTrajectoryOn (fun _ => ()) (fun _ => z) (Ici 0) :=
-    isTrajectoryOn_const fun t => by rw [vectorField_eq_of_timeInvariant hF, hFz]
+  have hconst : (autonomousTI F).IsTrajectoryOn (fun _ => z) (Ici 0) :=
+    isTrajectoryOn_const fun _ => by rw [vectorField_autonomousTI]; exact hFz
   exact tendsto_const_nhds_iff.1 ((hgas.2 0 le_rfl).2 _ hconst hz)
 
 /-- **The canonical speed Lyapunov function**: for the time-invariant system `ẋ = F(x)`, with
@@ -786,15 +782,14 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
   (proof := /-- $E_F = \{x^\star\}$ by \cref{ctds:thm:convergence:ii:unique}; then
     \cref{ctds:thm:monotonicity:ii:weak-lyapunov} applies. -/)]
 theorem isWeakLyapunovFunctionOn_norm_apply_of_globallyAsymptoticallyStableOn
-    (hF : ∀ t x, s.F t x () = F x)
     (hFc : ContinuousOn F C)
     (hosL : osL F on C ≤ 0)
     (hxstar : xstar ∈ C)
     (hFxstar : F xstar = 0)
-    (hgas : s.GloballyAsymptoticallyStableOn C xstar) :
-    s.IsWeakLyapunovFunctionOn (fun x => ‖F x‖) {xstar} C := by
-  exact isWeakLyapunovFunctionOn_norm_apply_of_oneSidedLipschitz_nonpos hF hFc hosL
-    (equilibria_eq_singleton_of_globallyAsymptoticallyStableOn hF hxstar hFxstar hgas)
+    (hgas : (autonomousTI F).GloballyAsymptoticallyStableOn C xstar) :
+    (autonomousTI F).IsWeakLyapunovFunctionOn (fun x => ‖F x‖) {xstar} C := by
+  exact isWeakLyapunovFunctionOn_norm_apply_of_oneSidedLipschitz_nonpos hFc hosL
+    (equilibria_eq_singleton_of_globallyAsymptoticallyStableOn hxstar hFxstar hgas)
 
 /-- **The speed tends to zero**: for the time-invariant system `ẋ = F(x)`, with `F` continuous
 at `x⋆` within a forward invariant set `C`, if an equilibrium `x⋆` is globally asymptotically
@@ -823,18 +818,17 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     $F(x(t)) \to F(x^\star) = 0$. -/)]
 theorem IsTrajectoryOn.tendsto_norm_apply_of_globallyAsymptoticallyStableOn {x : ℝ → E}
     {t₀ : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
     (hFc : ContinuousWithinAt F C xstar)
-    (hC_inv : s.IsForwardInvariant (fun _ => ()) C)
+    (hC_inv : (autonomousTI F).IsForwardInvariant C)
     (hFxstar : F xstar = 0)
-    (hgas : s.GloballyAsymptoticallyStableOn C xstar)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici t₀))
+    (hgas : (autonomousTI F).GloballyAsymptoticallyStableOn C xstar)
+    (hx : (autonomousTI F).IsTrajectoryOn x (Ici t₀))
     (hx₀ : x t₀ ∈ C) :
     Tendsto (fun t => ‖F (x t)‖) atTop (𝓝 0) := by
   -- `x(t) → x⋆`, by global asymptotic stability at the initial time `0` after a time shift
   have hxlim : Tendsto x atTop (𝓝 xstar) :=
     (tendsto_add_atTop_iff t₀).1 ((hgas.2 0 le_rfl).2 _ (hx.comp_add_of_mapsTo
-      (F_eq_of_timeInvariant hF) t₀ fun t ht => by simpa using ht) (by simpa using hx₀))
+      (isTimeInvariant_autonomousTI F) t₀ fun t ht => by simpa using ht) (by simpa using hx₀))
   -- `x` stays in `C`, where `F` is continuous at `x⋆`
   have hxC : ∀ᶠ t in atTop, x t ∈ C :=
     (eventually_ge_atTop t₀).mono fun _ ht => hx.mapsTo_of_isForwardInvariant hC_inv hx₀ ht
@@ -889,8 +883,8 @@ section LinearExponential
 open Filter Topology
 open scoped LogNorm
 
-variable {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-  {s : ContinuousSystem E Unit Y} {F : E → E} {C : Set E} {xstar : E}
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+  {F : E → E} {C : Set E} {xstar : E}
 
 /-- **The local exponential estimate makes `x⋆` an equilibrium**: for the time-invariant system
 `ẋ = F(x)` with solutions from `C` forward complete and `x⋆ ∈ C`, if every trajectory `y` on
@@ -916,11 +910,10 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     $x^\star = x^\star + \int_0^t F(x^\star) \, ds = x^\star + t F(x^\star)$ for $t \ge 0$; at
     $t = 1$, $F(x^\star) = \mathbf{0}$. -/)]
 theorem apply_eq_zero_of_norm_sub_le_mul_exp_mul {c δ κ : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
-    (hcomplete : s.IsForwardCompleteOn (fun _ => ()) 0 C)
+    (hcomplete : (autonomousTI F).IsForwardCompleteOn 0 C)
     (hxstar : xstar ∈ C)
     (hδ : 0 ≤ δ)
-    (hloc : ∀ y : ℝ → E, s.IsTrajectoryOn (fun _ => ()) y (Ici 0) → y 0 ∈ C →
+    (hloc : ∀ y : ℝ → E, (autonomousTI F).IsTrajectoryOn y (Ici 0) → y 0 ∈ C →
       ‖y 0 - xstar‖ ≤ δ →
       ∀ t ∈ Ici (0 : ℝ), ‖y t - xstar‖ ≤ κ * Real.exp (-c * t) * ‖y 0 - xstar‖) :
     F xstar = 0 := by
@@ -934,7 +927,7 @@ theorem apply_eq_zero_of_norm_sub_le_mul_exp_mul {c δ κ : ℝ}
   have h := (hy 0 1 zero_le_one Icc_subset_Ici_self).2
   rw [hyc 1 zero_le_one, hy₀, sub_self, intervalIntegral.integral_congr (g := fun _ => F xstar)
     fun τ hτ => by
-      rw [vectorField_eq_of_timeInvariant hF, hyc τ (by simpa using hτ.1)]] at h
+      rw [vectorField_autonomousTI, hyc τ (by simpa using hτ.1)]] at h
   simpa using h.symm
 
 /-- **Local-to-global linear–exponential convergence**: for the time-invariant system
@@ -1035,24 +1028,23 @@ equation (6.14). -/
     $J = \lceil (d_0 - \delta)/((1 - \vartheta) \delta) \rceil$, is the bound. -/)]
 theorem IsTrajectoryOn.norm_sub_le_linearExponentialDecay_of_norm_sub_le_mul_exp_mul
     {x : ℝ → E} {c δ κ ϑ : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
     (hosL : osL F on C ≤ 0)
     (hC_conv : Convex ℝ C)
-    (hC_inv : s.IsForwardInvariant (fun _ => ()) C)
-    (hcomplete : s.IsForwardCompleteOn (fun _ => ()) 0 C)
+    (hC_inv : (autonomousTI F).IsForwardInvariant C)
+    (hcomplete : (autonomousTI F).IsForwardCompleteOn 0 C)
     (hxstar : xstar ∈ C)
     (hc : 0 < c)
     (hδ : 0 < δ)
     (hκ : 1 ≤ κ)
-    (hloc : ∀ y : ℝ → E, s.IsTrajectoryOn (fun _ => ()) y (Ici 0) → y 0 ∈ C →
+    (hloc : ∀ y : ℝ → E, (autonomousTI F).IsTrajectoryOn y (Ici 0) → y 0 ∈ C →
       ‖y 0 - xstar‖ ≤ δ →
       ∀ t ∈ Ici (0 : ℝ), ‖y t - xstar‖ ≤ κ * Real.exp (-c * t) * ‖y 0 - xstar‖)
     (hϑ : ϑ ∈ Ioo 0 1)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (autonomousTI F).IsTrajectoryOn x (Ici 0))
     (hx₀ : x 0 ∈ C) :
     ∀ t ∈ Ici (0 : ℝ), ‖x t - xstar‖ ≤ linearExponentialDecay (max (t - Real.log κ / c) 0)
       ‖x 0 - xstar‖ (δ * (1 - ϑ) / Real.log (κ / ϑ)) c := by
-  have hFxstar := apply_eq_zero_of_norm_sub_le_mul_exp_mul hF hcomplete hxstar hδ.le hloc
+  have hFxstar := apply_eq_zero_of_norm_sub_le_mul_exp_mul hcomplete hxstar hδ.le hloc
   obtain ⟨hϑ₀, hϑ₁⟩ := hϑ
   -- the constants: `t_κ < t_ϑ`, `δ_ϑ > 0`, `c δ_ϑ t_ϑ = (1 - ϑ) δ` and `κ e^{-c t_ϑ} = ϑ`
   set d₀ := ‖x 0 - xstar‖
@@ -1080,14 +1072,14 @@ theorem IsTrajectoryOn.norm_sub_le_linearExponentialDecay_of_norm_sub_le_mul_exp
   -- the trajectory stays in `C` and the error `d` is nonincreasing
   have hxC := hx.mapsTo_of_isForwardInvariant hC_inv hx₀
   have hanti : AntitoneOn (fun t => ‖x t - xstar‖) (Ici 0) := fun a ha b hb hab =>
-    IsTrajectoryOn.antitoneOn_norm_sub_of_oneSidedLipschitz_nonpos hF hosL hxstar hFxstar
+    IsTrajectoryOn.antitoneOn_norm_sub_of_oneSidedLipschitz_nonpos hosL hxstar hFxstar
       (hx.mono fun τ hτ => mem_Ici.2 ((mem_Ici.1 ha).trans hτ.1))
       (hxC.mono_left fun τ hτ => mem_Ici.2 ((mem_Ici.1 ha).trans hτ.1))
       ⟨le_rfl, hab⟩ ⟨hab, le_rfl⟩ hab
   -- Step 1: one round from a time `σ` with `d(σ) > δ`, the radial comparison
   have hfar {σ u : ℝ} (hσ : 0 ≤ σ) (hu : 0 ≤ u) (hσδ : δ < ‖x σ - xstar‖) :
       ‖x (σ + u) - xstar‖ ≤ ‖x σ - xstar‖ - δ + Real.exp (-c * (u - tκ)) * δ := by
-    have := IsTrajectoryOn.norm_sub_add_le_of_norm_sub_le_mul_exp_mul hF hosL hC_conv hC_inv
+    have := IsTrajectoryOn.norm_sub_add_le_of_norm_sub_le_mul_exp_mul hosL hC_conv hC_inv
       hcomplete hxstar hδ hloc hx hx₀ hσ hu
     rwa [min_eq_right hσδ.le, hexp] at this
   -- a full round: `d(σ + t_ϑ) ≤ d(σ) - (1 - ϑ) δ`
@@ -1157,16 +1149,19 @@ theorem IsTrajectoryOn.norm_sub_le_linearExponentialDecay_of_norm_sub_le_mul_exp
         _ ≤ d₀ - c * h * (t - tκ) :=
             sub_le_sub_left (mul_le_mul_of_nonneg_left (by linarith) (mul_pos hc hh).le) d₀
     -- the local estimate from time `σ`, against the nonlinear comparison from `σ`
-    have hlocal := IsTrajectoryOn.norm_sub_add_le_of_norm_sub_le_mul_exp_mul hF hosL hC_conv
+    have hlocal := IsTrajectoryOn.norm_sub_add_le_of_norm_sub_le_mul_exp_mul hosL hC_conv
       hC_inv hcomplete hxstar hδ hloc hx hx₀ hσ (sub_nonneg.2 ht)
     rw [min_eq_left hσδ, sub_self, zero_add, add_sub_cancel, hexp] at hlocal
     have hf : LipschitzWith (‖-c‖₊ * 1) fun r => -c * symmetricSaturation h r :=
       (lipschitzWith_smul (-c)).comp (lipschitzWith_symmetricSaturation h)
     have hr : IsIntegralCurveOn (fun t => linearExponentialDecay t d₀ h c)
-        (fun _ r => -c * symmetricSaturation h r) (Ici 0) :=
-      (ContinuousSystem.isTrajectoryOn_iff_isIntegralCurveOn_of_continuous
-        (by exact hf.continuous.comp continuous_snd) ordConnected_Ici).1
+        (fun _ r => -c * symmetricSaturation h r) (Ici 0) := by
+      have hfield : (autonomousTI fun r => -c * symmetricSaturation h r).vectorField =
+          fun _ r => -c * symmetricSaturation h r := funext (vectorField_autonomousTI _)
+      have hr' := (isTrajectoryOn_iff_isIntegralCurveOn_of_continuous
+        (by rw [hfield]; exact hf.continuous.comp continuous_snd) ordConnected_Ici).1
         (isTrajectoryOn_linearExponentialDecay hd₀ hh hc)
+      rwa [hfield] at hr'
     have hcomp := nonlinear_comparison_Ici (J := univ) (t₀ := σ)
       (x := fun s => ‖x σ - xstar‖ * Real.exp (-c * (s - σ)))
       (locallyLipschitzOn_univ.2 hf.locallyLipschitz) (by fun_prop) (mapsTo_univ _ _)
@@ -1253,32 +1248,31 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     \cref{ctds:thm:convergence:ii:tendsto-speed} for $F$ continuous at $x^\star$ relative to
     $C$). -/)]
 theorem globallyAsymptoticallyStableOn_of_norm_sub_le_mul_exp_mul {c δ κ : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
     (hosL : osL F on C ≤ 0)
     (hC_conv : Convex ℝ C)
-    (hC_inv : s.IsForwardInvariant (fun _ => ()) C)
-    (hcomplete : s.IsForwardCompleteOn (fun _ => ()) 0 C)
+    (hC_inv : (autonomousTI F).IsForwardInvariant C)
+    (hcomplete : (autonomousTI F).IsForwardCompleteOn 0 C)
     (hxstar : xstar ∈ C)
     (hc : 0 < c)
     (hδ : 0 < δ)
     (hκ : 1 ≤ κ)
-    (hloc : ∀ y : ℝ → E, s.IsTrajectoryOn (fun _ => ()) y (Ici 0) → y 0 ∈ C →
+    (hloc : ∀ y : ℝ → E, (autonomousTI F).IsTrajectoryOn y (Ici 0) → y 0 ∈ C →
       ‖y 0 - xstar‖ ≤ δ →
       ∀ t ∈ Ici (0 : ℝ), ‖y t - xstar‖ ≤ κ * Real.exp (-c * t) * ‖y 0 - xstar‖) :
-    s.GloballyAsymptoticallyStableOn C xstar := by
-  have hFxstar := apply_eq_zero_of_norm_sub_le_mul_exp_mul hF hcomplete hxstar hδ.le hloc
-  refine ⟨stableOn_of_oneSidedLipschitz_nonpos hF hosL hC_inv hxstar hFxstar,
-    fun t₀ _ => ⟨hcomplete.of_zero hF t₀, fun x hx hx₀ => ?_⟩⟩
+    (autonomousTI F).GloballyAsymptoticallyStableOn C xstar := by
+  have hFxstar := apply_eq_zero_of_norm_sub_le_mul_exp_mul hcomplete hxstar hδ.le hloc
+  refine ⟨stableOn_of_oneSidedLipschitz_nonpos hosL hC_inv hxstar hFxstar,
+    fun t₀ _ => ⟨hcomplete.of_zero t₀, fun x hx hx₀ => ?_⟩⟩
   -- the shift of `x` by `t₀` is a trajectory on `[0, ∞)` that starts in `C`
   refine (tendsto_add_atTop_iff t₀).1 ?_
-  have hx' : s.IsTrajectoryOn (fun _ => ()) (fun t => x (t + t₀)) (Ici 0) :=
-    hx.comp_add_of_mapsTo (F_eq_of_timeInvariant hF) t₀ fun t ht => by simpa using ht
+  have hx' : (autonomousTI F).IsTrajectoryOn (fun t => x (t + t₀)) (Ici 0) :=
+    hx.comp_add_of_mapsTo (isTimeInvariant_autonomousTI F) t₀ fun t ht => by simpa using ht
   -- the threshold `δ_{1/2} > 0`
   have hh : 0 < δ * (1 - 1 / 2) / Real.log (κ / (1 / 2)) :=
     div_pos (by positivity) (Real.log_pos (by linarith [show κ / (1 / 2) = 2 * κ by ring]))
   -- the linear–exponential bound with `ϑ = 1/2`
   have hbound := IsTrajectoryOn.norm_sub_le_linearExponentialDecay_of_norm_sub_le_mul_exp_mul
-    hF hosL hC_conv hC_inv hcomplete hxstar hc hδ hκ hloc (ϑ := 1 / 2)
+    hosL hC_conv hC_inv hcomplete hxstar hc hδ hκ hloc (ϑ := 1 / 2)
     ⟨by norm_num, by norm_num⟩ hx' (by simpa using hx₀)
   -- the bound tends to `0`: it lies below the exponential upper envelope `γ d₀ e^{-c (t - t_κ)₊}`
   have htail : Tendsto (fun t => Real.exp (-c * max (t - Real.log κ / c) 0)) atTop (𝓝 0) := by
@@ -1337,17 +1331,16 @@ equation (6.15). -/
     \[ d(t + u) \le d(t) - \delta + \delta e^{-cu}, \qquad u \ge 0, \]
     so $D^{+} d(t) \le \lim_{u \to 0^{+}} \delta (e^{-cu} - 1)/u = -c \delta$. -/)]
 theorem IsTrajectoryOn.diniDerivRight_norm_sub_le_of_norm_sub_le_exp_mul {x : ℝ → E} {c δ : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
     (hosL : osL F on C ≤ 0)
     (hC_conv : Convex ℝ C)
-    (hC_inv : s.IsForwardInvariant (fun _ => ()) C)
-    (hcomplete : s.IsForwardCompleteOn (fun _ => ()) 0 C)
+    (hC_inv : (autonomousTI F).IsForwardInvariant C)
+    (hcomplete : (autonomousTI F).IsForwardCompleteOn 0 C)
     (hxstar : xstar ∈ C)
     (hδ : 0 < δ)
-    (hloc : ∀ y : ℝ → E, s.IsTrajectoryOn (fun _ => ()) y (Ici 0) → y 0 ∈ C →
+    (hloc : ∀ y : ℝ → E, (autonomousTI F).IsTrajectoryOn y (Ici 0) → y 0 ∈ C →
       ‖y 0 - xstar‖ ≤ δ →
       ∀ t ∈ Ici (0 : ℝ), ‖y t - xstar‖ ≤ Real.exp (-c * t) * ‖y 0 - xstar‖)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (autonomousTI F).IsTrajectoryOn x (Ici 0))
     (hx₀ : x 0 ∈ C) :
     ∀ t ∈ Ici (0 : ℝ), D⁺ (fun τ => ‖x τ - xstar‖) t ≤
       (-c * symmetricSaturation δ ‖x t - xstar‖ : ℝ) := by
@@ -1357,7 +1350,7 @@ theorem IsTrajectoryOn.diniDerivRight_norm_sub_le_of_norm_sub_le_exp_mul {x : �
   -- one round from time `t`: `d(τ) ≤ d(t) - m + e^{-c(τ - t)} m` for `τ ≥ t`
   have hround (τ : ℝ) (hτ : t ≤ τ) :
       ‖x τ - xstar‖ ≤ ‖x t - xstar‖ - m + Real.exp (-c * (τ - t)) * m := by
-    simpa using IsTrajectoryOn.norm_sub_add_le_of_norm_sub_le_mul_exp_mul (κ := 1) hF hosL
+    simpa using IsTrajectoryOn.norm_sub_add_le_of_norm_sub_le_mul_exp_mul (κ := 1) hosL
       hC_conv hC_inv hcomplete hxstar hδ (fun y hy hy₀ hyδ τ hτ => by
         simpa using hloc y hy hy₀ hyδ τ hτ) hx hx₀ ht (sub_nonneg.2 hτ)
   -- the comparison function has derivative `-c m` at `t`
@@ -1396,23 +1389,22 @@ equation (6.16). -/
     gives the bound. -/)]
 theorem IsTrajectoryOn.norm_sub_le_linearExponentialDecay_of_norm_sub_le_exp_mul {x : ℝ → E}
     {c δ : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
     (hosL : osL F on C ≤ 0)
     (hC_conv : Convex ℝ C)
-    (hC_inv : s.IsForwardInvariant (fun _ => ()) C)
-    (hcomplete : s.IsForwardCompleteOn (fun _ => ()) 0 C)
+    (hC_inv : (autonomousTI F).IsForwardInvariant C)
+    (hcomplete : (autonomousTI F).IsForwardCompleteOn 0 C)
     (hxstar : xstar ∈ C)
     (hc : 0 < c)
     (hδ : 0 < δ)
-    (hloc : ∀ y : ℝ → E, s.IsTrajectoryOn (fun _ => ()) y (Ici 0) → y 0 ∈ C →
+    (hloc : ∀ y : ℝ → E, (autonomousTI F).IsTrajectoryOn y (Ici 0) → y 0 ∈ C →
       ‖y 0 - xstar‖ ≤ δ →
       ∀ t ∈ Ici (0 : ℝ), ‖y t - xstar‖ ≤ Real.exp (-c * t) * ‖y 0 - xstar‖)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (autonomousTI F).IsTrajectoryOn x (Ici 0))
     (hx₀ : x 0 ∈ C) :
     ∀ t ∈ Ici (0 : ℝ), ‖x t - xstar‖ ≤ linearExponentialDecay t ‖x 0 - xstar‖ δ c := by
   exact le_linearExponentialDecay_of_diniDerivRight_le (norm_nonneg _) hδ hc
     ((hx.continuousOn ordConnected_Ici).sub continuousOn_const).norm le_rfl
-    (IsTrajectoryOn.diniDerivRight_norm_sub_le_of_norm_sub_le_exp_mul hF hosL hC_conv hC_inv
+    (IsTrajectoryOn.diniDerivRight_norm_sub_le_of_norm_sub_le_exp_mul hosL hC_conv hC_inv
       hcomplete hxstar hδ hloc hx hx₀)
 
 /-! #### In a norm `N` -/
@@ -1458,7 +1450,7 @@ equation (6.14). -/
   (proof := /-- Let $V$ be $E$ with the norm $N$ (\cref{def:withVectorNorm}) and
     $e : E \to V$ the identity, a continuous linear equivalence in finite dimension.  Let
     $s'$ be the time-invariant system on $V$ with field $F' = e \circ F \circ e^{-1}$
-    (\cref{def:continuousSystem-timeInvariant}).  Trajectories correspond under $e$ in both
+    (\cref{def:continuousSystem-autonomousTI}).  Trajectories correspond under $e$ in both
     directions (\cref{lem:continuousSystem-isTrajectoryOn-semiconj}, with $e$ and with
     $e^{-1}$), so $e(C)$ is forward invariant for $s'$, solutions of $s'$ from $e(C)$ are
     forward complete, and the local estimate holds for $s'$ in the norm of $V$, which is $N$.
@@ -1468,29 +1460,29 @@ equation (6.14). -/
     $e \circ x$ gives the bound, since $\|e(x(t)) - e(x^\star)\| = N(x(t) - x^\star)$. -/)]
 theorem IsTrajectoryOn.vectorNorm_sub_le_linearExponentialDecay_of_vectorNorm_sub_le_mul_exp_mul
     {x : ℝ → E} {c δ κ ϑ : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
     (hosL : N.oneSidedLipschitz C F ≤ 0)
     (hC_conv : Convex ℝ C)
-    (hC_inv : s.IsForwardInvariant (fun _ => ()) C)
-    (hcomplete : s.IsForwardCompleteOn (fun _ => ()) 0 C)
+    (hC_inv : (autonomousTI F).IsForwardInvariant C)
+    (hcomplete : (autonomousTI F).IsForwardCompleteOn 0 C)
     (hxstar : xstar ∈ C)
     (hc : 0 < c)
     (hδ : 0 < δ)
     (hκ : 1 ≤ κ)
-    (hloc : ∀ y : ℝ → E, s.IsTrajectoryOn (fun _ => ()) y (Ici 0) → y 0 ∈ C →
+    (hloc : ∀ y : ℝ → E, (autonomousTI F).IsTrajectoryOn y (Ici 0) → y 0 ∈ C →
       N (y 0 - xstar) ≤ δ →
       ∀ t ∈ Ici (0 : ℝ), N (y t - xstar) ≤ κ * Real.exp (-c * t) * N (y 0 - xstar))
     (hϑ : ϑ ∈ Ioo 0 1)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (autonomousTI F).IsTrajectoryOn x (Ici 0))
     (hx₀ : x 0 ∈ C) :
     ∀ t ∈ Ici (0 : ℝ), N (x t - xstar) ≤ linearExponentialDecay (max (t - Real.log κ / c) 0)
       (N (x 0 - xstar)) (δ * (1 - ϑ) / Real.log (κ / ϑ)) c := by
-  -- `s` read on `E` carrying `N`: the field `z ↦ F(z)` there, with the same trajectories
-  let s' : ContinuousSystem (WithVectorNorm N) Unit Unit :=
-    timeInvariant (fun z _ => WithVectorNorm.of N (F z.vec)) fun _ _ => ()
-  have hF' : ∀ t z v, (s'.F t z v).vec = s.F t z.vec v := fun t z _ => (hF t z.vec).symm
+  -- the system read on `E` carrying `N`: the field `z ↦ F(z)` there, with the same trajectories
+  let s' : ContinuousSystem (WithVectorNorm N) Unit :=
+    autonomousTI fun z => WithVectorNorm.of N (F z.vec)
+  have hF' : ∀ t z v, (s'.F t z v).vec = (autonomousTI F).F t z.vec v := fun _ _ _ => by
+    simp only [s', autonomousTI_F]
   exact IsTrajectoryOn.norm_sub_le_linearExponentialDecay_of_norm_sub_le_mul_exp_mul
-    (F := fun z => WithVectorNorm.of N (F z.vec)) (fun _ _ => rfl) hosL
+    (F := fun z => WithVectorNorm.of N (F z.vec)) hosL
     (hC_conv.linear_image (WithVectorNorm.equiv N).toLinearMap)
     ((isForwardInvariant_withVectorNorm_iff hF').2 hC_inv)
     ((isForwardCompleteOn_withVectorNorm_iff hF').2 hcomplete) ⟨xstar, hxstar, rfl⟩ hc hδ hκ
@@ -1520,28 +1512,29 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     correspond under $e$ in both directions
     (\cref{lem:continuousSystem-isTrajectoryOn-semiconj}), and $e$ and $e^{-1}$ are continuous
     and map $x^\star$ and $e(x^\star)$ to each other, so stability, forward completeness and
-    convergence to the equilibrium transfer back to $s$, $C$ and $x^\star$. -/)]
+    convergence to the equilibrium transfer back to the system $\dot x = F(x)$, $C$ and
+    $x^\star$. -/)]
 theorem globallyAsymptoticallyStableOn_of_vectorNorm_sub_le_mul_exp_mul {c δ κ : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
     (hosL : N.oneSidedLipschitz C F ≤ 0)
     (hC_conv : Convex ℝ C)
-    (hC_inv : s.IsForwardInvariant (fun _ => ()) C)
-    (hcomplete : s.IsForwardCompleteOn (fun _ => ()) 0 C)
+    (hC_inv : (autonomousTI F).IsForwardInvariant C)
+    (hcomplete : (autonomousTI F).IsForwardCompleteOn 0 C)
     (hxstar : xstar ∈ C)
     (hc : 0 < c)
     (hδ : 0 < δ)
     (hκ : 1 ≤ κ)
-    (hloc : ∀ y : ℝ → E, s.IsTrajectoryOn (fun _ => ()) y (Ici 0) → y 0 ∈ C →
+    (hloc : ∀ y : ℝ → E, (autonomousTI F).IsTrajectoryOn y (Ici 0) → y 0 ∈ C →
       N (y 0 - xstar) ≤ δ →
       ∀ t ∈ Ici (0 : ℝ), N (y t - xstar) ≤ κ * Real.exp (-c * t) * N (y 0 - xstar)) :
-    s.GloballyAsymptoticallyStableOn C xstar := by
-  -- `s` read on `E` carrying `N`: the field `z ↦ F(z)` there, with the same trajectories
-  let s' : ContinuousSystem (WithVectorNorm N) Unit Unit :=
-    timeInvariant (fun z _ => WithVectorNorm.of N (F z.vec)) fun _ _ => ()
-  have hF' : ∀ t z v, (s'.F t z v).vec = s.F t z.vec v := fun t z _ => (hF t z.vec).symm
+    (autonomousTI F).GloballyAsymptoticallyStableOn C xstar := by
+  -- the system read on `E` carrying `N`: the field `z ↦ F(z)` there, with the same trajectories
+  let s' : ContinuousSystem (WithVectorNorm N) Unit :=
+    autonomousTI fun z => WithVectorNorm.of N (F z.vec)
+  have hF' : ∀ t z v, (s'.F t z v).vec = (autonomousTI F).F t z.vec v := fun _ _ _ => by
+    simp only [s', autonomousTI_F]
   -- `of N x⋆` is globally asymptotically stable for `s'` relative to `of N '' C`
   obtain ⟨hstable, hconv⟩ := globallyAsymptoticallyStableOn_of_norm_sub_le_mul_exp_mul
-    (F := fun z => WithVectorNorm.of N (F z.vec)) (fun _ _ => rfl) hosL
+    (F := fun z => WithVectorNorm.of N (F z.vec)) hosL
     (hC_conv.linear_image (WithVectorNorm.equiv N).toLinearMap)
     ((isForwardInvariant_withVectorNorm_iff hF').2 hC_inv)
     ((isForwardCompleteOn_withVectorNorm_iff hF').2 hcomplete) ⟨xstar, hxstar, rfl⟩ hc hδ hκ
@@ -1632,8 +1625,8 @@ section DistinctNorms
 open Metric
 open scoped LogNorm
 
-variable {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-  {s : ContinuousSystem E Unit Y} {F : E → E} {C : Set E} {xstar : E}
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+  {F : E → E} {C : Set E} {xstar : E}
 
 /-- **Local exponential estimate with overshoot from a local norm**: for the time-invariant
 system `ẋ = F(x)`, with `osL(F) ≤ 0` on a forward invariant set `C` in the norm of `E` and an
@@ -1675,15 +1668,14 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     and together with $d(t) \le d(0)$ this is the bound. -/)]
 theorem IsTrajectoryOn.norm_sub_le_min_one_mul_exp_mul_of_isContractingOn {y : ℝ → E}
     {N : VectorNorm ℝ E} {c δ κglb κloc : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
     (hosL : osL F on C ≤ 0)
-    (hC_inv : s.IsForwardInvariant (fun _ => ()) C)
+    (hC_inv : (autonomousTI F).IsForwardInvariant C)
     (hxstar : xstar ∈ C)
     (hFxstar : F xstar = 0)
-    (hcontr : s.IsContractingOn (fun _ => ()) (C ∩ closedBall xstar δ) (fun x y => N (x - y)) c)
+    (hcontr : (autonomousTI F).IsContractingOn (C ∩ closedBall xstar δ) (fun x y => N (x - y)) c)
     (hκglb : ∀ z, ‖z‖ ≤ κglb * N z)
     (hκloc : ∀ z, N z ≤ κloc * ‖z‖)
-    (hy : s.IsTrajectoryOn (fun _ => ()) y (Ici 0))
+    (hy : (autonomousTI F).IsTrajectoryOn y (Ici 0))
     (hy₀ : y 0 ∈ C)
     (hyδ : ‖y 0 - xstar‖ ≤ δ) :
     ∀ t ∈ Ici (0 : ℝ),
@@ -1695,7 +1687,7 @@ theorem IsTrajectoryOn.norm_sub_le_min_one_mul_exp_mul_of_isContractingOn {y : �
   have hyC : MapsTo y (Icc 0 t) C := fun τ hτ =>
     hC_inv 0 t y (hy.mono Icc_subset_Ici_self) hy₀ τ hτ
   have hdec (τ : ℝ) (hτ : τ ∈ Icc 0 t) : ‖y τ - xstar‖ ≤ ‖y 0 - xstar‖ :=
-    IsTrajectoryOn.antitoneOn_norm_sub_of_oneSidedLipschitz_nonpos hF hosL hxstar hFxstar
+    IsTrajectoryOn.antitoneOn_norm_sub_of_oneSidedLipschitz_nonpos hosL hxstar hFxstar
       (hy.mono Icc_subset_Ici_self) hyC ⟨le_rfl, ht⟩ hτ hτ.1
   rw [min_mul_of_nonneg _ _ (norm_nonneg _), one_mul]
   refine le_min (hdec t ⟨ht, le_rfl⟩) ?_
@@ -1709,7 +1701,7 @@ theorem IsTrajectoryOn.norm_sub_le_min_one_mul_exp_mul_of_isContractingOn {y : �
   -- `C ∩ B̄(x⋆, δ)` on `[0, t]`
   have hN : N (y t - xstar) ≤ Real.exp (-c * (t - 0)) * N (y 0 - xstar) :=
     hcontr 0 t ht' y (fun _ => xstar) (hy.mono Icc_subset_Ici_self)
-      (isTrajectoryOn_const fun r => by rw [vectorField_eq_of_timeInvariant hF, hFxstar])
+      (isTrajectoryOn_const fun _ => by rw [vectorField_autonomousTI]; exact hFxstar)
       (fun τ hτ => ⟨hyC hτ, by rw [mem_closedBall, dist_eq_norm]; exact (hdec τ hτ).trans hyδ⟩)
       (fun _ _ => ⟨hxstar, mem_closedBall_self ((norm_nonneg _).trans hyδ)⟩) t ⟨ht'.le, le_rfl⟩
   rw [sub_zero] at hN
@@ -1747,19 +1739,18 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 6.8
   (proof := /-- By \cref{ctds:ex:mixed-norms-linear-decay:i}, since
     $\min\{1, \kappa e^{-ct}\} \le \kappa e^{-ct}$. -/)]
 theorem norm_sub_le_mul_exp_mul_of_isContractingOn {N : VectorNorm ℝ E} {c δ κglb κloc : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
     (hosL : osL F on C ≤ 0)
-    (hC_inv : s.IsForwardInvariant (fun _ => ()) C)
+    (hC_inv : (autonomousTI F).IsForwardInvariant C)
     (hxstar : xstar ∈ C)
     (hFxstar : F xstar = 0)
-    (hcontr : s.IsContractingOn (fun _ => ()) (C ∩ closedBall xstar δ) (fun x y => N (x - y)) c)
+    (hcontr : (autonomousTI F).IsContractingOn (C ∩ closedBall xstar δ) (fun x y => N (x - y)) c)
     (hκglb : ∀ z, ‖z‖ ≤ κglb * N z)
     (hκloc : ∀ z, N z ≤ κloc * ‖z‖) :
-    ∀ y : ℝ → E, s.IsTrajectoryOn (fun _ => ()) y (Ici 0) → y 0 ∈ C →
+    ∀ y : ℝ → E, (autonomousTI F).IsTrajectoryOn y (Ici 0) → y 0 ∈ C →
       ‖y 0 - xstar‖ ≤ δ →
       ∀ t ∈ Ici (0 : ℝ), ‖y t - xstar‖ ≤ κglb * κloc * Real.exp (-c * t) * ‖y 0 - xstar‖ :=
   fun _ hy hy₀ hyδ t ht =>
-    (IsTrajectoryOn.norm_sub_le_min_one_mul_exp_mul_of_isContractingOn hF hosL hC_inv hxstar
+    (IsTrajectoryOn.norm_sub_le_min_one_mul_exp_mul_of_isContractingOn hosL hC_inv hxstar
       hFxstar hcontr hκglb hκloc hy hy₀ hyδ t ht).trans
       (mul_le_mul_of_nonneg_right (min_le_right _ _) (norm_nonneg _))
 
@@ -2077,8 +2068,8 @@ section LocalJacobian
 open Metric
 open scoped LogNorm
 
-variable {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-  {s : ContinuousSystem E Unit Y} {F : E → E} {C : Set E} {xstar : E}
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+  {F : E → E} {C : Set E} {xstar : E}
 
 /-- **The Jacobian test for the local exponential estimate**: for the time-invariant system
 `ẋ = F(x)` on a finite-dimensional real normed space, with `osL(F) ≤ 0` on a forward invariant
@@ -2130,14 +2121,13 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 6.8
     (\cref{ctds:ex:mixed-norms-linear-decay:overshoot-factor}). -/)]
 theorem exists_norm_sub_le_mul_exp_mul_of_isHurwitz [FiniteDimensional ℝ E]
     {n : Type*} [Fintype n] [DecidableEq n] (b : Module.Basis n ℝ E)
-    (hF : ∀ t x, s.F t x () = F x)
     (hosL : osL F on C ≤ 0)
-    (hC_inv : s.IsForwardInvariant (fun _ => ()) C)
+    (hC_inv : (autonomousTI F).IsForwardInvariant C)
     (hxstar : xstar ∈ C)
     (hFxstar : F xstar = 0)
     (hF₁ : ContDiffAt ℝ 1 F xstar)
     (hA : LinearSystems.IsHurwitz (LinearMap.toMatrix b b (fderiv ℝ F xstar))) :
-    ∃ c > 0, ∃ δ > 0, ∃ κ ≥ 1, ∀ y : ℝ → E, s.IsTrajectoryOn (fun _ => ()) y (Ici 0) →
+    ∃ c > 0, ∃ δ > 0, ∃ κ ≥ 1, ∀ y : ℝ → E, (autonomousTI F).IsTrajectoryOn y (Ici 0) →
       y 0 ∈ C → ‖y 0 - xstar‖ ≤ δ →
       ∀ t ∈ Ici (0 : ℝ), ‖y t - xstar‖ ≤ κ * Real.exp (-c * t) * ‖y 0 - xstar‖ := by
   rcases subsingleton_or_nontrivial E with hE | hE
@@ -2200,16 +2190,16 @@ theorem exists_norm_sub_le_mul_exp_mul_of_isHurwitz [FiniteDimensional ℝ E]
         osL (fun z => e (F (e.symm z))) on (ball (e xstar) r) :=
     oneSidedLipschitz_le_of_forall fun z hz w hw hzw =>
       le_oneSidedLipschitz (F := fun z => e (F (e.symm z))) (hsub hz) (hsub hw) hzw
-  have hcontr : s.IsContractingOn (fun _ => ()) (C ∩ closedBall xstar (r / (2 * (κloc + 1))))
+  have hcontr : (autonomousTI F).IsContractingOn (C ∩ closedBall xstar (r / (2 * (κloc + 1))))
       (fun x y => N (x - y)) c := by
     have hN : (fun x y => ‖e (x - y)‖) = fun x y => N (x - y) :=
       funext₂ fun x y => WithVectorNorm.norm_continuousLinearEquiv N (x - y)
     rw [← hN]
     refine IsContractingOn.of_oneSidedLipschitz_conj e (.of_forall fun t => ?_)
-    rw [vectorField_eq_of_timeInvariant hF]
+    rw [vectorField_autonomousTI]
     exact hmono.trans hosL_G
   exact ⟨c, hc, _, hδ, _, VectorNorm.one_le_mul_of_norm_le_mul hκglb hκloc,
-    norm_sub_le_mul_exp_mul_of_isContractingOn hF hosL hC_inv hxstar hFxstar hcontr hκglb
+    norm_sub_le_mul_exp_mul_of_isContractingOn hosL hC_inv hxstar hFxstar hcontr hκglb
       hκloc⟩
 
 /-- **No overshoot when the local norm is the global norm**: for the time-invariant system
@@ -2250,22 +2240,21 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 6.8
     (\cref{def:vectorNorm-induced}) and $\kappa_{\mathrm{glb}} = \kappa_{\mathrm{loc}} = 1$;
     then $\min\{1, e^{-ct}\} \le e^{-ct}$. -/)]
 theorem norm_sub_le_exp_mul_of_oneSidedLipschitz_le {c δ : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
     (hosL : osL F on C ≤ 0)
-    (hC_inv : s.IsForwardInvariant (fun _ => ()) C)
+    (hC_inv : (autonomousTI F).IsForwardInvariant C)
     (hxstar : xstar ∈ C)
     (hFxstar : F xstar = 0)
     (hosL_loc : osL F on (C ∩ closedBall xstar δ) ≤ ((-c : ℝ) : EReal)) :
-    ∀ y : ℝ → E, s.IsTrajectoryOn (fun _ => ()) y (Ici 0) → y 0 ∈ C →
+    ∀ y : ℝ → E, (autonomousTI F).IsTrajectoryOn y (Ici 0) → y 0 ∈ C →
       ‖y 0 - xstar‖ ≤ δ →
       ∀ t ∈ Ici (0 : ℝ), ‖y t - xstar‖ ≤ Real.exp (-c * t) * ‖y 0 - xstar‖ := by
   -- contraction in the norm of `E`, read as the norm `N` induced by the identity
-  have hcontr : s.IsContractingOn (fun _ => ()) (C ∩ closedBall xstar δ)
+  have hcontr : (autonomousTI F).IsContractingOn (C ∩ closedBall xstar δ)
       (fun x y => VectorNorm.induced (LinearEquiv.refl ℝ E) (x - y)) c :=
     IsInfinitesimallyContractingOn.isContractingOn
-      (isInfinitesimallyContractingOn_of_oneSidedLipschitz_le hF hosL_loc)
+      (isInfinitesimallyContractingOn_of_oneSidedLipschitz_le hosL_loc)
   intro y hy hy₀ hyδ t ht
-  refine (IsTrajectoryOn.norm_sub_le_min_one_mul_exp_mul_of_isContractingOn hF hosL hC_inv
+  refine (IsTrajectoryOn.norm_sub_le_min_one_mul_exp_mul_of_isContractingOn hosL hC_inv
     hxstar hFxstar hcontr (κglb := 1) (κloc := 1) (by simp) (by simp) hy hy₀ hyδ t ht).trans ?_
   simpa using mul_le_mul_of_nonneg_right (min_le_right 1 (Real.exp (-c * t)))
     (norm_nonneg (y 0 - xstar))
@@ -2295,22 +2284,21 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 6.8
     (\cref{ctds:ex:linear-exponential-decay:i:saturation-nonneg}), so
     $-c \operatorname{sat}_\delta(d(t)) < 0$. -/)]
 theorem IsTrajectoryOn.diniDerivRight_norm_sub_neg_of_norm_sub_le_exp_mul {x : ℝ → E} {c δ : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
     (hosL : osL F on C ≤ 0)
     (hC_conv : Convex ℝ C)
-    (hC_inv : s.IsForwardInvariant (fun _ => ()) C)
-    (hcomplete : s.IsForwardCompleteOn (fun _ => ()) 0 C)
+    (hC_inv : (autonomousTI F).IsForwardInvariant C)
+    (hcomplete : (autonomousTI F).IsForwardCompleteOn 0 C)
     (hxstar : xstar ∈ C)
     (hc : 0 < c)
     (hδ : 0 < δ)
-    (hloc : ∀ y : ℝ → E, s.IsTrajectoryOn (fun _ => ()) y (Ici 0) → y 0 ∈ C →
+    (hloc : ∀ y : ℝ → E, (autonomousTI F).IsTrajectoryOn y (Ici 0) → y 0 ∈ C →
       ‖y 0 - xstar‖ ≤ δ →
       ∀ t ∈ Ici (0 : ℝ), ‖y t - xstar‖ ≤ Real.exp (-c * t) * ‖y 0 - xstar‖)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (autonomousTI F).IsTrajectoryOn x (Ici 0))
     (hx₀ : x 0 ∈ C) :
     ∀ t ∈ Ici (0 : ℝ), x t ≠ xstar → D⁺ (fun τ => ‖x τ - xstar‖) t < 0 := by
   intro t ht hne
-  have h := IsTrajectoryOn.diniDerivRight_norm_sub_le_of_norm_sub_le_exp_mul hF hosL hC_conv
+  have h := IsTrajectoryOn.diniDerivRight_norm_sub_le_of_norm_sub_le_exp_mul hosL hC_conv
     hC_inv hcomplete hxstar hδ hloc hx hx₀ t ht
   rw [symmetricSaturation_of_nonneg (norm_nonneg _)] at h
   have hsat : 0 < min ‖x t - xstar‖ δ := lt_min (norm_pos_iff.2 (sub_ne_zero.2 hne)) hδ
@@ -2344,14 +2332,13 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 6.8
     \cref{ctds:thm:main-contractivity-result:ii:speed-decay} on $[0, t]$ with that set. -/)]
 theorem IsTrajectoryOn.norm_apply_le_exp_mul_of_oneSidedLipschitz_le_of_norm_sub_le
     {x : ℝ → E} {c δ : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
     (hFc : ContinuousOn F (C ∩ closedBall xstar δ))
     (hosL : osL F on C ≤ 0)
-    (hC_inv : s.IsForwardInvariant (fun _ => ()) C)
+    (hC_inv : (autonomousTI F).IsForwardInvariant C)
     (hxstar : xstar ∈ C)
     (hFxstar : F xstar = 0)
     (hosL_loc : osL F on (C ∩ closedBall xstar δ) ≤ ((-c : ℝ) : EReal))
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (autonomousTI F).IsTrajectoryOn x (Ici 0))
     (hx₀ : x 0 ∈ C)
     (hxδ : ‖x 0 - xstar‖ ≤ δ) :
     ∀ t ∈ Ici (0 : ℝ), ∀ σ ∈ Icc 0 t, ‖F (x t)‖ ≤ Real.exp (-c * (t - σ)) * ‖F (x σ)‖ := by
@@ -2359,9 +2346,9 @@ theorem IsTrajectoryOn.norm_apply_le_exp_mul_of_oneSidedLipschitz_le_of_norm_sub
   -- on `[0, t]` the trajectory stays in `C`, and within `δ` of `x⋆` since its error decreases
   have hxC : MapsTo x (Icc 0 t) C := fun τ hτ =>
     hC_inv 0 t x (hx.mono Icc_subset_Ici_self) hx₀ τ hτ
-  have hdec := IsTrajectoryOn.antitoneOn_norm_sub_of_oneSidedLipschitz_nonpos hF hosL hxstar
+  have hdec := IsTrajectoryOn.antitoneOn_norm_sub_of_oneSidedLipschitz_nonpos hosL hxstar
     hFxstar (hx.mono Icc_subset_Ici_self) hxC
-  exact IsTrajectoryOn.norm_apply_le_of_oneSidedLipschitz_le hF hFc hosL_loc
+  exact IsTrajectoryOn.norm_apply_le_of_oneSidedLipschitz_le hFc hosL_loc
     (hx.mono Icc_subset_Ici_self) (fun τ hτ => ⟨hxC hτ, by
       rw [mem_closedBall, dist_eq_norm]
       exact (hdec ⟨le_rfl, ht⟩ hτ hτ.1).trans hxδ⟩) t ⟨ht, le_rfl⟩ σ hσ
@@ -2376,8 +2363,8 @@ namespace DiscreteSystem
 
 section RadialComparison
 
-variable {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] {s : DiscreteSystem E U Y}
-  {u : ℕ → U} {C : Set E}
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] {s : DiscreteSystem E Unit}
+  {C : Set E}
 
 /-- **Radial comparison, discrete time**: for a system nonexpansive on `C` (contracting with
 factor `1`), let `x` and `y` be trajectory segments on `[k, k']` with values in `C`, where `y`
@@ -2405,9 +2392,9 @@ Then `‖x(k') - x⋆‖ ≤ ‖x(k) - x⋆‖ - R + ‖y(k') - x⋆‖`. -/
     first inequality, and \cref{ctds:thm:discrete-monotonicity:i} applied to $x$ and $y$ on
     $[k, k']$ gives $\|x(k') - y(k')\| \le \|x(k) - y(k)\| \le d(k) - R$. -/)]
 theorem IsContractingOn.radial_comparison {x y : ℕ → E} {xstar : E} {k k' : ℕ} {R : ℝ}
-    (hs : s.IsContractingOn u C 1)
-    (hx : s.IsTrajectoryOn u x (Ico k k'))
-    (hy : s.IsTrajectoryOn u y (Ico k k'))
+    (hs : s.IsContractingOn C 1)
+    (hx : s.IsTrajectoryOn x (Ico k k'))
+    (hy : s.IsTrajectoryOn y (Ico k k'))
     (hxC : MapsTo x (Icc k k') C)
     (hyC : MapsTo y (Icc k k') C)
     (hkk' : k ≤ k')
@@ -2430,21 +2417,20 @@ section LocalToGlobal
 
 open Filter Function Topology
 
-variable {E Y : Type*} [NormedAddCommGroup E] {s : DiscreteSystem E Unit Y} {T : E → E}
+variable {E : Type*} [NormedAddCommGroup E] {T : E → E}
   {C : Set E} {xstar : E}
 
 /-- The local estimate `‖y(j) - x⋆‖ ≤ f(j) ‖y(0) - x⋆‖` makes `x⋆` a fixed point: along the iterates
 of `x⋆`, at `j = 1`, it reads `‖T(x⋆) - x⋆‖ ≤ 0`. -/
 private lemma isFixedPt_of_norm_sub_le_mul {f : ℕ → ℝ} {δ : ℝ}
-    (hF : ∀ k x, s.F k x () = T x)
     (hxstar : xstar ∈ C)
     (hδ : 0 ≤ δ)
-    (hloc : ∀ y : ℕ → E, s.IsTrajectoryOn (fun _ => ()) y (Ici 0) → y 0 ∈ C →
+    (hloc : ∀ y : ℕ → E, (autonomousTI T).IsTrajectoryOn y (Ici 0) → y 0 ∈ C →
       ‖y 0 - xstar‖ ≤ δ → ∀ j : ℕ, ‖y j - xstar‖ ≤ f j * ‖y 0 - xstar‖) :
     IsFixedPt T xstar :=
   sub_eq_zero.1 (norm_le_zero_iff.1 (by
     simpa using hloc (fun j => T^[j] xstar)
-      (by simpa using isTrajectoryOn_iterate (fun k x => hF k x) 0 xstar)
+      (by simpa using isTrajectoryOn_iterate T 0 xstar)
       (by simpa using hxstar) (by simpa using hδ) 1))
 
 /-- **Local-to-global asymptotic stability, discrete time**: for the time-invariant system
@@ -2489,28 +2475,27 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     a contradiction. -/)]
 theorem globallyAsymptoticallyStableOn_of_locallyAsymptoticallyStableOn_of_lipschitzOnWith
     [NormedSpace ℝ E]
-    (hF : ∀ k x, s.F k x () = T x)
     (hT : LipschitzOnWith 1 T C)
     (hC_conv : Convex ℝ C)
     (hTC : MapsTo T C C)
     (hxstar : xstar ∈ C)
     (hfix : IsFixedPt T xstar)
-    (hlas : s.LocallyAsymptoticallyStableOn C xstar) :
-    s.GloballyAsymptoticallyStableOn C xstar := by
+    (hlas : (autonomousTI T).LocallyAsymptoticallyStableOn C xstar) :
+    (autonomousTI T).GloballyAsymptoticallyStableOn C xstar := by
   -- the system is nonexpansive on `C`, its next-state maps all being `T`
-  have hs : s.IsContractingOn (fun _ => ()) C 1 := isContractingOn_of_lipschitzOnWith hF hT
+  have hs : (autonomousTI T).IsContractingOn C 1 := isContractingOn_of_lipschitzOnWith hT
   -- every trajectory starting in `W_R = C ∩ B̄(x⋆, R)`, `R < c`, at any time, converges to `x⋆`
   obtain ⟨c, hc, hconv⟩ := hlas.2 0
   obtain ⟨R, hR, hRc⟩ : ∃ R, 0 < R ∧ R < c := ⟨c / 2, half_pos hc, half_lt_self hc⟩
-  have hattr (k₁ : ℕ) (z : ℕ → E) (hz : s.IsTrajectoryOn (fun _ => ()) z (Ici k₁))
+  have hattr (k₁ : ℕ) (z : ℕ → E) (hz : (autonomousTI T).IsTrajectoryOn z (Ici k₁))
       (hzC : z k₁ ∈ C) (hzR : ‖z k₁ - xstar‖ ≤ R) : Tendsto z atTop (𝓝 xstar) := by
     -- `z(k₁ + j) = T^j(z(k₁))`, and the iterates from `z(k₁)` are a trajectory from time `0`
-    have h := hconv (fun j => T^[j] (z k₁)) (by simpa using isTrajectoryOn_iterate hF 0 (z k₁))
+    have h := hconv (fun j => T^[j] (z k₁)) (by simpa using isTrajectoryOn_iterate T 0 (z k₁))
       (by simpa using hzC) (by simpa using hzR.trans_lt hRc)
-    exact (tendsto_add_atTop_iff_nat k₁).1 (h.congr fun j => by rw [add_comm, hz.eq_iterate hF])
-  refine ⟨stableOn_of_lipschitzOnWith hF hT hTC hxstar hfix, fun k₀ x hx hx₀ => ?_⟩
+    exact (tendsto_add_atTop_iff_nat k₁).1 (h.congr fun j => by rw [add_comm, hz.eq_iterate])
+  refine ⟨stableOn_of_lipschitzOnWith hT hTC hxstar hfix, fun k₀ x hx hx₀ => ?_⟩
   have hxC := hx.mapsTo_of_mapsTo_vectorField
-    (fun k _ => vectorField_eq_of_timeInvariant hF k ▸ hTC) hx₀
+    (fun _ _ => by rw [vectorField_autonomousTI]; exact hTC) hx₀
   -- the error `d(k) = ‖x(k) - x⋆‖` reaches `R`
   obtain ⟨k₁, hk₁, hxk₁⟩ : ∃ k₁ ∈ Ici k₀, ‖x k₁ - xstar‖ ≤ R := by
     by_contra! hfar
@@ -2526,10 +2511,10 @@ theorem globallyAsymptoticallyStableOn_of_locallyAsymptoticallyStableOn_of_lipsc
       hC_conv.add_smul_sub_mem hxstar (hxC hk) ⟨by positivity, (div_le_one hd).2 (hfar k hk).le⟩
     -- the iterates `y(j) = T^{j - k}(x̃)`, a trajectory on `[k, ∞)` from `x̃`, stay in `C` and
     -- converge to `x⋆`
-    have hy := isTrajectoryOn_iterate hF k p
+    have hy := isTrajectoryOn_iterate T k p
     have hy₀ : T^[k - k] p = p := by simp
-    have hyC := hy.mapsTo_of_mapsTo_vectorField
-      (fun k _ => vectorField_eq_of_timeInvariant hF k ▸ hTC) (hy₀.symm ▸ hpC)
+    have hyC := hy.mapsTo_of_mapsTo_vectorField (C := C)
+      (fun _ _ => by rw [vectorField_autonomousTI]; exact hTC) (hy₀.symm ▸ hpC)
     have hylim := hattr k _ hy (hyC self_mem_Ici) (by
       rw [hy₀]; exact (norm_radialPoint_sub hR.le hd).le)
     -- a time `j ≥ k` with `‖y(j) - x⋆‖ < R / 2`
@@ -2571,16 +2556,16 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     $x^\star$; a constant sequence converges only to its value, so $z = x^\star$.  That is, any
     other fixed point would be a constant trajectory not converging to $x^\star$. -/)]
 theorem fixedPoints_eq_singleton_of_globallyAsymptoticallyStableOn
-    (hF : ∀ k x, s.F k x () = T x)
     (hxstar : xstar ∈ C)
     (hfix : IsFixedPt T xstar)
-    (hgas : s.GloballyAsymptoticallyStableOn C xstar) :
+    (hgas : (autonomousTI T).GloballyAsymptoticallyStableOn C xstar) :
     {z ∈ C | IsFixedPt T z} = {xstar} := by
   ext z
   refine ⟨fun ⟨hz, hTz⟩ => ?_, fun hz => by rw [mem_singleton_iff.1 hz]; exact ⟨hxstar, hfix⟩⟩
   -- the constant trajectory at the fixed point `z` converges to `x⋆`
-  have hconst : s.IsTrajectoryOn (fun _ => ()) (fun _ => z) (Ici 0) := fun k _ => by
-    rw [vectorField_apply, hF, hTz.eq]
+  have hconst : (autonomousTI T).IsTrajectoryOn (fun _ => z) (Ici 0) := fun _ _ => by
+    rw [vectorField_autonomousTI]
+    exact hTz.eq.symm
   exact tendsto_const_nhds_iff.1 ((hgas.2 0) _ hconst hz)
 
 /-- **The canonical residual Lyapunov function**: for the time-invariant system `x⁺ = T(x)`,
@@ -2608,14 +2593,13 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
   (proof := /-- $E_T = \{x^\star\}$ by \cref{ctds:thm:discrete-convergence:i:unique}; then
     \cref{ctds:thm:discrete-monotonicity:ii:weak-lyapunov} applies. -/)]
 theorem isWeakLyapunovFunctionOn_norm_apply_sub_of_globallyAsymptoticallyStableOn
-    (hF : ∀ k x, s.F k x () = T x)
     (hT : LipschitzOnWith 1 T C)
     (hxstar : xstar ∈ C)
     (hfix : IsFixedPt T xstar)
-    (hgas : s.GloballyAsymptoticallyStableOn C xstar) :
-    s.IsWeakLyapunovFunctionOn (fun x => ‖T x - x‖) {xstar} C := by
-  exact isWeakLyapunovFunctionOn_norm_apply_sub_of_lipschitzOnWith hF hT
-    (fixedPoints_eq_singleton_of_globallyAsymptoticallyStableOn hF hxstar hfix hgas)
+    (hgas : (autonomousTI T).GloballyAsymptoticallyStableOn C xstar) :
+    (autonomousTI T).IsWeakLyapunovFunctionOn (fun x => ‖T x - x‖) {xstar} C := by
+  exact isWeakLyapunovFunctionOn_norm_apply_sub_of_lipschitzOnWith hT
+    (fixedPoints_eq_singleton_of_globallyAsymptoticallyStableOn hxstar hfix hgas)
 
 /-- **The residual tends to zero**: for the time-invariant system `x⁺ = T(x)`, if a fixed point
 `x⋆` is globally asymptotically stable relative to `C`, then `‖T(x(k)) - x(k)‖ → 0` along every
@@ -2642,9 +2626,8 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     continuous. -/)]
 theorem IsTrajectoryOn.tendsto_norm_apply_sub_of_globallyAsymptoticallyStableOn {x : ℕ → E}
     {k₀ : ℕ}
-    (hF : ∀ k x, s.F k x () = T x)
-    (hgas : s.GloballyAsymptoticallyStableOn C xstar)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici k₀))
+    (hgas : (autonomousTI T).GloballyAsymptoticallyStableOn C xstar)
+    (hx : (autonomousTI T).IsTrajectoryOn x (Ici k₀))
     (hx₀ : x k₀ ∈ C) :
     Tendsto (fun k => ‖T (x k) - x k‖) atTop (𝓝 0) := by
   have hxlim : Tendsto x atTop (𝓝 xstar) := hgas.2 k₀ x hx hx₀
@@ -2652,7 +2635,7 @@ theorem IsTrajectoryOn.tendsto_norm_apply_sub_of_globallyAsymptoticallyStableOn 
   have h : Tendsto (fun k => ‖x (k + 1) - x k‖) atTop (𝓝 0) := by
     simpa using ((hxlim.comp (tendsto_add_atTop_nat 1)).sub hxlim).norm
   refine h.congr' ((eventually_ge_atTop k₀).mono fun k hk => ?_)
-  rw [hx k hk, vectorField_apply, hF]
+  rw [hx k hk, vectorField_autonomousTI]
 
 end LocalToGlobal
 
@@ -2719,7 +2702,7 @@ section LinearGeometric
 
 open Function
 
-variable {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] {s : DiscreteSystem E Unit Y}
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
   {T : E → E} {C : Set E} {xstar : E}
 
 /-- The `ϑ`-contraction round length `m_ϑ = min {j : κ qʲ ≤ ϑ}`, for `κ ≥ 1`, `q ∈ [0, 1)` and
@@ -2744,26 +2727,25 @@ satisfies `d(k + j) ≤ d(k) - m + f(j) m`, with `d = ‖x - x⋆‖` and `m = m
 estimate from time `k` if `d(k) ≤ δ`, the radial comparison with the iterates of the radial point
 at distance `δ` otherwise. -/
 private lemma IsTrajectoryOn.norm_sub_add_le_of_norm_sub_le_mul {x : ℕ → E} {f : ℕ → ℝ} {δ : ℝ}
-    (hF : ∀ k x, s.F k x () = T x)
     (hT : LipschitzOnWith 1 T C)
     (hC_conv : Convex ℝ C)
     (hTC : MapsTo T C C)
     (hxstar : xstar ∈ C)
     (hδ : 0 < δ)
-    (hloc : ∀ y : ℕ → E, s.IsTrajectoryOn (fun _ => ()) y (Ici 0) → y 0 ∈ C →
+    (hloc : ∀ y : ℕ → E, (autonomousTI T).IsTrajectoryOn y (Ici 0) → y 0 ∈ C →
       ‖y 0 - xstar‖ ≤ δ → ∀ j : ℕ, ‖y j - xstar‖ ≤ f j * ‖y 0 - xstar‖)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (autonomousTI T).IsTrajectoryOn x (Ici 0))
     (hx₀ : x 0 ∈ C)
     (k j : ℕ) :
     ‖x (k + j) - xstar‖ ≤ ‖x k - xstar‖ - min ‖x k - xstar‖ δ + f j * min ‖x k - xstar‖ δ := by
   -- the local estimate along a trajectory from time `k`, as `z(k + j) = Tʲ(z(k))`
-  have hlocal {z : ℕ → E} (hz : s.IsTrajectoryOn (fun _ => ()) z (Ici k)) (hzC : z k ∈ C)
+  have hlocal {z : ℕ → E} (hz : (autonomousTI T).IsTrajectoryOn z (Ici k)) (hzC : z k ∈ C)
       (hzδ : ‖z k - xstar‖ ≤ δ) : ‖z (k + j) - xstar‖ ≤ f j * ‖z k - xstar‖ := by
-    rw [hz.eq_iterate hF]
-    simpa using hloc (fun i => T^[i] (z k)) (by simpa using isTrajectoryOn_iterate hF 0 (z k))
+    rw [hz.eq_iterate]
+    simpa using hloc (fun i => T^[i] (z k)) (by simpa using isTrajectoryOn_iterate T 0 (z k))
       (by simpa using hzC) (by simpa using hzδ) j
   have hxC := hx.mapsTo_of_mapsTo_vectorField
-    (fun k _ => vectorField_eq_of_timeInvariant hF k ▸ hTC) hx₀
+    (fun _ _ => by rw [vectorField_autonomousTI]; exact hTC) hx₀
   rcases le_or_gt ‖x k - xstar‖ δ with hd | hd
   · -- near `x⋆`: the local estimate along `x` from time `k`
     rw [min_eq_left hd, sub_self, zero_add]
@@ -2776,12 +2758,12 @@ private lemma IsTrajectoryOn.norm_sub_add_le_of_norm_sub_le_mul {x : ℕ → E} 
     ⟨by positivity, (div_le_one hd₀).2 hd.le⟩
   have hpδ : ‖p - xstar‖ = δ := norm_radialPoint_sub hδ.le hd₀
   -- the iterates `y(i) = T^{i - k}(x̃)`, a trajectory on `[k, ∞)` in `C`
-  have hy := isTrajectoryOn_iterate hF k p
+  have hy := isTrajectoryOn_iterate T k p
   have hy₀ : T^[k - k] p = p := by simp
-  have hyC := hy.mapsTo_of_mapsTo_vectorField
-    (fun k _ => vectorField_eq_of_timeInvariant hF k ▸ hTC) (hy₀.symm ▸ hpC)
+  have hyC := hy.mapsTo_of_mapsTo_vectorField (C := C)
+    (fun _ _ => by rw [vectorField_autonomousTI]; exact hTC) (hy₀.symm ▸ hpC)
   -- the system is nonexpansive on `C`, its next-state maps all being `T`
-  have hs : s.IsContractingOn (fun _ => ()) C 1 := isContractingOn_of_lipschitzOnWith hF hT
+  have hs : (autonomousTI T).IsContractingOn C 1 := isContractingOn_of_lipschitzOnWith hT
   -- the radial comparison on `[k, k + j]`
   have hsub : Icc k (k + j) ⊆ Ici 0 := fun i _ => Nat.zero_le i
   calc ‖x (k + j) - xstar‖ ≤ ‖x k - xstar‖ - δ + ‖T^[k + j - k] p - xstar‖ :=
@@ -2892,7 +2874,6 @@ equation (6.37). -/
     $J = \lceil (d_0 - \delta)/((1 - \vartheta) \delta) \rceil$, is the bound. -/)]
 theorem IsTrajectoryOn.norm_sub_le_linearGeometricDecay_of_norm_sub_le_mul_pow_mul
     {x : ℕ → E} {q δ κ ϑ : ℝ}
-    (hF : ∀ k x, s.F k x () = T x)
     (hT : LipschitzOnWith 1 T C)
     (hC_conv : Convex ℝ C)
     (hTC : MapsTo T C C)
@@ -2901,14 +2882,14 @@ theorem IsTrajectoryOn.norm_sub_le_linearGeometricDecay_of_norm_sub_le_mul_pow_m
     (hq₁ : q < 1)
     (hδ : 0 < δ)
     (hκ : 1 ≤ κ)
-    (hloc : ∀ y : ℕ → E, s.IsTrajectoryOn (fun _ => ()) y (Ici 0) → y 0 ∈ C →
+    (hloc : ∀ y : ℕ → E, (autonomousTI T).IsTrajectoryOn y (Ici 0) → y 0 ∈ C →
       ‖y 0 - xstar‖ ≤ δ → ∀ j : ℕ, ‖y j - xstar‖ ≤ κ * q ^ j * ‖y 0 - xstar‖)
     (hϑ : ϑ ∈ Ioo 0 1)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (autonomousTI T).IsTrajectoryOn x (Ici 0))
     (hx₀ : x 0 ∈ C) :
     ∀ k : ℕ, ‖x k - xstar‖ ≤ linearGeometricDecay (k - sInf {j : ℕ | κ * q ^ j ≤ 1})
       ‖x 0 - xstar‖ (δ * (1 - ϑ) / ((1 - q) * ((sInf {j : ℕ | κ * q ^ j ≤ ϑ} : ℕ) : ℝ))) q := by
-  have hfix := isFixedPt_of_norm_sub_le_mul hF hxstar hδ.le hloc
+  have hfix := isFixedPt_of_norm_sub_le_mul hxstar hδ.le hloc
   obtain ⟨hϑ₀, hϑ₁⟩ := hϑ
   -- the constants: `κ q^{m_ϑ} ≤ ϑ`, `m_ϑ ≥ 1`, `κ q^{m_κ} ≤ 1`, `m_κ ≤ m_ϑ`, `δ_ϑ > 0` and
   -- `(1 - q) δ_ϑ m_ϑ = (1 - ϑ) δ`
@@ -2928,15 +2909,15 @@ theorem IsTrajectoryOn.norm_sub_le_linearGeometricDecay_of_norm_sub_le_mul_pow_m
   have hζ : 0 ≤ (1 - q) * h := mul_nonneg (sub_pos.2 hq₁).le hh.le
   -- the trajectory stays in `C` and the error `d` is nonincreasing
   have hxC := hx.mapsTo_of_mapsTo_vectorField
-    (fun k _ => vectorField_eq_of_timeInvariant hF k ▸ hTC) hx₀
+    (fun _ _ => by rw [vectorField_autonomousTI]; exact hTC) hx₀
   have hanti {a b : ℕ} (hab : a ≤ b) : ‖x b - xstar‖ ≤ ‖x a - xstar‖ :=
-    IsTrajectoryOn.antitoneOn_norm_sub_of_lipschitzOnWith (k₀ := 0) (k₁ := b) hF hT hxstar hfix
+    IsTrajectoryOn.antitoneOn_norm_sub_of_lipschitzOnWith (k₀ := 0) (k₁ := b) hT hxstar hfix
       (fun i _ => hx i (Nat.zero_le i)) (hxC.mono_left fun i _ => Nat.zero_le i)
       ⟨Nat.zero_le a, hab⟩ ⟨Nat.zero_le b, le_rfl⟩ hab
   -- Step 1: one round from a time `σ` with `d(σ) > δ`, the radial comparison
   have hfar {σ j : ℕ} (hσδ : δ < ‖x σ - xstar‖) :
       ‖x (σ + j) - xstar‖ ≤ ‖x σ - xstar‖ - δ + κ * q ^ j * δ := by
-    have := IsTrajectoryOn.norm_sub_add_le_of_norm_sub_le_mul (f := fun j => κ * q ^ j) hF hT
+    have := IsTrajectoryOn.norm_sub_add_le_of_norm_sub_le_mul (f := fun j => κ * q ^ j) hT
       hC_conv hTC hxstar hδ hloc hx hx₀ σ j
     rwa [min_eq_right hσδ.le] at this
   -- a full round: `d(σ + m_ϑ) ≤ d(σ) - (1 - ϑ) δ`
@@ -3010,7 +2991,7 @@ theorem IsTrajectoryOn.norm_sub_le_linearGeometricDecay_of_norm_sub_le_mul_pow_m
       linarith [mul_le_mul_of_nonneg_left this hζ]
     obtain ⟨i, rfl⟩ := Nat.exists_eq_add_of_le hkσ
     -- the local estimate from time `σ`: `d(σ + m_κ + i) ≤ qⁱ d(σ)`
-    have hlocal := IsTrajectoryOn.norm_sub_add_le_of_norm_sub_le_mul (f := fun j => κ * q ^ j) hF
+    have hlocal := IsTrajectoryOn.norm_sub_add_le_of_norm_sub_le_mul (f := fun j => κ * q ^ j)
       hT hC_conv hTC hxstar hδ hloc hx hx₀ σ (mκ + i)
     rw [min_eq_left hσδ, sub_self, zero_add, pow_add, ← mul_assoc, ← add_assoc] at hlocal
     -- `i ↦ qⁱ d(σ)` against the saturated recursion started at `lgd(σ)`
@@ -3098,7 +3079,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     every trajectory starting in $C$ (global asymptotic stability, and
     \cref{ctds:thm:discrete-convergence:i:tendsto-residual}). -/)]
 theorem globallyAsymptoticallyStableOn_of_norm_sub_le_mul_pow_mul {q δ κ : ℝ}
-    (hF : ∀ k x, s.F k x () = T x)
     (hT : LipschitzOnWith 1 T C)
     (hC_conv : Convex ℝ C)
     (hTC : MapsTo T C C)
@@ -3107,19 +3087,19 @@ theorem globallyAsymptoticallyStableOn_of_norm_sub_le_mul_pow_mul {q δ κ : ℝ
     (hq₁ : q < 1)
     (hδ : 0 < δ)
     (hκ : 1 ≤ κ)
-    (hloc : ∀ y : ℕ → E, s.IsTrajectoryOn (fun _ => ()) y (Ici 0) → y 0 ∈ C →
+    (hloc : ∀ y : ℕ → E, (autonomousTI T).IsTrajectoryOn y (Ici 0) → y 0 ∈ C →
       ‖y 0 - xstar‖ ≤ δ → ∀ j : ℕ, ‖y j - xstar‖ ≤ κ * q ^ j * ‖y 0 - xstar‖) :
-    s.GloballyAsymptoticallyStableOn C xstar := by
-  have hfix := isFixedPt_of_norm_sub_le_mul hF hxstar hδ.le hloc
-  refine ⟨stableOn_of_lipschitzOnWith hF hT hTC hxstar hfix, fun k₀ x hx hx₀ => ?_⟩
+    (autonomousTI T).GloballyAsymptoticallyStableOn C xstar := by
+  have hfix := isFixedPt_of_norm_sub_le_mul hxstar hδ.le hloc
+  refine ⟨stableOn_of_lipschitzOnWith hT hTC hxstar hfix, fun k₀ x hx hx₀ => ?_⟩
   -- the threshold `δ_{1/2} > 0`
   obtain ⟨hm₀, -⟩ := sInf_round_length_spec (ϑ := 1 / 2) hκ hq₁ ⟨by norm_num, by norm_num⟩
   set h := δ * (1 - 1 / 2) / ((1 - q) * ((sInf {j : ℕ | κ * q ^ j ≤ 1 / 2} : ℕ) : ℝ))
   have hh : 0 < h := div_pos (by positivity) (mul_pos (sub_pos.2 hq₁) (Nat.cast_pos.2 hm₀))
   -- the linear–geometric bound with `ϑ = 1/2` along the iterates of `x(k₀)`
   have hbound := IsTrajectoryOn.norm_sub_le_linearGeometricDecay_of_norm_sub_le_mul_pow_mul
-    (x := fun j => T^[j] (x k₀)) hF hT hC_conv hTC hxstar hq₀ hq₁ hδ hκ hloc (ϑ := 1 / 2)
-    ⟨by norm_num, by norm_num⟩ (by simpa using isTrajectoryOn_iterate hF 0 (x k₀))
+    (x := fun j => T^[j] (x k₀)) hT hC_conv hTC hxstar hq₀ hq₁ hδ hκ hloc (ϑ := 1 / 2)
+    ⟨by norm_num, by norm_num⟩ (by simpa using isTrajectoryOn_iterate T 0 (x k₀))
     (by simpa using hx₀)
   -- the bound tends to `0`: `lgd(j; d₀, δ_{1/2}, q)` is geometric from the entry index on
   set d₀ := ‖x k₀ - xstar‖
@@ -3141,7 +3121,7 @@ theorem globallyAsymptoticallyStableOn_of_norm_sub_le_mul_pow_mul {q δ κ : ℝ
   refine (Filter.tendsto_add_atTop_iff_nat k₀).1
     (squeeze_zero (fun _ => norm_nonneg _) (fun j => ?_)
       (hlgd.comp (Filter.tendsto_sub_atTop_nat (sInf {j : ℕ | κ * q ^ j ≤ 1}))))
-  rw [add_comm, hx.eq_iterate hF]
+  rw [add_comm, hx.eq_iterate]
   exact hbound j
 
 /-- **Saturated decrease of the error without overshoot**: for the time-invariant system
@@ -3185,20 +3165,19 @@ equation (6.38). -/
     \[ d(k + 1) \le d(k) - \delta + q \delta = d(k) - (1 - q) \delta. \] -/)]
 theorem IsTrajectoryOn.norm_sub_succ_sub_norm_sub_le_of_norm_sub_le_pow_mul {x : ℕ → E}
     {q δ : ℝ}
-    (hF : ∀ k x, s.F k x () = T x)
     (hT : LipschitzOnWith 1 T C)
     (hC_conv : Convex ℝ C)
     (hTC : MapsTo T C C)
     (hxstar : xstar ∈ C)
     (hδ : 0 < δ)
-    (hloc : ∀ y : ℕ → E, s.IsTrajectoryOn (fun _ => ()) y (Ici 0) → y 0 ∈ C →
+    (hloc : ∀ y : ℕ → E, (autonomousTI T).IsTrajectoryOn y (Ici 0) → y 0 ∈ C →
       ‖y 0 - xstar‖ ≤ δ → ∀ j : ℕ, ‖y j - xstar‖ ≤ q ^ j * ‖y 0 - xstar‖)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (autonomousTI T).IsTrajectoryOn x (Ici 0))
     (hx₀ : x 0 ∈ C) :
     ∀ k : ℕ, ‖x (k + 1) - xstar‖ - ‖x k - xstar‖ ≤
       -(1 - q) * symmetricSaturation δ ‖x k - xstar‖ := by
   intro k
-  have h := IsTrajectoryOn.norm_sub_add_le_of_norm_sub_le_mul (f := fun j => q ^ j) hF hT hC_conv
+  have h := IsTrajectoryOn.norm_sub_add_le_of_norm_sub_le_mul (f := fun j => q ^ j) hT hC_conv
     hTC hxstar hδ hloc hx hx₀ k 1
   rw [pow_one] at h
   rw [symmetricSaturation_of_nonneg (norm_nonneg _)]
@@ -3229,7 +3208,6 @@ equation (6.39). -/
     $\ell_1 = \delta$ gives the bound. -/)]
 theorem IsTrajectoryOn.norm_sub_le_linearGeometricDecay_of_norm_sub_le_pow_mul {x : ℕ → E}
     {q δ : ℝ}
-    (hF : ∀ k x, s.F k x () = T x)
     (hT : LipschitzOnWith 1 T C)
     (hC_conv : Convex ℝ C)
     (hTC : MapsTo T C C)
@@ -3237,13 +3215,13 @@ theorem IsTrajectoryOn.norm_sub_le_linearGeometricDecay_of_norm_sub_le_pow_mul {
     (hq₀ : 0 ≤ q)
     (hq₁ : q < 1)
     (hδ : 0 < δ)
-    (hloc : ∀ y : ℕ → E, s.IsTrajectoryOn (fun _ => ()) y (Ici 0) → y 0 ∈ C →
+    (hloc : ∀ y : ℕ → E, (autonomousTI T).IsTrajectoryOn y (Ici 0) → y 0 ∈ C →
       ‖y 0 - xstar‖ ≤ δ → ∀ j : ℕ, ‖y j - xstar‖ ≤ q ^ j * ‖y 0 - xstar‖)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (autonomousTI T).IsTrajectoryOn x (Ici 0))
     (hx₀ : x 0 ∈ C) :
     ∀ k : ℕ, ‖x k - xstar‖ ≤ linearGeometricDecay k ‖x 0 - xstar‖ δ q := by
   exact le_linearGeometricDecay_of_sub_le (d := fun k => ‖x k - xstar‖) (norm_nonneg _) hδ hq₀
-    hq₁ le_rfl (IsTrajectoryOn.norm_sub_succ_sub_norm_sub_le_of_norm_sub_le_pow_mul hF hT hC_conv
+    hq₁ le_rfl (IsTrajectoryOn.norm_sub_succ_sub_norm_sub_le_of_norm_sub_le_pow_mul hT hC_conv
       hTC hxstar hδ hloc hx hx₀)
 
 end LinearGeometric
@@ -3258,7 +3236,7 @@ section DistinctNorms
 
 open Metric Function
 
-variable {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] {s : DiscreteSystem E Unit Y}
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
   {T : E → E} {C : Set E} {xstar : E}
 
 /-- **Local geometric estimate with overshoot from a local norm**: for the time-invariant system
@@ -3301,7 +3279,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     together with $d(j) \le d(0)$ this is the bound. -/)]
 theorem IsTrajectoryOn.norm_sub_le_min_one_mul_pow_mul_of_vectorNorm_sub_le {y : ℕ → E}
     {N : VectorNorm ℝ E} {q δ κglb κloc : ℝ}
-    (hF : ∀ k x, s.F k x () = T x)
     (hT : LipschitzOnWith 1 T C)
     (hTC : MapsTo T C C)
     (hxstar : xstar ∈ C)
@@ -3310,15 +3287,15 @@ theorem IsTrajectoryOn.norm_sub_le_min_one_mul_pow_mul_of_vectorNorm_sub_le {y :
       N (T x - T z) ≤ q * N (x - z))
     (hκglb : ∀ z, ‖z‖ ≤ κglb * N z)
     (hκloc : ∀ z, N z ≤ κloc * ‖z‖)
-    (hy : s.IsTrajectoryOn (fun _ => ()) y (Ici 0))
+    (hy : (autonomousTI T).IsTrajectoryOn y (Ici 0))
     (hy₀ : y 0 ∈ C)
     (hyδ : ‖y 0 - xstar‖ ≤ δ) :
     ∀ j : ℕ, ‖y j - xstar‖ ≤ min 1 (κglb * κloc * q ^ j) * ‖y 0 - xstar‖ := by
   have hyC := hy.mapsTo_of_mapsTo_vectorField
-    (fun k _ => vectorField_eq_of_timeInvariant hF k ▸ hTC) hy₀
+    (fun _ _ => by rw [vectorField_autonomousTI]; exact hTC) hy₀
   -- the error is nonincreasing, so `y` stays in `C ∩ B̄(x⋆, δ)`
   have hanti (j : ℕ) : ‖y j - xstar‖ ≤ ‖y 0 - xstar‖ :=
-    IsTrajectoryOn.antitoneOn_norm_sub_of_lipschitzOnWith (k₀ := 0) (k₁ := j) hF hT hxstar hfix
+    IsTrajectoryOn.antitoneOn_norm_sub_of_lipschitzOnWith (k₀ := 0) (k₁ := j) hT hxstar hfix
       (fun i _ => hy i (Nat.zero_le i)) (hyC.mono_left fun i _ => Nat.zero_le i)
       ⟨le_rfl, Nat.zero_le j⟩ ⟨Nat.zero_le j, le_rfl⟩ (Nat.zero_le j)
   -- one step contracts `N(y - x⋆)` by `q`, as `y(j + 1) - x⋆ = T(y(j)) - T(x⋆)`
@@ -3326,7 +3303,8 @@ theorem IsTrajectoryOn.norm_sub_le_min_one_mul_pow_mul_of_vectorNorm_sub_le {y :
     have := hloc (y j) ⟨hyC (Nat.zero_le j), by
       rw [mem_closedBall, dist_eq_norm]; exact (hanti j).trans hyδ⟩ xstar
       ⟨hxstar, mem_closedBall_self ((norm_nonneg _).trans hyδ)⟩
-    rwa [hfix.eq, ← vectorField_eq_of_timeInvariant hF j, ← hy j (Nat.zero_le j)] at this
+    have hyj : y (j + 1) = T (y j) := by rw [hy j (Nat.zero_le j), vectorField_autonomousTI]
+    rwa [hfix.eq, ← hyj] at this
   intro j
   rcases eq_or_ne (y 0) xstar with h0 | h0
   · -- `y(0) = x⋆`: the error vanishes
@@ -3385,7 +3363,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 6.1
   (proof := /-- By \cref{ctds:ex:mixed-norms-linear-geometric:i}, since
     $\min\{1, \kappa q^{j}\} \le \kappa q^{j}$. -/)]
 theorem norm_sub_le_mul_pow_mul_of_vectorNorm_sub_le {N : VectorNorm ℝ E} {q δ κglb κloc : ℝ}
-    (hF : ∀ k x, s.F k x () = T x)
     (hT : LipschitzOnWith 1 T C)
     (hTC : MapsTo T C C)
     (hxstar : xstar ∈ C)
@@ -3394,11 +3371,11 @@ theorem norm_sub_le_mul_pow_mul_of_vectorNorm_sub_le {N : VectorNorm ℝ E} {q �
       N (T x - T z) ≤ q * N (x - z))
     (hκglb : ∀ z, ‖z‖ ≤ κglb * N z)
     (hκloc : ∀ z, N z ≤ κloc * ‖z‖) :
-    ∀ y : ℕ → E, s.IsTrajectoryOn (fun _ => ()) y (Ici 0) → y 0 ∈ C →
+    ∀ y : ℕ → E, (autonomousTI T).IsTrajectoryOn y (Ici 0) → y 0 ∈ C →
       ‖y 0 - xstar‖ ≤ δ → ∀ j : ℕ, ‖y j - xstar‖ ≤ κglb * κloc * q ^ j * ‖y 0 - xstar‖ := by
   intro y hy hy₀ hyδ j
   calc ‖y j - xstar‖ ≤ min 1 (κglb * κloc * q ^ j) * ‖y 0 - xstar‖ :=
-        IsTrajectoryOn.norm_sub_le_min_one_mul_pow_mul_of_vectorNorm_sub_le hF hT hTC hxstar hfix
+        IsTrajectoryOn.norm_sub_le_min_one_mul_pow_mul_of_vectorNorm_sub_le hT hTC hxstar hfix
           hloc hκglb hκloc hy hy₀ hyδ j
     _ ≤ κglb * κloc * q ^ j * ‖y 0 - xstar‖ :=
         mul_le_mul_of_nonneg_right (min_le_right _ _) (norm_nonneg _)
@@ -3617,7 +3594,7 @@ section LocalJacobian
 open Metric Function
 open scoped NNReal
 
-variable {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] {s : DiscreteSystem E Unit Y}
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
   {T : E → E} {C : Set E} {xstar : E}
 
 /-- **The Jacobian test for the local geometric estimate**: for the time-invariant system
@@ -3667,12 +3644,11 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 6.1
     which is the estimate with $\kappa = \max\{1, \|\varphi^{-1}\| \, \|\varphi\|\}$. -/)]
 theorem exists_norm_sub_le_mul_pow_mul_of_realSpectralRadius_lt_one [FiniteDimensional ℝ E]
     {n : Type*} [Fintype n] [DecidableEq n] (b : Module.Basis n ℝ E)
-    (hF : ∀ k x, s.F k x () = T x)
     (hfix : IsFixedPt T xstar)
     (hT₁ : ContDiffAt ℝ 1 T xstar)
     (hρ : (LinearMap.toMatrix b b (fderiv ℝ T xstar)).realSpectralRadius < 1) :
     ∃ q ∈ Ico (0 : ℝ) 1, ∃ δ > 0, ∃ κ ≥ 1, ∀ y : ℕ → E,
-      s.IsTrajectoryOn (fun _ => ()) y (Ici 0) → ‖y 0 - xstar‖ ≤ δ →
+      (autonomousTI T).IsTrajectoryOn y (Ici 0) → ‖y 0 - xstar‖ ≤ δ →
       ∀ j : ℕ, ‖y j - xstar‖ ≤ κ * q ^ j * ‖y 0 - xstar‖ := by
   set A := LinearMap.toMatrix b b (fderiv ℝ T xstar)
   -- a discrete Lyapunov certificate `S ≻ 0`, `S - Aᵀ S A ≻ 0`, as `A` is Schur
@@ -3748,7 +3724,7 @@ theorem exists_norm_sub_le_mul_pow_mul_of_realSpectralRadius_lt_one [FiniteDimen
         (mul_le_of_le_one_left (norm_nonneg _) (pow_le_one₀ hq₀ hq₁.le)) he₀)
       have hstep := hGU.norm_sub_le (hball _ hyj) (hball (φ xstar) (by simpa using hr))
       simp only [φ.symm_apply_apply, hfix.eq] at hstep
-      rw [hy j (Nat.zero_le j), vectorField_eq_of_timeInvariant hF, pow_succ]
+      rw [hy j (Nat.zero_le j), vectorField_autonomousTI, pow_succ]
       calc ‖φ (T (y j)) - φ xstar‖ ≤ q * ‖φ (y j) - φ xstar‖ := hstep
         _ ≤ q * (q ^ j * ‖φ (y 0) - φ xstar‖) := mul_le_mul_of_nonneg_left ih hq₀
         _ = q ^ j * q * ‖φ (y 0) - φ xstar‖ := by ring
@@ -3798,19 +3774,18 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 6.1
     $\kappa_{\mathrm{glb}} = \kappa_{\mathrm{loc}} = 1$; the Lipschitz bound is its local
     contractivity in $N$.  Then $\min\{1, q^{j}\} \le q^{j}$. -/)]
 theorem norm_sub_le_pow_mul_of_lipschitzOnWith {q : ℝ≥0} {δ : ℝ}
-    (hF : ∀ k x, s.F k x () = T x)
     (hT : LipschitzOnWith 1 T C)
     (hTC : MapsTo T C C)
     (hxstar : xstar ∈ C)
     (hfix : IsFixedPt T xstar)
     (hT_loc : LipschitzOnWith q T (C ∩ closedBall xstar δ)) :
-    ∀ y : ℕ → E, s.IsTrajectoryOn (fun _ => ()) y (Ici 0) → y 0 ∈ C →
+    ∀ y : ℕ → E, (autonomousTI T).IsTrajectoryOn y (Ici 0) → y 0 ∈ C →
       ‖y 0 - xstar‖ ≤ δ → ∀ j : ℕ, ‖y j - xstar‖ ≤ (q : ℝ) ^ j * ‖y 0 - xstar‖ := by
   intro y hy hy₀ hyδ j
   -- the norm of `E` as the local norm, with `κ_glb = κ_loc = 1`
   calc ‖y j - xstar‖ ≤ min 1 (1 * 1 * (q : ℝ) ^ j) * ‖y 0 - xstar‖ :=
         IsTrajectoryOn.norm_sub_le_min_one_mul_pow_mul_of_vectorNorm_sub_le
-          (N := VectorNorm.induced (LinearEquiv.refl ℝ E)) hF hT hTC hxstar hfix
+          (N := VectorNorm.induced (LinearEquiv.refl ℝ E)) hT hTC hxstar hfix
           (fun x hx z hz => by simpa using hT_loc.norm_sub_le hx hz) (fun z => by simp)
           (fun z => by simp) hy hy₀ hyδ j
     _ ≤ (q : ℝ) ^ j * ‖y 0 - xstar‖ := by
@@ -3842,20 +3817,19 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 6.1
     (\cref{ctds:ex:linear-exponential-decay:i:saturation-nonneg}), so the right-hand side is
     negative. -/)]
 theorem IsTrajectoryOn.norm_sub_succ_lt_of_norm_sub_le_pow_mul {x : ℕ → E} {q δ : ℝ}
-    (hF : ∀ k x, s.F k x () = T x)
     (hT : LipschitzOnWith 1 T C)
     (hC_conv : Convex ℝ C)
     (hTC : MapsTo T C C)
     (hxstar : xstar ∈ C)
     (hq₁ : q < 1)
     (hδ : 0 < δ)
-    (hloc : ∀ y : ℕ → E, s.IsTrajectoryOn (fun _ => ()) y (Ici 0) → y 0 ∈ C →
+    (hloc : ∀ y : ℕ → E, (autonomousTI T).IsTrajectoryOn y (Ici 0) → y 0 ∈ C →
       ‖y 0 - xstar‖ ≤ δ → ∀ j : ℕ, ‖y j - xstar‖ ≤ q ^ j * ‖y 0 - xstar‖)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (autonomousTI T).IsTrajectoryOn x (Ici 0))
     (hx₀ : x 0 ∈ C) :
     ∀ k : ℕ, x k ≠ xstar → ‖x (k + 1) - xstar‖ < ‖x k - xstar‖ := by
   intro k hk
-  have h := IsTrajectoryOn.norm_sub_succ_sub_norm_sub_le_of_norm_sub_le_pow_mul hF hT hC_conv hTC
+  have h := IsTrajectoryOn.norm_sub_succ_sub_norm_sub_le_of_norm_sub_le_pow_mul hT hC_conv hTC
     hxstar hδ hloc hx hx₀ k
   rw [symmetricSaturation_of_nonneg (norm_nonneg _)] at h
   -- `sat_δ(d(k)) = min {d(k), δ} > 0` off `x⋆`
@@ -3893,28 +3867,27 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 6.1
     Induct on $k - \sigma$. -/)]
 theorem IsTrajectoryOn.norm_apply_sub_le_pow_mul_of_lipschitzOnWith {x : ℕ → E} {q : ℝ≥0}
     {δ : ℝ}
-    (hF : ∀ k x, s.F k x () = T x)
     (hT : LipschitzOnWith 1 T C)
     (hTC : MapsTo T C C)
     (hxstar : xstar ∈ C)
     (hfix : IsFixedPt T xstar)
     (hT_loc : LipschitzOnWith q T (C ∩ closedBall xstar δ))
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (autonomousTI T).IsTrajectoryOn x (Ici 0))
     (hx₀ : x 0 ∈ C)
     (hxδ : ‖x 0 - xstar‖ ≤ δ) :
     ∀ k : ℕ, ∀ σ ≤ k, ‖T (x k) - x k‖ ≤ (q : ℝ) ^ (k - σ) * ‖T (x σ) - x σ‖ := by
   -- the trajectory stays in `C`, and in `B̄(x⋆, δ)` as its error is nonincreasing
   have hxC := hx.mapsTo_of_mapsTo_vectorField
-    (fun k _ => vectorField_eq_of_timeInvariant hF k ▸ hTC) hx₀
+    (fun _ _ => by rw [vectorField_autonomousTI]; exact hTC) hx₀
   have hxB (i : ℕ) : x i ∈ C ∩ closedBall xstar δ := by
     refine ⟨hxC (Nat.zero_le i), ?_⟩
     rw [mem_closedBall, dist_eq_norm]
-    exact (IsTrajectoryOn.antitoneOn_norm_sub_of_lipschitzOnWith (k₀ := 0) (k₁ := i) hF hT hxstar
+    exact (IsTrajectoryOn.antitoneOn_norm_sub_of_lipschitzOnWith (k₀ := 0) (k₁ := i) hT hxstar
       hfix (fun j _ => hx j (Nat.zero_le j)) (hxC.mono_left fun j _ => Nat.zero_le j)
       ⟨le_rfl, Nat.zero_le i⟩ ⟨Nat.zero_le i, le_rfl⟩ (Nat.zero_le i)).trans hxδ
   -- one step: `V_T(x(i+1)) = ‖T(x(i+1)) - T(x(i))‖ ≤ q ‖x(i+1) - x(i)‖ = q V_T(x(i))`
   have hstep (i : ℕ) : ‖T (x (i + 1)) - x (i + 1)‖ ≤ q * ‖T (x i) - x i‖ := by
-    have hxi : x (i + 1) = T (x i) := (hx i (Nat.zero_le i)).trans (hF i (x i))
+    have hxi : x (i + 1) = T (x i) := by rw [hx i (Nat.zero_le i), vectorField_autonomousTI]
     calc ‖T (x (i + 1)) - x (i + 1)‖ = ‖T (x (i + 1)) - T (x i)‖ := by rw [← hxi]
       _ ≤ q * ‖x (i + 1) - x i‖ := hT_loc.norm_sub_le (hxB (i + 1)) (hxB i)
       _ = q * ‖T (x i) - x i‖ := by rw [hxi]

@@ -77,14 +77,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 11.2
 noncomputable def essSpecAbscissa (M : Matrix κ κ ℝ) : ℝ :=
   sSup (Complex.re '' (spectrum ℂ M.complexify \ {0}))
 
-/-- The input-free system `ẋ = f(t, x)`, with no output. -/
-@[blueprint "def:semicontraction-ode"
-  (title := "Input-free system")
-  (statement := /-- The input-free system $\dot x = f(t, x)$, a continuous-time system with no input
-    and no output. -/)]
-abbrev ode {E : Type*} (f : ℝ → E → E) : ContinuousSystem E Unit Unit :=
-  ContinuousSystem.autonomous f fun _ _ ↦ ()
-
 /-- The columns of `Vp` and `Vq` together form an orthonormal basis:
 `[Vp Vq]` is an orthonormal matrix. -/
 @[blueprint "def:semicontraction-isOrthSplit"

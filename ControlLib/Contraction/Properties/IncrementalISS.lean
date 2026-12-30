@@ -87,8 +87,8 @@ namespace ContinuousSystem
 
 section Metric
 
-variable {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-  [MetricSpace U] {s : ContinuousSystem E U Y} {𝒰 : Set U} {c : ℝ} {ℓ : ℝ≥0}
+variable {E U : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+  [MetricSpace U] {s : ContinuousSystem E U} {𝒰 : Set U} {c : ℝ} {ℓ : ℝ≥0}
   {x y : ℝ → E} {ux uy : ℝ → U} {t₀ T : ℝ}
 
 /-- **Incremental input-to-state stability**: if `F` is continuous, every map `F(t, ·, v)`,
@@ -144,21 +144,23 @@ theorem IsTrajectoryOn.diniDerivRight_norm_sub_le_of_input
     (huy : ContinuousOn uy (Ico t₀ T))
     (hux𝒰 : MapsTo ux (Ico t₀ T) 𝒰)
     (huy𝒰 : MapsTo uy (Ico t₀ T) 𝒰)
-    (hx : s.IsTrajectoryOn ux x (Ico t₀ T))
-    (hy : s.IsTrajectoryOn uy y (Ico t₀ T)) :
+    (hx : (s.forcedBy ux).IsTrajectoryOn x (Ico t₀ T))
+    (hy : (s.forcedBy uy).IsTrajectoryOn y (Ico t₀ T)) :
     ∀ t ∈ Ico t₀ T, D⁺ (fun r => ‖x r - y r‖) t ≤
       ((-c * ‖x t - y t‖ + ℓ * dist (ux t) (uy t) : ℝ) : EReal) := by
   -- the field is continuous along a trajectory under a continuous input with values in `𝒰`, so
   -- the trajectory is a classical solution on `[t₀, T)`
   have hfield {u : ℝ → U} {z : ℝ → E} (hu : ContinuousOn u (Ico t₀ T))
-      (hu𝒰 : MapsTo u (Ico t₀ T) 𝒰) (hz : s.IsTrajectoryOn u z (Ico t₀ T)) :
-      ContinuousOn (fun τ => s.F τ (z τ) (u τ)) (Ico t₀ T) :=
-    hF.comp (continuousOn_id.prodMk ((hz.continuousOn ordConnected_Ico).prodMk hu))
+      (hu𝒰 : MapsTo u (Ico t₀ T) 𝒰) (hz : (s.forcedBy u).IsTrajectoryOn z (Ico t₀ T)) :
+      ContinuousOn (fun τ => (s.forcedBy u).vectorField τ (z τ)) (Ico t₀ T) := by
+    simp only [forcedBy_vectorField]
+    exact hF.comp (continuousOn_id.prodMk ((hz.continuousOn ordConnected_Ico).prodMk hu))
       fun τ hτ => ⟨ht₀.trans hτ.1, mem_univ _, hu𝒰 hτ⟩
   have hcurve : IsIntegralCurveOn (fun r => x r - y r)
-      (fun τ _ => s.F τ (x τ) (ux τ) - s.F τ (y τ) (uy τ)) (Ico t₀ T) := fun t ht =>
-    (hx.isIntegralCurveOn ordConnected_Ico (hfield hux hux𝒰 hx) t ht).sub
-      (hy.isIntegralCurveOn ordConnected_Ico (hfield huy huy𝒰 hy) t ht)
+      (fun τ _ => s.F τ (x τ) (ux τ) - s.F τ (y τ) (uy τ)) (Ico t₀ T) := fun t ht => by
+    simpa only [forcedBy_vectorField] using
+      (hx.isIntegralCurveOn ordConnected_Ico (hfield hux hux𝒰 hx) t ht).fun_sub
+        (hy.isIntegralCurveOn ordConnected_Ico (hfield huy huy𝒰 hy) t ht)
   -- `x` and `y` are classical solutions, hence locally Lipschitz on `[t₀, T)`, and so is `‖x - y‖`
   have hlip : LocallyLipschitzOn (Ico t₀ T) fun r => ‖x r - y r‖ :=
     ((hx.locallyLipschitzOn ordConnected_Ico (hfield hux hux𝒰 hx)).sub
@@ -212,8 +214,8 @@ theorem IsTrajectoryOn.norm_sub_le_exp_integral_input
     (huy : ContinuousOn uy (Ico t₀ T))
     (hux𝒰 : MapsTo ux (Ico t₀ T) 𝒰)
     (huy𝒰 : MapsTo uy (Ico t₀ T) 𝒰)
-    (hx : s.IsTrajectoryOn ux x (Ico t₀ T))
-    (hy : s.IsTrajectoryOn uy y (Ico t₀ T)) :
+    (hx : (s.forcedBy ux).IsTrajectoryOn x (Ico t₀ T))
+    (hy : (s.forcedBy uy).IsTrajectoryOn y (Ico t₀ T)) :
     ∀ t ∈ Ico t₀ T, ‖x t - y t‖ ≤ Real.exp (-c * (t - t₀)) * ‖x t₀ - y t₀‖ +
       ℓ * ∫ τ in t₀..t, Real.exp (-c * (t - τ)) * dist (ux τ) (uy τ) := by
   intro t ht
@@ -263,8 +265,8 @@ theorem IsTrajectoryOn.norm_sub_le_exp_sup_input {β t : ℝ}
     (huy : ContinuousOn uy (Ico t₀ T))
     (hux𝒰 : MapsTo ux (Ico t₀ T) 𝒰)
     (huy𝒰 : MapsTo uy (Ico t₀ T) 𝒰)
-    (hx : s.IsTrajectoryOn ux x (Ico t₀ T))
-    (hy : s.IsTrajectoryOn uy y (Ico t₀ T))
+    (hx : (s.forcedBy ux).IsTrajectoryOn x (Ico t₀ T))
+    (hy : (s.forcedBy uy).IsTrajectoryOn y (Ico t₀ T))
     (ht : t ∈ Ico t₀ T)
     (hβ : ∀ τ ∈ Icc t₀ t, dist (ux τ) (uy τ) ≤ β) :
     ‖x t - y t‖ ≤
@@ -317,8 +319,8 @@ theorem IsTrajectoryOn.norm_sub_le_exp_exponential_input {H h : ℝ}
     (huy : ContinuousOn uy (Ico t₀ T))
     (hux𝒰 : MapsTo ux (Ico t₀ T) 𝒰)
     (huy𝒰 : MapsTo uy (Ico t₀ T) 𝒰)
-    (hx : s.IsTrajectoryOn ux x (Ico t₀ T))
-    (hy : s.IsTrajectoryOn uy y (Ico t₀ T))
+    (hx : (s.forcedBy ux).IsTrajectoryOn x (Ico t₀ T))
+    (hy : (s.forcedBy uy).IsTrajectoryOn y (Ico t₀ T))
     (hh : h ≠ c)
     (hu : ∀ t ∈ Ico t₀ T, dist (ux t) (uy t) ≤ H * Real.exp (-h * (t - t₀))) :
     ∀ t ∈ Ico t₀ T, ‖x t - y t‖ ≤ Real.exp (-c * (t - t₀)) * ‖x t₀ - y t₀‖ +
@@ -374,8 +376,8 @@ theorem IsTrajectoryOn.norm_sub_le_exp_exponential_input_resonant {H : ℝ}
     (huy : ContinuousOn uy (Ico t₀ T))
     (hux𝒰 : MapsTo ux (Ico t₀ T) 𝒰)
     (huy𝒰 : MapsTo uy (Ico t₀ T) 𝒰)
-    (hx : s.IsTrajectoryOn ux x (Ico t₀ T))
-    (hy : s.IsTrajectoryOn uy y (Ico t₀ T))
+    (hx : (s.forcedBy ux).IsTrajectoryOn x (Ico t₀ T))
+    (hy : (s.forcedBy uy).IsTrajectoryOn y (Ico t₀ T))
     (hu : ∀ t ∈ Ico t₀ T, dist (ux t) (uy t) ≤ H * Real.exp (-c * (t - t₀))) :
     ∀ t ∈ Ico t₀ T, ‖x t - y t‖ ≤ Real.exp (-c * (t - t₀)) * ‖x t₀ - y t₀‖ +
       ℓ * H * (t - t₀) * Real.exp (-c * (t - t₀)) := by
@@ -406,8 +408,8 @@ end Metric
 
 section NormedInput
 
-variable {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-  [NormedAddCommGroup U] {s : ContinuousSystem E U Y} {𝒰 : Set U} {c : ℝ} {ℓ : ℝ≥0}
+variable {E U : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+  [NormedAddCommGroup U] {s : ContinuousSystem E U} {𝒰 : Set U} {c : ℝ} {ℓ : ℝ≥0}
   {x y : ℝ → E} {ux uy : ℝ → U} {xstar : E} {umax : ℝ}
 
 /-- **Contracting systems are exponentially incrementally ISS**: if every map `F(t, ·, v)`,
@@ -468,7 +470,8 @@ theorem exponentiallyIncrementallyInputToStateStableWith_of_oneSidedLipschitz
       exact ⟨hr.1, hr.2.trans_le ht.2⟩
     -- `‖x - y‖ ṁ = ⟦F(r, x, ux) - F(r, y, uy); x - y⟧`, by the curve norm derivative formula
     have hδ : HasDerivAt (fun r => x r - y r)
-        (s.F r (x r) (ux r) - s.F r (y r) (uy r)) r := (hxr hri).sub (hyr hri)
+        (s.F r (x r) (ux r) - s.F r (y r) (uy r)) r := by
+      simpa only [forcedBy_vectorField] using (hxr hri).fun_sub (hyr hri)
     have hpair := RegularPairing.norm_mul_diniDerivRight_norm_eq hδ.hasDerivWithinAt
     rw [diniDerivRight_of_hasDerivWithinAt
       (hmr (Icc_subset_uIcc (Ioo_subset_Icc_self hr))).hasDerivAt.hasDerivWithinAt,
@@ -554,14 +557,15 @@ theorem IsTrajectoryOn.mem_closedBall_of_norm_input_le {t₀ t₁ : ℝ}
     (huy : ContinuousOn uy (Icc t₀ t₁))
     (huy𝒰 : MapsTo uy (Icc t₀ t₁) 𝒰)
     (humax : ∀ t ∈ Icc t₀ t₁, ‖uy t‖ ≤ umax)
-    (hy : s.IsTrajectoryOn uy y (Icc t₀ t₁))
+    (hy : (s.forcedBy uy).IsTrajectoryOn y (Icc t₀ t₁))
     (hy₀ : y t₀ ∈ closedBall xstar (ℓ * umax / c)) :
     ∀ t ∈ Icc t₀ t₁, y t ∈ closedBall xstar (ℓ * umax / c) := by
   -- the constant map `x⋆` is a trajectory under the zero input on `[0, ∞)`
-  have hconst : s.IsTrajectoryOn (fun _ => (0 : U)) (fun _ => xstar) (Ici 0) :=
+  have hconst : (s.forcedBy fun _ => (0 : U)).IsTrajectoryOn (fun _ => xstar) (Ici 0) :=
     fun a b hab hJ => by
-      have h0 : EqOn (fun τ => s.vectorField (fun _ => (0 : U)) τ xstar) (fun _ => 0)
-          (uIcc a b) := fun τ hτ => hxstar τ (hJ (uIcc_of_le hab ▸ hτ))
+      have h0 : EqOn (fun τ => (s.forcedBy fun _ => (0 : U)).vectorField τ xstar) (fun _ => 0)
+          (uIcc a b) := fun τ hτ => by
+        simpa only [forcedBy_vectorField] using hxstar τ (hJ (uIcc_of_le hab ▸ hτ))
       exact ⟨(continuousOn_const.congr h0).intervalIntegrable, by
         rw [sub_self, intervalIntegral.integral_congr h0, intervalIntegral.integral_zero]⟩
   -- on `[t₀, t₁)`: the incremental ISS bound for `y` and `x⋆` with `β = u_max`
@@ -628,13 +632,14 @@ theorem IsTrajectoryOn.tendsto_infDist_closedBall_of_norm_input_le {t₀ : ℝ}
     (huy : ContinuousOn uy (Ici t₀))
     (huy𝒰 : MapsTo uy (Ici t₀) 𝒰)
     (humax : ∀ t ≥ t₀, ‖uy t‖ ≤ umax)
-    (hy : s.IsTrajectoryOn uy y (Ici t₀)) :
+    (hy : (s.forcedBy uy).IsTrajectoryOn y (Ici t₀)) :
     Tendsto (fun t => infDist (y t) (closedBall xstar (ℓ * umax / c))) atTop (𝓝 0) := by
   -- the constant map `x⋆` is a trajectory under the zero input on `[0, ∞)`
-  have hconst : s.IsTrajectoryOn (fun _ => (0 : U)) (fun _ => xstar) (Ici 0) :=
+  have hconst : (s.forcedBy fun _ => (0 : U)).IsTrajectoryOn (fun _ => xstar) (Ici 0) :=
     fun a b hab hJ => by
-      have h0 : EqOn (fun τ => s.vectorField (fun _ => (0 : U)) τ xstar) (fun _ => 0)
-          (uIcc a b) := fun τ hτ => hxstar τ (hJ (uIcc_of_le hab ▸ hτ))
+      have h0 : EqOn (fun τ => (s.forcedBy fun _ => (0 : U)).vectorField τ xstar) (fun _ => 0)
+          (uIcc a b) := fun τ hτ => by
+        simpa only [forcedBy_vectorField] using hxstar τ (hJ (uIcc_of_le hab ▸ hτ))
       exact ⟨(continuousOn_const.congr h0).intervalIntegrable, by
         rw [sub_self, intervalIntegral.integral_congr h0, intervalIntegral.integral_zero]⟩
   have hr : 0 ≤ ℓ * umax / c := by
@@ -705,8 +710,8 @@ theorem IsTrajectoryOn.eLpNorm_sub_le_input {q : ℝ≥0∞}
     (huy : ContinuousOn uy (Ici 0))
     (hux𝒰 : MapsTo ux (Ici 0) 𝒰)
     (huy𝒰 : MapsTo uy (Ici 0) 𝒰)
-    (hx : s.IsTrajectoryOn ux x (Ici 0))
-    (hy : s.IsTrajectoryOn uy y (Ici 0))
+    (hx : (s.forcedBy ux).IsTrajectoryOn x (Ici 0))
+    (hy : (s.forcedBy uy).IsTrajectoryOn y (Ici 0))
     (h₀ : x 0 = y 0)
     (hq : 1 ≤ q) :
     eLpNorm (fun t => x t - y t) q (volume.restrict (Ici 0)) ≤
@@ -761,7 +766,7 @@ namespace DiscreteSystem
 
 section Metric
 
-variable {E U Y : Type*} [MetricSpace E] [MetricSpace U] {s : DiscreteSystem E U Y} {𝒰 : Set U}
+variable {E U : Type*} [MetricSpace E] [MetricSpace U] {s : DiscreteSystem E U} {𝒰 : Set U}
   {ρ ℓ : ℝ≥0} {x y : ℕ → E} {ux uy : ℕ → U}
 
 /-- **Incremental input-to-state stability, one step**: if every map `F(k, ·, v)`, `v ∈ 𝒰`, is
@@ -794,11 +799,11 @@ theorem IsTrajectory.dist_succ_le_of_input
     (hℓ : ∀ k z, LipschitzOnWith ℓ (fun v => s.F k z v) 𝒰)
     (hux : ∀ k, ux k ∈ 𝒰)
     (huy : ∀ k, uy k ∈ 𝒰)
-    (hx : s.IsTrajectory ux x)
-    (hy : s.IsTrajectory uy y)
+    (hx : (s.forcedBy ux).IsTrajectory x)
+    (hy : (s.forcedBy uy).IsTrajectory y)
     (k : ℕ) :
     dist (x (k + 1)) (y (k + 1)) ≤ ρ * dist (x k) (y k) + ℓ * dist (ux k) (uy k) := by
-  rw [hx k, hy k, vectorField_apply, vectorField_apply]
+  rw [hx k, hy k, forcedBy_vectorField, forcedBy_vectorField]
   calc dist (s.F k (x k) (ux k)) (s.F k (y k) (uy k))
       ≤ dist (s.F k (x k) (ux k)) (s.F k (y k) (ux k)) +
           dist (s.F k (y k) (ux k)) (s.F k (y k) (uy k)) := dist_triangle _ _ _
@@ -828,8 +833,8 @@ theorem IsTrajectory.dist_le_pow_sum_input
     (hℓ : ∀ k z, LipschitzOnWith ℓ (fun v => s.F k z v) 𝒰)
     (hux : ∀ k, ux k ∈ 𝒰)
     (huy : ∀ k, uy k ∈ 𝒰)
-    (hx : s.IsTrajectory ux x)
-    (hy : s.IsTrajectory uy y)
+    (hx : (s.forcedBy ux).IsTrajectory x)
+    (hy : (s.forcedBy uy).IsTrajectory y)
     (k : ℕ) :
     dist (x k) (y k) ≤ ρ ^ k * dist (x 0) (y 0) +
       ℓ * ∑ j ∈ Finset.range k, ρ ^ (k - 1 - j) * dist (ux j) (uy j) := by
@@ -868,8 +873,8 @@ theorem IsTrajectory.dist_le_pow_sup_input {β : ℝ} {k : ℕ}
     (hρ_lt : ρ < 1)
     (hux : ∀ k, ux k ∈ 𝒰)
     (huy : ∀ k, uy k ∈ 𝒰)
-    (hx : s.IsTrajectory ux x)
-    (hy : s.IsTrajectory uy y)
+    (hx : (s.forcedBy ux).IsTrajectory x)
+    (hy : (s.forcedBy uy).IsTrajectory y)
     (hβ : ∀ j < k, dist (ux j) (uy j) ≤ β) :
     dist (x k) (y k) ≤ ρ ^ k * dist (x 0) (y 0) + (1 - ρ ^ k) / (1 - ρ) * ℓ * β := by
   refine (hx.dist_le_pow_sum_input hρ hℓ hux huy hy k).trans (add_le_add le_rfl ?_)
@@ -905,8 +910,8 @@ theorem IsTrajectory.dist_le_pow_geometric_input {H σ : ℝ}
     (hℓ : ∀ k z, LipschitzOnWith ℓ (fun v => s.F k z v) 𝒰)
     (hux : ∀ k, ux k ∈ 𝒰)
     (huy : ∀ k, uy k ∈ 𝒰)
-    (hx : s.IsTrajectory ux x)
-    (hy : s.IsTrajectory uy y)
+    (hx : (s.forcedBy ux).IsTrajectory x)
+    (hy : (s.forcedBy uy).IsTrajectory y)
     (hσ : σ ≠ ρ)
     (hu : ∀ k, dist (ux k) (uy k) ≤ H * σ ^ k)
     (k : ℕ) :
@@ -943,8 +948,8 @@ theorem IsTrajectory.dist_le_pow_geometric_input_resonant {H : ℝ}
     (hℓ : ∀ k z, LipschitzOnWith ℓ (fun v => s.F k z v) 𝒰)
     (hux : ∀ k, ux k ∈ 𝒰)
     (huy : ∀ k, uy k ∈ 𝒰)
-    (hx : s.IsTrajectory ux x)
-    (hy : s.IsTrajectory uy y)
+    (hx : (s.forcedBy ux).IsTrajectory x)
+    (hy : (s.forcedBy uy).IsTrajectory y)
     (hu : ∀ k, dist (ux k) (uy k) ≤ H * ρ ^ k)
     (k : ℕ) :
     dist (x k) (y k) ≤ ρ ^ k * dist (x 0) (y 0) + ℓ * H * k * ρ ^ (k - 1) := by
@@ -994,7 +999,7 @@ theorem exponentiallyIncrementallyInputToStateStableWith_of_lipschitzWith
     intro n hn
     set j := k₀ + n
     have hj₀ : j ∈ Ici k₀ := Nat.le_add_right k₀ n
-    rw [hx j hj₀, hy j hj₀, vectorField_apply, vectorField_apply]
+    rw [hx j hj₀, hy j hj₀, forcedBy_vectorField, forcedBy_vectorField]
     calc dist (s.F j (x j) (ux j)) (s.F j (y j) (uy j))
         ≤ dist (s.F j (x j) (ux j)) (s.F j (y j) (ux j)) +
             dist (s.F j (y j) (ux j)) (s.F j (y j) (uy j)) := dist_triangle _ _ _
@@ -1019,7 +1024,7 @@ end Metric
 
 section NormedInput
 
-variable {E U Y : Type*} [MetricSpace E] [NormedAddCommGroup U] {s : DiscreteSystem E U Y}
+variable {E U : Type*} [MetricSpace E] [NormedAddCommGroup U] {s : DiscreteSystem E U}
   {𝒰 : Set U} {ρ ℓ : ℝ≥0} {y : ℕ → E} {uy : ℕ → U} {xstar : E} {umax : ℝ}
 
 /-- **Forward invariance of the ball of radius `ℓ u_max / (1 - ρ)`**: if `0 ∈ 𝒰`, the zero-input
@@ -1050,7 +1055,7 @@ theorem IsTrajectory.mem_closedBall_of_norm_input_le
     (hxstar : ∀ k, s.F k xstar 0 = xstar)
     (huy : ∀ k, uy k ∈ 𝒰)
     (humax : ∀ k, ‖uy k‖ ≤ umax)
-    (hy : s.IsTrajectory uy y)
+    (hy : (s.forcedBy uy).IsTrajectory y)
     {k₀ k : ℕ}
     (hk : k₀ ≤ k)
     (hy₀ : y k₀ ∈ closedBall xstar (ℓ * umax / (1 - ρ))) :
@@ -1064,7 +1069,7 @@ theorem IsTrajectory.mem_closedBall_of_norm_input_le
     calc dist (y (k + 1)) xstar
         ≤ ρ * dist (y k) xstar + ℓ * dist (uy k) 0 :=
           hy.dist_succ_le_of_input (y := fun _ => xstar) (uy := fun _ => 0) hρ hℓ huy
-            (fun _ => h𝒰) (fun k => (hxstar k).symm) k
+            (fun _ => h𝒰) (fun k => by simp only [forcedBy_vectorField, hxstar]) k
       _ ≤ ρ * (ℓ * umax / (1 - ρ)) + ℓ * umax := by
           rw [dist_zero_right]
           exact add_le_add (mul_le_mul_of_nonneg_left ih ρ.2)
@@ -1101,11 +1106,11 @@ theorem IsTrajectory.tendsto_infDist_closedBall_of_norm_input_le
     (hxstar : ∀ k, s.F k xstar 0 = xstar)
     (huy : ∀ k, uy k ∈ 𝒰)
     (humax : ∀ k, ‖uy k‖ ≤ umax)
-    (hy : s.IsTrajectory uy y) :
+    (hy : (s.forcedBy uy).IsTrajectory y) :
     Tendsto (fun k => infDist (y k) (closedBall xstar (ℓ * umax / (1 - ρ)))) atTop (𝓝 0) := by
   -- `w` is the trajectory from `x⋆` under the same input
-  obtain ⟨w, hw, hw₀⟩ := s.exists_isTrajectoryOn uy 0 xstar
-  replace hw : s.IsTrajectory uy w := fun k => hw k (Set.mem_Ici.2 k.zero_le)
+  obtain ⟨w, hw, hw₀⟩ := (s.forcedBy uy).exists_isTrajectoryOn 0 xstar
+  replace hw : (s.forcedBy uy).IsTrajectory w := fun k => hw k (Set.mem_Ici.2 k.zero_le)
   have hr : 0 ≤ ℓ * umax / (1 - ρ) := div_nonneg
     (mul_nonneg ℓ.2 ((norm_nonneg _).trans (humax 0))) (sub_nonneg.2 (by exact_mod_cast hρ_lt.le))
   refine squeeze_zero (fun k => infDist_nonneg) (fun k => ?_) (by
@@ -1124,7 +1129,7 @@ end NormedInput
 
 section Normed
 
-variable {E U Y : Type*} [NormedAddCommGroup E] [NormedAddCommGroup U] {s : DiscreteSystem E U Y}
+variable {E U : Type*} [NormedAddCommGroup E] [NormedAddCommGroup U] {s : DiscreteSystem E U}
   {𝒰 : Set U} {ρ ℓ : ℝ≥0} {x y : ℕ → E} {ux uy : ℕ → U}
 
 /-- **Incremental `ℓ^q` gain**: for `ρ < 1` and `q ∈ [1, ∞]`, two trajectories with
@@ -1158,8 +1163,8 @@ theorem IsTrajectory.eLpNorm_sub_le_input {q : ℝ≥0∞}
     (hρ_lt : ρ < 1)
     (hux : ∀ k, ux k ∈ 𝒰)
     (huy : ∀ k, uy k ∈ 𝒰)
-    (hx : s.IsTrajectory ux x)
-    (hy : s.IsTrajectory uy y)
+    (hx : (s.forcedBy ux).IsTrajectory x)
+    (hy : (s.forcedBy uy).IsTrajectory y)
     (h₀ : x 0 = y 0)
     (hq : 1 ≤ q) :
     eLpNorm (fun k => x k - y k) q Measure.count ≤

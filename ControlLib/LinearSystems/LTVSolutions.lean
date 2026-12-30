@@ -23,8 +23,8 @@ properties, and the zero-input, forced and output responses; time-varying change
 and Lyapunov transformations; periodic systems, Floquet multipliers, the matrix logarithm and
 Floquet's theorem.
 
-George Pappas's statements, ported from LinearSystems. Solutions are the trajectories
-(`ContinuousLTV.IsTrajectoryOn`) of an LTV system `sys` on `ℝⁿ` whose coefficients are given by
+George Pappas's statements, ported from LinearSystems. Solutions under an input `u` are the
+trajectories of `sys.forcedBy u` for an LTV system `sys` on `ℝⁿ` whose coefficients are given by
 matrices (`sys.A t = (A t).toCLM`), with `A` piecewise continuous on an interval
 (`IsPiecewiseContinuousOn`); a matrix function solves `Ẋ = A(t)X` when each of its columns
 is a trajectory. A continuous function with derivative `A(t)x(t) + B(t)u(t)` off countably many
@@ -299,7 +299,7 @@ jumps. The converse is `ContinuousLTV.IsTrajectoryOn.hasDerivWithinAt`. -/
     \cref{def:isPiecewiseContinuousOn}), and let $S$ be countable. If $x$ is continuous on $I$ and
     at every $t \in I \setminus S$ is differentiable within $I$ with
     $\dot x(t) = A(t)x(t) + B(t)u(t)$, then $x$ is a trajectory
-    (\cref{def:continuousLTV-isTrajectoryOn}) of $\dot x = A(t)x + B(t)u$
+    (\cref{def:continuousLTV-forcedBy}) of $\dot x = A(t)x + B(t)u$
     (\cref{def:continuousLTV-toContinuousSystem}) on $I$. -/)
   (proof := /-- $x$ is continuous, so $A(t)x(t) + B(t)u(t)$ is integrable on every segment of $I$;
     apply \cref{lem:continuousSystem-isTrajectoryOn-of-hasDerivWithinAt-off-countable}. -/)]
@@ -309,24 +309,26 @@ theorem ContinuousLTV.isTrajectoryOn_of_hasDerivWithinAt {E : Type*} [NormedAddC
     (hBu : LocallyIntegrableOn (fun t => sys.B t (u t)) I) {S : Set ℝ} (hS : S.Countable)
     (hx : ContinuousOn x I)
     (hd : ∀ t ∈ I, t ∉ S → HasDerivWithinAt x (sys.A t (x t) + sys.B t (u t)) I t) :
-    sys.IsTrajectoryOn u x I :=
+    (sys.forcedBy u).IsTrajectoryOn x I :=
   ContinuousSystem.isTrajectoryOn_of_hasDerivWithinAt_off_countable hS hx
-    (fun t ht => hd t ht.1 ht.2) fun _ _ hab hJ =>
+    (fun t ht => by rw [ContinuousLTV.vectorField_apply]; exact hd t ht.1 ht.2)
+    fun _ _ hab hJ => by
       have ha := hJ (Set.left_mem_Icc.2 hab)
       have hb := hJ (Set.right_mem_Icc.2 hab)
-      ((hA.intervalIntegrable hI ha hb).clm_apply_continuousOn
+      simp only [ContinuousLTV.vectorField_apply]
+      exact ((hA.intervalIntegrable hI ha hb).clm_apply_continuousOn
         (hx.mono (hI.uIcc_subset ha hb))).add (hBu.intervalIntegrable hI ha hb)
 
-/-- The unforced case of `ContinuousLTV.isTrajectoryOn_of_hasDerivWithinAt`: if `x` is continuous on
-an interval `I` with derivative `A(t)x(t)` within `I` off a countable set, and `A` is locally
+/-- The zero-input case of `ContinuousLTV.isTrajectoryOn_of_hasDerivWithinAt`: if `x` is continuous
+on an interval `I` with derivative `A(t)x(t)` within `I` off a countable set, and `A` is locally
 integrable on `I`, then `x` is a trajectory of `ẋ = A(t)x` on `I`. -/
 @[blueprint "lem:continuousLTV-isTrajectoryOn-zero-of-hasDerivWithinAt"
-  (title := "Solutions of the unforced equation off a countable set of times are trajectories")
+  (title := "Solutions under zero input off a countable set of times are trajectories")
   (latexEnv := "lemma")
   (statement := /-- Let $I \subseteq \mathbb{R}$ be an interval on which $A$ is locally integrable,
     and let $S$ be countable. If $x$ is continuous on $I$ and at every $t \in I \setminus S$ is
     differentiable within $I$ with $\dot x(t) = A(t)x(t)$, then $x$ is a trajectory
-    (\cref{def:continuousLTV-isTrajectoryOn}) of $\dot x = A(t)x$
+    (\cref{def:continuousLTV-forcedBy}) of $\dot x = A(t)x$
     (\cref{def:continuousLTV-toContinuousSystem}) on $I$. -/)
   (proof := /-- \cref{lem:continuousLTV-isTrajectoryOn-of-hasDerivWithinAt} with no input. -/)]
 theorem ContinuousLTV.isTrajectoryOn_zero_of_hasDerivWithinAt [DecidableEq ι]
@@ -334,7 +336,7 @@ theorem ContinuousLTV.isTrajectoryOn_zero_of_hasDerivWithinAt [DecidableEq ι]
     {x : ℝ → ι → ℝ} {I : Set ℝ} (hI : I.OrdConnected)
     (hA : LocallyIntegrableOn sys.A I) {S : Set ℝ} (hS : S.Countable) (hx : ContinuousOn x I)
     (hd : ∀ t ∈ I, t ∉ S → HasDerivWithinAt x (sys.stateMatrix t *ᵥ x t) I t) :
-    sys.IsTrajectoryOn 0 x I :=
+    (sys.forcedBy 0).IsTrajectoryOn x I :=
   ContinuousLTV.isTrajectoryOn_of_hasDerivWithinAt hI hA
     (by simpa using locallyIntegrableOn_const 0) hS hx
     fun t ht htS => by simpa [sys.A_eq_toCLM] using hd t ht htS
@@ -346,7 +348,7 @@ B(t)u(t)` within `I` wherever `A` and `t ↦ B(t)u(t)` are continuous: the matri
   (title := "Trajectories of a system given by matrices satisfy the state equation")
   (latexEnv := "lemma")
   (statement := /-- Let $x$ be a trajectory on an interval $I$
-    (\cref{def:continuousLTV-isTrajectoryOn}) of an LTV system with state matrix $A(t)$
+    (\cref{def:continuousLTV-forcedBy}) of an LTV system with state matrix $A(t)$
     (\cref{def:continuousLTV-stateMatrix}). At every $t \in I$ at which $A$ and $s \mapsto B(s)u(s)$
     are continuous within $I$, $x$ is differentiable within $I$ with
     $\dot x(t) = A(t)x(t) + B(t)u(t)$. -/)
@@ -354,11 +356,12 @@ B(t)u(t)` within `I` wherever `A` and `t ↦ B(t)u(t)` are continuous: the matri
     taking a matrix to its operator is continuous. -/)]
 theorem ContinuousLTV.IsTrajectoryOn.hasDerivWithinAt_mulVec_add [DecidableEq ι]
     (sys : ContinuousLTV (ι → ℝ) U Y)
-    {u : ℝ → U} {x : ℝ → ι → ℝ} {I : Set ℝ} (hx : sys.IsTrajectoryOn u x I)
+    {u : ℝ → U} {x : ℝ → ι → ℝ} {I : Set ℝ} (hx : (sys.forcedBy u).IsTrajectoryOn x I)
     (hI : I.OrdConnected) {t : ℝ} (ht : t ∈ I) (hA : ContinuousWithinAt sys.A I t)
     (hBu : ContinuousWithinAt (fun τ => sys.B τ (u τ)) I t) :
     HasDerivWithinAt x (sys.stateMatrix t *ᵥ x t + sys.B t (u t)) I t := by
-  simpa [sys.A_eq_toCLM] using hx.hasDerivWithinAt hI ht hA hBu
+  simpa [sys.A_eq_toCLM] using
+    ContinuousLTV.IsTrajectoryOn.hasDerivWithinAt hx hI ht hA hBu
 
 /-! ## From `Foundations/MatrixFunction.lean` -/
 
@@ -586,7 +589,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     matrix} of $\dot x = A(t)x$ on $I$ if
     \begin{itemize}
     \item $X$ solves $\dot X = A(t)X$ on $I$: every column of $X$ is a trajectory
-      (\cref{def:continuousLTV-isTrajectoryOn}) of $\dot x = A(t)x$
+      (\cref{def:continuousLTV-forcedBy}) of $\dot x = A(t)x$
       (\cref{def:continuousLTV-toContinuousSystem}) on $I$, and
     \item $X$ is invertible at one time: $\det X(t_0) \ne 0$ for some $t_0 \in I$.
     \end{itemize}
@@ -597,7 +600,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 def IsFundamentalMatrix (I : Set ℝ)
     (sys : ContinuousLTV (Fin n → ℝ) U Y)
     (X : ℝ → Matrix (Fin n) (Fin n) ℝ) : Prop :=
-  (∀ j, sys.IsTrajectoryOn 0 (fun t i => X t i j) I) ∧
+  (∀ j, (sys.forcedBy 0).IsTrajectoryOn (fun t i => X t i j) I) ∧
     ∃ t₀ ∈ I, IsUnit (X t₀).det
 
 /-- Dictionary entry `IsLyapunovTransformation` (book l08:def:lyapunov, l08:cor:reducible;
@@ -1089,15 +1092,16 @@ every column of `X` is. -/
 theorem isTrajectoryOn_mulVec_of_col
     {sys : ContinuousLTV (Fin n → ℝ) U Y}
     {I : Set ℝ} {X : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    (hX : ∀ j, sys.IsTrajectoryOn 0 (fun t i => X t i j) I)
-    (c : Fin n → ℝ) : sys.IsTrajectoryOn 0 (fun t => X t *ᵥ c) I := by
-  have key : ∀ s : Finset (Fin n), sys.IsTrajectoryOn 0
+    (hX : ∀ j, (sys.forcedBy 0).IsTrajectoryOn (fun t i => X t i j) I)
+    (c : Fin n → ℝ) : (sys.forcedBy 0).IsTrajectoryOn (fun t => X t *ᵥ c) I := by
+  have key : ∀ s : Finset (Fin n), (sys.forcedBy 0).IsTrajectoryOn
       (∑ j ∈ s, c j • fun t i => X t i j) I := fun s => by
     induction s using Finset.induction_on with
     | empty => exact fun a b _ _ => by simp
     | insert j s hj ih =>
       rw [Finset.sum_insert hj]
-      simpa using ((hX j).const_smul (c j)).add ih
+      simpa using ContinuousLTV.IsTrajectoryOn.add
+        (ContinuousLTV.IsTrajectoryOn.const_smul (hX j) (c j)) ih
   convert key Finset.univ using 1
   funext t i
   simp [Matrix.mulVec, dotProduct, mul_comm]
@@ -1107,9 +1111,9 @@ theorem isTrajectoryOn_mulVec_of_col
 theorem isTrajectoryOn_col_mul
     {sys : ContinuousLTV (Fin n → ℝ) U Y}
     {I : Set ℝ} {X : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    (hX : ∀ j, sys.IsTrajectoryOn 0 (fun t i => X t i j) I)
+    (hX : ∀ j, (sys.forcedBy 0).IsTrajectoryOn (fun t i => X t i j) I)
     (C : Matrix (Fin n) (Fin n) ℝ) (j : Fin n) :
-    sys.IsTrajectoryOn 0 (fun t i => (X t * C) i j) I :=
+    (sys.forcedBy 0).IsTrajectoryOn (fun t i => (X t * C) i j) I :=
   isTrajectoryOn_mulVec_of_col hX fun k => C k j
 
 /-- Let `A(·)` be piecewise continuous on an interval `I` and `τ ∈ I`. The matrix function
@@ -1128,7 +1132,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \[
     \frac{\partial}{\partial t}\Phi(t, \tau) = A(t)\Phi(t, \tau)
     \]
-    on $I$: each of its columns is a trajectory (\cref{def:continuousLTV-isTrajectoryOn}) of
+    on $I$: each of its columns is a trajectory (\cref{def:continuousLTV-forcedBy}) of
     $\dot x = A(t)x$ (\cref{def:continuousLTV-toContinuousSystem}) on $I$.
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
@@ -1142,7 +1146,7 @@ theorem stateTransitionMatrix_isTrajectoryOn
     {I : Set ℝ} (hI : I.OrdConnected)
     (hA : IsPiecewiseContinuousOn I sys.A) {τ : ℝ} (hτ : τ ∈ I)
     (j : Fin n) :
-    sys.IsTrajectoryOn 0 (fun t i => sys.transitionMatrix t τ i j) I :=
+    (sys.forcedBy 0).IsTrajectoryOn (fun t i => sys.transitionMatrix t τ i j) I :=
     by
   have h := sys.isTrajectoryOn_homogeneousResponse hI
     (hA.locallyIntegrableOn hI) hτ (Pi.single j 1)
@@ -1162,7 +1166,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     (\cref{def:isPiecewiseContinuousOn}), with state transition matrix $\Phi(t, \tau)$
     (\cref{def:stateTransitionMatrix}), and let $\tau \in I$. If
     $x : \mathbb{R} \to \mathbb{R}^n$ is a trajectory of $\dot x = A(t)x$ on $I$
-    (\cref{def:continuousLTV-isTrajectoryOn}), then
+    (\cref{def:continuousLTV-forcedBy}), then
     \[
     x(t) = \Phi(t, \tau)x(\tau) \qquad \text{for all } t \in I .
     \]
@@ -1170,14 +1174,14 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Theorem~8.5.
   -/)
-  (proof := /-- A trajectory of the unforced system is the homogeneous response from its value at
+  (proof := /-- A trajectory under zero input is the homogeneous response from its value at
     $\tau$ (\cref{thm:eq-homogeneousResponse-of-isTrajectoryOn}), and the state transition operator
     is $\Phi(t, \tau)$ (\cref{lem:continuousLTV-stateTransition-eq-toCLM}). -/)]
 theorem ltvSolution_eq_stateTransitionMatrix_mulVec
     (sys : ContinuousLTV (Fin n → ℝ) U Y)
     {I : Set ℝ} (hI : I.OrdConnected)
     (hA : IsPiecewiseContinuousOn I sys.A) {τ : ℝ} (hτ : τ ∈ I)
-    {x : ℝ → Fin n → ℝ} (hx : sys.IsTrajectoryOn 0 x I) {t : ℝ}
+    {x : ℝ → Fin n → ℝ} (hx : (sys.forcedBy 0).IsTrajectoryOn x I) {t : ℝ}
     (ht : t ∈ I) : x t = sys.transitionMatrix t τ *ᵥ x τ := by
   rw [sys.eq_homogeneousResponse_of_isTrajectoryOn hI
     (hA.locallyIntegrableOn hI) hx hτ ht,
@@ -1212,7 +1216,7 @@ theorem ltvMatSolution_eq_stateTransitionMatrix_mul
     {I : Set ℝ} (hI : I.OrdConnected)
     (hA : IsPiecewiseContinuousOn I sys.A) {τ : ℝ} (hτ : τ ∈ I)
     {X : ℝ → Matrix (Fin n) (Fin n) ℝ}
-    (hX : ∀ j, sys.IsTrajectoryOn 0 (fun t i => X t i j) I) {t : ℝ}
+    (hX : ∀ j, (sys.forcedBy 0).IsTrajectoryOn (fun t i => X t i j) I) {t : ℝ}
     (ht : t ∈ I) : X t = sys.transitionMatrix t τ * X τ := by
   ext i j
   have := congrFun (ltvSolution_eq_stateTransitionMatrix_mulVec sys hI hA hτ (hX j) ht) i
@@ -1535,10 +1539,10 @@ theorem stateTransitionMatrix_shift_of_periodic {A : ℝ → Matrix (Fin n) (Fin
   have hsys : ∀ t, sys.A t = (A t).toCLM := fun _ => rfl
   clear_value sys
   obtain rfl : sys.stateMatrix = A := sys.stateMatrix_eq hsys
-  have hY : ∀ j, sys.IsTrajectoryOn 0
+  have hY : ∀ j, (sys.forcedBy 0).IsTrajectoryOn
       (fun s i => stateTransitionMatrix sys.stateMatrix (s + T) (τ + T) i j) Set.univ := fun j => by
     simpa using (stateTransitionMatrix_isTrajectoryOn sys hI hA.of_stateMatrix
-      (Set.mem_univ (τ + T)) j).comp_add_of_vectorField_eq (T := T) (u' := 0)
+      (Set.mem_univ (τ + T)) j).comp_add_of_vectorField_eq (T := T) (s' := sys.forcedBy 0)
         fun s => funext fun x => by simp [hsys, hper]
   have key := ltvMatSolution_eq_stateTransitionMatrix_mul sys hI hA.of_stateMatrix
     (Set.mem_univ τ) hY (Set.mem_univ t)
@@ -1619,7 +1623,7 @@ theorem stateTransitionMatrix_example_tri {τ t : ℝ} (hτ : 1 ≤ τ) (ht : 1 
   clear_value sys
   have hM : sys.stateMatrix = A := sys.stateMatrix_eq hsys
   have hA' : IsPiecewiseContinuousOn (Set.Ici 1) sys.A := (hM ▸ hA).of_stateMatrix
-  have hX : ∀ j, sys.IsTrajectoryOn 0 (fun t i => Ψ t i j)
+  have hX : ∀ j, (sys.forcedBy 0).IsTrajectoryOn (fun t i => Ψ t i j)
       (Set.Ici 1) := by
     intro j
     refine ContinuousLTV.isTrajectoryOn_zero_of_hasDerivWithinAt sys hI
@@ -1663,9 +1667,9 @@ private theorem stateTransitionMatrix_eq_exp_of_commute
     (t₀ : ℝ)
     (hA : IsPiecewiseContinuousOn (Set.Ici t₀) A)
     (hcomm : ∀ t, t₀ ≤ t → Commute (A t) (∫ s in t₀..t, A s)) (x₀ : Fin n → ℝ) :
-    sys.IsTrajectoryOn 0
+    (sys.forcedBy 0).IsTrajectoryOn
       (fun t => NormedSpace.exp (∫ s in t₀..t, A s) *ᵥ x₀) (Set.Ici t₀) ∧
-    (∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 x (Set.Ici t₀) →
+    (∀ x : ℝ → Fin n → ℝ, (sys.forcedBy 0).IsTrajectoryOn x (Set.Ici t₀) →
       x t₀ = x₀ →
       ∀ t, t₀ ≤ t → x t = NormedSpace.exp (∫ s in t₀..t, A s) *ᵥ x₀) ∧
     ∀ t, t₀ ≤ t → stateTransitionMatrix A t t₀ = NormedSpace.exp (∫ s in t₀..t, A s) := by
@@ -1801,10 +1805,10 @@ private theorem isFundamentalMatrix_iff (I : Set ℝ)
     (sys : ContinuousLTV (Fin n → ℝ) U Y)
     (X : ℝ → Matrix (Fin n) (Fin n) ℝ) :
     (IsFundamentalMatrix I sys X ↔
-      (∀ j, sys.IsTrajectoryOn 0 (fun t i => X t i j) I) ∧
+      (∀ j, (sys.forcedBy 0).IsTrajectoryOn (fun t i => X t i j) I) ∧
         ∃ t₀ ∈ I, (X t₀).det ≠ 0) ∧
     (IsFundamentalMatrix I sys X ↔
-      (∀ j, sys.IsTrajectoryOn 0 (fun t i => X t i j) I) ∧
+      (∀ j, (sys.forcedBy 0).IsTrajectoryOn (fun t i => X t i j) I) ∧
         ∃ t₀ ∈ I, LinearIndependent ℝ (fun j i => X t₀ i j)) := by
   have hli : ∀ t₀, LinearIndependent ℝ (fun j i => X t₀ i j) ↔ (X t₀).det ≠ 0 := fun t₀ => by
     rw [← isUnit_iff_ne_zero, ← Matrix.isUnit_iff_isUnit_det]
@@ -1821,7 +1825,7 @@ genuine); `Ẋ = A(t)X` is: every column of `X` is a trajectory. -/
 private theorem det_ltvMatSolution_eq (I : Set ℝ) (hI : I.OrdConnected)
     (sys : ContinuousLTV (Fin n → ℝ) U Y)
     (hA : IsPiecewiseContinuousOn I sys.A) (X : ℝ → Matrix (Fin n) (Fin n) ℝ)
-    (hX : ∀ j, sys.IsTrajectoryOn 0 (fun t i => X t i j) I) (t₀ : ℝ)
+    (hX : ∀ j, (sys.forcedBy 0).IsTrajectoryOn (fun t i => X t i j) I) (t₀ : ℝ)
     (ht₀ : t₀ ∈ I) :
     (∀ t ∈ I, (X t).det = (X t₀).det * Real.exp (∫ s in t₀..t, (sys.stateMatrix s).trace)) ∧
     ((X t₀).det ≠ 0 → ∀ t ∈ I, (X t).det ≠ 0) ∧
@@ -1865,9 +1869,9 @@ private theorem ltvSolution_eq_fundamental_mulVec (I : Set ℝ) (hI : I.OrdConne
     (sys : ContinuousLTV (Fin n → ℝ) U Y)
     (hA : IsPiecewiseContinuousOn I sys.A)
     (X : ℝ → Matrix (Fin n) (Fin n) ℝ) (hX : IsFundamentalMatrix I sys X) :
-    (∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 x I →
+    (∀ x : ℝ → Fin n → ℝ, (sys.forcedBy 0).IsTrajectoryOn x I →
       ∃ c : Fin n → ℝ, ∀ t ∈ I, x t = X t *ᵥ c) ∧
-    ∀ c : Fin n → ℝ, sys.IsTrajectoryOn 0 (fun t => X t *ᵥ c) I := by
+    ∀ c : Fin n → ℝ, (sys.forcedBy 0).IsTrajectoryOn (fun t => X t *ᵥ c) I := by
   refine ⟨fun x hx => ?_, isTrajectoryOn_mulVec_of_col hX.1⟩
   obtain ⟨-, t₀, ht₀, -⟩ := id hX
   refine ⟨(X t₀)⁻¹ *ᵥ x t₀, fun t ht => ?_⟩
@@ -1936,7 +1940,7 @@ private theorem stateTransitionMatrix_unique (I : Set ℝ) (hI : I.OrdConnected)
     (∀ X X' : ℝ → Matrix (Fin n) (Fin n) ℝ, IsFundamentalMatrix I sys X →
       IsFundamentalMatrix I sys X' → ∀ t ∈ I, ∀ τ ∈ I, X t * (X τ)⁻¹ = X' t * (X' τ)⁻¹) ∧
     (∀ τ ∈ I, ∀ X : ℝ → Matrix (Fin n) (Fin n) ℝ,
-      (∀ j, sys.IsTrajectoryOn 0 (fun t i => X t i j) I) → X τ = 1 →
+      (∀ j, (sys.forcedBy 0).IsTrajectoryOn (fun t i => X t i j) I) → X τ = 1 →
         ∀ t ∈ I, X t = sys.transitionMatrix t τ) := by
   refine ⟨fun X X' hX hX' t ht τ hτ => ?_, fun τ hτ X hX hX1 t ht => ?_⟩
   · rw [← (stateTransitionMatrix_eq_fundamental sys hI hA hX ht hτ).2,
@@ -2082,7 +2086,7 @@ private theorem stateTransitionMatrix_periodic_shift
     (∀ t τ : ℝ, stateTransitionMatrix A (t + T) (τ + T) = stateTransitionMatrix A t τ) ∧
     (∀ (t τ : ℝ) (k : ℕ), stateTransitionMatrix A (t + k * T) τ = stateTransitionMatrix A t τ *
         stateTransitionMatrix A (τ + T) τ ^ k) ∧
-    ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 x Set.univ →
+    ∀ x : ℝ → Fin n → ℝ, (sys.forcedBy 0).IsTrajectoryOn x Set.univ →
       ∀ k : ℕ, x (k * T) = monodromy A T ^ k *ᵥ x 0 := by
   obtain rfl : sys.stateMatrix = A := sys.stateMatrix_eq hsys
   obtain ⟨-, hApc, hper⟩ := hA
@@ -2185,7 +2189,7 @@ private theorem floquet
     (∀ t : ℝ, complexify (stateTransitionMatrix A t 0) = Q t * NormedSpace.exp ((t : ℂ) • R)) ∧
     (∀ t : ℝ, Q (t + T) = Q t) ∧ Continuous Q ∧ (∀ t : ℝ, IsUnit (Q t).det) ∧ Q 0 = 1 ∧
     (∀ ρ ∈ spectrum ℂ R, Complex.exp (ρ * T) ∈ spectrum ℂ (complexify (monodromy A T))) ∧
-    ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 x Set.univ → ∀ t : ℝ,
+    ∀ x : ℝ → Fin n → ℝ, (sys.forcedBy 0).IsTrajectoryOn x Set.univ → ∀ t : ℝ,
       (fun i => (x t i : ℂ)) = Q t *ᵥ (NormedSpace.exp ((t : ℂ) • R) *ᵥ fun i => (x 0 i : ℂ)) := by
   obtain rfl : sys.stateMatrix = A := sys.stateMatrix_eq hsys
   intro Q
@@ -2257,7 +2261,7 @@ private theorem floquet_reducible
     let Q : ℝ → Matrix (Fin n) (Fin n) ℂ := fun t =>
       complexify (stateTransitionMatrix A t 0) * NormedSpace.exp (-((t : ℂ) • R))
     IsLyapunovTransformation Set.univ (fun t => (Q t)⁻¹) ∧
-    ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 x Set.univ → ∀ t : ℝ,
+    ∀ x : ℝ → Fin n → ℝ, (sys.forcedBy 0).IsTrajectoryOn x Set.univ → ∀ t : ℝ,
       HasDerivAt (fun s => (Q s)⁻¹ *ᵥ fun i => (x s i : ℂ))
         (R *ᵥ ((Q t)⁻¹ *ᵥ fun i => (x t i : ℂ))) t := by
   obtain rfl : sys.stateMatrix = A := sys.stateMatrix_eq hsys
@@ -2268,7 +2272,7 @@ private theorem floquet_reducible
   have hQper : ∀ t, Q (t + T) = Q t := hQper0
   have hQc : Continuous Q := hQc0
   have hQdet : ∀ t, IsUnit (Q t).det := hQdet0
-  have hsol : ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 x Set.univ →
+  have hsol : ∀ x : ℝ → Fin n → ℝ, (sys.forcedBy 0).IsTrajectoryOn x Set.univ →
       ∀ t : ℝ,
       (fun i => (x t i : ℂ)) = Q t *ᵥ (NormedSpace.exp ((t : ℂ) • R) *ᵥ fun i => (x 0 i : ℂ)) :=
     hsol0
@@ -2708,7 +2712,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     x(t) = e^{\int_{t_0}^tA(s)\,ds}\,x_0
     \]
     is a trajectory of $\dot x = A(t)x$ on $[t_0, \infty)$
-    (\cref{def:continuousLTV-isTrajectoryOn}).
+    (\cref{def:continuousLTV-forcedBy}).
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Theorem~8.2.
@@ -2724,7 +2728,7 @@ theorem isTrajectoryOn_exp_integral_mulVec
     (hA : IsPiecewiseContinuousOn (Set.Ici t₀) sys.A)
     (hcomm : ∀ t, t₀ ≤ t → Commute (sys.stateMatrix t) (∫ s in t₀..t, sys.stateMatrix s))
     (x₀ : Fin n → ℝ) :
-    sys.IsTrajectoryOn 0
+    (sys.forcedBy 0).IsTrajectoryOn
       (fun t => NormedSpace.exp (∫ s in t₀..t, sys.stateMatrix s) *ᵥ x₀) (Set.Ici t₀) :=
   (stateTransitionMatrix_eq_exp_of_commute sys.A_eq_toCLM t₀ hA.stateMatrix hcomm x₀).1
 
@@ -2740,7 +2744,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     be piecewise continuous on $[t_0, \infty)$ (\cref{def:isPiecewiseContinuousOn}), with
     $A(t)$ commuting with $\int_{t_0}^tA(s)\,ds$ for all $t \ge t_0$.
     Let $x_0 \in \mathbb{R}^n$ and let $x : \mathbb{R} \to \mathbb{R}^n$ be a trajectory of
-    $\dot x = A(t)x$ on $[t_0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}) with
+    $\dot x = A(t)x$ on $[t_0, \infty)$ (\cref{def:continuousLTV-forcedBy}) with
     $x(t_0) = x_0$. Then
     \[
     x(t) = e^{\int_{t_0}^tA(s)\,ds}\,x_0 \qquad \text{for all } t \ge t_0 .
@@ -2757,7 +2761,7 @@ theorem eq_exp_integral_mulVec_of_isTrajectoryOn
     (t₀ : ℝ) (hA : IsPiecewiseContinuousOn (Set.Ici t₀) sys.A)
     (hcomm : ∀ t, t₀ ≤ t → Commute (sys.stateMatrix t) (∫ s in t₀..t, sys.stateMatrix s))
     (x₀ : Fin n → ℝ)
-    (x : ℝ → Fin n → ℝ) (hx : sys.IsTrajectoryOn 0 x (Set.Ici t₀))
+    (x : ℝ → Fin n → ℝ) (hx : (sys.forcedBy 0).IsTrajectoryOn x (Set.Ici t₀))
     (hx₀ : x t₀ = x₀) :
     ∀ t, t₀ ≤ t → x t = NormedSpace.exp (∫ s in t₀..t, sys.stateMatrix s) *ᵥ x₀ :=
   (stateTransitionMatrix_eq_exp_of_commute sys.A_eq_toCLM t₀ hA.stateMatrix hcomm x₀).2.1 x hx hx₀
@@ -3052,7 +3056,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Then $X$ is a fundamental matrix of $\dot x = A(t)x$ on $I$
     (\cref{def:isFundamentalMatrix}) if and only if $X$ solves $\dot X = A(t)X$ on $I$, that is,
     each of its columns is a trajectory of $\dot x = A(t)x$
-    (\cref{def:continuousLTV-isTrajectoryOn}), and
+    (\cref{def:continuousLTV-forcedBy}), and
     \[
     \det X(t_0) \ne 0 \qquad \text{for some } t_0 \in I .
     \]
@@ -3066,7 +3070,7 @@ theorem isFundamentalMatrix_iff_det_ne_zero (I : Set ℝ)
     (sys : ContinuousLTV (Fin n → ℝ) U Y)
     (X : ℝ → Matrix (Fin n) (Fin n) ℝ) :
     IsFundamentalMatrix I sys X ↔
-      (∀ j, sys.IsTrajectoryOn 0 (fun t i => X t i j) I) ∧
+      (∀ j, (sys.forcedBy 0).IsTrajectoryOn (fun t i => X t i j) I) ∧
         ∃ t₀ ∈ I, (X t₀).det ≠ 0 :=
   (isFundamentalMatrix_iff I sys X).1
 
@@ -3085,7 +3089,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     of $\dot x = A(t)x$ on $I$ (\cref{def:isFundamentalMatrix}) if and only if
     \begin{itemize}
     \item every column $x_j$ is a trajectory of $\dot x = A(t)x$ on $I$
-      (\cref{def:continuousLTV-isTrajectoryOn}), and
+      (\cref{def:continuousLTV-forcedBy}), and
     \item for some $t_0 \in I$ the vectors $x_1(t_0), \dots, x_n(t_0)$ are linearly independent.
     \end{itemize}
 
@@ -3100,7 +3104,7 @@ theorem isFundamentalMatrix_iff_linearIndependent (I : Set ℝ)
     (sys : ContinuousLTV (Fin n → ℝ) U Y)
     (X : ℝ → Matrix (Fin n) (Fin n) ℝ) :
     IsFundamentalMatrix I sys X ↔
-      (∀ j, sys.IsTrajectoryOn 0 (fun t i => X t i j) I) ∧
+      (∀ j, (sys.forcedBy 0).IsTrajectoryOn (fun t i => X t i j) I) ∧
         ∃ t₀ ∈ I, LinearIndependent ℝ (fun j i => X t₀ i j) :=
   (isFundamentalMatrix_iff I sys X).2
 
@@ -3117,7 +3121,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ be piecewise continuous on $I$
     (\cref{def:isPiecewiseContinuousOn}), and let $X : \mathbb{R} \to \mathbb{R}^{n\times n}$
     solve $\dot X = A(t)X$ on $I$: every column is a trajectory of $\dot x = A(t)x$
-    (\cref{def:continuousLTV-isTrajectoryOn}). Let $t_0 \in I$. Then for
+    (\cref{def:continuousLTV-forcedBy}). Let $t_0 \in I$. Then for
     every $t \in I$,
     \[
     \det X(t) = \det X(t_0)\,\exp\Bigl(\int_{t_0}^t \operatorname{tr} A(s)\,ds\Bigr) ,
@@ -3141,7 +3145,7 @@ theorem det_ltvMatSolution_eq_mul_exp (I : Set ℝ) (hI : I.OrdConnected)
     (sys : ContinuousLTV (Fin n → ℝ) U Y)
     (hA : IsPiecewiseContinuousOn I sys.A)
     (X : ℝ → Matrix (Fin n) (Fin n) ℝ)
-    (hX : ∀ j, sys.IsTrajectoryOn 0 (fun t i => X t i j) I) (t₀ : ℝ)
+    (hX : ∀ j, (sys.forcedBy 0).IsTrajectoryOn (fun t i => X t i j) I) (t₀ : ℝ)
     (ht₀ : t₀ ∈ I) :
     ∀ t ∈ I, (X t).det = (X t₀).det * Real.exp (∫ s in t₀..t, (sys.stateMatrix s).trace) :=
   (det_ltvMatSolution_eq I hI sys hA X hX t₀ ht₀).1
@@ -3159,7 +3163,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ be piecewise continuous on $I$
     (\cref{def:isPiecewiseContinuousOn}), and let $X : \mathbb{R} \to \mathbb{R}^{n\times n}$
     solve $\dot X = A(t)X$ on $I$: every column is a trajectory of $\dot x = A(t)x$
-    (\cref{def:continuousLTV-isTrajectoryOn}). Let $t_0 \in I$. If
+    (\cref{def:continuousLTV-forcedBy}). Let $t_0 \in I$. If
     $\det X(t_0) \ne 0$, then
     \[
     \det X(t) \ne 0 \qquad \text{for every } t \in I .
@@ -3175,7 +3179,7 @@ theorem det_ltvMatSolution_ne_zero (I : Set ℝ) (hI : I.OrdConnected)
     (sys : ContinuousLTV (Fin n → ℝ) U Y)
     (hA : IsPiecewiseContinuousOn I sys.A)
     (X : ℝ → Matrix (Fin n) (Fin n) ℝ)
-    (hX : ∀ j, sys.IsTrajectoryOn 0 (fun t i => X t i j) I) (t₀ : ℝ)
+    (hX : ∀ j, (sys.forcedBy 0).IsTrajectoryOn (fun t i => X t i j) I) (t₀ : ℝ)
     (ht₀ : t₀ ∈ I) :
     (X t₀).det ≠ 0 → ∀ t ∈ I, (X t).det ≠ 0 :=
   (det_ltvMatSolution_eq I hI sys hA X hX t₀ ht₀).2.1
@@ -3287,7 +3291,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     (\cref{def:isPiecewiseContinuousOn}), and let $X$ be a fundamental matrix of
     $\dot x = A(t)x$ on $I$ (\cref{def:isFundamentalMatrix}). If
     $x : \mathbb{R} \to \mathbb{R}^n$ is a trajectory of $\dot x = A(t)x$ on $I$
-    (\cref{def:continuousLTV-isTrajectoryOn}), then there is $c \in \mathbb{R}^n$ with
+    (\cref{def:continuousLTV-forcedBy}), then there is $c \in \mathbb{R}^n$ with
     \[
     x(t) = X(t)c \qquad \text{for every } t \in I .
     \]
@@ -3304,7 +3308,7 @@ theorem exists_eq_fundamental_mulVec (I : Set ℝ) (hI : I.OrdConnected)
     (sys : ContinuousLTV (Fin n → ℝ) U Y)
     (hA : IsPiecewiseContinuousOn I sys.A)
     (X : ℝ → Matrix (Fin n) (Fin n) ℝ) (hX : IsFundamentalMatrix I sys X) :
-    ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 x I →
+    ∀ x : ℝ → Fin n → ℝ, (sys.forcedBy 0).IsTrajectoryOn x I →
       ∃ c : Fin n → ℝ, ∀ t ∈ I, x t = X t *ᵥ c :=
   (ltvSolution_eq_fundamental_mulVec I hI sys hA X hX).1
 
@@ -3323,7 +3327,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     (\cref{def:isPiecewiseContinuousOn}), and let $X$ be a fundamental matrix of
     $\dot x = A(t)x$ on $I$ (\cref{def:isFundamentalMatrix}). For every $c \in \mathbb{R}^n$,
     the function $x(t) = X(t)c$ is a trajectory of $\dot x = A(t)x$ on $I$
-    (\cref{def:continuousLTV-isTrajectoryOn}).
+    (\cref{def:continuousLTV-forcedBy}).
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Proposition~8.3.
@@ -3336,7 +3340,7 @@ theorem isTrajectoryOn_fundamental_mulVec (I : Set ℝ) (hI : I.OrdConnected)
     (sys : ContinuousLTV (Fin n → ℝ) U Y)
     (hA : IsPiecewiseContinuousOn I sys.A)
     (X : ℝ → Matrix (Fin n) (Fin n) ℝ) (hX : IsFundamentalMatrix I sys X) :
-    ∀ c : Fin n → ℝ, sys.IsTrajectoryOn 0 (fun t => X t *ᵥ c) I :=
+    ∀ c : Fin n → ℝ, (sys.forcedBy 0).IsTrajectoryOn (fun t => X t *ᵥ c) I :=
   (ltvSolution_eq_fundamental_mulVec I hI sys hA X hX).2
 
 -- The inverse of a fundamental matrix is continuous
@@ -3513,7 +3517,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $A : \mathbb{R} \to \mathbb{R}^{n\times n}$ be piecewise continuous on $I$
     (\cref{def:isPiecewiseContinuousOn}), and let $\tau \in I$. If
     $X : \mathbb{R} \to \mathbb{R}^{n\times n}$ solves $\dot X = A(t)X$ on $I$, that is,
-    every column is a trajectory of $\dot x = A(t)x$ (\cref{def:continuousLTV-isTrajectoryOn}), and
+    every column is a trajectory of $\dot x = A(t)x$ (\cref{def:continuousLTV-forcedBy}), and
     $X(\tau) = I$, then
     \[
     X(t) = \Phi(t, \tau) \qquad \text{for every } t \in I ,
@@ -3530,7 +3534,7 @@ theorem eq_stateTransitionMatrix_of_isTrajectoryOn (I : Set ℝ) (hI : I.OrdConn
     (sys : ContinuousLTV (Fin n → ℝ) U Y)
     (hA : IsPiecewiseContinuousOn I sys.A) :
     ∀ τ ∈ I, ∀ X : ℝ → Matrix (Fin n) (Fin n) ℝ,
-      (∀ j, sys.IsTrajectoryOn 0 (fun t i => X t i j) I) → X τ = 1 →
+      (∀ j, (sys.forcedBy 0).IsTrajectoryOn (fun t i => X t i j) I) → X τ = 1 →
       ∀ t ∈ I, X t = sys.transitionMatrix t τ :=
   (stateTransitionMatrix_unique I hI sys hA).2
 
@@ -3618,7 +3622,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \[
     x(t) = \Phi(t, t_0)x_0 + \int_{t_0}^t \Phi(t, \tau)B(\tau)u(\tau)\,d\tau
     \]
-    is a trajectory (\cref{def:continuousLTV-isTrajectoryOn}) of $\dot x = A(t)x + B(t)u$
+    is a trajectory (\cref{def:continuousLTV-forcedBy}) of $\dot x = A(t)x + B(t)u$
     (\cref{def:continuousLTV-toContinuousSystem}) on $I$.
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
@@ -3633,7 +3637,7 @@ theorem isTrajectoryOn_stateTransitionMatrix_mulVec_add_integral (I : Set ℝ)
     (u : ℝ → Fin m → ℝ) (hA : IsPiecewiseContinuousOn I sys.A)
     (hB : IsPiecewiseContinuousOn I sys.B)
     (hu : IsPiecewiseContinuousOn I u) (t₀ : ℝ) (ht₀ : t₀ ∈ I) (x₀ : Fin n → ℝ) :
-    sys.IsTrajectoryOn u (fun t =>
+    (sys.forcedBy u).IsTrajectoryOn (fun t =>
       sys.transitionMatrix t t₀ *ᵥ x₀ + ∫ τ in t₀..t, sys.transitionMatrix t τ *ᵥ
           (sys.inputMatrix τ *ᵥ u τ)) I := by
   simp only [← ContinuousLTV.forcedResponse_eq_mulVec sys]
@@ -3657,7 +3661,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     (\cref{def:stateTransitionMatrix}), let $B : \mathbb{R} \to \mathbb{R}^{n\times m}$ and
     $u : \mathbb{R} \to \mathbb{R}^m$, and let $t_0 \in I$ and $x_0 \in \mathbb{R}^n$. If
     $x : \mathbb{R} \to \mathbb{R}^n$ is a trajectory of $\dot x = A(t)x + B(t)u$ on $I$
-    (\cref{def:continuousLTV-isTrajectoryOn}) with $x(t_0) = x_0$, then
+    (\cref{def:continuousLTV-forcedBy}) with $x(t_0) = x_0$, then
     \[
     x(t) = \Phi(t, t_0)x_0 + \int_{t_0}^t \Phi(t, \tau)B(\tau)u(\tau)\,d\tau
     \qquad \text{for all } t \in I .
@@ -3674,7 +3678,7 @@ theorem eq_stateTransitionMatrix_mulVec_add_integral_of_isTrajectoryOn (I : Set 
     (sys : ContinuousLTV (Fin n → ℝ) (Fin m → ℝ) Y)
     (u : ℝ → Fin m → ℝ) (hA : IsPiecewiseContinuousOn I sys.A) (t₀ : ℝ) (ht₀ : t₀ ∈ I)
     (x₀ : Fin n → ℝ) (x : ℝ → Fin n → ℝ)
-    (hx : sys.IsTrajectoryOn u x I) (hx₀ : x t₀ = x₀) :
+    (hx : (sys.forcedBy u).IsTrajectoryOn x I) (hx₀ : x t₀ = x₀) :
     ∀ t ∈ I, x t = sys.transitionMatrix t t₀ *ᵥ x₀ + ∫ τ in t₀..t,
         sys.transitionMatrix t τ *ᵥ (sys.inputMatrix τ *ᵥ u τ) := fun t ht => by
   rw [← ContinuousLTV.forcedResponse_eq_mulVec sys, ← hx₀]
@@ -3698,7 +3702,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $C : \mathbb{R} \to \mathbb{R}^{p\times n}$, $D : \mathbb{R} \to \mathbb{R}^{p\times m}$ and
     $u : \mathbb{R} \to \mathbb{R}^m$, and let $t_0 \in I$. Let
     $x : \mathbb{R} \to \mathbb{R}^n$ be a trajectory of $\dot x = A(t)x + B(t)u$ on $I$
-    (\cref{def:continuousLTV-isTrajectoryOn}), and let $y : \mathbb{R} \to \mathbb{R}^p$ satisfy
+    (\cref{def:continuousLTV-forcedBy}), and let $y : \mathbb{R} \to \mathbb{R}^p$ satisfy
     $y(t) = C(t)x(t) + D(t)u(t)$ for all $t \in I$. Then for all $t \in I$
     \[
     y(t) = C(t)\Phi(t, t_0)x(t_0) + \int_{t_0}^t C(t)\Phi(t, \tau)B(\tau)u(\tau)\,d\tau
@@ -3720,7 +3724,7 @@ theorem ltv_output_eq_of_isTrajectoryOn (I : Set ℝ) (hI : I.OrdConnected)
     (C : ℝ → Matrix (Fin p) (Fin n) ℝ) (D : ℝ → Matrix (Fin p) (Fin m) ℝ)
     (hA : IsPiecewiseContinuousOn I sys.A) (t₀ : ℝ) (ht₀ : t₀ ∈ I) (u : ℝ → Fin m → ℝ)
     (x : ℝ → Fin n → ℝ) (y : ℝ → Fin p → ℝ)
-    (hx : sys.IsTrajectoryOn u x I)
+    (hx : (sys.forcedBy u).IsTrajectoryOn x I)
     (hy : ∀ t ∈ I, y t = C t *ᵥ x t + D t *ᵥ u t) :
     ∀ t ∈ I, y t = C t *ᵥ (sys.transitionMatrix t t₀ *ᵥ x t₀) +
       (∫ τ in t₀..t, C t *ᵥ (sys.transitionMatrix t τ *ᵥ (sys.inputMatrix τ *ᵥ u τ))) + D t *ᵥ u t
@@ -4029,7 +4033,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     be the coefficients of the system in the coordinates $z = P(t)x$
     (\cref{def:continuousLTV-linearChangeOfCoordinates}).
     If $x : \mathbb{R} \to \mathbb{R}^n$ is a trajectory of $\dot x = A(t)x + B(t)u$ on $I$
-    (\cref{def:continuousLTV-isTrajectoryOn}), then $z(t) = P(t)x(t)$ is a trajectory of
+    (\cref{def:continuousLTV-forcedBy}), then $z(t) = P(t)x(t)$ is a trajectory of
     $\dot z = \hat A(t)z + \hat B(t)u$ on $I$.
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
@@ -4052,8 +4056,8 @@ theorem isTrajectoryOn_mulVec_of_changeOfVariables (I : Set ℝ) (hI : I.OrdConn
     (hPinv : ∀ t ∈ I, IsUnit (P t).det) (E : Set ℝ) (hE : ∀ a b, (E ∩ Set.Icc a b).Finite)
     (hP' : ∀ t ∈ I, t ∉ E → HasDerivWithinAt P (P' t) I t) (hP'pc : IsPiecewiseContinuousOn I P')
     (u : ℝ → U) (hu : IsPiecewiseContinuousOn I u)
-    (x : ℝ → Fin n → ℝ) (hx : sys.IsTrajectoryOn u x I) :
-    (sys.linearChangeOfCoordinates P P').IsTrajectoryOn u (fun t => P t *ᵥ x t) I := by
+    (x : ℝ → Fin n → ℝ) (hx : (sys.forcedBy u).IsTrajectoryOn x I) :
+    ((sys.linearChangeOfCoordinates P P').forcedBy u).IsTrajectoryOn (fun t => P t *ᵥ x t) I := by
   have hBu := hB.clm_apply hu
   have hData := hA.prodMk hBu
   refine ContinuousLTV.isTrajectoryOn_of_hasDerivWithinAt hI
@@ -4066,7 +4070,8 @@ theorem isTrajectoryOn_mulVec_of_changeOfVariables (I : Set ℝ) (hI : I.OrdConn
   have hc : ContinuousWithinAt (fun t => (sys.A t, sys.B t (u t))) I t :=
     by_contra fun h => htS.2 ⟨ht, h⟩
   refine (hasDerivWithinAt_mulVec (hP' t ht htS.1)
-    (hx.hasDerivWithinAt_mulVec_add sys hI ht hc.fst hc.snd)).congr_deriv ?_
+    (ContinuousLTV.IsTrajectoryOn.hasDerivWithinAt_mulVec_add sys hx hI ht hc.fst
+      hc.snd)).congr_deriv ?_
   have h := Matrix.nonsing_inv_mul _ (hPinv t ht)
   simp [Matrix.mulVec_add, Matrix.mulVec_mulVec, Matrix.add_mul, Matrix.mul_assoc, h,
     Matrix.add_mulVec, add_assoc]
@@ -4131,7 +4136,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     be the coefficients of the system in the coordinates $z = P(t)x$
     (\cref{def:continuousLTV-linearChangeOfCoordinates}).
     If $z : \mathbb{R} \to \mathbb{R}^n$ is a trajectory of $\dot z = \hat A(t)z + \hat B(t)u$ on
-    $I$ (\cref{def:continuousLTV-isTrajectoryOn}), then $x(t) = P(t)^{-1}z(t)$ is a trajectory of
+    $I$ (\cref{def:continuousLTV-forcedBy}), then $x(t) = P(t)^{-1}z(t)$ is a trajectory of
     $\dot x = A(t)x + B(t)u$ on $I$.
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
@@ -4154,8 +4159,9 @@ theorem isTrajectoryOn_inv_mulVec_of_changeOfVariables (I : Set ℝ) (hI : I.Ord
     (hPinv : ∀ t ∈ I, IsUnit (P t).det) (E : Set ℝ) (hE : ∀ a b, (E ∩ Set.Icc a b).Finite)
     (hP' : ∀ t ∈ I, t ∉ E → HasDerivWithinAt P (P' t) I t) (hP'pc : IsPiecewiseContinuousOn I P')
     (u : ℝ → U) (hu : IsPiecewiseContinuousOn I u)
-    (z : ℝ → Fin n → ℝ) (hz : (sys.linearChangeOfCoordinates P P').IsTrajectoryOn u z I) :
-    sys.IsTrajectoryOn u (fun t => (P t)⁻¹ *ᵥ z t) I := by
+    (z : ℝ → Fin n → ℝ)
+    (hz : ((sys.linearChangeOfCoordinates P P').forcedBy u).IsTrajectoryOn z I) :
+    (sys.forcedBy u).IsTrajectoryOn (fun t => (P t)⁻¹ *ᵥ z t) I := by
   have hBu := hB.clm_apply hu
   have hData := ((isPiecewiseContinuousOn_changeOfVariables hA.stateMatrix hPc hPinv
     hP'pc).comp Matrix.continuous_toCLM).prodMk
@@ -4168,7 +4174,7 @@ theorem isTrajectoryOn_inv_mulVec_of_changeOfVariables (I : Set ℝ) (hI : I.Ord
   rw [Set.mem_union, not_or] at htS
   have hc := by_contra fun h => htS.2 ⟨ht, h⟩
   refine (hasDerivWithinAt_mulVec (hasDerivWithinAt_matrix_inv (hP' t ht htS.1) (hPinv t ht))
-    (hz.hasDerivWithinAt hI ht hc.fst hc.snd)).congr_deriv ?_
+    (ContinuousLTV.IsTrajectoryOn.hasDerivWithinAt hz hI ht hc.fst hc.snd)).congr_deriv ?_
   have h := Matrix.nonsing_inv_mul _ (hPinv t ht)
   simp [sys.A_eq_toCLM, Matrix.neg_mulVec, Matrix.add_mulVec, Matrix.mulVec_add,
     Matrix.mulVec_mulVec, ← Matrix.mul_assoc, h]
@@ -4399,7 +4405,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (latexEnv := "lemma")
   (statement := /-- Let $\dot x = A(t)x$ be $T$-periodic (\cref{def:isPeriodicLTV}) with
     monodromy matrix $M$ (\cref{def:monodromy}), and let $x : \mathbb{R} \to \mathbb{R}^n$ be a
-    trajectory of $\dot x = A(t)x$ on $\mathbb{R}$ (\cref{def:continuousLTV-isTrajectoryOn}). Then
+    trajectory of $\dot x = A(t)x$ on $\mathbb{R}$ (\cref{def:continuousLTV-forcedBy}). Then
     \[
     x(kT) = M^k x(0) \qquad (k = 0, 1, 2, \dots) .
     \]
@@ -4414,7 +4420,7 @@ theorem ltvSolution_nat_mul_eq_monodromy_pow_mulVec
     (sys : ContinuousLTV (Fin n → ℝ) U Y)
     (T : ℝ)
     (hA : IsPeriodicLTV sys.stateMatrix T) :
-    ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 x Set.univ →
+    ∀ x : ℝ → Fin n → ℝ, (sys.forcedBy 0).IsTrajectoryOn x Set.univ →
       ∀ k : ℕ, x (k * T) = monodromy sys.stateMatrix T ^ k *ᵥ x 0 :=
   (stateTransitionMatrix_periodic_shift sys.A_eq_toCLM T hA).2.2
 
@@ -4788,7 +4794,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $e^{RT} = M$, where real matrices and vectors are viewed as complex ones
     (\cref{def:matrix-complexify}). Put $Q(t) = \Phi(t, 0)e^{-Rt}$. Then every trajectory
     $x : \mathbb{R} \to \mathbb{R}^n$ of $\dot x = A(t)x$ on $\mathbb{R}$
-    (\cref{def:continuousLTV-isTrajectoryOn}) satisfies, in $\mathbb{C}^n$,
+    (\cref{def:continuousLTV-forcedBy}) satisfies, in $\mathbb{C}^n$,
     \[
     x(t) = Q(t)\,e^{Rt}x(0) \qquad \text{for all } t \in \mathbb{R} .
     \]
@@ -4805,7 +4811,7 @@ theorem floquet_ltvSolution_eq
     (hR : NormedSpace.exp ((T : ℂ) • R) = complexify (monodromy sys.stateMatrix T)) :
     let Q : ℝ → Matrix (Fin n) (Fin n) ℂ := fun t =>
       complexify (sys.transitionMatrix t 0) * NormedSpace.exp (-((t : ℂ) • R))
-    ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 x Set.univ → ∀ t : ℝ,
+    ∀ x : ℝ → Fin n → ℝ, (sys.forcedBy 0).IsTrajectoryOn x Set.univ → ∀ t : ℝ,
       (fun i => (x t i : ℂ)) = Q t *ᵥ (NormedSpace.exp ((t : ℂ) • R) *ᵥ fun i => (x 0 i : ℂ)) :=
   (floquet sys.A_eq_toCLM T hA R hR).2.2.2.2.2.2
 
@@ -4862,7 +4868,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $e^{RT} = M$, where real matrices and vectors are viewed as complex ones
     (\cref{def:matrix-complexify}). Put $Q(t) = \Phi(t, 0)e^{-Rt}$. Let
     $x : \mathbb{R} \to \mathbb{R}^n$ be a trajectory of $\dot x = A(t)x$ on $\mathbb{R}$
-    (\cref{def:continuousLTV-isTrajectoryOn}) and $z(t) = Q(t)^{-1}x(t) \in \mathbb{C}^n$. Then
+    (\cref{def:continuousLTV-forcedBy}) and $z(t) = Q(t)^{-1}x(t) \in \mathbb{C}^n$. Then
     $z$ is
     differentiable at every $t \in \mathbb{R}$ and
     \[
@@ -4881,7 +4887,7 @@ theorem hasDerivAt_floquet_inv_mulVec
     (hR : NormedSpace.exp ((T : ℂ) • R) = complexify (monodromy sys.stateMatrix T)) :
     let Q : ℝ → Matrix (Fin n) (Fin n) ℂ := fun t =>
       complexify (sys.transitionMatrix t 0) * NormedSpace.exp (-((t : ℂ) • R))
-    ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 x Set.univ → ∀ t : ℝ,
+    ∀ x : ℝ → Fin n → ℝ, (sys.forcedBy 0).IsTrajectoryOn x Set.univ → ∀ t : ℝ,
       HasDerivAt (fun s => (Q s)⁻¹ *ᵥ fun i => (x s i : ℂ))
         (R *ᵥ ((Q t)⁻¹ *ᵥ fun i => (x t i : ℂ))) t :=
   (floquet_reducible sys.A_eq_toCLM T hA R hR).2

@@ -13,15 +13,17 @@ public import Architect
 # `LinearSystems.Discrete` — discrete-time linear systems
 
 The discrete-time counterpart of `LinearSystems.Continuous`: linear systems as a special case of
-the general discrete-time system `DiscreteSystem` of `Systems.Discrete`, with state equation
-`x(k+1) = A(k) x(k) + B(k) u(k)` and output equation `y(k) = C(k) x(k) + D(k) u(k)`.
+the general discrete-time system with outputs, `DiscreteSystemWithOutput` of `Systems.Discrete`,
+with state equation `x(k+1) = A(k) x(k) + B(k) u(k)` and output equation
+`y(k) = C(k) x(k) + D(k) u(k)`.
 
 * `DiscreteLTV X U Y 𝕜` — time-varying coefficients `A(k)`, `B(k)`, `C(k)`, `D(k)`;
 * `DiscreteLTI X U Y 𝕜` — constant coefficients `A`, `B`, `C`, `D`.
 
 As in continuous time, each is constructor data: `DiscreteLTV.toDiscreteSystem` builds the general
-system, `DiscreteLTI.toLTV` the time-varying one, and the semantics are defined through
-`toDiscreteSystem`.  The time domain is `ℕ`, matching the discrete solution theory, whose state
+system, `DiscreteLTI.toLTV` the time-varying one, and `s.forcedBy u`, the system with no controls
+under the input `u`, is defined through `toDiscreteSystem`; the trajectories of `s` under `u` are
+those of `s.forcedBy u`.  The time domain is `ℕ`, matching the discrete solution theory, whose state
 transition matrix is an ordered product over `[t₀, t)`.  Trajectories need no derivative, so they
 are stated over any `𝕜`.
 -/
@@ -44,7 +46,8 @@ on the time domain `ℕ`.  The structure is only the data; the system it describ
   (title := "Discrete-time linear time-varying system")
   (statement := /-- A \emph{discrete-time linear time-varying (LTV) system} is the same data as
     \cref{def:continuousLTV} with the coefficients indexed by $\mathbb{N}$ instead of
-    $\mathbb{R}$, describing the discrete-time system (\cref{def:discreteSystem})
+    $\mathbb{R}$, describing the discrete-time system with outputs
+    (\cref{def:discreteSystemWithOutput})
     $x(k+1) = A(k)x(k) + B(k)u(k)$, $y(k) = C(k)x(k) + D(k)u(k)$
     (\cref{def:discreteLTV-toDiscreteSystem}).
 
@@ -80,9 +83,10 @@ variable [Fintype X] [Fintype U] [NonUnitalNonAssocSemiring 𝕜]
 `x⁺ = A(k) x + B(k) u`, `y = C(k) x + D(k) u`. -/
 @[blueprint "def:discreteLTV-toDiscreteSystem"
   (title := "The system of a discrete-time LTV system")
-  (statement := /-- The discrete-time system (\cref{def:discreteSystem}) with
-    $F(k, x, u) = A(k)x + B(k)u$ and $h(k, x, u) = C(k)x + D(k)u$. -/)]
-def toDiscreteSystem (s : DiscreteLTV X U Y 𝕜) : DiscreteSystem (X → 𝕜) (U → 𝕜) (Y → 𝕜) where
+  (statement := /-- The discrete-time system with outputs (\cref{def:discreteSystemWithOutput})
+    with $F(k, x, u) = A(k)x + B(k)u$ and $h(k, x, u) = C(k)x + D(k)u$. -/)]
+def toDiscreteSystem (s : DiscreteLTV X U Y 𝕜) :
+    DiscreteSystemWithOutput (X → 𝕜) (U → 𝕜) (Y → 𝕜) where
   F k x v := s.A k *ᵥ x + s.B k *ᵥ v
   h k x v := s.C k *ᵥ x + s.D k *ᵥ v
 
@@ -92,60 +96,68 @@ def toDiscreteSystem (s : DiscreteLTV X U Y 𝕜) : DiscreteSystem (X → 𝕜) 
 @[simp] lemma toDiscreteSystem_h (s : DiscreteLTV X U Y 𝕜) (k : ℕ) (x : X → 𝕜) (v : U → 𝕜) :
     s.toDiscreteSystem.h k x v = s.C k *ᵥ x + s.D k *ᵥ v := rfl
 
-/-- The right-hand side of the state equation, `(k, z) ↦ A(k) z + B(k) u(k)`: the next-state
-map of `toDiscreteSystem` under the input `u`. -/
-@[blueprint "def:discreteLTV-vectorField"
-  (title := "State equation of a discrete-time LTV system")
-  (statement := /-- The right-hand side of the state equation,
-    $(k, z) \mapsto A(k)\,z + B(k)\,u(k)$: the next-state map
-    (\cref{def:discreteSystem-vectorField}) of \cref{def:discreteLTV-toDiscreteSystem}. -/)]
-abbrev vectorField (s : DiscreteLTV X U Y 𝕜) (u : ℕ → U → 𝕜) : ℕ → (X → 𝕜) → (X → 𝕜) :=
-  s.toDiscreteSystem.vectorField u
+/-- The LTV system under the input sequence `u`: the system with no controls
+`x(k+1) = A(k) x(k) + B(k) u(k)` (`DiscreteSystem.forcedBy`).  Its trajectories are those of the
+LTV system under `u`.  Stability of an LTV system is stability of `s.forcedBy 0`, the system
+`x(k+1) = A(k) x(k)`. -/
+@[blueprint "def:discreteLTV-forcedBy"
+  (title := "The discrete-time LTV system forced by an input sequence")
+  (statement := /-- For a discrete-time LTV system and an input sequence $u$, the system with no
+    controls $x(k+1) = A(k)x(k) + B(k)u(k)$: the system of \cref{def:discreteLTV-toDiscreteSystem}
+    forced by $u$ (\cref{def:discreteSystem-forcedBy}).  A sequence $x$ is a trajectory of the LTV
+    system under $u$ on a set $I \subseteq \mathbb{N}$ when it is a trajectory
+    (\cref{def:discreteSystem-isTrajectoryOn}) of this system:
+    \[
+      x(k+1) = A(k)\,x(k) + B(k)\,u(k), \qquad \forall\, k \in I.
+    \]
+    Stability of a discrete-time LTV system means stability of the system forced by the zero
+    input, $x(k+1) = A(k)x(k)$. -/)]
+abbrev forcedBy (s : DiscreteLTV X U Y 𝕜) (u : ℕ → U → 𝕜) : DiscreteSystem (X → 𝕜) Unit :=
+  s.toDiscreteSystem.forcedBy u
 
 /-- The output equation, `(k, z) ↦ C(k) z + D(k) u(k)`. -/
 @[blueprint "def:discreteLTV-outputMap"
   (title := "Output equation of a discrete-time LTV system")
   (statement := /-- The output equation, $(k, z) \mapsto C(k)\,z + D(k)\,u(k)$: the output map
-    (\cref{def:discreteSystem-outputMap}) of \cref{def:discreteLTV-toDiscreteSystem}. -/)]
+    (\cref{def:discreteSystemWithOutput-outputMap}) of \cref{def:discreteLTV-toDiscreteSystem}. -/)]
 abbrev outputMap (s : DiscreteLTV X U Y 𝕜) (u : ℕ → U → 𝕜) : ℕ → (X → 𝕜) → (Y → 𝕜) :=
   s.toDiscreteSystem.outputMap u
 
-@[simp] lemma vectorField_apply (s : DiscreteLTV X U Y 𝕜) (u : ℕ → U → 𝕜) (k : ℕ)
-    (z : X → 𝕜) : s.vectorField u k z = s.A k *ᵥ z + s.B k *ᵥ u k := rfl
+/-- The right-hand side of the state equation under the input `u` is `A(k) z + B(k) u(k)`.  Not a
+simp lemma: simp proves it from the lemmas about `DiscreteSystem`. -/
+@[blueprint "lem:discreteLTV-vectorField-apply"
+  (title := "State equation of a discrete-time LTV system")
+  (latexEnv := "lemma")
+  (statement := /-- The next-state map (\cref{def:discreteSystem-vectorField}) of the LTV system
+    forced by $u$ (\cref{def:discreteLTV-forcedBy}) is
+    $(k, z) \mapsto A(k)\,z + B(k)\,u(k)$. -/)]
+lemma vectorField_apply (s : DiscreteLTV X U Y 𝕜) (u : ℕ → U → 𝕜) (k : ℕ)
+    (z : X → 𝕜) : (s.forcedBy u).vectorField k z = s.A k *ᵥ z + s.B k *ᵥ u k := by
+  rw [DiscreteSystem.forcedBy_vectorField, toDiscreteSystem_F]
 
 @[simp] lemma outputMap_apply (s : DiscreteLTV X U Y 𝕜) (u : ℕ → U → 𝕜) (k : ℕ)
     (z : X → 𝕜) : s.outputMap u k z = s.C k *ᵥ z + s.D k *ᵥ u k := rfl
 
-/-- The *unforced* system `x(k+1) = A(k) x(k)`, `y(k) = C(k) x(k)`: the input held at `0`
-(`DiscreteSystem.zeroInput`).  Stability of a linear system is stability of this system. -/
-@[blueprint "def:discreteLTV-zeroInput"
-  (title := "The unforced system of a discrete-time LTV system")
-  (statement := /-- The system $x(k+1) = A(k)x(k)$, $y(k) = C(k)x(k)$: the unforced system
-    (\cref{def:discreteSystem-zeroInput}) of \cref{def:discreteLTV-toDiscreteSystem}.  Stability
-    of a discrete-time LTV system means stability of this system. -/)]
-abbrev zeroInput (s : DiscreteLTV X U Y 𝕜) : DiscreteSystem (X → 𝕜) Unit (Y → 𝕜) :=
-  s.toDiscreteSystem.zeroInput
-
 /-- With the input switched off the state equation is `x(k+1) = A(k) x(k)`. -/
 @[simp, blueprint "lem:discreteLTV-vectorField-zero-input"
-  (title := "The unforced state equation of a discrete-time LTV system")
+  (title := "The state equation of a discrete-time LTV system under zero input")
   (latexEnv := "lemma")
-  (statement := /-- At zero input the state equation (\cref{def:discreteLTV-vectorField})
+  (statement := /-- At zero input the state equation (\cref{lem:discreteLTV-vectorField-apply})
     reduces to $(k, z) \mapsto A(k)\,z$. -/)]
 lemma vectorField_zero_input (s : DiscreteLTV X U Y 𝕜) :
-    s.vectorField (0 : ℕ → U → 𝕜) = fun k z => s.A k *ᵥ z := by
+    (s.forcedBy (0 : ℕ → U → 𝕜)).vectorField = fun k z => s.A k *ᵥ z := by
   funext k z; simp
 
 /-- At the origin the state equation contributes only the input term. In particular the origin
-is an equilibrium of the unforced system: `s.vectorField 0 k 0 = 0`. -/
+is an equilibrium of the system forced by the zero input: `(s.forcedBy 0).vectorField k 0 = 0`. -/
 @[blueprint "lem:discreteLTV-vectorField-apply-zero"
   (title := "The state equation of a discrete-time LTV system at the origin")
   (latexEnv := "lemma")
-  (statement := /-- At $z = 0$ the state equation (\cref{def:discreteLTV-vectorField})
+  (statement := /-- At $z = 0$ the state equation (\cref{lem:discreteLTV-vectorField-apply})
     contributes only the input term, $A(k)\,0 + B(k)u(k) = B(k)u(k)$.  With the input switched
     off the origin is therefore an equilibrium of the system. -/)]
 lemma vectorField_apply_zero (s : DiscreteLTV X U Y 𝕜) (u : ℕ → U → 𝕜) (k : ℕ) :
-    s.vectorField u k 0 = s.B k *ᵥ u k := by
+    (s.forcedBy u).vectorField k 0 = s.B k *ᵥ u k := by
   simp
 
 /-- A time-invariant LTV system describes a time-invariant system. -/
@@ -154,36 +166,13 @@ lemma vectorField_apply_zero (s : DiscreteLTV X U Y 𝕜) (u : ℕ → U → �
   (latexEnv := "lemma")
   (statement := /-- If a discrete-time LTV system is time-invariant
     (\cref{def:discreteLTV-isTimeInvariant}), so is the system it describes
-    (\cref{def:discreteSystem-isTimeInvariant}). -/)]
+    (\cref{def:discreteSystemWithOutput-isTimeInvariant}). -/)]
 lemma IsTimeInvariant.toDiscreteSystem {s : DiscreteLTV X U Y 𝕜} (hs : s.IsTimeInvariant) :
     s.toDiscreteSystem.IsTimeInvariant := fun k k' => by
   obtain ⟨hA, hB, hC, hD⟩ := hs k k'
   refine ⟨funext fun x => funext fun v => ?_, funext fun x => funext fun v => ?_⟩
   · simp [hA, hB]
   · simp [hC, hD]
-
-/-- `x` is a trajectory of `s` under the input `u` on the set `I`: a trajectory
-(`DiscreteSystem.IsTrajectoryOn`) of the system `s` describes,
-`x(k+1) = A(k) x(k) + B(k) u(k)` for every `k ∈ I`. -/
-@[blueprint "def:discreteLTV-isTrajectoryOn"
-  (title := "Trajectory of a discrete-time LTV system")
-  (statement := /-- A sequence $x$ is a \emph{trajectory} of $s$ under the input $u$ on a set
-    $I \subseteq \mathbb{N}$ when it is a trajectory (\cref{def:discreteSystem-isTrajectoryOn})
-    of \cref{def:discreteLTV-toDiscreteSystem}:
-    \[
-      x(k+1) = A(k)\,x(k) + B(k)\,u(k), \qquad \forall\, k \in I.
-    \] -/)]
-abbrev IsTrajectoryOn (s : DiscreteLTV X U Y 𝕜) (u : ℕ → U → 𝕜) (x : ℕ → X → 𝕜)
-    (I : Set ℕ) : Prop :=
-  s.toDiscreteSystem.IsTrajectoryOn u x I
-
-/-- `x` is a trajectory of `s` under the input `u` at every time. -/
-@[blueprint "def:discreteLTV-isTrajectory"
-  (title := "Trajectory for all time of a discrete-time LTV system")
-  (statement := /-- A trajectory (\cref{def:discreteSystem-isTrajectory}) for all time of
-    \cref{def:discreteLTV-toDiscreteSystem}. -/)]
-abbrev IsTrajectory (s : DiscreteLTV X U Y 𝕜) (u : ℕ → U → 𝕜) (x : ℕ → X → 𝕜) : Prop :=
-  s.toDiscreteSystem.IsTrajectory u x
 
 end Semantics
 
@@ -261,51 +250,43 @@ variable [Fintype X] [Fintype U] [NonUnitalNonAssocSemiring 𝕜]
 /-- The general system a discrete-time LTI system describes: `x⁺ = A x + B u`, `y = C x + D u`. -/
 @[blueprint "def:discreteLTI-toDiscreteSystem"
   (title := "The system of a discrete-time LTI system")
-  (statement := /-- The discrete-time system (\cref{def:discreteSystem}) of the LTV system of
-    $s$ (\cref{def:discreteLTV-toDiscreteSystem}, \cref{def:discreteLTI-toLTV}). -/)]
-abbrev toDiscreteSystem (sys : DiscreteLTI X U Y 𝕜) : DiscreteSystem (X → 𝕜) (U → 𝕜) (Y → 𝕜) :=
+  (statement := /-- The discrete-time system with outputs (\cref{def:discreteSystemWithOutput}) of
+    the LTV system of $s$ (\cref{def:discreteLTV-toDiscreteSystem},
+    \cref{def:discreteLTI-toLTV}). -/)]
+abbrev toDiscreteSystem (sys : DiscreteLTI X U Y 𝕜) :
+    DiscreteSystemWithOutput (X → 𝕜) (U → 𝕜) (Y → 𝕜) :=
   sys.toLTV.toDiscreteSystem
 
 /-- **LTI is linear and time-invariant.**  The system of a discrete-time LTI system is the
 time-invariant system with next-state map `A x + B u` and output map `C x + D u`. -/
-@[blueprint "lem:discreteLTI-toDiscreteSystem-eq-timeInvariant"
+@[blueprint "lem:discreteLTI-toDiscreteSystem-eq-controlledTI"
   (title := "A discrete-time LTI system is a linear time-invariant system")
   (latexEnv := "lemma")
   (statement := /-- The system of a discrete-time LTI system
     (\cref{def:discreteLTI-toDiscreteSystem}) is the time-invariant system
-    (\cref{def:discreteSystem-timeInvariant}) with $f(x, u) = Ax + Bu$ and $g(x, u) = Cx + Du$:
-    the two routes from the LTI data to a general system agree. -/)]
-theorem toDiscreteSystem_eq_timeInvariant (sys : DiscreteLTI X U Y 𝕜) :
-    sys.toDiscreteSystem = DiscreteSystem.timeInvariant (fun x v => sys.A *ᵥ x + sys.B *ᵥ v)
+    (\cref{def:discreteSystemWithOutput-controlledTI}) with $f(x, u) = Ax + Bu$ and
+    $g(x, u) = Cx + Du$: the two routes from the LTI data to a general system agree. -/)]
+theorem toDiscreteSystem_eq_controlledTI (sys : DiscreteLTI X U Y 𝕜) :
+    sys.toDiscreteSystem = DiscreteSystemWithOutput.controlledTI
+      (fun x v => sys.A *ᵥ x + sys.B *ᵥ v)
       (fun x v => sys.C *ᵥ x + sys.D *ᵥ v) :=
-  rfl
+  DiscreteSystemWithOutput.ext (by funext k x v; simp) (by funext k x v; simp)
 
-/-- The right-hand side of the state equation, `(k, z) ↦ A z + B u(k)`. -/
-abbrev vectorField (sys : DiscreteLTI X U Y 𝕜) (u : ℕ → U → 𝕜) : ℕ → (X → 𝕜) → (X → 𝕜) :=
-  sys.toLTV.vectorField u
+/-- The LTI system under the input sequence `u`: the system with no controls
+`x(k+1) = A x(k) + B u(k)`.  Its trajectories are those of the LTI system under `u`.  Stability of
+an LTI system is stability of `sys.forcedBy 0`, the system `x(k+1) = A x(k)`. -/
+@[blueprint "def:discreteLTI-forcedBy"
+  (title := "The discrete-time LTI system forced by an input sequence")
+  (statement := /-- For a discrete-time LTI system and an input sequence $u$, the system with no
+    controls $x(k+1) = Ax(k) + Bu(k)$: the LTV system of \cref{def:discreteLTI-toLTV} forced by
+    $u$ (\cref{def:discreteLTV-forcedBy}).  Stability of a discrete-time LTI system means stability
+    of the system forced by the zero input, $x(k+1) = Ax(k)$. -/)]
+abbrev forcedBy (sys : DiscreteLTI X U Y 𝕜) (u : ℕ → U → 𝕜) : DiscreteSystem (X → 𝕜) Unit :=
+  sys.toLTV.forcedBy u
 
 /-- The output equation, `(k, z) ↦ C z + D u(k)`. -/
 abbrev outputMap (sys : DiscreteLTI X U Y 𝕜) (u : ℕ → U → 𝕜) : ℕ → (X → 𝕜) → (Y → 𝕜) :=
   sys.toLTV.outputMap u
-
-/-- The *unforced* system `x(k+1) = A x(k)`, `y(k) = C x(k)`: the input held at `0`.  Stability of
-an LTI system is stability of this system. -/
-@[blueprint "def:discreteLTI-zeroInput"
-  (title := "The unforced system of a discrete-time LTI system")
-  (statement := /-- The system $x(k+1) = Ax(k)$, $y(k) = Cx(k)$: the unforced system
-    (\cref{def:discreteLTV-zeroInput}) of \cref{def:discreteLTI-toLTV}.  Stability of a
-    discrete-time LTI system means stability of this system. -/)]
-abbrev zeroInput (sys : DiscreteLTI X U Y 𝕜) : DiscreteSystem (X → 𝕜) Unit (Y → 𝕜) :=
-  sys.toLTV.zeroInput
-
-/-- `x` is a trajectory of the LTI system `sys` under the input `u` on the set `I`. -/
-abbrev IsTrajectoryOn (sys : DiscreteLTI X U Y 𝕜) (u : ℕ → U → 𝕜) (x : ℕ → X → 𝕜)
-    (I : Set ℕ) : Prop :=
-  sys.toLTV.IsTrajectoryOn u x I
-
-/-- `x` is a trajectory of the LTI system `sys` under the input `u` at every time. -/
-abbrev IsTrajectory (sys : DiscreteLTI X U Y 𝕜) (u : ℕ → U → 𝕜) (x : ℕ → X → 𝕜) : Prop :=
-  sys.toLTV.IsTrajectory u x
 
 end Semantics
 
@@ -349,14 +330,14 @@ end Feedback
 `sys.stateFeedback K` under `v` exactly when it is a trajectory of `sys` under `u = K x + v`. -/
 @[blueprint "thm:discreteLTI-isTrajectoryOn-stateFeedback-iff"
   (title := "Trajectories of a discrete-time LTI system under state feedback")
-  (statement := /-- A sequence $x$ is a trajectory (\cref{def:discreteLTV-isTrajectoryOn}) of the
+  (statement := /-- A sequence $x$ is a trajectory (\cref{def:discreteLTV-forcedBy}) of the
     closed loop (\cref{def:discreteLTI-stateFeedback}) under $v$ on a set $I$ if and only if it is
     a trajectory of the original system on $I$ under the input $u(k) = Kx(k) + v(k)$. -/)
   (proof := /-- $A x + B(Kx + v) = (A + BK)x + Bv$. -/)]
 theorem isTrajectoryOn_stateFeedback_iff [Fintype X] [Fintype U] [NonUnitalSemiring 𝕜]
     {sys : DiscreteLTI X U Y 𝕜} {K : Matrix U X 𝕜} {v : ℕ → U → 𝕜} {x : ℕ → X → 𝕜} {I : Set ℕ} :
-    (sys.stateFeedback K).IsTrajectoryOn v x I ↔
-      sys.IsTrajectoryOn (fun k => K *ᵥ x k + v k) x I := by
+    ((sys.stateFeedback K).forcedBy v).IsTrajectoryOn x I ↔
+      (sys.forcedBy fun k => K *ᵥ x k + v k).IsTrajectoryOn x I := by
   refine forall₂_congr fun k _ => ?_
   simp [mulVec_add, add_mulVec, add_assoc]
 

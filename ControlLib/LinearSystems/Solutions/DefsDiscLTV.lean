@@ -25,7 +25,7 @@ Like `DefsCtsLTV.lean`, this file is about a genuinely *time-varying* state matr
   `Φ(t, t₀) := A(t-1) A(t-2) ⋯ A(t₀+1) A(t₀)` for `t > t₀`, `Φ(t₀, t₀) := I`.
 * `discForcedResponse` — the discrete variation-of-constants formula
   `x(t) = Φ(t, t₀) x₀ + Σ_{τ=t₀}^{t-1} Φ(t, τ+1) B(τ) u(τ)`.
-* `discHomogeneousResponse` — its unforced part, `x(t) = Φ(t, t₀) x₀`.
+* `discHomogeneousResponse` — its zero-input part, `x(t) = Φ(t, t₀) x₀`.
 
 Reference: Hespanha, *Linear Systems Theory* (2nd ed.), Chapter 5, Section 5.3.
 -/

@@ -16,9 +16,9 @@ import ControlLib.Contraction.Systems.ContractionBound
 /-!
 # `Stability.Continuous.LaSalle` — LaSalle's invariance principle
 
-LaSalle's invariance principle for a time-invariant system `ẋ = f(x)`, given as a
-`ContinuousSystem E Unit Y` whose state equation is `s.F t x () = f x`, and its two stability
-corollaries, the theorems of Barbashin and Krasovskii.
+LaSalle's invariance principle for a time-invariant system with no controls `ẋ = f(x)`, the
+system `ContinuousSystem.autonomousTI f`, and its two stability corollaries, the theorems of
+Barbashin and Krasovskii.
 
 Reference: Khalil, *Nonlinear Systems* (3rd ed.), the lemma on positive limit sets, LaSalle's
 theorem and its two corollaries.
@@ -76,7 +76,7 @@ open scoped Pointwise
 
 namespace ContinuousSystem
 
-variable {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
 
 section Complete
 
@@ -131,17 +131,16 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), the lemma on positive limit se
     Khalil argues instead with the flow map and the semigroup identity, which presumes a
     globally defined flow; comparing the two solutions directly needs only the distance
     estimate between solutions. -/)]
-theorem isForwardInvariant_omegaLimitSet {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x) {K : ℝ} {Ω : Set E} (hf : osL f on Ω ≤ (K : EReal))
-    (hΩ : IsClosed Ω) (hΩ_inv : s.IsForwardInvariant (fun _ => ()) Ω) {t₀ : ℝ} {φ : ℝ → E}
-    (hφ : s.IsTrajectoryOn (fun _ => ()) φ (Ici t₀)) (hφ₀ : φ t₀ ∈ Ω) :
-    s.IsForwardInvariant (fun _ => ()) (omegaLimitSet φ) := by
+theorem isForwardInvariant_omegaLimitSet {f : E → E}
+    {K : ℝ} {Ω : Set E} (hf : osL f on Ω ≤ (K : EReal))
+    (hΩ : IsClosed Ω) (hΩ_inv : (autonomousTI f).IsForwardInvariant Ω) {t₀ : ℝ} {φ : ℝ → E}
+    (hφ : (autonomousTI f).IsTrajectoryOn φ (Ici t₀)) (hφ₀ : φ t₀ ∈ Ω) :
+    (autonomousTI f).IsForwardInvariant (omegaLimitSet φ) := by
   have h_in : ∀ t ≥ t₀, φ t ∈ Ω := hφ.mapsTo_of_isForwardInvariant hΩ_inv hφ₀
   -- `osL f ≤ K` on `Ω`: the system is infinitesimally contracting with rate `-K` on `Ω`
-  have hcontr : s.IsContractingOn (fun _ => ()) Ω (fun x y => ‖x - y‖) (-K) :=
+  have hcontr : (autonomousTI f).IsContractingOn Ω (fun x y => ‖x - y‖) (-K) :=
     IsInfinitesimallyContractingOn.isContractingOn
-      (.of_forall fun t => by
-        simpa [show s.vectorField (fun _ => ()) t = f from funext (hF t)] using hf)
+      (isInfinitesimallyContractingOn_of_oneSidedLipschitz_le (by simpa using hf))
   intro a b ψ hψ hψa t ht
   -- `ψ` starts in `ω(φ) ⊆ Ω`, so it stays in `Ω`.
   have hψΩ := hΩ_inv a b ψ hψ
@@ -158,8 +157,8 @@ theorem isForwardInvariant_omegaLimitSet {s : ContinuousSystem E Unit Y} {f : E 
   obtain ⟨r, hr_ge, hr⟩ := h_freq (max T t₀)
   have hr₀ : t₀ ≤ r := (le_max_right T t₀).trans hr_ge
   -- The trajectory restarted at time `r`, re-anchored to `a`.
-  have hu : s.IsTrajectoryOn (fun _ => ()) (fun σ => φ (σ + (r - a))) (Icc a b) :=
-    hφ.comp_add_of_mapsTo (F_eq_of_timeInvariant hF) (r - a)
+  have hu : (autonomousTI f).IsTrajectoryOn (fun σ => φ (σ + (r - a))) (Icc a b) :=
+    hφ.comp_add_of_mapsTo (isTimeInvariant_autonomousTI f) (r - a)
       fun σ hσ => mem_Ici.2 (by linarith [hσ.1])
   refine ⟨t + (r - a), by linarith [(le_max_left T t₀).trans hr_ge, ht.1], hball ?_⟩
   rw [mem_ball, dist_eq_norm] at hr ⊢
@@ -206,18 +205,16 @@ of `W` holding both. -/
     \]
     and $t + \tau_k - a \ge t_0$, so $\psi(t)$ is a limit of points of the trajectory: it lies in
     the closure. -/)]
-theorem isForwardInvariant_closure_image {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x)
+theorem isForwardInvariant_closure_image {f : E → E}
     {W K : Set E}
     (hf : LocallyLipschitzOn W f)
-    (hW_inv : s.IsForwardInvariant (fun _ => ()) W)
+    (hW_inv : (autonomousTI f).IsForwardInvariant W)
     (hK : IsCompact K)
     (hKW : K ⊆ W)
     {t₀ : ℝ} {x : ℝ → E}
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici t₀))
+    (hx : (autonomousTI f).IsTrajectoryOn x (Ici t₀))
     (hxK : ∀ t ≥ t₀, x t ∈ K) :
-    s.IsForwardInvariant (fun _ => ()) (closure (x '' Ici t₀)) := by
-  have hv : s.vectorField (fun _ => ()) = fun _ x => f x := funext fun t => funext fun x => hF t x
+    (autonomousTI f).IsForwardInvariant (closure (x '' Ici t₀)) := by
   intro a b ψ hψ hψa t ht
   -- `ψ` starts in the closure, which lies in the closed `K ⊆ W`, so it stays in `W`.
   have hψW := hW_inv a b ψ hψ
@@ -235,11 +232,12 @@ theorem isForwardInvariant_closure_image {s : ContinuousSystem E Unit Y} {f : E 
   have h_cmp k : dist (x (t + (τ k - a))) (ψ t) ≤
       dist (x (τ k)) (ψ a) * Real.exp (L * (t - a)) := by
     -- The equation does not depend on time, so the shifted curve is a trajectory.
-    have hu : s.IsTrajectoryOn (fun _ => ()) (fun σ => x (σ + (τ k - a))) (Icc a b) :=
-      hx.comp_add_of_mapsTo (F_eq_of_timeInvariant hF)
+    have hu : (autonomousTI f).IsTrajectoryOn (fun σ => x (σ + (τ k - a))) (Icc a b) :=
+      hx.comp_add_of_mapsTo (isTimeInvariant_autonomousTI f)
         (τ k - a) fun σ hσ => mem_Ici.2 (by linarith [hσ.1, mem_Ici.1 (hτ₀ k)])
-    simpa only [show a + (τ k - a) = τ k by ring] using hu.dist_le_mul_exp hψ
-      (by rw [hv]; exact fun _ _ => hL)
+    simpa only [show a + (τ k - a) = τ k by ring] using hu.dist_le_mul_exp
+      (K := L) (S := K ∪ ψ '' Icc a b) hψ
+      (fun _ _ => by rw [vectorField_autonomousTI]; exact hL)
       (fun σ hσ => Or.inl (hxK (σ + (τ k - a)) (by linarith [hσ.1, mem_Ici.1 (hτ₀ k)])))
       (fun σ hσ => Or.inr (mem_image_of_mem ψ hσ)) t ht
   -- The bound `‖x(τ_k) - ψ(a)‖ e^{L(t - a)}` tends to `0` and `t + τ_k - a ≥ t₀`: `ψ(t)` is a
@@ -266,8 +264,7 @@ theorem isForwardInvariant_closure_image {s : ContinuousSystem E Unit Y} {f : E 
     the points of $\Omega$ is locally Lipschitz on $\Omega$) and bounded below, $V$ being
     continuous on the compact $\Omega$.  So it converges
     (\cref{lem:antitoneOn-exists-tendsto-atTop}), to a limit at most its value at $t_0$. -/)]
-theorem exists_tendsto_comp_of_fderiv_nonpos {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x)
+theorem exists_tendsto_comp_of_fderiv_nonpos {f : E → E}
     {Ω : Set E}
     {V : E → ℝ}
     (hV_c1 : ∀ x ∈ Ω, ContDiffAt ℝ 1 V x)
@@ -275,7 +272,7 @@ theorem exists_tendsto_comp_of_fderiv_nonpos {s : ContinuousSystem E Unit Y} {f 
     (h_nonpos : ∀ x ∈ Ω, fderiv ℝ V x (f x) ≤ 0)
     {t₀ : ℝ}
     {φ : ℝ → E}
-    (hφ : s.IsTrajectoryOn (fun _ => ()) φ (Ici t₀))
+    (hφ : (autonomousTI f).IsTrajectoryOn φ (Ici t₀))
     (h_in : ∀ t ≥ t₀, φ t ∈ Ω) :
     ∃ L ≤ V (φ t₀), Tendsto (fun t => V (φ t)) atTop (𝓝 L) := by
   -- `V(φ(t))` is nonincreasing on `[t₀, ∞)`
@@ -283,8 +280,9 @@ theorem exists_tendsto_comp_of_fderiv_nonpos {s : ContinuousSystem E Unit Y} {f 
     (hφ.mono (J := Icc a b) fun _ hσ => ha.trans hσ.1).antitoneOn_of_fderiv_nonpos
       (locallyLipschitzOn_of_contDiffAt hV_c1) (fun t ht => h_in t (ha.trans ht.1))
       (.of_forall fun t ht => (hV_c1 _ (h_in t (ha.trans ht.1.le))).differentiableAt one_ne_zero)
-      (.of_forall fun t ht =>
-        (congrArg _ (hF t _)).trans_le (h_nonpos _ (h_in t (ha.trans ht.1.le))))
+      (.of_forall fun t ht => by
+        rw [vectorField_autonomousTI]
+        exact h_nonpos _ (h_in t (ha.trans ht.1.le)))
       ⟨le_rfl, hab⟩ ⟨hab, le_rfl⟩ hab
   -- bounded below, `V` being continuous on the compact `Ω`
   obtain ⟨L, hL⟩ := hanti.exists_tendsto_atTop
@@ -330,17 +328,17 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), proof of LaSalle's theorem. -/
     Khalil argues through the solution starting at $y$, which stays in $\omega(\varphi)$ where
     $V$ is constant.  That solution need not exist when $f$ is only Lipschitz on $\Omega$, and the
     direct argument avoids it. -/)]
-theorem fderiv_apply_eq_zero_of_mem_omegaLimitSet {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x) {K : NNReal} {Ω : Set E} (hf : LipschitzOnWith K f Ω)
+theorem fderiv_apply_eq_zero_of_mem_omegaLimitSet {f : E → E}
+    {K : NNReal} {Ω : Set E} (hf : LipschitzOnWith K f Ω)
     {V : E → ℝ} (hV_c1 : ∀ x ∈ Ω, ContDiffAt ℝ 1 V x) (hΩ : IsCompact Ω)
-    (hΩ_inv : s.IsForwardInvariant (fun _ => ()) Ω) (h_nonpos : ∀ x ∈ Ω, fderiv ℝ V x (f x) ≤ 0)
-    {t₀ : ℝ} {φ : ℝ → E} (hφ : s.IsTrajectoryOn (fun _ => ()) φ (Ici t₀)) (hφ₀ : φ t₀ ∈ Ω) :
+    (hΩ_inv : (autonomousTI f).IsForwardInvariant Ω)
+    (h_nonpos : ∀ x ∈ Ω, fderiv ℝ V x (f x) ≤ 0)
+    {t₀ : ℝ} {φ : ℝ → E} (hφ : (autonomousTI f).IsTrajectoryOn φ (Ici t₀)) (hφ₀ : φ t₀ ∈ Ω) :
     ∀ y ∈ omegaLimitSet φ, fderiv ℝ V y (f y) = 0 := by
-  have hv : s.vectorField (fun _ => ()) = fun _ x => f x := funext fun t => funext fun x => hF t x
   have h_in : ∀ t ≥ t₀, φ t ∈ Ω := hφ.mapsTo_of_isForwardInvariant hΩ_inv hφ₀
   have hV_lip : LocallyLipschitzOn Ω V := locallyLipschitzOn_of_contDiffAt hV_c1
   -- `V(φ(t)) → L`
-  obtain ⟨L, -, hL⟩ := exists_tendsto_comp_of_fderiv_nonpos hF hV_c1 hΩ h_nonpos hφ h_in
+  obtain ⟨L, -, hL⟩ := exists_tendsto_comp_of_fderiv_nonpos hV_c1 hΩ h_nonpos hφ h_in
   intro y hy
   have hyΩ : y ∈ Ω :=
     omegaLimitSet_subset_of_eventually_mem hΩ.isClosed ((eventually_ge_atTop t₀).mono h_in) hy
@@ -364,11 +362,13 @@ theorem fderiv_apply_eq_zero_of_mem_omegaLimitSet {s : ContinuousSystem E Unit Y
     ((mem_omegaLimitSet_iff.1 hy _ (ball_mem_nhds y (half_pos hρ))).and_eventually
       ((eventually_ge_atTop t₀).and (h_diff.eventually (gt_mem_nhds (by positivity :
         (0 : ℝ) < η * τ))))).exists
-  have h_seg : s.IsTrajectoryOn (fun _ => ()) φ (Icc r (r + τ)) :=
+  have h_seg : (autonomousTI f).IsTrajectoryOn φ (Icc r (r + τ)) :=
     hφ.mono fun σ hσ => hr₀.trans hσ.1
   have h_close : ∀ σ ∈ Icc r (r + τ), dist (φ σ) y < ρ := fun σ hσ => by
     have h_mv := h_seg.norm_sub_le hσ.1 (Icc_subset_Icc le_rfl hσ.2) (B := M)
-      fun σ' hσ' => by rw [hv]; exact hM _ (h_in _ (hr₀.trans hσ'.1))
+      fun σ' hσ' => by
+        rw [vectorField_autonomousTI]
+        exact hM _ (h_in _ (hr₀.trans hσ'.1))
     calc dist (φ σ) y ≤ dist (φ σ) (φ r) + dist (φ r) y := dist_triangle _ _ _
       _ < ρ / 2 + ρ / 2 := by
           refine add_lt_add_of_le_of_lt ?_ (mem_ball.1 hr_near)
@@ -382,7 +382,7 @@ theorem fderiv_apply_eq_zero_of_mem_omegaLimitSet {s : ContinuousSystem E Unit Y
     (h := fun _ => -η) intervalIntegrable_const (.of_forall fun σ hσ => by
       have h := h_near (h_in σ (hr₀.trans hσ.1.le)) (h_close σ (Ioo_subset_Icc_self hσ))
       rw [Real.dist_eq, hη_eq] at h
-      rw [hv]
+      rw [vectorField_autonomousTI]
       linarith [(abs_lt.1 h).2])
   rw [intervalIntegral.integral_const, smul_eq_mul, add_sub_cancel_left] at h_drop
   linarith
@@ -428,35 +428,34 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), LaSalle's theorem. -/
     is forward invariant (\cref{lem:continuousSystem-isForwardInvariant-omegaLimitSet}), so
     $\omega(\varphi) \subseteq L_b$.  A trajectory confined to a compact set converges to every
     set containing its $\omega$-limit set (\cref{lem:tendsto-nhdsSet-of-omegaLimitSet-subset}). -/)]
-theorem lasalle_invariance_principle {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x)
+theorem lasalle_invariance_principle {f : E → E}
     {K : NNReal}
     {Ω : Set E}
     (hf : LipschitzOnWith K f Ω)
     {V : E → ℝ}
     (hV_c1 : ∀ x ∈ Ω, ContDiffAt ℝ 1 V x)
     (hΩ : IsCompact Ω)
-    (hΩ_inv : s.IsForwardInvariant (fun _ => ()) Ω)
+    (hΩ_inv : (autonomousTI f).IsForwardInvariant Ω)
     (h_nonpos : ∀ x ∈ Ω, fderiv ℝ V x (f x) ≤ 0)
     {t₀ : ℝ}
     {φ : ℝ → E}
-    (hφ : s.IsTrajectoryOn (fun _ => ()) φ (Ici t₀))
+    (hφ : (autonomousTI f).IsTrajectoryOn φ (Ici t₀))
     (hφ₀ : φ t₀ ∈ Ω) :
     ∃ b : ℝ, Tendsto φ atTop
       (𝓝ˢ (⋃₀ {N | N ⊆ {x ∈ Ω | fderiv ℝ V x (f x) = 0} ∩ V ⁻¹' {b} ∧
-        s.IsForwardInvariant (fun _ => ()) N})) := by
+        (autonomousTI f).IsForwardInvariant N})) := by
   have h_in : ∀ t ≥ t₀, φ t ∈ Ω := hφ.mapsTo_of_isForwardInvariant hΩ_inv hφ₀
   -- `V(φ(t)) → b`
-  obtain ⟨b, -, hb⟩ := exists_tendsto_comp_of_fderiv_nonpos hF hV_c1 hΩ h_nonpos hφ h_in
+  obtain ⟨b, -, hb⟩ := exists_tendsto_comp_of_fderiv_nonpos hV_c1 hΩ h_nonpos hφ h_in
   have h_ev : ∀ᶠ t in atTop, φ t ∈ Ω := (eventually_ge_atTop t₀).mono h_in
   -- a field Lipschitz on `Ω` with constant `K` has `osL f ≤ K` on `Ω`
   refine ⟨b, tendsto_nhdsSet_of_omegaLimitSet_subset hΩ h_ev (subset_sUnion_of_mem ⟨?_,
-    isForwardInvariant_omegaLimitSet hF (hf.oneSidedLipschitz_le (RegularPairing.ofNorm E))
+    isForwardInvariant_omegaLimitSet (hf.oneSidedLipschitz_le (RegularPairing.ofNorm E))
       hΩ.isClosed hΩ_inv hφ hφ₀⟩)⟩
   -- On `ω(φ) ⊆ Ω`, `∇V · f = 0`, and `V = b` since `V` is continuous there.
   intro y hy
   have hyΩ : y ∈ Ω := omegaLimitSet_subset_of_eventually_mem hΩ.isClosed h_ev hy
-  exact ⟨⟨hyΩ, fderiv_apply_eq_zero_of_mem_omegaLimitSet hF hf hV_c1 hΩ hΩ_inv h_nonpos hφ hφ₀
+  exact ⟨⟨hyΩ, fderiv_apply_eq_zero_of_mem_omegaLimitSet hf hV_c1 hΩ hΩ_inv h_nonpos hφ hφ₀
     y hy⟩, eq_of_tendsto_of_mem_omegaLimitSet (hV_c1 y hyΩ).continuousAt hb hy⟩
 
 end Complete
@@ -486,25 +485,24 @@ point of `Ω` at all. -/
     the interior of the neighbourhood, on which $f$ is Lipschitz, and which contains $\Omega$;
     take $K = S = \Omega$.  A trajectory segment starting in $\Omega$ stays in $\Omega$, by
     invariance. -/)]
-theorem isForwardCompleteOn_of_isCompact {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x) {Ω D : Set E} (hΩ : IsCompact Ω)
-    (hΩ_inv : s.IsForwardInvariant (fun _ => ()) Ω) (hD : D ∈ 𝓝ˢ Ω) {K : NNReal}
-    (hf : LipschitzOnWith K f D) (t₀ : ℝ) : s.IsForwardCompleteOn (fun _ => ()) t₀ Ω :=
+theorem isForwardCompleteOn_of_isCompact {f : E → E} {Ω D : Set E} (hΩ : IsCompact Ω)
+    (hΩ_inv : (autonomousTI f).IsForwardInvariant Ω) (hD : D ∈ 𝓝ˢ Ω) {K : NNReal}
+    (hf : LipschitzOnWith K f D) (t₀ : ℝ) : (autonomousTI f).IsForwardCompleteOn t₀ Ω :=
   -- the continuation lemma, with the open set `interior D ⊇ Ω` and `S = K = Ω`
-  isForwardCompleteOn_of_mapsTo_isCompact hF isOpen_interior
+  isForwardCompleteOn_of_mapsTo_isCompact isOpen_interior
     (fun _ _ => ⟨K, interior D, self_mem_nhdsWithin, hf.mono interior_subset⟩) hΩ
     (subset_interior_iff_mem_nhdsSet.2 hD) subset_rfl
     fun t₁ x hx hx₀ _ => hΩ_inv t₀ t₁ x hx hx₀
 
 /-- The trajectory converges to `x_eq` once LaSalle's principle applies on `{x ∈ C | V x ≤ c}`
 and `{x_eq}` contains every forward invariant subset of it on which `∇V · f` vanishes. -/
-private lemma tendsto_equilibrium_of_lasalle {s : ContinuousSystem E Unit Y} {f : E → E}
+private lemma tendsto_equilibrium_of_lasalle {s : ContinuousSystem E Unit} {f : E → E}
     {C : Set E} {V : E → ℝ} {x_eq : E} {c b : ℝ}
-    (hE : ∀ N ⊆ {x ∈ C | V x ≤ c ∧ fderiv ℝ V x (f x) = 0}, s.IsForwardInvariant (fun _ => ()) N →
+    (hE : ∀ N ⊆ {x ∈ C | V x ≤ c ∧ fderiv ℝ V x (f x) = 0}, s.IsForwardInvariant N →
       N ⊆ {x_eq}) {φ : ℝ → E}
     (h_lim : Tendsto φ atTop
       (𝓝ˢ (⋃₀ {N | N ⊆ {x ∈ {x ∈ C | V x ≤ c} | fderiv ℝ V x (f x) = 0} ∩ V ⁻¹' {b} ∧
-        s.IsForwardInvariant (fun _ => ()) N}))) :
+        s.IsForwardInvariant N}))) :
     Tendsto φ atTop (𝓝 x_eq) := by
   rw [← nhdsSet_singleton]
   exact h_lim.mono_right (nhdsSet_mono (sUnion_subset fun N hN => hE N
@@ -549,17 +547,17 @@ theorem. -/
     $\{x \in \Omega_c : \nabla V(x) \cdot f(x) = 0\} \cap V^{-1}(b)$.  Each of them is a forward
     invariant subset of $\{x \in \Omega_c : \nabla V(x) \cdot f(x) = 0\}$, hence lies in
     $\{x_{\mathrm{eq}}\}$. -/)]
-theorem locallyAsymptoticallyStableOn_of_lasalle {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x) {C : Set E} {V : E → ℝ} {x_eq : E} (hx_eq : x_eq ∈ C)
+theorem locallyAsymptoticallyStableOn_of_lasalle {f : E → E}
+    {C : Set E} {V : E → ℝ} {x_eq : E} (hx_eq : x_eq ∈ C)
     {c : ℝ} (hc : 0 < c) {D : Set E} (hD : D ∈ 𝓝ˢ {x ∈ C | V x ≤ c}) {K : NNReal}
     (hf : LipschitzOnWith K f D) (hV_c1 : ∀ x ∈ {x ∈ C | V x ≤ c}, ContDiffAt ℝ 1 V x)
     (hV_pos : IsPositiveDefiniteOn V x_eq {x ∈ C | V x ≤ c})
     (h_nonpos : ∀ x ∈ {x ∈ C | V x ≤ c}, fderiv ℝ V x (f x) ≤ 0)
     (hΩ : IsCompact {x ∈ C | V x ≤ c})
-    (hΩ_inv : s.IsForwardInvariant (fun _ => ()) {x ∈ C | V x ≤ c})
-    (hE : ∀ N ⊆ {x ∈ C | V x ≤ c ∧ fderiv ℝ V x (f x) = 0}, s.IsForwardInvariant (fun _ => ()) N →
-      N ⊆ {x_eq}) :
-    s.LocallyAsymptoticallyStableOn C x_eq := by
+    (hΩ_inv : (autonomousTI f).IsForwardInvariant {x ∈ C | V x ≤ c})
+    (hE : ∀ N ⊆ {x ∈ C | V x ≤ c ∧ fderiv ℝ V x (f x) = 0},
+      (autonomousTI f).IsForwardInvariant N → N ⊆ {x_eq}) :
+    (autonomousTI f).LocallyAsymptoticallyStableOn C x_eq := by
   -- Near `x_eq`, the points of `C` lie in `Ω_c`, since `V < c` there.
   obtain ⟨δ, hδ, h_near⟩ := Metric.continuousAt_iff.mp
     (hV_c1 x_eq ⟨hx_eq, hV_pos.2.1 ▸ hc.le⟩).continuousAt c hc
@@ -567,16 +565,16 @@ theorem locallyAsymptoticallyStableOn_of_lasalle {s : ContinuousSystem E Unit Y}
     have h := h_near (show dist x x_eq < δ by rwa [dist_eq_norm])
     rw [Real.dist_eq, hV_pos.2.1, sub_zero] at h
     exact ⟨hx, (abs_lt.mp h).2.le⟩
-  have h_us := (IsUniformLyapunovFunctionOn.of_timeInvariant_of_contDiffAt (s := s)
-    self_mem_nhdsWithin hV_c1 hV_pos fun t _ x hx => by
-      rw [hF]
+  have h_us := (IsUniformLyapunovFunctionOn.of_timeInvariant_of_contDiffAt (s := autonomousTI f)
+    self_mem_nhdsWithin hV_c1 hV_pos fun _ _ x hx => by
+      rw [vectorField_autonomousTI]
       exact h_nonpos x hx).uniformlyStableOn hΩ_inv hΩ.isClosed
   have hS : {x ∈ C | V x ≤ c} ∈ 𝓝[C] x_eq :=
     Metric.mem_nhdsWithin_iff.mpr ⟨δ, hδ, fun x hx => h_mem x hx.2 (mem_ball_iff_norm.1 hx.1)⟩
-  have h_fc := isForwardCompleteOn_of_isCompact hF hΩ hΩ_inv hD hf
+  have h_fc := isForwardCompleteOn_of_isCompact hΩ hΩ_inv hD hf
   refine ⟨(h_us.mono_of_mem_nhdsWithin hS).stableOn, fun t₀ _ => ⟨δ, hδ, fun t₁ x ht hx hx₀ =>
     h_fc t₀ t₁ x ht hx (h_mem _ hx₀.2 (mem_ball_iff_norm.1 hx₀.1)), fun x hx hxC hx₀ => ?_⟩⟩
-  obtain ⟨b, h_lim⟩ := lasalle_invariance_principle hF (hf.mono (subset_of_mem_nhdsSet hD))
+  obtain ⟨b, h_lim⟩ := lasalle_invariance_principle (hf.mono (subset_of_mem_nhdsSet hD))
     hV_c1 hΩ hΩ_inv h_nonpos hx (h_mem _ hxC hx₀)
   exact tendsto_equilibrium_of_lasalle hE h_lim
 
@@ -604,16 +602,16 @@ theorem. -/
     LaSalle's theorem. -/)
   (proof := /-- The case $C = E$ of
     \cref{thm:continuousSystem-locallyAsymptoticallyStableOn-of-lasalle}. -/)]
-theorem locallyAsymptoticallyStable_of_lasalle {s : ContinuousSystem E Unit Y}
-    {f : E → E} (hF : ∀ t x, s.F t x () = f x) {K : NNReal} (hf : LipschitzWith K f)
+theorem locallyAsymptoticallyStable_of_lasalle
+    {f : E → E} {K : NNReal} (hf : LipschitzWith K f)
     {V : E → ℝ} {x_eq : E} {D : Set E} (_hD : D ∈ 𝓝 x_eq) (hV_c1 : ContDiff ℝ 1 V)
     (hV_pos : IsPositiveDefiniteOn V x_eq D) (h_nonpos : ∀ x ∈ D, fderiv ℝ V x (f x) ≤ 0)
     {c : ℝ} (hc : 0 < c) (hΩ_sub : {x | V x ≤ c} ⊆ D) (hΩ : IsCompact {x | V x ≤ c})
-    (hΩ_inv : s.IsForwardInvariant (fun _ => ()) {x | V x ≤ c})
-    (hE : ∀ N ⊆ {x | V x ≤ c ∧ fderiv ℝ V x (f x) = 0}, s.IsForwardInvariant (fun _ => ()) N →
-      N ⊆ {x_eq}) :
-    s.LocallyAsymptoticallyStable x_eq :=
-  locallyAsymptoticallyStableOn_of_lasalle hF (mem_univ x_eq) hc univ_mem hf.lipschitzOnWith
+    (hΩ_inv : (autonomousTI f).IsForwardInvariant {x | V x ≤ c})
+    (hE : ∀ N ⊆ {x | V x ≤ c ∧ fderiv ℝ V x (f x) = 0},
+      (autonomousTI f).IsForwardInvariant N → N ⊆ {x_eq}) :
+    (autonomousTI f).LocallyAsymptoticallyStable x_eq :=
+  locallyAsymptoticallyStableOn_of_lasalle (mem_univ x_eq) hc univ_mem hf.lipschitzOnWith
     (fun _ _ => hV_c1.contDiffAt) (hV_pos.mono fun x hx => hΩ_sub hx.2)
     (fun x hx => h_nonpos x (hΩ_sub hx.2)) (by rwa [sep_univ]) (by rwa [sep_univ])
     fun N hN => hE N fun x hx => (hN hx).2
@@ -652,35 +650,36 @@ theorem. -/
     Convergence: \cref{thm:continuousSystem-lasalle-invariance-principle} on
     $\Omega_{V(x(t_0))}$; as in Barbashin's theorem, the set it approaches lies in
     $\{x_{\mathrm{eq}}\}$. -/)]
-theorem globallyAsymptoticallyStableOn_of_lasalle {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x) {C : Set E} (hC : s.IsForwardInvariant (fun _ => ()) C)
+theorem globallyAsymptoticallyStableOn_of_lasalle {f : E → E}
+    {C : Set E} (hC : (autonomousTI f).IsForwardInvariant C)
     {V : E → ℝ} {x_eq : E} (hx_eq : x_eq ∈ C) {D : Set E} (hD : D ∈ 𝓝ˢ C) {K : NNReal}
     (hf : LipschitzOnWith K f D) (hV_c1 : ∀ x ∈ C, ContDiffAt ℝ 1 V x)
     (hV_pos : IsPositiveDefiniteOn V x_eq C) (hV_sub : ∀ c, IsCompact {x ∈ C | V x ≤ c})
     (h_nonpos : ∀ x ∈ C, fderiv ℝ V x (f x) ≤ 0)
     (hE : ∀ c, ∀ N ⊆ {x ∈ C | V x ≤ c ∧ fderiv ℝ V x (f x) = 0},
-      s.IsForwardInvariant (fun _ => ()) N → N ⊆ {x_eq}) :
-    s.GloballyAsymptoticallyStableOn C x_eq := by
+      (autonomousTI f).IsForwardInvariant N → N ⊆ {x_eq}) :
+    (autonomousTI f).GloballyAsymptoticallyStableOn C x_eq := by
   -- Each sublevel set within `C` is forward invariant, since `V` does not increase along `C`.
-  have hΩ_inv : ∀ c, s.IsForwardInvariant (fun _ => ()) {x ∈ C | V x ≤ c} :=
+  have hΩ_inv : ∀ c, (autonomousTI f).IsForwardInvariant {x ∈ C | V x ≤ c} :=
     fun c a b ξ hξ hξa t ht => by
       have hξC : ∀ σ ∈ Icc a b, ξ σ ∈ C := hC a b ξ hξ hξa.1
       exact ⟨hξC t ht, ((hξ.antitoneOn_of_fderiv_nonpos (locallyLipschitzOn_of_contDiffAt hV_c1)
         hξC (.of_forall fun σ hσ =>
           (hV_c1 _ (hξC σ (Ioo_subset_Icc_self hσ))).differentiableAt one_ne_zero)
-        (.of_forall fun σ hσ =>
-          (congrArg _ (hF σ _)).trans_le (h_nonpos _ (hξC σ (Ioo_subset_Icc_self hσ)))))
+        (.of_forall fun σ hσ => by
+          rw [vectorField_autonomousTI]
+          exact h_nonpos _ (hξC σ (Ioo_subset_Icc_self hσ))))
         ⟨le_rfl, ht.1.trans ht.2⟩ ht ht.1).trans hξa.2⟩
   have hD_sub : ∀ c, D ∈ 𝓝ˢ {x ∈ C | V x ≤ c} := fun c => nhdsSet_mono (sep_subset C _) hD
   -- Stability: Barbashin's theorem on the sublevel set `{x ∈ C | V x ≤ 1}`.
-  have h_stable := (locallyAsymptoticallyStableOn_of_lasalle hF hx_eq one_pos (hD_sub 1) hf
+  have h_stable := (locallyAsymptoticallyStableOn_of_lasalle hx_eq one_pos (hD_sub 1) hf
     (fun x hx => hV_c1 x hx.1) (hV_pos.mono (sep_subset C _)) (fun x hx => h_nonpos x hx.1)
     (hV_sub 1) (hΩ_inv 1) (hE 1)).stableOn
   refine ⟨h_stable, fun t₀ _ => ⟨fun t₁ x ht hx hxC =>
-    isForwardCompleteOn_of_isCompact hF (hV_sub _) (hΩ_inv _) (hD_sub (V (x t₀))) hf t₀ t₁ x ht
+    isForwardCompleteOn_of_isCompact (hV_sub _) (hΩ_inv _) (hD_sub (V (x t₀))) hf t₀ t₁ x ht
       hx ⟨hxC, le_rfl⟩, fun x hx hxC => ?_⟩⟩
   -- Convergence: LaSalle on the sublevel set through `x(t₀)`.
-  obtain ⟨b, h_lim⟩ := lasalle_invariance_principle hF
+  obtain ⟨b, h_lim⟩ := lasalle_invariance_principle
     (hf.mono (subset_of_mem_nhdsSet (hD_sub _))) (fun y hy => hV_c1 y hy.1) (hV_sub (V (x t₀)))
     (hΩ_inv _) (fun y hy => h_nonpos y hy.1) hx ⟨hxC, le_rfl⟩
   exact tendsto_equilibrium_of_lasalle (hE _) h_lim
@@ -709,14 +708,14 @@ theorem. -/
     LaSalle's theorem. -/)
   (proof := /-- The case $C = E$ of
     \cref{thm:continuousSystem-globallyAsymptoticallyStableOn-of-lasalle}. -/)]
-theorem globallyAsymptoticallyStable_of_lasalle {s : ContinuousSystem E Unit Y}
-    {f : E → E} (hF : ∀ t x, s.F t x () = f x) {K : NNReal} (hf : LipschitzWith K f)
+theorem globallyAsymptoticallyStable_of_lasalle
+    {f : E → E} {K : NNReal} (hf : LipschitzWith K f)
     {V : E → ℝ} {x_eq : E} (hV_c1 : ContDiff ℝ 1 V) (hV_pos : IsPositiveDefiniteOn V x_eq univ)
     (hV_sub : ∀ c, IsCompact {x | V x ≤ c}) (h_nonpos : ∀ x, fderiv ℝ V x (f x) ≤ 0)
     (hE : ∀ c, ∀ N ⊆ {x | V x ≤ c ∧ fderiv ℝ V x (f x) = 0},
-      s.IsForwardInvariant (fun _ => ()) N → N ⊆ {x_eq}) :
-    s.GloballyAsymptoticallyStable x_eq :=
-  globallyAsymptoticallyStableOn_of_lasalle hF (fun _ _ _ _ _ _ _ => mem_univ _) (mem_univ x_eq)
+      (autonomousTI f).IsForwardInvariant N → N ⊆ {x_eq}) :
+    (autonomousTI f).GloballyAsymptoticallyStable x_eq :=
+  globallyAsymptoticallyStableOn_of_lasalle (fun _ _ _ _ _ _ _ => mem_univ _) (mem_univ x_eq)
     univ_mem hf.lipschitzOnWith (fun _ _ => hV_c1.contDiffAt) hV_pos
     (fun c => by rw [sep_univ]; exact hV_sub c) (fun x _ => h_nonpos x)
     fun c N hN => hE c N fun x hx => (hN hx).2
@@ -756,26 +755,25 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 2.
     (\cref{thm:continuousSystem-isForwardCompleteOn-of-mapsTo-isCompact} with $S = \{x_0\}$)
     makes the system forward complete from $x_0$ at time $0$; this for every $x_0 \in W$ is
     forward completeness from $W$. -/)]
-theorem isForwardCompleteOn_of_trajectories_bounded {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x)
+theorem isForwardCompleteOn_of_trajectories_bounded {f : E → E}
     {D W : Set E}
     (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f)
     (hWD : W ⊆ D)
     (hW_bdd : ∀ x₀ ∈ W, ∃ R : ℝ, ∀ (t₁ : ℝ) (x : ℝ → E),
-      s.IsTrajectoryOn (fun _ => ()) x (Icc 0 t₁) → x 0 = x₀ →
+      (autonomousTI f).IsTrajectoryOn x (Icc 0 t₁) → x 0 = x₀ →
         MapsTo x (Icc 0 t₁) (closedBall 0 R))
     (hW : IsClosed W)
-    (hW_inv : s.IsForwardInvariant (fun _ => ()) W) :
-    s.IsForwardCompleteOn (fun _ => ()) 0 W := by
+    (hW_inv : (autonomousTI f).IsForwardInvariant W) :
+    (autonomousTI f).IsForwardCompleteOn 0 W := by
   intro t₁ x ht₁ hx hx₀
   obtain ⟨R, hR⟩ := hW_bdd (x 0) hx₀
   -- trajectory segments from `x 0` stay in `W`, by invariance, and in `B̄(0, R)`: so in `K`
-  have hK : ∀ (t₁ : ℝ) (y : ℝ → E), s.IsTrajectoryOn (fun _ => ()) y (Icc 0 t₁) → y 0 = x 0 →
+  have hK : ∀ (t₁ : ℝ) (y : ℝ → E), (autonomousTI f).IsTrajectoryOn y (Icc 0 t₁) → y 0 = x 0 →
       MapsTo y (Icc 0 t₁) (closedBall 0 R ∩ W) := fun t₁ y hy hy₀ t ht =>
     ⟨hR t₁ y hy hy₀ ht, hW_inv 0 t₁ y hy (hy₀ ▸ hx₀) t ht⟩
   -- continuation in the compact `K = B̄(0, R) ∩ W ⊆ D`, from `S = {x 0}`
-  exact isForwardCompleteOn_of_mapsTo_isCompact hF hD hf
+  exact isForwardCompleteOn_of_mapsTo_isCompact hD hf
     ((isCompact_closedBall 0 R).inter_right hW) (inter_subset_right.trans hWD)
     (singleton_subset_iff.2 (hK 0 x (hx.mono (Icc_subset_Icc_right ht₁)) rfl ⟨le_rfl, le_rfl⟩))
     (fun t₁ y hy hy₀ _ => hK t₁ y hy hy₀) t₁ x ht₁ hx rfl
@@ -834,26 +832,25 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 2.
     $\{y \in W : \mathcal{L}_{f} V(y) = 0\} \cap V^{-1}(b)$, so each of its forward invariant
     subsets lies in $L_b$.  A curve that approaches a set approaches every larger set: every
     neighbourhood of $L_b$ is a neighbourhood of the smaller union. -/)]
-theorem krasovskii_lasalle {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x)
+theorem krasovskii_lasalle {f : E → E}
     {D W : Set E}
     (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f)
     (hWD : W ⊆ D)
     (hW_bdd : ∀ x₀ ∈ W, ∃ R : ℝ, ∀ (t₁ : ℝ) (x : ℝ → E),
-      s.IsTrajectoryOn (fun _ => ()) x (Icc 0 t₁) → x 0 = x₀ →
+      (autonomousTI f).IsTrajectoryOn x (Icc 0 t₁) → x 0 = x₀ →
         MapsTo x (Icc 0 t₁) (closedBall 0 R))
     (hW : IsClosed W)
-    (hW_inv : s.IsForwardInvariant (fun _ => ()) W)
+    (hW_inv : (autonomousTI f).IsForwardInvariant W)
     {V : E → ℝ}
     (hV : ContDiffOn ℝ 1 V D)
     (hV_dec : ∀ y ∈ W, fderiv ℝ V y (f y) ≤ 0)
     {x : ℝ → E}
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (autonomousTI f).IsTrajectoryOn x (Ici 0))
     (hx₀ : x 0 ∈ W) :
     ∃ b : ℝ, Tendsto x atTop
       (𝓝ˢ (⋃₀ {N | N ⊆ {y ∈ W | fderiv ℝ V y (f y) = 0} ∩ V ⁻¹' {b} ∧
-        s.IsForwardInvariant (fun _ => ()) N})) := by
+        (autonomousTI f).IsForwardInvariant N})) := by
   -- The trajectory stays in `K = W ∩ B̄(0, R)`, `R` from (KL1) at `x(0)`: in `W` by invariance,
   -- in the ball by (KL1) on each segment `[0, t]`.  `K` is compact in finite dimension.
   obtain ⟨R, hR⟩ := hW_bdd (x 0) hx₀
@@ -868,9 +865,9 @@ theorem krasovskii_lasalle {s : ContinuousSystem E Unit Y} {f : E → E}
   have hΩD : Ω ⊆ D := fun y hy => hWD (hΩK hy).1
   have hΩ : IsCompact Ω := hK.of_isClosed_subset isClosed_closure hΩK
   obtain ⟨L, hL⟩ := (hf.mono hΩD).exists_lipschitzOnWith_of_compact hΩ
-  obtain ⟨b, h_lim⟩ := lasalle_invariance_principle hF hL
+  obtain ⟨b, h_lim⟩ := lasalle_invariance_principle hL
     (fun y hy => hV.contDiffAt (hD.mem_nhds (hΩD hy))) hΩ
-    (isForwardInvariant_closure_image hF (hf.mono hWD) hW_inv hK inter_subset_left hx hxK)
+    (isForwardInvariant_closure_image (hf.mono hWD) hW_inv hK inter_subset_left hx hxK)
     (fun y hy => hV_dec y (hΩK hy).1) hx (subset_closure (mem_image_of_mem x self_mem_Ici))
   -- Since `Ω ⊆ W`, each set the principle allows is one `L_b` allows.
   exact ⟨b, h_lim.mono_right (nhdsSet_mono (sUnion_mono fun N hN =>
@@ -897,10 +894,10 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remarks 2.
   (proof := /-- Take for $R$ a bound of $\|\cdot\|$ on $W$: a trajectory segment starting in
     $W$ stays in $W$, by forward invariance. -/)]
 theorem trajectories_bounded_of_isForwardInvariant [CompleteSpace E]
-    {s : ContinuousSystem E Unit Y} {W : Set E}
+    {s : ContinuousSystem E Unit} {W : Set E}
     (hW : Bornology.IsBounded W)
-    (hW_inv : s.IsForwardInvariant (fun _ => ()) W) :
-    ∀ x₀ ∈ W, ∃ R : ℝ, ∀ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn (fun _ => ()) x (Icc 0 t₁) →
+    (hW_inv : s.IsForwardInvariant W) :
+    ∀ x₀ ∈ W, ∃ R : ℝ, ∀ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn x (Icc 0 t₁) →
       x 0 = x₀ → MapsTo x (Icc 0 t₁) (closedBall 0 R) := by
   obtain ⟨R, hR⟩ := hW.subset_closedBall 0
   -- a trajectory segment starting in `W` stays in `W`, by forward invariance
@@ -934,17 +931,16 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Section 2.
     (\cref{lem:continuousSystem-isTrajectoryOn-antitoneOn-of-fderiv-nonpos}, $V$ being locally
     Lipschitz as a $C^1$ function). -/)]
 theorem isForwardInvariant_sublevel_of_neg_gradient [CompleteSpace H]
-    {s : ContinuousSystem H Unit Y} {V : H → ℝ}
-    (hF : ∀ t x, s.F t x () = -gradient V x)
+    {V : H → ℝ}
     (hV : ContDiff ℝ 1 V)
     (b : ℝ) :
-    s.IsForwardInvariant (fun _ => ()) {x | V x ≤ b} := by
+    (autonomousTI fun x => -gradient V x).IsForwardInvariant {x | V x ≤ b} := by
   intro t₀ t₁ x hx hx₀ t ht
   -- `V(x(t))` is nonincreasing, since `DV(x)(-∇V(x)) = -‖∇V(x)‖² ≤ 0`
   have hanti := hx.antitoneOn_of_fderiv_nonpos hV.locallyLipschitz.locallyLipschitzOn
     (fun t _ => mem_univ (x t)) (.of_forall fun t _ => hV.differentiable one_ne_zero (x t))
     (.of_forall fun τ _ => by
-      simp [hF, fderiv_apply_neg_gradient])
+      simp [fderiv_apply_neg_gradient])
   exact (hanti ⟨le_rfl, ht.1.trans ht.2⟩ ht ht.1).trans hx₀
 
 variable [FiniteDimensional ℝ H]
@@ -989,30 +985,29 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 2.
     $L \subseteq M = \{y : \nabla V(y) = 0\}$.  So $x(t)$ is eventually in every neighbourhood
     of $M$, and $\mathrm{dist}(x(t), M) \to 0$, since $\mathrm{dist}(\cdot, M)$ is continuous
     and vanishes on $M$. -/)]
-theorem tendsto_infDist_critical_of_neg_gradient {s : ContinuousSystem H Unit Y} {V : H → ℝ}
-    (hF : ∀ t x, s.F t x () = -gradient V x)
+theorem tendsto_infDist_critical_of_neg_gradient {V : H → ℝ}
     (hV : ContDiff ℝ 2 V)
     {b : ℝ}
     (hb : IsCompact {x | V x ≤ b})
     {x : ℝ → H}
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (autonomousTI fun y => -gradient V y).IsTrajectoryOn x (Ici 0))
     (hx₀ : V (x 0) ≤ b) :
     ∃ b_inf ≤ b, Tendsto (fun t => V (x t)) atTop (𝓝 b_inf) ∧
       Tendsto (fun t => infDist (x t) {y | gradient V y = 0}) atTop (𝓝 0) := by
   have hV₁ : ContDiff ℝ 1 V := hV.of_le one_le_two
   -- `W = {V ≤ b}` is compact and forward invariant, and holds the trajectory.
   set W := {x | V x ≤ b}
-  have hW_inv : s.IsForwardInvariant (fun _ => ()) W :=
-    isForwardInvariant_sublevel_of_neg_gradient hF hV₁ b
+  have hW_inv : (autonomousTI fun y => -gradient V y).IsForwardInvariant W :=
+    isForwardInvariant_sublevel_of_neg_gradient hV₁ b
   have hxW : ∀ t ≥ 0, x t ∈ W := hx.mapsTo_of_isForwardInvariant hW_inv hx₀
   have h_nonpos : ∀ y ∈ W, fderiv ℝ V y (-gradient V y) ≤ 0 := fun y _ =>
     (fderiv_apply_neg_gradient V y).trans_le (neg_nonpos.2 (sq_nonneg _))
   -- `V(x(t))` converges, to some `b_inf ≤ V(x(0)) ≤ b`.
   obtain ⟨b_inf, hb_inf_le, hb_inf⟩ := exists_tendsto_comp_of_fderiv_nonpos
-    (f := fun y => -gradient V y) hF (fun y _ => hV₁.contDiffAt) hb h_nonpos hx hxW
+    (f := fun y => -gradient V y) (fun y _ => hV₁.contDiffAt) hb h_nonpos hx hxW
   refine ⟨b_inf, hb_inf_le.trans hx₀, hb_inf, ?_⟩
   -- The invariance principle on `D = H` and `W`: `-∇V` is `C¹`, hence locally Lipschitz.
-  obtain ⟨b', hlim⟩ := krasovskii_lasalle (f := fun y => -gradient V y) hF isOpen_univ
+  obtain ⟨b', hlim⟩ := krasovskii_lasalle (f := fun y => -gradient V y) isOpen_univ
     (hV.gradient le_rfl).neg.locallyLipschitz.locallyLipschitzOn (subset_univ W)
     (trajectories_bounded_of_isForwardInvariant hb.isBounded hW_inv) hb.isClosed hW_inv
     hV₁.contDiffOn h_nonpos hx hx₀
@@ -1048,17 +1043,16 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 2.
     critical point.  So $W$ is a local Lyapunov function, and \cref{ctds:thm:Lyapunov:las} gives
     local asymptotic stability.  The invariance principle is not needed: isolation of the
     critical point makes the decrease strict. -/)]
-theorem locallyAsymptoticallyStable_of_neg_gradient {s : ContinuousSystem H Unit Y} {V : H → ℝ}
-    (hF : ∀ t x, s.F t x () = -gradient V x)
+theorem locallyAsymptoticallyStable_of_neg_gradient {V : H → ℝ}
     (hV : ContDiff ℝ 2 V)
     {x_eq : H}
     (hmin : ∀ᶠ y in 𝓝[≠] x_eq, V x_eq < V y)
     (hiso : ∀ᶠ y in 𝓝[≠] x_eq, gradient V y ≠ 0) :
-    s.LocallyAsymptoticallyStable x_eq := by
+    (autonomousTI fun x => -gradient V x).LocallyAsymptoticallyStable x_eq := by
   -- `V - V(x_eq)` is a local Lyapunov function: positive definite near the strict minimum, and
   -- strictly decreasing along the flow, `DV(x)(-∇V(x)) = -‖∇V(x)‖² < 0`, near the isolated
   -- critical point.  The field `-∇V` is `C¹`, hence locally Lipschitz.
-  refine locallyAsymptoticallyStable_of_lyapunov hF (hV.gradient le_rfl).neg.locallyLipschitz
+  refine locallyAsymptoticallyStable_of_lyapunov (hV.gradient le_rfl).neg.locallyLipschitz
     (V := fun y => V y - V x_eq) ((hV.of_le (by norm_num)).sub contDiff_const)
     ⟨{y | y ≠ x_eq → V x_eq < V y}, eventually_nhdsWithin_iff.1 hmin,
       hV.continuous.continuousOn.sub continuousOn_const, sub_self _,
@@ -1096,14 +1090,13 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Section 2.
     $S$ is closed, $\nabla V$ being continuous, in the compact $\Omega$, and its points are
     isolated; so it is finite.  The continuous $x$ then converges to a point of $S$
     (\cref{ctds:sec:KS-invariance-principle:approach-points}). -/)]
-theorem exists_tendsto_critical_of_neg_gradient {s : ContinuousSystem H Unit Y} {V : H → ℝ}
-    (hF : ∀ t x, s.F t x () = -gradient V x)
+theorem exists_tendsto_critical_of_neg_gradient {V : H → ℝ}
     (hV : ContDiff ℝ 2 V)
     (hiso : ∀ y, gradient V y = 0 → ∀ᶠ z in 𝓝[≠] y, gradient V z ≠ 0)
     {K : Set H}
     (hK : IsCompact K)
     {x : ℝ → H}
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (autonomousTI fun y => -gradient V y).IsTrajectoryOn x (Ici 0))
     (hxK : ∀ t ≥ 0, x t ∈ K) :
     ∃ y, gradient V y = 0 ∧ Tendsto x atTop (𝓝 y) := by
   -- `∇V` is `C¹`, so `-∇V` is locally Lipschitz.
@@ -1115,11 +1108,11 @@ theorem exists_tendsto_critical_of_neg_gradient {s : ContinuousSystem H Unit Y} 
   have hΩ : IsCompact Ω :=
     hK.of_isClosed_subset isClosed_closure (closure_minimal (image_subset_iff.2 hxK) hK.isClosed)
   obtain ⟨L, hL⟩ := hf.locallyLipschitzOn.exists_lipschitzOnWith_of_compact hΩ
-  have hΩ_inv : s.IsForwardInvariant (fun _ => ()) Ω :=
-    isForwardInvariant_closure_image hF hf.locallyLipschitzOn (fun _ _ _ _ _ _ _ => mem_univ _)
+  have hΩ_inv : (autonomousTI fun y => -gradient V y).IsForwardInvariant Ω :=
+    isForwardInvariant_closure_image hf.locallyLipschitzOn (fun _ _ _ _ _ _ _ => mem_univ _)
       hK (subset_univ K) hx hxK
   -- LaSalle on `Ω`: `x` approaches the critical points of `V` in `Ω`.
-  obtain ⟨b, hb⟩ := lasalle_invariance_principle hF hL
+  obtain ⟨b, hb⟩ := lasalle_invariance_principle hL
     (fun y _ => hV.contDiffAt.of_le (by norm_num)) hΩ hΩ_inv
     (fun y _ => by rw [fderiv_apply_neg_gradient]; exact neg_nonpos.2 (sq_nonneg _)) hx
     (subset_closure ⟨0, self_mem_Ici, rfl⟩)
@@ -1167,17 +1160,16 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 2.
     \cref{thm:hurwitz-linearization-locally-exponentially-stable}; $-\nabla V$
     is $C^1$. -/)]
 theorem locallyExponentiallyStable_of_neg_gradient
-    {s : ContinuousSystem (EuclideanSpace ℝ (Fin n)) Unit Y} {V : EuclideanSpace ℝ (Fin n) → ℝ}
-    (hF : ∀ t x, s.F t x () = -gradient V x)
+    {V : EuclideanSpace ℝ (Fin n) → ℝ}
     (hV : ContDiff ℝ 2 V)
     {x_eq : EuclideanSpace ℝ (Fin n)}
     (hcrit : gradient V x_eq = 0)
     (Hess : Matrix (Fin n) (Fin n) ℝ)
     (hHess : fderiv ℝ (gradient V) x_eq = Matrix.toEuclideanCLM (n := Fin n) (𝕜 := ℝ) Hess)
     (hpos : Hess.PosDef) :
-    s.LocallyExponentiallyStable x_eq := by
+    (autonomousTI fun x => -gradient V x).LocallyExponentiallyStable x_eq := by
   -- The Jacobian of the field `-∇V` at `x_eq` is `-Hess`.
-  refine hurwitz_linearization_locally_exponentially_stable hF (-Hess)
+  refine hurwitz_linearization_locally_exponentially_stable (-Hess)
     (hV.gradient le_rfl).neg (by simp [hcrit]) (by rw [fderiv_fun_neg, hHess, map_neg]) ?_
   -- `-Hess` is Hurwitz: `P = 1` solves the Lyapunov inequality, `Hess + Hessᵀ = 2 Hess ≻ 0`.
   refine LinearSystems.isHurwitz_of_posDef_neg_lyapunovResidual (P := 1) Matrix.PosDef.one ?_
@@ -1205,22 +1197,21 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 2.
     \cref{thm:positive-real-eigenvalue-unstable}; $-\nabla V$ is
     $C^1$. -/)]
 theorem unstable_of_neg_gradient
-    {s : ContinuousSystem (EuclideanSpace ℝ (Fin n)) Unit Y} {V : EuclideanSpace ℝ (Fin n) → ℝ}
-    (hF : ∀ t x, s.F t x () = -gradient V x)
+    {V : EuclideanSpace ℝ (Fin n) → ℝ}
     (hV : ContDiff ℝ 2 V)
     {x_eq : EuclideanSpace ℝ (Fin n)}
     (hcrit : gradient V x_eq = 0)
     (Hess : Matrix (Fin n) (Fin n) ℝ)
     (hHess : fderiv ℝ (gradient V) x_eq = Matrix.toEuclideanCLM (n := Fin n) (𝕜 := ℝ) Hess)
     (hneg : ∃ μ ∈ spectrum ℝ Hess, μ < 0) :
-    s.Unstable x_eq := by
-  -- The Jacobian of the field `-∇V` at `x_eq` is `-Hess`.
-  refine unstable_of_exists_complex_eigenvalue_re_pos hF (-Hess)
-    (hV.gradient le_rfl).neg (by simp [hcrit]) (by rw [fderiv_fun_neg, hHess, map_neg]) ?_
-  -- A real eigenvector `w` of `Hess` for `μ < 0` is a complex eigenvector of `-Hess` for `-μ`.
+    (autonomousTI fun x => -gradient V x).Unstable x_eq := by
   obtain ⟨μ, hμ, hμneg⟩ := hneg
   obtain ⟨w, hw, hHw⟩ := (Matrix.mem_spectrum_iff_exists_eigenpair Hess μ).1 hμ
-  refine ⟨(-μ : ℝ), fun i => (w i : ℂ), ?_, ?_, by simpa using hμneg⟩
+  -- The Jacobian of the field `-∇V` at `x_eq` is `-Hess`, and a real eigenvector `w` of `Hess`
+  -- for `μ < 0` is a complex eigenvector of `-Hess` for `-μ`.
+  refine unstable_of_exists_complex_eigenvalue_re_pos (-Hess)
+    (hV.gradient le_rfl).neg (by simp [hcrit]) (by rw [fderiv_fun_neg, hHess, map_neg])
+    (-μ : ℝ) (fun i => (w i : ℂ)) ?_ ?_ (by simpa using hμneg)
   · contrapose hw
     ext i
     simpa using congrFun hw i

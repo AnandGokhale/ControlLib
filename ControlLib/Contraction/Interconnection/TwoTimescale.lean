@@ -41,9 +41,8 @@ A slow state `x ∈ X` and a fast state `z ∈ Z` (normed spaces) interact throu
 
 ## Continuous time
 
-The interconnection `ẋ = F(x, z)`, `ε ż = G(x, z)`, `ε > 0`, is a time-invariant
-`ContinuousSystem (X × Z) Unit Y` whose field is `(x, z) ↦ (F(x, z), ε⁻¹ G(x, z))`; statements
-about it take a system `s` and the hypothesis `∀ t p, s.F t p () = (F p.1 p.2, ε⁻¹ • G p.1 p.2)`.
+The interconnection `ẋ = F(x, z)`, `ε ż = G(x, z)`, `ε > 0`, is the time-invariant system
+`ContinuousSystem.autonomousTI fun p : X × Z => (F p.1 p.2, ε⁻¹ • G p.1 p.2)` on `X × Z`.
 The standing assumptions are hypotheses of the theorems that use them:
 
 * the fast subsystem contracts, `osL(G(x, ·)) ≤ -c_g < 0` for every `x`;
@@ -94,7 +93,8 @@ subsystems with fields `F` and `ε⁻¹ G`:
 
 The interconnection `x(k+1) = (1 - δ) x(k) + δ F(x(k), z(k))`,
 `z(k+1) = G(x(k+1), ·)^[n] (z(k))`, with `n` fast iterations per slow step and relaxation
-parameter `δ ∈ (0, 1]`, is a time-invariant `DiscreteSystem (X × Z) Unit Y`. The fast map
+parameter `δ ∈ (0, 1]`, is the time-invariant system `DiscreteSystem.autonomousTI` of the map
+`(x, z) ↦ (x', G(x', ·)^[n] (z))`, `x' = (1 - δ) x + δ F(x, z)`, on `X × Z`. The fast map
 `G(x, ·)` is a `γ_g`-contraction, the reduced map `f_r` a `γ_f`-contraction, and `ℓ_res` bounds
 the Lipschitz constant of `f_r - id`.
 
@@ -418,38 +418,37 @@ theorem tendsto_neg_spectralAbscissa_fast_limit {c_fred c_g ℓ_fz ℓ_fred ℓ_
 
 section TwoTimescaleTheorem
 
-variable {X Z Y : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X] [FiniteDimensional ℝ X]
+variable {X Z : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X] [FiniteDimensional ℝ X]
   [NormedAddCommGroup Z] [NormedSpace ℝ Z] [FiniteDimensional ℝ Z]
-  {s : ContinuousSystem (X × Z) Unit Y} {F : X → Z → X} {G : X → Z → Z} {zstar : X → Z}
-  {xstar : X} {c_g c_fred ℓ_fz ℓ_fred ℓ_zstar : ℝ≥0} {ε : ℝ} {x : ℝ → X} {z : ℝ → Z}
-  {I : Set ℝ}
+  {F : X → Z → X} {G : X → Z → Z} {zstar : X → Z} {xstar : X}
+  {c_g c_fred ℓ_fz ℓ_fred ℓ_zstar : ℝ≥0} {ε : ℝ} {x : ℝ → X} {z : ℝ → Z} {I : Set ℝ}
 
 /-- Along a trajectory on an interval `I`, at almost every `t ∈ I` the time `t` is interior and
 `ẋ = F(x, z)`, `ż = ε⁻¹ G(x, z)`. -/
 private lemma ae_hasDerivAt
-    (hs : ∀ t p, s.F t p () = (F p.1 p.2, ε⁻¹ • G p.1 p.2))
     (hI : I.OrdConnected)
-    (hxz : s.IsTrajectoryOn (fun _ => ()) (fun t => (x t, z t)) I) :
+    (hxz : (ContinuousSystem.autonomousTI fun p : X × Z =>
+      (F p.1 p.2, ε⁻¹ • G p.1 p.2)).IsTrajectoryOn (fun t => (x t, z t)) I) :
     ∀ᵐ t, t ∈ I → t ∈ interior I ∧ HasDerivAt x (F (x t) (z t)) t ∧
       HasDerivAt z (ε⁻¹ • G (x t) (z t)) t := by
   filter_upwards [hxz.ae_hasDerivAt, hI.ae_mem_interior] with t hd hint htI
   have hint := hint htI
   have hd := hd hint
-  simp only [ContinuousSystem.vectorField_apply, hs] at hd
+  simp only [ContinuousSystem.vectorField_autonomousTI] at hd
   exact ⟨hint, by simpa [Function.comp_def] using hasFDerivAt_fst.comp_hasDerivAt t hd,
     by simpa [Function.comp_def] using hasFDerivAt_snd.comp_hasDerivAt t hd⟩
 
 /-- With `F` and `G` continuous, a trajectory on an interval is locally Lipschitz there. -/
 private lemma locallyLipschitzOn_trajectory
-    (hs : ∀ t p, s.F t p () = (F p.1 p.2, ε⁻¹ • G p.1 p.2))
     (hF : Continuous (Function.uncurry F))
     (hG : Continuous (Function.uncurry G))
     (hI : I.OrdConnected)
-    (hxz : s.IsTrajectoryOn (fun _ => ()) (fun t => (x t, z t)) I) :
+    (hxz : (ContinuousSystem.autonomousTI fun p : X × Z =>
+      (F p.1 p.2, ε⁻¹ • G p.1 p.2)).IsTrajectoryOn (fun t => (x t, z t)) I) :
     LocallyLipschitzOn I (fun t => (x t, z t)) := by
   have hc := hxz.continuousOn hI
   refine hxz.locallyLipschitzOn hI ?_
-  simp only [ContinuousSystem.vectorField_apply, hs]
+  simp only [ContinuousSystem.vectorField_autonomousTI]
   exact (hF.comp_continuousOn hc).prodMk ((hG.comp_continuousOn hc).const_smul ε⁻¹)
 
 omit [NormedSpace ℝ X] [FiniteDimensional ℝ X] [NormedSpace ℝ Z] [FiniteDimensional ℝ Z] in
@@ -482,14 +481,14 @@ private lemma lipschitzWith_errors (hℓ_zstar : LipschitzWith ℓ_zstar zstar) 
 /-- With `F` and `G` continuous and `zstar` Lipschitz, the error vector
 `(‖x - x⋆‖, ‖z - zstar x‖)` along a trajectory on an interval `I` is locally Lipschitz there. -/
 private lemma locallyLipschitzOn_errors
-    (hs : ∀ t p, s.F t p () = (F p.1 p.2, ε⁻¹ • G p.1 p.2))
     (hF : Continuous (Function.uncurry F))
     (hG : Continuous (Function.uncurry G))
     (hℓ_zstar : LipschitzWith ℓ_zstar zstar)
     (hI : I.OrdConnected)
-    (hxz : s.IsTrajectoryOn (fun _ => ()) (fun t => (x t, z t)) I) :
+    (hxz : (ContinuousSystem.autonomousTI fun p : X × Z =>
+      (F p.1 p.2, ε⁻¹ • G p.1 p.2)).IsTrajectoryOn (fun t => (x t, z t)) I) :
     LocallyLipschitzOn I (fun τ => ![‖x τ - xstar‖, ‖z τ - zstar (x τ)‖]) := fun t ht => by
-  obtain ⟨K, V, hV, hK⟩ := locallyLipschitzOn_trajectory hs hF hG hI hxz ht
+  obtain ⟨K, V, hV, hK⟩ := locallyLipschitzOn_trajectory hF hG hI hxz ht
   have hΦ := (lipschitzWith_errors (xstar := xstar) hℓ_zstar).comp_lipschitzOnWith hK
   exact ⟨_, V, hV, hΦ⟩
 
@@ -584,17 +583,17 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), equation (
     \]
     Divide by $e_x > 0$. -/)]
 theorem diniDerivRight_norm_sub_xstar_le
-    (hs : ∀ t p, s.F t p () = (F p.1 p.2, ε⁻¹ • G p.1 p.2))
     (hℓ_fz : ∀ x, LipschitzWith ℓ_fz (F x))
     (hf_r : osL (fun x => F x (zstar x)) ≤ ((-c_fred : ℝ) : EReal))
     (hxstar : F xstar (zstar xstar) = 0)
     (hI : I.OrdConnected)
-    (hxz : s.IsTrajectoryOn (fun _ => ()) (fun t => (x t, z t)) I) :
+    (hxz : (ContinuousSystem.autonomousTI fun p : X × Z =>
+      (F p.1 p.2, ε⁻¹ • G p.1 p.2)).IsTrajectoryOn (fun t => (x t, z t)) I) :
     ∀ᵐ t, t ∈ I → 0 < ‖x t - xstar‖ →
       D⁺ (fun τ => ‖x τ - xstar‖) t ≤
         ((-c_fred * ‖x t - xstar‖ + ℓ_fz * ‖z t - zstar (x t)‖ : ℝ) : EReal) := by
   -- `ẋ = F(x, z)` at almost every `t ∈ I`; no continuity is needed for this
-  filter_upwards [ae_hasDerivAt hs hI hxz] with t ht htI hpos
+  filter_upwards [ae_hasDerivAt hI hxz] with t ht htI hpos
   refine RegularPairing.diniDerivRight_norm_le_of_pairing_le
     ((ht htI).2.1.sub_const xstar).hasDerivWithinAt hpos ?_
   -- `ẋ = (f_r(x) - f_r(x⋆)) + (F(x, z) - F(x, zstar x))`: subadditivity, the one-sided Lipschitz
@@ -686,7 +685,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), equation (
     $\|\dot x\| \le \ell_{\mathsf{F}_{\mathrm{red}}} \|x - x^\star\| + \ell_{\mathsf{F},z} e_z$.
     Substitute and divide by $e_z > 0$. -/)]
 theorem diniDerivRight_norm_sub_zstar_le
-    (hs : ∀ t p, s.F t p () = (F p.1 p.2, ε⁻¹ • G p.1 p.2))
     (hε : 0 < ε)
     (hF : Continuous (Function.uncurry F))
     (hG : Continuous (Function.uncurry G))
@@ -697,18 +695,19 @@ theorem diniDerivRight_norm_sub_zstar_le
     (hℓ_fred : LipschitzWith ℓ_fred (fun x => F x (zstar x)))
     (hxstar : F xstar (zstar xstar) = 0)
     (hI : I.OrdConnected)
-    (hxz : s.IsTrajectoryOn (fun _ => ()) (fun t => (x t, z t)) I) :
+    (hxz : (ContinuousSystem.autonomousTI fun p : X × Z =>
+      (F p.1 p.2, ε⁻¹ • G p.1 p.2)).IsTrajectoryOn (fun t => (x t, z t)) I) :
     ∀ᵐ t, t ∈ I → 0 < ‖z t - zstar (x t)‖ →
       D⁺ (fun τ => ‖z τ - zstar (x τ)‖) t ≤
         ((ℓ_zstar * ℓ_fred * ‖x t - xstar‖ +
           (ℓ_zstar * ℓ_fz - c_g / ε) * ‖z t - zstar (x t)‖ : ℝ) : EReal) := by
   -- `x` is locally Lipschitz on `I`, so is `zstar ∘ x`, which is differentiable almost everywhere
   have hzs : LocallyLipschitzOn I (fun τ => zstar (x τ)) := fun t ht => by
-    obtain ⟨K, V, hV, hK⟩ := locallyLipschitzOn_trajectory hs hF hG hI hxz ht
+    obtain ⟨K, V, hV, hK⟩ := locallyLipschitzOn_trajectory hF hG hI hxz ht
     exact ⟨ℓ_zstar * K, V, hV, by
       simpa [Function.comp_def] using
         (hℓ_zstar.comp LipschitzWith.prod_fst).comp_lipschitzOnWith hK⟩
-  filter_upwards [ae_hasDerivAt hs hI hxz,
+  filter_upwards [ae_hasDerivAt hI hxz,
     hzs.ae_differentiableWithinAt_of_mem (ν := MeasureTheory.volume)] with t ht hzt htI hpos
   obtain ⟨hint, hx, hz⟩ := ht htI
   have hzd := ((hzt htI).differentiableAt (mem_interior_iff_mem_nhds.1 hint)).hasDerivAt
@@ -786,7 +785,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), equation (
     $\dot e_z(t) = 0 \le \ell_{z^\star} \ell_{\mathsf{F}_{\mathrm{red}}} e_x(t)$ if
     $e_z(t) = 0$. -/)]
 theorem ae_deriv_le_gainMatrix_mulVec
-    (hs : ∀ t p, s.F t p () = (F p.1 p.2, ε⁻¹ • G p.1 p.2))
     (hε : 0 < ε)
     (hF : Continuous (Function.uncurry F))
     (hG : Continuous (Function.uncurry G))
@@ -798,16 +796,17 @@ theorem ae_deriv_le_gainMatrix_mulVec
     (hℓ_fred : LipschitzWith ℓ_fred (fun x => F x (zstar x)))
     (hxstar : F xstar (zstar xstar) = 0)
     (hI : I.OrdConnected)
-    (hxz : s.IsTrajectoryOn (fun _ => ()) (fun t => (x t, z t)) I) :
+    (hxz : (ContinuousSystem.autonomousTI fun p : X × Z =>
+      (F p.1 p.2, ε⁻¹ • G p.1 p.2)).IsTrajectoryOn (fun t => (x t, z t)) I) :
     ∀ᵐ t, t ∈ I →
       deriv (fun τ => ![‖x τ - xstar‖, ‖z τ - zstar (x τ)‖]) t ≤
         gainMatrix c_fred c_g ℓ_fz ℓ_fred ℓ_zstar ε *ᵥ ![‖x t - xstar‖, ‖z t - zstar (x t)‖] := by
   -- the error vector is locally Lipschitz on `I`, so differentiable at almost every `t ∈ I`
-  filter_upwards [ae_hasDerivAt hs hI hxz,
-    (locallyLipschitzOn_errors (xstar := xstar) hs hF hG hℓ_zstar hI
+  filter_upwards [ae_hasDerivAt hI hxz,
+    (locallyLipschitzOn_errors (xstar := xstar) hF hG hℓ_zstar hI
       hxz).ae_differentiableWithinAt_of_mem (ν := MeasureTheory.volume),
-    diniDerivRight_norm_sub_xstar_le hs hℓ_fz hf_r hxstar hI hxz,
-    diniDerivRight_norm_sub_zstar_le hs hε hF hG hosL hℓ_fz hzstar hℓ_zstar hℓ_fred hxstar hI hxz]
+    diniDerivRight_norm_sub_xstar_le hℓ_fz hf_r hxstar hI hxz,
+    diniDerivRight_norm_sub_zstar_le hε hF hG hosL hℓ_fz hzstar hℓ_zstar hℓ_fred hxstar hI hxz]
     with t ht hdt hx hz htI
   have hde := ((hdt htI).differentiableAt (mem_interior_iff_mem_nhds.1 (ht htI).1)).hasDerivAt
   have hdx : HasDerivAt (fun τ => ‖x τ - xstar‖)
@@ -870,7 +869,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 7.
     $e(t) \le e^{M_\varepsilon (t - t_0)} e(t_0)$ for $t \in [t_0, t_1)$; at $t = t_1$ the
     inequality follows by continuity of both sides. -/)]
 theorem errors_le_exp_mulVec
-    (hs : ∀ t p, s.F t p () = (F p.1 p.2, ε⁻¹ • G p.1 p.2))
     (hε : 0 < ε)
     (hF : Continuous (Function.uncurry F))
     (hG : Continuous (Function.uncurry G))
@@ -882,7 +880,8 @@ theorem errors_le_exp_mulVec
     (hℓ_fred : LipschitzWith ℓ_fred (fun x => F x (zstar x)))
     (hxstar : F xstar (zstar xstar) = 0)
     {t₀ t₁ : ℝ}
-    (hxz : s.IsTrajectoryOn (fun _ => ()) (fun t => (x t, z t)) (Icc t₀ t₁)) :
+    (hxz : (ContinuousSystem.autonomousTI fun p : X × Z =>
+      (F p.1 p.2, ε⁻¹ • G p.1 p.2)).IsTrajectoryOn (fun t => (x t, z t)) (Icc t₀ t₁)) :
     ∀ t ∈ Icc t₀ t₁, ![‖x t - xstar‖, ‖z t - zstar (x t)‖] ≤
       NormedSpace.exp ((t - t₀) • gainMatrix c_fred c_g ℓ_fz ℓ_fred ℓ_zstar ε) *ᵥ
         ![‖x t₀ - xstar‖, ‖z t₀ - zstar (x t₀)‖] := by
@@ -890,13 +889,13 @@ theorem errors_le_exp_mulVec
   set e : ℝ → Fin 2 → ℝ := fun τ => ![‖x τ - xstar‖, ‖z τ - zstar (x τ)‖]
   -- the error vector is locally Lipschitz on `[t₀, t₁]`
   have he : LocallyLipschitzOn (Icc t₀ t₁) e :=
-    locallyLipschitzOn_errors hs hF hG hℓ_zstar ordConnected_Icc hxz
+    locallyLipschitzOn_errors hF hG hℓ_zstar ordConnected_Icc hxz
   -- the comparison lemma for the Metzler matrix `M_ε` with zero forcing, on `[t₀, t₁)`
   have hlt : ∀ t ∈ Ico t₀ t₁, e t ≤ NormedSpace.exp ((t - t₀) • M) *ᵥ e t₀ := fun t ht => by
     simpa using cooperative_comparison (u := 0)
       (isMetzler_gainMatrix ℓ_fz.2 (mul_nonneg ℓ_zstar.2 ℓ_fred.2))
       (he.mono Ico_subset_Icc_self) continuousOn_const
-      ((ae_deriv_le_gainMatrix_mulVec hs hε hF hG hosL hℓ_fz hzstar hℓ_zstar hf_r hℓ_fred hxstar
+      ((ae_deriv_le_gainMatrix_mulVec hε hF hG hosL hℓ_fz hzstar hℓ_zstar hf_r hℓ_fred hxstar
         ordConnected_Icc hxz).mono fun τ hτ hτI => by
           simpa using hτ (Ico_subset_Icc_self hτI)) t ht
   intro t ht
@@ -982,7 +981,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 7.
     (\cref{ctds:sec:spectral:isHurwitz-iff}) and $|\alpha(M_\varepsilon)|
     = -\alpha(M_\varepsilon)$. -/)]
 theorem globallyExponentiallyStableWithRate
-    (hs : ∀ t p, s.F t p () = (F p.1 p.2, ε⁻¹ • G p.1 p.2))
     (hε : 0 < ε)
     (hF : Continuous (Function.uncurry F))
     (hG : Continuous (Function.uncurry G))
@@ -995,7 +993,8 @@ theorem globallyExponentiallyStableWithRate
     (hxstar : F xstar (zstar xstar) = 0)
     {c : ℝ}
     (hc : c < -(gainMatrix c_fred c_g ℓ_fz ℓ_fred ℓ_zstar ε).spectralAbscissa) :
-    s.GloballyExponentiallyStableWithRate (xstar, zstar xstar) c := by
+    (ContinuousSystem.autonomousTI fun p : X × Z =>
+      (F p.1 p.2, ε⁻¹ • G p.1 p.2)).GloballyExponentiallyStableWithRate (xstar, zstar xstar) c := by
   set M := gainMatrix c_fred c_g ℓ_fz ℓ_fred ℓ_zstar ε
   -- `‖e^{M s}‖₂ ≤ k e^{-c s}` for `s ≥ 0`, as `α(M) < -c`
   obtain ⟨k, hk, hbd⟩ := ((isHurwitzWithRate_iff_spectralAbscissa_lt c M).2
@@ -1004,7 +1003,7 @@ theorem globallyExponentiallyStableWithRate
   set d := ‖p t₀ - (xstar, zstar xstar)‖
   set e₀ : Fin 2 → ℝ := ![‖(p t₀).1 - xstar‖, ‖(p t₀).2 - zstar (p t₀).1‖]
   -- the comparison of the errors, `e(t) ≤ e^{M (t - t₀)} e(t₀)`
-  have hcmp := errors_le_exp_mulVec (x := fun t => (p t).1) (z := fun t => (p t).2) hs hε hF hG
+  have hcmp := errors_le_exp_mulVec (x := fun t => (p t).1) (z := fun t => (p t).2) hε hF hG
     hosL hℓ_fz hzstar hℓ_zstar hf_r hℓ_fred hxstar hp t ht
   -- the errors at `t₀`, from the state: `‖e(t₀)‖₂ ≤ e_x(t₀) + e_z(t₀) ≤ (2 + ℓ_zstar) d`
   obtain ⟨hx₀, hz₀⟩ := errors_le_norm_sub_equilibrium hℓ_zstar (p t₀)
@@ -1058,7 +1057,6 @@ exponentially stable with some positive rate. -/
     \cref{ctds:thm:ct-two-timescale:ii}, so $c = -\alpha(M_\varepsilon)/2$ is positive, and
     \cref{ctds:thm:ct-two-timescale:i} gives global exponential stability with rate $c$. -/)]
 theorem exists_pos_globallyExponentiallyStableWithRate {ℓ_gx : ℝ≥0}
-    (hs : ∀ t p, s.F t p () = (F p.1 p.2, ε⁻¹ • G p.1 p.2))
     (hε : 0 < ε)
     (hF : Continuous (Function.uncurry F))
     (hG : Continuous (Function.uncurry G))
@@ -1072,7 +1070,8 @@ theorem exists_pos_globallyExponentiallyStableWithRate {ℓ_gx : ℝ≥0}
     (hℓ_fred : LipschitzWith ℓ_fred (fun x => F x (zstar x)))
     (hxstar : F xstar (zstar xstar) = 0)
     (hεstar : ε * ℓ_gx * ℓ_fz * (ℓ_fred + c_fred) < c_fred * c_g ^ 2) :
-    ∃ c > 0, s.GloballyExponentiallyStableWithRate (xstar, zstar xstar) c := by
+    ∃ c > 0, (ContinuousSystem.autonomousTI fun p : X × Z =>
+      (F p.1 p.2, ε⁻¹ • G p.1 p.2)).GloballyExponentiallyStableWithRate (xstar, zstar xstar) c := by
   -- the slow manifold is `ℓ_gx / c_g`-Lipschitz (equilibrium tracking)
   have hℓ_zstar : LipschitzWith (ℓ_gx / c_g) zstar := lipschitzOnWith_univ.1
     (lipschitzOnWith_equilibrium_of_oneSidedLipschitz_le (F := fun z x => G x z)
@@ -1081,7 +1080,7 @@ theorem exists_pos_globallyExponentiallyStableWithRate {ℓ_gx : ℝ≥0}
   have hα := (isHurwitz_iff_spectralAbscissa_neg _).1 (isHurwitz_gainMatrix (ℓ_gx := ℓ_gx)
     (ℓ_zstar := ((ℓ_gx / c_g : ℝ≥0) : ℝ)) (by exact_mod_cast hc_fred) (by exact_mod_cast hc_g)
     hε ℓ_fz.2 ℓ_fred.2 (by rw [NNReal.coe_div]) hεstar)
-  exact ⟨_, half_pos (neg_pos.2 hα), globallyExponentiallyStableWithRate hs hε hF hG hosL hℓ_fz
+  exact ⟨_, half_pos (neg_pos.2 hα), globallyExponentiallyStableWithRate hε hF hG hosL hℓ_fz
     hzstar hℓ_zstar hf_r hℓ_fred hxstar (half_lt_self (neg_pos.2 hα))⟩
 
 /-- **The Two-Time-Scale Interconnection Theorem, global existence**: under the hypotheses of
@@ -1113,7 +1112,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 7.
     the segment lies in the closed ball of radius $(1 + \ell_{z^\star}) R$ about
     $(x^\star, z^\star(x^\star))$, which is compact in finite dimension. -/)]
 theorem isForwardComplete
-    (hs : ∀ t p, s.F t p () = (F p.1 p.2, ε⁻¹ • G p.1 p.2))
     (hε : 0 < ε)
     (hF : Continuous (Function.uncurry F))
     (hG : Continuous (Function.uncurry G))
@@ -1124,16 +1122,14 @@ theorem isForwardComplete
     (hf_r : osL (fun x => F x (zstar x)) ≤ ((-c_fred : ℝ) : EReal))
     (hℓ_fred : LipschitzWith ℓ_fred (fun x => F x (zstar x)))
     (hxstar : F xstar (zstar xstar) = 0) :
-    s.IsForwardComplete (fun _ => ()) := by
+    (ContinuousSystem.autonomousTI fun p : X × Z =>
+      (F p.1 p.2, ε⁻¹ • G p.1 p.2)).IsForwardComplete := by
   intro t₀
   refine ContinuousSystem.isForwardCompleteOn_of_forall_mapsTo_isCompact ?_ fun p₀ _ T => ?_
   · -- the field `(x, z) ↦ (F(x, z), ε⁻¹ G(x, z))` is continuous
-    have hfield : Function.uncurry (s.vectorField fun _ => ()) =
-        fun q : ℝ × (X × Z) => (F q.2.1 q.2.2, ε⁻¹ • G q.2.1 q.2.2) := by
-      funext ⟨τ, q⟩
-      simp [hs]
-    rw [hfield]
-    exact ((hF.comp continuous_snd).prodMk ((hG.comp continuous_snd).const_smul ε⁻¹)).continuousOn
+    exact (ContinuousSystem.continuous_uncurry_vectorField_of_autonomousTI
+      (f := fun p : X × Z => (F p.1 p.2, ε⁻¹ • G p.1 p.2))
+      (hF.prodMk (hG.const_smul ε⁻¹))).continuousOn
   -- `‖e^{M s} e(t₀)‖ ≤ B` for `s ∈ [0, T - t₀]`
   set M := gainMatrix c_fred c_g ℓ_fz ℓ_fred ℓ_zstar ε
   set e₀ : Fin 2 → ℝ := ![‖p₀.1 - xstar‖, ‖p₀.2 - zstar p₀.1‖]
@@ -1145,7 +1141,7 @@ theorem isForwardComplete
   -- so every segment from `p₀` ending before `T` stays in a closed ball about `(x⋆, zstar x⋆)`
   refine ⟨Metric.closedBall (xstar, zstar xstar) ((1 + ℓ_zstar) * B), isCompact_closedBall _ _,
     fun t₁ ht₁ p hp hp₀ t ht => ?_⟩
-  have hcmp := errors_le_exp_mulVec (x := fun t => (p t).1) (z := fun t => (p t).2) hs hε hF hG
+  have hcmp := errors_le_exp_mulVec (x := fun t => (p t).1) (z := fun t => (p t).2) hε hF hG
     hosL hℓ_fz hzstar hℓ_zstar hf_r hℓ_fred hxstar hp t ht
   rw [hp₀] at hcmp
   -- each component of `e^{M (t - t₀)} e(t₀)` is at most `B`
@@ -1163,9 +1159,9 @@ end TwoTimescaleTheorem
 
 section NetworkComparison
 
-variable {X Z Y : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X] [NormedAddCommGroup Z]
-  [NormedSpace ℝ Z] {s : ContinuousSystem (X × Z) Unit Y} {F : X → Z → X} {G : X → Z → Z}
-  {zstar : X → Z} {xstar : X} {c_f c_g c_fred ℓ_fx ℓ_fz ℓ_gx : ℝ≥0} {ε : ℝ}
+variable {X Z : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X] [NormedAddCommGroup Z]
+  [NormedSpace ℝ Z] {F : X → Z → X} {G : X → Z → Z} {zstar : X → Z} {xstar : X}
+  {c_f c_g c_fred ℓ_fx ℓ_fz ℓ_gx : ℝ≥0} {ε : ℝ}
 
 /-- **Two-time-scale interconnections and the Network Contraction Theorem**: if the fast
 subsystem contracts (`osL(G(x, ·)) ≤ -c_g` for every `x`), the slow subsystem contracts at each
@@ -1225,7 +1221,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 7.8.
     $X \times Z$ with $\operatorname{osL}_N \le \alpha(\Gamma_\varepsilon) + c = -c$ at every
     time. -/)]
 theorem network_contraction [FiniteDimensional ℝ X] [FiniteDimensional ℝ Z]
-    (hs : ∀ t p, s.F t p () = (F p.1 p.2, ε⁻¹ • G p.1 p.2))
     (hε : 0 < ε)
     (hF : Continuous (Function.uncurry F))
     (hG : Continuous (Function.uncurry G))
@@ -1235,7 +1230,8 @@ theorem network_contraction [FiniteDimensional ℝ X] [FiniteDimensional ℝ Z]
     (hosL_F : ∀ z, osL (fun x => F x z) ≤ ((-c_f : ℝ) : EReal))
     (h : ℓ_fz * ℓ_gx < c_f * c_g) :
     ∃ (N : VectorNorm ℝ (X × Z)) (c : ℝ), 0 < c ∧
-      ∀ t, N.oneSidedLipschitz univ (s.vectorField (fun _ => ()) t) ≤ ((-c : ℝ) : EReal) := by
+      ∀ t, N.oneSidedLipschitz univ ((ContinuousSystem.autonomousTI fun p : X × Z =>
+        (F p.1 p.2, ε⁻¹ • G p.1 p.2)).vectorField t) ≤ ((-c : ℝ) : EReal) := by
   -- the two subsystems: rates `c_f`, `c_g / ε` and gains `ℓ_fz`, `ℓ_gx / ε`
   obtain ⟨hc_f, hc_g⟩ := CanonicallyOrderedAdd.mul_pos.1 (pos_of_gt h)
   set c : Fin 2 → ℝ := ![c_f, c_g / ε]
@@ -1267,10 +1263,12 @@ theorem network_contraction [FiniteDimensional ℝ X] [FiniteDimensional ℝ Z]
       _ = c_f * (c_g / ε) := by ring
   -- the Network Contraction Theorem with slack `-α(Γ_ε) / 2`
   obtain ⟨N, hN⟩ := Network.network_contraction_prod (F₁ := fun _ => F)
-    (F₂ := fun _ x z => ε⁻¹ • G x z) (c := c) (ℓ := ℓ) hs (fun _ => hF)
+    (F₂ := fun _ x z => ε⁻¹ • G x z) (c := c) (ℓ := ℓ) (fun _ => hF)
     (fun _ => hG.const_smul _) (fun _ z => hosL_F z) (fun _ x => hosL_ε x) (fun _ x => hℓ_fz x)
     (fun _ z => (lipschitzWith_smul ε⁻¹).comp (hℓ_gx z)) (half_pos (neg_pos.2 hα))
-  refine ⟨N, _, half_pos (neg_pos.2 hα), fun t => (hN t).trans_eq ?_⟩
+  refine ⟨N, _, half_pos (neg_pos.2 hα), fun t => ?_⟩
+  rw [ContinuousSystem.autonomousTI_eq_autonomousTV]
+  refine (hN t).trans_eq ?_
   congr 1
   ring
 
@@ -1453,13 +1451,13 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 7.8.
     of $\Phi$, as $\mathsf{G}(x', z^\star(x')) = 0$; so $(x', z^\star(x')) = (\bar x, \bar z)$ and
     $x' = \bar x$. -/)]
 theorem existsUnique_reducedField_eq_zero [FiniteDimensional ℝ X] [FiniteDimensional ℝ Z]
-    (hs : ∀ t p, s.F t p () = (F p.1 p.2, ε⁻¹ • G p.1 p.2))
     (hε : 0 < ε)
     (hF : Continuous (Function.uncurry F))
     (hG : Continuous (Function.uncurry G))
     {N : VectorNorm ℝ (X × Z)}
     {c : ℝ}
-    (hN : ∀ t, N.oneSidedLipschitz univ (s.vectorField (fun _ => ()) t) ≤ ((-c : ℝ) : EReal))
+    (hN : ∀ t, N.oneSidedLipschitz univ ((ContinuousSystem.autonomousTI fun p : X × Z =>
+      (F p.1 p.2, ε⁻¹ • G p.1 p.2)).vectorField t) ≤ ((-c : ℝ) : EReal))
     (hc : 0 < c)
     (hosL : ∀ x, osL (G x) ≤ ((-c_g : ℝ) : EReal))
     (hc_g : 0 < c_g)
@@ -1467,9 +1465,11 @@ theorem existsUnique_reducedField_eq_zero [FiniteDimensional ℝ X] [FiniteDimen
     ∃! xstar, F xstar (zstar xstar) = 0 := by
   -- the vector field `Φ(x, z) = (F(x, z), ε⁻¹ G(x, z))` has a unique zero `(x̄, z̄)`
   -- (Theorem 5.1 (ii) in the norm `N`)
+  have hosL_N := hN 0
+  rw [ContinuousSystem.vectorField_autonomousTI] at hosL_N
   obtain ⟨⟨xbar, zbar⟩, hzero, huniq⟩ := existsUnique_eq_zero_of_vectorNorm_oneSidedLipschitz_le
     (F := fun p : X × Z => (F p.1 p.2, ε⁻¹ • G p.1 p.2)) (hF.prodMk (hG.const_smul _))
-    (ContinuousSystem.vectorField_eq_of_timeInvariant hs 0 ▸ hN 0) hc
+    hosL_N hc
   obtain ⟨hFzero, hGzero⟩ : F xbar zbar = 0 ∧ ε⁻¹ • G xbar zbar = 0 := Prod.ext_iff.1 hzero
   rw [smul_eq_zero_iff_right (inv_ne_zero hε.ne')] at hGzero
   -- `z̄` and `zstar x̄` are zeros of `G(x̄, ·)`, which is injective by (B1)
@@ -1519,16 +1519,19 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 7.8.
     for each $\varepsilon > 0$ separately, and so does the conclusion. -/)]
 theorem globallyExponentiallyStableWithRate_of_contracting
     [FiniteDimensional ℝ X] [FiniteDimensional ℝ Z]
-    (hs : ∀ t p, s.F t p () = (F p.1 p.2, ε⁻¹ • G p.1 p.2))
     {N : VectorNorm ℝ (X × Z)}
     {c : ℝ}
-    (hN : ∀ t, N.oneSidedLipschitz univ (s.vectorField (fun _ => ()) t) ≤ ((-c : ℝ) : EReal))
+    (hN : ∀ t, N.oneSidedLipschitz univ ((ContinuousSystem.autonomousTI fun p : X × Z =>
+      (F p.1 p.2, ε⁻¹ • G p.1 p.2)).vectorField t) ≤ ((-c : ℝ) : EReal))
     (hzstar : ∀ x, G x (zstar x) = 0)
     (hxstar : F xstar (zstar xstar) = 0) :
-    s.GloballyExponentiallyStableWithRate (xstar, zstar xstar) c :=
+    (ContinuousSystem.autonomousTI fun p : X × Z =>
+      (F p.1 p.2, ε⁻¹ • G p.1 p.2)).GloballyExponentiallyStableWithRate (xstar, zstar xstar) c := by
+  have hosL_N := hN 0
+  rw [ContinuousSystem.vectorField_autonomousTI] at hosL_N
   -- Theorem 5.1 (ii) in the norm `N`, on the forward invariant set `X × Z`
-  ContinuousSystem.globallyExponentiallyStableWithRateOn_of_vectorNorm_oneSidedLipschitz_le hs
-    (ContinuousSystem.vectorField_eq_of_timeInvariant hs 0 ▸ hN 0)
+  exact ContinuousSystem.globallyExponentiallyStableWithRateOn_of_vectorNorm_oneSidedLipschitz_le
+    (F := fun p : X × Z => (F p.1 p.2, ε⁻¹ • G p.1 p.2)) hosL_N
     (fun _ _ _ _ _ _ _ => trivial) trivial (by simp [hxstar, hzstar])
 
 /-- **Two-time-scale interconnections and the Two-Time-Scale Interconnection Theorem**: if the
@@ -1589,7 +1592,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 7.8.
     (\cref{lem:continuousSystem-globallyExponentiallyStableOn-iff-exists-withRateOn}). -/)]
 theorem globallyExponentiallyStable_of_reducedField_contracting
     [FiniteDimensional ℝ X] [FiniteDimensional ℝ Z]
-    (hs : ∀ t p, s.F t p () = (F p.1 p.2, ε⁻¹ • G p.1 p.2))
     (hε : 0 < ε)
     (hF : Continuous (Function.uncurry F))
     (hG : Continuous (Function.uncurry G))
@@ -1603,10 +1605,11 @@ theorem globallyExponentiallyStable_of_reducedField_contracting
     (hc_fred : 0 < c_fred)
     (hxstar : F xstar (zstar xstar) = 0)
     (hεstar : ε * ℓ_gx * ℓ_fz * (ℓ_fx + ℓ_fz * ℓ_gx / c_g + c_fred) < c_fred * c_g ^ 2) :
-    s.GloballyExponentiallyStable (xstar, zstar xstar) := by
+    (ContinuousSystem.autonomousTI fun p : X × Z =>
+      (F p.1 p.2, ε⁻¹ • G p.1 p.2)).GloballyExponentiallyStable (xstar, zstar xstar) := by
   -- (B1)--(B3) with `ℓ_fred = ℓ_fx + ℓ_fz ℓ_gx / c_g` (the reduced field is `ℓ_fred`-Lipschitz),
   -- and the threshold of Theorem 7.6 (ii) for this `ℓ_fred`: stability with some rate `c > 0`
-  obtain ⟨c, hc, k, hk, hest⟩ := exists_pos_globallyExponentiallyStableWithRate hs hε hF hG hosL
+  obtain ⟨c, hc, k, hk, hest⟩ := exists_pos_globallyExponentiallyStableWithRate hε hF hG hosL
     hc_g hℓ_fz hℓ_gx hzstar hf_r hc_fred
     (lipschitzWith_reducedField hosL hc_g hℓ_fz hℓ_gx hzstar hℓ_fx) hxstar
     (by exact_mod_cast hεstar)
@@ -1915,10 +1918,9 @@ theorem discrete_computable_condition_of_relaxation {γ_f γ_g ℓ_fz ℓ_gx ℓ
 
 section DiscreteTwoTimescaleTheorem
 
-variable {X Z Y : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X] [NormedAddCommGroup Z]
-  [NormedSpace ℝ Z] {s : DiscreteSystem (X × Z) Unit Y} {F : X → Z → X} {G : X → Z → Z}
-  {zstar : X → Z} {xstar : X} {γ_f γ_g ℓ_fz ℓ_res ℓ_zstar : ℝ≥0} {δ : ℝ} {n : ℕ}
-  {x : ℕ → X} {z : ℕ → Z} {I : Set ℕ} {k : ℕ}
+variable {X Z : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X] [NormedAddCommGroup Z]
+  [NormedSpace ℝ Z] {F : X → Z → X} {G : X → Z → Z} {zstar : X → Z} {xstar : X}
+  {γ_f γ_g ℓ_fz ℓ_res ℓ_zstar : ℝ≥0} {δ : ℝ} {n : ℕ} {x : ℕ → X} {z : ℕ → Z} {I : Set ℕ} {k : ℕ}
 
 omit [NormedSpace ℝ Z] in
 /-- **One-step bound on the slow error**: along a trajectory `k ↦ (x(k), z(k))` of the
@@ -1962,19 +1964,18 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), equation (
     $(1 - \delta) \|x(k) - x^\star\| + \delta \gamma_f \|x(k) - x^\star\|
     + \delta \ell_{fz} \|z(k) - z^\star(x(k))\|$. -/)]
 theorem norm_sub_xstar_succ_le
-    (hs : ∀ k p, s.F k p () = ((1 - δ) • p.1 + δ • F p.1 p.2,
-      (G ((1 - δ) • p.1 + δ • F p.1 p.2))^[n] p.2))
     (hδ₀ : 0 ≤ δ)
     (hδ₁ : δ ≤ 1)
     (hℓ_fz : ∀ x, LipschitzWith ℓ_fz (F x))
     (hf_r : LipschitzWith γ_f (fun x => F x (zstar x)))
     (hxstar : F xstar (zstar xstar) = xstar)
-    (hxz : s.IsTrajectoryOn (fun _ => ()) (fun k => (x k, z k)) I)
+    (hxz : (DiscreteSystem.autonomousTI fun p : X × Z => ((1 - δ) • p.1 + δ • F p.1 p.2,
+      (G ((1 - δ) • p.1 + δ • F p.1 p.2))^[n] p.2)).IsTrajectoryOn (fun k => (x k, z k)) I)
     (hk : k ∈ I) :
     ‖x (k + 1) - xstar‖ ≤
       (1 - δ * (1 - γ_f)) * ‖x k - xstar‖ + δ * ℓ_fz * ‖z k - zstar (x k)‖ := by
   have hx : x (k + 1) = (1 - δ) • x k + δ • F (x k) (z k) := by
-    simpa [hs] using congrArg Prod.fst (hxz k hk)
+    simpa using congrArg Prod.fst (hxz k hk)
   calc ‖x (k + 1) - xstar‖
       = ‖(1 - δ) • (x k - xstar) +
           δ • (F (x k) (zstar (x k)) - F xstar (zstar xstar)) +
@@ -2037,8 +2038,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), equation (
     so $\|x' - x(k)\| \le \delta \ell_{\mathrm{res}} \|x(k) - x^\star\|
     + \delta \ell_{fz} \|z(k) - z^\star(x(k))\|$, as $\delta \ge 0$.  Substitute. -/)]
 theorem norm_sub_zstar_succ_le
-    (hs : ∀ k p, s.F k p () = ((1 - δ) • p.1 + δ • F p.1 p.2,
-      (G ((1 - δ) • p.1 + δ • F p.1 p.2))^[n] p.2))
     (hδ₀ : 0 ≤ δ)
     (hG : ∀ x, LipschitzWith γ_g (G x))
     (hℓ_fz : ∀ x, LipschitzWith ℓ_fz (F x))
@@ -2046,13 +2045,14 @@ theorem norm_sub_zstar_succ_le
     (hℓ_zstar : LipschitzWith ℓ_zstar zstar)
     (hℓ_res : LipschitzWith ℓ_res (fun x => F x (zstar x) - x))
     (hxstar : F xstar (zstar xstar) = xstar)
-    (hxz : s.IsTrajectoryOn (fun _ => ()) (fun k => (x k, z k)) I)
+    (hxz : (DiscreteSystem.autonomousTI fun p : X × Z => ((1 - δ) • p.1 + δ • F p.1 p.2,
+      (G ((1 - δ) • p.1 + δ • F p.1 p.2))^[n] p.2)).IsTrajectoryOn (fun k => (x k, z k)) I)
     (hk : k ∈ I) :
     ‖z (k + 1) - zstar (x (k + 1))‖ ≤
       δ * γ_g ^ n * ℓ_zstar * ℓ_res * ‖x k - xstar‖ +
         γ_g ^ n * (1 + δ * ℓ_zstar * ℓ_fz) * ‖z k - zstar (x k)‖ := by
   have hxz' := hxz k hk
-  simp only [DiscreteSystem.vectorField_apply, hs, Prod.mk.injEq] at hxz'
+  simp only [DiscreteSystem.vectorField_autonomousTI, Prod.mk.injEq] at hxz'
   obtain ⟨hx, hz⟩ := hxz'
   rw [← hx] at hz
   -- the slow step, `x(k+1) - x(k) = δ (F(x, z) - F(x, zstar x)) + δ (h(x) - h(x⋆))` with
@@ -2146,8 +2146,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 7.
         \|(x(k_0), z(k_0)) - p^\star\|, \qquad k \ge k_0. \qedhere
     \] -/)]
 theorem discrete_globallyExponentiallyStableWithFactor
-    (hs : ∀ k p, s.F k p () = ((1 - δ) • p.1 + δ • F p.1 p.2,
-      (G ((1 - δ) • p.1 + δ • F p.1 p.2))^[n] p.2))
     (hδ₀ : 0 ≤ δ)
     (hδ₁ : δ ≤ 1)
     (hG : ∀ x, LipschitzWith γ_g (G x))
@@ -2159,7 +2157,9 @@ theorem discrete_globallyExponentiallyStableWithFactor
     (hxstar : F xstar (zstar xstar) = xstar)
     {q : ℝ}
     (hq : (discreteGainMatrix γ_f γ_g ℓ_fz ℓ_res ℓ_zstar δ n).realSpectralRadius < q) :
-    s.GloballyExponentiallyStableWithFactor (xstar, zstar xstar) q := by
+    (DiscreteSystem.autonomousTI fun p : X × Z => ((1 - δ) • p.1 + δ • F p.1 p.2,
+      (G ((1 - δ) • p.1 + δ • F p.1 p.2))^[n] p.2)).GloballyExponentiallyStableWithFactor
+        (xstar, zstar xstar) q := by
   set M := discreteGainMatrix γ_f γ_g ℓ_fz ℓ_res ℓ_zstar δ n
   -- `‖Mᵐ‖∞ ≤ C qᵐ` for all `m`, as `ρ(M) < q`; we may take `C ≥ 1`
   obtain ⟨C, hC⟩ := M.exists_norm_pow_le_of_realSpectralRadius_lt hq
@@ -2179,12 +2179,12 @@ theorem discrete_globallyExponentiallyStableWithFactor
     · -- first row: the bound on the slow error
       simp only [M, e, discreteGainMatrix, mulVec, dotProduct, Fin.sum_univ_two, of_apply,
         cons_val', cons_val_zero, cons_val_one, empty_val', cons_val_fin_one, Fin.zero_eta]
-      exact norm_sub_xstar_succ_le (x := fun k => (p k).1) (z := fun k => (p k).2) hs hδ₀ hδ₁
+      exact norm_sub_xstar_succ_le (x := fun k => (p k).1) (z := fun k => (p k).2) hδ₀ hδ₁
         hℓ_fz hf_r hxstar hp hm
     · -- second row: the bound on the fast error
       simp only [M, e, discreteGainMatrix, mulVec, dotProduct, Fin.sum_univ_two, of_apply,
         cons_val', cons_val_zero, cons_val_one, empty_val', cons_val_fin_one, Fin.mk_one]
-      exact norm_sub_zstar_succ_le (x := fun k => (p k).1) (z := fun k => (p k).2) hs hδ₀ hG
+      exact norm_sub_zstar_succ_le (x := fun k => (p k).1) (z := fun k => (p k).2) hδ₀ hG
         hℓ_fz hzstar hℓ_zstar hℓ_res hxstar hp hm
   have hcmp := (isNonnegative_discreteGainMatrix γ_f.2 γ_g.2 ℓ_fz.2 ℓ_res.2 ℓ_zstar.2 hδ₀
     hδ₁).le_pow_mulVec_of_succ_le_mulVec hstep m
@@ -2310,7 +2310,7 @@ namespace OnlineFeedbackOptimization
 open InnerProductSpace
 open scoped Gradient RealInnerProductSpace
 
-variable {U Z W Y : Type*} [NormedAddCommGroup U] [InnerProductSpace ℝ U] [FiniteDimensional ℝ U]
+variable {U Z W : Type*} [NormedAddCommGroup U] [InnerProductSpace ℝ U] [FiniteDimensional ℝ U]
   [NormedAddCommGroup Z] [NormedSpace ℝ Z] [NormedAddCommGroup W] [NormedSpace ℝ W]
   {A : Z →L[ℝ] Z} {B : U →L[ℝ] Z} {E : W →L[ℝ] Z} {Z_u : U →L[ℝ] Z} {Z_w : W →L[ℝ] Z} {w : W}
   {φ : U → ℝ} {ψ : Z → ℝ}
@@ -2499,9 +2499,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
       \cref{ctds:sec:OFO:reduced-gradient}.
     \end{itemize} -/)]
 theorem globallyExponentiallyStableWithRate [FiniteDimensional ℝ Z]
-    {s : ContinuousSystem (U × Z) Unit Y} {ε : ℝ} {c_g ν ℓ_fz ℓ_fred : ℝ≥0} {ustar : U}
-    (hs : ∀ t p, s.F t p () = (-∇ φ p.1 - (toDual ℝ U).symm ((fderiv ℝ ψ p.2).comp Z_u),
-      ε⁻¹ • (A p.2 + B p.1 + E w)))
+    {ε : ℝ} {c_g ν ℓ_fz ℓ_fred : ℝ≥0} {ustar : U}
     (hε : 0 < ε)
     (hA : μ A ≤ -(c_g : ℝ))
     (hZ_u : A ∘L Z_u = -B)
@@ -2516,7 +2514,10 @@ theorem globallyExponentiallyStableWithRate [FiniteDimensional ℝ Z]
     (hustar : IsMinOn (fun u => φ u + ψ (Z_u u + Z_w w)) univ ustar)
     {c : ℝ}
     (hc : c < -(gainMatrix ν c_g ℓ_fz ℓ_fred ‖Z_u‖ ε).spectralAbscissa) :
-    s.GloballyExponentiallyStableWithRate (ustar, Z_u ustar + Z_w w) c := by
+    (ContinuousSystem.autonomousTI fun p : U × Z =>
+      (-∇ φ p.1 - (toDual ℝ U).symm ((fderiv ℝ ψ p.2).comp Z_u),
+        ε⁻¹ • (A p.2 + B p.1 + E w))).GloballyExponentiallyStableWithRate
+      (ustar, Z_u ustar + Z_w w) c := by
   -- Theorem 7.6 (i) with slow state `u`, fast state `z`, `F(u, z) = -∇φ(u) - Z_uᵀ ∇ψ(z)`,
   -- `G(u, z) = A z + B u + E w`, slow manifold `zstar(u) = Z_u u + Z_w w`, and the constants
   -- `c_g`, `ℓ_fz`, `ℓ_zstar = ‖Z_u‖`, `c_fred = ν` and `ℓ_fred`
@@ -2562,7 +2563,7 @@ theorem globallyExponentiallyStableWithRate [FiniteDimensional ℝ Z]
   exact TwoTimescale.globallyExponentiallyStableWithRate
     (F := fun u z => -∇ φ u - (toDual ℝ U).symm ((fderiv ℝ ψ z).comp Z_u))
     (G := fun u z => A z + B u + E w) (zstar := fun u => Z_u u + Z_w w)
-    hs hε ((hgrad.comp continuous_fst).neg.sub (hℓ_fz.continuous.comp continuous_snd))
+    hε ((hgrad.comp continuous_fst).neg.sub (hℓ_fz.continuous.comp continuous_snd))
     (by fun_prop) hosL hF_z hzstar hℓ_zstar hf_r hℓ_fred hxstar hc
 
 /-- **Global exponential stability of online feedback optimization**: under the hypotheses of
@@ -2598,9 +2599,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
     exponentially stable with the positive rate $c$, hence globally exponentially stable
     (\cref{lem:continuousSystem-globallyExponentiallyStableOn-iff-exists-withRateOn}). -/)]
 theorem globallyExponentiallyStable [FiniteDimensional ℝ Z]
-    {s : ContinuousSystem (U × Z) Unit Y} {ε : ℝ} {c_g ν ℓ_fz ℓ_fred : ℝ≥0} {ustar : U}
-    (hs : ∀ t p, s.F t p () = (-∇ φ p.1 - (toDual ℝ U).symm ((fderiv ℝ ψ p.2).comp Z_u),
-      ε⁻¹ • (A p.2 + B p.1 + E w)))
+    {ε : ℝ} {c_g ν ℓ_fz ℓ_fred : ℝ≥0} {ustar : U}
     (hε : 0 < ε)
     (hA : μ A ≤ -(c_g : ℝ))
     (hc_g : 0 < c_g)
@@ -2616,7 +2615,10 @@ theorem globallyExponentiallyStable [FiniteDimensional ℝ Z]
       -∇ φ u - (toDual ℝ U).symm ((fderiv ℝ ψ (Z_u u + Z_w w)).comp Z_u))
     (hustar : IsMinOn (fun u => φ u + ψ (Z_u u + Z_w w)) univ ustar)
     (hεstar : ε * ‖B‖ * ℓ_fz * (ℓ_fred + ν) < ν * c_g ^ 2) :
-    s.GloballyExponentiallyStable (ustar, Z_u ustar + Z_w w) := by
+    (ContinuousSystem.autonomousTI fun p : U × Z =>
+      (-∇ φ p.1 - (toDual ℝ U).symm ((fderiv ℝ ψ p.2).comp Z_u),
+        ε⁻¹ • (A p.2 + B p.1 + E w))).GloballyExponentiallyStable
+      (ustar, Z_u ustar + Z_w w) := by
   -- `‖Z_u‖ ≤ ‖B‖ / c_g`: by the product property, `c_g ‖Z_u v‖ ≤ ‖A Z_u v‖ = ‖B v‖`
   have hZ_u_le : ‖Z_u‖ ≤ ‖B‖ / c_g := by
     refine ContinuousLinearMap.opNorm_le_bound _ (by positivity) fun v => ?_
@@ -2633,7 +2635,7 @@ theorem globallyExponentiallyStable [FiniteDimensional ℝ Z]
   -- `ℓ_zstar = ‖Z_u‖`, and any `0 < c < -α(M_ε)` is a rate
   have hα := (isHurwitz_iff_spectralAbscissa_neg _).1 (isHurwitz_gainMatrix (ℓ_gx := ‖B‖)
     (by exact_mod_cast hν) (by exact_mod_cast hc_g) hε ℓ_fz.2 ℓ_fred.2 hZ_u_le hεstar)
-  obtain ⟨k, hk, hest⟩ := globallyExponentiallyStableWithRate hs hε hA hZ_u hZ_w hℓ_fz hφ hψ
+  obtain ⟨k, hk, hest⟩ := globallyExponentiallyStableWithRate hε hA hZ_u hZ_w hℓ_fz hφ hψ
     hφd hψd hℓ_fred hustar (half_lt_self (neg_pos.2 hα))
   exact ⟨k, hk, _, half_pos (neg_pos.2 hα), hest⟩
 
@@ -2710,8 +2712,8 @@ end OnlineFeedbackOptimization
 
 namespace IntegralControl
 
-variable {E X U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedAddCommGroup X]
-  [NormedSpace ℝ X] [NormedAddCommGroup U] [NormedSpace ℝ U] {s : ContinuousSystem (E × X) Unit Y}
+variable {E X U : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedAddCommGroup X]
+  [NormedSpace ℝ X] [NormedAddCommGroup U] [NormedSpace ℝ U]
   {f_plant : X → U → X} {h : X → U → E} {κ : E → U} {ε : ℝ}
 
 omit [NormedSpace ℝ X] [NormedAddCommGroup U] [NormedSpace ℝ U] in
@@ -2738,13 +2740,14 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
   (proof := /-- At an equilibrium $\dot\eta = -\varepsilon h(x, \kappa(\eta)) = 0$, and
     $\varepsilon \ne 0$. -/)]
 theorem error_eq_zero
-    (hs : ∀ t p, s.F t p () = (-ε • h p.2 (κ p.1), f_plant p.2 (κ p.1)))
     (hε : ε ≠ 0)
     {t : ℝ} {p : E × X}
-    (hp : s.F t p () = 0) :
+    (hp : (ContinuousSystem.autonomousTI fun q : E × X =>
+      (-ε • h q.2 (κ q.1), f_plant q.2 (κ q.1))).vectorField t p = 0) :
     h p.2 (κ p.1) = 0 := by
   -- the first component of the field, `-ε h(x, κ(η))`, vanishes
-  have h₁ : -ε • h p.2 (κ p.1) = 0 := congrArg Prod.fst ((hs t p).symm.trans hp)
+  rw [ContinuousSystem.vectorField_autonomousTI] at hp
+  have h₁ : -ε • h p.2 (κ p.1) = 0 := congrArg Prod.fst hp
   exact (smul_eq_zero.1 h₁).resolve_left (neg_ne_zero.2 hε)
 
 omit [NormedSpace ℝ U] in
@@ -2815,7 +2818,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
     (\cref{lem:continuousSystem-globallyExponentiallyStableOn-iff-exists-withRateOn}). -/)]
 theorem globallyExponentiallyStable [FiniteDimensional ℝ E] [FiniteDimensional ℝ X]
     {xstar : E → X} {ηstar : E} {c_g c_fred ℓ_fz ℓ_gx ℓ_fred : ℝ≥0}
-    (hs : ∀ t p, s.F t p () = (-ε • h p.2 (κ p.1), f_plant p.2 (κ p.1)))
     (hε : 0 < ε)
     (hf_plant : Continuous (Function.uncurry f_plant))
     (hh : Continuous (Function.uncurry h))
@@ -2830,14 +2832,14 @@ theorem globallyExponentiallyStable [FiniteDimensional ℝ E] [FiniteDimensional
     (hℓ_fred : LipschitzWith ℓ_fred fun η => -h (xstar η) (κ η))
     (hηstar : h (xstar ηstar) (κ ηstar) = 0)
     (hεstar : ε * ℓ_gx * ℓ_fz * (ℓ_fred + c_fred) < c_fred * c_g ^ 2) :
-    s.GloballyExponentiallyStable (ηstar, xstar ηstar) := by
+    (ContinuousSystem.autonomousTI fun p : E × X =>
+      (-ε • h p.2 (κ p.1), f_plant p.2 (κ p.1))).GloballyExponentiallyStable
+      (ηstar, xstar ηstar) := by
   -- in the time `τ = ε t` the loop is the two-time-scale interconnection with slow state `η`,
-  -- fast state `x`, `F(η, x) = -h(x, κ(η))` and `G(η, x) = f_plant(x, κ(η))`
-  let sτ : ContinuousSystem (E × X) Unit Unit := ContinuousSystem.timeInvariant
-    (fun p _ => (-h p.2 (κ p.1), ε⁻¹ • f_plant p.2 (κ p.1))) fun _ _ => ()
-  -- Theorem 7.6 with the constants `c_g`, `ℓ_fz = Lip_x(h)`, `ℓ_gx`, `c_fred`, `ℓ_fred`
-  obtain ⟨c, hc, hrate⟩ := exists_pos_globallyExponentiallyStableWithRate (s := sτ)
-    (F := fun η x => -h x (κ η)) (G := fun η x => f_plant x (κ η)) (fun _ _ => rfl) hε
+  -- fast state `x`, `F(η, x) = -h(x, κ(η))` and `G(η, x) = f_plant(x, κ(η))`: Theorem 7.6 with
+  -- the constants `c_g`, `ℓ_fz = Lip_x(h)`, `ℓ_gx`, `c_fred`, `ℓ_fred`
+  obtain ⟨c, hc, hrate⟩ := exists_pos_globallyExponentiallyStableWithRate
+    (F := fun η x => -h x (κ η)) (G := fun η x => f_plant x (κ η)) hε
     -- continuity
     (hh.comp (continuous_snd.prodMk (hκ.comp continuous_fst))).neg
     (hf_plant.comp (continuous_snd.prodMk (hκ.comp continuous_fst)))
@@ -2851,9 +2853,9 @@ theorem globallyExponentiallyStable [FiniteDimensional ℝ E] [FiniteDimensional
     (by rw [hηstar, neg_zero]) hεstar
   -- the field of the loop is `ε` times the field in the time `τ`: rate `ε c` in the time `t`
   obtain ⟨k, hk, hest⟩ := ContinuousSystem.GloballyExponentiallyStableWithRateOn.of_time_rescaling
-    (s := sτ) hε (fun t p => by
-      rw [hs]
-      simp [sτ, smul_smul, mul_inv_cancel₀ hε.ne', neg_smul, smul_neg]) hrate
+    (s' := ContinuousSystem.autonomousTI fun p : E × X =>
+      (-ε • h p.2 (κ p.1), f_plant p.2 (κ p.1))) hε
+    (fun t p => by simp [smul_smul, mul_inv_cancel₀ hε.ne', neg_smul, smul_neg]) hrate
   exact ⟨k, hk, ε * c, mul_pos hε hc, hest⟩
 
 end IntegralControl

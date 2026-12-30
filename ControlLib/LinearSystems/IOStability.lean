@@ -421,7 +421,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $N_u$ if for every $t_0 \ge 0$, every $u : \mathbb{R} \to \mathbb{R}^m$ piecewise continuous
     on $[t_0, \infty)$ (\cref{def:isPiecewiseContinuousOn}), every $U \in \mathbb{R}$ with
     $N_u(u(t)) \le U$ for all $t \ge t_0$, and every trajectory $x$ of $\dot x = A(t)x + B(t)u$
-    on $[t_0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}),
+    on $[t_0, \infty)$ (\cref{def:continuousLTV-forcedBy}),
     \[
     N_x(x(t)) \le Me^{-\mu(t - t_0)}N_x(x(t_0)) + \gamma U \qquad \text{for all } t \ge t_0 .
     \]
@@ -437,7 +437,7 @@ def IsISSWith (sys : ContinuousLTV (Fin n → ℝ) (ι → ℝ) Y) (Nx : VectorN
   (Nu : VectorNorm ℝ (ι → ℝ)) (M μ γ : ℝ) : Prop :=
   ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ u : ℝ → ι → ℝ, IsPiecewiseContinuousOn (Set.Ici t₀) u →
     ∀ U : ℝ, (∀ t, t₀ ≤ t → Nu (u t) ≤ U) →
-      ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn u x (Set.Ici t₀) →
+      ∀ x : ℝ → Fin n → ℝ, (sys.forcedBy u).IsTrajectoryOn x (Set.Ici t₀) →
         ∀ t, t₀ ≤ t → Nx (x t) ≤ M * Real.exp (-μ * (t - t₀)) * Nx (x t₀) + γ * U
 
 /-- `ẋ = A(t)x + B(t)u` is input-to-state stable: there are `M ≥ 1`, `μ > 0` and `γ ≥ 0` such
@@ -487,7 +487,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $u : \mathbb{R} \to \mathbb{R}^m$ piecewise continuous on $[t_0, \infty)$
     (\cref{def:isPiecewiseContinuousOn}), every $U \in \mathbb{R}$ with
     $\lVert u(t)\rVert_2 \le U$ for all $t \ge t_0$, and every trajectory $x$ of
-    $\dot x = A(t)x + B(t)u$ on $[t_0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}) with
+    $\dot x = A(t)x + B(t)u$ on $[t_0, \infty)$ (\cref{def:continuousLTV-forcedBy}) with
     $x(t_0) = 0$,
     \[
     \lVert x(t)\rVert_2 \le \gamma U \qquad \text{for all } t \ge t_0 .
@@ -499,7 +499,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 def IsBIBS (sys : ContinuousLTV (Fin n → ℝ) (ι → ℝ) Y) : Prop :=
   ∃ γ : ℝ, ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ u : ℝ → ι → ℝ, IsPiecewiseContinuousOn (Set.Ici t₀) u →
     ∀ U : ℝ, (∀ t, t₀ ≤ t → lpNorm ℝ 2 (u t) ≤ U) →
-      ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn u x (Set.Ici t₀) →
+      ∀ x : ℝ → Fin n → ℝ, (sys.forcedBy u).IsTrajectoryOn x (Set.Ici t₀) →
         x t₀ = 0 → ∀ t, t₀ ≤ t → lpNorm ℝ 2 (x t) ≤ γ * U
 
 /-- `γ` is an `L₂` gain bound of `ẋ = A(t)x + B(t)u`, `y = C(t)x + D(t)u`: for every `t₀ ≥ 0`
@@ -589,7 +589,7 @@ theorem ltvZeroStateOutput_eq
     (hB : IsPiecewiseContinuousOn (Set.Ici t₀) sys.B)
     (hC : IsPiecewiseContinuousOn (Set.Ici t₀) C) (hD : IsPiecewiseContinuousOn (Set.Ici t₀) D)
     (u : ℝ → Fin m → ℝ) (hu : IsPiecewiseContinuousOn (Set.Ici t₀) u) (x : ℝ → Fin n → ℝ)
-    (hx : sys.IsTrajectoryOn u x (Set.Ici t₀)) (hx₀ : x t₀ = 0) :
+    (hx : (sys.forcedBy u).IsTrajectoryOn x (Set.Ici t₀)) (hx₀ : x t₀ = 0) :
     (∀ t τ, ltvImpulseResponse sys.stateMatrix sys.inputMatrix C t τ = C t * sys.transitionMatrix t
     τ * sys.inputMatrix τ) ∧
     ∀ t, t₀ ≤ t → C t *ᵥ x t + D t *ᵥ u t =
@@ -1453,7 +1453,7 @@ private theorem isBIBOStable_of_isHurwitz {U Y : Type*} [Fintype U]
     [Fintype Y] [DecidableEq U] (sys : ContinuousLTI (Fin n) U Y ℝ) :
     (IsHurwitz sys.A → ∀ (m' p' : ℕ) (B : Matrix (Fin n) (Fin m') ℝ) (C : Matrix (Fin p') (Fin n) ℝ)
       (D : Matrix (Fin p') (Fin m') ℝ), IsBIBOStable sys.A B C D) ∧
-    (sys.zeroInput.LocallyAsymptoticallyStable 0 →
+    ((sys.forcedBy 0).LocallyAsymptoticallyStable 0 →
       ∀ (m' p' : ℕ) (B : Matrix (Fin n) (Fin m') ℝ) (C : Matrix (Fin p') (Fin n) ℝ)
       (D : Matrix (Fin p') (Fin m') ℝ), IsBIBOStable sys.A B C D) := by
   have key : IsHurwitz sys.A → ∀ (m' p' : ℕ) (B : Matrix (Fin n) (Fin m') ℝ)
@@ -2038,7 +2038,7 @@ private theorem isISSWith_of_stateTransitionMatrix_exp_bound
   · obtain ⟨M, μ, γ, hM, hμ, -, h⟩ := hiss
     refine ⟨M, μ, hμ, fun t τ hτ hτt =>
       opNorm_le_bound _ _ (by positivity) fun v => ?_⟩
-    have hsol : sys.IsTrajectoryOn (fun _ => 0)
+    have hsol : (sys.forcedBy fun _ => 0).IsTrajectoryOn
         (fun s => sys.transitionMatrix s τ *ᵥ v) (Set.Ici τ) :=
       isTrajectoryOn_mulVec_of_col (stateTransitionMatrix_isTrajectoryOn sys
         Set.ordConnected_Ici (hA.mono (Set.Ici_subset_Ici.2 hτ)) Set.self_mem_Ici) v
@@ -2244,14 +2244,14 @@ private theorem isISSWith_of_lyapunov_eq {Y : Type*} [Fintype Y]
     let lmax := ⨆ i, lamP i
     let q := ⨅ i, lamQ i
     (∀ (t₀ : ℝ) (u : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ), IsPiecewiseContinuousOn (Set.Ici t₀) u →
-      sys.IsTrajectoryOn u x (Set.Ici t₀) → ∀ t, t₀ ≤ t →
+      (sys.forcedBy u).IsTrajectoryOn x (Set.Ici t₀) → ∀ t, t₀ ≤ t →
       HasDerivWithinAt x (sys.A *ᵥ x t + sys.B *ᵥ u t) (Set.Ici t₀) t →
       ∃ V' : ℝ, HasDerivWithinAt (fun s => x s ⬝ᵥ (P *ᵥ x s)) V' (Set.Ici t₀) t ∧
         V' ≤ -q * lpNorm ℝ 2 (x t) ^ 2 +
             2 * opNormFromTo (lpNorm ℝ 2) (lpNorm ℝ 2) (P * sys.B) * lpNorm ℝ 2 (x t) *
             lpNorm ℝ 2 (u t)) ∧
     (∀ (t₀ U : ℝ) (u : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ), IsPiecewiseContinuousOn (Set.Ici t₀) u →
-      sys.IsTrajectoryOn u x (Set.Ici t₀) →
+      (sys.forcedBy u).IsTrajectoryOn x (Set.Ici t₀) →
       (∀ t, t₀ ≤ t → lpNorm ℝ 2 (u t) ≤ U) → ∀ t, t₀ ≤ t →
         lpNorm ℝ 2 (x t) ≤ √(lmax / lmin) *
           max (Real.exp (-(q / (4 * lmax)) * (t - t₀)) * lpNorm ℝ 2 (x t₀))
@@ -2273,7 +2273,7 @@ private theorem isISSWith_of_lyapunov_eq {Y : Type*} [Fintype Y]
     lyapunov_iss_pointwise sys.A sys.B P Q hPs hlyap q fun x => (hbQ x).1
   have part2 : ∀ (t₀ U : ℝ) (u : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ),
       IsPiecewiseContinuousOn (Set.Ici t₀) u →
-      sys.IsTrajectoryOn u x (Set.Ici t₀) →
+      (sys.forcedBy u).IsTrajectoryOn x (Set.Ici t₀) →
       (∀ t, t₀ ≤ t → lpNorm ℝ 2 (u t) ≤ U) → ∀ t, t₀ ≤ t →
         lpNorm ℝ 2 (x t) ≤ √(lmax / lmin) *
           max (Real.exp (-(q / (4 * lmax)) * (t - t₀)) * lpNorm ℝ 2 (x t₀)) (4 * c / q * U) := by
@@ -2575,7 +2575,7 @@ private theorem isL2GainBound_of_boundedReal (sys : ContinuousLTI (Fin n) (Fin m
     (P * sys.B * sys.Bᵀ * P))).PosSemidef) :
     (∀ (t₀ : ℝ) (x₀ : Fin n → ℝ) (u : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ),
       IsPiecewiseContinuousOn (Set.Ici t₀) u →
-      sys.IsTrajectoryOn u x (Set.Ici t₀) → x t₀ = x₀ →
+      (sys.forcedBy u).IsTrajectoryOn x (Set.Ici t₀) → x t₀ = x₀ →
       ∀ T : ℝ, t₀ ≤ T →
         (∫ t in t₀..T, (sys.C *ᵥ x t) ⬝ᵥ (sys.C *ᵥ x t)) ≤
           γ ^ 2 * (∫ t in t₀..T, u t ⬝ᵥ u t) + x₀ ⬝ᵥ (P *ᵥ x₀)) ∧
@@ -2583,7 +2583,7 @@ private theorem isL2GainBound_of_boundedReal (sys : ContinuousLTI (Fin n) (Fin m
   have hPt : Pᵀ = P := (conjTranspose_eq_transpose_of_trivial P).symm.trans hP.1
   have part1 : ∀ (t₀ : ℝ) (x₀ : Fin n → ℝ) (u : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ),
       IsPiecewiseContinuousOn (Set.Ici t₀) u →
-      sys.IsTrajectoryOn u x (Set.Ici t₀) → x t₀ = x₀ →
+      (sys.forcedBy u).IsTrajectoryOn x (Set.Ici t₀) → x t₀ = x₀ →
       ∀ T : ℝ, t₀ ≤ T →
         (∫ t in t₀..T, (sys.C *ᵥ x t) ⬝ᵥ (sys.C *ᵥ x t)) ≤
           γ ^ 2 * (∫ t in t₀..T, u t ⬝ᵥ u t) + x₀ ⬝ᵥ (P *ᵥ x₀) := by
@@ -2634,7 +2634,7 @@ private theorem isL2GainBound_of_boundedReal (sys : ContinuousLTI (Fin n) (Fin m
   have hcD : IsPiecewiseContinuousOn (Set.Ici t₀) (fun _ : ℝ => (0 : Matrix (Fin p) (Fin m) ℝ)) :=
     isPiecewiseContinuousOn_of_continuousOn continuousOn_const
   obtain ⟨x, hxs, hx0⟩ : ∃ x : ℝ → Fin n → ℝ,
-      sys.IsTrajectoryOn u x (Set.Ici t₀) ∧ x t₀ = 0 :=
+      (sys.forcedBy u).IsTrajectoryOn x (Set.Ici t₀) ∧ x t₀ = 0 :=
     ⟨_, isTrajectoryOn_stateTransitionMatrix_mulVec_add_integral (Set.Ici t₀) Set.ordConnected_Ici
       sys.toLTV u hcA hcB hu t₀ Set.self_mem_Ici 0, by simp⟩
   set y := ltvZeroStateOutput (fun _ => sys.A) (fun _ => sys.B) (fun _ => sys.C) (fun _ => 0) t₀ u
@@ -2881,7 +2881,7 @@ private theorem isBIBOStable_feedback_of_small_gain (A F : ℝ → Matrix (Fin n
       ⟨fun t => (A t).toCLM, fun _ => (1 : Matrix (Fin n) (Fin n) ℝ).toCLM, 0, 0⟩
     have hAA : sysA.stateMatrix = A := ContinuousLTV.stateMatrix_eq fun _ => rfl
     have hAB : sysA.inputMatrix = fun _ => 1 := ContinuousLTV.inputMatrix_eq fun _ => rfl
-    have hxA : sysA.IsTrajectoryOn w x (Set.Ici t₀) :=
+    have hxA : (sysA.forcedBy w).IsTrajectoryOn x (Set.Ici t₀) :=
       ContinuousSystem.IsTrajectoryOn.congr_vectorField hxs fun s _ => by
         simp [sysA, sysF, hwdef, Matrix.add_mulVec, add_assoc]
     have hxeq := eq_stateTransitionMatrix_mulVec_add_integral_of_isTrajectoryOn (Set.Ici t₀)
@@ -3440,7 +3440,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \cref{thm:continuousLTI-locallyAsymptoticallyStable-iff-isHurwitz}), and
     \cref{thm:isHurwitz-isBIBOStable} applies. -/)]
 theorem isBIBOStable_of_locallyAsymptoticallyStable (sys : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ)
-    (hA : sys.zeroInput.LocallyAsymptoticallyStable 0) :
+    (hA : (sys.forcedBy 0).LocallyAsymptoticallyStable 0) :
     IsBIBOStable sys.A sys.B sys.C sys.D :=
   (isBIBOStable_of_isHurwitz sys).2 hA m p sys.B sys.C sys.D
 
@@ -4182,7 +4182,7 @@ theorem isISSWith_const_of_opNorm_two_exp_le (sys : ContinuousLTI (Fin n) (Fin m
 /-- Let `Q`, `P` be positive definite with `AᵀP + PA = -Q`, and `q = λ_min(Q)` (the
 least entry of an eigenvalue list of `Q`). At every `t ≥ t₀` where a trajectory `x` of
 `ẋ = Ax + Bu` on `[t₀, ∞)` has derivative `Ax(t) + Bu(t)`, `V(x) = xᵀPx` has a derivative `V̇`
-along `x` with `V̇ ≤ -q‖x‖₂² + 2‖PB‖₂‖x‖₂‖u‖₂`. The derivative of `V` for the unforced system is
+along `x` with `V̇ ≤ -q‖x‖₂² + 2‖PB‖₂‖x‖₂‖u‖₂`. The derivative of `V` under zero input is
 `fderiv_centeredQuadraticForm_linear_general`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
@@ -4198,7 +4198,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     and $\chi_Q(s) = \prod_i (s - \nu_i)$, and put $q = \min_i \nu_i$. Let $t_0 \in \mathbb{R}$,
     let $u : \mathbb{R} \to \mathbb{R}^m$ be piecewise continuous on $[t_0, \infty)$
     (\cref{def:isPiecewiseContinuousOn}), and let $x$ be a trajectory of $\dot x = Ax + Bu$ on
-    $[t_0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}). If $t \ge t_0$ and $x$ has derivative
+    $[t_0, \infty)$ (\cref{def:continuousLTV-forcedBy}). If $t \ge t_0$ and $x$ has derivative
     $Ax(t) + Bu(t)$ within $[t_0, \infty)$ at $t$, then $V(s) = x(s)^{\mathsf T}Px(s)$ has a
     derivative $\dot V(t)$ within $[t_0, \infty)$ at $t$ with (\cref{ctds:eq:j-to-i-induced-norm})
     \[
@@ -4224,7 +4224,7 @@ theorem exists_hasDerivWithinAt_quadForm_le_of_lyapunov_eq (sys : ContinuousLTI 
     (hlamQ : Q.charpoly = ∏ i, (Polynomial.X - Polynomial.C (lamQ i)))
     (t₀ : ℝ) (u : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ)
     (hu : IsPiecewiseContinuousOn (Set.Ici t₀) u)
-    (hx : sys.IsTrajectoryOn u x (Set.Ici t₀)) (t : ℝ) (ht : t₀ ≤ t)
+    (hx : (sys.forcedBy u).IsTrajectoryOn x (Set.Ici t₀)) (t : ℝ) (ht : t₀ ≤ t)
     (hxt : HasDerivWithinAt x (sys.A *ᵥ x t + sys.B *ᵥ u t) (Set.Ici t₀) t) :
     ∃ V' : ℝ, HasDerivWithinAt (fun s => x s ⬝ᵥ (P *ᵥ x s)) V' (Set.Ici t₀) t ∧
       V' ≤ -(⨅ i, lamQ i) * lpNorm ℝ 2 (x t) ^ 2 +
@@ -4255,7 +4255,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $u : \mathbb{R} \to \mathbb{R}^m$ be piecewise continuous on $[t_0, \infty)$
     (\cref{def:isPiecewiseContinuousOn}) with $\lVert u(t)\rVert_2 \le U$ for $t \ge t_0$, and
     let $x$ be a trajectory of $\dot x = Ax + Bu$ on $[t_0, \infty)$
-    (\cref{def:continuousLTV-isTrajectoryOn}). Then, for all $t \ge t_0$
+    (\cref{def:continuousLTV-forcedBy}). Then, for all $t \ge t_0$
     (\cref{ctds:eq:j-to-i-induced-norm}),
     \[
     \lVert x(t)\rVert_2 \le \sqrt{\frac{\lambda_{\max}}{\lambda_{\min}}}\;
@@ -4283,7 +4283,7 @@ theorem lpNorm_two_le_max_of_lyapunov_eq (sys : ContinuousLTI (Fin n) (Fin m) Y 
     (hlamQ : Q.charpoly = ∏ i, (Polynomial.X - Polynomial.C (lamQ i)))
     (t₀ U : ℝ) (u : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ)
     (hu : IsPiecewiseContinuousOn (Set.Ici t₀) u)
-    (hx : sys.IsTrajectoryOn u x (Set.Ici t₀))
+    (hx : (sys.forcedBy u).IsTrajectoryOn x (Set.Ici t₀))
     (hU : ∀ t, t₀ ≤ t → lpNorm ℝ 2 (u t) ≤ U) (t : ℝ) (ht : t₀ ≤ t) :
     lpNorm ℝ 2 (x t) ≤ √((⨆ i, lamP i) / (⨅ i, lamP i)) *
       max (Real.exp (-((⨅ i, lamQ i) / (4 * ⨆ i, lamP i)) * (t - t₀)) * lpNorm ℝ 2 (x t₀))
@@ -4352,7 +4352,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Let $t_0 \in \mathbb{R}$, $x_0 \in \mathbb{R}^n$, let $u : \mathbb{R} \to \mathbb{R}^m$ be
     piecewise continuous on $[t_0, \infty)$ (\cref{def:isPiecewiseContinuousOn}), and let $x$
     be a trajectory of $\dot x = Ax + Bu$ on $[t_0, \infty)$
-    (\cref{def:continuousLTV-isTrajectoryOn}) with $x(t_0) = x_0$. Then for every $T \ge t_0$
+    (\cref{def:continuousLTV-forcedBy}) with $x(t_0) = x_0$. Then for every $T \ge t_0$
     \[
     \int_{t_0}^T\lVert Cx(t)\rVert_2^2\,dt \le
     \gamma^2\int_{t_0}^T\lVert u(t)\rVert_2^2\,dt + x_0^{\mathsf T}Px_0 .
@@ -4379,7 +4379,7 @@ theorem integral_output_sq_le_of_boundedReal (sys : ContinuousLTI (Fin n) (Fin m
     (P * sys.B * sys.Bᵀ * P))).PosSemidef)
     (t₀ : ℝ) (x₀ : Fin n → ℝ) (u : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ)
     (hu : IsPiecewiseContinuousOn (Set.Ici t₀) u)
-    (hx : sys.IsTrajectoryOn u x (Set.Ici t₀)) (hx₀ : x t₀ = x₀)
+    (hx : (sys.forcedBy u).IsTrajectoryOn x (Set.Ici t₀)) (hx₀ : x t₀ = x₀)
     (T : ℝ) (hT : t₀ ≤ T) :
     (∫ t in t₀..T, (sys.C *ᵥ x t) ⬝ᵥ (sys.C *ᵥ x t)) ≤
       γ ^ 2 * (∫ t in t₀..T, u t ⬝ᵥ u t) + x₀ ⬝ᵥ (P *ᵥ x₀) :=

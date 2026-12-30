@@ -297,15 +297,14 @@ namespace ContinuousSystem
 
 section ParameterDependent
 
-variable {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-  [NormedAddCommGroup U] [NormedSpace ℝ U] {s : ContinuousSystem E U Y} {F : E → U → E}
+variable {E U : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+  [NormedAddCommGroup U] [NormedSpace ℝ U] {F : E → U → E}
   {𝒰 : Set U} {xstar : U → E} {c ℓ : ℝ≥0} {u u' : ℝ → U} {x : ℝ → E}
 
 /-- The hypotheses of the Promotion Lemma for the tracking error `‖e‖`, `e = x - x⋆ ∘ u`: it is
 locally Lipschitz on `[0, ∞)`, and `‖e‖ D⁺‖e‖ ≤ -c ‖e‖² + L⋆ ‖u'‖ ‖e‖` at almost every `t ≥ 0`. -/
 private lemma IsTrajectoryOn.ae_mul_diniDerivRight_norm_sub_equilibrium_le [FiniteDimensional ℝ E]
     [FiniteDimensional ℝ U] {Lstar : ℝ≥0}
-    (hF : ∀ t z v, s.F t z v = F z v)
     (hFc : ContinuousOn (Function.uncurry F) (univ ×ˢ 𝒰))
     (hosL : ∀ v ∈ 𝒰, osL (fun z => F z v) ≤ ((-c : ℝ) : EReal))
     (hxstar : ∀ v ∈ 𝒰, F (xstar v) v = 0)
@@ -313,20 +312,19 @@ private lemma IsTrajectoryOn.ae_mul_diniDerivRight_norm_sub_equilibrium_le [Fini
     (hu : ∀ t ∈ Ici (0 : ℝ), HasDerivWithinAt u (u' t) (Ici 0) t)
     (hu' : ContinuousOn u' (Ici 0))
     (hu𝒰 : MapsTo u (Ici 0) 𝒰)
-    (hx : s.IsTrajectoryOn u x (Ici 0)) :
+    (hx : ((controlledTI F).forcedBy u).IsTrajectoryOn x (Ici 0)) :
     LocallyLipschitzOn (Ici 0) (fun r => ‖x r - xstar (u r)‖) ∧
       ∀ᵐ t, t ∈ Ici (0 : ℝ) → ((‖x t - xstar (u t)‖ : ℝ) : EReal) *
         D⁺ (fun r => ‖x r - xstar (u r)‖) t ≤
           ((-c * ‖x t - xstar (u t)‖ ^ 2 + Lstar * ‖u' t‖ * ‖x t - xstar (u t)‖ : ℝ) : EReal) := by
-  have hvf : ∀ τ, s.vectorField u τ (x τ) = F (x τ) (u τ) := fun τ => by
-    rw [vectorField_apply, hF]
   -- the field along `x` is continuous, so `x` is a classical solution on `[0, ∞)`
   have hFx : ContinuousOn (fun τ => F (x τ) (u τ)) (Ici 0) :=
     hFc.comp ((hx.continuousOn ordConnected_Ici).prodMk fun t ht => (hu t ht).continuousWithinAt)
       fun τ hτ => ⟨mem_univ _, hu𝒰 hτ⟩
-  have hxd : ∀ t ∈ Ici (0 : ℝ), HasDerivWithinAt x (F (x t) (u t)) (Ici 0) t := fun t ht => by
-    simpa only [hvf] using
-      hx.isIntegralCurveOn ordConnected_Ici (by simpa only [hvf] using hFx) t ht
+  have hxd : ∀ t ∈ Ici (0 : ℝ), HasDerivWithinAt x (F (x t) (u t)) (Ici 0) t :=
+    fun t ht => by
+      simpa only [forcedBy_vectorField, controlledTI_F] using hx.isIntegralCurveOn ordConnected_Ici
+        (by simpa only [forcedBy_vectorField, controlledTI_F] using hFx) t ht
   -- `x` and `u` have continuous derivatives on `[0, ∞)`, so they are locally Lipschitz there, and
   -- so is `x⋆ ∘ u`, with `‖d/dt x⋆(u(t))‖ ≤ L⋆ ‖u'(t)‖` at almost every `t ≥ 0`
   have hxL := locallyLipschitzOn_of_hasDerivWithinAt (convex_Ici 0) hxd hFx
@@ -368,7 +366,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
   (title := "Equilibrium tracking: the differential tracking inequality")
   (statement := /-- Let $E$ and $U$ be finite-dimensional, $\mathcal{U} \subseteq U$, and
     consider the parameter-dependent system $\dot x = F(x, u(t))$
-    (\cref{def:continuousSystem}), with $F$ continuous on $E \times \mathcal{U}$ and
+    (\cref{def:continuousSystem-controlledTI}), with $F$ continuous on $E \times \mathcal{U}$ and
     \begin{enumerate}
     \item[(B1)] $\operatorname{osL}\bigl(F(\cdot, v)\bigr) \le -c$
       (\cref{def:oneSidedLipschitz}) for all $v \in \mathcal{U}$.
@@ -411,7 +409,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     (\cref{ctds:lemma:promotion:ii:half-line}) gives the inequality at every $t \ge 0$. -/)]
 theorem IsTrajectoryOn.diniDerivRight_norm_sub_equilibrium_le [FiniteDimensional ℝ E]
     [FiniteDimensional ℝ U] {Lstar : ℝ≥0}
-    (hF : ∀ t z v, s.F t z v = F z v)
     (hFc : ContinuousOn (Function.uncurry F) (univ ×ˢ 𝒰))
     (hosL : ∀ v ∈ 𝒰, osL (fun z => F z v) ≤ ((-c : ℝ) : EReal))
     (hxstar : ∀ v ∈ 𝒰, F (xstar v) v = 0)
@@ -419,11 +416,11 @@ theorem IsTrajectoryOn.diniDerivRight_norm_sub_equilibrium_le [FiniteDimensional
     (hu : ∀ t ∈ Ici (0 : ℝ), HasDerivWithinAt u (u' t) (Ici 0) t)
     (hu' : ContinuousOn u' (Ici 0))
     (hu𝒰 : MapsTo u (Ici 0) 𝒰)
-    (hx : s.IsTrajectoryOn u x (Ici 0)) :
+    (hx : ((controlledTI F).forcedBy u).IsTrajectoryOn x (Ici 0)) :
     ∀ t ∈ Ici (0 : ℝ), D⁺ (fun r => ‖x r - xstar (u r)‖) t ≤
       ((-c * ‖x t - xstar (u t)‖ + Lstar * ‖u' t‖ : ℝ) : EReal) := by
   obtain ⟨hm, hle⟩ :=
-    hx.ae_mul_diniDerivRight_norm_sub_equilibrium_le hF hFc hosL hxstar hLstar hu hu' hu𝒰
+    hx.ae_mul_diniDerivRight_norm_sub_equilibrium_le hFc hosL hxstar hLstar hu hu' hu𝒰
   -- the Promotion Lemma, with the continuous forcing `L⋆ ‖u'‖`
   exact hm.diniDerivRight_le_of_ae_mul_diniDerivRight_le_Ici (a := fun _ => -c)
     (b := fun t => Lstar * ‖u' t‖) (fun _ _ => norm_nonneg _) continuousOn_const
@@ -451,7 +448,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     the bound. -/)]
 theorem IsTrajectoryOn.norm_sub_equilibrium_le_exp_integral [FiniteDimensional ℝ E]
     [FiniteDimensional ℝ U] {Lstar : ℝ≥0}
-    (hF : ∀ t z v, s.F t z v = F z v)
     (hFc : ContinuousOn (Function.uncurry F) (univ ×ˢ 𝒰))
     (hosL : ∀ v ∈ 𝒰, osL (fun z => F z v) ≤ ((-c : ℝ) : EReal))
     (hxstar : ∀ v ∈ 𝒰, F (xstar v) v = 0)
@@ -459,12 +455,12 @@ theorem IsTrajectoryOn.norm_sub_equilibrium_le_exp_integral [FiniteDimensional �
     (hu : ∀ t ∈ Ici (0 : ℝ), HasDerivWithinAt u (u' t) (Ici 0) t)
     (hu' : ContinuousOn u' (Ici 0))
     (hu𝒰 : MapsTo u (Ici 0) 𝒰)
-    (hx : s.IsTrajectoryOn u x (Ici 0)) :
+    (hx : ((controlledTI F).forcedBy u).IsTrajectoryOn x (Ici 0)) :
     ∀ t ∈ Ici (0 : ℝ), ‖x t - xstar (u t)‖ ≤ Real.exp (-c * t) * ‖x 0 - xstar (u 0)‖ +
       Lstar * ∫ τ in (0 : ℝ)..t, Real.exp (-c * (t - τ)) * ‖u' τ‖ := by
   intro t ht
   obtain ⟨hm, hle⟩ :=
-    hx.ae_mul_diniDerivRight_norm_sub_equilibrium_le hF hFc hosL hxstar hLstar hu hu' hu𝒰
+    hx.ae_mul_diniDerivRight_norm_sub_equilibrium_le hFc hosL hxstar hLstar hu hu' hu𝒰
   -- the exponential estimate of the Promotion Lemma, with `a = -c` and `b = L⋆ ‖u'‖`
   refine (hm.le_exp_mul_add_integral_of_ae_mul_diniDerivRight_le_Ici (a := -c)
     (b := fun τ => Lstar * ‖u' τ‖) (fun _ _ => norm_nonneg _) (continuousOn_const.mul hu'.norm)
@@ -523,7 +519,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     = (L^\star / c) \limsup_{t} \|\dot u(t)\|$. -/)]
 theorem IsTrajectoryOn.limsup_norm_sub_equilibrium_le [FiniteDimensional ℝ E]
     [FiniteDimensional ℝ U] {Lstar : ℝ≥0}
-    (hF : ∀ t z v, s.F t z v = F z v)
     (hFc : ContinuousOn (Function.uncurry F) (univ ×ˢ 𝒰))
     (hosL : ∀ v ∈ 𝒰, osL (fun z => F z v) ≤ ((-c : ℝ) : EReal))
     (hc : 0 < c)
@@ -533,11 +528,11 @@ theorem IsTrajectoryOn.limsup_norm_sub_equilibrium_le [FiniteDimensional ℝ E]
     (hu' : ContinuousOn u' (Ici 0))
     (hu𝒰 : MapsTo u (Ici 0) 𝒰)
     (hu'_bdd : IsBoundedUnder (· ≤ ·) atTop (fun t => ‖u' t‖))
-    (hx : s.IsTrajectoryOn u x (Ici 0)) :
+    (hx : ((controlledTI F).forcedBy u).IsTrajectoryOn x (Ici 0)) :
     limsup (fun t => ‖x t - xstar (u t)‖) atTop ≤
       Lstar / c * limsup (fun t => ‖u' t‖) atTop := by
   obtain ⟨hm, hle⟩ :=
-    hx.ae_mul_diniDerivRight_norm_sub_equilibrium_le hF hFc hosL hxstar hLstar hu hu' hu𝒰
+    hx.ae_mul_diniDerivRight_norm_sub_equilibrium_le hFc hosL hxstar hLstar hu hu' hu𝒰
   -- the asymptotic estimate of the Promotion Lemma, with `a = -c` and `b = L⋆ ‖u'‖`
   exact limsup_le_of_ae_mul_diniDerivRight_le hc hm (fun _ _ => norm_nonneg _) hu' hu'_bdd hle
 
@@ -562,7 +557,6 @@ private lemma logNorm_fderiv_comp_inl_le [Nontrivial E] {W : Set (E × U)} {v : 
 /-- The hypotheses of the Promotion Lemma for the residual `‖v‖`, `v(t) = F(x(t), u(t))`: it is
 locally Lipschitz on `[0, ∞)`, and `‖v‖ D⁺‖v‖ ≤ -c ‖v‖² + ℓ ‖u'‖ ‖v‖` at every `t ≥ 0`. -/
 private lemma IsTrajectoryOn.ae_mul_diniDerivRight_norm_residual_le {W : Set (E × U)}
-    (hF : ∀ t z v, s.F t z v = F z v)
     (hW : IsOpen W)
     (hW𝒰 : univ ×ˢ 𝒰 ⊆ W)
     (hFW : ContDiffOn ℝ 1 (Function.uncurry F) W)
@@ -571,21 +565,20 @@ private lemma IsTrajectoryOn.ae_mul_diniDerivRight_norm_residual_le {W : Set (E 
     (hu : ∀ t ∈ Ici (0 : ℝ), HasDerivWithinAt u (u' t) (Ici 0) t)
     (hu' : ContinuousOn u' (Ici 0))
     (hu𝒰 : MapsTo u (Ici 0) 𝒰)
-    (hx : s.IsTrajectoryOn u x (Ici 0)) :
+    (hx : ((controlledTI F).forcedBy u).IsTrajectoryOn x (Ici 0)) :
     LocallyLipschitzOn (Ici 0) (fun r => ‖F (x r) (u r)‖) ∧
       ∀ᵐ t, t ∈ Ici (0 : ℝ) → ((‖F (x t) (u t)‖ : ℝ) : EReal) *
         D⁺ (fun r => ‖F (x r) (u r)‖) t ≤
           ((-c * ‖F (x t) (u t)‖ ^ 2 + ℓ * ‖u' t‖ * ‖F (x t) (u t)‖ : ℝ) : EReal) := by
-  have hvf : ∀ τ, s.vectorField u τ (x τ) = F (x τ) (u τ) := fun τ => by
-    rw [vectorField_apply, hF]
   have hW' : ∀ τ ∈ Ici (0 : ℝ), (x τ, u τ) ∈ W := fun τ hτ => hW𝒰 ⟨mem_univ _, hu𝒰 hτ⟩
   -- the field along `x` is continuous, so `x` is a classical solution on `[0, ∞)`
   have hxu : ContinuousOn (fun τ => (x τ, u τ)) (Ici 0) :=
     (hx.continuousOn ordConnected_Ici).prodMk fun t ht => (hu t ht).continuousWithinAt
   have hFx : ContinuousOn (fun τ => F (x τ) (u τ)) (Ici 0) := hFW.continuousOn.comp hxu hW'
-  have hxd : ∀ t ∈ Ici (0 : ℝ), HasDerivWithinAt x (F (x t) (u t)) (Ici 0) t := fun t ht => by
-    simpa only [hvf] using
-      hx.isIntegralCurveOn ordConnected_Ici (by simpa only [hvf] using hFx) t ht
+  have hxd : ∀ t ∈ Ici (0 : ℝ), HasDerivWithinAt x (F (x t) (u t)) (Ici 0) t :=
+    fun t ht => by
+      simpa only [forcedBy_vectorField, controlledTI_F] using hx.isIntegralCurveOn ordConnected_Ici
+        (by simpa only [forcedBy_vectorField, controlledTI_F] using hFx) t ht
   -- the chain rule: the residual `v(t) = F(x(t), u(t))` has the derivative `D (v, u')`,
   -- `D = DF(x, u)`
   have hvd : ∀ τ ∈ Ici (0 : ℝ), HasDerivWithinAt (fun r => F (x r) (u r))
@@ -642,8 +635,8 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
 @[blueprint "ctds:thm:equilibrium-tracking:iii:integral"
   (title := "Equilibrium tracking: the residual bound")
   (statement := /-- Let $\mathcal{U} \subseteq U$ and consider the parameter-dependent system
-    $\dot x = F(x, u(t))$ (\cref{def:continuousSystem}), with $F$ continuously differentiable
-    on an open set $W \supseteq E \times \mathcal{U}$ and
+    $\dot x = F(x, u(t))$ (\cref{def:continuousSystem-controlledTI}), with $F$ continuously
+    differentiable on an open set $W \supseteq E \times \mathcal{U}$ and
     \begin{enumerate}
     \item[(B1)] $\operatorname{osL}\bigl(F(\cdot, v)\bigr) \le -c$
       (\cref{def:oneSidedLipschitz}) for all $v \in \mathcal{U}$;
@@ -680,7 +673,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     The exponential estimate of the Promotion Lemma (\cref{ctds:lemma:promotion:iii:half-line})
     with $a = -c$ and $b = \ell \|\dot u\|$ gives the bound. -/)]
 theorem IsTrajectoryOn.norm_residual_le_exp_integral {W : Set (E × U)}
-    (hF : ∀ t z v, s.F t z v = F z v)
     (hW : IsOpen W)
     (hW𝒰 : univ ×ˢ 𝒰 ⊆ W)
     (hFW : ContDiffOn ℝ 1 (Function.uncurry F) W)
@@ -689,11 +681,11 @@ theorem IsTrajectoryOn.norm_residual_le_exp_integral {W : Set (E × U)}
     (hu : ∀ t ∈ Ici (0 : ℝ), HasDerivWithinAt u (u' t) (Ici 0) t)
     (hu' : ContinuousOn u' (Ici 0))
     (hu𝒰 : MapsTo u (Ici 0) 𝒰)
-    (hx : s.IsTrajectoryOn u x (Ici 0)) :
+    (hx : ((controlledTI F).forcedBy u).IsTrajectoryOn x (Ici 0)) :
     ∀ t ∈ Ici (0 : ℝ), ‖F (x t) (u t)‖ ≤ Real.exp (-c * t) * ‖F (x 0) (u 0)‖ +
       ℓ * ∫ τ in (0 : ℝ)..t, Real.exp (-c * (t - τ)) * ‖u' τ‖ := by
   intro t ht
-  obtain ⟨hm, hle⟩ := hx.ae_mul_diniDerivRight_norm_residual_le hF hW hW𝒰 hFW hosL hℓ hu hu' hu𝒰
+  obtain ⟨hm, hle⟩ := hx.ae_mul_diniDerivRight_norm_residual_le hW hW𝒰 hFW hosL hℓ hu hu' hu𝒰
   -- the exponential estimate of the Promotion Lemma, with `a = -c` and `b = ℓ ‖u'‖`
   refine (hm.le_exp_mul_add_integral_of_ae_mul_diniDerivRight_le_Ici (a := -c)
     (b := fun τ => ℓ * ‖u' τ‖) (fun _ _ => norm_nonneg _) (continuousOn_const.mul hu'.norm)
@@ -725,7 +717,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     $b = \ell \|\dot u\|$, bounded above, gives
     $\limsup \|v\| \le (\ell / c) \limsup_{t} \|\dot u(t)\|$. -/)]
 theorem IsTrajectoryOn.limsup_norm_residual_le {W : Set (E × U)}
-    (hF : ∀ t z v, s.F t z v = F z v)
     (hW : IsOpen W)
     (hW𝒰 : univ ×ˢ 𝒰 ⊆ W)
     (hFW : ContDiffOn ℝ 1 (Function.uncurry F) W)
@@ -736,9 +727,9 @@ theorem IsTrajectoryOn.limsup_norm_residual_le {W : Set (E × U)}
     (hu' : ContinuousOn u' (Ici 0))
     (hu𝒰 : MapsTo u (Ici 0) 𝒰)
     (hu'_bdd : IsBoundedUnder (· ≤ ·) atTop (fun t => ‖u' t‖))
-    (hx : s.IsTrajectoryOn u x (Ici 0)) :
+    (hx : ((controlledTI F).forcedBy u).IsTrajectoryOn x (Ici 0)) :
     limsup (fun t => ‖F (x t) (u t)‖) atTop ≤ ℓ / c * limsup (fun t => ‖u' t‖) atTop := by
-  obtain ⟨hm, hle⟩ := hx.ae_mul_diniDerivRight_norm_residual_le hF hW hW𝒰 hFW hosL hℓ hu hu' hu𝒰
+  obtain ⟨hm, hle⟩ := hx.ae_mul_diniDerivRight_norm_residual_le hW hW𝒰 hFW hosL hℓ hu hu' hu𝒰
   -- the asymptotic estimate of the Promotion Lemma, with `a = -c` and `b = ℓ ‖u'‖`
   exact limsup_le_of_ae_mul_diniDerivRight_le hc hm (fun _ _ => norm_nonneg _) hu' hu'_bdd hle
 
@@ -746,9 +737,9 @@ end ParameterDependent
 
 section Feedforward
 
-variable {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+variable {E U : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
   [FiniteDimensional ℝ E] [NormedAddCommGroup U] [NormedSpace ℝ U]
-  {s : ContinuousSystem E Unit Y} {F : E → U → E} {W : Set (E × U)} {𝒰 : Set U} {xstar : U → E}
+  {F : E → U → E} {W : Set (E × U)} {𝒰 : Set U} {xstar : U → E}
   {c : ℝ≥0} {u u' : ℝ → U} {x : ℝ → E} {t₁ : ℝ}
 
 /-- **The feedforward vector field is continuous**: on a finite-dimensional `E`, for `F`
@@ -767,7 +758,8 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), equation (
     (B1) $\operatorname{osL}\bigl(F(\cdot, v)\bigr) \le -c$ (\cref{def:oneSidedLipschitz}) for all
     $v \in \mathcal{U}$.  Let the parameter curve $u : [0, \infty) \to \mathcal{U}$ be
     continuously differentiable, with derivative $\dot u$, and consider the
-    \emph{contracting dynamics with feedforward prediction} (\cref{def:continuousSystem})
+    \emph{contracting dynamics with feedforward prediction}
+    (\cref{def:continuousSystem-autonomousTV})
     \[ \dot x(t) = F(x(t), u(t)) - \bigl(\partial_x F(x(t), u(t))\bigr)^{-1}
       \partial_u F(x(t), u(t))\, \dot u(t). \]
     Its vector field is continuous on $[0, \infty) \times E$; so, from every initial state at
@@ -784,8 +776,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), equation (
     and inversion is continuous at invertible operators; so each term of the vector field is
     continuous in $(t, x)$. -/)]
 theorem continuousOn_vectorField_of_feedforward
-    (hF : ∀ t ≥ 0, ∀ z, s.F t z () =
-      F z (u t) - (fderiv ℝ (fun y => F y (u t)) z).inverse (fderiv ℝ (F z) (u t) (u' t)))
     (hW : IsOpen W)
     (hW𝒰 : univ ×ˢ 𝒰 ⊆ W)
     (hFW : ContDiffOn ℝ 1 (Function.uncurry F) W)
@@ -794,7 +784,9 @@ theorem continuousOn_vectorField_of_feedforward
     (hu : ∀ t ∈ Ici (0 : ℝ), HasDerivWithinAt u (u' t) (Ici 0) t)
     (hu' : ContinuousOn u' (Ici 0))
     (hu𝒰 : MapsTo u (Ici 0) 𝒰) :
-    ContinuousOn (Function.uncurry (s.vectorField fun _ => ())) (Ici 0 ×ˢ univ) := by
+    ContinuousOn (Function.uncurry (autonomousTV fun t z => F z (u t) -
+      (fderiv ℝ (fun y => F y (u t)) z).inverse (fderiv ℝ (F z) (u t) (u' t))).vectorField)
+      (Ici 0 ×ˢ univ) := by
   -- `(t, z) ↦ (z, u(t))` is continuous on `[0, ∞) × E`, with values in `W`
   have huc : ContinuousOn u (Ici 0) := fun t ht => (hu t ht).continuousWithinAt
   have hp : ContinuousOn (fun q : ℝ × E => (q.2, u q.1)) (Ici 0 ×ˢ univ) :=
@@ -832,7 +824,8 @@ theorem continuousOn_vectorField_of_feedforward
       fderiv_eq_fderiv_uncurry_comp_inl (hD _ (hpW hq)).differentiableAt
     have hBq : fderiv ℝ (F q.2) (u q.1) = B q :=
       fderiv_eq_fderiv_uncurry_comp_inr (hD _ (hpW hq)).differentiableAt
-    rw [Function.uncurry_apply_pair, vectorField_apply, hF q.1 hq.1, hAq, hBq]
+    simp only [vectorField_autonomousTV, Function.uncurry]
+    rw [hAq, hBq]
 
 /-- **Exponential decay of the residual**: for the dynamics with feedforward prediction, under the
 hypotheses of `continuousOn_vectorField_of_feedforward`, every trajectory on `[0, t₁]` satisfies
@@ -863,8 +856,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     (\cref{lem:norm-le-exp-mul-of-hasDerivWithinAt-of-logNorm-le}) gives
     $\|v(t)\| \le e^{-c t} \|v(0)\|$ for $t \in [0, t_1]$. -/)]
 theorem IsTrajectoryOn.norm_residual_le_exp_of_feedforward
-    (hF : ∀ t ≥ 0, ∀ z, s.F t z () =
-      F z (u t) - (fderiv ℝ (fun y => F y (u t)) z).inverse (fderiv ℝ (F z) (u t) (u' t)))
     (hW : IsOpen W)
     (hW𝒰 : univ ×ˢ 𝒰 ⊆ W)
     (hFW : ContDiffOn ℝ 1 (Function.uncurry F) W)
@@ -873,17 +864,18 @@ theorem IsTrajectoryOn.norm_residual_le_exp_of_feedforward
     (hu : ∀ t ∈ Ici (0 : ℝ), HasDerivWithinAt u (u' t) (Ici 0) t)
     (hu' : ContinuousOn u' (Ici 0))
     (hu𝒰 : MapsTo u (Ici 0) 𝒰)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Icc 0 t₁)) :
+    (hx : (autonomousTV fun t z => F z (u t) - (fderiv ℝ (fun y => F y (u t)) z).inverse
+      (fderiv ℝ (F z) (u t) (u' t))).IsTrajectoryOn x (Icc 0 t₁)) :
     ∀ t ∈ Icc 0 t₁, ‖F (x t) (u t)‖ ≤ Real.exp (-c * t) * ‖F (x 0) (u 0)‖ := by
   rcases subsingleton_or_nontrivial E with hE | hE
   · intro t _
     rw [Subsingleton.elim (F (x t) (u t)) 0, norm_zero]
     positivity
   -- the vector field is continuous, so `x` is a classical solution on `[0, t₁]`
-  have hg : ContinuousOn (fun τ => s.vectorField (fun _ => ()) τ (x τ)) (Icc 0 t₁) :=
-    (continuousOn_vectorField_of_feedforward hF hW hW𝒰 hFW hosL hc hu hu' hu𝒰).comp
-      (continuousOn_id.prodMk (hx.continuousOn ordConnected_Icc)) fun τ hτ => ⟨hτ.1, mem_univ _⟩
+  have hg := (continuousOn_vectorField_of_feedforward hW hW𝒰 hFW hosL hc hu hu' hu𝒰).comp
+    (continuousOn_id.prodMk (hx.continuousOn ordConnected_Icc)) fun τ hτ => ⟨hτ.1, mem_univ _⟩
   have hxd := hx.isIntegralCurveOn ordConnected_Icc hg
+  rw [vectorField_autonomousTV] at hxd
   have hW' : ∀ τ ∈ Icc 0 t₁, (x τ, u τ) ∈ W := fun τ hτ => hW𝒰 ⟨mem_univ _, hu𝒰 hτ.1⟩
   have hxu : ContinuousOn (fun τ => (x τ, u τ)) (Icc 0 t₁) :=
     (hx.continuousOn ordConnected_Icc).prodMk fun τ hτ =>
@@ -903,13 +895,14 @@ theorem IsTrajectoryOn.norm_residual_le_exp_of_feedforward
       fderiv_eq_fderiv_uncurry_comp_inl (hD _ (hW' r hr)).differentiableAt
     have hBeq : fderiv ℝ (F (x r)) (u r) = D.comp (.inr ℝ E U) :=
       fderiv_eq_fderiv_uncurry_comp_inr (hD _ (hW' r hr)).differentiableAt
-    have hcancel : D (s.vectorField (fun _ => ()) r (x r), u' r) = A r (F (x r) (u r)) := by
+    have hcancel : D (F (x r) (u r) - (fderiv ℝ (fun y => F y (u r)) (x r)).inverse
+        (fderiv ℝ (F (x r)) (u r) (u' r)), u' r) = A r (F (x r) (u r)) := by
       have hsplit : ∀ a b, D (a, b) = A r a + (D.comp (.inr ℝ E U)) b := fun a b => by
         simp [A, D, ← map_add]
       -- `∂ₓF` is invertible, `μ(∂ₓF) ≤ -c < 0`
       have hAinv : (A r).IsInvertible := isInvertible_of_logNorm_neg ((logNorm_fderiv_comp_inl_le
         hW hW𝒰 hFW hosL (hu𝒰 hr.1) (x r)).trans_lt (neg_lt_zero.2 (by exact_mod_cast hc)))
-      rw [vectorField_apply, hF r hr.1, hAeq, hBeq, hsplit, map_sub, hAinv.self_apply_inverse]
+      rw [hAeq, hBeq, hsplit, map_sub, hAinv.self_apply_inverse]
       abel
     rw [← hcancel]
     exact HasFDerivAt.comp_hasDerivWithinAt (l := Function.uncurry F) r (hD _ (hW' r hr))
@@ -944,8 +937,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     $v = u(t)$, with \cref{ctds:thm:feedforward-tracking:ii},
     $\|x(t) - x^\star(u(t))\| \le \|F(x(t), u(t))\|/c \le e^{-c t} \|F(x(0), u(0))\|/c$. -/)]
 theorem IsTrajectoryOn.norm_sub_equilibrium_le_exp_of_feedforward
-    (hF : ∀ t ≥ 0, ∀ z, s.F t z () =
-      F z (u t) - (fderiv ℝ (fun y => F y (u t)) z).inverse (fderiv ℝ (F z) (u t) (u' t)))
     (hW : IsOpen W)
     (hW𝒰 : univ ×ˢ 𝒰 ⊆ W)
     (hFW : ContDiffOn ℝ 1 (Function.uncurry F) W)
@@ -955,13 +946,14 @@ theorem IsTrajectoryOn.norm_sub_equilibrium_le_exp_of_feedforward
     (hu : ∀ t ∈ Ici (0 : ℝ), HasDerivWithinAt u (u' t) (Ici 0) t)
     (hu' : ContinuousOn u' (Ici 0))
     (hu𝒰 : MapsTo u (Ici 0) 𝒰)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Icc 0 t₁)) :
+    (hx : (autonomousTV fun t z => F z (u t) - (fderiv ℝ (fun y => F y (u t)) z).inverse
+      (fderiv ℝ (F z) (u t) (u' t))).IsTrajectoryOn x (Icc 0 t₁)) :
     ∀ t ∈ Icc 0 t₁, ‖x t - xstar (u t)‖ ≤ Real.exp (-c * t) * ‖F (x 0) (u 0)‖ / c := by
   intro t ht
   -- the commensurability bound `c ‖x - x⋆(v)‖ ≤ ‖F(x, v)‖` at `v = u(t)`, and the residual decay
   have hlow := mul_norm_sub_le_norm_apply_of_oneSidedLipschitz_le (hosL _ (hu𝒰 ht.1))
     (mem_univ _) (hxstar _ (hu𝒰 ht.1)) (mem_univ (x t))
-  have hres := hx.norm_residual_le_exp_of_feedforward hF hW hW𝒰 hFW hosL hc hu hu' hu𝒰 t ht
+  have hres := hx.norm_residual_le_exp_of_feedforward hW hW𝒰 hFW hosL hc hu hu' hu𝒰 t ht
   rw [le_div_iff₀ (by exact_mod_cast hc)]
   linarith
 
@@ -985,8 +977,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     \le \ell_x \|x(0) - x^\star(u(0))\|$; insert this into
     \cref{ctds:thm:feedforward-tracking:iii}. -/)]
 theorem IsTrajectoryOn.norm_sub_equilibrium_le_exp_norm_sub_of_feedforward {ℓₓ : ℝ≥0}
-    (hF : ∀ t ≥ 0, ∀ z, s.F t z () =
-      F z (u t) - (fderiv ℝ (fun y => F y (u t)) z).inverse (fderiv ℝ (F z) (u t) (u' t)))
     (hW : IsOpen W)
     (hW𝒰 : univ ×ˢ 𝒰 ⊆ W)
     (hFW : ContDiffOn ℝ 1 (Function.uncurry F) W)
@@ -997,7 +987,8 @@ theorem IsTrajectoryOn.norm_sub_equilibrium_le_exp_norm_sub_of_feedforward {ℓ�
     (hu : ∀ t ∈ Ici (0 : ℝ), HasDerivWithinAt u (u' t) (Ici 0) t)
     (hu' : ContinuousOn u' (Ici 0))
     (hu𝒰 : MapsTo u (Ici 0) 𝒰)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Icc 0 t₁)) :
+    (hx : (autonomousTV fun t z => F z (u t) - (fderiv ℝ (fun y => F y (u t)) z).inverse
+      (fderiv ℝ (F z) (u t) (u' t))).IsTrajectoryOn x (Icc 0 t₁)) :
     ∀ t ∈ Icc 0 t₁, ‖x t - xstar (u t)‖ ≤ ℓₓ / c * Real.exp (-c * t) * ‖x 0 - xstar (u 0)‖ := by
   intro t ht
   have h₀ : (0 : ℝ) ∈ Ici 0 := le_rfl
@@ -1005,7 +996,7 @@ theorem IsTrajectoryOn.norm_sub_equilibrium_le_exp_norm_sub_of_feedforward {ℓ�
   have hF₀ : ‖F (x 0) (u 0)‖ ≤ ℓₓ * ‖x 0 - xstar (u 0)‖ := by
     rw [← sub_zero (F (x 0) (u 0)), ← hxstar _ (hu𝒰 h₀), ← dist_eq_norm, ← dist_eq_norm]
     exact (hℓₓ _ (hu𝒰 h₀)).dist_le_mul _ _
-  refine (hx.norm_sub_equilibrium_le_exp_of_feedforward hF hW hW𝒰 hFW hosL hc hxstar hu hu'
+  refine (hx.norm_sub_equilibrium_le_exp_of_feedforward hW hW𝒰 hFW hosL hc hxstar hu hu'
     hu𝒰 t ht).trans ?_
   rw [div_mul_eq_mul_div, div_mul_eq_mul_div, mul_assoc, mul_left_comm]
   exact div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_left hF₀ (Real.exp_pos _).le)
@@ -1028,8 +1019,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
   (proof := /-- $x(0) = x^\star(u(0))$ gives $F(x(0), u(0)) = 0$, and
     \cref{ctds:thm:feedforward-tracking:iii} gives $\|x(t) - x^\star(u(t))\| \le 0$. -/)]
 theorem IsTrajectoryOn.eq_equilibrium_of_feedforward
-    (hF : ∀ t ≥ 0, ∀ z, s.F t z () =
-      F z (u t) - (fderiv ℝ (fun y => F y (u t)) z).inverse (fderiv ℝ (F z) (u t) (u' t)))
     (hW : IsOpen W)
     (hW𝒰 : univ ×ˢ 𝒰 ⊆ W)
     (hFW : ContDiffOn ℝ 1 (Function.uncurry F) W)
@@ -1039,12 +1028,13 @@ theorem IsTrajectoryOn.eq_equilibrium_of_feedforward
     (hu : ∀ t ∈ Ici (0 : ℝ), HasDerivWithinAt u (u' t) (Ici 0) t)
     (hu' : ContinuousOn u' (Ici 0))
     (hu𝒰 : MapsTo u (Ici 0) 𝒰)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Icc 0 t₁))
+    (hx : (autonomousTV fun t z => F z (u t) - (fderiv ℝ (fun y => F y (u t)) z).inverse
+      (fderiv ℝ (F z) (u t) (u' t))).IsTrajectoryOn x (Icc 0 t₁))
     (hx₀ : x 0 = xstar (u 0)) :
     ∀ t ∈ Icc 0 t₁, x t = xstar (u t) := by
   intro t ht
   -- `F(x(0), u(0)) = F(x⋆(u(0)), u(0)) = 0`, and exponential tracking
-  have h := hx.norm_sub_equilibrium_le_exp_of_feedforward hF hW hW𝒰 hFW hosL hc hxstar hu hu'
+  have h := hx.norm_sub_equilibrium_le_exp_of_feedforward hW hW𝒰 hFW hosL hc hxstar hu hu'
     hu𝒰 t ht
   rw [hx₀, hxstar _ (hu𝒰 (le_refl (0 : ℝ))), norm_zero, mul_zero, zero_div] at h
   exact sub_eq_zero.1 (norm_le_zero_iff.1 h)
@@ -1076,8 +1066,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     the maximum being finite since $\tau \mapsto F(x_0, u(\tau))$ is continuous.  So $x$ stays
     in a closed ball, compact in the finite-dimensional $E$. -/)]
 theorem isForwardCompleteOn_of_feedforward
-    (hF : ∀ t ≥ 0, ∀ z, s.F t z () =
-      F z (u t) - (fderiv ℝ (fun y => F y (u t)) z).inverse (fderiv ℝ (F z) (u t) (u' t)))
     (hW : IsOpen W)
     (hW𝒰 : univ ×ˢ 𝒰 ⊆ W)
     (hFW : ContDiffOn ℝ 1 (Function.uncurry F) W)
@@ -1086,12 +1074,13 @@ theorem isForwardCompleteOn_of_feedforward
     (hu : ∀ t ∈ Ici (0 : ℝ), HasDerivWithinAt u (u' t) (Ici 0) t)
     (hu' : ContinuousOn u' (Ici 0))
     (hu𝒰 : MapsTo u (Ici 0) 𝒰) :
-    s.IsForwardCompleteOn (fun _ => ()) 0 univ := by
+    (autonomousTV fun t z => F z (u t) - (fderiv ℝ (fun y => F y (u t)) z).inverse
+      (fderiv ℝ (F z) (u t) (u' t))).IsForwardCompleteOn 0 univ := by
   have hc' : (0 : ℝ) < c := hc
   -- continuation from an a priori bound: up to a horizon `T`, trajectories from `x₀` stay in
   -- the ball of radius `(‖F(x₀, u(0))‖ + M) / c`, `M` a bound of `‖F(x₀, u(τ))‖` on `[0, T]`
   refine isForwardCompleteOn_of_forall_mapsTo_isCompact
-    (continuousOn_vectorField_of_feedforward hF hW hW𝒰 hFW hosL hc hu hu' hu𝒰) fun x₀ _ T => ?_
+    (continuousOn_vectorField_of_feedforward hW hW𝒰 hFW hosL hc hu hu' hu𝒰) fun x₀ _ T => ?_
   obtain ⟨M, hM⟩ := (isCompact_Icc (a := (0 : ℝ)) (b := T)).exists_bound_of_continuousOn
     (f := fun τ => F x₀ (u τ)) ((hFW.continuousOn.comp (continuousOn_const.prodMk
       fun t ht => (hu t ht).continuousWithinAt) fun τ hτ => hW𝒰 ⟨mem_univ _, hu𝒰 hτ⟩).mono
@@ -1104,7 +1093,7 @@ theorem isForwardCompleteOn_of_feedforward
     mul_norm_sub_le_norm_sub_of_oneSidedLipschitz_le (hosL _ (hu𝒰 ht.1)) (mem_univ _)
       (mem_univ _)
   -- the residual decay: `‖F(x(t), u(t))‖ ≤ e^{-ct} ‖F(x₀, u(0))‖ ≤ ‖F(x₀, u(0))‖`
-  have hres := hx.norm_residual_le_exp_of_feedforward hF hW hW𝒰 hFW hosL hc hu hu' hu𝒰 t ht
+  have hres := hx.norm_residual_le_exp_of_feedforward hW hW𝒰 hFW hosL hc hu hu' hu𝒰 t ht
   rw [hx₀] at hres
   have hexp : Real.exp (-c * t) ≤ 1 := Real.exp_le_one_iff.2 (by nlinarith [ht.1])
   have hMt := hM t ⟨ht.1, ht.2.trans ht₁T⟩
@@ -1185,20 +1174,19 @@ theorem vectorNorm_equilibrium_sub_le_of_vectorNorm_oneSidedLipschitz_le {E U : 
 
 namespace ContinuousSystem
 
-variable {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
-  [NormedAddCommGroup U] [NormedSpace ℝ U] {s : ContinuousSystem E U Y} {N : VectorNorm ℝ E}
+variable {E U : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
+  [NormedAddCommGroup U] [NormedSpace ℝ U] {N : VectorNorm ℝ E}
   {F : E → U → E} {𝒰 : Set U} {xstar : U → E} {c ℓ : ℝ≥0} {u u' : ℝ → U} {x : ℝ → E}
 
 omit [NormedAddCommGroup U] [NormedSpace ℝ U] in
 /-- A trajectory of `ẋ = F(x, u(t))`, read on `E` carrying the norm `N`: a trajectory of
 `ż = F(z, u(t))` there. -/
 private lemma IsTrajectoryOn.withVectorNorm {I : Set ℝ}
-    (hF : ∀ t z v, s.F t z v = F z v)
-    (hx : s.IsTrajectoryOn u x I) :
-    (timeInvariant (fun z v => WithVectorNorm.of N (F z.vec v)) fun _ _ => ()).IsTrajectoryOn u
+    (hx : ((controlledTI F).forcedBy u).IsTrajectoryOn x I) :
+    ((controlledTI fun z v => WithVectorNorm.of N (F z.vec v)).forcedBy u).IsTrajectoryOn
       (fun t => WithVectorNorm.of N (x t)) I :=
   (isTrajectoryOn_withVectorNorm_iff (x := fun t => WithVectorNorm.of N (x t))
-    fun t z v => (hF t z.vec v).symm).2 hx
+    fun _ _ _ => by simp only [forcedBy_F, controlledTI_F]).2 hx
 
 omit [NormedSpace ℝ U] in
 /-- `F` read on `E` carrying `N`, `(z, v) ↦ F(z, v)`, is continuous on the image of `E × 𝒰`. -/
@@ -1232,7 +1220,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
   (title := "Equilibrium tracking in a norm: the tracking error bound")
   (statement := /-- Let $E$ and $U$ be finite-dimensional, $N$ a norm on $E$
     (\cref{def:vectorNorm}), $\mathcal{U} \subseteq U$, and consider $\dot x = F(x, u(t))$
-    (\cref{def:continuousSystem}) with $F$ continuous on $E \times \mathcal{U}$ and
+    (\cref{def:continuousSystem-controlledTI}) with $F$ continuous on $E \times \mathcal{U}$ and
     $\operatorname{osL}_N\bigl(F(\cdot, v)\bigr) \le -c$
     (\cref{def:vectorNorm-oneSidedLipschitz}) for all $v \in \mathcal{U}$.  Let
     $x^\star : \mathcal{U} \to E$ satisfy $F(x^\star(v), v) = 0$ and
@@ -1253,7 +1241,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     Apply \cref{ctds:thm:equilibrium-tracking:ii:integral} there. -/)]
 theorem IsTrajectoryOn.vectorNorm_sub_equilibrium_le_exp_integral [FiniteDimensional ℝ U]
     {Lstar : ℝ≥0}
-    (hF : ∀ t z v, s.F t z v = F z v)
     (hFc : ContinuousOn (Function.uncurry F) (univ ×ˢ 𝒰))
     (hosL : ∀ v ∈ 𝒰, N.oneSidedLipschitz univ (fun z => F z v) ≤ ((-c : ℝ) : EReal))
     (hxstar : ∀ v ∈ 𝒰, F (xstar v) v = 0)
@@ -1261,13 +1248,13 @@ theorem IsTrajectoryOn.vectorNorm_sub_equilibrium_le_exp_integral [FiniteDimensi
     (hu : ∀ t ∈ Ici (0 : ℝ), HasDerivWithinAt u (u' t) (Ici 0) t)
     (hu' : ContinuousOn u' (Ici 0))
     (hu𝒰 : MapsTo u (Ici 0) 𝒰)
-    (hx : s.IsTrajectoryOn u x (Ici 0)) :
+    (hx : ((controlledTI F).forcedBy u).IsTrajectoryOn x (Ici 0)) :
     ∀ t ∈ Ici (0 : ℝ), N (x t - xstar (u t)) ≤ Real.exp (-c * t) * N (x 0 - xstar (u 0)) +
       Lstar * ∫ τ in (0 : ℝ)..t, Real.exp (-c * (t - τ)) * ‖u' τ‖ := by
   -- read on `E` carrying `N`, where the errors are measured in `N`
-  exact (hx.withVectorNorm hF).norm_sub_equilibrium_le_exp_integral
+  exact (hx.withVectorNorm (N := N)).norm_sub_equilibrium_le_exp_integral
     (F := fun z v => WithVectorNorm.of N (F z.vec v))
-    (xstar := fun v => WithVectorNorm.of N (xstar v)) (fun _ _ _ => rfl)
+    (xstar := fun v => WithVectorNorm.of N (xstar v))
     (continuousOn_withVectorNorm hFc) (oneSidedLipschitz_withVectorNorm_le (F := F) hosL)
     (fun v hv => by simp [hxstar v hv]) (lipschitzOnWith_withVectorNorm hLstar) hu hu' hu𝒰
 
@@ -1292,7 +1279,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     there. -/)]
 theorem IsTrajectoryOn.limsup_vectorNorm_sub_equilibrium_le [FiniteDimensional ℝ U]
     {Lstar : ℝ≥0}
-    (hF : ∀ t z v, s.F t z v = F z v)
     (hFc : ContinuousOn (Function.uncurry F) (univ ×ˢ 𝒰))
     (hosL : ∀ v ∈ 𝒰, N.oneSidedLipschitz univ (fun z => F z v) ≤ ((-c : ℝ) : EReal))
     (hc : 0 < c)
@@ -1302,13 +1288,13 @@ theorem IsTrajectoryOn.limsup_vectorNorm_sub_equilibrium_le [FiniteDimensional �
     (hu' : ContinuousOn u' (Ici 0))
     (hu𝒰 : MapsTo u (Ici 0) 𝒰)
     (hu'_bdd : IsBoundedUnder (· ≤ ·) atTop (fun t => ‖u' t‖))
-    (hx : s.IsTrajectoryOn u x (Ici 0)) :
+    (hx : ((controlledTI F).forcedBy u).IsTrajectoryOn x (Ici 0)) :
     limsup (fun t => N (x t - xstar (u t))) atTop ≤
       Lstar / c * limsup (fun t => ‖u' t‖) atTop := by
   -- read on `E` carrying `N`, where the errors are measured in `N`
-  exact (hx.withVectorNorm hF).limsup_norm_sub_equilibrium_le
+  exact (hx.withVectorNorm (N := N)).limsup_norm_sub_equilibrium_le
     (F := fun z v => WithVectorNorm.of N (F z.vec v))
-    (xstar := fun v => WithVectorNorm.of N (xstar v)) (fun _ _ _ => rfl)
+    (xstar := fun v => WithVectorNorm.of N (xstar v))
     (continuousOn_withVectorNorm hFc) (oneSidedLipschitz_withVectorNorm_le (F := F) hosL)
     hc (fun v hv => by simp [hxstar v hv]) (lipschitzOnWith_withVectorNorm hLstar) hu hu' hu𝒰
     hu'_bdd
@@ -1322,8 +1308,9 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
 @[blueprint "ctds:thm:equilibrium-tracking:iii:integral:vectorNorm"
   (title := "Equilibrium tracking in a norm: the residual bound")
   (statement := /-- Let $E$ be finite-dimensional, $N$ a norm on $E$ (\cref{def:vectorNorm}),
-    $\mathcal{U} \subseteq U$, and consider $\dot x = F(x, u(t))$ (\cref{def:continuousSystem})
-    with $F$ continuously differentiable on an open set $W \supseteq E \times \mathcal{U}$,
+    $\mathcal{U} \subseteq U$, and consider $\dot x = F(x, u(t))$
+    (\cref{def:continuousSystem-controlledTI}) with $F$ continuously differentiable on an open
+    set $W \supseteq E \times \mathcal{U}$,
     $\operatorname{osL}_N\bigl(F(\cdot, v)\bigr) \le -c$
     (\cref{def:vectorNorm-oneSidedLipschitz}) for all $v \in \mathcal{U}$, and
     $N\bigl(F(x, v) - F(x, w)\bigr) \le \ell\, \|v - w\|$ for all states $x$ and
@@ -1343,7 +1330,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     (\cref{lem:continuousSystem-isTrajectoryOn-semiconj}).  Apply
     \cref{ctds:thm:equilibrium-tracking:iii:integral} there. -/)]
 theorem IsTrajectoryOn.vectorNorm_residual_le_exp_integral {W : Set (E × U)}
-    (hF : ∀ t z v, s.F t z v = F z v)
     (hW : IsOpen W)
     (hW𝒰 : univ ×ˢ 𝒰 ⊆ W)
     (hFW : ContDiffOn ℝ 1 (Function.uncurry F) W)
@@ -1352,12 +1338,12 @@ theorem IsTrajectoryOn.vectorNorm_residual_le_exp_integral {W : Set (E × U)}
     (hu : ∀ t ∈ Ici (0 : ℝ), HasDerivWithinAt u (u' t) (Ici 0) t)
     (hu' : ContinuousOn u' (Ici 0))
     (hu𝒰 : MapsTo u (Ici 0) 𝒰)
-    (hx : s.IsTrajectoryOn u x (Ici 0)) :
+    (hx : ((controlledTI F).forcedBy u).IsTrajectoryOn x (Ici 0)) :
     ∀ t ∈ Ici (0 : ℝ), N (F (x t) (u t)) ≤ Real.exp (-c * t) * N (F (x 0) (u 0)) +
       ℓ * ∫ τ in (0 : ℝ)..t, Real.exp (-c * (t - τ)) * ‖u' τ‖ := by
   -- read on `E` carrying `N` through `e`, with `W` read through `e⁻¹ × id`
-  exact (hx.withVectorNorm hF).norm_residual_le_exp_integral
-    (F := fun z v => WithVectorNorm.of N (F z.vec v)) (fun _ _ _ => rfl)
+  exact (hx.withVectorNorm (N := N)).norm_residual_le_exp_integral
+    (F := fun z v => WithVectorNorm.of N (F z.vec v))
     (hW.preimage ((WithVectorNorm.continuousLinearEquiv N).symm.continuous.prodMap continuous_id))
     (fun p hp => hW𝒰 ⟨mem_univ _, hp.2⟩) (contDiffOn_withVectorNorm hFW)
     (oneSidedLipschitz_withVectorNorm_le (F := F) hosL)
@@ -1383,7 +1369,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     system on $E$ carrying $N$ and apply \cref{ctds:thm:equilibrium-tracking:iii:limsup}
     there. -/)]
 theorem IsTrajectoryOn.limsup_vectorNorm_residual_le {W : Set (E × U)}
-    (hF : ∀ t z v, s.F t z v = F z v)
     (hW : IsOpen W)
     (hW𝒰 : univ ×ˢ 𝒰 ⊆ W)
     (hFW : ContDiffOn ℝ 1 (Function.uncurry F) W)
@@ -1394,11 +1379,11 @@ theorem IsTrajectoryOn.limsup_vectorNorm_residual_le {W : Set (E × U)}
     (hu' : ContinuousOn u' (Ici 0))
     (hu𝒰 : MapsTo u (Ici 0) 𝒰)
     (hu'_bdd : IsBoundedUnder (· ≤ ·) atTop (fun t => ‖u' t‖))
-    (hx : s.IsTrajectoryOn u x (Ici 0)) :
+    (hx : ((controlledTI F).forcedBy u).IsTrajectoryOn x (Ici 0)) :
     limsup (fun t => N (F (x t) (u t))) atTop ≤ ℓ / c * limsup (fun t => ‖u' t‖) atTop := by
   -- read on `E` carrying `N` through `e`, with `W` read through `e⁻¹ × id`
-  exact (hx.withVectorNorm hF).limsup_norm_residual_le
-    (F := fun z v => WithVectorNorm.of N (F z.vec v)) (fun _ _ _ => rfl)
+  exact (hx.withVectorNorm (N := N)).limsup_norm_residual_le
+    (F := fun z v => WithVectorNorm.of N (F z.vec v))
     (hW.preimage ((WithVectorNorm.continuousLinearEquiv N).symm.continuous.prodMap continuous_id))
     (fun p hp => hW𝒰 ⟨mem_univ _, hp.2⟩) (contDiffOn_withVectorNorm hFW)
     (oneSidedLipschitz_withVectorNorm_le (F := F) hosL) hc
@@ -1412,7 +1397,7 @@ namespace DiscreteSystem
 
 /-! ## Discrete time -/
 
-variable {E U Y : Type*} [MetricSpace E] [MetricSpace U] {s : DiscreteSystem E U Y}
+variable {E U : Type*} [MetricSpace E] [MetricSpace U]
   {T : E → U → E} {𝒰 : Set U} {xstar : U → E} {ρ : ℝ≥0} {u : ℕ → U} {x : ℕ → E}
 
 /-- **The tracking recursion**: for the iteration `x(k+1) = T(x(k), u(k))` with `T(·, v)`
@@ -1440,16 +1425,15 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     $e(k+1) \le d(T(x(k), u(k)), T(x^\star(u(k)), u(k))) + d(x^\star(u(k)), x^\star(u(k+1)))
     \le \rho\, e(k) + L^\star d(u(k+1), u(k))$. -/)]
 theorem IsTrajectory.dist_fixedPoint_succ_le {Lstar : ℝ≥0}
-    (hF : ∀ k z v, s.F k z v = T z v)
     (hρ : ∀ v ∈ 𝒰, LipschitzWith ρ (fun z => T z v))
     (hxstar : ∀ v ∈ 𝒰, T (xstar v) v = xstar v)
     (hLstar : LipschitzOnWith Lstar xstar 𝒰)
     (hu : ∀ k, u k ∈ 𝒰)
-    (hx : s.IsTrajectory u x)
+    (hx : ((controlledTI T).forcedBy u).IsTrajectory x)
     (k : ℕ) :
     dist (x (k + 1)) (xstar (u (k + 1))) ≤
       ρ * dist (x k) (xstar (u k)) + Lstar * dist (u (k + 1)) (u k) := by
-  rw [hx k, vectorField_apply, hF]
+  rw [hx k, vectorField_apply, forcedBy_F, controlledTI_F]
   calc dist (T (x k) (u k)) (xstar (u (k + 1)))
       ≤ dist (T (x k) (u k)) (T (xstar (u k)) (u k)) + dist (xstar (u k)) (xstar (u (k + 1))) := by
         rw [hxstar (u k) (hu k)]
@@ -1476,19 +1460,18 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
   (proof := /-- Iterate the recursion \cref{ctds:thm:discrete-tracking:ii:recursion}: the
     discrete Gr\"onwall inequality at the constant rate $\rho$. -/)]
 theorem IsTrajectory.dist_fixedPoint_le_pow_sum {Lstar : ℝ≥0}
-    (hF : ∀ k z v, s.F k z v = T z v)
     (hρ : ∀ v ∈ 𝒰, LipschitzWith ρ (fun z => T z v))
     (hxstar : ∀ v ∈ 𝒰, T (xstar v) v = xstar v)
     (hLstar : LipschitzOnWith Lstar xstar 𝒰)
     (hu : ∀ k, u k ∈ 𝒰)
-    (hx : s.IsTrajectory u x)
+    (hx : ((controlledTI T).forcedBy u).IsTrajectory x)
     (k : ℕ) :
     dist (x k) (xstar (u k)) ≤ ρ ^ k * dist (x 0) (xstar (u 0)) +
       Lstar * ∑ j ∈ Finset.range k, ρ ^ (k - 1 - j) * dist (u (j + 1)) (u j) := by
   -- the discrete Grönwall trajectory bound at the constant rate `ρ`, fed by the tracking recursion
   refine (discrete_gronwall_pow_sum (p := fun k => dist (x k) (xstar (u k)))
     (q := fun k => Lstar * dist (u (k + 1)) (u k)) ρ.coe_nonneg
-    fun n _ => hx.dist_fixedPoint_succ_le hF hρ hxstar hLstar hu n).trans_eq ?_
+    fun n _ => hx.dist_fixedPoint_succ_le hρ hxstar hLstar hu n).trans_eq ?_
   rw [Finset.mul_sum]
   congr 1
   exact Finset.sum_congr rfl fun j _ => by ring
@@ -1512,14 +1495,13 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     $L^\star d(u(k+1), u(k))$ and the asymptotic bound for a contracting scalar recursion
     (\cref{ctds:rem:discrete-time-bounds-sequences:limsup}). -/)]
 theorem IsTrajectory.limsup_dist_fixedPoint_le {Lstar : ℝ≥0}
-    (hF : ∀ k z v, s.F k z v = T z v)
     (hρ : ∀ v ∈ 𝒰, LipschitzWith ρ (fun z => T z v))
     (hρ_lt : ρ < 1)
     (hxstar : ∀ v ∈ 𝒰, T (xstar v) v = xstar v)
     (hLstar : LipschitzOnWith Lstar xstar 𝒰)
     (hu : ∀ k, u k ∈ 𝒰)
     (hΔu : IsBoundedUnder (· ≤ ·) atTop (fun k => dist (u (k + 1)) (u k)))
-    (hx : s.IsTrajectory u x) :
+    (hx : ((controlledTI T).forcedBy u).IsTrajectory x) :
     limsup (fun k => dist (x k) (xstar (u k))) atTop ≤
       Lstar / (1 - ρ) * limsup (fun k => dist (u (k + 1)) (u k)) atTop := by
   -- multiplication by `L⋆` commutes with `limsup`
@@ -1534,7 +1516,7 @@ theorem IsTrajectory.limsup_dist_fixedPoint_le {Lstar : ℝ≥0}
         discrete_gronwall_limsup (fun _ => dist_nonneg)
           (fun _ => mul_nonneg Lstar.coe_nonneg dist_nonneg) (hmono.isBoundedUnder_le_comp hΔu)
           ⟨ρ.coe_nonneg, by exact_mod_cast hρ_lt⟩
-          (hx.dist_fixedPoint_succ_le hF hρ hxstar hLstar hu)
+          (hx.dist_fixedPoint_succ_le hρ hxstar hLstar hu)
     _ = Lstar / (1 - ρ) * limsup (fun k => dist (u (k + 1)) (u k)) atTop := by
         rw [← hmap]
         ring
@@ -1542,15 +1524,15 @@ theorem IsTrajectory.limsup_dist_fixedPoint_le {Lstar : ℝ≥0}
 /-- The residual recursion: the residual `v(k) = d(T(x(k), u(k)), x(k))` satisfies
 `v(k+1) ≤ ρ v(k) + ℓ d(u(k+1), u(k))`. -/
 private lemma IsTrajectory.dist_residual_succ_le {ℓ : ℝ≥0}
-    (hF : ∀ k z v, s.F k z v = T z v)
     (hρ : ∀ v ∈ 𝒰, LipschitzWith ρ (fun z => T z v))
     (hℓ : ∀ z, LipschitzOnWith ℓ (T z) 𝒰)
     (hu : ∀ k, u k ∈ 𝒰)
-    (hx : s.IsTrajectory u x)
+    (hx : ((controlledTI T).forcedBy u).IsTrajectory x)
     (k : ℕ) :
     dist (T (x (k + 1)) (u (k + 1))) (x (k + 1)) ≤
       ρ * dist (T (x k) (u k)) (x k) + ℓ * dist (u (k + 1)) (u k) := by
-  have hxT : x (k + 1) = T (x k) (u k) := by rw [hx k, vectorField_apply, hF]
+  have hxT : x (k + 1) = T (x k) (u k) := by
+    rw [hx k, vectorField_apply, forcedBy_F, controlledTI_F]
   -- the triangle inequality through `T(x(k+1), u(k))`, then (B2) and (D1)
   calc dist (T (x (k + 1)) (u (k + 1))) (x (k + 1))
       ≤ dist (T (x (k + 1)) (u (k + 1))) (T (x (k + 1)) (u k)) +
@@ -1585,11 +1567,10 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     \le \ell\, d(u(k+1), u(k)) + \rho\, v(k)$; iterate (the discrete Gr\"onwall inequality at
     the constant rate $\rho$). -/)]
 theorem IsTrajectory.dist_residual_le_pow_sum {ℓ : ℝ≥0}
-    (hF : ∀ k z v, s.F k z v = T z v)
     (hρ : ∀ v ∈ 𝒰, LipschitzWith ρ (fun z => T z v))
     (hℓ : ∀ z, LipschitzOnWith ℓ (T z) 𝒰)
     (hu : ∀ k, u k ∈ 𝒰)
-    (hx : s.IsTrajectory u x)
+    (hx : ((controlledTI T).forcedBy u).IsTrajectory x)
     (k : ℕ) :
     dist (T (x k) (u k)) (x k) ≤ ρ ^ k * dist (T (x 0) (u 0)) (x 0) +
       ℓ * ∑ j ∈ Finset.range k, ρ ^ (k - 1 - j) * dist (u (j + 1)) (u j) := by
@@ -1597,7 +1578,7 @@ theorem IsTrajectory.dist_residual_le_pow_sum {ℓ : ℝ≥0}
   -- rate `ρ`
   refine (discrete_gronwall_pow_sum (p := fun k => dist (T (x k) (u k)) (x k))
     (q := fun k => ℓ * dist (u (k + 1)) (u k)) ρ.coe_nonneg
-    fun n _ => hx.dist_residual_succ_le hF hρ hℓ hu n).trans_eq ?_
+    fun n _ => hx.dist_residual_succ_le hρ hℓ hu n).trans_eq ?_
   rw [Finset.mul_sum]
   congr 1
   exact Finset.sum_congr rfl fun j _ => by ring
@@ -1620,13 +1601,12 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     $\ell\, d(u(k+1), u(k))$ and the asymptotic bound for a contracting scalar recursion
     (\cref{ctds:rem:discrete-time-bounds-sequences:limsup}). -/)]
 theorem IsTrajectory.limsup_dist_residual_le {ℓ : ℝ≥0}
-    (hF : ∀ k z v, s.F k z v = T z v)
     (hρ : ∀ v ∈ 𝒰, LipschitzWith ρ (fun z => T z v))
     (hρ_lt : ρ < 1)
     (hℓ : ∀ z, LipschitzOnWith ℓ (T z) 𝒰)
     (hu : ∀ k, u k ∈ 𝒰)
     (hΔu : IsBoundedUnder (· ≤ ·) atTop (fun k => dist (u (k + 1)) (u k)))
-    (hx : s.IsTrajectory u x) :
+    (hx : ((controlledTI T).forcedBy u).IsTrajectory x) :
     limsup (fun k => dist (T (x k) (u k)) (x k)) atTop ≤
       ℓ / (1 - ρ) * limsup (fun k => dist (u (k + 1)) (u k)) atTop := by
   -- multiplication by `ℓ` commutes with `limsup`
@@ -1640,7 +1620,7 @@ theorem IsTrajectory.limsup_dist_residual_le {ℓ : ℝ≥0}
       ≤ limsup (fun k => ℓ * dist (u (k + 1)) (u k)) atTop / (1 - ρ) :=
         discrete_gronwall_limsup (fun _ => dist_nonneg)
           (fun _ => mul_nonneg ℓ.coe_nonneg dist_nonneg) (hmono.isBoundedUnder_le_comp hΔu)
-          ⟨ρ.coe_nonneg, by exact_mod_cast hρ_lt⟩ (hx.dist_residual_succ_le hF hρ hℓ hu)
+          ⟨ρ.coe_nonneg, by exact_mod_cast hρ_lt⟩ (hx.dist_residual_succ_le hρ hℓ hu)
     _ = ℓ / (1 - ρ) * limsup (fun k => dist (u (k + 1)) (u k)) atTop := by
         rw [← hmap]
         ring

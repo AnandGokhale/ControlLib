@@ -103,6 +103,7 @@ home_page/                               ← Jekyll scaffold for the project's h
 After 1.0, the next step is one reorganization of the library at its current scale: files and
 folders regrouped by concept, and the blueprint restructured to match. It will rename and move
 declarations, so a project that builds on ControlLib should pin version 1.0 until then.
+`MIGRATION.md` lists what has changed since 1.0 and how to update code that builds on it.
 
 `ControlLib/Stability/plan.md` is the maintained roadmap for the stability corner of
 the library. It records the autonomous and non-autonomous Lyapunov theory, LaSalle, and both

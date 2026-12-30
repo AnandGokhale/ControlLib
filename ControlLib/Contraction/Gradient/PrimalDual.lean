@@ -102,7 +102,7 @@ namespace TwoTimescale.PrimalDual
 
 open scoped Gradient
 
-variable {X Λ Y : Type*} [NormedAddCommGroup X] [InnerProductSpace ℝ X] [FiniteDimensional ℝ X]
+variable {X Λ : Type*} [NormedAddCommGroup X] [InnerProductSpace ℝ X] [FiniteDimensional ℝ X]
   [NormedAddCommGroup Λ] [InnerProductSpace ℝ Λ] [FiniteDimensional ℝ Λ] {L : X → Λ → ℝ}
   {xstar : Λ → X} {lamstar : Λ} {c_g c_fred : ℝ≥0}
 
@@ -210,9 +210,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
     $c = -\alpha(M_\varepsilon)/2 > 0$, \cref{ctds:thm:ct-two-timescale:i} gives global
     exponential stability with rate $c$
     (\cref{lem:continuousSystem-globallyExponentiallyStableOn-iff-exists-withRateOn}). -/)]
-theorem globallyExponentiallyStable {s : ContinuousSystem (Λ × X) Unit Y} {ε : ℝ}
-    {ℓ_fz ℓ_gx ℓ_fred : ℝ≥0}
-    (hs : ∀ t p, s.F t p () = (∇ (L p.2) p.1, ε⁻¹ • -∇ (fun x => L x p.1) p.2))
+theorem globallyExponentiallyStable {ε : ℝ} {ℓ_fz ℓ_gx ℓ_fred : ℝ≥0}
     (hε : 0 < ε)
     (hL : ContDiff ℝ 1 (Function.uncurry L))
     (hosL : ∀ lam, osL (fun x => -∇ (fun y => L y lam) x) ≤ ((-c_g : ℝ) : EReal))
@@ -225,7 +223,9 @@ theorem globallyExponentiallyStable {s : ContinuousSystem (Λ × X) Unit Y} {ε 
     (hℓ_fred : LipschitzWith ℓ_fred fun lam => ∇ (L (xstar lam)) lam)
     (hlamstar : ∇ (L (xstar lamstar)) lamstar = 0)
     (hεstar : ε * ℓ_gx * ℓ_fz * (ℓ_fred + c_fred) < c_fred * c_g ^ 2) :
-    s.GloballyExponentiallyStable (lamstar, xstar lamstar) := by
+    (ContinuousSystem.autonomousTI fun p : Λ × X =>
+      (∇ (L p.2) p.1, ε⁻¹ • -∇ (fun x => L x p.1) p.2)).GloballyExponentiallyStable
+        (lamstar, xstar lamstar) := by
   -- the partial gradients are continuous, as `L` is continuously differentiable
   have hd := hL.differentiable one_ne_zero
   have hc := hL.continuous_fderiv one_ne_zero
@@ -251,8 +251,8 @@ theorem globallyExponentiallyStable {s : ContinuousSystem (Λ × X) Unit Y} {ε 
   -- Theorem 7.6 with slow state `λ`, fast state `x`, `F(λ, x) = ∇_λ L(x, λ)`,
   -- `G(λ, x) = -∇_x L(x, λ)`, slow manifold `x⋆`, and the constants `c_g`, `ℓ_fz`, `ℓ_gx`,
   -- `c_fred`, `ℓ_fred`
-  obtain ⟨c, hc, k, hk, hest⟩ := exists_pos_globallyExponentiallyStableWithRate (s := s)
-    (F := fun lam x => ∇ (L x) lam) (G := fun lam x => -∇ (fun y => L y lam) x) hs hε hF hG
+  obtain ⟨c, hc, k, hk, hest⟩ := exists_pos_globallyExponentiallyStableWithRate
+    (F := fun lam x => ∇ (L x) lam) (G := fun lam x => -∇ (fun y => L y lam) x) hε hF hG
     -- (B1) is (i), (B2) is (ii)
     hosL hc_g hℓ_fz hℓ_gx
     -- slow manifold `x⋆`, and (B3) is (iii)
@@ -343,9 +343,9 @@ namespace PrimalDual
 open ContinuousLinearMap VectorNorm
 open scoped Gradient RealInnerProductSpace
 
-variable {X Λ Y : Type*} [NormedAddCommGroup X] [InnerProductSpace ℝ X] [CompleteSpace X]
+variable {X Λ : Type*} [NormedAddCommGroup X] [InnerProductSpace ℝ X] [CompleteSpace X]
   [NormedAddCommGroup Λ] [InnerProductSpace ℝ Λ] [CompleteSpace Λ]
-  {s : ContinuousSystem (WithLp 2 (X × Λ)) Unit Y} {E : X → ℝ} {A : X →L[ℝ] Λ} {b : Λ} {τ : ℝ}
+  {E : X → ℝ} {A : X →L[ℝ] Λ} {b : Λ} {τ : ℝ}
 
 /-- **The saddle operator** `S = [[-B, -A†], [τ⁻¹ A, 0]]` on `WithLp 2 (X × Λ)`, for `τ`,
 `A : X →L[ℝ] Λ` and `B : X →L[ℝ] X`.  With `B = ∇²E(x)` it is the Jacobian of the primal-dual
@@ -1253,11 +1253,10 @@ private lemma inner_baseWeight_saddleOperator_apply_self (hτ : τ ≠ 0) (B : X
 /-- Solutions of the primal-dual dynamics are forward complete from time `0`, for `E` convex and
 `C²`: the field is continuous and nonexpansive in `‖·‖₀`. -/
 private lemma isForwardCompleteOn_univ [FiniteDimensional ℝ X] [FiniteDimensional ℝ Λ]
-    (hF : ∀ t z, s.F t z () = primalDualField E A b τ z)
     (hτ : 0 < τ)
     (hE : ContDiff ℝ 2 E)
     (hconv : ConvexOn ℝ univ E) :
-    s.IsForwardCompleteOn (fun _ => ()) 0 univ := by
+    (ContinuousSystem.autonomousTI (primalDualField E A b τ)).IsForwardCompleteOn 0 univ := by
   set N := weightedInner (isStrictlyPositive_baseWeight (X := X) (Λ := Λ) hτ)
   let e := WithVectorNorm.continuousLinearEquiv N
   have hFc : Continuous (primalDualField E A b τ) := by
@@ -1265,18 +1264,22 @@ private lemma isForwardCompleteOn_univ [FiniteDimensional ℝ X] [FiniteDimensio
     unfold primalDualField
     fun_prop
   -- the system read on `X × Λ` carrying `‖·‖₀`, where the field is nonexpansive
-  let s' : ContinuousSystem (WithVectorNorm N) Unit Unit :=
-    ContinuousSystem.timeInvariant
-      (fun z _ => WithVectorNorm.of N (primalDualField E A b τ z.vec)) fun _ _ => ()
-  have hF' : ∀ t z v, (s'.F t z v).vec = s.F t z.vec v := fun t z _ => (hF t z.vec).symm
-  have hosL : ∀ t, osL (s'.vectorField (fun _ => ()) t) ≤ ((0 : ℝ) : EReal) := fun t =>
-    (N.oneSidedLipschitz_univ _).symm.trans_le (by
+  let s' : ContinuousSystem (WithVectorNorm N) Unit :=
+    ContinuousSystem.autonomousTI
+      fun z => WithVectorNorm.of N (primalDualField E A b τ z.vec)
+  have hF' : ∀ t z v, (s'.F t z v).vec =
+      (ContinuousSystem.autonomousTI (primalDualField E A b τ)).F t z.vec v :=
+    fun _ _ _ => by simp only [s', ContinuousSystem.autonomousTI_F]
+  have hosL : ∀ t, osL (s'.vectorField t) ≤ ((0 : ℝ) : EReal) := fun t => by
+    simp only [s', ContinuousSystem.vectorField_autonomousTI]
+    exact (N.oneSidedLipschitz_univ (primalDualField E A b τ)).symm.trans_le (by
       exact_mod_cast oneSidedLipschitz_baseWeight_le_zero (A := A) (b := b) hτ
         (hE.differentiable (by norm_num)) hconv)
   -- a continuous field with `osL ≤ 0` is forward complete
-  have h := s'.isForwardCompleteOn_univ_of_oneSidedLipschitz_le (u := fun _ => ())
-    (b := fun _ => 0) (ContinuousSystem.continuous_uncurry_vectorField_of_timeInvariant
-      (fun _ _ => rfl) (e.continuous.comp (hFc.comp e.symm.continuous))).continuousOn
+  have h := s'.isForwardCompleteOn_univ_of_oneSidedLipschitz_le
+    (b := fun _ => 0) (ContinuousSystem.continuous_uncurry_vectorField_of_autonomousTI
+      (f := fun z => WithVectorNorm.of N (primalDualField E A b τ z.vec))
+      (e.continuous.comp (hFc.comp e.symm.continuous))).continuousOn
     continuousOn_const (fun t _ => hosL t) le_rfl
   exact (ContinuousSystem.isForwardCompleteOn_withVectorNorm_iff hF' (C := univ)).1
     fun t₁ x ht₁ hx _ => h t₁ x ht₁ hx (mem_univ _)
@@ -1344,7 +1347,6 @@ equations (8.21) and (8.22). -/
     \cref{lem:vectorNorm-weightedInner-le-sqrt-mul-of-le-smul}) gives the bound. -/)]
 theorem exists_weightedInner_sub_le_mul_exp_mul [FiniteDimensional ℝ X] [FiniteDimensional ℝ Λ]
     {xstar : X} {lamstar : Λ}
-    (hF : ∀ t z, s.F t z () = primalDualField E A b τ z)
     (hτ : 0 < τ)
     (hE : ContDiff ℝ 2 E)
     (hconv : ConvexOn ℝ univ E)
@@ -1355,7 +1357,8 @@ theorem exists_weightedInner_sub_le_mul_exp_mul [FiniteDimensional ℝ X] [Finit
     ∃ (P : WithLp 2 (X × Λ) →L[ℝ] WithLp 2 (X × Λ)) (_ : IsStrictlyPositive P),
       ∃ c > 0, ∃ δ > 0, ∀ a b' : ℝ, 0 < a →
         a • baseWeight τ ≤ P → P ≤ b' • baseWeight τ →
-        ∀ z : ℝ → WithLp 2 (X × Λ), s.IsTrajectoryOn (fun _ => ()) z (Ici 0) →
+        ∀ z : ℝ → WithLp 2 (X × Λ),
+          (ContinuousSystem.autonomousTI (primalDualField E A b τ)).IsTrajectoryOn z (Ici 0) →
           weightedInner (isStrictlyPositive_baseWeight hτ)
               (z 0 - WithLp.toLp 2 (xstar, lamstar)) ≤ δ →
           ∀ t ∈ Ici (0 : ℝ),
@@ -1465,9 +1468,10 @@ theorem exists_weightedInner_sub_le_mul_exp_mul [FiniteDimensional ℝ X] [Finit
     nlinarith [neg_abs_le ⟪(P w).fst, (fderiv ℝ (∇ E) z.fst - H) w.fst⟫,
       mul_le_mul_of_nonneg_right hηP (sq_nonneg ‖w‖), mul_le_mul_of_nonneg_left hpw hc₁.le]
   -- Demidovich in `‖·‖_P`: `osL_P ≤ -c₁ / 2` on `U`, so the system contracts there
-  have hcontr := ContinuousSystem.IsContractingOn.of_vectorNorm_oneSidedLipschitz_le (s := s)
-    (u := fun _ => ()) (C := U) (.of_forall fun t => by
-      rw [ContinuousSystem.vectorField_eq_of_timeInvariant hF]
+  have hcontr := ContinuousSystem.IsContractingOn.of_vectorNorm_oneSidedLipschitz_le
+    (s := ContinuousSystem.autonomousTI (primalDualField E A b τ)) (C := U)
+    (.of_forall fun t => by
+      rw [ContinuousSystem.vectorField_autonomousTI]
       exact (oneSidedLipschitz_weightedInner_le_iff_lmi
         (DF := fun z => saddleOperator τ A (fderiv ℝ (∇ E) z.fst)) hP _ hUo hUc
         fun z _ => hasFDerivAt_primalDualField ((hE₁.differentiable one_ne_zero) z.fst)
@@ -1480,7 +1484,7 @@ theorem exists_weightedInner_sub_le_mul_exp_mul [FiniteDimensional ℝ X] [Finit
     fun a b' ha haP hPb z hz hzδ t ht => ?_⟩
   -- the error in `‖·‖₀` does not increase (nonexpansivity), so `z` stays in `U` on `[0, t]`
   have hzt := hz.mono (show Icc 0 t ⊆ Ici 0 from Icc_subset_Ici_self)
-  have hdec := hzt.antitoneOn_vectorNorm_sub_of_oneSidedLipschitz_nonpos hF hosL₀ (mem_univ _)
+  have hdec := hzt.antitoneOn_vectorNorm_sub_of_oneSidedLipschitz_nonpos hosL₀ (mem_univ _)
     hFz fun _ _ => mem_univ _
   have hzU : MapsTo z (Icc 0 t) U := fun r hr =>
     (hdec ⟨le_rfl, ht⟩ hr hr.1).trans_lt (hzδ.trans_lt (half_lt_self hε))
@@ -1491,7 +1495,7 @@ theorem exists_weightedInner_sub_le_mul_exp_mul [FiniteDimensional ℝ X] [Finit
     · rw [← h0, mul_zero, Real.exp_zero, one_mul]
     simpa using hcontr 0 t ht₀ z _ (hz.mono Icc_subset_Ici_self)
       (ContinuousSystem.isTrajectoryOn_const fun t => by
-        rw [ContinuousSystem.vectorField_eq_of_timeInvariant hF, hFz])
+        rw [ContinuousSystem.vectorField_autonomousTI, hFz])
       hzU (fun _ _ => show N₀ (zstar - zstar) < ε by rw [sub_self, map_zero]; exact hε)
       t ⟨ht, le_rfl⟩
   -- the sandwich `√a ‖·‖₀ ≤ ‖·‖_P ≤ √b' ‖·‖₀`
@@ -1549,7 +1553,6 @@ theorem weightedInner_sub_le_linearExponentialDecay [FiniteDimensional ℝ X]
     [FiniteDimensional ℝ Λ] [Nontrivial Λ] {xstar : X} {lamstar : Λ}
     {P : WithLp 2 (X × Λ) →L[ℝ] WithLp 2 (X × Λ)} {c δ a b' ϑ : ℝ}
     {z : ℝ → WithLp 2 (X × Λ)}
-    (hF : ∀ t z, s.F t z () = primalDualField E A b τ z)
     (hτ : 0 < τ)
     (hE : ContDiff ℝ 2 E)
     (hconv : ConvexOn ℝ univ E)
@@ -1558,7 +1561,8 @@ theorem weightedInner_sub_le_linearExponentialDecay [FiniteDimensional ℝ X]
     (ha : 0 < a)
     (haP : a • baseWeight τ ≤ P)
     (hPb : P ≤ b' • baseWeight τ)
-    (hlocal : ∀ y : ℝ → WithLp 2 (X × Λ), s.IsTrajectoryOn (fun _ => ()) y (Ici 0) →
+    (hlocal : ∀ y : ℝ → WithLp 2 (X × Λ),
+      (ContinuousSystem.autonomousTI (primalDualField E A b τ)).IsTrajectoryOn y (Ici 0) →
       weightedInner (isStrictlyPositive_baseWeight hτ)
           (y 0 - WithLp.toLp 2 (xstar, lamstar)) ≤ δ →
       ∀ t ∈ Ici (0 : ℝ),
@@ -1568,7 +1572,7 @@ theorem weightedInner_sub_le_linearExponentialDecay [FiniteDimensional ℝ X]
             weightedInner (isStrictlyPositive_baseWeight hτ)
               (y 0 - WithLp.toLp 2 (xstar, lamstar)))
     (hϑ : ϑ ∈ Ioo (0 : ℝ) 1)
-    (hz : s.IsTrajectoryOn (fun _ => ()) z (Ici 0)) :
+    (hz : (ContinuousSystem.autonomousTI (primalDualField E A b τ)).IsTrajectoryOn z (Ici 0)) :
     ∀ t ∈ Ici (0 : ℝ),
       weightedInner (isStrictlyPositive_baseWeight hτ) (z t - WithLp.toLp 2 (xstar, lamstar)) ≤
         linearExponentialDecay (max (t - Real.log √(b' / a) / c) 0)
@@ -1584,9 +1588,9 @@ theorem weightedInner_sub_le_linearExponentialDecay [FiniteDimensional ℝ X]
   have hκ : 1 ≤ √(b' / a) := Real.one_le_sqrt.2 ((one_le_div ha).2 (by
     simp only [WithLp.toLp_fst, WithLp.toLp_snd, norm_zero] at h
     nlinarith))
-  exact hz.vectorNorm_sub_le_linearExponentialDecay_of_vectorNorm_sub_le_mul_exp_mul hF
+  exact hz.vectorNorm_sub_le_linearExponentialDecay_of_vectorNorm_sub_le_mul_exp_mul
     (oneSidedLipschitz_baseWeight_le_zero hτ (hE.differentiable (by norm_num)) hconv)
-    convex_univ (fun _ _ _ _ _ _ _ => mem_univ _) (isForwardCompleteOn_univ hF hτ hE hconv)
+    convex_univ (fun _ _ _ _ _ _ _ => mem_univ _) (isForwardCompleteOn_univ hτ hE hconv)
     (mem_univ _) hc hδ hκ (fun y hy _ => hlocal y hy) hϑ (mem_univ _)
 
 /-- **Global asymptotic stability of the KKT pair**: under the hypotheses of
@@ -1616,7 +1620,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 8.
     global asymptotic stability. -/)]
 theorem globallyAsymptoticallyStable_of_kkt [FiniteDimensional ℝ X] [FiniteDimensional ℝ Λ]
     {xstar : X} {lamstar : Λ}
-    (hF : ∀ t z, s.F t z () = primalDualField E A b τ z)
     (hτ : 0 < τ)
     (hE : ContDiff ℝ 2 E)
     (hconv : ConvexOn ℝ univ E)
@@ -1624,9 +1627,10 @@ theorem globallyAsymptoticallyStable_of_kkt [FiniteDimensional ℝ X] [FiniteDim
     (hkkt : ∇ E xstar + adjoint A lamstar = 0)
     (hfeas : A xstar = b)
     (hH : ∀ u ≠ 0, 0 < ⟪fderiv ℝ (∇ E) xstar u, u⟫) :
-    s.GloballyAsymptoticallyStable (WithLp.toLp 2 (xstar, lamstar)) := by
+    (ContinuousSystem.autonomousTI (primalDualField E A b τ)).GloballyAsymptoticallyStable
+      (WithLp.toLp 2 (xstar, lamstar)) := by
   obtain ⟨P, hP, c, hc, δ, hδ, hloc⟩ :=
-    exists_weightedInner_sub_le_mul_exp_mul hF hτ hE hconv hA hkkt hfeas hH
+    exists_weightedInner_sub_le_mul_exp_mul hτ hE hconv hA hkkt hfeas hH
   -- `a P₀ ⪯ P ⪯ b' P₀` for some `a, b' > 0`
   have hP₀ := isStrictlyPositive_baseWeight (X := X) (Λ := Λ) hτ
   obtain ⟨a, ha, haP⟩ := IsStrictlyPositive.exists_pos_smul_le hP
@@ -1635,9 +1639,9 @@ theorem globallyAsymptoticallyStable_of_kkt [FiniteDimensional ℝ X] [FiniteDim
     (nonneg_iff_isPositive.1 hP.nonneg).isSelfAdjoint
   -- the local estimate holds with the factor `max κ 1 ≥ 1`
   exact ContinuousSystem.globallyAsymptoticallyStableOn_of_vectorNorm_sub_le_mul_exp_mul
-    (κ := max √(b' / a) 1) hF
+    (κ := max √(b' / a) 1)
     (oneSidedLipschitz_baseWeight_le_zero hτ (hE.differentiable (by norm_num)) hconv) convex_univ
-    (fun _ _ _ _ _ _ _ => mem_univ _) (isForwardCompleteOn_univ hF hτ hE hconv) (mem_univ _) hc
+    (fun _ _ _ _ _ _ _ => mem_univ _) (isForwardCompleteOn_univ hτ hE hconv) (mem_univ _) hc
     hδ (le_max_right _ _) fun y hy _ hyδ t ht => (hloc a b' ha haP hPb y hy hyδ t ht).trans
       (mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right (le_max_left _ _)
         (Real.exp_pos _).le) (apply_nonneg _ _))
@@ -1939,7 +1943,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 8.
     \cref{ctds:thm:main-contractivity-result:ii:vectorNorm} with $C$ the whole space. -/)]
 theorem globallyExponentiallyStableWithRate [FiniteDimensional ℝ X] [FiniteDimensional ℝ Λ]
     {ν ℓ a_min : ℝ} {xstar : X} {lamstar : Λ}
-    (hF : ∀ t z, s.F t z () = primalDualField E A b τ z)
     (hτ : 0 < τ)
     (hE : Differentiable ℝ E)
     (hE₂ : Differentiable ℝ (∇ E))
@@ -1951,9 +1954,9 @@ theorem globallyExponentiallyStableWithRate [FiniteDimensional ℝ X] [FiniteDim
     (hA : a_min • (1 : Λ →L[ℝ] Λ) ≤ A ∘L adjoint A)
     (hkkt : ∇ E xstar + adjoint A lamstar = 0)
     (hfeas : A xstar = b) :
-    s.GloballyExponentiallyStableWithRate (WithLp.toLp 2 (xstar, lamstar))
-      (ν * a_min / (τ * ν * ℓ + 2 * a_min)) :=
-  ContinuousSystem.globallyExponentiallyStableWithRateOn_of_vectorNorm_oneSidedLipschitz_le hF
+    (ContinuousSystem.autonomousTI (primalDualField E A b τ)).GloballyExponentiallyStableWithRate
+      (WithLp.toLp 2 (xstar, lamstar)) (ν * a_min / (τ * ν * ℓ + 2 * a_min)) :=
+  ContinuousSystem.globallyExponentiallyStableWithRateOn_of_vectorNorm_oneSidedLipschitz_le
     (oneSidedLipschitz_saddleWeight_le hτ hE hE₂ hν hνℓ hν_hess hℓ_hess ha_min hA)
     (fun _ _ _ _ _ _ _ => mem_univ _) (mem_univ _)
     ((primalDualField_eq_zero_iff (hτ.ne') xstar lamstar).2 ⟨hkkt, hfeas⟩)
@@ -1981,7 +1984,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 8.
     trajectory on $[0, t]$ gives the bound. -/)]
 theorem weightedInner_sub_le_exp_mul [FiniteDimensional ℝ X] [FiniteDimensional ℝ Λ]
     {ν ℓ a_min : ℝ} {xstar : X} {lamstar : Λ} {z : ℝ → WithLp 2 (X × Λ)}
-    (hF : ∀ t z, s.F t z () = primalDualField E A b τ z)
     (hτ : 0 < τ)
     (hE : Differentiable ℝ E)
     (hE₂ : Differentiable ℝ (∇ E))
@@ -1993,7 +1995,7 @@ theorem weightedInner_sub_le_exp_mul [FiniteDimensional ℝ X] [FiniteDimensiona
     (hA : a_min • (1 : Λ →L[ℝ] Λ) ≤ A ∘L adjoint A)
     (hkkt : ∇ E xstar + adjoint A lamstar = 0)
     (hfeas : A xstar = b)
-    (hz : s.IsTrajectoryOn (fun _ => ()) z (Ici 0)) :
+    (hz : (ContinuousSystem.autonomousTI (primalDualField E A b τ)).IsTrajectoryOn z (Ici 0)) :
     ∀ t ∈ Ici (0 : ℝ),
       weightedInner (isStrictlyPositive_saddleWeight hτ hν hνℓ ha_min hA)
           (z t - WithLp.toLp 2 (xstar, lamstar)) ≤
@@ -2004,13 +2006,14 @@ theorem weightedInner_sub_le_exp_mul [FiniteDimensional ℝ X] [FiniteDimensiona
   rcases (mem_Ici.1 ht).eq_or_lt with rfl | ht₀
   · rw [mul_zero, Real.exp_zero, one_mul]
   -- the contraction bound in `‖·‖_P`, for `z` and the constant trajectory at the KKT pair
-  have hcontr := ContinuousSystem.IsContractingOn.of_vectorNorm_oneSidedLipschitz_le (s := s)
-    (u := fun _ => ()) (C := univ) (.of_forall fun t => by
-      rw [ContinuousSystem.vectorField_eq_of_timeInvariant hF]
+  have hcontr := ContinuousSystem.IsContractingOn.of_vectorNorm_oneSidedLipschitz_le
+    (s := ContinuousSystem.autonomousTI (primalDualField E A b τ)) (C := univ)
+    (.of_forall fun t => by
+      rw [ContinuousSystem.vectorField_autonomousTI]
       exact oneSidedLipschitz_saddleWeight_le hτ hE hE₂ hν hνℓ hν_hess hℓ_hess ha_min hA)
   have h := hcontr 0 t ht₀ z _ (hz.mono Icc_subset_Ici_self)
     (ContinuousSystem.isTrajectoryOn_const fun t => by
-      rw [ContinuousSystem.vectorField_eq_of_timeInvariant hF,
+      rw [ContinuousSystem.vectorField_autonomousTI,
         (primalDualField_eq_zero_iff (hτ.ne') xstar lamstar).2 ⟨hkkt, hfeas⟩])
     (fun _ _ => mem_univ _) (fun _ _ => mem_univ _) t ⟨ht, le_rfl⟩
   simpa using h
@@ -2094,18 +2097,19 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 8.1
   (proof := /-- The linear map $e(x, \lambda) = (x, \Pi \lambda)$ conjugates the two vector
     fields (\cref{lem:primalDual-fromBlocks-orthogonalProjectionOnto-primalDualField}); apply
     \cref{lem:continuousSystem-isTrajectoryOn-semiconj}. -/)]
-theorem isTrajectoryOn_rangeRestrict [FiniteDimensional ℝ Λ] {Y' : Type*}
-    {s' : ContinuousSystem (WithLp 2 (X × A.range)) Unit Y'} {z : ℝ → WithLp 2 (X × Λ)}
-    {I : Set ℝ}
-    (hF : ∀ t z, s.F t z () = primalDualField E A b τ z)
+theorem isTrajectoryOn_rangeRestrict [FiniteDimensional ℝ Λ]
+    {z : ℝ → WithLp 2 (X × Λ)} {I : Set ℝ}
     (hb : b ∈ A.range)
-    (hF' : ∀ t z, s'.F t z () = primalDualField E A.rangeRestrict ⟨b, hb⟩ τ z)
-    (hz : s.IsTrajectoryOn (fun _ => ()) z I) :
-    s'.IsTrajectoryOn (fun _ => ())
+    (hz : (ContinuousSystem.autonomousTI (primalDualField E A b τ)).IsTrajectoryOn z I) :
+    (ContinuousSystem.autonomousTI
+      (primalDualField E A.rangeRestrict ⟨b, hb⟩ τ)).IsTrajectoryOn
       (fun t => WithLp.toLp 2 ((z t).fst, A.range.orthogonalProjectionOnto (z t).snd)) I := by
-  have h := hz.semiconj (s' := s') (u' := fun _ => ())
+  have h := hz.semiconj
+    (s' := ContinuousSystem.autonomousTI (primalDualField E A.rangeRestrict ⟨b, hb⟩ τ))
     (fromBlocks 1 0 0 A.range.orthogonalProjectionOnto) 0 fun t w => by
-      rw [zero_add, hF', hF, fromBlocks_orthogonalProjectionOnto_primalDualField hb]
+      rw [zero_add, ContinuousSystem.vectorField_autonomousTI,
+        ContinuousSystem.vectorField_autonomousTI,
+        fromBlocks_orthogonalProjectionOnto_primalDualField hb]
   simpa using h
 
 /-- **The redundant component of the multiplier is constant**: for `b ∈ range A`, along every
@@ -2130,9 +2134,8 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 8.1
     \cref{lem:continuousSystem-isTrajectoryOn-map-eq-of-map-vectorField-eq-zero}. -/)]
 theorem starProjection_orthogonal_range_snd_eq [FiniteDimensional ℝ Λ]
     {z : ℝ → WithLp 2 (X × Λ)} {I : Set ℝ}
-    (hF : ∀ t z, s.F t z () = primalDualField E A b τ z)
     (hb : b ∈ A.range)
-    (hz : s.IsTrajectoryOn (fun _ => ()) z I)
+    (hz : (ContinuousSystem.autonomousTI (primalDualField E A b τ)).IsTrajectoryOn z I)
     {t₀ t : ℝ} (ht : t₀ ≤ t) (hI : Icc t₀ t ⊆ I) :
     A.rangeᗮ.starProjection (z t).snd = A.rangeᗮ.starProjection (z t₀).snd := by
   refine ext_inner_left ℝ fun v => ?_
@@ -2143,8 +2146,7 @@ theorem starProjection_orthogonal_range_snd_eq [FiniteDimensional ℝ Λ]
   have h := hz.map_eq_of_map_vectorField_eq_zero (ℓ := ℓ) (fun τ' w => by
     have hmem : τ⁻¹ • (A w.fst - b) ∈ A.range :=
       A.range.smul_mem _ (A.range.sub_mem (LinearMap.mem_range_self (A : X →ₗ[ℝ] Λ) _) hb)
-    simp [ℓ, ContinuousSystem.vectorField_apply, hF, primalDualField,
-      Submodule.starProjection_orthogonal_apply_eq_zero hmem]) ht hI
+    simp [ℓ, primalDualField, Submodule.starProjection_orthogonal_apply_eq_zero hmem]) ht hI
   simpa [ℓ] using h
 
 /-- **A multiplier exists for every constraint operator**: if `x⋆` minimizes `E` on
@@ -2261,7 +2263,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 8.1
     (\cref{ctds:rem:primal-dual-redundant:reduction}). -/)]
 theorem exists_norm_le_exp_of_smul_starProjection_le [FiniteDimensional ℝ X]
     [FiniteDimensional ℝ Λ] {ν ℓ a : ℝ} {xstar : X} {lamstar : Λ}
-    (hF : ∀ t z, s.F t z () = primalDualField E A b τ z)
     (hτ : 0 < τ)
     (hE : Differentiable ℝ E)
     (hE₂ : Differentiable ℝ (∇ E))
@@ -2273,27 +2274,26 @@ theorem exists_norm_le_exp_of_smul_starProjection_le [FiniteDimensional ℝ X]
     (hA : a • A.range.starProjection ≤ A ∘L adjoint A)
     (hkkt : ∇ E xstar + adjoint A lamstar = 0)
     (hfeas : A xstar = b) :
-    ∃ k > (0 : ℝ), ∀ z : ℝ → WithLp 2 (X × Λ), s.IsTrajectoryOn (fun _ => ()) z (Ici 0) →
+    ∃ k > (0 : ℝ), ∀ z : ℝ → WithLp 2 (X × Λ),
+      (ContinuousSystem.autonomousTI (primalDualField E A b τ)).IsTrajectoryOn z (Ici 0) →
       ∀ t, 0 ≤ t →
         ‖WithLp.toLp 2 ((z t).fst - xstar, A.range.orthogonalProjectionOnto ((z t).snd - lamstar))‖
           ≤ k * ‖WithLp.toLp 2 ((z 0).fst - xstar,
               A.range.orthogonalProjectionOnto ((z 0).snd - lamstar))‖ *
             Real.exp (-(ν * a / (τ * ν * ℓ + 2 * a)) * t) := by
   have hb : b ∈ A.range := hfeas ▸ LinearMap.mem_range_self (A : X →ₗ[ℝ] Λ) xstar
-  -- the reduced flow, for the range restriction of `A`
-  set s' : ContinuousSystem (WithLp 2 (X × A.range)) Unit Unit :=
-    ContinuousSystem.timeInvariant (fun z _ => primalDualField E A.rangeRestrict ⟨b, hb⟩ τ z)
-      fun _ _ => ()
+  -- the KKT pair of the reduced flow, for the range restriction of `A`
   have hkkt' : ∇ E xstar + adjoint A.rangeRestrict (A.range.orthogonalProjectionOnto lamstar) =
       0 := by
     rw [adjoint_rangeRestrict_apply]
     exact hkkt
-  obtain ⟨k, hk0, hk⟩ := globallyExponentiallyStableWithRate (s := s') (fun _ _ => rfl) hτ hE hE₂
-    hν hνℓ hν_hess hℓ_hess ha (smul_one_le_rangeRestrict_comp_adjoint hA) hkkt'
+  obtain ⟨k, hk0, hk⟩ := globallyExponentiallyStableWithRate (A := A.rangeRestrict)
+    (b := ⟨b, hb⟩) hτ hE hE₂ hν hνℓ hν_hess hℓ_hess ha
+    (smul_one_le_rangeRestrict_comp_adjoint hA) hkkt'
     (Subtype.ext hfeas : A.rangeRestrict xstar = ⟨b, hb⟩)
   refine ⟨k, hk0, fun z hz t ht => ?_⟩
-  have h := hk 0 le_rfl t _ ((isTrajectoryOn_rangeRestrict (s' := s') hF hb (fun _ _ => rfl)
-    hz).mono Icc_subset_Ici_self) (mem_univ _) t ⟨ht, le_rfl⟩
+  have h := hk 0 le_rfl t _ ((isTrajectoryOn_rangeRestrict hb hz).mono Icc_subset_Ici_self)
+    (mem_univ _) t ⟨ht, le_rfl⟩
   simpa [map_sub, ← WithLp.toLp_sub] using h
 
 /-- **Convergence of the primal variable with redundant constraints**: under the hypotheses of
@@ -2313,7 +2313,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 8.1
     \le k\, C\, e^{-c t} \to 0$ (\cref{ctds:rem:primal-dual-redundant:exponential}). -/)]
 theorem tendsto_fst_of_smul_starProjection_le [FiniteDimensional ℝ X] [FiniteDimensional ℝ Λ]
     {ν ℓ a : ℝ} {xstar : X} {lamstar : Λ} {z : ℝ → WithLp 2 (X × Λ)}
-    (hF : ∀ t z, s.F t z () = primalDualField E A b τ z)
     (hτ : 0 < τ)
     (hE : Differentiable ℝ E)
     (hE₂ : Differentiable ℝ (∇ E))
@@ -2325,9 +2324,9 @@ theorem tendsto_fst_of_smul_starProjection_le [FiniteDimensional ℝ X] [FiniteD
     (hA : a • A.range.starProjection ≤ A ∘L adjoint A)
     (hkkt : ∇ E xstar + adjoint A lamstar = 0)
     (hfeas : A xstar = b)
-    (hz : s.IsTrajectoryOn (fun _ => ()) z (Ici 0)) :
+    (hz : (ContinuousSystem.autonomousTI (primalDualField E A b τ)).IsTrajectoryOn z (Ici 0)) :
     Tendsto (fun t => (z t).fst) atTop (𝓝 xstar) := by
-  obtain ⟨k, -, hk⟩ := exists_norm_le_exp_of_smul_starProjection_le hF hτ hE hE₂ hν hνℓ hν_hess
+  obtain ⟨k, -, hk⟩ := exists_norm_le_exp_of_smul_starProjection_le hτ hE hE₂ hν hνℓ hν_hess
     hℓ_hess ha hA hkkt hfeas
   set c := ν * a / (τ * ν * ℓ + 2 * a)
   have hc : 0 < c := by
@@ -2366,7 +2365,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 8.1
     (\cref{ctds:rem:primal-dual-redundant:exponential}). -/)]
 theorem tendsto_snd_of_smul_starProjection_le [FiniteDimensional ℝ X] [FiniteDimensional ℝ Λ]
     {ν ℓ a : ℝ} {xstar : X} {lamstar : Λ} {z : ℝ → WithLp 2 (X × Λ)}
-    (hF : ∀ t z, s.F t z () = primalDualField E A b τ z)
     (hτ : 0 < τ)
     (hE : Differentiable ℝ E)
     (hE₂ : Differentiable ℝ (∇ E))
@@ -2378,11 +2376,11 @@ theorem tendsto_snd_of_smul_starProjection_le [FiniteDimensional ℝ X] [FiniteD
     (hA : a • A.range.starProjection ≤ A ∘L adjoint A)
     (hkkt : ∇ E xstar + adjoint A lamstar = 0)
     (hfeas : A xstar = b)
-    (hz : s.IsTrajectoryOn (fun _ => ()) z (Ici 0)) :
+    (hz : (ContinuousSystem.autonomousTI (primalDualField E A b τ)).IsTrajectoryOn z (Ici 0)) :
     Tendsto (fun t => (z t).snd) atTop
       (𝓝 (A.range.starProjection lamstar + A.rangeᗮ.starProjection (z 0).snd)) := by
   have hb : b ∈ A.range := hfeas ▸ LinearMap.mem_range_self (A : X →ₗ[ℝ] Λ) xstar
-  obtain ⟨k, -, hk⟩ := exists_norm_le_exp_of_smul_starProjection_le hF hτ hE hE₂ hν hνℓ hν_hess
+  obtain ⟨k, -, hk⟩ := exists_norm_le_exp_of_smul_starProjection_le hτ hE hE₂ hν hνℓ hν_hess
     hℓ_hess ha hA hkkt hfeas
   set c := ν * a / (τ * ν * ℓ + 2 * a)
   have hc : 0 < c := by
@@ -2397,7 +2395,7 @@ theorem tendsto_snd_of_smul_starProjection_le [FiniteDimensional ℝ X] [FiniteD
   refine squeeze_zero' (Eventually.of_forall fun _ => norm_nonneg _) ?_ hlim
   filter_upwards [eventually_ge_atTop 0] with t ht
   -- `λ(t) = Π λ(t) + Π⊥ λ(t)`, and `Π⊥ λ(t) = Π⊥ λ(0)`
-  have hcons := starProjection_orthogonal_range_snd_eq hF hb hz ht Icc_subset_Ici_self
+  have hcons := starProjection_orthogonal_range_snd_eq hb hz ht Icc_subset_Ici_self
   have heq : (z t).snd - (A.range.starProjection lamstar + A.rangeᗮ.starProjection (z 0).snd) =
       ((A.range.orthogonalProjectionOnto ((z t).snd - lamstar) : A.range) : Λ) := by
     rw [← hcons, map_sub, Submodule.coe_sub, ← Submodule.starProjection_apply,
@@ -2680,7 +2678,7 @@ namespace PrimalDual
 open ContinuousLinearMap Filter Matrix Topology VectorNorm
 open scoped Gradient RealInnerProductSpace MatrixOrder
 
-variable {ι κ V Y : Type*} [Fintype ι] [Fintype κ]
+variable {ι κ V : Type*} [Fintype ι] [Fintype κ]
   [NormedAddCommGroup V] [InnerProductSpace ℝ V] [FiniteDimensional ℝ V]
 
 /-- **The consensus constraint of a tree is well conditioned**: for `B` with zero column sums and
@@ -2800,10 +2798,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 8.
     $\|x_i(t) - x^\star\| \le \|(x(t), \lambda(t)) - (\bar x, \lambda^\star)\| \to 0$. -/)]
 theorem tendsto_fst_apply_kroneckerOneCLM {B : Matrix ι κ ℝ} {E : ι → V → ℝ} {ν ℓ τ : ℝ}
     {xstar : V}
-    {s : ContinuousSystem (WithLp 2 (PiLp 2 (fun _ : ι => V) × PiLp 2 (fun _ : κ => V))) Unit Y}
     {z : ℝ → WithLp 2 (PiLp 2 (fun _ : ι => V) × PiLp 2 (fun _ : κ => V))}
-    (hF : ∀ t z, s.F t z () = primalDualField (fun x : PiLp 2 (fun _ : ι => V) => ∑ i, E i (x i))
-      (kroneckerOneCLM Bᵀ V) 0 τ z)
     (hB1 : ∀ j, ∑ i, B i j = 0)
     (hB : Function.Injective B.mulVec)
     (hconn : 0 < algebraicConnectivity (B * Bᵀ))
@@ -2815,7 +2810,9 @@ theorem tendsto_fst_apply_kroneckerOneCLM {B : Matrix ι κ ℝ} {E : ι → V �
     (hν_hess : ∀ i y u, ν * ‖u‖ ^ 2 ≤ ⟪fderiv ℝ (∇ (E i)) y u, u⟫)
     (hℓ_hess : ∀ i y u, ⟪fderiv ℝ (∇ (E i)) y u, u⟫ ≤ ℓ * ‖u‖ ^ 2)
     (hmin : IsMinOn (fun y => ∑ i, E i y) Set.univ xstar)
-    (hz : s.IsTrajectoryOn (fun _ => ()) z (Set.Ici 0))
+    (hz : (ContinuousSystem.autonomousTI (primalDualField
+      (fun x : PiLp 2 (fun _ : ι => V) => ∑ i, E i (x i))
+      (kroneckerOneCLM Bᵀ V) 0 τ)).IsTrajectoryOn z (Set.Ici 0))
     (i : ι) :
     Tendsto (fun t => (z t).fst i) atTop (𝓝 xstar) := by
   classical
@@ -2850,7 +2847,7 @@ theorem tendsto_fst_apply_kroneckerOneCLM {B : Matrix ι κ ℝ} {E : ι → V �
   obtain ⟨lamstar, hkkt, -⟩ :=
     existsUnique_gradient_add_adjoint_eq_zero (hEs xbar) hsurj hfeas hmin'
   -- the KKT pair is globally exponentially stable
-  obtain ⟨k, -, hk⟩ := globallyExponentiallyStableWithRate (s := s) hF hτ hEs hEs₂ hν hνℓ hν' hℓ'
+  obtain ⟨k, -, hk⟩ := globallyExponentiallyStableWithRate hτ hEs hEs₂ hν hνℓ hν' hℓ'
     hconn hA hkkt hfeas
   set c := ν * algebraicConnectivity (B * Bᵀ) / (τ * ν * ℓ + 2 * algebraicConnectivity (B * Bᵀ))
   have hℓ : 0 < ℓ := hν.trans_le hνℓ
@@ -3075,10 +3072,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 8.
     (\cref{ctds:rem:primal-dual-redundant:primal}), and $x_i(t) \to x^\star$ for each $i$. -/)]
 theorem tendsto_fst_apply_kroneckerOneCLM_laplacian {L : Matrix ι ι ℝ} {E : ι → V → ℝ}
     {ν ℓ τ : ℝ} {xstar : V}
-    {s : ContinuousSystem (WithLp 2 (PiLp 2 (fun _ : ι => V) × PiLp 2 (fun _ : ι => V))) Unit Y}
     {z : ℝ → WithLp 2 (PiLp 2 (fun _ : ι => V) × PiLp 2 (fun _ : ι => V))}
-    (hF : ∀ t z, s.F t z () = primalDualField (fun x : PiLp 2 (fun _ : ι => V) => ∑ i, E i (x i))
-      (kroneckerOneCLM L V) 0 τ z)
     (hL : Lᵀ = L)
     (hL1 : ∀ i, ∑ j, L i j = 0)
     (hconn : 0 < algebraicConnectivity L)
@@ -3090,7 +3084,9 @@ theorem tendsto_fst_apply_kroneckerOneCLM_laplacian {L : Matrix ι ι ℝ} {E : 
     (hν_hess : ∀ i y u, ν * ‖u‖ ^ 2 ≤ ⟪fderiv ℝ (∇ (E i)) y u, u⟫)
     (hℓ_hess : ∀ i y u, ⟪fderiv ℝ (∇ (E i)) y u, u⟫ ≤ ℓ * ‖u‖ ^ 2)
     (hmin : IsMinOn (fun y => ∑ i, E i y) Set.univ xstar)
-    (hz : s.IsTrajectoryOn (fun _ => ()) z (Set.Ici 0))
+    (hz : (ContinuousSystem.autonomousTI (primalDualField
+      (fun x : PiLp 2 (fun _ : ι => V) => ∑ i, E i (x i))
+      (kroneckerOneCLM L V) 0 τ)).IsTrajectoryOn z (Set.Ici 0))
     (i : ι) :
     Tendsto (fun t => (z t).fst i) atTop (𝓝 xstar) := by
   have hEs : Differentiable ℝ (fun x : PiLp 2 (fun _ : ι => V) => ∑ i, E i (x i)) :=
@@ -3100,7 +3096,7 @@ theorem tendsto_fst_apply_kroneckerOneCLM_laplacian {L : Matrix ι ι ℝ} {E : 
     simp [← Finset.sum_smul, hL1]
   obtain ⟨lamstar, hkkt⟩ := exists_gradient_add_adjoint_kroneckerOneCLM_eq_zero hL1 hconn hE hmin
   -- the stacked state converges to the consensus point
-  have h := tendsto_fst_of_smul_starProjection_le hF hτ hEs
+  have h := tendsto_fst_of_smul_starProjection_le hτ hEs
     (fun x => (hasFDerivAt_gradient_piLp_sum hE hE₂ x).differentiableAt) hν hνℓ
     (fun x u => by
       rw [inner_fderiv_gradient_piLp_sum hE hE₂, PiLp.norm_sq_eq_of_L2, Finset.mul_sum]
@@ -3136,11 +3132,10 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 8.
     \cref{lem:continuousSystem-isTrajectoryOn-map-eq-of-map-vectorField-eq-zero}. -/)]
 theorem sum_snd_eq_of_kroneckerOneCLM {L : Matrix ι ι ℝ} {E : PiLp 2 (fun _ : ι => V) → ℝ}
     {τ : ℝ}
-    {s : ContinuousSystem (WithLp 2 (PiLp 2 (fun _ : ι => V) × PiLp 2 (fun _ : ι => V))) Unit Y}
     {z : ℝ → WithLp 2 (PiLp 2 (fun _ : ι => V) × PiLp 2 (fun _ : ι => V))} {I : Set ℝ}
-    (hF : ∀ t z, s.F t z () = primalDualField E (kroneckerOneCLM L V) 0 τ z)
     (hL1 : ∀ j, ∑ i, L i j = 0)
-    (hz : s.IsTrajectoryOn (fun _ => ()) z I)
+    (hz : (ContinuousSystem.autonomousTI
+      (primalDualField E (kroneckerOneCLM L V) 0 τ)).IsTrajectoryOn z I)
     {t₀ t : ℝ} (ht : t₀ ≤ t) (hI : Set.Icc t₀ t ⊆ I) :
     ∑ i, (z t).snd i = ∑ i, (z t₀).snd i := by
   refine ext_inner_left ℝ fun v => ?_
@@ -3150,7 +3145,7 @@ theorem sum_snd_eq_of_kroneckerOneCLM {L : Matrix ι ι ℝ} {E : PiLp 2 (fun _ 
       ContinuousLinearMap.snd ℝ _ _ ∘L
         (WithLp.prodContinuousLinearEquiv 2 ℝ _ _).toContinuousLinearMap
   have h := hz.map_eq_of_map_vectorField_eq_zero (ℓ := ℓ) (fun τ' w => by
-    simp only [ContinuousSystem.vectorField_apply, hF, primalDualField, sub_zero,
+    simp only [ContinuousSystem.vectorField_autonomousTI, primalDualField, sub_zero,
       ContinuousLinearMap.comp_apply, ContinuousLinearEquiv.coe_coe,
       WithLp.prodContinuousLinearEquiv_apply, coe_snd', map_smul, sum_apply, PiLp.proj_apply,
       kroneckerOneCLM_apply, map_sum, coe_innerSL_apply, smul_eq_mul, mul_eq_zero, inv_eq_zero, ℓ]
@@ -3182,10 +3177,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 8.
     (\cref{ctds:rem:primal-dual-redundant:dual}). -/)]
 theorem exists_tendsto_snd_kroneckerOneCLM {L : Matrix ι ι ℝ} {E : ι → V → ℝ}
     {ν ℓ τ : ℝ} {xstar : V}
-    {s : ContinuousSystem (WithLp 2 (PiLp 2 (fun _ : ι => V) × PiLp 2 (fun _ : ι => V))) Unit Y}
     {z : ℝ → WithLp 2 (PiLp 2 (fun _ : ι => V) × PiLp 2 (fun _ : ι => V))}
-    (hF : ∀ t z, s.F t z () = primalDualField (fun x : PiLp 2 (fun _ : ι => V) => ∑ i, E i (x i))
-      (kroneckerOneCLM L V) 0 τ z)
     (hL : Lᵀ = L)
     (hL1 : ∀ i, ∑ j, L i j = 0)
     (hconn : 0 < algebraicConnectivity L)
@@ -3197,7 +3189,9 @@ theorem exists_tendsto_snd_kroneckerOneCLM {L : Matrix ι ι ℝ} {E : ι → V 
     (hν_hess : ∀ i y u, ν * ‖u‖ ^ 2 ≤ ⟪fderiv ℝ (∇ (E i)) y u, u⟫)
     (hℓ_hess : ∀ i y u, ⟪fderiv ℝ (∇ (E i)) y u, u⟫ ≤ ℓ * ‖u‖ ^ 2)
     (hmin : IsMinOn (fun y => ∑ i, E i y) Set.univ xstar)
-    (hz : s.IsTrajectoryOn (fun _ => ()) z (Set.Ici 0)) :
+    (hz : (ContinuousSystem.autonomousTI (primalDualField
+      (fun x : PiLp 2 (fun _ : ι => V) => ∑ i, E i (x i))
+      (kroneckerOneCLM L V) 0 τ)).IsTrajectoryOn z (Set.Ici 0)) :
     ∃ lam, Tendsto (fun t => (z t).snd) atTop (𝓝 lam) := by
   have hEs : Differentiable ℝ (fun x : PiLp 2 (fun _ : ι => V) => ∑ i, E i (x i)) :=
     Differentiable.fun_sum fun i _ => (hE i).comp (PiLp.proj 2 (fun _ : ι => V) i).differentiable
@@ -3205,7 +3199,7 @@ theorem exists_tendsto_snd_kroneckerOneCLM {L : Matrix ι ι ℝ} {E : ι → V 
     ext i
     simp [← Finset.sum_smul, hL1]
   obtain ⟨lamstar, hkkt⟩ := exists_gradient_add_adjoint_kroneckerOneCLM_eq_zero hL1 hconn hE hmin
-  exact ⟨_, tendsto_snd_of_smul_starProjection_le hF hτ hEs
+  exact ⟨_, tendsto_snd_of_smul_starProjection_le hτ hEs
     (fun x => (hasFDerivAt_gradient_piLp_sum hE hE₂ x).differentiableAt) hν hνℓ
     (fun x u => by
       rw [inner_fderiv_gradient_piLp_sum hE hE₂, PiLp.norm_sq_eq_of_L2, Finset.mul_sum]

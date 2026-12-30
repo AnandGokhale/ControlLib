@@ -25,9 +25,9 @@ private def positiveRegion : Set State := coordinate ⁻¹' Ioi 0
 /-- The unit vector giving constant rightward velocity. -/
 private def velocity : State := PiLp.single 2 0 1
 
-/-- The input-free time-invariant system with constant rightward velocity and unit output. -/
-private def rightwardSystem : ContinuousSystem State Unit Unit :=
-  ContinuousSystem.timeInvariant (fun _ _ ↦ velocity) (fun _ _ ↦ ())
+/-- The time-invariant system with no controls and constant rightward velocity. -/
+private def rightwardSystem : ContinuousSystem State Unit :=
+  ContinuousSystem.autonomousTI (fun _ ↦ velocity)
 
 /-- The coordinate projection is surjective. -/
 private theorem coordinate_surjective : Function.Surjective coordinate := by
@@ -61,12 +61,11 @@ private theorem rightward_certificate :
   · intro t _ x _ _
     rw [ContinuousSystem.lieDerivative, lieDerivative_const coordinate.differentiableAt,
       coordinate.fderiv]
-    norm_num [rightwardSystem, ContinuousSystem.timeInvariant, coordinate, velocity]
+    norm_num [rightwardSystem, ContinuousSystem.autonomousTI, coordinate, velocity]
 
 /-- The geometric criterion proves instability at a base point that is not an equilibrium. -/
 private theorem rightward_unstable_at_zero : rightwardSystem.Unstable 0 := by
-  exact ContinuousSystem.unstable_of_geometric_chetaev (fun _ _ ↦ rfl)
-    contDiff_const rightward_certificate
+  exact ContinuousSystem.unstable_of_geometric_chetaev contDiff_const rightward_certificate
 
 /-- The result negates `Stable`, so it also rules out the stronger `UniformlyStable` predicate. -/
 private theorem rightward_not_uniformlyStable : ¬ rightwardSystem.UniformlyStable 0 := by
@@ -74,10 +73,10 @@ private theorem rightward_not_uniformlyStable : ¬ rightwardSystem.UniformlyStab
   exact rightward_unstable_at_zero h.stable
 
 /-- The velocity at zero is nonzero, so the preceding example cannot use an equilibrium premise. -/
-private theorem rightward_not_equilibrium (t : ℝ) : rightwardSystem.F t 0 () ≠ 0 := by
+private theorem rightward_not_equilibrium (t : ℝ) : rightwardSystem.vectorField t 0 ≠ 0 := by
   intro h
   have hcoordinate := congrArg coordinate h
-  norm_num [rightwardSystem, ContinuousSystem.timeInvariant, coordinate, velocity] at hcoordinate
+  norm_num [rightwardSystem, ContinuousSystem.autonomousTI, coordinate, velocity] at hcoordinate
 
 #print axioms rightward_unstable_at_zero
 #print axioms rightward_not_uniformlyStable

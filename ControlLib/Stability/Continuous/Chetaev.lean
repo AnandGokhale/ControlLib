@@ -21,10 +21,10 @@ The geometric criterion retains a cutoff solution in a positive region and uses 
 Lie-derivative minimum on a compact superlevel to force escape. The exponential criterion
 is its corollary on the region `{V > 0}`.
 
-Both conclude `s.Unstable`, the negation of `s.Stable`, rather than only failure of
-`s.UniformlyStable`. Escape at initial time zero contradicts even a stability radius
-depending on initial time. Neither theorem assumes an equilibrium or forward completeness.
-The state equation is time-invariant (`s.F t x () = f x`); no condition on output is imposed.
+Both are about the system `ẋ = f(x)`, `autonomousTI f`, and conclude that it is `Unstable`, the
+negation of `Stable`, rather than only failure of `UniformlyStable`. Escape at initial time zero
+contradicts even a stability radius depending on initial time. Neither theorem assumes an
+equilibrium or forward completeness.
 
 Reference: Khalil, *Nonlinear Systems*, 3rd ed. (Prentice Hall, 2002), Chetaev's theorem,
 for the positive-superlevel escape method.
@@ -69,12 +69,12 @@ private theorem exists_cutoff_forward_segment
     simpa [Metric.mem_closedBall, dist_eq_norm] using hball
   simpa [g, hb_one] using hφg t ht
 
-/-- For an input-free system with `s.F t x () = f x` and continuous `f`, cutoff curves starting
-arbitrarily close to the base point and reaching a fixed positive radius imply `s.Unstable x_eq`.
+/-- For the system `ẋ = f(x)` with `f` continuous, cutoff curves starting arbitrarily close to the
+base point `x_eq` and reaching a fixed positive radius imply that `x_eq` is unstable.
 
 Restrict to the first sphere hit to obtain a system trajectory on `[0, τ]`. -/
-private theorem unstable_of_cutoff_segment_escape {Y : Type*} {s : ContinuousSystem E Unit Y}
-    {f : E → E} (hf : Continuous f) (hF : ∀ t x, s.F t x () = f x) {x_eq : E} {ρ : ℝ}
+private theorem unstable_of_cutoff_segment_escape
+    {f : E → E} (hf : Continuous f) {x_eq : E} {ρ : ℝ}
     (hρ : 0 < ρ)
     (hsegments : ∀ δ > 0, ∃ (T : ℝ) (φ : ℝ → E) (t : ℝ),
       ‖φ 0 - x_eq‖ < min δ ρ ∧
@@ -82,7 +82,7 @@ private theorem unstable_of_cutoff_segment_escape {Y : Type*} {s : ContinuousSys
       (∀ s ∈ Icc (0 : ℝ) T, ‖φ s - x_eq‖ ≤ ρ →
         HasDerivWithinAt φ (f (φ s)) (Icc 0 T) s) ∧
       t ∈ Icc (0 : ℝ) T ∧ ρ ≤ ‖φ t - x_eq‖) :
-    s.Unstable x_eq := by
+    (autonomousTI f).Unstable x_eq := by
   apply ContinuousSystem.unstable_of_escape hρ
   intro δ hδ
   obtain ⟨T, φ, t₁, hφ0, hφcont, hφderiv, ht₁, hfar⟩ := hsegments δ hδ
@@ -90,11 +90,11 @@ private theorem unstable_of_cutoff_segment_escape {Y : Type*} {s : ContinuousSys
   have hφ0ρ : ‖φ 0 - x_eq‖ < ρ := hφ0.trans_le (min_le_right _ _)
   obtain ⟨τ, hτT, hτeq, hstay⟩ :=
     exists_first_sphere_hit hφcont hφ0ρ ht₁ hfar
-  have hφf : s.IsTrajectoryOn (fun _ => ()) φ (Icc 0 τ) :=
-    (isTrajectoryOn_iff_isIntegralCurveOn_of_continuous (s := s) (u := fun _ => ())
-      (continuous_uncurry_vectorField_of_timeInvariant hF hf) ordConnected_Icc).2
+  have hφf : (autonomousTI f).IsTrajectoryOn φ (Icc 0 τ) :=
+    (isTrajectoryOn_iff_isIntegralCurveOn_of_continuous
+      (continuous_uncurry_vectorField_of_autonomousTI hf) ordConnected_Icc).2
       fun t ht => by
-        rw [ContinuousSystem.vectorField_apply, hF]
+        rw [vectorField_autonomousTI]
         exact (hφderiv t ⟨ht.1, ht.2.trans hτT.2⟩ (hstay t ht)).mono
           (Icc_subset_Icc_right hτT.2)
   exact ⟨τ, φ, τ, hφf, hφ0δ, ⟨hτT.1, le_rfl⟩, hτeq.ge⟩
@@ -321,27 +321,27 @@ private theorem exists_cutoff_segment_reaching_radius_of_geometric_chetaev
       field_simp
     linarith
 
-/-- A Chetaev certificate on a fixed closed ball implies instability for an input-free
-system with globally `C¹`, time-independent state equation `f`.
+/-- A Chetaev certificate on a fixed closed ball implies instability for the system `ẋ = f(x)` with
+`f` globally `C¹`.
 
 Reference: Khalil, *Nonlinear Systems*, 3rd ed., Chetaev's theorem, for the
 positive-superlevel escape argument. -/
 @[blueprint "thm:continuousSystem-geometric-chetaev-unstable"
   (title := "Geometric Chetaev instability criterion")
-  (statement := /-- For an input-free system $\dot x=f(x)$ with $f$ globally $C^1$,
-    a Chetaev certificate at $x_{\rm eq}$ (\cref{def:continuousSystem-isChetaevFunction})
-    implies instability (\cref{def:continuousSystem-unstable}).
+  (statement := /-- For the system $\dot x=f(x)$ (\cref{def:continuousSystem-autonomousTI}) with
+    $f$ globally $C^1$, a Chetaev certificate at $x_{\rm eq}$
+    (\cref{def:continuousSystem-isChetaevFunction}) implies instability
+    (\cref{def:continuousSystem-unstable}).
 
     Reference: Khalil, \emph{Nonlinear Systems}, 3rd ed., Chetaev's theorem. -/)
   (proof := /-- Choose a positive seed near the boundary point and continue a cutoff curve.
     Boundary vanishing retains it in the region. The Lie derivative has a positive minimum
     on its compact superlevel, forcing growth beyond the ball's certificate ceiling. -/)]
-theorem unstable_of_geometric_chetaev {Y : Type*} {s : ContinuousSystem E Unit Y}
-    {f : E → E} (hF : ∀ t x, s.F t x () = f x)
-    {V : E → ℝ} {x_eq : E} {D : Set E} {ρ : ℝ}
-    (hf : ContDiff ℝ 1 f) (hC : s.IsChetaevFunction V x_eq D ρ) :
-    s.Unstable x_eq := by
-  apply unstable_of_cutoff_segment_escape hf.continuous hF hC.hradius
+theorem unstable_of_geometric_chetaev
+    {f : E → E} {V : E → ℝ} {x_eq : E} {D : Set E} {ρ : ℝ}
+    (hf : ContDiff ℝ 1 f) (hC : (autonomousTI f).IsChetaevFunction V x_eq D ρ) :
+    (autonomousTI f).Unstable x_eq := by
+  apply unstable_of_cutoff_segment_escape hf.continuous hC.hradius
   intro δ hδ
   have hmin : 0 < min δ ρ := lt_min hδ hC.hradius
   obtain ⟨x₀, hx₀D, hdist⟩ :=
@@ -355,8 +355,8 @@ theorem unstable_of_geometric_chetaev {Y : Type*} {s : ContinuousSystem E Unit Y
       0 < fderiv ℝ V x (f x) := by
     intro x hxD hx_ball
     have hpositive := hC.hLie_pos 0 le_rfl x hxD hx_ball
-    simpa only [s.lieDerivative_eq_fderiv _ (hC.hV_c1.differentiable one_ne_zero x), hF]
-      using hpositive
+    simpa only [(autonomousTI f).lieDerivative_eq_fderiv
+      (hC.hV_c1.differentiable one_ne_zero x), vectorField_autonomousTI] using hpositive
   obtain ⟨T, φ, t, hφ0, hφcont, hφderiv, ht, hfar⟩ :=
     exists_cutoff_segment_reaching_radius_of_geometric_chetaev hf hC.hV_c1
       hC.hD_open hC.hradius hx₀D hx₀ρ hVx₀ hC.hboundary_zero hLie_pos
@@ -378,8 +378,8 @@ Reference: Khalil, *Nonlinear Systems*, 3rd ed., Chetaev's theorem. -/
     base point, and its Lie derivative satisfies $\dot V\geq 2\alpha V$ there
     for some $\alpha>0$.
     Then the base point is unstable
-    (\cref{def:continuousSystem-unstable}) for any system whose state equation is
-    $\dot x = f(x)$.
+    (\cref{def:continuousSystem-unstable}) for the system $\dot x = f(x)$
+    (\cref{def:continuousSystem-autonomousTI}).
 
     Reference: Khalil, \emph{Nonlinear Systems}, 3rd ed. (Prentice Hall, 2002),
     Chetaev's theorem, for the method; this quantitative variant is not its statement.
@@ -388,8 +388,8 @@ Reference: Khalil, *Nonlinear Systems*, 3rd ed., Chetaev's theorem. -/
     the nearby positive seeds put $x_{\rm eq}$ in its closure. Continuity makes $V=0$
     on $\partial D$, and $\dot V\ge 2\alpha V>0$ in $D$ within the ball.
     Apply \cref{thm:continuousSystem-geometric-chetaev-unstable}. -/)]
-theorem unstable_of_exponential_chetaev {Y : Type*} {s : ContinuousSystem E Unit Y}
-    {f : E → E} (hF : ∀ t x, s.F t x () = f x) {V : E → ℝ} {x_eq : E}
+theorem unstable_of_exponential_chetaev
+    {f : E → E} {V : E → ℝ} {x_eq : E}
     (hf : ContDiff ℝ 1 f) (hV : ContDiff ℝ 1 V)
     {ρ α C : ℝ} (hρ : 0 < ρ) (hα : 0 < α) (hC : 0 ≤ C)
     (hbound : ∀ x, ‖x - x_eq‖ ≤ ρ →
@@ -397,7 +397,7 @@ theorem unstable_of_exponential_chetaev {Y : Type*} {s : ContinuousSystem E Unit
     (hgrowth : ∀ x, ‖x - x_eq‖ ≤ ρ →
       2 * α * V x ≤ fderiv ℝ V x (f x))
     (hseed : ∀ δ > 0, ∃ x, ‖x - x_eq‖ < min δ ρ ∧ 0 < V x) :
-    s.Unstable x_eq := by
+    (autonomousTI f).Unstable x_eq := by
   let D : Set E := {x | 0 < V x}
   have hD_open : IsOpen D := isOpen_lt continuous_const hV.continuous
   have hVzero : V x_eq = 0 := by
@@ -419,7 +419,7 @@ theorem unstable_of_exponential_chetaev {Y : Type*} {s : ContinuousSystem E Unit
   have hboundary_zero : ∀ x ∈ frontier D, V x = 0 := by
     intro x hx
     exact (frontier_lt_subset_eq continuous_const hV.continuous hx).symm
-  apply unstable_of_geometric_chetaev hF hf
+  apply unstable_of_geometric_chetaev hf
   refine {
     hradius := hρ
     hD_open := hD_open
@@ -430,7 +430,8 @@ theorem unstable_of_exponential_chetaev {Y : Type*} {s : ContinuousSystem E Unit
     hLie_pos := ?_
   }
   intro t _ x hx hball
-  rw [s.lieDerivative_eq_fderiv _ (hV.differentiable one_ne_zero x), hF]
+  rw [(autonomousTI f).lieDerivative_eq_fderiv (hV.differentiable one_ne_zero x),
+    vectorField_autonomousTI]
   exact (mul_pos (mul_pos (by norm_num : (0 : ℝ) < 2) hα) hx).trans_le (hgrowth x hball)
 
 end ContinuousSystem

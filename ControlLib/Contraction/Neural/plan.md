@@ -689,8 +689,8 @@ Modelling choices (no action needed unless the author disagrees):
   `x + f(x) = (I - C) x + 𝒯(x)` (`add_hopfieldField`, `add_firingRateField`) play the role of
   the forward-backward step lemma of Chapter 8.
 - Systems are written with the library constructors: a network vector field `f` is the
-  system `ContinuousSystem.timeInvariant (fun z _ => f z) fun _ _ => ()`, and a network map
-  `T` is `DiscreteSystem.timeInvariant (fun z _ => T z) fun _ _ => ()`; there is no
+  system `ContinuousSystem.autonomousTI f`, and a network map `T` is
+  `DiscreteSystem.autonomousTI T`; there is no
   chapter-specific wrapper.
 - `SlopeRestricted`, `SlopeRestricted.le` and `slopeRestricted_const_mul` moved from
   `Lure/Defs.lean` to `Activation.lean` (labels kept; `lem:lure-slopeRestricted-*` became

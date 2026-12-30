@@ -198,7 +198,8 @@ theorem diffusive_linear_sync_bound
     (hQ : IsUnit Q)
     {𝒜 : Matrix κ κ ℝ}
     {X : ℝ → ι × κ → ℝ} {T : ℝ}
-    (hX : (ode (diffusiveField a fun _ _ ↦ (𝒜 *ᵥ ·))).IsTrajectoryOn (fun _ ↦ ()) X (Icc 0 T))
+    (hX : (ContinuousSystem.autonomousTV (diffusiveField a fun _ _ ↦ (𝒜 *ᵥ ·))).IsTrajectoryOn
+      X (Icc 0 T))
     {t : ℝ}
     (ht : t ∈ Icc 0 T) :
     modalDisagreement Vq p Q (X t) ≤
@@ -222,16 +223,14 @@ theorem diffusive_linear_sync_bound
     rfl
   have hX' : ∀ s ∈ Icc 0 T, HasDerivWithinAt X (M *ᵥ X s) (Icc 0 T) s := by
     have hF : Continuous (Function.uncurry
-        ((ode (diffusiveField a fun _ _ ↦ (𝒜 *ᵥ ·))).vectorField (fun _ ↦ ()))) := by
-      change Continuous fun z : ℝ × (ι × κ → ℝ) ↦ diffusiveField a (fun _ _ ↦ (𝒜 *ᵥ ·)) z.1 z.2
-      simp only [hfield]
+        (ContinuousSystem.autonomousTV (diffusiveField a fun _ _ ↦ (𝒜 *ᵥ ·))).vectorField) := by
+      simp only [ContinuousSystem.vectorField_autonomousTV, Function.uncurry_def, hfield]
       exact continuous_const.matrix_mulVec continuous_snd
     have hc := (ContinuousSystem.isTrajectoryOn_iff_isIntegralCurveOn_of_continuous hF
       ordConnected_Icc).1 hX
     intro s hs
     have hd := hc s hs
-    rwa [show (ode (diffusiveField a fun _ _ ↦ (𝒜 *ᵥ ·))).vectorField (fun _ ↦ ()) s (X s) =
-      M *ᵥ X s from hfield s (X s)] at hd
+    rwa [ContinuousSystem.vectorField_autonomousTV, hfield] at hd
   -- each mode obeys `ż = (𝒜 - λₖ I) z`, and Coppel's inequality bounds it
   have hmode : ∀ k, N (fun b ↦ ∑ i, Vq i k * X t (i, b)) ≤
       Real.exp ((N.logNorm 𝒜 - algebraicConnectivity (laplacianOf a)) * t) *

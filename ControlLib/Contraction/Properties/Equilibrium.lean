@@ -99,8 +99,8 @@ namespace ContinuousSystem
 
 section TransitionMap
 
-variable {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-  {s : ContinuousSystem E U Y} {u : ℝ → U} {C : Set E} {c : ℝ}
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+  {s : ContinuousSystem E Unit} {C : Set E} {c : ℝ}
 
 /-- **The flow map of a contracting system**: if the system is infinitesimally contracting with
 rate `c` on a forward invariant set `C`, then
@@ -132,13 +132,13 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     applied to these two trajectories at time $t$ gives the estimate.  At $t = t_0$ it holds with
     equality, and for $t < t_0$ the existence interval is empty. -/)]
 theorem IsInfinitesimallyContractingOn.norm_stateTransitionMap_sub_le {x₀ y₀ : E} {t₀ t : ℝ}
-    (hs : s.IsInfinitesimallyContractingOn u C c)
-    (hC : s.IsForwardInvariant u C)
+    (hs : s.IsInfinitesimallyContractingOn C c)
+    (hC : s.IsForwardInvariant C)
     (hx₀ : x₀ ∈ C)
     (hy₀ : y₀ ∈ C)
-    (htx : t ∈ s.existenceInterval u t₀ x₀)
-    (hty : t ∈ s.existenceInterval u t₀ y₀) :
-    ‖s.stateTransitionMap u t t₀ x₀ - s.stateTransitionMap u t t₀ y₀‖ ≤
+    (htx : t ∈ s.existenceInterval t₀ x₀)
+    (hty : t ∈ s.existenceInterval t₀ y₀) :
+    ‖s.stateTransitionMap t t₀ x₀ - s.stateTransitionMap t t₀ y₀‖ ≤
       Real.exp (-c * (t - t₀)) * ‖x₀ - y₀‖ := by
   obtain ⟨x, hx₀', hx, hφx⟩ := exists_isTrajectoryOn_stateTransitionMap_eq htx
   obtain ⟨y, hy₀', hy, hφy⟩ := exists_isTrajectoryOn_stateTransitionMap_eq hty
@@ -172,13 +172,13 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     with constant $e^{-c(t - t_0)}$, and $e^{-c(t - t_0)} < 1$ since $c > 0$ and
     $t > t_0$. -/)]
 theorem IsInfinitesimallyContractingOn.contractingWith_stateTransitionMap {t₀ t : ℝ}
-    (hs : s.IsInfinitesimallyContractingOn u C c)
+    (hs : s.IsInfinitesimallyContractingOn C c)
     (hc : 0 < c)
-    (hC : s.IsForwardInvariant u C)
-    (hdef : ∀ x₀ ∈ C, t ∈ s.existenceInterval u t₀ x₀)
+    (hC : s.IsForwardInvariant C)
+    (hdef : ∀ x₀ ∈ C, t ∈ s.existenceInterval t₀ x₀)
     (ht : t₀ < t) :
     ContractingWith (Real.exp (-c * (t - t₀))).toNNReal
-      ((hC.mapsTo_stateTransitionMap t t₀).restrict (s.stateTransitionMap u t t₀) C C) := by
+      ((hC.mapsTo_stateTransitionMap t t₀).restrict (s.stateTransitionMap t t₀) C C) := by
   refine ⟨?_, LipschitzWith.of_dist_le_mul fun x₀ y₀ => ?_⟩
   · -- `e^{-c(t - t₀)} < 1`
     rw [Real.toNNReal_lt_one, Real.exp_lt_one_iff]
@@ -191,8 +191,8 @@ end TransitionMap
 
 section TimeInvariant
 
-variable {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-  {s : ContinuousSystem E Unit Y} {F : E → E} {C : Set E} {c : ℝ} {xstar : E}
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+  {F : E → E} {C : Set E} {c : ℝ} {xstar : E}
 
 /-- **Unique equilibrium**: for the time-invariant system `ẋ = F(x)`, with `osL(F) ≤ -c` on `C`,
 `c > 0`, `C` closed, nonempty and forward invariant, and solutions from `C` forward complete
@@ -201,7 +201,8 @@ from time `0`, the vector field has exactly one zero in `C`.
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.1 (ii). -/
 @[blueprint "ctds:thm:main-contractivity-result:ii:equilibrium"
   (title := "A strongly contracting vector field has a unique equilibrium")
-  (statement := /-- Consider the time-invariant system $\dot x = F(x)$, strongly infinitesimally
+  (statement := /-- Consider the time-invariant system $\dot x = F(x)$
+    (\cref{def:continuousSystem-autonomousTI}), strongly infinitesimally
     contracting with rate $c > 0$ on $C$: $\operatorname{osL}(F) \le -c$ on $C$
     (\cref{def:oneSidedLipschitz}).  Let $C$ be closed, nonempty and forward invariant
     (\cref{def:continuousSystem-isForwardInvariant}), with solutions from $C$ forward complete
@@ -233,29 +234,29 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     (\cref{thm:continuousSystem-isInfinitesimallyContractingOn-isContractingOn}):
     $\|p - q\| \le e^{-c} \|p - q\|$, so $p = q$. -/)]
 theorem existsUnique_equilibrium_of_oneSidedLipschitz_le
-    (hF : ∀ t x, s.F t x () = F x)
     (hosL : osL F on C ≤ ((-c : ℝ) : EReal))
     (hc : 0 < c)
     (hC_closed : IsClosed C)
     (hC_ne : C.Nonempty)
-    (hC : s.IsForwardInvariant (fun _ => ()) C)
-    (hcomplete : s.IsForwardCompleteOn (fun _ => ()) 0 C) :
+    (hC : (autonomousTI F).IsForwardInvariant C)
+    (hcomplete : (autonomousTI F).IsForwardCompleteOn 0 C) :
     ∃! xstar ∈ C, F xstar = 0 := by
-  have hfield := vectorField_eq_of_timeInvariant (s := s) (u := fun _ => ()) hF
-  have hs : s.IsInfinitesimallyContractingOn (fun _ => ()) C c :=
-    isInfinitesimallyContractingOn_of_oneSidedLipschitz_le hF hosL
+  set s : ContinuousSystem E Unit := autonomousTI F
+  have hfield : ∀ t, s.vectorField t = F := vectorField_autonomousTI F
+  have hs : s.IsInfinitesimallyContractingOn C c :=
+    isInfinitesimallyContractingOn_of_oneSidedLipschitz_le hosL
   -- from every point of `C` the solution exists on `[0, ∞)`
   -- (`IsForwardCompleteOn.exists_isTrajectoryOn`), and stays in `C`
-  have hyC : ∀ y, s.IsTrajectoryOn (fun _ => ()) y (Ici 0) → y 0 ∈ C → ∀ t ≥ 0, y t ∈ C :=
+  have hyC : ∀ y, s.IsTrajectoryOn y (Ici 0) → y 0 ∈ C → ∀ t ≥ 0, y t ∈ C :=
     fun y hy h0 => hy.mapsTo_of_isForwardInvariant hC h0
   -- such a solution is the flow
-  have hφ : ∀ y, s.IsTrajectoryOn (fun _ => ()) y (Ici 0) → y 0 ∈ C → ∀ t ≥ 0,
-      s.stateTransitionMap (fun _ => ()) t 0 (y 0) = y t := fun y hy h0 t ht =>
+  have hφ : ∀ y, s.IsTrajectoryOn y (Ici 0) → y 0 ∈ C → ∀ t ≥ 0,
+      s.stateTransitionMap t 0 (y 0) = y t := fun y hy h0 t ht =>
     (eq_stateTransitionMap_of_isForwardInvariant hs.hasUniqueSolutionsOn hC
       (hy.mono Icc_subset_Ici_self) h0 t ⟨ht, le_rfl⟩).symm
   -- time shifts of solutions on `[0, ∞)` are solutions on `[0, ∞)`
-  have hshift : ∀ y, s.IsTrajectoryOn (fun _ => ()) y (Ici 0) → ∀ d ≥ (0 : ℝ),
-      s.IsTrajectoryOn (fun _ => ()) (fun t => y (t + d)) (Ici 0) := fun y hy d hd =>
+  have hshift : ∀ y, s.IsTrajectoryOn y (Ici 0) → ∀ d ≥ (0 : ℝ),
+      s.IsTrajectoryOn (fun t => y (t + d)) (Ici 0) := fun y hy d hd =>
     (hy.comp_add_of_vectorField_eq (T := d) fun t => by rw [hfield, hfield]).mono fun t ht => by
       rw [mem_neg_vadd_set_iff, vadd_eq_add, mem_Ici]
       exact add_nonneg hd ht
@@ -280,7 +281,7 @@ theorem existsUnique_equilibrium_of_oneSidedLipschitz_le
     congrArg Subtype.val (huniq ⟨y τ, hyC y hy hy0C τ hτ⟩ (Subtype.ext (by
       have h1 := hφ _ (hshift y hy τ hτ) (by simpa using hyC y hy hy0C τ hτ) 1 zero_le_one
       simp only [zero_add] at h1
-      change s.stateTransitionMap (fun _ => ()) 1 0 (y τ) = y τ
+      change s.stateTransitionMap 1 0 (y τ) = y τ
       rw [h1, add_comm 1 τ, hper τ hτ])))
   -- the constant solution satisfies `0 = xbar - xbar = ∫₀¹ F(xbar) = F(xbar)`
   have hFx : F xbar = 0 := by
@@ -308,7 +309,8 @@ theorem existsUnique_equilibrium_of_oneSidedLipschitz_le
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.1 (ii). -/
 @[blueprint "ctds:thm:main-contractivity-result:ii"
   (title := "From strong contraction to global exponential stability")
-  (statement := /-- Consider the time-invariant system $\dot x = F(x)$, strongly infinitesimally
+  (statement := /-- Consider the time-invariant system $\dot x = F(x)$
+    (\cref{def:continuousSystem-autonomousTI}), strongly infinitesimally
     contracting with rate $c > 0$ on $C$: $\operatorname{osL}(F) \le -c$ on $C$
     (\cref{def:oneSidedLipschitz}), with $C$ forward invariant
     (\cref{def:continuousSystem-isForwardInvariant}).  If $x^\star \in C$ is an equilibrium,
@@ -326,22 +328,21 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     $\|x(t) - x^\star\| \le e^{-c(t - t_0)} \|x(t_0) - x^\star\|$: the exponential estimate
     with constant $1$ and rate $c$. -/)]
 theorem globallyExponentiallyStableOn_of_oneSidedLipschitz_le
-    (hF : ∀ t x, s.F t x () = F x)
     (hosL : osL F on C ≤ ((-c : ℝ) : EReal))
     (hc : 0 < c)
-    (hC : s.IsForwardInvariant (fun _ => ()) C)
+    (hC : (autonomousTI F).IsForwardInvariant C)
     (hxstar : xstar ∈ C)
     (hfix : F xstar = 0) :
-    s.GloballyExponentiallyStableOn C xstar := by
-  have hs : s.IsInfinitesimallyContractingOn (fun _ => ()) C c :=
-    .of_forall fun t => vectorField_eq_of_timeInvariant hF t ▸ hosL
+    (autonomousTI F).GloballyExponentiallyStableOn C xstar := by
+  have hs : (autonomousTI F).IsInfinitesimallyContractingOn C c :=
+    isInfinitesimallyContractingOn_of_oneSidedLipschitz_le hosL
   refine ⟨1, one_pos, c, hc, fun t₀ _ t₁ x hx hx₀ t ht => ?_⟩
   rw [one_mul, mul_comm]
   rcases ht.1.eq_or_lt with rfl | ht'
   · simp
   -- the contraction bound for `x` and the constant solution at `x⋆`, both in `C`
   exact hs.isContractingOn t₀ t ht' x (fun _ => xstar) (hx.mono (Icc_subset_Icc_right ht.2))
-    (isTrajectoryOn_const fun r => by rw [vectorField_eq_of_timeInvariant hF, hfix])
+    (isTrajectoryOn_const (p := xstar) fun _ => by rw [vectorField_autonomousTI, hfix])
     (hC t₀ t x (hx.mono (Icc_subset_Icc_right ht.2)) hx₀) (fun _ _ => hxstar) t
     ⟨ht'.le, le_rfl⟩
 
@@ -352,7 +353,8 @@ the speed `‖F(x(t))‖` decays with rate `c`: `‖F(x(t))‖ ≤ e^{-c(t-σ)} 
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.1 (ii). -/
 @[blueprint "ctds:thm:main-contractivity-result:ii:speed-decay"
   (title := "The speed function decays exponentially")
-  (statement := /-- Consider the time-invariant system $\dot x = F(x)$, with $F$ continuous on
+  (statement := /-- Consider the time-invariant system $\dot x = F(x)$
+    (\cref{def:continuousSystem-autonomousTI}), with $F$ continuous on
     $C$ and $\operatorname{osL}(F) \le -c$ on $C$ (\cref{def:oneSidedLipschitz}).  Every
     trajectory $x$ on $[t_0, t_1]$ (\cref{def:continuousSystem-isTrajectoryOn}) with values in
     $C$ satisfies, for the speed function $V_F(x) = \|F(x)\|$,
@@ -376,19 +378,16 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     the right side to $e^{-c(t - \sigma)} \|F(x(\sigma))\|$ (right derivative at
     $\sigma$). -/)]
 theorem IsTrajectoryOn.norm_apply_le_of_oneSidedLipschitz_le {x : ℝ → E} {t₀ t₁ : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
     (hFc : ContinuousOn F C)
     (hosL : osL F on C ≤ ((-c : ℝ) : EReal))
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁))
+    (hx : (autonomousTI F).IsTrajectoryOn x (Icc t₀ t₁))
     (hxC : MapsTo x (Icc t₀ t₁) C) :
     ∀ t ∈ Icc t₀ t₁, ∀ σ ∈ Icc t₀ t, ‖F (x t)‖ ≤ Real.exp (-c * (t - σ)) * ‖F (x σ)‖ := by
   intro t ht σ hσ
   rcases hσ.2.eq_or_lt with rfl | hσt
   · simp
-  have hvf : ∀ τ, s.vectorField (fun _ => ()) τ = F := fun τ => funext (hF τ)
   -- the system is infinitesimally contracting with rate `c` on `C`
-  have hcontr := (show s.IsInfinitesimallyContractingOn (fun _ => ()) C c from
-    Eventually.of_forall fun τ => by rw [hvf τ]; exact hosL).isContractingOn
+  have hcontr := (isInfinitesimallyContractingOn_of_oneSidedLipschitz_le hosL).isContractingOn
   -- for `0 < h < t - σ`, the contraction bound for `τ ↦ x (τ + h)` and `x` on `[σ, t - h]`
   have hstep : ∀ h ∈ Ioo 0 (t - σ),
       ‖x t - x (t - h)‖ ≤ Real.exp (-c * (t - h - σ)) * ‖x (σ + h) - x σ‖ := by
@@ -396,22 +395,21 @@ theorem IsTrajectoryOn.norm_apply_le_of_oneSidedLipschitz_le {x : ℝ → E} {t�
     have hsub : Icc σ (t - h) ⊆ Icc t₀ t₁ := Icc_subset_Icc hσ.1 (by linarith [hh.1, ht.2])
     have hmaps : MapsTo (· + h) (Icc σ (t - h)) (Icc t₀ t₁) := fun τ hτ =>
       show τ + h ∈ Icc t₀ t₁ from ⟨by linarith [hσ.1, hτ.1, hh.1], by linarith [hτ.2, ht.2]⟩
-    have hshift : s.IsTrajectoryOn (fun _ => ()) (fun τ => x (τ + h)) (Icc σ (t - h)) :=
-      hx.comp_add_of_mapsTo (fun τ τ' => funext fun z => funext fun _ =>
-        (hF τ z).trans (hF τ' z).symm) h hmaps
+    have hshift : (autonomousTI F).IsTrajectoryOn (fun τ => x (τ + h)) (Icc σ (t - h)) :=
+      hx.comp_add_of_mapsTo (isTimeInvariant_autonomousTI F) h hmaps
     simpa only [sub_add_cancel] using hcontr σ (t - h) (by linarith [hh.2]) _ _ hshift
       (hx.mono hsub) (fun τ hτ => hxC (hmaps hτ)) (fun τ hτ => hxC (hsub hτ)) (t - h)
       ⟨by linarith [hh.2], le_rfl⟩
   -- `x` is a classical solution on `[t₀, t₁]`; its one-sided derivatives at `σ` and `t`
-  have hderiv : IsIntegralCurveOn x (s.vectorField (fun _ => ())) (Icc t₀ t₁) :=
+  have hderiv : IsIntegralCurveOn x (autonomousTI F).vectorField (Icc t₀ t₁) :=
     hx.isIntegralCurveOn ordConnected_Icc (by
-      simp only [hvf]
+      simp only [vectorField_autonomousTI]
       exact hFc.comp (hx.continuousOn ordConnected_Icc) hxC)
   have hIoo : Ioo σ t ⊆ Icc t₀ t₁ := Ioo_subset_Icc_self.trans (Icc_subset_Icc hσ.1 ht.2)
   have hnhds : Ioo (0 : ℝ) (t - σ) ∈ 𝓝[>] 0 := Ioo_mem_nhdsGT (by linarith)
   have hlim_t : Tendsto (fun h => ‖slope x t (t - h)‖) (𝓝[>] 0) (𝓝 ‖F (x t)‖) := by
     have hd := (hderiv t ht).mono hIoo
-    rw [hvf] at hd
+    rw [vectorField_autonomousTI] at hd
     refine ((hasDerivWithinAt_iff_tendsto_slope' (by simp)).1 hd).norm.comp
       (tendsto_nhdsWithin_iff.2 ⟨?_, ?_⟩)
     · have hc : Tendsto (fun h : ℝ => t - h) (𝓝 0) (𝓝 (t - 0)) :=
@@ -422,7 +420,7 @@ theorem IsTrajectoryOn.norm_apply_le_of_oneSidedLipschitz_le {x : ℝ → E} {t�
       exact ⟨by linarith [hh.2], by linarith [hh.1]⟩
   have hlim_σ : Tendsto (fun h => ‖slope x σ (σ + h)‖) (𝓝[>] 0) (𝓝 ‖F (x σ)‖) := by
     have hd := (hderiv σ ⟨hσ.1, hσ.2.trans ht.2⟩).mono hIoo
-    rw [hvf] at hd
+    rw [vectorField_autonomousTI] at hd
     refine ((hasDerivWithinAt_iff_tendsto_slope' (by simp)).1 hd).norm.comp
       (tendsto_nhdsWithin_iff.2 ⟨?_, ?_⟩)
     · have hc : Tendsto (fun h : ℝ => σ + h) (𝓝 0) (𝓝 (σ + 0)) :=
@@ -449,7 +447,8 @@ most `‖F(x(t₀))‖ ∫_t^{t'} e^{-c(τ - t₀)} dτ`.
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 5.3 (2). -/
 @[blueprint "ctds:eq:finite-length-proof"
   (title := "Trajectories of a strongly contracting system have finite length")
-  (statement := /-- Consider the time-invariant system $\dot x = F(x)$, with $F$ continuous on
+  (statement := /-- Consider the time-invariant system $\dot x = F(x)$
+    (\cref{def:continuousSystem-autonomousTI}), with $F$ continuous on
     $C$ and $\operatorname{osL}(F) \le -c$ on $C$ (\cref{def:oneSidedLipschitz}).  Every
     trajectory $x$ on $[t_0, t_1]$ (\cref{def:continuousSystem-isTrajectoryOn}) with values in
     $C$ satisfies
@@ -464,10 +463,9 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 5.3
     $\|F(x(\tau))\| \le e^{-c(\tau - t_0)} \|F(x(t_0))\|$
     (\cref{ctds:thm:main-contractivity-result:ii:speed-decay}). -/)]
 theorem IsTrajectoryOn.norm_sub_le_integral_of_oneSidedLipschitz_le {x : ℝ → E} {t₀ t₁ t t' : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
     (hFc : ContinuousOn F C)
     (hosL : osL F on C ≤ ((-c : ℝ) : EReal))
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁))
+    (hx : (autonomousTI F).IsTrajectoryOn x (Icc t₀ t₁))
     (hxC : MapsTo x (Icc t₀ t₁) C)
     (ht : t₀ ≤ t)
     (htt' : t ≤ t')
@@ -476,13 +474,13 @@ theorem IsTrajectoryOn.norm_sub_le_integral_of_oneSidedLipschitz_le {x : ℝ →
   have hsub : Icc t t' ⊆ Icc t₀ t₁ := Icc_subset_Icc ht ht'
   obtain ⟨-, heq⟩ := hx t t' htt' hsub
   -- `x t' - x t = ∫_t^{t'} F(x τ) dτ`
-  simp only [vectorField_apply, hF] at heq
+  simp only [vectorField_autonomousTI] at heq
   rw [heq, ← intervalIntegral.integral_const_mul]
   refine intervalIntegral.norm_integral_le_of_norm_le htt' (Eventually.of_forall fun τ hτ => ?_)
     (Continuous.intervalIntegrable (by fun_prop) _ _)
   -- the speed decay from `t₀` to `τ`
   rw [mul_comm]
-  exact IsTrajectoryOn.norm_apply_le_of_oneSidedLipschitz_le hF hFc hosL hx hxC τ
+  exact IsTrajectoryOn.norm_apply_le_of_oneSidedLipschitz_le hFc hosL hx hxC τ
     (hsub (Ioc_subset_Icc_self hτ)) t₀ ⟨le_rfl, ht.trans hτ.1.le⟩
 
 end TimeInvariant
@@ -517,17 +515,17 @@ theorem existsUnique_eq_zero_of_oneSidedLipschitz_le [FiniteDimensional ℝ E]
     (hc : 0 < c) :
     ∃! xstar, F xstar = 0 := by
   have : CompleteSpace E := FiniteDimensional.completeSpace ℝ E
-  -- the time-invariant system `ẋ = F(x)` on the whole space
-  let s : ContinuousSystem E Unit Unit :=
-    ContinuousSystem.timeInvariant (fun x _ => F x) fun _ _ => ()
-  -- solutions from every point are forward complete, with the constant bound `-c`
-  have hcomplete : s.IsForwardCompleteOn (fun _ => ()) 0 univ :=
-    ContinuousSystem.isForwardCompleteOn_univ_of_oneSidedLipschitz_le (s := s) (u := fun _ => ())
-      (b := fun _ => -c) (hF.comp continuous_snd).continuousOn continuousOn_const
-      (fun _ _ => hosL) le_rfl
-  simpa using ContinuousSystem.existsUnique_equilibrium_of_oneSidedLipschitz_le (s := s)
-    (fun _ _ => rfl) hosL hc isClosed_univ univ_nonempty (fun _ _ _ _ _ _ _ => mem_univ _)
-    hcomplete
+  -- solutions of `ẋ = F(x)` from every point are forward complete, with the constant bound `-c`
+  have hcomplete : (ContinuousSystem.autonomousTI F).IsForwardCompleteOn 0 univ :=
+    ContinuousSystem.isForwardCompleteOn_univ_of_oneSidedLipschitz_le
+      (s := ContinuousSystem.autonomousTI F) (b := fun _ => -c)
+      (by
+        simp only [Function.uncurry_def, ContinuousSystem.vectorField_autonomousTI]
+        exact (hF.comp continuous_snd).continuousOn)
+      continuousOn_const
+      (fun _ _ => by rw [ContinuousSystem.vectorField_autonomousTI]; exact hosL) le_rfl
+  simpa using ContinuousSystem.existsUnique_equilibrium_of_oneSidedLipschitz_le (F := F)
+    hosL hc isClosed_univ univ_nonempty (fun _ _ _ _ _ _ _ => mem_univ _) hcomplete
 
 /-- **The speed function is positive definite**: if `F` is continuous on `C`, `osL(F) ≤ -c` on
 `C` with `c > 0`, and `x⋆ ∈ C` is a zero of `F`, then `x ↦ ‖F(x)‖` is positive definite on `C`
@@ -687,7 +685,7 @@ namespace ContinuousSystem
 
 section VectorNorm
 
-variable {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
   {N : VectorNorm ℝ E} {C : Set E} {c : ℝ}
 
 /-- **The contraction bound in a norm `N`**: if, for almost every `t`, the vector field has
@@ -699,7 +697,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
   (title := "Contraction bound in a norm")
   (statement := /-- Let $E$ be a finite-dimensional real normed space, $N$ a norm on $E$
     (\cref{def:vectorNorm}), $C \subseteq E$ and $c \in \mathbb{R}$, and assume that for almost
-    every $t$ the vector field satisfies $\operatorname{osL}_N\bigl(F(t, \cdot, u(t))\bigr) \le -c$
+    every $t$ the vector field satisfies $\operatorname{osL}_N\bigl(F(t, \cdot)\bigr) \le -c$
     on $C$ (\cref{def:vectorNorm-oneSidedLipschitz}).  Then the system is contracting with rate
     $c$ on $C$ in the distance $N(x - y)$ (\cref{def:continuousSystem-isContractingOn}): any two
     trajectories $x$, $y$ on $[t_0, t_1]$ with values in $C$ satisfy
@@ -711,14 +709,13 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
   (proof := /-- Let $e$ be the identity of $E$ onto $E$ carrying $N$
     (\cref{def:withVectorNorm-continuousLinearEquiv}), a linear homeomorphism since $E$ is
     finite-dimensional, with $\|e z\| = N(z)$.  The vector field in the coordinates $e$,
-    $z \mapsto e\, F(t, e^{-1} z, u(t))$, has $\operatorname{osL} \le -c$ on $e(C)$: this is the
+    $z \mapsto e\, F(t, e^{-1} z)$, has $\operatorname{osL} \le -c$ on $e(C)$: this is the
     hypothesis, by definition of $\operatorname{osL}_N$.  The contraction bound in a change of
     coordinates (\cref{thm:continuousSystem-isContractingOn-of-oneSidedLipschitz-conj}) gives
     contraction with rate $c$ on $C$ in $\|e(x - y)\| = N(x - y)$. -/)]
-theorem IsContractingOn.of_vectorNorm_oneSidedLipschitz_le {s : ContinuousSystem E U Y}
-    {u : ℝ → U}
-    (hN : ∀ᵐ t, N.oneSidedLipschitz C (s.vectorField u t) ≤ ((-c : ℝ) : EReal)) :
-    s.IsContractingOn u C (fun x y => N (x - y)) c := by
+theorem IsContractingOn.of_vectorNorm_oneSidedLipschitz_le {s : ContinuousSystem E Unit}
+    (hN : ∀ᵐ t, N.oneSidedLipschitz C (s.vectorField t) ≤ ((-c : ℝ) : EReal)) :
+    s.IsContractingOn C (fun x y => N (x - y)) c := by
   have : CompleteSpace E := FiniteDimensional.completeSpace ℝ E
   -- `‖e (x - y)‖ = N (x - y)`, and the field read through `e` is the field read in `N`
   exact IsContractingOn.of_oneSidedLipschitz_conj (WithVectorNorm.continuousLinearEquiv N) hN
@@ -732,7 +729,8 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
 @[blueprint "ctds:thm:main-contractivity-result:ii:vectorNorm"
   (title := "From contraction in a norm to global exponential stability")
   (statement := /-- Let $E$ be a finite-dimensional real normed space and $N$ a norm on $E$
-    (\cref{def:vectorNorm}).  Consider the time-invariant system $\dot x = F(x)$ with
+    (\cref{def:vectorNorm}).  Consider the time-invariant system $\dot x = F(x)$
+    (\cref{def:continuousSystem-autonomousTI}) with
     $\operatorname{osL}_N(F) \le -c$ on $C$ (\cref{def:vectorNorm-oneSidedLipschitz}), $C$ forward
     invariant (\cref{def:continuousSystem-isForwardInvariant}), and an equilibrium
     $x^\star \in C$, $F(x^\star) = 0$.  Then $x^\star$ is globally exponentially stable with rate
@@ -749,16 +747,15 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     $\|x(t) - x^\star\| \le (b / a) \|x(t_0) - x^\star\| e^{-c(t - t_0)}$: the estimate with
     constant $b / a$ and rate $c$. -/)]
 theorem globallyExponentiallyStableWithRateOn_of_vectorNorm_oneSidedLipschitz_le
-    {s : ContinuousSystem E Unit Y} {F : E → E} {xstar : E}
-    (hF : ∀ t x, s.F t x () = F x)
+    {F : E → E} {xstar : E}
     (hosL : N.oneSidedLipschitz C F ≤ ((-c : ℝ) : EReal))
-    (hC : s.IsForwardInvariant (fun _ => ()) C)
+    (hC : (autonomousTI F).IsForwardInvariant C)
     (hxstar : xstar ∈ C)
     (hfix : F xstar = 0) :
-    s.GloballyExponentiallyStableWithRateOn C xstar c := by
-  have hcontr : s.IsContractingOn (fun _ => ()) C (fun x y => N (x - y)) c :=
-    IsContractingOn.of_vectorNorm_oneSidedLipschitz_le (.of_forall fun t => by
-      rwa [vectorField_eq_of_timeInvariant hF])
+    (autonomousTI F).GloballyExponentiallyStableWithRateOn C xstar c := by
+  have hcontr : (autonomousTI F).IsContractingOn C (fun x y => N (x - y)) c :=
+    IsContractingOn.of_vectorNorm_oneSidedLipschitz_le (.of_forall fun _ => by
+      rw [vectorField_autonomousTI]; exact hosL)
   -- `N` and the norm of `E` are equivalent: `‖z‖ ≤ a N(z)` and `N(z) ≤ b ‖z‖`
   set e := WithVectorNorm.continuousLinearEquiv N
   set a := ‖(e.symm : WithVectorNorm N →L[ℝ] E)‖
@@ -769,7 +766,7 @@ theorem globallyExponentiallyStableWithRateOn_of_vectorNorm_oneSidedLipschitz_le
     exact le_mul_of_one_le_left (norm_nonneg _) (le_max_right _ _)
   -- the contraction bound for `x` and the constant trajectory at `x⋆`
   have h := hcontr t₀ t₁ (ht₀.trans_le ht.2) x _ hx
-    (isTrajectoryOn_const fun t => by rw [vectorField_eq_of_timeInvariant hF, hfix])
+    (isTrajectoryOn_const (p := xstar) fun _ => by rw [vectorField_autonomousTI, hfix])
     (hC t₀ t₁ x hx hx₀) (fun _ _ => hxstar) t ht
   calc ‖x t - xstar‖
       ≤ a * N (x t - xstar) := N.norm_le_mul _
@@ -834,8 +831,7 @@ namespace DiscreteSystem
 
 section TransitionMap
 
-variable {E U Y : Type*} [MetricSpace E] {s : DiscreteSystem E U Y} {u : ℕ → U} {C : Set E}
-  {ρ : ℝ≥0}
+variable {E : Type*} [MetricSpace E] {s : DiscreteSystem E Unit} {C : Set E} {ρ : ℝ≥0}
 
 /-- **The transition map of a contracting system**: if the system is contracting with factor `ρ`
 on `C` and its next-state maps send `C` into itself, then
@@ -844,7 +840,7 @@ on `C` and its next-state maps send `C` into itself, then
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.17 (i). -/
 @[blueprint "ctds:thm:discrete-main-contractivity:i"
   (title := "From strong contraction to transition map contractivity")
-  (statement := /-- Let $C$ be a set of states with $F(k, C, u(k)) \subseteq C$ for every
+  (statement := /-- Let $C$ be a set of states with $F(k, C) \subseteq C$ for every
     $k \in \mathbb{N}$, and let the system be contracting with factor $\rho$ on $C$
     (\cref{ctds:def:discrete-contractivity}).  Then, for all $k \ge k_0 \ge 0$ and
     $x_0, y_0 \in C$, the transition map (\cref{def:discreteSystem-trajectoryFrom}) satisfies
@@ -854,28 +850,28 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
     Theorem~5.17 (i). -/)
   (proof := /-- Equality at $k = k_0$ (\cref{lem:discreteSystem-trajectoryFrom-self}).  For
-    $k > k_0$, $\psi_{k_0,k} = F(k - 1, \cdot, u(k - 1)) \circ \psi_{k_0,k-1}$, both
+    $k > k_0$, $\psi_{k_0,k} = F(k - 1, \cdot) \circ \psi_{k_0,k-1}$, both
     $\psi_{k_0,k-1}(x_0)$ and $\psi_{k_0,k-1}(y_0)$ lie in $C$
     (\cref{lem:discreteSystem-mapsTo-trajectoryFrom}), and the Lipschitz bound of
-    $F(k - 1, \cdot, u(k - 1))$ on $C$ (\cref{lem:lipschitzConstant-le-iff}) multiplies the
+    $F(k - 1, \cdot)$ on $C$ (\cref{lem:lipschitzConstant-le-iff}) multiplies the
     distance by at most $\rho$; induct on $k$. -/)]
 theorem IsContractingOn.dist_trajectoryFrom_le {x₀ y₀ : E} {k₀ k : ℕ}
-    (hs : s.IsContractingOn u C ρ)
-    (hC : ∀ k, MapsTo (s.vectorField u k) C C)
+    (hs : s.IsContractingOn C ρ)
+    (hC : ∀ k, MapsTo (s.vectorField k) C C)
     (hx₀ : x₀ ∈ C)
     (hy₀ : y₀ ∈ C)
     (hk : k₀ ≤ k) :
-    dist (s.trajectoryFrom u k₀ x₀ k) (s.trajectoryFrom u k₀ y₀ k) ≤
+    dist (s.trajectoryFrom k₀ x₀ k) (s.trajectoryFrom k₀ y₀ k) ≤
       ρ ^ (k - k₀) * dist x₀ y₀ := by
   induction k, hk using Nat.le_induction with
   | base => simp
   | succ k hk ih =>
-    -- one more step applies `F(k, ·, u(k))`, `ρ`-Lipschitz on `C`, to two states of `C`
-    rw [s.isTrajectoryOn_trajectoryFrom u k₀ x₀ k hk, s.isTrajectoryOn_trajectoryFrom u k₀ y₀ k hk,
+    -- one more step applies `F(k, ·)`, `ρ`-Lipschitz on `C`, to two states of `C`
+    rw [s.isTrajectoryOn_trajectoryFrom k₀ x₀ k hk, s.isTrajectoryOn_trajectoryFrom k₀ y₀ k hk,
       Nat.sub_add_comm hk, pow_succ']
-    calc dist (s.vectorField u k (s.trajectoryFrom u k₀ x₀ k))
-          (s.vectorField u k (s.trajectoryFrom u k₀ y₀ k))
-        ≤ ρ * dist (s.trajectoryFrom u k₀ x₀ k) (s.trajectoryFrom u k₀ y₀ k) :=
+    calc dist (s.vectorField k (s.trajectoryFrom k₀ x₀ k))
+          (s.vectorField k (s.trajectoryFrom k₀ y₀ k))
+        ≤ ρ * dist (s.trajectoryFrom k₀ x₀ k) (s.trajectoryFrom k₀ y₀ k) :=
           (lipschitzConstant_le_iff.1 (hs k)).dist_le_mul _ (mapsTo_trajectoryFrom hC k₀ k hx₀) _
             (mapsTo_trajectoryFrom hC k₀ k hy₀)
       _ ≤ ρ * (ρ ^ (k - k₀) * dist x₀ y₀) := by gcongr
@@ -887,7 +883,7 @@ theorem IsContractingOn.dist_trajectoryFrom_le {x₀ y₀ : E} {k₀ k : ℕ}
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.17 (i). -/
 @[blueprint "ctds:thm:discrete-main-contractivity:i:contraction"
   (title := "The transition map of a strongly contracting system is a contraction")
-  (statement := /-- Let $C$ be a set of states with $F(k, C, u(k)) \subseteq C$ for every
+  (statement := /-- Let $C$ be a set of states with $F(k, C) \subseteq C$ for every
     $k \in \mathbb{N}$, and let the system be strongly contracting with factor $\rho < 1$ on $C$
     (\cref{ctds:def:discrete-contractivity}).  For every $k > k_0$, the transition map
     $\psi_{k_0,k}$ (\cref{def:discreteSystem-trajectoryFrom}), as a map of the metric space $C$
@@ -900,12 +896,12 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     bound with constant $\rho^{\,k - k_0}$, and $\rho^{\,k - k_0} < 1$ since $\rho < 1$ and
     $k - k_0 \ge 1$. -/)]
 theorem IsContractingOn.contractingWith_trajectoryFrom {k₀ k : ℕ}
-    (hs : s.IsContractingOn u C ρ)
+    (hs : s.IsContractingOn C ρ)
     (hρ : ρ < 1)
-    (hC : ∀ k, MapsTo (s.vectorField u k) C C)
+    (hC : ∀ k, MapsTo (s.vectorField k) C C)
     (hk : k₀ < k) :
     ContractingWith (ρ ^ (k - k₀))
-      ((mapsTo_trajectoryFrom hC k₀ k).restrict (fun x₀ => s.trajectoryFrom u k₀ x₀ k) C C) := by
+      ((mapsTo_trajectoryFrom hC k₀ k).restrict (fun x₀ => s.trajectoryFrom k₀ x₀ k) C C) := by
   refine ⟨pow_lt_one₀ zero_le hρ (by omega), LipschitzWith.of_dist_le_mul fun x y => ?_⟩
   rw [Subtype.dist_eq, Subtype.dist_eq, NNReal.coe_pow]
   exact hs.dist_trajectoryFrom_le hC x.2 y.2 hk.le
@@ -914,8 +910,7 @@ end TransitionMap
 
 section TimeInvariant
 
-variable {E Y : Type*} [NormedAddCommGroup E] {s : DiscreteSystem E Unit Y} {T : E → E}
-  {C : Set E} {ρ : ℝ≥0} {xstar : E}
+variable {E : Type*} [NormedAddCommGroup E] {T : E → E} {C : Set E} {ρ : ℝ≥0} {xstar : E}
 
 /-- **Global exponential stability of the fixed point**: for the time-invariant system
 `x⁺ = T(x)`, with `T` `ρ`-Lipschitz on `C`, `ρ < 1`, `T(C) ⊆ C` and a fixed point `x⋆ ∈ C`, the
@@ -924,7 +919,8 @@ fixed point is globally exponentially stable relative to `C`.
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.17 (ii). -/
 @[blueprint "ctds:thm:discrete-main-contractivity:ii"
   (title := "From strong contraction to global exponential stability, discrete time")
-  (statement := /-- Consider the time-invariant system $x(k+1) = T(x(k))$, with
+  (statement := /-- Consider the time-invariant system $x(k+1) = T(x(k))$
+    (\cref{def:discreteSystem-autonomousTI}), with
     $T(C) \subseteq C$ and $T$ strongly contracting with factor $\rho < 1$ on $C$, that is,
     $\|T(x) - T(y)\| \le \rho \|x - y\|$ for $x, y \in C$.  If $x^\star \in C$ is a fixed point
     of $T$, then $x^\star$ is globally exponentially stable relative to $C$
@@ -941,22 +937,20 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     $\|x(k) - x^\star\| \le \rho^{\,k - k_0} \|x(k_0) - x^\star\|$: the geometric estimate with
     constant $1$ and factor $\rho$. -/)]
 theorem globallyExponentiallyStableOn_of_lipschitzOnWith
-    (hF : ∀ k x, s.F k x () = T x)
     (hT : LipschitzOnWith ρ T C)
     (hρ : ρ < 1)
     (hTC : MapsTo T C C)
     (hxstar : xstar ∈ C)
     (hfix : IsFixedPt T xstar) :
-    s.GloballyExponentiallyStableOn C xstar := by
-  have hfield : s.vectorField (fun _ => ()) = fun _ => T := funext₂ fun k x => hF k x
-  have hC : ∀ k, MapsTo (s.vectorField (fun _ => ()) k) C C := fun _ => by rw [hfield]; exact hTC
-  have hs : s.IsContractingOn (fun _ => ()) C ρ := fun _ => by
-    rw [hfield]; exact lipschitzConstant_le_iff.2 hT
+    (autonomousTI T).GloballyExponentiallyStableOn C xstar := by
+  have hC : ∀ k, MapsTo ((autonomousTI T).vectorField k) C C := fun _ => by
+    rw [vectorField_autonomousTI]; exact hTC
+  have hs : (autonomousTI T).IsContractingOn C ρ := isContractingOn_of_lipschitzOnWith hT
   refine ⟨1, one_pos, ρ, ρ.coe_nonneg, hρ, fun k₀ x hx hxk₀ k hk => ?_⟩
   -- the constant trajectory at the fixed point is the trajectory from `x⋆`
-  have hconst : s.trajectoryFrom (fun _ => ()) k₀ xstar k = xstar :=
-    (IsTrajectoryOn.eq_trajectoryFrom (x := fun _ => xstar)
-      (fun _ _ => by rw [hfield]; exact hfix.symm) hk).symm
+  have hconst : (autonomousTI T).trajectoryFrom k₀ xstar k = xstar :=
+    (IsTrajectoryOn.eq_trajectoryFrom (s := autonomousTI T) (x := fun _ => xstar)
+      (fun _ _ => by rw [vectorField_autonomousTI]; exact hfix.symm) hk).symm
   have := hs.dist_trajectoryFrom_le hC hxk₀ hxstar hk
   rw [← hx.eq_trajectoryFrom hk, hconst, dist_eq_norm, dist_eq_norm] at this
   simpa [mul_comm] using this

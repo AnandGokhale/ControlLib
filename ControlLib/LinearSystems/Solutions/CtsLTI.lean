@@ -62,19 +62,20 @@ theorem stateTransition_toLTV (sys : ContinuousLTI X U Y ℝ) (t t₀ : ℝ) :
   rw [map_smul] at h
   exact (sys.toLTV.stateTransition_eq_exp_of_const sys.toLTV_A t t₀).trans h.symm
 
-/-- **LTI uniqueness** (Hespanha, P6.1): every trajectory of the unforced LTI system is
-`e^{A(t-t₀)} x(t₀)`. -/
+/-- **LTI uniqueness** (Hespanha, P6.1): every trajectory of the LTI system under zero
+input is `e^{A(t-t₀)} x(t₀)`. -/
 @[blueprint "thm:continuousLTI-eq-exp-of-isTrajectoryOn"
   (title := "Uniqueness of the LTI state response")
-  (statement := /-- Let $x$ be a trajectory of the unforced LTI system on an interval $I$.  Then
+  (statement := /-- Let $x$ be a trajectory of the LTI system under zero input
+    (\cref{def:continuousLTI-forcedBy}) on an interval $I$.  Then
     $x(t) = e^{A(t-t_0)}x(t_0)$ for all $t_0, t \in I$.
 
     Reference: Hespanha, \emph{Linear Systems Theory} (2nd ed.), Chapter 6, Property P6.1. -/)
   (proof := /-- \cref{thm:eq-homogeneousResponse-of-isTrajectoryOn} at the constant state
     matrix, rewritten by \cref{thm:continuousLTI-stateTransition-toLTV}. -/)]
 theorem eq_exp_of_isTrajectoryOn (sys : ContinuousLTI X U Y ℝ) {x : ℝ → X → ℝ}
-    {I : Set ℝ} (hI : I.OrdConnected) (hx : sys.IsTrajectoryOn 0 x I) {t₀ t : ℝ} (ht₀ : t₀ ∈ I)
-    (ht : t ∈ I) :
+    {I : Set ℝ} (hI : I.OrdConnected) (hx : (sys.forcedBy 0).IsTrajectoryOn x I) {t₀ t : ℝ}
+    (ht₀ : t₀ ∈ I) (ht : t ∈ I) :
     x t = exp ((t - t₀) • sys.A) *ᵥ x t₀ := by
   rw [← toCLM_apply, ← stateTransition_toLTV]
   exact sys.toLTV.eq_homogeneousResponse_of_isTrajectoryOn hI (locallyIntegrableOn_const _) hx
@@ -118,7 +119,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \[
       t \mapsto e^{A(t-t_0)}x_0 + \int_{t_0}^{t} e^{A(t-\tau)}\,B\,u(\tau)\,\mathrm{d}\tau
     \]
-    is a trajectory of that system on $I$ (\cref{def:continuousLTV-isTrajectoryOn}).
+    is a trajectory of that system on $I$ (\cref{def:continuousLTI-forcedBy}).
 
     Reference: Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter}
     (1st ed.), Corollary~7.1. -/)
@@ -128,7 +129,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 theorem isTrajectoryOn (sys : ContinuousLTI X U Y ℝ) {u : ℝ → U → ℝ} {I : Set ℝ}
     (hI : I.OrdConnected) (hu : LocallyIntegrableOn u I) {t₀ : ℝ} (ht₀ : t₀ ∈ I)
     (x₀ : X → ℝ) :
-    sys.IsTrajectoryOn u (fun t =>
+    (sys.forcedBy u).IsTrajectoryOn (fun t =>
       exp ((t - t₀) • sys.A) *ᵥ x₀ +
         ∫ τ in t₀..t, exp ((t - τ) • sys.A) *ᵥ (sys.B *ᵥ u τ)) I := by
   convert sys.toLTV.isTrajectoryOn_forcedResponse hI (locallyIntegrableOn_const _)

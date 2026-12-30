@@ -34,7 +34,7 @@ open Set
 
 namespace DiscreteSystem
 
-variable {E U Y : Type*} [MetricSpace E] [MetricSpace U]
+variable {E U : Type*} [MetricSpace E] [MetricSpace U]
 
 /-- The system is **exponentially incrementally input-to-state stable** on the input set `𝒰`,
 with overshoot `κ`, rate `ρ` and gain `g`: any two trajectories under inputs with values in `𝒰`
@@ -69,11 +69,11 @@ linear gain `g M`. -/
     \item Any bound $M \ge 0$ on the input difference replaces its maximum, which is
     equivalent; $M \ge 0$ is asked because for $k = k_0$ there is no step to bound.
     \end{itemize} -/)]
-def ExponentiallyIncrementallyInputToStateStableWith (s : DiscreteSystem E U Y) (𝒰 : Set U)
+def ExponentiallyIncrementallyInputToStateStableWith (s : DiscreteSystem E U) (𝒰 : Set U)
     (κ ρ g : ℝ) : Prop :=
   ∀ (k₀ : ℕ) (ux uy : ℕ → U) (x y : ℕ → E),
     (∀ j ∈ Ici k₀, ux j ∈ 𝒰) → (∀ j ∈ Ici k₀, uy j ∈ 𝒰) →
-    s.IsTrajectoryOn ux x (Ici k₀) → s.IsTrajectoryOn uy y (Ici k₀) →
+    (s.forcedBy ux).IsTrajectoryOn x (Ici k₀) → (s.forcedBy uy).IsTrajectoryOn y (Ici k₀) →
       ∀ k ∈ Ici k₀, ∀ M : ℝ, 0 ≤ M → (∀ j ∈ Ico k₀ k, dist (ux j) (uy j) ≤ M) →
         dist (x k) (y k) ≤ κ * ρ ^ (k - k₀) * dist (x k₀) (y k₀) + g * M
 

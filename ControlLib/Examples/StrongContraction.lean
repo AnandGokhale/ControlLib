@@ -76,19 +76,18 @@ example {c : ℝ} (hc : 0 ≤ c) (x : ℝ) :
 -- If `F(0) = 0` and `μ(DF(x)) ≤ -c < 0` at every `x`, the origin is globally exponentially
 -- stable.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 5.4.
-example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E] [Nontrivial E]
-    {s : ContinuousSystem E Unit Y} {F : E → E} {DF : E → E →L[ℝ] E} {c : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
+example {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E] [Nontrivial E]
+    {F : E → E} {DF : E → E →L[ℝ] E} {c : ℝ}
     (hDF : ∀ x, HasFDerivAt F (DF x) x)
     (hμ : ∀ x, μ (DF x) ≤ -c)
     (hc : 0 < c)
     (h0 : F 0 = 0) :
-    s.GloballyExponentiallyStable 0 := by
+    (ContinuousSystem.autonomousTI F).GloballyExponentiallyStable 0 := by
   -- the Jacobian bound gives `osL(F) ≤ -c` on the whole space
   have hosL : osL F on univ ≤ ((-c : ℝ) : EReal) :=
     (oneSidedLipschitz_le_iff_logNorm_le isOpen_univ convex_univ (fun x _ => hDF x) (-c)).2
       fun x _ => hμ x
-  exact ContinuousSystem.globallyExponentiallyStableOn_of_oneSidedLipschitz_le hF hosL hc
+  exact ContinuousSystem.globallyExponentiallyStableOn_of_oneSidedLipschitz_le hosL hc
     (fun _ _ _ _ _ _ _ => mem_univ _) (mem_univ 0) h0
 
 /-! ## Sharpness of the nominal-versus-perturbed estimate -/
@@ -98,15 +97,15 @@ example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace 
 -- `0 ≤ ε₁ < c`, the nominal trajectory `x̂ ≡ 0` and `x(0) = x₀ ≥ 0`.  The perturbed solution is
 -- `x(t) = e^{-(c - ε₁) t} x₀ + ε₀ / (c - ε₁) (1 - e^{-(c - ε₁) t})`, ...
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 5.11 (iii).
-example {Y : Type*} {s : ContinuousSystem ℝ Unit Y} {c ε₀ ε₁ x₀ : ℝ}
-    (hs : ∀ t x, s.F t x () = -c * x + (ε₀ + ε₁ * x)) (hε₁c : ε₁ < c) :
-    s.IsTrajectoryOn (fun _ => ())
+example {c ε₀ ε₁ x₀ : ℝ} (hε₁c : ε₁ < c) :
+    (ContinuousSystem.autonomousTI fun x : ℝ => -c * x + (ε₀ + ε₁ * x)).IsTrajectoryOn
       (fun t => Real.exp (-(c - ε₁) * t) * x₀ + ε₀ / (c - ε₁) * (1 - Real.exp (-(c - ε₁) * t)))
       (Ici 0) := by
   -- the perturbed field is `-(c - ε₁) x + ε₀`, continuous in `x`, so a classical solution is a
   -- trajectory
-  have hv : ∀ t z, s.vectorField (fun _ => ()) t z = -(c - ε₁) * z + ε₀ := fun t z => by
-    rw [ContinuousSystem.vectorField_apply, hs]
+  have hv : ∀ t z, (ContinuousSystem.autonomousTI fun x : ℝ =>
+      -c * x + (ε₀ + ε₁ * x)).vectorField t z = -(c - ε₁) * z + ε₀ := fun t z => by
+    simp only [ContinuousSystem.vectorField_autonomousTI]
     ring
   refine (ContinuousSystem.isTrajectoryOn_iff_isIntegralCurveOn ordConnected_Ici
     (by simp only [hv]; fun_prop)).2 fun t _ => ?_
@@ -162,20 +161,17 @@ example {c ε₀ ε₁ x₀ t : ℝ} (hε₀ : 0 ≤ ε₀) (hε₁c : ε₁ < c
 -- neighbourhood `C` of `0` with `μ(A) < -k < 0` and `μ(DG(x)) ≤ k` on `C`.  Every closed ball
 -- about `0` inside `C` is forward invariant, ...
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.12.
-example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
-    [Nontrivial E] {s : ContinuousSystem E Unit Y} {A : E →L[ℝ] E} {G : E → E}
-    {DG : E → E →L[ℝ] E} {C : Set E} {k r : ℝ}
-    (hs : ∀ t x, s.F t x () = A x + G x)
+example {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
+    [Nontrivial E] {A : E →L[ℝ] E} {G : E → E} {DG : E → E →L[ℝ] E} {C : Set E} {k r : ℝ}
     (hG : ∀ x, HasFDerivAt G (DG x) x)
     (hDG : Continuous DG)
     (hG0 : G 0 = 0)
     (hA : μ A < -k)
     (hμG : ∀ x ∈ C, μ (DG x) ≤ k)
     (hr : Metric.closedBall 0 r ⊆ C) :
-    s.IsForwardInvariant (fun _ => ()) (Metric.closedBall 0 r) := by
-  -- the field is `A + G`
-  have hv : ∀ t, s.vectorField (fun _ => ()) t = fun z => A z + G z := fun t => funext (hs t)
-  -- its Jacobian is `A + DG(x)`, and subadditivity of the log norm gives
+    (ContinuousSystem.autonomousTI fun x => A x + G x).IsForwardInvariant
+      (Metric.closedBall 0 r) := by
+  -- the Jacobian of the field is `A + DG(x)`, and subadditivity of the log norm gives
   -- `μ(A + DG(x)) ≤ μ(A) + k < 0` on `C`
   have hμ : ∀ z ∈ C, μ (A + DG z) ≤ μ A + k := fun z hz =>
     (logNorm_add_le _ _).trans (add_le_add_right (hμG z hz) _)
@@ -185,11 +181,12 @@ example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensio
     (isOpen_lt (continuous_logNorm.comp (continuous_const.add hDG)) continuous_const)
     (fun z hz => (hμ z (hr hz)).trans_lt (by linarith) :
       Metric.closedBall 0 r ⊆ {z | μ (A + DG z) < (μ A + k) / 2})
-  have hD : s.IsInfinitesimallyContractingOn (fun _ => ())
+  have hD : (ContinuousSystem.autonomousTI fun x => A x + G x).IsInfinitesimallyContractingOn
       (Metric.thickening δ (Metric.closedBall 0 r)) (-((μ A + k) / 2)) :=
     ContinuousSystem.IsInfinitesimallyContractingOn.of_logNorm (DF := fun _ z => A + DG z)
       Metric.isOpen_thickening ((convex_closedBall 0 r).thickening δ)
-      (.of_forall fun t z _ => by rw [hv t]; exact A.hasFDerivAt.add (hG z))
+      (.of_forall fun t z _ => by
+        rw [ContinuousSystem.vectorField_autonomousTI]; exact A.hasFDerivAt.add (hG z))
       (.of_forall fun t z hz => by rw [neg_neg]; exact (hδU hz).le)
   -- the ball is closed and lies in the open set `D`, so it suffices that trajectories staying in
   -- `D` remain in the ball
@@ -200,8 +197,9 @@ example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensio
   · exact hy₀
   -- in `D` the trajectory approaches the equilibrium `0` (contraction bound), so its norm does
   -- not grow
-  have h0 : s.IsTrajectoryOn (fun _ => ()) (fun _ => (0 : E)) (Icc t₀ t₁) :=
-    ContinuousSystem.isTrajectoryOn_const fun t => by rw [hv t]; simp [hG0]
+  have h0 : (ContinuousSystem.autonomousTI fun x => A x + G x).IsTrajectoryOn
+      (fun _ => (0 : E)) (Icc t₀ t₁) :=
+    ContinuousSystem.isTrajectoryOn_const fun t => by simp [hG0]
   have h0D : (0 : E) ∈ Metric.thickening δ (Metric.closedBall 0 r) :=
     Metric.self_subset_thickening hδ _
       (Metric.mem_closedBall_self ((norm_nonneg _).trans (mem_closedBall_zero_iff.1 hy₀)))
@@ -216,15 +214,14 @@ example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensio
 -- ... the vector field restricted to it is strongly infinitesimally contracting with rate
 -- `-μ(A) - k > 0`, ...
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.12.
-example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
-    [Nontrivial E] {s : ContinuousSystem E Unit Y} {A : E →L[ℝ] E} {G : E → E}
-    {DG : E → E →L[ℝ] E} {C : Set E} {k r : ℝ}
-    (hs : ∀ t x, s.F t x () = A x + G x)
+example {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
+    [Nontrivial E] {A : E →L[ℝ] E} {G : E → E} {DG : E → E →L[ℝ] E} {C : Set E} {k r : ℝ}
     (hG : ∀ x, HasFDerivAt G (DG x) x)
     (hDG : Continuous DG)
     (hμG : ∀ x ∈ C, μ (DG x) ≤ k)
     (hr : Metric.closedBall 0 r ⊆ C) :
-    s.IsInfinitesimallyContractingOn (fun _ => ()) (Metric.closedBall 0 r) (-μ A - k) := by
+    (ContinuousSystem.autonomousTI fun x => A x + G x).IsInfinitesimallyContractingOn
+      (Metric.closedBall 0 r) (-μ A - k) := by
   -- on the convex ball the Jacobian bound `μ(A + DG(x)) ≤ μ(A) + k` becomes the one-sided
   -- Lipschitz bound `osL(A + G) ≤ μ(A) + k = -(-μ(A) - k)`
   have hosL : osL (fun z => A z + G z) on (Metric.closedBall 0 r) ≤
@@ -243,10 +240,7 @@ example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensio
     · -- a ball of radius `r ≤ 0` has at most one point
       exact oneSidedLipschitz_le_of_forall fun x hx y hy hxy =>
         absurd (Metric.subsingleton_closedBall 0 hr0 hx hy) hxy
-  -- the field is `A + G` at every time
-  refine .of_forall fun t => ?_
-  rw [show s.vectorField (fun _ => ()) t = fun z => A z + G z from funext (hs t)]
-  exact hosL
+  exact ContinuousSystem.isInfinitesimallyContractingOn_of_oneSidedLipschitz_le hosL
 
 -- ... the origin is the unique equilibrium in the ball, ...
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.12.
@@ -289,22 +283,20 @@ example {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensiona
 
 -- ... the solutions starting in the ball exist for all `t ≥ 0`, ...
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.12.
-example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
-    [Nontrivial E] {s : ContinuousSystem E Unit Y} {A : E →L[ℝ] E} {G : E → E}
-    {DG : E → E →L[ℝ] E} {C : Set E} {k r : ℝ}
-    (hs : ∀ t x, s.F t x () = A x + G x)
+example {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
+    [Nontrivial E] {A : E →L[ℝ] E} {G : E → E} {DG : E → E →L[ℝ] E} {C : Set E} {k r : ℝ}
     (hG : ∀ x, HasFDerivAt G (DG x) x)
     (hDG : Continuous DG)
     (hG0 : G 0 = 0)
     (hA : μ A < -k)
     (hμG : ∀ x ∈ C, μ (DG x) ≤ k)
     (hr : Metric.closedBall 0 r ⊆ C) :
-    s.IsForwardCompleteOn (fun _ => ()) 0 (Metric.closedBall 0 r) := by
-  -- the field is `A + G`
-  have hv : ∀ t, s.vectorField (fun _ => ()) t = fun z => A z + G z := fun t => funext (hs t)
+    (ContinuousSystem.autonomousTI fun x => A x + G x).IsForwardCompleteOn 0
+      (Metric.closedBall 0 r) := by
   -- the closed ball is forward invariant
-  have hinv : s.IsForwardInvariant (fun _ => ()) (Metric.closedBall 0 r) := by
-    -- its Jacobian is `A + DG(x)`, and subadditivity of the log norm gives
+  have hinv : (ContinuousSystem.autonomousTI fun x => A x + G x).IsForwardInvariant
+      (Metric.closedBall 0 r) := by
+    -- the Jacobian of the field is `A + DG(x)`, and subadditivity of the log norm gives
     -- `μ(A + DG(x)) ≤ μ(A) + k < 0` on `C`
     have hμ : ∀ z ∈ C, μ (A + DG z) ≤ μ A + k := fun z hz =>
       (logNorm_add_le _ _).trans (add_le_add_right (hμG z hz) _)
@@ -314,11 +306,12 @@ example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensio
       (isOpen_lt (continuous_logNorm.comp (continuous_const.add hDG)) continuous_const)
       (fun z hz => (hμ z (hr hz)).trans_lt (by linarith) :
         Metric.closedBall 0 r ⊆ {z | μ (A + DG z) < (μ A + k) / 2})
-    have hD : s.IsInfinitesimallyContractingOn (fun _ => ())
+    have hD : (ContinuousSystem.autonomousTI fun x => A x + G x).IsInfinitesimallyContractingOn
         (Metric.thickening δ (Metric.closedBall 0 r)) (-((μ A + k) / 2)) :=
       ContinuousSystem.IsInfinitesimallyContractingOn.of_logNorm (DF := fun _ z => A + DG z)
         Metric.isOpen_thickening ((convex_closedBall 0 r).thickening δ)
-        (.of_forall fun t z _ => by rw [hv t]; exact A.hasFDerivAt.add (hG z))
+        (.of_forall fun t z _ => by
+          rw [ContinuousSystem.vectorField_autonomousTI]; exact A.hasFDerivAt.add (hG z))
         (.of_forall fun t z hz => by rw [neg_neg]; exact (hδU hz).le)
     -- the ball is closed and lies in the open set `D`, so it suffices that trajectories staying in
     -- `D` remain in the ball
@@ -329,8 +322,9 @@ example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensio
     · exact hy₀
     -- in `D` the trajectory approaches the equilibrium `0` (contraction bound), so its norm does
     -- not grow
-    have h0 : s.IsTrajectoryOn (fun _ => ()) (fun _ => (0 : E)) (Icc t₀ t₁) :=
-      ContinuousSystem.isTrajectoryOn_const fun t => by rw [hv t]; simp [hG0]
+    have h0 : (ContinuousSystem.autonomousTI fun x => A x + G x).IsTrajectoryOn
+        (fun _ => (0 : E)) (Icc t₀ t₁) :=
+      ContinuousSystem.isTrajectoryOn_const fun t => by simp [hG0]
     have h0D : (0 : E) ∈ Metric.thickening δ (Metric.closedBall 0 r) :=
       Metric.self_subset_thickening hδ _
         (Metric.mem_closedBall_self ((norm_nonneg _).trans (mem_closedBall_zero_iff.1 hy₀)))
@@ -346,29 +340,27 @@ example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensio
   refine ContinuousSystem.isForwardCompleteOn_of_forall_mapsTo_isCompact ?_ fun x₀ hx₀ _ =>
     ⟨_, isCompact_closedBall 0 r, fun t₁ _ x hx hx0 => hinv 0 t₁ x hx (hx0 ▸ hx₀)⟩
   refine Continuous.continuousOn ?_
-  simp only [Function.uncurry_def, hv]
+  simp only [Function.uncurry_def, ContinuousSystem.vectorField_autonomousTI]
   fun_prop
 
 -- ... and satisfy `‖x(t)‖ ≤ e^{-(-μ(A) - k) t} ‖x(0)‖`.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.12.
-example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
-    [Nontrivial E] {s : ContinuousSystem E Unit Y} {A : E →L[ℝ] E} {G : E → E}
+example {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
+    [Nontrivial E] {A : E →L[ℝ] E} {G : E → E}
     {DG : E → E →L[ℝ] E} {C : Set E} {k r t₁ : ℝ} {x : ℝ → E}
-    (hs : ∀ t x, s.F t x () = A x + G x)
     (hG : ∀ x, HasFDerivAt G (DG x) x)
     (hDG : Continuous DG)
     (hG0 : G 0 = 0)
     (hA : μ A < -k)
     (hμG : ∀ x ∈ C, μ (DG x) ≤ k)
     (hr : Metric.closedBall 0 r ⊆ C)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Icc 0 t₁))
+    (hx : (ContinuousSystem.autonomousTI fun x => A x + G x).IsTrajectoryOn x (Icc 0 t₁))
     (hx₀ : x 0 ∈ Metric.closedBall 0 r) :
     ∀ t ∈ Icc 0 t₁, ‖x t‖ ≤ Real.exp (-(-μ A - k) * t) * ‖x 0‖ := by
-  -- the field is `A + G`
-  have hv : ∀ t, s.vectorField (fun _ => ()) t = fun z => A z + G z := fun t => funext (hs t)
   -- the closed ball is forward invariant
-  have hinv : s.IsForwardInvariant (fun _ => ()) (Metric.closedBall 0 r) := by
-    -- its Jacobian is `A + DG(x)`, and subadditivity of the log norm gives
+  have hinv : (ContinuousSystem.autonomousTI fun x => A x + G x).IsForwardInvariant
+      (Metric.closedBall 0 r) := by
+    -- the Jacobian of the field is `A + DG(x)`, and subadditivity of the log norm gives
     -- `μ(A + DG(x)) ≤ μ(A) + k < 0` on `C`
     have hμ : ∀ z ∈ C, μ (A + DG z) ≤ μ A + k := fun z hz =>
       (logNorm_add_le _ _).trans (add_le_add_right (hμG z hz) _)
@@ -378,11 +370,12 @@ example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensio
       (isOpen_lt (continuous_logNorm.comp (continuous_const.add hDG)) continuous_const)
       (fun z hz => (hμ z (hr hz)).trans_lt (by linarith) :
         Metric.closedBall 0 r ⊆ {z | μ (A + DG z) < (μ A + k) / 2})
-    have hD : s.IsInfinitesimallyContractingOn (fun _ => ())
+    have hD : (ContinuousSystem.autonomousTI fun x => A x + G x).IsInfinitesimallyContractingOn
         (Metric.thickening δ (Metric.closedBall 0 r)) (-((μ A + k) / 2)) :=
       ContinuousSystem.IsInfinitesimallyContractingOn.of_logNorm (DF := fun _ z => A + DG z)
         Metric.isOpen_thickening ((convex_closedBall 0 r).thickening δ)
-        (.of_forall fun t z _ => by rw [hv t]; exact A.hasFDerivAt.add (hG z))
+        (.of_forall fun t z _ => by
+          rw [ContinuousSystem.vectorField_autonomousTI]; exact A.hasFDerivAt.add (hG z))
         (.of_forall fun t z hz => by rw [neg_neg]; exact (hδU hz).le)
     -- the ball is closed and lies in the open set `D`, so it suffices that trajectories staying in
     -- `D` remain in the ball
@@ -393,8 +386,9 @@ example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensio
     · exact hy₀
     -- in `D` the trajectory approaches the equilibrium `0` (contraction bound), so its norm does
     -- not grow
-    have h0 : s.IsTrajectoryOn (fun _ => ()) (fun _ => (0 : E)) (Icc t₀ t₁) :=
-      ContinuousSystem.isTrajectoryOn_const fun t => by rw [hv t]; simp [hG0]
+    have h0 : (ContinuousSystem.autonomousTI fun x => A x + G x).IsTrajectoryOn
+        (fun _ => (0 : E)) (Icc t₀ t₁) :=
+      ContinuousSystem.isTrajectoryOn_const fun t => by simp [hG0]
     have h0D : (0 : E) ∈ Metric.thickening δ (Metric.closedBall 0 r) :=
       Metric.self_subset_thickening hδ _
         (Metric.mem_closedBall_self ((norm_nonneg _).trans (mem_closedBall_zero_iff.1 hy₀)))
@@ -428,10 +422,10 @@ example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensio
   · simp
   -- the trajectory stays in the ball, where the field is contracting with rate `-μ(A) - k`
   -- towards the equilibrium `0`: the contraction bound
-  have hcontr : s.IsInfinitesimallyContractingOn (fun _ => ()) (Metric.closedBall 0 r)
-      (-μ A - k) := .of_forall fun t => by rw [hv t]; exact hosL
-  have h0 : s.IsTrajectoryOn (fun _ => ()) (fun _ => (0 : E)) (Icc 0 t₁) :=
-    ContinuousSystem.isTrajectoryOn_const fun t => by rw [hv t]; simp [hG0]
+  have hcontr := ContinuousSystem.isInfinitesimallyContractingOn_of_oneSidedLipschitz_le hosL
+  have h0 : (ContinuousSystem.autonomousTI fun x => A x + G x).IsTrajectoryOn
+      (fun _ => (0 : E)) (Icc 0 t₁) :=
+    ContinuousSystem.isTrajectoryOn_const fun t => by simp [hG0]
   have h0r : (0 : E) ∈ Metric.closedBall 0 r :=
     Metric.mem_closedBall_self ((norm_nonneg _).trans (mem_closedBall_zero_iff.1 hx₀))
   simpa using hcontr.isContractingOn 0 t₁ (ht0.trans_le ht.2) x _ hx h0 (hinv 0 t₁ x hx hx₀)
@@ -447,40 +441,39 @@ open scoped NNReal
 -- Under an input, `ẋ = -a x - b x³ + u(t)` with `b ≥ 0` is infinitesimally contracting with rate
 -- `a`, for every `b` and every input, ...
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.25.
-example {a b : ℝ} (hb : 0 ≤ b) {Y : Type*} {s : ContinuousSystem ℝ ℝ Y}
-    (hF : ∀ t x v, s.F t x v = -a * x - b * x ^ 3 + v)
-    (u : ℝ → ℝ) :
-    s.IsInfinitesimallyContractingOn u univ a := by
+example {a b : ℝ} (hb : 0 ≤ b) (u : ℝ → ℝ) :
+    ((ContinuousSystem.controlledTI fun x v : ℝ =>
+      -a * x - b * x ^ 3 + v).forcedBy u).IsInfinitesimallyContractingOn univ a := by
   -- the input cancels from increments; `osL(-a x - b x³) = -a` (equation (4.45))
   refine Filter.Eventually.of_forall fun t => le_of_eq ?_
-  rw [show s.vectorField u t = fun x => -a * x - b * x ^ 3 + u t from funext fun x => hF t x _,
+  rw [ContinuousSystem.controlledTI_forcedBy, ContinuousSystem.vectorField_autonomousTV,
     oneSidedLipschitz_add_const, ← RegularPairing.ofNorm_oneSidedLipschitz,
     RegularPairing.oneSidedLipschitz_neg_mul_sub_mul_cube hb]
 
 -- ... and `x(k + 1) = q x(k) / (1 + b |x(k)|) + u(k)` is contracting with factor `q`.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.25.
-example {q : ℝ≥0} {b : ℝ} (hb : 0 ≤ b) {Y : Type*} {s : DiscreteSystem ℝ ℝ Y}
-    (hF : ∀ k x v, s.F k x v = q * x / (1 + b * |x|) + v)
-    (u : ℕ → ℝ) :
-    s.IsContractingOn u univ q := by
+example {q : ℝ≥0} {b : ℝ} (hb : 0 ≤ b) (u : ℕ → ℝ) :
+    ((DiscreteSystem.controlledTI fun x v : ℝ =>
+      q * x / (1 + b * |x|) + v).forcedBy u).IsContractingOn univ q := by
   -- the input cancels from increments; `Lip(q x / (1 + b |x|)) = q` (equation (4.46))
   intro k
-  rw [show s.vectorField u k = fun x => q * x / (1 + b * |x|) + u k from funext fun x => hF k x _,
+  rw [DiscreteSystem.controlledTI_forcedBy, DiscreteSystem.vectorField_autonomousTV,
     lipschitzConstant_add_const, lipschitzConstant_mul_div_one_add_mul_abs q hb]
 
 -- Two solutions driven by the same input satisfy `|x(t) - y(t)| ≤ e^{-a t} |x(0) - y(0)|`, ...
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.25.
-example {a b : ℝ} (hb : 0 ≤ b) {Y : Type*} {s : ContinuousSystem ℝ ℝ Y}
-    (hF : ∀ t x v, s.F t x v = -a * x - b * x ^ 3 + v)
-    {u : ℝ → ℝ} {x y : ℝ → ℝ} {t₁ : ℝ}
-    (hx : s.IsTrajectoryOn u x (Icc 0 t₁))
-    (hy : s.IsTrajectoryOn u y (Icc 0 t₁)) :
+example {a b : ℝ} (hb : 0 ≤ b) {u : ℝ → ℝ} {x y : ℝ → ℝ} {t₁ : ℝ}
+    (hx : ((ContinuousSystem.controlledTI fun x v : ℝ =>
+      -a * x - b * x ^ 3 + v).forcedBy u).IsTrajectoryOn x (Icc 0 t₁))
+    (hy : ((ContinuousSystem.controlledTI fun x v : ℝ =>
+      -a * x - b * x ^ 3 + v).forcedBy u).IsTrajectoryOn y (Icc 0 t₁)) :
     ∀ t ∈ Icc 0 t₁, |x t - y t| ≤ Real.exp (-a * t) * |x 0 - y 0| := by
   -- the system is infinitesimally contracting with rate `a`: the input cancels from increments,
   -- and `osL(-a x - b x³) = -a` (equation (4.45))
-  have hs : s.IsInfinitesimallyContractingOn u univ a := by
+  have hs : ((ContinuousSystem.controlledTI fun x v : ℝ =>
+      -a * x - b * x ^ 3 + v).forcedBy u).IsInfinitesimallyContractingOn univ a := by
     refine Filter.Eventually.of_forall fun t => le_of_eq ?_
-    rw [show s.vectorField u t = fun x => -a * x - b * x ^ 3 + u t from funext fun x => hF t x _,
+    rw [ContinuousSystem.controlledTI_forcedBy, ContinuousSystem.vectorField_autonomousTV,
       oneSidedLipschitz_add_const, ← RegularPairing.ofNorm_oneSidedLipschitz,
       RegularPairing.oneSidedLipschitz_neg_mul_sub_mul_cube hb]
   intro t ht
@@ -493,11 +486,11 @@ example {a b : ℝ} (hb : 0 ≤ b) {Y : Type*} {s : ContinuousSystem ℝ ℝ Y}
 
 -- ... and `|x(k) - y(k)| ≤ q^k |x(0) - y(0)|`.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.25.
-example {q : ℝ≥0} {b : ℝ} (hb : 0 ≤ b) {Y : Type*} {s : DiscreteSystem ℝ ℝ Y}
-    (hF : ∀ k x v, s.F k x v = q * x / (1 + b * |x|) + v)
-    {u : ℕ → ℝ} {x y : ℕ → ℝ}
-    (hx : s.IsTrajectory u x)
-    (hy : s.IsTrajectory u y)
+example {q : ℝ≥0} {b : ℝ} (hb : 0 ≤ b) {u : ℕ → ℝ} {x y : ℕ → ℝ}
+    (hx : ((DiscreteSystem.controlledTI fun x v : ℝ =>
+      q * x / (1 + b * |x|) + v).forcedBy u).IsTrajectory x)
+    (hy : ((DiscreteSystem.controlledTI fun x v : ℝ =>
+      q * x / (1 + b * |x|) + v).forcedBy u).IsTrajectory y)
     (k : ℕ) :
     |x k - y k| ≤ q ^ k * |x 0 - y 0| := by
   -- every next-state map is `q`-Lipschitz (equation (4.46)), the input cancelling from increments
@@ -507,8 +500,9 @@ example {q : ℝ≥0} {b : ℝ} (hb : 0 ≤ b) {Y : Type*} {s : DiscreteSystem �
   induction k with
   | zero => simp
   | succ k ih =>
-    rw [hx k, hy k, DiscreteSystem.vectorField_apply, DiscreteSystem.vectorField_apply, hF, hF,
-      add_sub_add_right_eq_sub, pow_succ', mul_assoc]
+    rw [hx k, hy k]
+    simp only [DiscreteSystem.forcedBy_vectorField, DiscreteSystem.controlledTI_F]
+    rw [add_sub_add_right_eq_sub, pow_succ', mul_assoc]
     calc |q * x k / (1 + b * |x k|) - q * y k / (1 + b * |y k|)| ≤ q * |x k - y k| := by
           simpa only [Real.dist_eq] using hg.dist_le_mul (x k) (y k)
       _ ≤ q * (q ^ k * |x 0 - y 0|) := mul_le_mul_of_nonneg_left ih q.2
@@ -525,13 +519,13 @@ example {a b ū : ℝ} (ha : 0 < a) (hb : 0 ≤ b) :
 
 -- ... and globally exponentially stable; ...
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.25.
-example {a b ū xstar : ℝ} (ha : 0 < a) (hb : 0 ≤ b) {Y : Type*} {s : ContinuousSystem ℝ Unit Y}
-    (hF : ∀ t x, s.F t x () = -a * x - b * x ^ 3 + ū)
+example {a b ū xstar : ℝ} (ha : 0 < a) (hb : 0 ≤ b)
     (hxstar : -a * xstar - b * xstar ^ 3 + ū = 0) :
-    s.GloballyExponentiallyStable xstar := by
+    (ContinuousSystem.autonomousTI fun x : ℝ =>
+      -a * x - b * x ^ 3 + ū).GloballyExponentiallyStable xstar := by
   -- Theorem 5.1 (ii) on the whole line, with `osL = -a` (equation (4.45))
   refine ContinuousSystem.globallyExponentiallyStableOn_of_oneSidedLipschitz_le
-    (F := fun x => -a * x - b * x ^ 3 + ū) hF (le_of_eq ?_) ha (fun _ _ _ _ _ _ _ => trivial)
+    (F := fun x => -a * x - b * x ^ 3 + ū) (le_of_eq ?_) ha (fun _ _ _ _ _ _ _ => trivial)
     trivial hxstar
   rw [oneSidedLipschitz_add_const, ← RegularPairing.ofNorm_oneSidedLipschitz,
     RegularPairing.oneSidedLipschitz_neg_mul_sub_mul_cube hb]
@@ -549,30 +543,34 @@ example {q : ℝ≥0} {b ū : ℝ} (hq : q < 1) (hb : 0 ≤ b) :
 
 -- ... and globally exponentially (geometrically) stable.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.25.
-example {q : ℝ≥0} {b ū xstar : ℝ} (hq : q < 1) (hb : 0 ≤ b) {Y : Type*}
-    {s : DiscreteSystem ℝ Unit Y}
-    (hF : ∀ k x, s.F k x () = q * x / (1 + b * |x|) + ū)
+example {q : ℝ≥0} {b ū xstar : ℝ} (hq : q < 1) (hb : 0 ≤ b)
     (hxstar : q * xstar / (1 + b * |xstar|) + ū = xstar) :
-    s.GloballyExponentiallyStable xstar := by
+    (DiscreteSystem.autonomousTI fun x : ℝ =>
+      q * x / (1 + b * |x|) + ū).GloballyExponentiallyStable xstar := by
   -- the next-state map is `q`-Lipschitz (equation (4.46)), with `q < 1`
   refine DiscreteSystem.globallyExponentiallyStableOn_of_lipschitzOnWith
-    (T := fun x => q * x / (1 + b * |x|) + ū) hF (lipschitzConstant_le_iff.1 (le_of_eq ?_)) hq
+    (T := fun x => q * x / (1 + b * |x|) + ū) (lipschitzConstant_le_iff.1 (le_of_eq ?_)) hq
     (mapsTo_univ _ _) trivial hxstar
   rw [lipschitzConstant_add_const, lipschitzConstant_mul_div_one_add_mul_abs q hb]
 
 -- The bounds are sharp: for `b = 0` they hold with equality, ...
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.25.
-example {a : ℝ} {Y : Type*} {s : ContinuousSystem ℝ ℝ Y}
-    (hF : ∀ t x v, s.F t x v = -a * x + v)
-    {u : ℝ → ℝ} {x y : ℝ → ℝ} {t₁ : ℝ}
-    (hx : s.IsTrajectoryOn u x (Icc 0 t₁))
-    (hy : s.IsTrajectoryOn u y (Icc 0 t₁)) :
+example {a : ℝ} {u : ℝ → ℝ} {x y : ℝ → ℝ} {t₁ : ℝ}
+    (hx : ((ContinuousSystem.controlledTI fun x v : ℝ => -a * x + v).forcedBy u).IsTrajectoryOn x
+      (Icc 0 t₁))
+    (hy : ((ContinuousSystem.controlledTI fun x v : ℝ => -a * x + v).forcedBy u).IsTrajectoryOn y
+      (Icc 0 t₁)) :
     ∀ t ∈ Icc 0 t₁, |x t - y t| = Real.exp (-a * t) * |x 0 - y 0| := by
   -- `y(t) + e^{-a t} (x(0) - y(0))` is a solution from `x(0)`, so it is `x` by uniqueness
-  have hs : s.IsInfinitesimallyContractingOn u univ a :=
-    ContinuousSystem.IsInfinitesimallyContractingOn.of_affine (-a • 1 : ℝ →L[ℝ] ℝ) u
-      (fun t x => by simp [hF]) (logNorm_smul_one (-a)).le
-  have hz : s.IsTrajectoryOn u (fun τ => y τ + Real.exp (-a * τ) * (x 0 - y 0)) (Icc 0 t₁) := by
+  have hs : ((ContinuousSystem.controlledTI fun x v : ℝ =>
+      -a * x + v).forcedBy u).IsInfinitesimallyContractingOn univ a := by
+    have h := ContinuousSystem.IsInfinitesimallyContractingOn.of_affine (-a • 1 : ℝ →L[ℝ] ℝ) u
+      (logNorm_smul_one (-a)).le
+    simp only [smul_apply, one_apply_eq_self, smul_eq_mul] at h
+    rw [ContinuousSystem.controlledTI_forcedBy]
+    exact h
+  have hz : ((ContinuousSystem.controlledTI fun x v : ℝ => -a * x + v).forcedBy u).IsTrajectoryOn
+      (fun τ => y τ + Real.exp (-a * τ) * (x 0 - y 0)) (Icc 0 t₁) := by
     -- the field is affine in the state: along `y + w` it is the field along `y` plus `-a w`, and
     -- `w(τ) = e^{-a τ} (x(0) - y(0))` is the integral of `-a w`
     intro c e hce hsub
@@ -585,10 +583,13 @@ example {a : ℝ} {Y : Type*} {s : ContinuousSystem ℝ ℝ Y}
         MeasureTheory.volume c e := by
       apply Continuous.intervalIntegrable
       fun_prop
-    have hfun : (fun τ => s.vectorField u τ (y τ + Real.exp (-a * τ) * (x 0 - y 0))) =
-        fun τ => s.vectorField u τ (y τ) + -a * (Real.exp (-a * τ) * (x 0 - y 0)) := by
+    have hfun : (fun τ => ((ContinuousSystem.controlledTI fun x v : ℝ =>
+          -a * x + v).forcedBy u).vectorField τ (y τ + Real.exp (-a * τ) * (x 0 - y 0))) =
+        fun τ => ((ContinuousSystem.controlledTI fun x v : ℝ =>
+          -a * x + v).forcedBy u).vectorField τ (y τ) +
+            -a * (Real.exp (-a * τ) * (x 0 - y 0)) := by
       funext τ
-      simp only [ContinuousSystem.vectorField_apply, hF]
+      simp only [ContinuousSystem.forcedBy_vectorField, ContinuousSystem.controlledTI_F]
       ring
     rw [hfun, intervalIntegral.integral_add hint hint', ← heq,
       intervalIntegral.integral_eq_sub_of_hasDerivAt (fun τ _ => hexp τ) hint']
@@ -599,19 +600,18 @@ example {a : ℝ} {Y : Type*} {s : ContinuousSystem ℝ ℝ Y}
 
 -- ... in both time domains.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.25.
-example {q : ℝ≥0} {Y : Type*} {s : DiscreteSystem ℝ ℝ Y}
-    (hF : ∀ k x v, s.F k x v = q * x + v)
-    {u : ℕ → ℝ} {x y : ℕ → ℝ}
-    (hx : s.IsTrajectory u x)
-    (hy : s.IsTrajectory u y)
+example {q : ℝ≥0} {u : ℕ → ℝ} {x y : ℕ → ℝ}
+    (hx : ((DiscreteSystem.controlledTI fun x v : ℝ => q * x + v).forcedBy u).IsTrajectory x)
+    (hy : ((DiscreteSystem.controlledTI fun x v : ℝ => q * x + v).forcedBy u).IsTrajectory y)
     (k : ℕ) :
     |x k - y k| = q ^ k * |x 0 - y 0| := by
   -- the increment is multiplied by `q` at each step
   induction k with
   | zero => simp
   | succ k ih =>
-    rw [hx k, hy k, DiscreteSystem.vectorField_apply, DiscreteSystem.vectorField_apply, hF, hF,
-      add_sub_add_right_eq_sub, ← mul_sub, abs_mul, NNReal.abs_eq, ih]
+    rw [hx k, hy k]
+    simp only [DiscreteSystem.forcedBy_vectorField, DiscreteSystem.controlledTI_F]
+    rw [add_sub_add_right_eq_sub, ← mul_sub, abs_mul, NNReal.abs_eq, ih]
     ring
 
 -- The cubic term explains why the bounds do not depend on `b`: `x ↦ -b x³` has one-sided
@@ -629,54 +629,62 @@ example {b : ℝ} (hb : 0 ≤ b) :
 -- With the input measured in the state norm (`ℓ = 1`), the system is exponentially incrementally
 -- input-to-state stable with gain `1 / a`, ...
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.25.
-example {a b : ℝ} (ha : 0 < a) (hb : 0 ≤ b) {Y : Type*} {s : ContinuousSystem ℝ ℝ Y}
-    (hF : ∀ t x v, s.F t x v = -a * x - b * x ^ 3 + v) :
-    s.ExponentiallyIncrementallyInputToStateStableWith univ 1 a (1 / a) := by
+example {a b : ℝ} (ha : 0 < a) (hb : 0 ≤ b) :
+    (ContinuousSystem.controlledTI fun x v : ℝ =>
+      -a * x - b * x ^ 3 + v).ExponentiallyIncrementallyInputToStateStableWith
+        univ 1 a (1 / a) := by
   -- Corollary 5.8 (ii) with `c = a`, `ℓ = 1`
   have hosL : ∀ t ≥ (0 : ℝ), ∀ v ∈ (univ : Set ℝ),
-      osL (fun z => s.F t z v) ≤ ((-a : ℝ) : EReal) := by
+      osL (fun z : ℝ => -a * z - b * z ^ 3 + v) ≤ ((-a : ℝ) : EReal) := by
     -- the input cancels from increments; `osL(-a x - b x³) = -a` (equation (4.45))
     intro t _ v _
-    simp only [hF]
     rw [oneSidedLipschitz_add_const, ← RegularPairing.ofNorm_oneSidedLipschitz,
       RegularPairing.oneSidedLipschitz_neg_mul_sub_mul_cube hb]
   -- the input enters additively: `F(t, z, ·)` is an isometry
-  have hℓ : ∀ t ≥ (0 : ℝ), ∀ z, LipschitzOnWith 1 (fun v => s.F t z v) (univ : Set ℝ) := by
+  have hℓ : ∀ t ≥ (0 : ℝ), ∀ z : ℝ,
+      LipschitzOnWith 1 (fun v => -a * z - b * z ^ 3 + v) (univ : Set ℝ) := by
     intro t _ z
-    simp only [hF]
     exact (isometry_add_left _).lipschitzWith.lipschitzOnWith
   simpa using
-    ContinuousSystem.exponentiallyIncrementallyInputToStateStableWith_of_oneSidedLipschitz hosL
-      hℓ ha
+    ContinuousSystem.exponentiallyIncrementallyInputToStateStableWith_of_oneSidedLipschitz
+      (s := ContinuousSystem.controlledTI fun x v : ℝ => -a * x - b * x ^ 3 + v)
+      (𝒰 := univ) (ℓ := 1) (c := a)
+      (fun t ht v hv => by rw [ContinuousSystem.controlledTI_F]; exact hosL t ht v hv)
+      (fun t ht z => by rw [ContinuousSystem.controlledTI_F]; exact hℓ t ht z) ha
 
 -- ... and with gain `1 / (1 - q)` in discrete time.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.25.
-example {q : ℝ≥0} {b : ℝ} (hq : q < 1) (hb : 0 ≤ b) {Y : Type*} {s : DiscreteSystem ℝ ℝ Y}
-    (hF : ∀ k x v, s.F k x v = q * x / (1 + b * |x|) + v) :
-    s.ExponentiallyIncrementallyInputToStateStableWith univ 1 q (1 / (1 - q)) := by
+example {q : ℝ≥0} {b : ℝ} (hq : q < 1) (hb : 0 ≤ b) :
+    (DiscreteSystem.controlledTI fun x v : ℝ =>
+      q * x / (1 + b * |x|) + v).ExponentiallyIncrementallyInputToStateStableWith
+        univ 1 q (1 / (1 - q)) := by
   -- Corollary 5.21 (ii) with `ρ = q`, `ℓ = 1`
-  have hρ : ∀ k, ∀ v ∈ (univ : Set ℝ), LipschitzWith q (fun z => s.F k z v) := by
+  have hρ : ∀ _ : ℕ, ∀ v ∈ (univ : Set ℝ),
+      LipschitzWith q (fun z : ℝ => q * z / (1 + b * |z|) + v) := by
     -- the input cancels from increments; `Lip(q x / (1 + b |x|)) = q` (equation (4.46))
     intro k v _
-    simp only [hF]
     refine lipschitzOnWith_univ.1 (lipschitzConstant_le_iff.1 (le_of_eq ?_))
     rw [lipschitzConstant_add_const, lipschitzConstant_mul_div_one_add_mul_abs q hb]
   -- the input enters additively: `F(k, z, ·)` is an isometry
-  have hℓ : ∀ k z, LipschitzOnWith 1 (fun v => s.F k z v) (univ : Set ℝ) := by
+  have hℓ : ∀ (_ : ℕ) (z : ℝ),
+      LipschitzOnWith 1 (fun v => q * z / (1 + b * |z|) + v) (univ : Set ℝ) := by
     intro k z
-    simp only [hF]
     exact (isometry_add_left _).lipschitzWith.lipschitzOnWith
   simpa [NNReal.coe_sub hq.le] using
-    DiscreteSystem.exponentiallyIncrementallyInputToStateStableWith_of_lipschitzWith hρ hℓ hq
+    DiscreteSystem.exponentiallyIncrementallyInputToStateStableWith_of_lipschitzWith
+      (s := DiscreteSystem.controlledTI fun x v : ℝ => q * x / (1 + b * |x|) + v)
+      (𝒰 := univ) (ℓ := 1) (ρ := q)
+      (fun k v hv => by rw [DiscreteSystem.controlledTI_F]; exact hρ k v hv)
+      (fun k z => by rw [DiscreteSystem.controlledTI_F]; exact hℓ k z) hq
 
 -- The gains are attained for `b = 0`: the equilibrium under a constant input `ū` is `ū / a`, ...
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.25.
-example {a ū : ℝ} (ha : 0 < a) {Y : Type*} {s : ContinuousSystem ℝ ℝ Y}
-    (hF : ∀ t x v, s.F t x v = -a * x + v) :
-    s.IsTrajectory (fun _ => ū) (fun _ => ū / a) := by
+example {a ū : ℝ} (ha : 0 < a) :
+    ((ContinuousSystem.controlledTI fun x v : ℝ => -a * x + v).forcedBy fun _ => ū).IsTrajectory
+      (fun _ => ū / a) := by
   -- `-a (ū / a) + ū = 0`
   exact ContinuousSystem.isTrajectoryOn_const fun t => by
-    simp only [ContinuousSystem.vectorField_apply, hF]
+    simp only [ContinuousSystem.forcedBy_vectorField, ContinuousSystem.controlledTI_F]
     field_simp
     ring
 
@@ -691,14 +699,13 @@ example {a : ℝ} (ha : 0 < a) (ux uy : ℝ) :
 -- ... in discrete time, for `b = 0` and also for `q = 0`, the fixed point under `ū` is
 -- `ū / (1 - q)`, ...
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.25.
-example {q : ℝ≥0} {b ū : ℝ} (hq : q < 1) (hbq : b = 0 ∨ q = 0) {Y : Type*}
-    {s : DiscreteSystem ℝ ℝ Y}
-    (hF : ∀ k x v, s.F k x v = q * x / (1 + b * |x|) + v) :
-    s.IsTrajectory (fun _ => ū) (fun _ => ū / (1 - q)) := by
+example {q : ℝ≥0} {b ū : ℝ} (hq : q < 1) (hbq : b = 0 ∨ q = 0) :
+    ((DiscreteSystem.controlledTI fun x v : ℝ =>
+      q * x / (1 + b * |x|) + v).forcedBy fun _ => ū).IsTrajectory (fun _ => ū / (1 - q)) := by
   -- for `b = 0` and for `q = 0` the next-state map is `x ↦ q x + ū`
   have h1 : (1 - q : ℝ) ≠ 0 := (sub_pos.2 (by exact_mod_cast hq)).ne'
   intro k
-  simp only [DiscreteSystem.vectorField_apply, hF]
+  simp only [DiscreteSystem.forcedBy_vectorField, DiscreteSystem.controlledTI_F]
   rcases hbq with rfl | rfl
   · simp only [zero_mul, add_zero, div_one]
     field_simp
@@ -718,23 +725,28 @@ example {q : ℝ≥0} (hq : q < 1) (ux uy : ℝ) :
 -- `-v / a²`, of absolute value the asymptotic tracking bound `|v| / a²` of Theorem 5.13 (ii)
 -- with `ℓ = 1`; ...
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.25.
-example {a v : ℝ} (ha : 0 < a) {Y : Type*} {s : ContinuousSystem ℝ ℝ Y}
-    (hF : ∀ t x v, s.F t x v = -a * x + v)
-    {x : ℝ → ℝ}
-    (hx : s.IsTrajectoryOn (fun t => v * t) x (Ici 0)) :
+example {a v : ℝ} (ha : 0 < a) {x : ℝ → ℝ}
+    (hx : ((ContinuousSystem.controlledTI fun x w : ℝ =>
+      -a * x + w).forcedBy fun t => v * t).IsTrajectoryOn x (Ici 0)) :
     Tendsto (fun t => x t - v * t / a) atTop (𝓝 (-v / a ^ 2)) := by
   -- `v t / a - v / a²` is a solution, which every solution approaches
-  have hs : s.IsInfinitesimallyContractingOn (fun t => v * t) univ a :=
-    ContinuousSystem.IsInfinitesimallyContractingOn.of_affine (-a • 1 : ℝ →L[ℝ] ℝ) (fun t => v * t)
-      (fun t x => by simp [hF]) (logNorm_smul_one (-a)).le
-  have hz : s.IsTrajectoryOn (fun t => v * t) (fun t => v * t / a - v / a ^ 2) (Ici 0) := by
+  have hs : ((ContinuousSystem.controlledTI fun x w : ℝ =>
+      -a * x + w).forcedBy fun t => v * t).IsInfinitesimallyContractingOn univ a := by
+    have h := ContinuousSystem.IsInfinitesimallyContractingOn.of_affine (-a • 1 : ℝ →L[ℝ] ℝ)
+      (fun t => v * t) (logNorm_smul_one (-a)).le
+    simp only [smul_apply, one_apply_eq_self, smul_eq_mul] at h
+    rw [ContinuousSystem.controlledTI_forcedBy]
+    exact h
+  have hz : ((ContinuousSystem.controlledTI fun x w : ℝ =>
+      -a * x + w).forcedBy fun t => v * t).IsTrajectoryOn
+      (fun t => v * t / a - v / a ^ 2) (Ici 0) := by
     refine ContinuousSystem.isTrajectoryOn_of_isIntegralCurveOn (fun t _ => ?_) fun c e _ _ => ?_
     · refine ((((hasDerivAt_id' t).const_mul v).div_const a).sub_const
         (v / a ^ 2)).hasDerivWithinAt.congr_deriv ?_
-      simp only [ContinuousSystem.vectorField_apply, hF]
+      simp only [ContinuousSystem.forcedBy_vectorField, ContinuousSystem.controlledTI_F]
       field_simp
       ring
-    · simp only [ContinuousSystem.vectorField_apply, hF]
+    · simp only [ContinuousSystem.forcedBy_vectorField, ContinuousSystem.controlledTI_F]
       exact (by fun_prop : Continuous fun τ => -a * (v * τ / a - v / a ^ 2) + v * τ)
         |>.intervalIntegrable c e
   have hb (t : ℝ) (ht : 0 ≤ t) : ‖x t - v * t / a - -v / a ^ 2‖ ≤
@@ -757,19 +769,15 @@ example {a v : ℝ} (ha : 0 < a) {Y : Type*} {s : ContinuousSystem ℝ ℝ Y}
 -- `x(k) - u(k) / (1 - q)` converges to `-v / (1 - q)²`, of absolute value the asymptotic tracking
 -- bound of Theorem 5.24 (ii); ...
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.25.
-example {q : ℝ≥0} {b v : ℝ} (hq : q < 1) (hbq : b = 0 ∨ q = 0) {Y : Type*}
-    {s : DiscreteSystem ℝ ℝ Y}
-    (hF : ∀ k x v, s.F k x v = q * x / (1 + b * |x|) + v)
-    {x : ℕ → ℝ}
-    (hx : s.IsTrajectory (fun k => v * k) x) :
+example {q : ℝ≥0} {b v : ℝ} (hq : q < 1) (hbq : b = 0 ∨ q = 0) {x : ℕ → ℝ}
+    (hx : ((DiscreteSystem.controlledTI fun x w : ℝ =>
+      q * x / (1 + b * |x|) + w).forcedBy fun k => v * k).IsTrajectory x) :
     Tendsto (fun k : ℕ => x k - v * k / (1 - q)) atTop (𝓝 (-v / (1 - q) ^ 2)) := by
   -- `v k / (1 - q) - v / (1 - q)²` is a solution, which every solution approaches
   have hq' : (q : ℝ) < 1 := by exact_mod_cast hq
   have h1 : (1 - q : ℝ) ≠ 0 := (sub_pos.2 hq').ne'
   -- for `b = 0` and for `q = 0` the next-state map is `x ↦ q x + v`
-  have hF' : ∀ k z w, s.F k z w = q * z + w := by
-    intro k z w
-    rw [hF]
+  have hg (z : ℝ) : q * z / (1 + b * |z|) = q * z := by
     rcases hbq with rfl | rfl <;> simp
   -- the distance to the solution is multiplied by `q` at each step
   have he (k : ℕ) : x k - (v * k / (1 - q) - v / (1 - q) ^ 2) =
@@ -777,7 +785,9 @@ example {q : ℝ≥0} {b v : ℝ} (hq : q < 1) (hbq : b = 0 ∨ q = 0) {Y : Type
     induction k with
     | zero => simp
     | succ k ih =>
-      rw [hx k, DiscreteSystem.vectorField_apply, hF', show (q : ℝ) ^ (k + 1) *
+      rw [hx k]
+      simp only [DiscreteSystem.forcedBy_vectorField, DiscreteSystem.controlledTI_F, hg]
+      rw [show (q : ℝ) ^ (k + 1) *
         (x 0 - (0 - v / (1 - q) ^ 2)) = q * (q ^ k * (x 0 - (0 - v / (1 - q) ^ 2))) by ring, ← ih]
       push_cast
       field_simp
@@ -791,12 +801,11 @@ example {q : ℝ≥0} {b v : ℝ} (hq : q < 1) (hbq : b = 0 ∨ q = 0) {Y : Type
 -- limits below): along the ramp, `limsup |x(t) - x⋆(v t)| ≤ |v| / a²` for the equilibrium map
 -- `x⋆`, ...
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.25.
-example {a b v : ℝ} (ha : 0 < a) (hb : 0 ≤ b) {Y : Type*} {s : ContinuousSystem ℝ ℝ Y}
-    (hF : ∀ t x v, s.F t x v = -a * x - b * x ^ 3 + v)
-    {xstar : ℝ → ℝ}
+example {a b v : ℝ} (ha : 0 < a) (hb : 0 ≤ b) {xstar : ℝ → ℝ}
     (hxstar : ∀ w, -a * xstar w - b * xstar w ^ 3 + w = 0)
     {x : ℝ → ℝ}
-    (hx : s.IsTrajectoryOn (fun t => v * t) x (Ici 0)) :
+    (hx : ((ContinuousSystem.controlledTI fun x w : ℝ =>
+      -a * x - b * x ^ 3 + w).forcedBy fun t => v * t).IsTrajectoryOn x (Ici 0)) :
     limsup (fun t => |x t - xstar (v * t)|) atTop ≤ |v| / a ^ 2 := by
   -- Theorem 5.13 (ii) with `L⋆ = 1 / a` from Theorem 5.13 (i)
   have hosL : ∀ w ∈ (univ : Set ℝ),
@@ -812,7 +821,7 @@ example {a b v : ℝ} (ha : 0 < a) (hb : 0 ≤ b) {Y : Type*} {s : ContinuousSys
     (F := fun z w => -a * z - b * z ^ 3 + w) (c := a) (ℓ := 1) hosL hc
     (fun z => (isometry_add_left _).lipschitzWith.lipschitzOnWith) (fun w _ => hxstar w)
   have h := hx.limsup_norm_sub_equilibrium_le (F := fun z w => -a * z - b * z ^ 3 + w)
-    (u' := fun _ => v) hF
+    (u' := fun _ => v)
     (by fun_prop : Continuous fun p : ℝ × ℝ => -a * p.1 - b * p.1 ^ 3 + p.2).continuousOn hosL hc
     (fun w _ => hxstar w) hLstar
     (fun t _ => by simpa using ((hasDerivAt_id t).const_mul v).hasDerivWithinAt)
@@ -822,12 +831,11 @@ example {a b v : ℝ} (ha : 0 < a) (hb : 0 ≤ b) {Y : Type*} {s : ContinuousSys
 
 -- ... and `limsup |x(k) - x⋆(v k)| ≤ |v| / (1 - q)²` for the fixed-point map `x⋆`, ...
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.25.
-example {q : ℝ≥0} {b v : ℝ} (hq : q < 1) (hb : 0 ≤ b) {Y : Type*} {s : DiscreteSystem ℝ ℝ Y}
-    (hF : ∀ k x v, s.F k x v = q * x / (1 + b * |x|) + v)
-    {xstar : ℝ → ℝ}
+example {q : ℝ≥0} {b v : ℝ} (hq : q < 1) (hb : 0 ≤ b) {xstar : ℝ → ℝ}
     (hxstar : ∀ w, q * xstar w / (1 + b * |xstar w|) + w = xstar w)
     {x : ℕ → ℝ}
-    (hx : s.IsTrajectory (fun k => v * k) x) :
+    (hx : ((DiscreteSystem.controlledTI fun x w : ℝ =>
+      q * x / (1 + b * |x|) + w).forcedBy fun k => v * k).IsTrajectory x) :
     limsup (fun k : ℕ => |x k - xstar (v * k)|) atTop ≤ |v| / (1 - q) ^ 2 := by
   -- Theorem 5.24 (ii) with `L⋆ = 1 / (1 - q)` from Theorem 5.24 (i)
   have hT : ∀ w, LipschitzWith q fun z : ℝ => q * z / (1 + b * |z|) + w := by
@@ -843,7 +851,7 @@ example {q : ℝ≥0} {b v : ℝ} (hq : q < 1) (hb : 0 ≤ b) {Y : Type*} {s : D
   have hΔ (k : ℕ) : dist (v * ((k + 1 : ℕ) : ℝ)) (v * (k : ℝ)) = |v| := by
     rw [Real.dist_eq, Nat.cast_succ, mul_add, mul_one, add_sub_cancel_left]
   have h := DiscreteSystem.IsTrajectory.limsup_dist_fixedPoint_le
-    (T := fun z w => q * z / (1 + b * |z|) + w) (𝒰 := univ) hF (fun w _ => hT w) hq
+    (T := fun z w => q * z / (1 + b * |z|) + w) (𝒰 := univ) (fun w _ => hT w) hq
     (fun w _ => hxstar w) hLstar.lipschitzOnWith (fun _ => trivial)
     (by simp only [hΔ]; exact isBoundedUnder_const) hx
   simp only [hΔ, limsup_const] at h
@@ -854,12 +862,11 @@ example {q : ℝ≥0} {b v : ℝ} (hq : q < 1) (hb : 0 ≤ b) {Y : Type*} {s : D
 -- ... and for `b > 0` these bounds are conservative: along the ramp the tracking error tends to
 -- `0`, since the equilibrium map flattens (`x⋆'(w) = 1 / (a + 3 b x⋆(w)²) → 0`), ...
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.25.
-example {a b v : ℝ} (ha : 0 < a) (hb : 0 < b) {Y : Type*} {s : ContinuousSystem ℝ ℝ Y}
-    (hF : ∀ t x v, s.F t x v = -a * x - b * x ^ 3 + v)
-    {xstar : ℝ → ℝ}
+example {a b v : ℝ} (ha : 0 < a) (hb : 0 < b) {xstar : ℝ → ℝ}
     (hxstar : ∀ w, -a * xstar w - b * xstar w ^ 3 + w = 0)
     {x : ℝ → ℝ}
-    (hx : s.IsTrajectoryOn (fun t => v * t) x (Ici 0)) :
+    (hx : ((ContinuousSystem.controlledTI fun x w : ℝ =>
+      -a * x - b * x ^ 3 + w).forcedBy fun t => v * t).IsTrajectoryOn x (Ici 0)) :
     Tendsto (fun t => x t - xstar (v * t)) atTop (𝓝 0) := by
   -- where `|x⋆| ≥ m`, the equilibrium map is `1 / (a + b m²)`-Lipschitz, and `|x⋆(w)| ≥ m` once
   -- `|w| ≥ m (a + b m²)`: along the ramp, from some time on, Theorem 5.13 (ii) holds with
@@ -922,10 +929,12 @@ example {a b v : ℝ} (ha : 0 < a) (hb : 0 < b) {Y : Type*} {s : ContinuousSyste
     exact mul_le_mul_of_nonneg_left (by linarith [mul_le_mul_of_nonneg_left hQ hb.le])
       (abs_nonneg _)
   -- Theorem 5.13 (ii) along the shifted trajectory `x(· + T)`
-  have hy := hx.comp_add_of_mapsTo (J := Ici 0) (fun t t' => by funext z w; rw [hF, hF]) T
-    fun t ht => mem_Ici.2 (add_nonneg ht hT0)
+  have hy := (hx.forcedBy_comp_add (ContinuousSystem.isTimeInvariant_controlledTI _) T).mono
+    (J := Ici 0) fun t ht => by
+      rw [mem_neg_vadd_set_iff, vadd_eq_add, add_comm]
+      exact mem_Ici.2 (add_nonneg ht hT0)
   have hbound := hy.norm_sub_equilibrium_le_exp_integral (F := fun z w => -a * z - b * z ^ 3 + w)
-    (c := a) (u' := fun _ => v) hF
+    (c := a) (u' := fun _ => v)
     (by fun_prop : Continuous fun p : ℝ × ℝ => -a * p.1 - b * p.1 ^ 3 + p.2).continuousOn
     (fun w _ => hosL w) (fun w _ => hxstar w) hLip
     (fun t _ => by simpa using (((hasDerivAt_id' t).add_const T).const_mul v).hasDerivWithinAt)
@@ -957,12 +966,11 @@ example {a b v : ℝ} (ha : 0 < a) (hb : 0 < b) {Y : Type*} {s : ContinuousSyste
 -- ... and in discrete time it tends to `-v` (`x⋆(w + v) - x⋆(w) → v`), so `|v| < |v| / (1 - q)²`
 -- for `v ≠ 0` and `q > 0`.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.25.
-example {q : ℝ≥0} {b v : ℝ} (hq : q < 1) (hb : 0 < b) {Y : Type*} {s : DiscreteSystem ℝ ℝ Y}
-    (hF : ∀ k x v, s.F k x v = q * x / (1 + b * |x|) + v)
-    {xstar : ℝ → ℝ}
+example {q : ℝ≥0} {b v : ℝ} (hq : q < 1) (hb : 0 < b) {xstar : ℝ → ℝ}
     (hxstar : ∀ w, q * xstar w / (1 + b * |xstar w|) + w = xstar w)
     {x : ℕ → ℝ}
-    (hx : s.IsTrajectory (fun k => v * k) x) :
+    (hx : ((DiscreteSystem.controlledTI fun x w : ℝ =>
+      q * x / (1 + b * |x|) + w).forcedBy fun k => v * k).IsTrajectory x) :
     Tendsto (fun k : ℕ => x k - xstar (v * k)) atTop (𝓝 (-v)) := by
   -- `x(k + 1) - x⋆(v (k + 1)) = g(x(k)) - g(x⋆(v (k + 1))) - v` for `g(z) = q z / (1 + b |z|)`;
   -- `g` is bounded by `q / b`, so both arguments tend to `± ∞` with the sign of `v`, where `g`
@@ -991,7 +999,8 @@ example {q : ℝ≥0} {b v : ℝ} (hq : q < 1) (hb : 0 < b) {Y : Type*} {s : Dis
   have hstep (k : ℕ) : x (k + 1) - xstar (v * ↑(k + 1)) = q * x k / (1 + b * |x k|) -
       q * xstar (v * ↑(k + 1)) / (1 + b * |xstar (v * ↑(k + 1))|) - v := by
     have h := hxstar (v * ↑(k + 1))
-    rw [hx k, DiscreteSystem.vectorField_apply, hF]
+    rw [hx k]
+    simp only [DiscreteSystem.forcedBy_vectorField, DiscreteSystem.controlledTI_F]
     push_cast at h ⊢
     linear_combination h
   rw [← tendsto_add_atTop_iff_nat 1]
@@ -1005,7 +1014,8 @@ example {q : ℝ≥0} {b v : ℝ} (hq : q < 1) (hb : 0 < b) {Y : Type*} {s : Dis
       rw [← tendsto_add_atTop_iff_nat 1]
       refine tendsto_atBot_mono (fun k => ?_) (tendsto_atBot_add_const_left _ ((q : ℝ) / b)
         (tendsto_natCast_atTop_atTop.const_mul_atTop_of_neg hv))
-      rw [hx k, DiscreteSystem.vectorField_apply, hF]
+      rw [hx k]
+      simp only [DiscreteSystem.forcedBy_vectorField, DiscreteSystem.controlledTI_F]
       linarith [(abs_le.1 (hg (x k))).2]
     have hxs : Tendsto (fun k : ℕ => xstar (v * ↑(k + 1))) atTop atBot := by
       refine tendsto_atBot_mono (fun k => ?_) (tendsto_atBot_add_const_left _ ((q : ℝ) / b)
@@ -1026,7 +1036,9 @@ example {q : ℝ≥0} {b v : ℝ} (hq : q < 1) (hb : 0 < b) {Y : Type*} {s : Dis
       induction k with
       | zero => simp
       | succ k ih =>
-        rw [hx k, DiscreteSystem.vectorField_apply, hF, zero_mul, add_zero, pow_succ', mul_assoc]
+        rw [hx k]
+        simp only [DiscreteSystem.forcedBy_vectorField, DiscreteSystem.controlledTI_F]
+        rw [zero_mul, add_zero, pow_succ', mul_assoc]
         calc ‖q * x k / (1 + b * |x k|) - xstar 0‖ =
             ‖q * x k / (1 + b * |x k|) - q * xstar 0 / (1 + b * |xstar 0|)‖ := by rw [h0]
           _ ≤ q * ‖x k - xstar 0‖ := by
@@ -1044,7 +1056,8 @@ example {q : ℝ≥0} {b v : ℝ} (hq : q < 1) (hb : 0 < b) {Y : Type*} {s : Dis
       rw [← tendsto_add_atTop_iff_nat 1]
       refine tendsto_atTop_mono (fun k => ?_) (tendsto_atTop_add_const_left _ (-((q : ℝ) / b))
         (tendsto_natCast_atTop_atTop.const_mul_atTop hv))
-      rw [hx k, DiscreteSystem.vectorField_apply, hF]
+      rw [hx k]
+      simp only [DiscreteSystem.forcedBy_vectorField, DiscreteSystem.controlledTI_F]
       linarith [(abs_le.1 (hg (x k))).1]
     have hxs : Tendsto (fun k : ℕ => xstar (v * ↑(k + 1))) atTop atTop := by
       refine tendsto_atTop_mono (fun k => ?_) (tendsto_atTop_add_const_left _ (-((q : ℝ) / b))
@@ -1079,13 +1092,12 @@ example {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensiona
 
 -- ... and every trajectory satisfies `‖x(t) - x⋆‖ ≤ e^{-c t} ‖x(0) - x⋆‖`; ...
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.26.
-example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
-    {s : ContinuousSystem E Unit Y} {A : E →L[ℝ] E} {c : ℝ} {d xstar : E} {x : ℝ → E} {t₁ : ℝ}
-    (hF : ∀ t x, s.F t x () = A x + d)
+example {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
+    {A : E →L[ℝ] E} {c : ℝ} {d xstar : E} {x : ℝ → E} {t₁ : ℝ}
     (hA : μ A ≤ -c)
     (hc : 0 < c)
     (hxstar : xstar = -A.inverse d)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Icc 0 t₁)) :
+    (hx : (ContinuousSystem.autonomousTI fun x => A x + d).IsTrajectoryOn x (Icc 0 t₁)) :
     ∀ t ∈ Icc 0 t₁, ‖x t - xstar‖ ≤ Real.exp (-c * t) * ‖x 0 - xstar‖ := by
   rcases subsingleton_or_nontrivial E with hE | hE
   · intro t _
@@ -1094,13 +1106,16 @@ example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensio
   -- `A` is invertible, since `μ(A) ≤ -c < 0`
   obtain ⟨A, rfl⟩ := isInvertible_of_logNorm_neg (hA.trans_lt (neg_neg_of_pos hc))
   -- the system is contracting with rate `c`, and `x⋆` is a constant trajectory
-  have hs := (ContinuousSystem.IsInfinitesimallyContractingOn.of_affine (u := fun _ => ())
-    (A : E →L[ℝ] E) (fun _ => d) (fun t z => hF t z) hA).isContractingOn
+  have hs : (ContinuousSystem.autonomousTI fun x =>
+      (A : E →L[ℝ] E) x + d).IsInfinitesimallyContractingOn univ c := by
+    rw [ContinuousSystem.autonomousTI_eq_autonomousTV]
+    exact ContinuousSystem.IsInfinitesimallyContractingOn.of_affine
+      (A : E →L[ℝ] E) (fun _ => d) hA
   intro t ht
   rcases ht.1.eq_or_lt with rfl | ht₀
   · simp
-  simpa using hs 0 t ht₀ x (fun _ => xstar) (hx.mono (Icc_subset_Icc_right ht.2))
-    (ContinuousSystem.isTrajectoryOn_const fun _ => by simp [hF, hxstar])
+  simpa using hs.isContractingOn 0 t ht₀ x (fun _ => xstar) (hx.mono (Icc_subset_Icc_right ht.2))
+    (ContinuousSystem.isTrajectoryOn_const fun _ => by simp [hxstar])
     (fun _ _ => mem_univ _) (fun _ _ => mem_univ _) t ⟨ht.1, le_rfl⟩
 
 -- ... for `x(k + 1) = T x(k) + e` with `‖T‖ ≤ ρ < 1`: for every `e`, `x⋆⋆ = (I - T)⁻¹ e` is a
@@ -1119,13 +1134,12 @@ example {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
 
 -- ... and every iterate satisfies `‖x(k) - x⋆⋆‖ ≤ ρ^k ‖x(0) - x⋆⋆‖`.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.26.
-example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-    {s : DiscreteSystem E Unit Y} {T : E →L[ℝ] E} {ρ : ℝ≥0} {e xstar : E} {x : ℕ → E}
-    (hF : ∀ k x, s.F k x () = T x + e)
+example {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+    {T : E →L[ℝ] E} {ρ : ℝ≥0} {e xstar : E} {x : ℕ → E}
     (hT : ‖T‖ ≤ ρ)
     (hρ : ρ < 1)
     (hxstar : xstar = (1 - T).inverse e)
-    (hx : s.IsTrajectory (fun _ => ()) x)
+    (hx : (DiscreteSystem.autonomousTI fun x => T x + e).IsTrajectory x)
     (k : ℕ) :
     ‖x k - xstar‖ ≤ ρ ^ k * ‖x 0 - xstar‖ := by
   -- `I - T` is invertible, since `‖T‖ ≤ ρ < 1`
@@ -1135,13 +1149,17 @@ example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace 
   have hfix : T xstar + e = xstar := by
     rw [hxstar]
     exact eq_sub_iff_add_eq'.1 (hinv.self_apply_inverse e).symm
-  -- the convolution bound for `x` and the constant trajectory `x⋆⋆`, under the same input
-  simpa [dist_eq_norm] using hx.dist_le_pow_sum_input (𝒰 := univ) (ℓ := 0) (uy := fun _ => ())
-    (y := fun _ => xstar)
+  -- the convolution bound for `x` and the constant trajectory `x⋆⋆`, under the only input there is
+  have hx' : ((DiscreteSystem.autonomousTI fun x => T x + e).forcedBy fun _ => ()).IsTrajectory
+      x := by
+    rw [DiscreteSystem.forcedBy_unit]
+    exact hx
+  simpa [dist_eq_norm] using hx'.dist_le_pow_sum_input (𝒰 := univ) (ℓ := 0)
+    (uy := fun _ => ()) (y := fun _ => xstar)
     (fun _ v _ => by
-      simpa [hF] using (T.lipschitzWith.weaken (by exact_mod_cast hT)).add (LipschitzWith.const e))
-    (fun _ _ => LipschitzOnWith.of_dist_le_mul fun _ _ _ _ => by simp [hF])
-    (fun _ => mem_univ _) (fun _ => mem_univ _) (fun _ => by simp [hF, hfix]) k
+      simpa using (T.lipschitzWith.weaken (by exact_mod_cast hT)).add (LipschitzWith.const e))
+    (fun _ _ => LipschitzOnWith.of_dist_le_mul fun _ _ _ _ => by simp)
+    (fun _ => mem_univ _) (fun _ => mem_univ _) (fun _ => by simp [hfix]) k
 
 -- Property #5 read backwards: with the input measured in the state norm (`ℓ = 1`), the
 -- fixed-point map `e ↦ (I - T)⁻¹ e` is `1 / (1 - ‖T‖)`-Lipschitz (Theorem 5.24 (i)), that is,
@@ -1190,35 +1208,35 @@ example {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [Nontrivial E] {�
 -- Ramp inputs show that the tracking bounds cannot be improved.  For `d(t) = t v`,
 -- `-A⁻¹ v t - A⁻² v` is a solution, ...
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.26.
-example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
-    {s : ContinuousSystem E E Y} {A : E →L[ℝ] E} {c : ℝ} (v : E)
-    (hF : ∀ t x w, s.F t x w = A x + w)
+example {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
+    {A : E →L[ℝ] E} {c : ℝ} (v : E)
     (hA : μ A ≤ -c)
     (hc : 0 < c) :
-    s.IsTrajectory (fun t => t • v) (fun t => -(t • A.inverse v) - A.inverse (A.inverse v)) := by
+    ((ContinuousSystem.controlledTI fun x w : E => A x + w).forcedBy fun t => t • v).IsTrajectory
+      (fun t => -(t • A.inverse v) - A.inverse (A.inverse v)) := by
   -- `A` is invertible, since `μ(A) ≤ -c < 0`
   obtain ⟨A, rfl⟩ := isInvertible_of_logNorm_neg (hA.trans_lt (neg_neg_of_pos hc))
   simp only [ContinuousLinearMap.inverse_equiv, ContinuousLinearEquiv.coe_coe]
   intro a b _ _
   -- along the ramp solution the field is the constant `-A⁻¹ v`
   have hfield (τ : ℝ) :
-      s.vectorField (fun t => t • v) τ (-(τ • A.symm v) - A.symm (A.symm v)) = -A.symm v := by
-    simp only [ContinuousSystem.vectorField_apply, hF, map_sub, map_neg, map_smul,
-      ContinuousLinearEquiv.coe_coe, ContinuousLinearEquiv.apply_symm_apply]
+      A (-(τ • A.symm v) - A.symm (A.symm v)) + τ • v = -A.symm v := by
+    simp only [map_sub, map_neg, map_smul, ContinuousLinearEquiv.apply_symm_apply]
     abel
-  simp only [hfield, intervalIntegral.integral_const]
+  simp only [ContinuousSystem.forcedBy_vectorField, ContinuousSystem.controlledTI_F, hfield,
+    intervalIntegral.integral_const]
   exact ⟨intervalIntegrable_const, by module⟩
 
 -- ... which every other solution approaches, so the tracking error `x(t) - x⋆(d(t))` tends to
 -- `-A⁻² v`, ...
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.26.
-example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
-    {s : ContinuousSystem E E Y} {A : E →L[ℝ] E} {c : ℝ} {v : E} {xstar : E → E} {x : ℝ → E}
-    (hF : ∀ t x w, s.F t x w = A x + w)
+example {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
+    {A : E →L[ℝ] E} {c : ℝ} {v : E} {xstar : E → E} {x : ℝ → E}
     (hA : μ A ≤ -c)
     (hc : 0 < c)
     (hxstar : ∀ d, xstar d = -A.inverse d)
-    (hx : s.IsTrajectoryOn (fun t => t • v) x (Ici 0)) :
+    (hx : ((ContinuousSystem.controlledTI fun x w : E =>
+      A x + w).forcedBy fun t => t • v).IsTrajectoryOn x (Ici 0)) :
     Tendsto (fun t => x t - xstar (t • v)) atTop (𝓝 (-A.inverse (A.inverse v))) := by
   rcases subsingleton_or_nontrivial E with hE | hE
   · exact tendsto_const_nhds.congr fun _ => Subsingleton.elim _ _
@@ -1227,25 +1245,29 @@ example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensio
   simp only [hxstar, ContinuousLinearMap.inverse_equiv, ContinuousLinearEquiv.coe_coe]
   -- the ramp solution `p(t) = -A⁻¹ v t - A⁻² v`
   set p : ℝ → E := fun t => -(t • A.symm v) - A.symm (A.symm v) with hp_def
-  have hp : s.IsTrajectory (fun t => t • v) p := by
+  have hp : ((ContinuousSystem.controlledTI fun x w : E =>
+      (A : E →L[ℝ] E) x + w).forcedBy fun t => t • v).IsTrajectory p := by
     intro a b _ _
     -- along the ramp solution the field is the constant `-A⁻¹ v`
     have hfield (τ : ℝ) :
-        s.vectorField (fun t => t • v) τ (-(τ • A.symm v) - A.symm (A.symm v)) = -A.symm v := by
-      simp only [ContinuousSystem.vectorField_apply, hF, map_sub, map_neg, map_smul,
-        ContinuousLinearEquiv.coe_coe, ContinuousLinearEquiv.apply_symm_apply]
+        A (-(τ • A.symm v) - A.symm (A.symm v)) + τ • v = -A.symm v := by
+      simp only [map_sub, map_neg, map_smul, ContinuousLinearEquiv.apply_symm_apply]
       abel
-    simp only [hp_def, hfield, intervalIntegral.integral_const]
+    simp only [hp_def, ContinuousSystem.forcedBy_vectorField, ContinuousSystem.controlledTI_F,
+      ContinuousLinearEquiv.coe_coe, hfield, intervalIntegral.integral_const]
     exact ⟨intervalIntegrable_const, by module⟩
   -- `x` approaches `p` with rate `c`: the system is contracting
-  have hs := (ContinuousSystem.IsInfinitesimallyContractingOn.of_affine (u := fun t => t • v)
-    (A : E →L[ℝ] E) (fun t => t • v) (fun t z => hF t z _) hA).isContractingOn
+  have hs : ((ContinuousSystem.controlledTI fun x w : E =>
+      (A : E →L[ℝ] E) x + w).forcedBy fun t => t • v).IsInfinitesimallyContractingOn univ c := by
+    rw [ContinuousSystem.controlledTI_forcedBy]
+    exact ContinuousSystem.IsInfinitesimallyContractingOn.of_affine
+      (A : E →L[ℝ] E) (fun t => t • v) hA
   have hxp : Tendsto (fun t => x t - p t) atTop (𝓝 0) := by
     refine squeeze_zero_norm' (a := fun t => Real.exp (-c * t) * ‖x 0 - p 0‖)
       ((eventually_gt_atTop 0).mono fun t ht => ?_) (by
         simpa using (Real.tendsto_exp_atBot.comp
           (tendsto_id.const_mul_atTop_of_neg (neg_neg_of_pos hc))).mul_const ‖x 0 - p 0‖)
-    simpa using hs 0 t ht x p (hx.mono Icc_subset_Ici_self)
+    simpa using hs.isContractingOn 0 t ht x p (hx.mono Icc_subset_Ici_self)
       (ContinuousSystem.IsTrajectoryOn.mono hp (subset_univ _))
       (fun _ _ => mem_univ _) (fun _ _ => mem_univ _) t ⟨ht.le, le_rfl⟩
   -- the tracking error is `x(t) - p(t) - A⁻² v`
@@ -1280,12 +1302,12 @@ example {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensiona
 
 -- ... for `e(k) = k v`, `(I - T)⁻¹ v k - (I - T)⁻² v` is a solution, ...
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.26.
-example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-    {s : DiscreteSystem E E Y} {T : E →L[ℝ] E} {ρ : ℝ≥0} (v : E)
-    (hF : ∀ k x w, s.F k x w = T x + w)
+example {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+    {T : E →L[ℝ] E} {ρ : ℝ≥0} (v : E)
     (hT : ‖T‖ ≤ ρ)
     (hρ : ρ < 1) :
-    s.IsTrajectory (fun k => (k : ℝ) • v)
+    ((DiscreteSystem.controlledTI fun x u : E =>
+      T x + u).forcedBy fun k => (k : ℝ) • v).IsTrajectory
       (fun k => (k : ℝ) • (1 - T).inverse v - (1 - T).inverse ((1 - T).inverse v)) := by
   -- `I - T` is invertible, since `‖T‖ ≤ ρ < 1`
   have hinv : (1 - T).IsInvertible :=
@@ -1296,19 +1318,20 @@ example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace 
   have hw : T w = w - v := eq_sub_of_add_eq (eq_sub_iff_add_eq'.1 (hinv.self_apply_inverse v).symm)
   have hz : T z = z - w := eq_sub_of_add_eq (eq_sub_iff_add_eq'.1 (hinv.self_apply_inverse w).symm)
   intro k
-  simp only [DiscreteSystem.vectorField_apply, hF, map_sub, map_smul, hw, hz, Nat.cast_succ]
+  simp only [DiscreteSystem.forcedBy_vectorField, DiscreteSystem.controlledTI_F, map_sub,
+    map_smul, hw, hz, Nat.cast_succ]
   module
 
 -- ... which every other solution approaches, so the tracking error `x(k) - x⋆⋆(e(k))` tends to
 -- `-(I - T)⁻² v`, ...
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.26.
-example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-    {s : DiscreteSystem E E Y} {T : E →L[ℝ] E} {ρ : ℝ≥0} {v : E} {xstar : E → E} {x : ℕ → E}
-    (hF : ∀ k x w, s.F k x w = T x + w)
+example {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+    {T : E →L[ℝ] E} {ρ : ℝ≥0} {v : E} {xstar : E → E} {x : ℕ → E}
     (hT : ‖T‖ ≤ ρ)
     (hρ : ρ < 1)
     (hxstar : ∀ e, xstar e = (1 - T).inverse e)
-    (hx : s.IsTrajectory (fun k => (k : ℝ) • v) x) :
+    (hx : ((DiscreteSystem.controlledTI fun x u : E =>
+      T x + u).forcedBy fun k => (k : ℝ) • v).IsTrajectory x) :
     Tendsto (fun k : ℕ => x k - xstar ((k : ℝ) • v)) atTop
       (𝓝 (-(1 - T).inverse ((1 - T).inverse v))) := by
   -- `I - T` is invertible, since `‖T‖ ≤ ρ < 1`
@@ -1321,17 +1344,19 @@ example {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace 
   have hw : T w = w - v := eq_sub_of_add_eq (eq_sub_iff_add_eq'.1 (hinv.self_apply_inverse v).symm)
   have hz : T z = z - w := eq_sub_of_add_eq (eq_sub_iff_add_eq'.1 (hinv.self_apply_inverse w).symm)
   -- the ramp solution `p(k) = w k - z`
-  have hp : s.IsTrajectory (fun k => (k : ℝ) • v) (fun k => (k : ℝ) • w - z) := by
+  have hp : ((DiscreteSystem.controlledTI fun x u : E =>
+      T x + u).forcedBy fun k => (k : ℝ) • v).IsTrajectory (fun k => (k : ℝ) • w - z) := by
     intro k
-    simp only [DiscreteSystem.vectorField_apply, hF, map_sub, map_smul, hw, hz, Nat.cast_succ]
+    simp only [DiscreteSystem.forcedBy_vectorField, DiscreteSystem.controlledTI_F, map_sub,
+      map_smul, hw, hz, Nat.cast_succ]
     module
   -- `x` approaches `p` with factor `ρ`: the convolution bound under the same input
   have hxp : Tendsto (fun k => x k - ((k : ℝ) • w - z)) atTop (𝓝 0) := by
     have h (k : ℕ) := hx.dist_le_pow_sum_input (𝒰 := univ) (ℓ := 1)
       (fun _ u _ => by
-        simpa [hF] using
+        simpa using
           (T.lipschitzWith.weaken (by exact_mod_cast hT)).add (LipschitzWith.const u))
-      (fun _ _ => (LipschitzWith.of_dist_le_mul fun _ _ => by simp [hF]).lipschitzOnWith)
+      (fun _ _ => (LipschitzWith.of_dist_le_mul fun _ _ => by simp).lipschitzOnWith)
       (fun _ => mem_univ _) (fun _ => mem_univ _) hp k
     simp only [dist_self, mul_zero, Finset.sum_const_zero, add_zero] at h
     refine squeeze_zero_norm (fun k => (dist_eq_norm _ _).symm.le.trans (h k)) ?_
@@ -1433,25 +1458,25 @@ example {a b κ : ℝ} (ha : 0 < a) (hb : 0 ≤ b) (z : Fin 2 → ℝ) :
 
 -- ... and every trajectory satisfies `‖z(t)‖₂ ≤ e^{-a t} ‖z(0)‖₂`.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.27.
-example {a b κ : ℝ} (hb : 0 ≤ b) {Y : Type*}
-    {s : ContinuousSystem (WithVectorNorm (lpNorm ℝ 2 : VectorNorm ℝ (Fin 2 → ℝ))) Unit Y}
+example {a b κ : ℝ} (hb : 0 ≤ b)
+    {s : ContinuousSystem (WithVectorNorm (lpNorm ℝ 2 : VectorNorm ℝ (Fin 2 → ℝ))) Unit}
     (hF : ∀ t z, (s.F t z ()).vec =
       ![-a * z.vec 0 - b * Real.tanh (z.vec 0) - κ * z.vec 1,
         κ * z.vec 0 - a * z.vec 1 - b * Real.tanh (z.vec 1)])
     {z : ℝ → WithVectorNorm (lpNorm ℝ 2 : VectorNorm ℝ (Fin 2 → ℝ))} {t₁ : ℝ}
-    (hz : s.IsTrajectoryOn (fun _ => ()) z (Icc 0 t₁)) :
+    (hz : s.IsTrajectoryOn z (Icc 0 t₁)) :
     ∀ t ∈ Icc 0 t₁, ‖z t‖ ≤ Real.exp (-a * t) * ‖z 0‖ := by
   -- `osL₂(F) = -a` (equation (4.54)): the flow is infinitesimally contracting with rate `a`
-  have hs : s.IsInfinitesimallyContractingOn (fun _ => ()) univ a := by
+  have hs : s.IsInfinitesimallyContractingOn univ a := by
     rw [← image_withVectorNorm_of_univ,
       ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm
-        (f := fun z _ => ![-a * z 0 - b * Real.tanh (z 0) - κ * z 1,
-          κ * z 0 - a * z 1 - b * Real.tanh (z 1)]) fun t z _ => hF t z]
+        (f := fun _ z => ![-a * z 0 - b * Real.tanh (z 0) - κ * z 1,
+          κ * z 0 - a * z 1 - b * Real.tanh (z 1)]) hF]
     refine Filter.Eventually.of_forall fun _ => ?_
     rw [← RegularPairing.ofNorm_oneSidedLipschitzVec]
     exact (RegularPairing.oneSidedLipschitzVec_descentAscent a κ hb _).le
   -- the origin is an equilibrium, a constant trajectory
-  have h0 : s.IsTrajectoryOn (fun _ => ()) (fun _ => 0) (Icc 0 t₁) :=
+  have h0 : s.IsTrajectoryOn (fun _ => 0) (Icc 0 t₁) :=
     ContinuousSystem.isTrajectoryOn_const fun t => WithVectorNorm.ext (by
       rw [ContinuousSystem.vectorField_apply, hF]
       ext i
@@ -1499,24 +1524,28 @@ example (Δκ : ℝ)
 -- ... and Theorem 5.10 (i) gives the rate `a` for every `Δκ`: the rotation does not change the
 -- rate.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.27.
-example {a b κ : ℝ} (Δκ : ℝ) (hb : 0 ≤ b) {Y : Type*}
-    {s : ContinuousSystem (WithVectorNorm (lpNorm ℝ 2 : VectorNorm ℝ (Fin 2 → ℝ))) Unit Y}
+example {a b κ : ℝ} (Δκ : ℝ) (hb : 0 ≤ b)
+    {s : ContinuousSystem (WithVectorNorm (lpNorm ℝ 2 : VectorNorm ℝ (Fin 2 → ℝ))) Unit}
     (hF : ∀ t z, (s.F t z ()).vec =
       ![-a * z.vec 0 - b * Real.tanh (z.vec 0) - κ * z.vec 1,
         κ * z.vec 0 - a * z.vec 1 - b * Real.tanh (z.vec 1)] +
       ![-Δκ * z.vec 1, Δκ * z.vec 0]) :
-    s.IsInfinitesimallyContractingOn (fun _ => ()) univ a := by
+    s.IsInfinitesimallyContractingOn univ a := by
   -- Theorem 5.10 (i) with `b_G = 0`
   -- the nominal system is the descent–ascent flow, of rate `a` by equation (4.54)
-  let s₀ : ContinuousSystem (WithVectorNorm (lpNorm ℝ 2 : VectorNorm ℝ (Fin 2 → ℝ))) Unit Y :=
-    ⟨fun _ z _ => WithVectorNorm.of _
+  let s₀ : ContinuousSystem (WithVectorNorm (lpNorm ℝ 2 : VectorNorm ℝ (Fin 2 → ℝ))) Unit :=
+    ContinuousSystem.autonomousTI fun z => WithVectorNorm.of _
       ![-a * z.vec 0 - b * Real.tanh (z.vec 0) - κ * z.vec 1,
-        κ * z.vec 0 - a * z.vec 1 - b * Real.tanh (z.vec 1)], s.h⟩
-  have hs₀ : s₀.IsInfinitesimallyContractingOn (fun _ => ()) univ a := by
+        κ * z.vec 0 - a * z.vec 1 - b * Real.tanh (z.vec 1)]
+  have hF₀ : ∀ t z, (s₀.F t z ()).vec =
+      ![-a * z.vec 0 - b * Real.tanh (z.vec 0) - κ * z.vec 1,
+        κ * z.vec 0 - a * z.vec 1 - b * Real.tanh (z.vec 1)] := fun _ _ => by
+    simp only [s₀, ContinuousSystem.autonomousTI_F]
+  have hs₀ : s₀.IsInfinitesimallyContractingOn univ a := by
     rw [← image_withVectorNorm_of_univ,
       ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm
-        (f := fun z _ => ![-a * z 0 - b * Real.tanh (z 0) - κ * z 1,
-          κ * z 0 - a * z 1 - b * Real.tanh (z 1)]) fun _ _ _ => rfl]
+        (f := fun _ z => ![-a * z 0 - b * Real.tanh (z 0) - κ * z 1,
+          κ * z 0 - a * z 1 - b * Real.tanh (z 1)]) hF₀]
     refine Filter.Eventually.of_forall fun _ => ?_
     rw [← RegularPairing.ofNorm_oneSidedLipschitzVec]
     exact (RegularPairing.oneSidedLipschitzVec_descentAscent a κ hb _).le
@@ -1530,13 +1559,18 @@ example {a b κ : ℝ} (Δκ : ℝ) (hb : 0 ≤ b) {Y : Type*}
     intro z _ zbar _
     simp [dotProduct, Fin.sum_univ_two]
     linarith
-  have h := hs₀.of_perturbation (s' := s) (u := fun _ => ())
-    (G := fun _ z => WithVectorNorm.of _ ![-Δκ * z.vec 1, Δκ * z.vec 0])
-    (fun t z => WithVectorNorm.ext (by
-      rw [WithVectorNorm.vec_add, ContinuousSystem.vectorField_apply,
-        ContinuousSystem.vectorField_apply]
-      exact hF t z)) fun _ => hG
-  rwa [sub_zero] at h
+  have hs : s = ContinuousSystem.autonomousTV
+      fun t (z : WithVectorNorm (lpNorm ℝ 2 : VectorNorm ℝ (Fin 2 → ℝ))) => s₀.vectorField t z +
+        WithVectorNorm.of (lpNorm ℝ 2 : VectorNorm ℝ (Fin 2 → ℝ))
+          ![-Δκ * z.vec 1, Δκ * z.vec 0] :=
+    ContinuousSystem.eq_autonomousTV_iff.2 fun t z => WithVectorNorm.ext (by
+      rw [WithVectorNorm.vec_add, ContinuousSystem.vectorField_apply, hF₀]
+      exact hF t z)
+  have h := hs₀.of_perturbation
+    (G := fun _ z => WithVectorNorm.of _ ![-Δκ * z.vec 1, Δκ * z.vec 0]) fun _ => hG
+  rw [sub_zero] at h
+  rw [hs]
+  exact h
 
 -- The perturbation `G(z) = δ z` has `osL₂(G) = δ`, ...
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.27.
@@ -1608,17 +1642,19 @@ open Matrix VectorNorm Filter Topology
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.28.
 example {a b : ℝ} (ha : 0 < a) (hb : 0 < b)
     {η : Fin 2 → ℝ} (hη : ∀ i, 0 < η i) (hη_eq : η = ![√a, √b])
-    {Y : Type*} {s : ContinuousSystem (WithVectorNorm (weightedLinfty hη)) (Fin 2 → ℝ) Y}
+    {s : ContinuousSystem (WithVectorNorm (weightedLinfty hη)) (Fin 2 → ℝ)}
     (hF : ∀ t x v, (s.F t x v).vec = twoNeuronHopfield a b Real.tanh x.vec v)
     {u : ℝ → Fin 2 → ℝ} {x y : ℝ → WithVectorNorm (weightedLinfty hη)} {t₁ : ℝ}
-    (hx : s.IsTrajectoryOn u x (Icc 0 t₁))
-    (hy : s.IsTrajectoryOn u y (Icc 0 t₁)) :
+    (hx : (s.forcedBy u).IsTrajectoryOn x (Icc 0 t₁))
+    (hy : (s.forcedBy u).IsTrajectoryOn y (Icc 0 t₁)) :
     ∀ t ∈ Icc 0 t₁, ‖x t - y t‖ ≤ Real.exp (-(1 - √(a * b)) * t) * ‖x 0 - y 0‖ := by
   subst hη_eq
   -- so the network is infinitesimally contracting with rate `1 - √(a b)`, for every stimulus
-  have hs : s.IsInfinitesimallyContractingOn u univ (1 - √(a * b)) := by
+  have hs : (s.forcedBy u).IsInfinitesimallyContractingOn univ (1 - √(a * b)) := by
     rw [← image_withVectorNorm_of_univ,
-      ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm hF]
+      ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm (s := s.forcedBy u)
+        (f := fun t x => twoNeuronHopfield a b Real.tanh x (u t)) fun t x => by
+          rw [ContinuousSystem.forcedBy_F]; exact hF t x (u t)]
     refine .of_forall fun t => ?_
     rw [← RegularPairing.ofNorm_oneSidedLipschitzVec,
       RegularPairing.oneSidedLipschitzVec_twoNeuronHopfield_tanh ha hb hη, EReal.coe_le_coe_iff]
@@ -1668,8 +1704,8 @@ example {a b : ℝ} (ha : 0 < a) (hb : 0 < b) (hab : a * b < 1) (ū : Fin 2 → 
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.28.
 example {a b : ℝ} (ha : 0 < a) (hb : 0 < b) (hab : a * b < 1)
     {η : Fin 2 → ℝ} (hη : ∀ i, 0 < η i) (hη_eq : η = ![√a, √b])
-    {ū xstar : Fin 2 → ℝ} {Y : Type*}
-    {s : ContinuousSystem (WithVectorNorm (weightedLinfty hη)) Unit Y}
+    {ū xstar : Fin 2 → ℝ}
+    {s : ContinuousSystem (WithVectorNorm (weightedLinfty hη)) Unit}
     (hF : ∀ t x, (s.F t x ()).vec = twoNeuronHopfield a b Real.tanh x.vec ū)
     (hxstar : twoNeuronHopfield a b Real.tanh xstar ū = 0) :
     s.GloballyExponentiallyStable (WithVectorNorm.of (weightedLinfty hη) xstar) := by
@@ -1684,9 +1720,13 @@ example {a b : ℝ} (ha : 0 < a) (hb : 0 < b) (hab : a * b < 1)
   -- ... and the rate `c = 1 - √(a b)` is positive since `a b < 1`
   have hc : 0 < 1 - √(a * b) := sub_pos.2 ((Real.sqrt_lt' one_pos).2 (by simpa using hab))
   -- `x⋆` is an equilibrium of the strongly contracting field: Theorem 5.1 (ii)
+  have hs : s = ContinuousSystem.autonomousTI fun x : WithVectorNorm (weightedLinfty hη) =>
+      WithVectorNorm.of (weightedLinfty hη) (twoNeuronHopfield a b Real.tanh x.vec ū) :=
+    ContinuousSystem.eq_autonomousTI_iff.2 fun t x => WithVectorNorm.ext (hF t x)
+  rw [hs]
   exact ContinuousSystem.globallyExponentiallyStableOn_of_oneSidedLipschitz_le
     (F := fun x => WithVectorNorm.of (weightedLinfty hη) (twoNeuronHopfield a b Real.tanh x.vec ū))
-    (c := 1 - √(a * b)) (fun t x => WithVectorNorm.ext (hF t x))
+    (c := 1 - √(a * b))
     (hosL.trans_le (EReal.coe_le_coe_iff.2 (by linarith))) hc
     (fun _ _ _ _ _ _ _ => mem_univ _) (mem_univ _) (by simp [hxstar])
 
@@ -1695,20 +1735,21 @@ example {a b : ℝ} (ha : 0 < a) (hb : 0 < b) (hab : a * b < 1)
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.28.
 example {a b : ℝ} (ha : 0 < a) (hb : 0 < b) (hab : a * b < 1)
     {η : Fin 2 → ℝ} (hη : ∀ i, 0 < η i) (hη_eq : η = ![√a, √b])
-    {Y : Type*} {s : ContinuousSystem (WithVectorNorm (weightedLinfty hη)) (Fin 2 → ℝ) Y}
+    {s : ContinuousSystem (WithVectorNorm (weightedLinfty hη)) (Fin 2 → ℝ)}
     (hF : ∀ t x v, (s.F t x v).vec = twoNeuronHopfield a b Real.tanh x.vec v)
     {u : ℝ → Fin 2 → ℝ} {T : ℝ}
     (hu : Continuous u)
     (hT : 0 < T)
     (hu_per : ∀ t, u (t + T) = u t) :
-    ∃ xstar : ℝ → WithVectorNorm (weightedLinfty hη), s.IsTrajectoryOn u xstar (Ici 0) ∧
+    ∃ xstar : ℝ → WithVectorNorm (weightedLinfty hη), (s.forcedBy u).IsTrajectoryOn xstar (Ici 0) ∧
       ∀ t ≥ 0, xstar (t + T) = xstar t := by
   subst hη_eq
   -- at every time, `osL = -1 + √(a b) = -c` at `η = (√a, √b)` (equation (4.59))
-  have hv (t : ℝ) : s.vectorField u t = fun x =>
+  have hv (t : ℝ) : (s.forcedBy u).vectorField t = fun x =>
       WithVectorNorm.of (weightedLinfty hη) (twoNeuronHopfield a b Real.tanh x.vec (u t)) :=
-    funext fun x => WithVectorNorm.ext (hF t x (u t))
-  have hosL (t : ℝ) : osL (s.vectorField u t) ≤ ((-(1 - √(a * b)) : ℝ) : EReal) := by
+    funext fun x => WithVectorNorm.ext (by
+      rw [ContinuousSystem.forcedBy_vectorField]; exact hF t x (u t))
+  have hosL (t : ℝ) : osL ((s.forcedBy u).vectorField t) ≤ ((-(1 - √(a * b)) : ℝ) : EReal) := by
     have h := RegularPairing.oneSidedLipschitzVec_twoNeuronHopfield_tanh ha hb hη
       (RegularPairing.ofNorm _) (u t)
     rw [RegularPairing.oneSidedLipschitzVec, image_withVectorNorm_of_univ,
@@ -1718,18 +1759,18 @@ example {a b : ℝ} (ha : 0 < a) (hb : 0 < b) (hab : a * b < 1)
     linarith
   -- so the network is infinitesimally contracting with rate `c = 1 - √(a b)`, positive since
   -- `a b < 1`
-  have hs : s.IsInfinitesimallyContractingOn u univ (1 - √(a * b)) := .of_forall hosL
+  have hs : (s.forcedBy u).IsInfinitesimallyContractingOn univ (1 - √(a * b)) := .of_forall hosL
   have hc : 0 < 1 - √(a * b) := sub_pos.2 ((Real.sqrt_lt' one_pos).2 (by simpa using hab))
   -- the field is continuous, so solutions are forward complete from every state (Theorem 4.10)
   have hof : Continuous (WithVectorNorm.of (weightedLinfty hη)) :=
     (WithVectorNorm.continuousLinearEquiv _).continuous
   have hvec : Continuous fun z : WithVectorNorm (weightedLinfty hη) => z.vec :=
     (WithVectorNorm.continuousLinearEquiv _).symm.continuous
-  have hFc : Continuous (Function.uncurry (s.vectorField u)) := by
+  have hFc : Continuous (Function.uncurry ((s.forcedBy u).vectorField)) := by
     rw [funext hv]
     exact hof.comp (f := fun p : ℝ × WithVectorNorm (weightedLinfty hη) =>
       twoNeuronHopfield a b Real.tanh p.2.vec (u p.1)) (by unfold twoNeuronHopfield; fun_prop)
-  have hcomplete : ∀ t₀ ≥ 0, s.IsForwardCompleteOn u t₀ univ := fun _ ht₀ =>
+  have hcomplete : ∀ t₀ ≥ 0, (s.forcedBy u).IsForwardCompleteOn t₀ univ := fun _ ht₀ =>
     ContinuousSystem.isForwardCompleteOn_univ_of_oneSidedLipschitz_le hFc.continuousOn
       continuousOn_const (fun t _ => hosL t) ht₀
   -- Theorem 5.6 on the whole space, which is closed and forward invariant; the field is
@@ -1742,20 +1783,22 @@ example {a b : ℝ} (ha : 0 < a) (hb : 0 < b) (hab : a * b < 1)
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.28.
 example {a b : ℝ} (ha : 0 < a) (hb : 0 < b) (hab : a * b < 1)
     {η : Fin 2 → ℝ} (hη : ∀ i, 0 < η i) (hη_eq : η = ![√a, √b])
-    {Y : Type*} {s : ContinuousSystem (WithVectorNorm (weightedLinfty hη)) (Fin 2 → ℝ) Y}
+    {s : ContinuousSystem (WithVectorNorm (weightedLinfty hη)) (Fin 2 → ℝ)}
     (hF : ∀ t x v, (s.F t x v).vec = twoNeuronHopfield a b Real.tanh x.vec v)
     {u : ℝ → Fin 2 → ℝ} {T : ℝ} {x y : ℝ → WithVectorNorm (weightedLinfty hη)}
     (hT : 0 < T)
-    (hx : s.IsTrajectoryOn u x (Ici 0))
+    (hx : (s.forcedBy u).IsTrajectoryOn x (Ici 0))
     (hx_per : ∀ t ≥ 0, x (t + T) = x t)
-    (hy : s.IsTrajectoryOn u y (Ici 0))
+    (hy : (s.forcedBy u).IsTrajectoryOn y (Ici 0))
     (hy_per : ∀ t ≥ 0, y (t + T) = y t) :
     EqOn x y (Ici 0) := by
   subst hη_eq
   -- the network is infinitesimally contracting with rate `c = 1 - √(a b)` (equation (4.59)), ...
-  have hs : s.IsInfinitesimallyContractingOn u univ (1 - √(a * b)) := by
+  have hs : (s.forcedBy u).IsInfinitesimallyContractingOn univ (1 - √(a * b)) := by
     rw [← image_withVectorNorm_of_univ,
-      ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm hF]
+      ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm (s := s.forcedBy u)
+        (f := fun t x => twoNeuronHopfield a b Real.tanh x (u t)) fun t x => by
+          rw [ContinuousSystem.forcedBy_F]; exact hF t x (u t)]
     refine .of_forall fun t => ?_
     rw [← RegularPairing.ofNorm_oneSidedLipschitzVec,
       RegularPairing.oneSidedLipschitzVec_twoNeuronHopfield_tanh ha hb hη, EReal.coe_le_coe_iff]
@@ -1774,21 +1817,22 @@ example {a b : ℝ} (ha : 0 < a) (hb : 0 < b) (hab : a * b < 1)
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.28.
 example {a b : ℝ} (ha : 0 < a) (hb : 0 < b)
     {η : Fin 2 → ℝ} (hη : ∀ i, 0 < η i) (hη_eq : η = ![√a, √b])
-    {Y : Type*} {s : ContinuousSystem (WithVectorNorm (weightedLinfty hη)) (Fin 2 → ℝ) Y}
+    {s : ContinuousSystem (WithVectorNorm (weightedLinfty hη)) (Fin 2 → ℝ)}
     (hF : ∀ t x v, (s.F t x v).vec = twoNeuronHopfield a b Real.tanh x.vec v)
     {u : ℝ → Fin 2 → ℝ} {xstar : ℝ → WithVectorNorm (weightedLinfty hη)}
     (hu : Continuous u)
-    (hxstar : s.IsTrajectoryOn u xstar (Ici 0))
+    (hxstar : (s.forcedBy u).IsTrajectoryOn xstar (Ici 0))
     (x₀ : WithVectorNorm (weightedLinfty hη)) {t : ℝ}
     (ht : 0 ≤ t) :
-    ‖s.stateTransitionMap u t 0 x₀ - xstar t‖ ≤
+    ‖(s.forcedBy u).stateTransitionMap t 0 x₀ - xstar t‖ ≤
       Real.exp (-(1 - √(a * b)) * t) * ‖x₀ - xstar 0‖ := by
   subst hη_eq
   -- at every time, `osL = -1 + √(a b) = -c` at `η = (√a, √b)` (equation (4.59))
-  have hv (t : ℝ) : s.vectorField u t = fun x =>
+  have hv (t : ℝ) : (s.forcedBy u).vectorField t = fun x =>
       WithVectorNorm.of (weightedLinfty hη) (twoNeuronHopfield a b Real.tanh x.vec (u t)) :=
-    funext fun x => WithVectorNorm.ext (hF t x (u t))
-  have hosL (t : ℝ) : osL (s.vectorField u t) ≤ ((-(1 - √(a * b)) : ℝ) : EReal) := by
+    funext fun x => WithVectorNorm.ext (by
+      rw [ContinuousSystem.forcedBy_vectorField]; exact hF t x (u t))
+  have hosL (t : ℝ) : osL ((s.forcedBy u).vectorField t) ≤ ((-(1 - √(a * b)) : ℝ) : EReal) := by
     have h := RegularPairing.oneSidedLipschitzVec_twoNeuronHopfield_tanh ha hb hη
       (RegularPairing.ofNorm _) (u t)
     rw [RegularPairing.oneSidedLipschitzVec, image_withVectorNorm_of_univ,
@@ -1797,13 +1841,13 @@ example {a b : ℝ} (ha : 0 < a) (hb : 0 < b)
     simp only [Matrix.cons_val_zero, Matrix.cons_val_one, max_hopfield_terms_at_sqrt_weight ha hb]
     linarith
   -- so the network is infinitesimally contracting with rate `c`
-  have hs : s.IsInfinitesimallyContractingOn u univ (1 - √(a * b)) := .of_forall hosL
+  have hs : (s.forcedBy u).IsInfinitesimallyContractingOn univ (1 - √(a * b)) := .of_forall hosL
   -- the field is continuous, so the solution from `x₀` exists on `[0, ∞)` (Theorem 4.10 (iii))
   have hof : Continuous (WithVectorNorm.of (weightedLinfty hη)) :=
     (WithVectorNorm.continuousLinearEquiv _).continuous
   have hvec : Continuous fun z : WithVectorNorm (weightedLinfty hη) => z.vec :=
     (WithVectorNorm.continuousLinearEquiv _).symm.continuous
-  have hFc : Continuous (Function.uncurry (s.vectorField u)) := by
+  have hFc : Continuous (Function.uncurry ((s.forcedBy u).vectorField)) := by
     rw [funext hv]
     exact hof.comp (f := fun p : ℝ × WithVectorNorm (weightedLinfty hη) =>
       twoNeuronHopfield a b Real.tanh p.2.vec (u p.1)) (by unfold twoNeuronHopfield; fun_prop)
@@ -1817,10 +1861,10 @@ example {a b : ℝ} (ha : 0 < a) (hb : 0 < b)
 -- In the asymmetric case `a = 2`, `b = 1/8` the rate is `1/2`, ...
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.28.
 example {η : Fin 2 → ℝ} (hη : ∀ i, 0 < η i) (hη_eq : η = ![√2, √(1 / 8)])
-    {Y : Type*} {s : ContinuousSystem (WithVectorNorm (weightedLinfty hη)) (Fin 2 → ℝ) Y}
+    {s : ContinuousSystem (WithVectorNorm (weightedLinfty hη)) (Fin 2 → ℝ)}
     (hF : ∀ t x v, (s.F t x v).vec = twoNeuronHopfield 2 (1 / 8) Real.tanh x.vec v)
     (u : ℝ → Fin 2 → ℝ) :
-    s.IsInfinitesimallyContractingOn u univ (1 / 2) := by
+    (s.forcedBy u).IsInfinitesimallyContractingOn univ (1 / 2) := by
   subst hη_eq
   -- at `η = (√2, √(1/8))` both terms `a η₂ / η₁` and `b η₁ / η₂` are `√(2 · 1/8) = 1/2`
   have hterms : max (2 * (√(1 / 8) / √2)) (1 / 8 * (√2 / √(1 / 8))) = 1 / 2 := by
@@ -1828,7 +1872,9 @@ example {η : Fin 2 → ℝ} (hη : ∀ i, 0 < η i) (hη_eq : η = ![√2, √(
       show (2 : ℝ) * (1 / 8) = (1 / 2) ^ 2 by norm_num, Real.sqrt_sq (by norm_num)]
   -- so at every time `osL = -1 + 1/2 = -1/2` (equation (4.59))
   rw [← image_withVectorNorm_of_univ,
-    ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm hF]
+    ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm (s := s.forcedBy u)
+      (f := fun t x => twoNeuronHopfield 2 (1 / 8) Real.tanh x (u t)) fun t x => by
+        rw [ContinuousSystem.forcedBy_F]; exact hF t x (u t)]
   refine .of_forall fun t => ?_
   rw [← RegularPairing.ofNorm_oneSidedLipschitzVec,
     RegularPairing.oneSidedLipschitzVec_twoNeuronHopfield_tanh (by norm_num) (by norm_num) hη,
@@ -1839,9 +1885,8 @@ example {η : Fin 2 → ℝ} (hη : ∀ i, 0 < η i) (hη_eq : η = ![√2, √(
 -- ... with the stimulus measured in the same weighted norm, the gain of Property #3 is `2`, ...
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.28.
 example {η : Fin 2 → ℝ} (hη : ∀ i, 0 < η i) (hη_eq : η = ![√2, √(1 / 8)])
-    {Y : Type*}
     {s : ContinuousSystem (WithVectorNorm (weightedLinfty hη))
-      (WithVectorNorm (weightedLinfty hη)) Y}
+      (WithVectorNorm (weightedLinfty hη))}
     (hF : ∀ t x v, (s.F t x v).vec = twoNeuronHopfield 2 (1 / 8) Real.tanh x.vec v.vec) :
     s.ExponentiallyIncrementallyInputToStateStableWith univ 1 (1 / 2) 2 := by
   subst hη_eq
@@ -1882,9 +1927,8 @@ example {η : Fin 2 → ℝ} (hη : ∀ i, 0 < η i) (hη_eq : η = ![√2, √(
 -- `limsup ‖x(t) - x⋆(u(t))‖ ≤ 4 limsup ‖u̇(t)‖`.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 5.28.
 example {η : Fin 2 → ℝ} (hη : ∀ i, 0 < η i) (hη_eq : η = ![√2, √(1 / 8)])
-    {Y : Type*}
     {s : ContinuousSystem (WithVectorNorm (weightedLinfty hη))
-      (WithVectorNorm (weightedLinfty hη)) Y}
+      (WithVectorNorm (weightedLinfty hη))}
     (hF : ∀ t x v, (s.F t x v).vec = twoNeuronHopfield 2 (1 / 8) Real.tanh x.vec v.vec)
     {xstar : WithVectorNorm (weightedLinfty hη) → WithVectorNorm (weightedLinfty hη)}
     (hxstar : ∀ v, twoNeuronHopfield 2 (1 / 8) Real.tanh (xstar v).vec v.vec = 0)
@@ -1892,7 +1936,7 @@ example {η : Fin 2 → ℝ} (hη : ∀ i, 0 < η i) (hη_eq : η = ![√2, √(
     (hu : ∀ t ∈ Ici (0 : ℝ), HasDerivWithinAt u (u' t) (Ici 0) t)
     (hu' : ContinuousOn u' (Ici 0))
     (hu'_bdd : IsBoundedUnder (· ≤ ·) atTop (fun t => ‖u' t‖))
-    (hx : s.IsTrajectoryOn u x (Ici 0)) :
+    (hx : (s.forcedBy u).IsTrajectoryOn x (Ici 0)) :
     limsup (fun t => ‖x t - xstar (u t)‖) atTop ≤ 4 * limsup (fun t => ‖u' t‖) atTop := by
   subst hη_eq
   -- at `η = (√2, √(1/8))` both terms `a η₂ / η₁` and `b η₁ / η₂` are `√(2 · 1/8) = 1/2`
@@ -1939,7 +1983,8 @@ example {η : Fin 2 → ℝ} (hη : ∀ i, 0 < η i) (hη_eq : η = ![√2, √(
       s.F 0 (xstar v) v = 0 := fun v _ => WithVectorNorm.ext ((hF 0 (xstar v) v).trans (hxstar v))
   -- Theorem 5.13 (i): `x⋆` is `ℓ / c = 2`-Lipschitz; Theorem 5.13 (ii): the factor is `2 / c = 4`
   have hc : (0 : NNReal) < 1 / 2 := by norm_num
-  refine (hx.limsup_norm_sub_equilibrium_le hF0 hFc hosL hc hxstar'
+  rw [ContinuousSystem.eq_controlledTI_iff.2 hF0] at hx
+  refine (hx.limsup_norm_sub_equilibrium_le hFc hosL hc hxstar'
     (lipschitzOnWith_equilibrium_of_oneSidedLipschitz_le hosL hc hℓ hxstar') hu hu'
     (mapsTo_univ _ _) hu'_bdd).trans_eq ?_
   norm_num [NNReal.coe_div]
@@ -2013,29 +2058,41 @@ example {η : Fin 2 → ℝ} (hη : ∀ i, 0 < η i) (ΔA : Matrix (Fin 2) (Fin 
 example {a b : ℝ} (ha : 0 < a) (hb : 0 < b)
     {η : Fin 2 → ℝ} (hη : ∀ i, 0 < η i) (hη_eq : η = ![√a, √b])
     (ΔA : Matrix (Fin 2) (Fin 2) ℝ)
-    {Y : Type*} {s : ContinuousSystem (WithVectorNorm (weightedLinfty hη)) (Fin 2 → ℝ) Y}
+    {s : ContinuousSystem (WithVectorNorm (weightedLinfty hη)) (Fin 2 → ℝ)}
     (hF : ∀ t x v, (s.F t x v).vec =
       twoNeuronHopfield a b Real.tanh x.vec v + ΔA *ᵥ fun i => Real.tanh (x.vec i))
     (u : ℝ → Fin 2 → ℝ) :
-    s.IsInfinitesimallyContractingOn u univ (1 - √(a * b) - (weightedLinfty hη).opNorm ΔA) := by
+    (s.forcedBy u).IsInfinitesimallyContractingOn univ
+      (1 - √(a * b) - (weightedLinfty hη).opNorm ΔA) := by
   subst hη_eq
   -- the nominal network `ẋ = -x + A Φ(x) + u` has rate `c = 1 - √(a b)` (equation (4.59))
-  let s₀ : ContinuousSystem (WithVectorNorm (weightedLinfty hη)) (Fin 2 → ℝ) Y :=
-    ⟨fun _ x v => WithVectorNorm.of (weightedLinfty hη) (twoNeuronHopfield a b Real.tanh x.vec v),
-      s.h⟩
-  have hs₀ : s₀.IsInfinitesimallyContractingOn u univ (1 - √(a * b)) := by
+  let s₀ : ContinuousSystem (WithVectorNorm (weightedLinfty hη)) (Fin 2 → ℝ) :=
+    ContinuousSystem.controlledTI fun x v =>
+      WithVectorNorm.of (weightedLinfty hη) (twoNeuronHopfield a b Real.tanh x.vec v)
+  have hF₀ : ∀ t x v, (s₀.F t x v).vec = twoNeuronHopfield a b Real.tanh x.vec v :=
+    fun _ _ _ => by simp only [s₀, ContinuousSystem.controlledTI_F]
+  have hs₀ : (s₀.forcedBy u).IsInfinitesimallyContractingOn univ (1 - √(a * b)) := by
     rw [← image_withVectorNorm_of_univ,
-      ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm
-        (f := fun x v => twoNeuronHopfield a b Real.tanh x v) fun _ _ _ => rfl]
+      ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm (s := s₀.forcedBy u)
+        (f := fun t x => twoNeuronHopfield a b Real.tanh x (u t)) fun t x => by
+          rw [ContinuousSystem.forcedBy_F]; exact hF₀ t x (u t)]
     refine .of_forall fun t => ?_
     rw [← RegularPairing.ofNorm_oneSidedLipschitzVec,
       RegularPairing.oneSidedLipschitzVec_twoNeuronHopfield_tanh ha hb hη, EReal.coe_le_coe_iff]
     simp only [Matrix.cons_val_zero, Matrix.cons_val_one, max_hopfield_terms_at_sqrt_weight ha hb]
     linarith
   -- the error adds `G(x) = ΔA Φ(x)`, with `osL(G) ≤ b_G = ‖ΔA‖_{∞,[η]⁻¹}`: Theorem 5.10 (i)
-  refine hs₀.of_perturbation (s := s₀) (s' := s)
+  have hs : s.forcedBy u = ContinuousSystem.autonomousTV
+      fun t (x : WithVectorNorm (weightedLinfty hη)) => (s₀.forcedBy u).vectorField t x +
+        WithVectorNorm.of (weightedLinfty hη) (ΔA *ᵥ fun i => Real.tanh (x.vec i)) :=
+    ContinuousSystem.eq_autonomousTV_iff.2 fun t x => WithVectorNorm.ext (by
+      rw [WithVectorNorm.vec_add, ContinuousSystem.forcedBy_F,
+        ContinuousSystem.forcedBy_vectorField, hF₀]
+      exact hF t x (u t))
+  rw [hs]
+  refine hs₀.of_perturbation
     (G := fun _ x => WithVectorNorm.of (weightedLinfty hη) (ΔA *ᵥ fun i => Real.tanh (x.vec i)))
-    (fun t x => WithVectorNorm.ext (hF t x (u t))) fun _ => ?_
+    fun _ => ?_
   -- the Jacobian of `G` is `ΔA diag(d(x))`, `dᵢ = 1 - tanh² xᵢ`, ...
   have hJ (x : Fin 2 → ℝ) : HasJacobianAt (fun x => ΔA *ᵥ fun i => Real.tanh (x i))
       (ΔA * diagonal fun i => 1 - Real.tanh (x i) ^ 2) x := by
@@ -2285,12 +2342,12 @@ example {k₀ k₁ k₂ yₘₐₓ ū : ℝ} (hk₀ : 0 < k₀) (hk₁ : 0 < k�
     {c : ℝ} (hc : c = min (k₀ - k₂ * yₘₐₓ * (q - 1)) (k₁ * (1 - 1 / q)))
     {zstar : Fin 2 → ℝ}
     (hzstar : zstar = ![ū / k₀, k₂ * yₘₐₓ * (ū / k₀) / (k₁ + k₂ * (ū / k₀))])
-    {Y : Type*} {s : ContinuousSystem (WithVectorNorm (weightedL1 hη)) Unit Y}
+    {s : ContinuousSystem (WithVectorNorm (weightedL1 hη)) Unit}
     (hF : ∀ t z, (s.F t z ()).vec =
       ![-k₀ * z.vec 0 + k₁ * z.vec 1 - k₂ * (yₘₐₓ - z.vec 1) * z.vec 0 + ū,
         -k₁ * z.vec 1 + k₂ * (yₘₐₓ - z.vec 1) * z.vec 0])
     {z : ℝ → WithVectorNorm (weightedL1 hη)} {t₁ : ℝ}
-    (hz : s.IsTrajectoryOn (fun _ => ()) z (Icc 0 t₁))
+    (hz : s.IsTrajectoryOn z (Icc 0 t₁))
     (hz₀ : z 0 ∈ WithVectorNorm.of (weightedL1 hη) '' univ.pi ![Ici 0, Icc 0 yₘₐₓ]) :
     ∀ t ∈ Icc 0 t₁, ‖z t - WithVectorNorm.of (weightedL1 hη) zstar‖ ≤
       Real.exp (-c * t) * ‖z 0 - WithVectorNorm.of (weightedL1 hη) zstar‖ := by
@@ -2317,11 +2374,11 @@ example {k₀ k₁ k₂ yₘₐₓ ū : ℝ} (hk₀ : 0 < k₀) (hk₁ : 0 < k�
       · simp
         linear_combination -hy
   -- the rate `c_q` on `V`: equation (4.63), whatever the input
-  have hs : s.IsInfinitesimallyContractingOn (fun _ => ())
+  have hs : s.IsInfinitesimallyContractingOn
       (WithVectorNorm.of (weightedL1 hη) '' univ.pi ![Ici 0, Icc 0 yₘₐₓ]) c := by
     rw [ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm
-      (f := fun z _ => ![-k₀ * z 0 + k₁ * z 1 - k₂ * (yₘₐₓ - z 1) * z 0 + ū,
-        -k₁ * z 1 + k₂ * (yₘₐₓ - z 1) * z 0]) fun t z _ => hF t z]
+      (f := fun _ z => ![-k₀ * z 0 + k₁ * z 1 - k₂ * (yₘₐₓ - z 1) * z 0 + ū,
+        -k₁ * z 1 + k₂ * (yₘₐₓ - z 1) * z 0]) hF]
     refine Filter.Eventually.of_forall fun t => ?_
     rw [← RegularPairing.ofNorm_oneSidedLipschitzVec,
       RegularPairing.oneSidedLipschitzVec_weightedL1_biochemical hk₁ hk₂ hyₘₐₓ hq.le hη hη_eq _
@@ -2329,16 +2386,18 @@ example {k₀ k₁ k₂ yₘₐₓ ū : ℝ} (hk₀ : 0 < k₀) (hk₁ : 0 < k�
     exact max_le (by linarith [min_le_left (k₀ - k₂ * yₘₐₓ * (q - 1)) (k₁ * (1 - 1 / q))])
       (by linarith [min_le_right (k₀ - k₂ * yₘₐₓ * (q - 1)) (k₁ * (1 - 1 / q))])
   -- in coordinates `s` is the network on `ℝ²`, for which `V` is forward invariant
-  let s₀ : ContinuousSystem (Fin 2 → ℝ) Unit Unit :=
-    ⟨fun _ z _ => ![-k₀ * z 0 + k₁ * z 1 - k₂ * (yₘₐₓ - z 1) * z 0 + ū,
-      -k₁ * z 1 + k₂ * (yₘₐₓ - z 1) * z 0], fun _ _ _ => ()⟩
-  have hinv : s.IsForwardInvariant (fun _ => ())
+  let s₀ : ContinuousSystem (Fin 2 → ℝ) Unit :=
+    ContinuousSystem.autonomousTV fun _ z =>
+      ![-k₀ * z 0 + k₁ * z 1 - k₂ * (yₘₐₓ - z 1) * z 0 + ū,
+        -k₁ * z 1 + k₂ * (yₘₐₓ - z 1) * z 0]
+  have hinv : s.IsForwardInvariant
       (WithVectorNorm.of (weightedL1 hη) '' univ.pi ![Ici 0, Icc 0 yₘₐₓ]) :=
-    (ContinuousSystem.isForwardInvariant_iff_vectorNorm (s₀ := s₀) fun t z _ => hF t z).2
+    (ContinuousSystem.isForwardInvariant_iff_vectorNorm (s₀ := s₀) fun t z _ => by
+      simp only [s₀, ContinuousSystem.autonomousTV_F]; exact hF t z).2
       (isForwardInvariant_biochemical hk₀.le hk₁.le hk₂.le hyₘₐₓ.le (w := fun _ => ū)
-        (fun _ => hū) fun _ _ => rfl)
+        fun _ => hū)
   -- compare with the constant trajectory at `z⋆`
-  have h0 : s.IsTrajectoryOn (fun _ => ()) (fun _ => WithVectorNorm.of (weightedL1 hη) zstar)
+  have h0 : s.IsTrajectoryOn (fun _ => WithVectorNorm.of (weightedL1 hη) zstar)
       (Icc 0 t₁) :=
     ContinuousSystem.isTrajectoryOn_const fun t => WithVectorNorm.ext (by
       rw [ContinuousSystem.vectorField_apply, hF]
@@ -2357,28 +2416,33 @@ example {k₀ k₁ k₂ yₘₐₓ : ℝ} (hk₀ : 0 < k₀) (hk₁ : 0 < k₁) 
     {q : ℝ} (hq : 1 < q) (hq' : q < 1 + k₀ / (k₂ * yₘₐₓ))
     {η : Fin 2 → ℝ} (hη : ∀ i, 0 < η i) (hη_eq : η = ![1, q])
     {c : ℝ} (hc : c = min (k₀ - k₂ * yₘₐₓ * (q - 1)) (k₁ * (1 - 1 / q)))
-    {Y : Type*} {s : ContinuousSystem (WithVectorNorm (weightedL1 hη)) ℝ Y}
+    {s : ContinuousSystem (WithVectorNorm (weightedL1 hη)) ℝ}
     (hF : ∀ t z v, (s.F t z v).vec =
       ![-k₀ * z.vec 0 + k₁ * z.vec 1 - k₂ * (yₘₐₓ - z.vec 1) * z.vec 0 + v,
         -k₁ * z.vec 1 + k₂ * (yₘₐₓ - z.vec 1) * z.vec 0])
     {u : ℝ → ℝ} {z w : ℝ → WithVectorNorm (weightedL1 hη)} {t₁ : ℝ}
     (hu : ∀ t, 0 ≤ u t)
-    (hz : s.IsTrajectoryOn u z (Icc 0 t₁))
-    (hw : s.IsTrajectoryOn u w (Icc 0 t₁))
+    (hz : (s.forcedBy u).IsTrajectoryOn z (Icc 0 t₁))
+    (hw : (s.forcedBy u).IsTrajectoryOn w (Icc 0 t₁))
     (hz₀ : z 0 ∈ WithVectorNorm.of (weightedL1 hη) '' univ.pi ![Ici 0, Icc 0 yₘₐₓ])
     (hw₀ : w 0 ∈ WithVectorNorm.of (weightedL1 hη) '' univ.pi ![Ici 0, Icc 0 yₘₐₓ]) :
     ∀ t ∈ Icc 0 t₁, ‖z t - w t‖ ≤ Real.exp (-c * t) * ‖z 0 - w 0‖ := by
   -- the rate `c_q` on `V`, whatever the input (Example 4.24 (iii))
   have hs :=
     (isInfinitesimallyContractingOn_biochemical hk₁ hk₂ hyₘₐₓ hq hq' hη hη_eq hc hF u).2
-  -- in coordinates `s` is the network on `ℝ²`, for which `V` is forward invariant
-  let s₀ : ContinuousSystem (Fin 2 → ℝ) ℝ Unit :=
-    ⟨fun _ z v => ![-k₀ * z 0 + k₁ * z 1 - k₂ * (yₘₐₓ - z 1) * z 0 + v,
-      -k₁ * z 1 + k₂ * (yₘₐₓ - z 1) * z 0], fun _ _ _ => ()⟩
-  have hinv : s.IsForwardInvariant u
+  -- in coordinates `s` under the input `u` is the network on `ℝ²`, for which `V` is forward
+  -- invariant
+  let s₀ : ContinuousSystem (Fin 2 → ℝ) Unit :=
+    ContinuousSystem.autonomousTV fun t z =>
+      ![-k₀ * z 0 + k₁ * z 1 - k₂ * (yₘₐₓ - z 1) * z 0 + u t,
+        -k₁ * z 1 + k₂ * (yₘₐₓ - z 1) * z 0]
+  have hF₀ : ∀ t z v, ((s.forcedBy u).F t z v).vec = s₀.F t z.vec v := fun t z _ => by
+    simp only [s₀, ContinuousSystem.forcedBy_F, ContinuousSystem.autonomousTV_F]
+    exact hF t z (u t)
+  have hinv : (s.forcedBy u).IsForwardInvariant
       (WithVectorNorm.of (weightedL1 hη) '' univ.pi ![Ici 0, Icc 0 yₘₐₓ]) :=
-    (ContinuousSystem.isForwardInvariant_iff_vectorNorm (s₀ := s₀) hF).2
-      (isForwardInvariant_biochemical hk₀.le hk₁.le hk₂.le hyₘₐₓ.le hu fun _ _ => rfl)
+    (ContinuousSystem.isForwardInvariant_iff_vectorNorm hF₀).2
+      (isForwardInvariant_biochemical hk₀.le hk₁.le hk₂.le hyₘₐₓ.le hu)
   intro t ht
   rcases (ht.1.trans ht.2).lt_or_eq with ht₁ | ht₁
   · simpa using hs.isContractingOn 0 t₁ ht₁ z w hz hw (fun τ hτ => hinv 0 t₁ z hz hz₀ τ hτ)
@@ -2393,7 +2457,7 @@ example {k₀ k₁ k₂ yₘₐₓ : ℝ} (hk₀ : 0 < k₀) (hk₁ : 0 < k₁) 
 example {k₀ k₁ k₂ yₘₐₓ : ℝ} (hk₀ : 0 < k₀) (hk₁ : 0 < k₁) (hk₂ : 0 < k₂) (hyₘₐₓ : 0 < yₘₐₓ)
     {q : ℝ} (hq : 1 < q) (hq' : q < 1 + k₀ / (k₂ * yₘₐₓ))
     {η : Fin 2 → ℝ} (hη : ∀ i, 0 < η i) (hη_eq : η = ![1, q])
-    {Y : Type*} {s : ContinuousSystem (WithVectorNorm (weightedL1 hη)) ℝ Y}
+    {s : ContinuousSystem (WithVectorNorm (weightedL1 hη)) ℝ}
     (hF : ∀ t z v, (s.F t z v).vec =
       ![-k₀ * z.vec 0 + k₁ * z.vec 1 - k₂ * (yₘₐₓ - z.vec 1) * z.vec 0 + v,
         -k₁ * z.vec 1 + k₂ * (yₘₐₓ - z.vec 1) * z.vec 0])
@@ -2404,25 +2468,29 @@ example {k₀ k₁ k₂ yₘₐₓ : ℝ} (hk₀ : 0 < k₀) (hk₁ : 0 < k₁) 
     (hu_per : ∀ t, u (t + T) = u t) :
     ∃ zstar : ℝ → WithVectorNorm (weightedL1 hη),
       (∀ t ≥ 0, zstar t ∈ WithVectorNorm.of (weightedL1 hη) '' univ.pi ![Ici 0, Icc 0 yₘₐₓ]) ∧
-      s.IsTrajectoryOn u zstar (Ici 0) ∧ ∀ t ≥ 0, zstar (t + T) = zstar t := by
+      (s.forcedBy u).IsTrajectoryOn zstar (Ici 0) ∧ ∀ t ≥ 0, zstar (t + T) = zstar t := by
   -- Theorem 5.6 on `V`, with the rate `c_q > 0` (Example 4.24 (iii)), whatever the input
   obtain ⟨c, hc⟩ : ∃ c, c = min (k₀ - k₂ * yₘₐₓ * (q - 1)) (k₁ * (1 - 1 / q)) := ⟨_, rfl⟩
   obtain ⟨hc0, hs⟩ :=
     isInfinitesimallyContractingOn_biochemical hk₁ hk₂ hyₘₐₓ hq hq' hη hη_eq hc hF u
-  -- in coordinates `s` is the network on `ℝ²`, for which `V` is forward invariant
-  let s₀ : ContinuousSystem (Fin 2 → ℝ) ℝ Unit :=
-    ⟨fun _ z v => ![-k₀ * z 0 + k₁ * z 1 - k₂ * (yₘₐₓ - z 1) * z 0 + v,
-      -k₁ * z 1 + k₂ * (yₘₐₓ - z 1) * z 0], fun _ _ _ => ()⟩
-  have hinv : s.IsForwardInvariant u
+  -- in coordinates `s` under the input `u` is the network on `ℝ²`, for which `V` is forward
+  -- invariant
+  let s₀ : ContinuousSystem (Fin 2 → ℝ) Unit :=
+    ContinuousSystem.autonomousTV fun t z =>
+      ![-k₀ * z 0 + k₁ * z 1 - k₂ * (yₘₐₓ - z 1) * z 0 + u t,
+        -k₁ * z 1 + k₂ * (yₘₐₓ - z 1) * z 0]
+  have hF₀ : ∀ t z v, ((s.forcedBy u).F t z v).vec = s₀.F t z.vec v := fun t z _ => by
+    simp only [s₀, ContinuousSystem.forcedBy_F, ContinuousSystem.autonomousTV_F]
+    exact hF t z (u t)
+  have hinv : (s.forcedBy u).IsForwardInvariant
       (WithVectorNorm.of (weightedL1 hη) '' univ.pi ![Ici 0, Icc 0 yₘₐₓ]) :=
-    (ContinuousSystem.isForwardInvariant_iff_vectorNorm (s₀ := s₀) hF).2
-      (isForwardInvariant_biochemical hk₀.le hk₁.le hk₂.le hyₘₐₓ.le hu fun _ _ => rfl)
+    (ContinuousSystem.isForwardInvariant_iff_vectorNorm hF₀).2
+      (isForwardInvariant_biochemical hk₀.le hk₁.le hk₂.le hyₘₐₓ.le hu)
   -- and from which its solutions are forward complete
-  have hcomplete (t₀ : ℝ) : s.IsForwardCompleteOn u t₀
+  have hcomplete (t₀ : ℝ) : (s.forcedBy u).IsForwardCompleteOn t₀
       (WithVectorNorm.of (weightedL1 hη) '' univ.pi ![Ici 0, Icc 0 yₘₐₓ]) :=
-    (ContinuousSystem.isForwardCompleteOn_iff_vectorNorm (s₀ := s₀) hF).2
-      (isForwardCompleteOn_biochemical hk₀.le hk₁.le hk₂.le hyₘₐₓ.le hu hu_cont
-        (fun _ _ => rfl) t₀)
+    (ContinuousSystem.isForwardCompleteOn_iff_vectorNorm hF₀).2
+      (isForwardCompleteOn_biochemical hk₀.le hk₁.le hk₂.le hyₘₐₓ.le hu hu_cont t₀)
   -- `V` is closed and nonempty, and the field is `T`-periodic
   have hclosed : IsClosed (WithVectorNorm.of (weightedL1 hη) '' univ.pi ![Ici 0, Icc 0 yₘₐₓ]) :=
     (WithVectorNorm.continuousLinearEquiv _).toHomeomorph.isClosedMap _
@@ -2430,9 +2498,10 @@ example {k₀ k₁ k₂ yₘₐₓ : ℝ} (hk₀ : 0 < k₀) (hk₁ : 0 < k₁) 
   have hne : (WithVectorNorm.of (weightedL1 hη) '' univ.pi ![Ici 0, Icc 0 yₘₐₓ]).Nonempty :=
     ⟨_, 0, fun i _ => by fin_cases i <;> simp [hyₘₐₓ.le], rfl⟩
   have hper : ∀ t ≥ 0, ∀ x ∈ (WithVectorNorm.of (weightedL1 hη) '' univ.pi ![Ici 0, Icc 0 yₘₐₓ]),
-      s.vectorField u (t + T) x = s.vectorField u t x := fun t _ x _ =>
+      (s.forcedBy u).vectorField (t + T) x = (s.forcedBy u).vectorField t x := fun t _ x _ =>
     WithVectorNorm.ext (by
-      rw [ContinuousSystem.vectorField_apply, ContinuousSystem.vectorField_apply, hF, hF, hu_per])
+      rw [ContinuousSystem.forcedBy_vectorField, ContinuousSystem.forcedBy_vectorField, hF, hF,
+        hu_per])
   obtain ⟨zstar, hzstar, hzper⟩ := hs.exists_periodic_isTrajectoryOn hclosed hne hinv
     (fun t₀ _ => hcomplete t₀) hc0 hT hper
   exact ⟨fun t => zstar t, fun t _ => (zstar t).2, hzstar,
@@ -2443,16 +2512,16 @@ example {k₀ k₁ k₂ yₘₐₓ : ℝ} (hk₀ : 0 < k₀) (hk₁ : 0 < k₁) 
 example {k₀ k₁ k₂ yₘₐₓ : ℝ} (hk₁ : 0 < k₁) (hk₂ : 0 < k₂) (hyₘₐₓ : 0 < yₘₐₓ)
     {q : ℝ} (hq : 1 < q) (hq' : q < 1 + k₀ / (k₂ * yₘₐₓ))
     {η : Fin 2 → ℝ} (hη : ∀ i, 0 < η i) (hη_eq : η = ![1, q])
-    {Y : Type*} {s : ContinuousSystem (WithVectorNorm (weightedL1 hη)) ℝ Y}
+    {s : ContinuousSystem (WithVectorNorm (weightedL1 hη)) ℝ}
     (hF : ∀ t z v, (s.F t z v).vec =
       ![-k₀ * z.vec 0 + k₁ * z.vec 1 - k₂ * (yₘₐₓ - z.vec 1) * z.vec 0 + v,
         -k₁ * z.vec 1 + k₂ * (yₘₐₓ - z.vec 1) * z.vec 0])
     {u : ℝ → ℝ} {T : ℝ} {z w : ℝ → WithVectorNorm (weightedL1 hη)}
     (hT : 0 < T)
-    (hz : s.IsTrajectoryOn u z (Ici 0))
+    (hz : (s.forcedBy u).IsTrajectoryOn z (Ici 0))
     (hzV : ∀ t ≥ 0, z t ∈ WithVectorNorm.of (weightedL1 hη) '' univ.pi ![Ici 0, Icc 0 yₘₐₓ])
     (hz_per : ∀ t ≥ 0, z (t + T) = z t)
-    (hw : s.IsTrajectoryOn u w (Ici 0))
+    (hw : (s.forcedBy u).IsTrajectoryOn w (Ici 0))
     (hwV : ∀ t ≥ 0, w t ∈ WithVectorNorm.of (weightedL1 hη) '' univ.pi ![Ici 0, Icc 0 yₘₐₓ])
     (hw_per : ∀ t ≥ 0, w (t + T) = w t) :
     EqOn z w (Ici 0) := by
@@ -2487,41 +2556,46 @@ example {k₀ k₁ k₂ yₘₐₓ : ℝ} (hk₀ : 0 < k₀) (hk₁ : 0 < k₁) 
     {q : ℝ} (hq : 1 < q) (hq' : q < 1 + k₀ / (k₂ * yₘₐₓ))
     {η : Fin 2 → ℝ} (hη : ∀ i, 0 < η i) (hη_eq : η = ![1, q])
     {c : ℝ} (hc : c = min (k₀ - k₂ * yₘₐₓ * (q - 1)) (k₁ * (1 - 1 / q)))
-    {Y : Type*} {s : ContinuousSystem (WithVectorNorm (weightedL1 hη)) ℝ Y}
+    {s : ContinuousSystem (WithVectorNorm (weightedL1 hη)) ℝ}
     (hF : ∀ t z v, (s.F t z v).vec =
       ![-k₀ * z.vec 0 + k₁ * z.vec 1 - k₂ * (yₘₐₓ - z.vec 1) * z.vec 0 + v,
         -k₁ * z.vec 1 + k₂ * (yₘₐₓ - z.vec 1) * z.vec 0])
     {u : ℝ → ℝ} {zstar : ℝ → WithVectorNorm (weightedL1 hη)}
     (hu : ∀ t, 0 ≤ u t)
     (hu_cont : Continuous u)
-    (hzstar : s.IsTrajectoryOn u zstar (Ici 0))
+    (hzstar : (s.forcedBy u).IsTrajectoryOn zstar (Ici 0))
     (hzstarV : ∀ t ≥ 0,
       zstar t ∈ WithVectorNorm.of (weightedL1 hη) '' univ.pi ![Ici 0, Icc 0 yₘₐₓ])
     {z₀ : WithVectorNorm (weightedL1 hη)}
     (hz₀ : z₀ ∈ WithVectorNorm.of (weightedL1 hη) '' univ.pi ![Ici 0, Icc 0 yₘₐₓ])
     {t : ℝ}
     (ht : 0 ≤ t) :
-    ‖s.stateTransitionMap u t 0 z₀ - zstar t‖ ≤ Real.exp (-c * t) * ‖z₀ - zstar 0‖ := by
+    ‖(s.forcedBy u).stateTransitionMap t 0 z₀ - zstar t‖ ≤ Real.exp (-c * t) * ‖z₀ - zstar 0‖ := by
   -- the rate `c_q` on `V`, whatever the input (Example 4.24 (iii))
   have hs :=
     (isInfinitesimallyContractingOn_biochemical hk₁ hk₂ hyₘₐₓ hq hq' hη hη_eq hc hF u).2
-  -- in coordinates `s` is the network on `ℝ²`, for which `V` is forward invariant
-  let s₀ : ContinuousSystem (Fin 2 → ℝ) ℝ Unit :=
-    ⟨fun _ z v => ![-k₀ * z 0 + k₁ * z 1 - k₂ * (yₘₐₓ - z 1) * z 0 + v,
-      -k₁ * z 1 + k₂ * (yₘₐₓ - z 1) * z 0], fun _ _ _ => ()⟩
-  have hinv : s.IsForwardInvariant u
+  -- in coordinates `s` under the input `u` is the network on `ℝ²`, for which `V` is forward
+  -- invariant
+  let s₀ : ContinuousSystem (Fin 2 → ℝ) Unit :=
+    ContinuousSystem.autonomousTV fun t z =>
+      ![-k₀ * z 0 + k₁ * z 1 - k₂ * (yₘₐₓ - z 1) * z 0 + u t,
+        -k₁ * z 1 + k₂ * (yₘₐₓ - z 1) * z 0]
+  have hF₀ : ∀ t z v, ((s.forcedBy u).F t z v).vec = s₀.F t z.vec v := fun t z _ => by
+    simp only [s₀, ContinuousSystem.forcedBy_F, ContinuousSystem.autonomousTV_F]
+    exact hF t z (u t)
+  have hinv : (s.forcedBy u).IsForwardInvariant
       (WithVectorNorm.of (weightedL1 hη) '' univ.pi ![Ici 0, Icc 0 yₘₐₓ]) :=
-    (ContinuousSystem.isForwardInvariant_iff_vectorNorm (s₀ := s₀) hF).2
-      (isForwardInvariant_biochemical hk₀.le hk₁.le hk₂.le hyₘₐₓ.le hu fun _ _ => rfl)
+    (ContinuousSystem.isForwardInvariant_iff_vectorNorm hF₀).2
+      (isForwardInvariant_biochemical hk₀.le hk₁.le hk₂.le hyₘₐₓ.le hu)
   -- and from which its solutions are forward complete
-  have hcomplete (t₀ : ℝ) : s.IsForwardCompleteOn u t₀
+  have hcomplete (t₀ : ℝ) : (s.forcedBy u).IsForwardCompleteOn t₀
       (WithVectorNorm.of (weightedL1 hη) '' univ.pi ![Ici 0, Icc 0 yₘₐₓ]) :=
-    (ContinuousSystem.isForwardCompleteOn_iff_vectorNorm (s₀ := s₀) hF).2
-      (isForwardCompleteOn_biochemical hk₀.le hk₁.le hk₂.le hyₘₐₓ.le hu hu_cont
-        (fun _ _ => rfl) t₀)
+    (ContinuousSystem.isForwardCompleteOn_iff_vectorNorm hF₀).2
+      (isForwardCompleteOn_biochemical hk₀.le hk₁.le hk₂.le hyₘₐₓ.le hu hu_cont t₀)
   -- `t` is in the existence interval: the trivial segment at `z₀` extends to `[0, ∞)`
   obtain ⟨y, hy, hy₀⟩ := (hcomplete 0).exists_isTrajectoryOn hz₀
-  have htmem : t ∈ s.existenceInterval u 0 z₀ := ⟨ht, y, hy₀, hy.mono Icc_subset_Ici_self⟩
+  have htmem : t ∈ (s.forcedBy u).existenceInterval 0 z₀ :=
+    ⟨ht, y, hy₀, hy.mono Icc_subset_Ici_self⟩
   simpa using
     hs.norm_stateTransitionMap_sub_le_of_isTrajectoryOn hinv hzstar hzstarV hz₀ le_rfl htmem
 
@@ -2596,13 +2670,13 @@ example {k₀ k₁ k₂ yₘₐₓ δ : ℝ} (hk₁ : 0 < k₁) (hk₂ : 0 < k�
     {η : Fin 2 → ℝ} (hη : ∀ i, 0 < η i) (hη_eq : η = ![1, q])
     {c : ℝ} (hc : c = min (k₀ - k₂ * yₘₐₓ * (q - 1)) (k₁ * (1 - 1 / q)))
     (hδ₀ : 0 ≤ δ) (hδ : δ < c / ((q - 1) * yₘₐₓ))
-    {Y : Type*} {s : ContinuousSystem (WithVectorNorm (weightedL1 hη)) ℝ Y}
+    {s : ContinuousSystem (WithVectorNorm (weightedL1 hη)) ℝ}
     (hF : ∀ t z v, (s.F t z v).vec =
       ![-k₀ * z.vec 0 + k₁ * z.vec 1 - (k₂ + δ) * (yₘₐₓ - z.vec 1) * z.vec 0 + v,
         -k₁ * z.vec 1 + (k₂ + δ) * (yₘₐₓ - z.vec 1) * z.vec 0])
     (u : ℝ → ℝ) :
     0 < c - δ * (q - 1) * yₘₐₓ ∧
-      s.IsInfinitesimallyContractingOn u
+      (s.forcedBy u).IsInfinitesimallyContractingOn
         (WithVectorNorm.of (weightedL1 hη) '' univ.pi ![Ici 0, Icc 0 yₘₐₓ])
         (c - δ * (q - 1) * yₘₐₓ) := by
   -- the new rate is positive: `δ (q - 1) yₘₐₓ < c_q`
@@ -2611,13 +2685,14 @@ example {k₀ k₁ k₂ yₘₐₓ δ : ℝ} (hk₁ : 0 < k₁) (hk₂ : 0 < k�
     linarith, ?_⟩
   -- Theorem 5.10 (i): the network with `k₂` is the nominal system, of rate `c_q` on `V`
   -- (equation (4.63)), and the error adds `G`, with `b_G = δ (q - 1) yₘₐₓ` on `V`
-  obtain ⟨s₀, hs₀⟩ : ∃ s₀ : ContinuousSystem (WithVectorNorm (weightedL1 hη)) ℝ Y,
+  obtain ⟨s₀, hs₀⟩ : ∃ s₀ : ContinuousSystem (WithVectorNorm (weightedL1 hη)) ℝ,
       ∀ t z v, (s₀.F t z v).vec =
         ![-k₀ * z.vec 0 + k₁ * z.vec 1 - k₂ * (yₘₐₓ - z.vec 1) * z.vec 0 + v,
           -k₁ * z.vec 1 + k₂ * (yₘₐₓ - z.vec 1) * z.vec 0] :=
-    ⟨⟨fun _ z v => WithVectorNorm.of _
+    ⟨ContinuousSystem.controlledTI fun z v => WithVectorNorm.of _
       ![-k₀ * z.vec 0 + k₁ * z.vec 1 - k₂ * (yₘₐₓ - z.vec 1) * z.vec 0 + v,
-        -k₁ * z.vec 1 + k₂ * (yₘₐₓ - z.vec 1) * z.vec 0], s.h⟩, fun _ _ _ => rfl⟩
+        -k₁ * z.vec 1 + k₂ * (yₘₐₓ - z.vec 1) * z.vec 0], fun _ _ _ => by
+      simp only [ContinuousSystem.controlledTI_F]⟩
   -- the rate `c_q` on `V`, whatever the input (Example 4.24 (iii))
   have hs :=
     (isInfinitesimallyContractingOn_biochemical hk₁ hk₂ hyₘₐₓ hq hq' hη hη_eq hc hs₀ u).2
@@ -2672,14 +2747,19 @@ example {k₀ k₁ k₂ yₘₐₓ δ : ℝ} (hk₁ : 0 < k₁) (hk₂ : 0 < k�
       exact max_le (by nlinarith [mul_nonneg (sub_nonneg.2 hq.le) (mul_nonneg hδ₀ hy)])
         (by nlinarith [mul_nonneg hq₁ (mul_nonneg hδ₀ hx),
           mul_nonneg (mul_nonneg hδ₀ (sub_nonneg.2 hq.le)) hyₘₐₓ.le])
-  exact hs.of_perturbation (s' := s) (u := u)
-    (G := fun _ z => WithVectorNorm.of _
-      ![-(δ * (yₘₐₓ - z.vec 1) * z.vec 0), δ * (yₘₐₓ - z.vec 1) * z.vec 0])
-    (fun t z => WithVectorNorm.ext (by
-      rw [WithVectorNorm.vec_add, ContinuousSystem.vectorField_apply,
-        ContinuousSystem.vectorField_apply, hF, hs₀]
+  have hs' : s.forcedBy u = ContinuousSystem.autonomousTV
+      fun t (z : WithVectorNorm (weightedL1 hη)) =>
+        (s₀.forcedBy u).vectorField t z + WithVectorNorm.of (weightedL1 hη)
+          ![-(δ * (yₘₐₓ - z.vec 1) * z.vec 0), δ * (yₘₐₓ - z.vec 1) * z.vec 0] :=
+    ContinuousSystem.eq_autonomousTV_iff.2 fun t z => WithVectorNorm.ext (by
+      rw [WithVectorNorm.vec_add, ContinuousSystem.forcedBy_F,
+        ContinuousSystem.forcedBy_vectorField, hF, hs₀]
       ext i
-      fin_cases i <;> simp <;> ring)) fun _ => hG
+      fin_cases i <;> simp <;> ring)
+  rw [hs']
+  exact hs.of_perturbation
+    (G := fun _ z => WithVectorNorm.of _
+      ![-(δ * (yₘₐₓ - z.vec 1) * z.vec 0), δ * (yₘₐₓ - z.vec 1) * z.vec 0]) fun _ => hG
 
 -- ... this is the exact new rate when the degradation term is the smaller of the two terms in
 -- `c_q`, ...

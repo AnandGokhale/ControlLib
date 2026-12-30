@@ -24,42 +24,47 @@ public import Architect
 
 The most general continuous-time system the library considers,
 
-* `ContinuousSystem E U Y` — `ẋ = F(t, x, u)`, `y = h(t, x, u)`, with `t ∈ ℝ`,
+* `ContinuousSystem E U` — `ẋ = F(t, x, u)`, with `t ∈ ℝ`,
 
-with state space `E`, input space `U` and output space `Y`.  The linear systems of
-`LinearSystems.Continuous` are special cases.  Its discrete-time counterpart is
+with state space `E` and input space `U`.  `ContinuousSystemWithOutput E U Y` adds an output
+equation `y = h(t, x, u)` with output space `Y`.  The linear systems of
+`LinearSystems.Continuous` are special cases.  The discrete-time counterpart is
 `DiscreteSystem` in `Systems.Discrete`, which carries the same API under the same names.
 
 ## Special cases
 
-Each special case is a constructor building the general object from the special data, together
-with a predicate recognising it inside a general system and a lemma relating the two:
+Each kind of system has one constructor:
 
-* **Time invariance** — `t` is dropped: `timeInvariant f h` builds `F(t, x, u) = f(x, u)`, and
-  `IsTimeInvariant` says `F` and `h` do not depend on time.
-* **Autonomy** — `u` is dropped: `autonomous f h` builds a system with input space `Unit`, and
-  `IsAutonomous` says `F` and `h` do not depend on the input.
+* `controlledTI f` — `ẋ = f(x, u)`, time-invariant with controls;
+* `autonomousTV f` — `ẋ = f(t, x)`, no controls;
+* `autonomousTI f` — `ẋ = f(x)`, time-invariant with no controls.
 
-The two combine: `timeInvariant` applied to input-free data gives `ẋ = f(x)`.
-
-"Autonomous" here means *without input*, the control-theory convention.  Much of the
+"Autonomous" here means *with no controls*: the input space is `Unit`.  Much of the
 dynamical-systems literature, including Khalil, uses it for *time-invariant* instead.
+`IsTimeInvariant` says that `F` does not depend on time.
+
+## Input signals
+
+An input signal `u : ℝ → U` is applied once: `s.forcedBy u` is the system with no controls
+`ẋ = F(t, x, u(t))`.  Everything about solutions — trajectories, completeness, uniqueness, the
+state transition map, invariance — is defined for a system with no controls, so for a system with
+controls it is a statement about `s.forcedBy u`.
 
 ## Trajectories
 
-A trajectory is a solution in the sense of Carathéodory.  **`IsTrajectoryOn s u x I`** says that
-for every segment `[a, b] ⊆ I`, `τ ↦ F(τ, x(τ), u(τ))` is integrable on it and
-`x(b) - x(a) = ∫ₐᵇ F(τ, x(τ), u(τ)) dτ`.  It needs `E` complete but not `x` differentiable, so it
+A trajectory is a solution in the sense of Carathéodory.  **`IsTrajectoryOn s x I`** says that
+for every segment `[a, b] ⊆ I`, `τ ↦ F(τ, x(τ))` is integrable on it and
+`x(b) - x(a) = ∫ₐᵇ F(τ, x(τ)) dτ`.  It needs `E` complete but not `x` differentiable, so it
 admits the solutions produced by piecewise-constant, sampled-data, bang-bang and merely measurable
 inputs, which have corners where the input jumps.  A trajectory is continuous on an interval and
-has derivative `F(t, x(t), u(t))` almost everywhere.
+has derivative `F(t, x(t))` almost everywhere.
 
-The classical notion is Mathlib's `IsIntegralCurveOn x (s.vectorField u) I`.  A classical
+The classical notion is Mathlib's `IsIntegralCurveOn x s.vectorField I`.  A classical
 solution along which the field is integrable on every segment of `I` is a trajectory
 (`isTrajectoryOn_of_isIntegralCurveOn`), also when the derivative is missing at countably many
 times, such as the jumps of a piecewise-continuous input
 (`isTrajectoryOn_of_hasDerivWithinAt_off_countable`).  Conversely, on an interval a trajectory has
-derivative `F(t, x(t), u(t))` at every time at which the field along it is continuous
+derivative `F(t, x(t))` at every time at which the field along it is continuous
 (`IsTrajectoryOn.hasDerivWithinAt`), so it is classical if that holds at every time
 (`IsTrajectoryOn.isIntegralCurveOn`).  On an interval the two notions
 therefore agree when the field is continuous along `x` (`isTrajectoryOn_iff_isIntegralCurveOn`),
@@ -72,7 +77,7 @@ to trajectories with no continuity assumption.  Neither notion handles discontin
 
 A trajectory is absolutely continuous on the segments of its set
 (`IsTrajectoryOn.absolutelyContinuousOnInterval`), and a function `V(t, x)` has derivative
-`s.lieDerivative V t (x t) (u t)` along it at almost every time at which `V` is differentiable
+`s.lieDerivative V t (x t)` along it at almost every time at which `V` is differentiable
 (`IsTrajectoryOn.ae_hasDerivAt_lieDerivative`).  The Lyapunov arguments built on this, for `V`
 locally Lipschitz near the graph of the trajectory — integrated bound, monotonicity, level bound,
 exponential decay — are `IsTrajectoryOn.sub_le_integral_of_lieDerivative_le` and its neighbours;
@@ -91,156 +96,247 @@ hybrid systems, as files of their own.
 
 ## Conventions
 
-* The structure carries no typeclasses: structure on `E`, `U`, `Y` goes on the operations that
+* The structures carry no typeclasses: structure on `E`, `U`, `Y` goes on the operations that
   need it.
-* The API lives in the namespace `ContinuousSystem`, so dot notation resolves.
+* The API lives in the namespace `ContinuousSystem`, so dot notation resolves; the little that
+  concerns outputs is in `ContinuousSystemWithOutput`.
 -/
 
 @[expose] public section
 
-/-- A continuous-time system: the data `(F, h)` of
+/-- A continuous-time system `ẋ(t) = F(t, x(t), u(t))`, with states in `E` and inputs in `U`.  The
+structure is only the data. -/
+@[ext, blueprint "def:continuousSystem"
+  (title := "Continuous-time system")
+  (statement := /-- A \emph{continuous-time system} with state space $E$ and input space $U$ is
+    the data of a map
+    \[
+      F : \mathbb{R} \times E \times U \to E,
+    \]
+    to be read as $\dot x = F(t, x, u)$.  The structure is only the data. -/)]
+structure ContinuousSystem (E U : Type*) where
+  /-- State equation: `ẋ = F(t, x, u)`. -/
+  F : ℝ → E → U → E
+
+/-- A continuous-time system with outputs: a system and an output equation,
 
     ẋ(t) = F(t, x(t), u(t)),    y(t) = h(t, x(t), u(t))
 
 with states in `E`, inputs in `U` and outputs in `Y`.  The structure is only the data. -/
-@[ext, blueprint "def:continuousSystem"
-  (title := "Continuous-time system")
-  (statement := /-- A \emph{continuous-time system} with state space $E$, input space $U$ and
-    output space $Y$ is the data of two maps
+@[ext, blueprint "def:continuousSystemWithOutput"
+  (title := "Continuous-time system with outputs")
+  (statement := /-- A \emph{continuous-time system with outputs} in $Y$ is a continuous-time
+    system $\dot x = F(t, x, u)$ (\cref{def:continuousSystem}) together with a map
     \[
-      F : \mathbb{R} \times E \times U \to E, \qquad h : \mathbb{R} \times E \times U \to Y,
+      h : \mathbb{R} \times E \times U \to Y,
     \]
-    to be read as $\dot x = F(t, x, u)$, $y = h(t, x, u)$.  The structure is only the data. -/)]
-structure ContinuousSystem (E U Y : Type*) where
-  /-- State equation: `ẋ = F(t, x, u)`. -/
-  F : ℝ → E → U → E
+    to be read as $y = h(t, x, u)$.  The structure is only the data. -/)]
+structure ContinuousSystemWithOutput (E U Y : Type*) extends ContinuousSystem E U where
   /-- Output equation: `y = h(t, x, u)`. -/
   h : ℝ → E → U → Y
 
 namespace ContinuousSystem
 
-variable {E U Y : Type*}
+variable {E U : Type*}
 
-/-- The time-invariant system `ẋ = f(x, u)`, `y = g(x, u)`. -/
-@[blueprint "def:continuousSystem-timeInvariant"
+/-- The time-invariant system with controls `ẋ = f(x, u)`. -/
+@[blueprint "def:continuousSystem-controlledTI"
   (title := "Time-invariant continuous-time system")
-  (statement := /-- The continuous-time system $\dot x = f(x, u)$, $y = g(x, u)$, whose
-    equations do not depend on time. -/)]
-def timeInvariant (f : E → U → E) (g : E → U → Y) : ContinuousSystem E U Y where
+  (statement := /-- The continuous-time system $\dot x = f(x, u)$, whose equation does not depend
+    on time. -/)]
+def controlledTI (f : E → U → E) : ContinuousSystem E U where
   F := fun _ => f
-  h := fun _ => g
 
-@[simp] lemma timeInvariant_F (f : E → U → E) (g : E → U → Y) (t : ℝ) :
-    (timeInvariant f g).F t = f := rfl
+@[simp] lemma controlledTI_F (f : E → U → E) (t : ℝ) : (controlledTI f).F t = f := rfl
 
-@[simp] lemma timeInvariant_h (f : E → U → E) (g : E → U → Y) (t : ℝ) :
-    (timeInvariant f g).h t = g := rfl
+/-- The system `ẋ = f(t, x)` with no controls: its input space is `Unit`. -/
+@[blueprint "def:continuousSystem-autonomousTV"
+  (title := "Autonomous continuous-time system")
+  (statement := /-- The continuous-time system $\dot x = f(t, x)$, which has no controls: its
+    input space is the one-point type. -/)]
+def autonomousTV (f : ℝ → E → E) : ContinuousSystem E Unit where
+  F := fun t x _ => f t x
 
-/-- The system is *time-invariant*: its equations take the same form at every time. -/
+@[simp] lemma autonomousTV_F (f : ℝ → E → E) (t : ℝ) (x : E) (v : Unit) :
+    (autonomousTV f).F t x v = f t x := rfl
+
+/-- The time-invariant system `ẋ = f(x)` with no controls: its input space is `Unit`. -/
+@[blueprint "def:continuousSystem-autonomousTI"
+  (title := "Time-invariant autonomous continuous-time system")
+  (statement := /-- The continuous-time system $\dot x = f(x)$, which has no controls and whose
+    equation does not depend on time. -/)]
+def autonomousTI (f : E → E) : ContinuousSystem E Unit where
+  F := fun _ x _ => f x
+
+@[simp] lemma autonomousTI_F (f : E → E) (t : ℝ) (x : E) (v : Unit) :
+    (autonomousTI f).F t x v = f x := rfl
+
+/-- The system with no controls obtained by applying the input signal `u`: `ẋ = F(t, x, u(t))`.
+
+With `u = 0` this is the system forced by the zero input: stability of a system with controls is
+stability of this system.  A constant signal `fun _ => u₀` is the operating point of a system whose
+equilibrium is not at the zero input. -/
+@[blueprint "def:continuousSystem-forcedBy"
+  (title := "The system forced by an input signal")
+  (statement := /-- For a continuous-time system $\dot x = F(t, x, u)$ and an input signal
+    $u : \mathbb{R} \to U$, the system \emph{forced by} $u$ is the system with no controls
+    (\cref{def:continuousSystem-autonomousTV}) $\dot x = F(t, x, u(t))$. -/)]
+def forcedBy (s : ContinuousSystem E U) (u : ℝ → U) : ContinuousSystem E Unit :=
+  autonomousTV fun t x => s.F t x (u t)
+
+@[simp] lemma forcedBy_F (s : ContinuousSystem E U) (u : ℝ → U) (t : ℝ) (x : E) (v : Unit) :
+    (s.forcedBy u).F t x v = s.F t x (u t) := rfl
+
+/-- A system with controls is `controlledTI f` exactly when its equation is `ẋ = f(x, u)` at every
+time. -/
+@[blueprint "lem:continuousSystem-eq-controlledTI-iff"
+  (title := "Recognizing a time-invariant system")
+  (latexEnv := "lemma")
+  (statement := /-- A continuous-time system is the time-invariant system $\dot x = f(x, u)$
+    (\cref{def:continuousSystem-controlledTI}) if and only if $F(t, x, v) = f(x, v)$ for all
+    $t$, $x$ and $v$. -/)]
+lemma eq_controlledTI_iff {s : ContinuousSystem E U} {f : E → U → E} :
+    s = controlledTI f ↔ ∀ t x v, s.F t x v = f x v := by
+  refine ⟨fun h t x v => by rw [h]; rfl, fun h => ?_⟩
+  cases s
+  simp only [controlledTI, mk.injEq]
+  funext t x v
+  exact h t x v
+
+/-- A system with no controls is `autonomousTV f` exactly when its field is `f`. -/
+@[blueprint "lem:continuousSystem-eq-autonomousTV-iff"
+  (title := "Recognizing an autonomous system")
+  (latexEnv := "lemma")
+  (statement := /-- A system with no controls is $\dot x = f(t, x)$
+    (\cref{def:continuousSystem-autonomousTV}) if and only if $F(t, x) = f(t, x)$ for all $t$ and
+    $x$. -/)]
+lemma eq_autonomousTV_iff {s : ContinuousSystem E Unit} {f : ℝ → E → E} :
+    s = autonomousTV f ↔ ∀ t x, s.F t x () = f t x := by
+  refine ⟨fun h t x => by rw [h]; rfl, fun h => ?_⟩
+  cases s
+  simp only [autonomousTV, mk.injEq]
+  funext t x v
+  exact h t x
+
+/-- A system with no controls is `autonomousTI f` exactly when its field is `f` at every time. -/
+@[blueprint "lem:continuousSystem-eq-autonomousTI-iff"
+  (title := "Recognizing a time-invariant autonomous system")
+  (latexEnv := "lemma")
+  (statement := /-- A system with no controls is $\dot x = f(x)$
+    (\cref{def:continuousSystem-autonomousTI}) if and only if $F(t, x) = f(x)$ for all $t$ and
+    $x$. -/)]
+lemma eq_autonomousTI_iff {s : ContinuousSystem E Unit} {f : E → E} :
+    s = autonomousTI f ↔ ∀ t x, s.F t x () = f x := by
+  refine ⟨fun h t x => by rw [h]; rfl, fun h => ?_⟩
+  cases s
+  simp only [autonomousTI, mk.injEq]
+  funext t x v
+  exact h t x
+
+/-- A system forced by the input signal `u` is `autonomousTI f` exactly when its field is then `f`
+at every time. -/
+@[blueprint "lem:continuousSystem-forcedBy-eq-autonomousTI-iff"
+  (title := "Recognizing a time-invariant forced system")
+  (latexEnv := "lemma")
+  (statement := /-- The system forced by $u$ (\cref{def:continuousSystem-forcedBy}) is
+    $\dot x = f(x)$ (\cref{def:continuousSystem-autonomousTI}) if and only if
+    $F(t, x, u(t)) = f(x)$ for all $t$ and $x$. -/)
+  (proof := /-- \cref{lem:continuousSystem-eq-autonomousTI-iff}. -/)]
+lemma forcedBy_eq_autonomousTI_iff {s : ContinuousSystem E U} {u : ℝ → U} {f : E → E} :
+    s.forcedBy u = autonomousTI f ↔ ∀ t x, s.F t x (u t) = f x :=
+  eq_autonomousTI_iff
+
+/-- The system `ẋ = f(x)` is the system `ẋ = f(t, x)` whose field does not depend on `t`. -/
+@[blueprint "lem:continuousSystem-autonomousTI-eq-autonomousTV"
+  (title := "A time-invariant system with no controls as a time-varying one")
+  (latexEnv := "lemma")
+  (statement := /-- The system $\dot x = f(x)$ (\cref{def:continuousSystem-autonomousTI}) is the
+    system with no controls (\cref{def:continuousSystem-autonomousTV}) whose field
+    $(t, x) \mapsto f(x)$ does not depend on $t$. -/)]
+lemma autonomousTI_eq_autonomousTV (f : E → E) : autonomousTI f = autonomousTV fun _ => f :=
+  rfl
+
+/-- The system `ẋ = f(x, u)` forced by the input `u` is `ẋ = f(x, u(t))`. -/
+@[blueprint "lem:continuousSystem-controlledTI-forcedBy"
+  (title := "A time-invariant system with controls, forced by an input")
+  (latexEnv := "lemma")
+  (statement := /-- The system $\dot x = f(x, u)$ (\cref{def:continuousSystem-controlledTI})
+    forced by the input $u$ (\cref{def:continuousSystem-forcedBy}) is the system with no controls
+    $\dot x = f(x, u(t))$ (\cref{def:continuousSystem-autonomousTV}). -/)]
+lemma controlledTI_forcedBy (f : E → U → E) (u : ℝ → U) :
+    (controlledTI f).forcedBy u = autonomousTV fun t x => f x (u t) :=
+  rfl
+
+/-- A system with no controls, forced by the only signal there is, is the system itself. -/
+@[simp, blueprint "lem:continuousSystem-forcedBy-unit"
+  (title := "Forcing a system with no controls")
+  (latexEnv := "lemma")
+  (statement := /-- A system with no controls, forced by its only input signal
+    (\cref{def:continuousSystem-forcedBy}), is the system itself. -/)]
+lemma forcedBy_unit (s : ContinuousSystem E Unit) : s.forcedBy (fun _ => ()) = s :=
+  rfl
+
+/-- The system is *time-invariant*: its equation takes the same form at every time. -/
 @[blueprint "def:continuousSystem-isTimeInvariant"
   (title := "Time invariance, continuous-time system")
   (statement := /-- A continuous-time system is \emph{time-invariant} when $F(t, \cdot, \cdot)$
-    and $h(t, \cdot, \cdot)$ are the same for every $t$. -/)]
-def IsTimeInvariant (s : ContinuousSystem E U Y) : Prop :=
-  ∀ t t' : ℝ, s.F t = s.F t' ∧ s.h t = s.h t'
+    is the same for every $t$. -/)]
+def IsTimeInvariant (s : ContinuousSystem E U) : Prop :=
+  ∀ t t' : ℝ, s.F t = s.F t'
 
-/-- A system built by `timeInvariant` is time-invariant. -/
-@[simp, blueprint "lem:continuousSystem-isTimeInvariant-timeInvariant"
+/-- A system built by `controlledTI` is time-invariant. -/
+@[simp, blueprint "lem:continuousSystem-isTimeInvariant-controlledTI"
   (title := "Time-invariant continuous-time systems are time-invariant")
   (latexEnv := "lemma")
-  (statement := /-- The system of \cref{def:continuousSystem-timeInvariant} is time-invariant
+  (statement := /-- The system of \cref{def:continuousSystem-controlledTI} is time-invariant
     (\cref{def:continuousSystem-isTimeInvariant}). -/)]
-theorem isTimeInvariant_timeInvariant (f : E → U → E) (g : E → U → Y) :
-    (timeInvariant f g).IsTimeInvariant :=
-  fun _ _ => ⟨rfl, rfl⟩
+theorem isTimeInvariant_controlledTI (f : E → U → E) : (controlledTI f).IsTimeInvariant :=
+  fun _ _ => rfl
 
-/-- A time-invariant system is built by `timeInvariant`. -/
+/-- A system built by `autonomousTI` is time-invariant. -/
+@[simp, blueprint "lem:continuousSystem-isTimeInvariant-autonomousTI"
+  (title := "Time-invariant continuous-time systems with no controls are time-invariant")
+  (latexEnv := "lemma")
+  (statement := /-- The system of \cref{def:continuousSystem-autonomousTI} is time-invariant
+    (\cref{def:continuousSystem-isTimeInvariant}). -/)]
+theorem isTimeInvariant_autonomousTI (f : E → E) : (autonomousTI f).IsTimeInvariant :=
+  fun _ _ => rfl
+
+/-- A time-invariant system is built by `controlledTI`. -/
 @[blueprint "lem:continuousSystem-isTimeInvariant-exists-eq"
   (title := "Time-invariant continuous-time systems come from time-free data")
   (latexEnv := "lemma")
   (statement := /-- A time-invariant continuous-time system
-    (\cref{def:continuousSystem-isTimeInvariant}) is $\operatorname{timeInvariant} f\,g$ for some
-    $f$ and $g$.  The converse of \cref{lem:continuousSystem-isTimeInvariant-timeInvariant}. -/)
-  (proof := /-- Read $f$ and $g$ off at $t = 0$; time invariance says every other time agrees with
+    (\cref{def:continuousSystem-isTimeInvariant}) is $\dot x = f(x, u)$ for some $f$.  The
+    converse of \cref{lem:continuousSystem-isTimeInvariant-controlledTI}. -/)
+  (proof := /-- Read $f$ off at $t = 0$; time invariance says every other time agrees with
     it. -/)]
-theorem IsTimeInvariant.exists_eq {s : ContinuousSystem E U Y} (hs : s.IsTimeInvariant) :
-    ∃ (f : E → U → E) (g : E → U → Y), s = timeInvariant f g :=
-  ⟨s.F 0, s.h 0,
-    ContinuousSystem.ext (funext fun t => (hs t 0).1) (funext fun t => (hs t 0).2)⟩
-
-/-- The autonomous (input-free) system `ẋ = f(t, x)`, `y = g(t, x)`, with input space `Unit`. -/
-@[blueprint "def:continuousSystem-autonomous"
-  (title := "Autonomous continuous-time system")
-  (statement := /-- The continuous-time system $\dot x = f(t, x)$, $y = g(t, x)$, which has no
-    input: its input space is the one-point type. -/)]
-def autonomous (f : ℝ → E → E) (g : ℝ → E → Y) : ContinuousSystem E Unit Y where
-  F := fun t x _ => f t x
-  h := fun t x _ => g t x
-
-@[simp] lemma autonomous_F (f : ℝ → E → E) (g : ℝ → E → Y) (t : ℝ) (x : E) (u : Unit) :
-    (autonomous f g).F t x u = f t x := rfl
-
-@[simp] lemma autonomous_h (f : ℝ → E → E) (g : ℝ → E → Y) (t : ℝ) (x : E) (u : Unit) :
-    (autonomous f g).h t x u = g t x := rfl
-
-/-- The system is *autonomous*: its equations do not depend on the input. -/
-@[blueprint "def:continuousSystem-isAutonomous"
-  (title := "Autonomy, continuous-time system")
-  (statement := /-- A continuous-time system is \emph{autonomous} when $F(t, x, u)$ and
-    $h(t, x, u)$ do not depend on $u$. -/)]
-def IsAutonomous (s : ContinuousSystem E U Y) : Prop :=
-  ∀ (t : ℝ) (x : E) (u u' : U), s.F t x u = s.F t x u' ∧ s.h t x u = s.h t x u'
-
-/-- A system built by `autonomous` is autonomous. -/
-@[simp, blueprint "lem:continuousSystem-isAutonomous-autonomous"
-  (title := "Autonomous continuous-time systems are autonomous")
-  (latexEnv := "lemma")
-  (statement := /-- The system of \cref{def:continuousSystem-autonomous} is autonomous
-    (\cref{def:continuousSystem-isAutonomous}). -/)]
-theorem isAutonomous_autonomous (f : ℝ → E → E) (g : ℝ → E → Y) :
-    (autonomous f g).IsAutonomous :=
-  fun _ _ _ _ => ⟨rfl, rfl⟩
-
-/-- An autonomous system is input-free data in disguise: its equations are those of some `f` and
-`g` that do not take an input.  It equals `autonomous f g` only up to the input space, which is
-`U` rather than `Unit`. -/
-@[blueprint "lem:continuousSystem-isAutonomous-exists"
-  (title := "Autonomous continuous-time systems come from input-free data")
-  (latexEnv := "lemma")
-  (statement := /-- If a continuous-time system is autonomous
-    (\cref{def:continuousSystem-isAutonomous}) and its input space is nonempty, there are
-    $f$ and $g$ with $F(t, x, u) = f(t, x)$ and $h(t, x, u) = g(t, x)$ for every input $u$. -/)
-  (proof := /-- Fix any input $u_0$ and read $f$ and $g$ off at it. -/)]
-theorem IsAutonomous.exists_eq [Nonempty U] {s : ContinuousSystem E U Y} (hs : s.IsAutonomous) :
-    ∃ (f : ℝ → E → E) (g : ℝ → E → Y), ∀ t x u, s.F t x u = f t x ∧ s.h t x u = g t x := by
-  obtain ⟨u₀⟩ := ‹Nonempty U›
-  exact ⟨fun t x => s.F t x u₀, fun t x => s.h t x u₀, fun t x u => hs t x u u₀⟩
+theorem IsTimeInvariant.exists_eq {s : ContinuousSystem E U} (hs : s.IsTimeInvariant) :
+    ∃ f : E → U → E, s = controlledTI f :=
+  ⟨s.F 0, ContinuousSystem.ext (funext fun t => hs t 0)⟩
 
 /-! ### Semantics -/
 
-/-- The right-hand side of the state equation under the input signal `u`,
-`(t, x) ↦ F(t, x, u(t))`: a time-dependent vector field on the state space, the shape the ODE
-machinery consumes. -/
+/-- The right-hand side of the state equation of a system with no controls, `(t, x) ↦ F(t, x)`: a
+time-dependent vector field on the state space, the shape the ODE machinery consumes.  For a
+system with controls, it is the field of `s.forcedBy u`, `(t, x) ↦ F(t, x, u(t))`. -/
 @[blueprint "def:continuousSystem-vectorField"
   (title := "State equation of a continuous-time system")
-  (statement := /-- Under an input signal $u : \mathbb{R} \to U$, the right-hand side of the
-    state equation is the time-dependent vector field $(t, x) \mapsto F(t, x, u(t))$. -/)]
-def vectorField (s : ContinuousSystem E U Y) (u : ℝ → U) : ℝ → E → E :=
-  fun t x => s.F t x (u t)
+  (statement := /-- The right-hand side of the state equation of a system with no controls is the
+    time-dependent vector field $(t, x) \mapsto F(t, x)$. -/)]
+def vectorField (s : ContinuousSystem E Unit) : ℝ → E → E :=
+  fun t x => s.F t x ()
 
-/-- The output equation under the input signal `u`, `(t, x) ↦ h(t, x, u(t))`. -/
-@[blueprint "def:continuousSystem-outputMap"
-  (title := "Output equation of a continuous-time system")
-  (statement := /-- Under an input signal $u$, the output equation is
-    $(t, x) \mapsto h(t, x, u(t))$.  An instantaneous relation: no derivative appears. -/)]
-def outputMap (s : ContinuousSystem E U Y) (u : ℝ → U) : ℝ → E → Y :=
-  fun t x => s.h t x (u t)
+@[simp] lemma vectorField_apply (s : ContinuousSystem E Unit) (t : ℝ) (x : E) :
+    s.vectorField t x = s.F t x () := rfl
 
-@[simp] lemma vectorField_apply (s : ContinuousSystem E U Y) (u : ℝ → U) (t : ℝ) (x : E) :
-    s.vectorField u t x = s.F t x (u t) := rfl
+@[simp] lemma vectorField_autonomousTI (f : E → E) (t : ℝ) :
+    (autonomousTI f).vectorField t = f := rfl
 
-@[simp] lemma outputMap_apply (s : ContinuousSystem E U Y) (u : ℝ → U) (t : ℝ) (x : E) :
-    s.outputMap u t x = s.h t x (u t) := rfl
+@[simp] lemma vectorField_autonomousTV (f : ℝ → E → E) : (autonomousTV f).vectorField = f := rfl
+
+lemma forcedBy_vectorField (s : ContinuousSystem E U) (u : ℝ → U) (t : ℝ) (x : E) :
+    (s.forcedBy u).vectorField t x = s.F t x (u t) := rfl
 
 section Trajectory
 
@@ -249,34 +345,33 @@ open scoped Pointwise
 
 variable [NormedAddCommGroup E] [NormedSpace ℝ E]
 
-/-- `x` is a trajectory of `s` under the input `u` on the set `I`: on every segment `[a, b] ⊆ I`,
-the map `τ ↦ F(τ, x(τ), u(τ))` is integrable and
-`x(b) - x(a) = ∫ₐᵇ F(τ, x(τ), u(τ)) dτ`.  This is the Carathéodory notion of solution.
+/-- `x` is a trajectory of the system `s` with no controls on the set `I`: on every segment
+`[a, b] ⊆ I`, the map `τ ↦ F(τ, x(τ))` is integrable and `x(b) - x(a) = ∫ₐᵇ F(τ, x(τ)) dτ`.  This
+is the Carathéodory notion of solution.  A trajectory of a system with controls under the input
+signal `u` is a trajectory of `s.forcedBy u`.
 
 It does not ask `x` to be differentiable, so it admits the solutions produced by discontinuous
 inputs (piecewise-constant, sampled-data, bang-bang, or merely measurable and bounded), which have
 corners where the input jumps.  A trajectory is continuous on an interval
-(`IsTrajectoryOn.continuousOn`) and has derivative `F(t, x(t), u(t))` at almost every time
-(`IsTrajectoryOn.ae_hasDerivAt`).  When `τ ↦ F(τ, x(τ), u(τ))` is continuous it is exactly a
+(`IsTrajectoryOn.continuousOn`) and has derivative `F(t, x(t))` at almost every time
+(`IsTrajectoryOn.ae_hasDerivAt`).  When `τ ↦ F(τ, x(τ))` is continuous it is exactly a
 classical solution, Mathlib's `IsIntegralCurveOn` (`isTrajectoryOn_iff_isIntegralCurveOn`).
 
 Stated on a set rather than on all of `ℝ`, because a map can satisfy the equation on an interval
 without being defined for all time.  Only segments inside `I` are used, so the predicate depends
 only on `x` on `I`: on an interval it links every two of its times, and on a set with gaps it says
-that `x` is a trajectory on each piece separately, with no relation across a gap.  The output is
-`s.outputMap u t (x t)`; it is not part of this predicate, because the output equation constrains
-nothing about `x`.
+that `x` is a trajectory on each piece separately, with no relation across a gap.
 
 Integrability is part of the definition, and `E` is complete: without completeness the Bochner
 integral is `0` by convention, and the definition would silently say that `x` is constant. -/
 @[blueprint "def:continuousSystem-isTrajectoryOn"
   (title := "Trajectory of a continuous-time system")
   (statement := /-- A map $x : \mathbb{R} \to E$, with $E$ a Banach space, is a
-    \emph{trajectory} of $s$ under the input $u$ on a set $I \subseteq \mathbb{R}$ when, for every
-    segment $[a, b] \subseteq I$, the map $\tau \mapsto F(\tau, x(\tau), u(\tau))$ is
-    integrable on $[a, b]$ and
+    \emph{trajectory} of a system $\dot x = F(t, x)$ with no controls on a set
+    $I \subseteq \mathbb{R}$ when, for every segment $[a, b] \subseteq I$, the map
+    $\tau \mapsto F(\tau, x(\tau))$ is integrable on $[a, b]$ and
     \[
-      x(b) - x(a) = \int_{a}^{b} F(\tau, x(\tau), u(\tau))\,\mathrm{d}\tau .
+      x(b) - x(a) = \int_{a}^{b} F(\tau, x(\tau))\,\mathrm{d}\tau .
     \]
     This is the Carath\'eodory notion of solution: $x$ need not be differentiable, so it admits
     the solutions produced by discontinuous or merely measurable inputs.  Stated on a set: a map
@@ -284,32 +379,32 @@ integral is `0` by convention, and the definition would silently say that `x` is
     part of the definition, and completeness of $E$ is what makes the integral meaningful. -/),
   -- `CompleteSpace E` is unused in the body on purpose: see the docstring
   nolint unusedArguments]
-def IsTrajectoryOn [CompleteSpace E] (s : ContinuousSystem E U Y) (u : ℝ → U) (x : ℝ → E)
+def IsTrajectoryOn [CompleteSpace E] (s : ContinuousSystem E Unit) (x : ℝ → E)
     (I : Set ℝ) : Prop :=
   ∀ a b, a ≤ b → Icc a b ⊆ I →
-    IntervalIntegrable (fun τ => s.vectorField u τ (x τ)) volume a b ∧
-      x b - x a = ∫ τ in a..b, s.vectorField u τ (x τ)
+    IntervalIntegrable (fun τ => s.vectorField τ (x τ)) volume a b ∧
+      x b - x a = ∫ τ in a..b, s.vectorField τ (x τ)
 
 variable [CompleteSpace E]
 
-/-- `x` is a trajectory of `s` under the input `u` for all time. -/
+/-- `x` is a trajectory of the system `s` with no controls for all time. -/
 @[blueprint "def:continuousSystem-isTrajectory"
   (title := "Trajectory for all time of a continuous-time system")
   (statement := /-- A trajectory (\cref{def:continuousSystem-isTrajectoryOn}) defined on all of
     $\mathbb{R}$. -/)]
-def IsTrajectory (s : ContinuousSystem E U Y) (u : ℝ → U) (x : ℝ → E) : Prop :=
-  s.IsTrajectoryOn u x univ
+def IsTrajectory (s : ContinuousSystem E Unit) (x : ℝ → E) : Prop :=
+  s.IsTrajectoryOn x univ
 
 @[blueprint "lem:continuousSystem-isTrajectoryOn-univ"
   (title := "Trajectories of a continuous-time system on the whole line")
   (latexEnv := "lemma")
   (statement := /-- \cref{def:continuousSystem-isTrajectoryOn} at $I = \mathbb{R}$ is
     \cref{def:continuousSystem-isTrajectory}. -/)]
-lemma isTrajectoryOn_univ {s : ContinuousSystem E U Y} {u : ℝ → U} {x : ℝ → E} :
-    s.IsTrajectoryOn u x Set.univ ↔ s.IsTrajectory u x :=
+lemma isTrajectoryOn_univ {s : ContinuousSystem E Unit} {x : ℝ → E} :
+    s.IsTrajectoryOn x Set.univ ↔ s.IsTrajectory x :=
   Iff.rfl
 
-variable {s : ContinuousSystem E U Y} {u : ℝ → U} {x y : ℝ → E} {I J : Set ℝ}
+variable {s : ContinuousSystem E Unit} {x y : ℝ → E} {I J : Set ℝ}
 
 /-- A trajectory on `I` is one on every subset of `I`. -/
 @[blueprint "lem:continuousSystem-isTrajectoryOn-mono"
@@ -317,14 +412,14 @@ variable {s : ContinuousSystem E U Y} {u : ℝ → U} {x y : ℝ → E} {I J : S
   (latexEnv := "lemma")
   (statement := /-- A trajectory on $I$ (\cref{def:continuousSystem-isTrajectoryOn}) is one on
     every subset of $I$. -/)]
-lemma IsTrajectoryOn.mono (h : s.IsTrajectoryOn u x I) (hJI : J ⊆ I) : s.IsTrajectoryOn u x J :=
+lemma IsTrajectoryOn.mono (h : s.IsTrajectoryOn x I) (hJI : J ⊆ I) : s.IsTrajectoryOn x J :=
   fun a b hab hJ => h a b hab (hJ.trans hJI)
 
 @[blueprint "lem:continuousSystem-isTrajectory-isTrajectoryOn"
   (title := "Restriction of a trajectory of a continuous-time system")
   (latexEnv := "lemma")
   (statement := /-- A trajectory for all time is a trajectory on every set. -/)]
-lemma IsTrajectory.isTrajectoryOn (h : s.IsTrajectory u x) (I : Set ℝ) : s.IsTrajectoryOn u x I :=
+lemma IsTrajectory.isTrajectoryOn (h : s.IsTrajectory x) (I : Set ℝ) : s.IsTrajectoryOn x I :=
   IsTrajectoryOn.mono h (subset_univ I)
 
 /-- On a set with at most one point every map is a trajectory: the equation only relates a time to
@@ -334,7 +429,7 @@ itself.  In particular every map is a trajectory on `[t, t]`. -/
   (latexEnv := "lemma")
   (statement := /-- Every map is a trajectory (\cref{def:continuousSystem-isTrajectoryOn}) on a
     set with at most one point, for instance on $[t, t]$. -/)]
-lemma isTrajectoryOn_of_subsingleton (hI : I.Subsingleton) : s.IsTrajectoryOn u x I := by
+lemma isTrajectoryOn_of_subsingleton (hI : I.Subsingleton) : s.IsTrajectoryOn x I := by
   intro a b hab hJ
   obtain rfl := hI (hJ (left_mem_Icc.2 hab)) (hJ (right_mem_Icc.2 hab))
   simp
@@ -347,13 +442,13 @@ continuous dependence) apply to trajectories directly. -/
   (title := "Trajectories on a segment are integral solutions")
   (statement := /-- For $t_0 \le t_1$, $x$ is a trajectory on $[t_0, t_1]$
     (\cref{def:continuousSystem-isTrajectoryOn}) if and only if it is an integral solution of
-    $\dot x = F(t, x, u(t))$ on $[t_0, t_1]$ with initial value $x(t_0)$
+    $\dot x = F(t, x)$ on $[t_0, t_1]$ with initial value $x(t_0)$
     (\cref{def:isIntegralSolution}). -/)
   (proof := /-- The equation between $t_0$ and $t$ is a special case.  Conversely, re-anchoring
     the integral solution at $a$ (\cref{lem:isIntegralSolution-reanchor}) gives the equation
     between $a$ and $b$. -/)]
 theorem isTrajectoryOn_Icc_iff_isIntegralSolution {t₀ t₁ : ℝ} (hle : t₀ ≤ t₁) :
-    s.IsTrajectoryOn u x (Icc t₀ t₁) ↔ IsIntegralSolution t₀ t₁ x (x t₀) (s.vectorField u) := by
+    s.IsTrajectoryOn x (Icc t₀ t₁) ↔ IsIntegralSolution t₀ t₁ x (x t₀) s.vectorField := by
   constructor
   · intro h t ht
     rw [uIcc_of_le hle] at ht
@@ -373,13 +468,13 @@ from its own value at `t₀`. -/
   (latexEnv := "lemma")
   (statement := /-- Let $x$ be a trajectory on $I$
     (\cref{def:continuousSystem-isTrajectoryOn}) and let the segment between $t_0$ and $t_1$ be
-    contained in $I$.  Then $x$ is an integral solution of $\dot x = F(t, x, u(t))$ between $t_0$
+    contained in $I$.  Then $x$ is an integral solution of $\dot x = F(t, x)$ between $t_0$
     and $t_1$ with initial value $x(t_0)$ (\cref{def:isIntegralSolution}), whether
     $t_0 \le t_1$ or $t_1 \le t_0$. -/)
   (proof := /-- Forward in time this is the definition.  Backward, reverse the sign of the integral
     from $t$ to $t_0$. -/)]
-lemma IsTrajectoryOn.isIntegralSolution {t₀ t₁ : ℝ} (h : s.IsTrajectoryOn u x I)
-    (hI : uIcc t₀ t₁ ⊆ I) : IsIntegralSolution t₀ t₁ x (x t₀) (s.vectorField u) := fun t ht => by
+lemma IsTrajectoryOn.isIntegralSolution {t₀ t₁ : ℝ} (h : s.IsTrajectoryOn x I)
+    (hI : uIcc t₀ t₁ ⊆ I) : IsIntegralSolution t₀ t₁ x (x t₀) s.vectorField := fun t ht => by
   have ht' : uIcc t₀ t ⊆ I := (uIcc_subset_uIcc_left ht).trans hI
   rcases le_total t₀ t with htz | hzt
   · obtain ⟨h_int, h_sub⟩ := h t₀ t htz (uIcc_of_le htz ▸ ht')
@@ -397,7 +492,7 @@ lemma IsTrajectoryOn.isIntegralSolution {t₀ t₁ : ℝ} (h : s.IsTrajectoryOn 
     (\cref{lem:exists-Icc-mem-nhdsWithin}), on which $x$ is an integral solution
     (\cref{thm:continuousSystem-isTrajectoryOn-Icc-iff-isIntegralSolution}), hence continuous
     (\cref{lem:isIntegralSolution-continuousOn}). -/)]
-lemma IsTrajectoryOn.continuousOn (h : s.IsTrajectoryOn u x I) (hI : I.OrdConnected) :
+lemma IsTrajectoryOn.continuousOn (h : s.IsTrajectoryOn x I) (hI : I.OrdConnected) :
     ContinuousOn x I := by
   intro t ht
   obtain ⟨a, ha, b, hb, hab, h_near⟩ := exists_Icc_mem_nhdsWithin ht
@@ -407,20 +502,20 @@ lemma IsTrajectoryOn.continuousOn (h : s.IsTrajectoryOn u x I) (hI : I.OrdConnec
   rw [uIcc_of_le (hab.1.trans hab.2)] at h_cont
   exact (h_cont t hab).mono_of_mem_nhdsWithin h_near
 
-/-- **A trajectory has derivative `F(t, x(t), u(t))` at almost every time** of the interior of its
-set.  This is the sense in which a trajectory solves `ẋ = F(t, x, u)`. -/
+/-- **A trajectory has derivative `F(t, x(t))` at almost every time** of the interior of its
+set.  This is the sense in which a trajectory solves `ẋ = F(t, x)`. -/
 @[blueprint "lem:continuousSystem-isTrajectoryOn-ae-hasDerivAt"
   (title := "Trajectories solve the equation almost everywhere")
   (latexEnv := "lemma")
   (statement := /-- If $x$ is a trajectory on $I$ (\cref{def:continuousSystem-isTrajectoryOn}),
     then for almost every $t$ in the interior of $I$, $x$ is differentiable at $t$ with
-    $\dot x(t) = F(t, x(t), u(t))$. -/)
+    $\dot x(t) = F(t, x(t))$. -/)
   (proof := /-- On a segment $[a, b] \subseteq I$, $x$ is $x(a)$ plus a primitive of an integrable
     function, which has that function as derivative almost everywhere
     (\cref{lem:ae-hasDerivAt-of-sub-eq-integral}).  This passes to the interior of $I$
     (\cref{lem:ae-mem-interior-imp-of-forall-Icc-subset}). -/)]
-lemma IsTrajectoryOn.ae_hasDerivAt (h : s.IsTrajectoryOn u x I) :
-    ∀ᵐ t, t ∈ interior I → HasDerivAt x (s.vectorField u t (x t)) t :=
+lemma IsTrajectoryOn.ae_hasDerivAt (h : s.IsTrajectoryOn x I) :
+    ∀ᵐ t, t ∈ interior I → HasDerivAt x (s.vectorField t (x t)) t :=
   ae_mem_interior_imp_of_forall_Icc_subset fun a b hab hI =>
     ae_hasDerivAt_of_sub_eq_integral (h a b hab.le hI).1 fun t ht =>
       (h a t (uIcc_of_le hab.le ▸ ht).1
@@ -435,9 +530,9 @@ trajectories. -/
     and the segment between $a$ and $b$ is contained in $I$, then $x$ is absolutely continuous
     on that segment. -/)
   (proof := /-- On that segment $x$ is $x(a)$ plus the primitive of the integrable function
-    $\tau \mapsto F(\tau, x(\tau), u(\tau))$
+    $\tau \mapsto F(\tau, x(\tau))$
     (\cref{lem:absolutelyContinuousOnInterval-of-sub-eq-integral}). -/)]
-lemma IsTrajectoryOn.absolutelyContinuousOnInterval {a b : ℝ} (h : s.IsTrajectoryOn u x I)
+lemma IsTrajectoryOn.absolutelyContinuousOnInterval {a b : ℝ} (h : s.IsTrajectoryOn x I)
     (hI : uIcc a b ⊆ I) : AbsolutelyContinuousOnInterval x a b := by
   wlog hab : a ≤ b generalizing a b
   · exact (this (uIcc_comm a b ▸ hI) (le_of_not_ge hab)).symm
@@ -453,10 +548,10 @@ lemma IsTrajectoryOn.absolutelyContinuousOnInterval {a b : ℝ} (h : s.IsTraject
   (statement := /-- If $x$ is a trajectory on $I$
     (\cref{def:continuousSystem-isTrajectoryOn}) and $y = x$ on $I$, then $y$ is a trajectory on
     $I$. -/)]
-lemma IsTrajectoryOn.congr (h : s.IsTrajectoryOn u x I) (hxy : EqOn x y I) :
-    s.IsTrajectoryOn u y I := by
+lemma IsTrajectoryOn.congr (h : s.IsTrajectoryOn x I) (hxy : EqOn x y I) :
+    s.IsTrajectoryOn y I := by
   intro a b hab hJ
-  have h_eq : EqOn (fun τ => s.vectorField u τ (x τ)) (fun τ => s.vectorField u τ (y τ))
+  have h_eq : EqOn (fun τ => s.vectorField τ (x τ)) (fun τ => s.vectorField τ (y τ))
       (uIcc a b) := fun τ hτ => by
     simp only [hxy (hJ (uIcc_of_le hab ▸ hτ))]
   obtain ⟨h_int, h_eq'⟩ := h a b hab hJ
@@ -464,23 +559,22 @@ lemma IsTrajectoryOn.congr (h : s.IsTrajectoryOn u x I) (hxy : EqOn x y I) :
     rw [← hxy (hJ (left_mem_Icc.2 hab)), ← hxy (hJ (right_mem_Icc.2 hab)), h_eq',
       intervalIntegral.integral_congr h_eq]⟩
 
-/-- A trajectory only sees the field along itself: if the field of `s'` under `u'` agrees with the
-field of `s` under `u` along `x` on `I`, a trajectory of `s` under `u` on `I` is one of `s'` under
-`u'`.  The two systems may have different input and output spaces. -/
+/-- A trajectory only sees the field along itself: if the field of `s'` agrees with the field of `s`
+along `x` on `I`, a trajectory of `s` on `I` is one of `s'`. -/
 @[blueprint "lem:continuousSystem-isTrajectoryOn-congr-vectorField"
   (title := "Systems whose fields agree along a trajectory")
   (latexEnv := "lemma")
-  (statement := /-- Let $x$ be a trajectory of $s$ under $u$ on $I$
+  (statement := /-- Let $x$ be a trajectory of $s$ on $I$
     (\cref{def:continuousSystem-isTrajectoryOn}).  If
-    $F(\tau, x(\tau), u(\tau)) = F'(\tau, x(\tau), u'(\tau))$ for every $\tau \in I$, then $x$
-    is a trajectory of $s'$ under $u'$ on $I$. -/)
+    $F(\tau, x(\tau)) = F'(\tau, x(\tau))$ for every $\tau \in I$, then $x$ is a trajectory of
+    $s'$ on $I$. -/)
   (proof := /-- The two integrands agree on every segment contained in $I$. -/)]
-lemma IsTrajectoryOn.congr_vectorField {U' Y' : Type*} {s' : ContinuousSystem E U' Y'}
-    {u' : ℝ → U'} (h : s.IsTrajectoryOn u x I)
-    (hF : ∀ τ ∈ I, s.vectorField u τ (x τ) = s'.vectorField u' τ (x τ)) :
-    s'.IsTrajectoryOn u' x I := by
+lemma IsTrajectoryOn.congr_vectorField {s' : ContinuousSystem E Unit}
+    (h : s.IsTrajectoryOn x I)
+    (hF : ∀ τ ∈ I, s.vectorField τ (x τ) = s'.vectorField τ (x τ)) :
+    s'.IsTrajectoryOn x I := by
   intro a b hab hJ
-  have h_eq : EqOn (fun τ => s.vectorField u τ (x τ)) (fun τ => s'.vectorField u' τ (x τ))
+  have h_eq : EqOn (fun τ => s.vectorField τ (x τ)) (fun τ => s'.vectorField τ (x τ))
       (uIcc a b) := fun τ hτ => hF τ (hJ (uIcc_of_le hab ▸ hτ))
   obtain ⟨h_int, h_eq'⟩ := h a b hab hJ
   exact ⟨h_int.congr fun τ hτ => h_eq (uIoc_subset_uIcc hτ), by
@@ -494,8 +588,8 @@ lemma IsTrajectoryOn.congr_vectorField {U' Y' : Type*} {s' : ContinuousSystem E 
     $[a, b]$ and on $[b, c]$, it is a trajectory on $[a, c]$. -/)
   (proof := /-- For $p \le b \le q$, add the equations on $[p, b]$ and $[b, q]$; the integrals
     over adjacent intervals add up. -/)]
-lemma IsTrajectoryOn.glue_Icc {a b c : ℝ} (h₁ : s.IsTrajectoryOn u x (Icc a b))
-    (h₂ : s.IsTrajectoryOn u x (Icc b c)) : s.IsTrajectoryOn u x (Icc a c) := by
+lemma IsTrajectoryOn.glue_Icc {a b c : ℝ} (h₁ : s.IsTrajectoryOn x (Icc a b))
+    (h₂ : s.IsTrajectoryOn x (Icc b c)) : s.IsTrajectoryOn x (Icc a c) := by
   intro p q hpq hJ
   have hp := hJ (left_mem_Icc.2 hpq)
   have hq := hJ (right_mem_Icc.2 hpq)
@@ -517,90 +611,109 @@ lemma IsTrajectoryOn.glue_Icc {a b c : ℝ} (h₁ : s.IsTrajectoryOn u x (Icc a 
     (\cref{def:continuousSystem-isTrajectoryOn}) if and only if it is one on $[t_0, t]$ for
     every $t$. -/)]
 lemma isTrajectoryOn_Ici_iff {t₀ : ℝ} :
-    s.IsTrajectoryOn u x (Ici t₀) ↔ ∀ t, s.IsTrajectoryOn u x (Icc t₀ t) :=
+    s.IsTrajectoryOn x (Ici t₀) ↔ ∀ t, s.IsTrajectoryOn x (Icc t₀ t) :=
   ⟨fun h _ => h.mono Icc_subset_Ici_self,
     fun h a b hab hJ => h b a b hab (Icc_subset_Icc (hJ (left_mem_Icc.2 hab)) le_rfl)⟩
 
-/-- **Time shift.**  If the field under `u'` at time `t` is the field under `u` at time `t + T`,
-then shifting a trajectory under `u` by `T` gives a trajectory under `u'` on `I - T`.  With
-`u' = u` this is the shift of a trajectory of a `T`-periodic field by one period; with
-`u' = u (· + T)` and a state equation that does not depend on time it is `comp_add`. -/
+/-- **Time shift.**  If the field of `s'` at time `t` is the field of `s` at time `t + T`, then
+shifting a trajectory of `s` by `T` gives a trajectory of `s'` on `I - T`.  With `s' = s` this is
+the shift of a trajectory of a `T`-periodic field by one period; for a state equation that does not
+depend on time it is `comp_add`. -/
 @[blueprint "lem:continuousSystem-isTrajectoryOn-comp-add-of-vectorField-eq"
   (title := "Time shift of a trajectory")
   (latexEnv := "lemma")
-  (statement := /-- If $F(t, x, u'(t)) = F(t + T, x, u(t + T))$ for all $t$ and $x$, and $x$ is a
-    trajectory under $u$ on $I$ (\cref{def:continuousSystem-isTrajectoryOn}), then
-    $t \mapsto x(t + T)$ is a trajectory under $u'$ on $I - T$.  In particular, if
-    $t \mapsto F(t, \cdot, u(t))$ is $T$-periodic, $t \mapsto x(t + T)$ is a trajectory under
-    $u$ on $I - T$. -/)
+  (statement := /-- Let $s$, $s'$ be systems with no controls with vector fields $F$, $F'$.  If
+    $F'(t, x) = F(t + T, x)$ for all $t$ and $x$, and $x$ is a trajectory of $s$ on $I$
+    (\cref{def:continuousSystem-isTrajectoryOn}), then $t \mapsto x(t + T)$ is a trajectory of
+    $s'$ on $I - T$.  In particular, if $t \mapsto F(t, \cdot)$ is $T$-periodic,
+    $t \mapsto x(t + T)$ is a trajectory of $s$ on $I - T$. -/)
   (proof := /-- Substitute $\tau \mapsto \tau + T$ in the integral; by hypothesis the field
-    under $u'$ at $\tau$ is the field under $u$ at $\tau + T$. -/)]
-lemma IsTrajectoryOn.comp_add_of_vectorField_eq {T : ℝ} {u' : ℝ → U}
-    (hT : ∀ t, s.vectorField u' t = s.vectorField u (t + T))
-    (h : s.IsTrajectoryOn u x I) :
-    s.IsTrajectoryOn u' (fun t => x (t + T)) (-T +ᵥ I) := by
+    of $s'$ at $\tau$ is the field of $s$ at $\tau + T$. -/)]
+lemma IsTrajectoryOn.comp_add_of_vectorField_eq {s' : ContinuousSystem E Unit} {T : ℝ}
+    (hT : ∀ t, s'.vectorField t = s.vectorField (t + T))
+    (h : s.IsTrajectoryOn x I) :
+    s'.IsTrajectoryOn (fun t => x (t + T)) (-T +ᵥ I) := by
   intro a b hab hJ
   obtain ⟨h_int, h_eq⟩ := h (a + T) (b + T) (by linarith) fun τ hτ => by
     have := hJ (show τ - T ∈ Icc a b from ⟨by linarith [hτ.1], by linarith [hτ.2]⟩)
     rwa [mem_neg_vadd_set_iff, vadd_eq_add, add_sub_cancel] at this
-  -- the field under `u'` at `τ` is the field under `u` at `τ + T`
-  have h_fun : (fun τ => s.vectorField u' τ (x (τ + T))) =
-      fun τ => s.vectorField u (τ + T) (x (τ + T)) := funext fun τ => by rw [hT]
-  rw [h_fun, intervalIntegral.integral_comp_add_right (fun τ => s.vectorField u τ (x τ))]
+  -- the field of `s'` at `τ` is the field of `s` at `τ + T`
+  have h_fun : (fun τ => s'.vectorField τ (x (τ + T))) =
+      fun τ => s.vectorField (τ + T) (x (τ + T)) := funext fun τ => by rw [hT]
+  rw [h_fun, intervalIntegral.integral_comp_add_right (fun τ => s.vectorField τ (x τ))]
   refine ⟨?_, h_eq⟩
   simpa using h_int.comp_add_right T
 
-/-- **Time invariance.** If the state equation does not depend on time, shifting a trajectory and
-its input in time gives a trajectory on the shifted set.  This holds in particular for a
-time-invariant system (`IsTimeInvariant`), whose output equation is constrained as well. -/
+/-- **Time invariance.** If the state equation of a system with no controls does not depend on
+time (`IsTimeInvariant`), shifting a trajectory in time gives a trajectory on the shifted set.  For
+`autonomousTI f` the hypothesis is `isTimeInvariant_autonomousTI f`.  For a system with controls
+the input is
+shifted as well: `IsTrajectoryOn.forcedBy_comp_add`. -/
 @[blueprint "lem:continuousSystem-isTrajectoryOn-comp-add"
   (title := "Time shift of a trajectory")
   (latexEnv := "lemma")
-  (statement := /-- If $F(t, \cdot, \cdot)$ is the same for every $t$ (as for a time-invariant
-    system, \cref{def:continuousSystem-isTimeInvariant}) and $x$ is a trajectory under $u$ on
-    $I$ (\cref{def:continuousSystem-isTrajectoryOn}), then $t \mapsto x(t + d)$ is a trajectory
-    under $t \mapsto u(t + d)$ on $I - d$. -/)
+  (statement := /-- If a system with no controls is time-invariant
+    (\cref{def:continuousSystem-isTimeInvariant}) and $x$ is a trajectory on $I$
+    (\cref{def:continuousSystem-isTrajectoryOn}), then $t \mapsto x(t + d)$ is a trajectory on
+    $I - d$. -/)
   (proof := /-- Apply \cref{lem:continuousSystem-isTrajectoryOn-comp-add-of-vectorField-eq} with
-    $u' = u(\cdot + d)$: the equation is the same at $\tau$ and $\tau + d$. -/)]
-lemma IsTrajectoryOn.comp_add (hs : ∀ t t', s.F t = s.F t') (h : s.IsTrajectoryOn u x I) (d : ℝ) :
-    s.IsTrajectoryOn (fun t => u (t + d)) (fun t => x (t + d)) (-d +ᵥ I) :=
+    $s' = s$: the equation is the same at $\tau$ and $\tau + d$. -/)]
+lemma IsTrajectoryOn.comp_add (hs : ∀ t t', s.F t = s.F t') (h : s.IsTrajectoryOn x I) (d : ℝ) :
+    s.IsTrajectoryOn (fun t => x (t + d)) (-d +ᵥ I) :=
   h.comp_add_of_vectorField_eq fun t => funext fun x => by
     simp only [vectorField_apply, hs t (t + d)]
 
-/-- **Time shift of a trajectory onto an interval.**  If `F(t, ·, ·)` is the same for every `t`
-and `x` is a trajectory under `u` on `I`, then `t ↦ x(t + d)` is a trajectory under
-`t ↦ u(t + d)` on every `J` that `t ↦ t + d` maps into `I`.  This is `IsTrajectoryOn.comp_add`
-restricted to `J`. -/
+/-- **Time invariance, with an input.**  If the state equation does not depend on time
+(`IsTimeInvariant`), shifting a trajectory and its input signal in time gives a trajectory on the
+shifted set. -/
+@[blueprint "lem:continuousSystem-isTrajectoryOn-forcedBy-comp-add"
+  (title := "Time shift of a trajectory and its input")
+  (latexEnv := "lemma")
+  (statement := /-- If a system is time-invariant (\cref{def:continuousSystem-isTimeInvariant})
+    and $x$ is a trajectory (\cref{def:continuousSystem-isTrajectoryOn}) on $I$ of the system
+    forced by $u$ (\cref{def:continuousSystem-forcedBy}), then $t \mapsto x(t + d)$ is a
+    trajectory on $I - d$ of the system forced by $t \mapsto u(t + d)$. -/)
+  (proof := /-- Apply \cref{lem:continuousSystem-isTrajectoryOn-comp-add-of-vectorField-eq} to the
+    systems forced by $u$ and by $u(\cdot + d)$: the equation is the same at $\tau$ and
+    $\tau + d$. -/)]
+lemma IsTrajectoryOn.forcedBy_comp_add {s : ContinuousSystem E U} {u : ℝ → U}
+    (hs : ∀ t t', s.F t = s.F t') (h : (s.forcedBy u).IsTrajectoryOn x I) (d : ℝ) :
+    (s.forcedBy fun t => u (t + d)).IsTrajectoryOn (fun t => x (t + d)) (-d +ᵥ I) :=
+  h.comp_add_of_vectorField_eq fun t => funext fun x => by
+    simp only [vectorField_apply, forcedBy_F, hs t (t + d)]
+
+/-- **Time shift of a trajectory onto an interval.**  If `F(t, ·)` is the same for every `t` and
+`x` is a trajectory on `I`, then `t ↦ x(t + d)` is a trajectory on every `J` that `t ↦ t + d` maps
+into `I`.  This is `IsTrajectoryOn.comp_add` restricted to `J`. -/
 @[blueprint "lem:continuousSystem-isTrajectoryOn-comp-add-of-mapsTo"
   (title := "Time shift of a trajectory onto an interval")
   (latexEnv := "lemma")
-  (statement := /-- If $F(t, \cdot, \cdot)$ is the same for every $t$, $x$ is a trajectory under
-    $u$ on $I$ (\cref{def:continuousSystem-isTrajectoryOn}), and $t + d \in I$ for every
-    $t \in J$, then $t \mapsto x(t + d)$ is a trajectory under $t \mapsto u(t + d)$ on $J$. -/)
+  (statement := /-- If $F(t, \cdot)$ is the same for every $t$, $x$ is a trajectory on $I$
+    (\cref{def:continuousSystem-isTrajectoryOn}), and $t + d \in I$ for every $t \in J$, then
+    $t \mapsto x(t + d)$ is a trajectory on $J$. -/)
   (proof := /-- It is a trajectory on $I - d$ (\cref{lem:continuousSystem-isTrajectoryOn-comp-add}),
     and $J \subseteq I - d$. -/)]
 lemma IsTrajectoryOn.comp_add_of_mapsTo
     (hs : ∀ t t', s.F t = s.F t')
-    (h : s.IsTrajectoryOn u x I)
+    (h : s.IsTrajectoryOn x I)
     (d : ℝ)
     (hJ : MapsTo (· + d) J I) :
-    s.IsTrajectoryOn (fun t => u (t + d)) (fun t => x (t + d)) J :=
+    s.IsTrajectoryOn (fun t => x (t + d)) J :=
   (h.comp_add hs d).mono fun t ht => by
     rw [mem_neg_vadd_set_iff, vadd_eq_add, add_comm]
     exact hJ ht
 
-/-- **Time rescaling.**  Let `ε > 0`.  If the field of `s'` under `u'` at time `t` is `ε` times the
-field of `s` under `u` at time `ε t`, then rescaling time in a trajectory of `s` under `u` gives a
-trajectory of `s'` under `u'`: `t ↦ x(ε t)`, on the times `t` with `ε t ∈ I`.  For a time-invariant
-field: if `x` solves `ẋ = F(x)`, then `t ↦ x(ε t)` solves `ẋ = ε F(x)`. -/
+/-- **Time rescaling.**  Let `ε > 0`.  If the field of `s'` at time `t` is `ε` times the field of
+`s` at time `ε t`, then rescaling time in a trajectory of `s` gives a trajectory of `s'`:
+`t ↦ x(ε t)`, on the times `t` with `ε t ∈ I`.  For a time-invariant field: if `x` solves
+`ẋ = F(x)`, then `t ↦ x(ε t)` solves `ẋ = ε F(x)`. -/
 @[blueprint "lem:continuousSystem-isTrajectoryOn-comp-mul-of-vectorField-eq"
   (title := "Time rescaling of a trajectory")
   (latexEnv := "lemma")
-  (statement := /-- Let $s$, $s'$ be systems with vector fields $F$, $F'$, inputs $u$, $u'$,
-    $\varepsilon > 0$, and
-    $F'(t, x, u'(t)) = \varepsilon\,F(\varepsilon t, x, u(\varepsilon t))$ for all $t$ and $x$.
-    If $x$ is a trajectory of $s$ under $u$ on $I$ (\cref{def:continuousSystem-isTrajectoryOn}),
-    then $t \mapsto x(\varepsilon t)$ is a trajectory of $s'$ under $u'$ on
+  (statement := /-- Let $s$, $s'$ be systems with no controls with vector fields $F$, $F'$,
+    $\varepsilon > 0$, and $F'(t, x) = \varepsilon\,F(\varepsilon t, x)$ for all $t$ and $x$.
+    If $x$ is a trajectory of $s$ on $I$ (\cref{def:continuousSystem-isTrajectoryOn}),
+    then $t \mapsto x(\varepsilon t)$ is a trajectory of $s'$ on
     $\{t : \varepsilon t \in I\}$.  In particular, if $x$ solves $\dot x = F(x)$ on $I$, then
     $t \mapsto x(\varepsilon t)$ solves $\dot x = \varepsilon F(x)$ on
     $\{t : \varepsilon t \in I\}$. -/)
@@ -608,62 +721,60 @@ field: if `x` solves `ẋ = F(x)`, then `t ↦ x(ε t)` solves `ẋ = ε F(x)`. 
     $\varepsilon > 0$, $[\varepsilon a, \varepsilon b] \subseteq I$.  Substitute
     $\tau = \varepsilon \sigma$:
     \[ x(\varepsilon b) - x(\varepsilon a)
-      = \int_{\varepsilon a}^{\varepsilon b} F(\tau, x(\tau), u(\tau))\,d\tau
-      = \int_a^b \varepsilon\,F(\varepsilon \sigma, x(\varepsilon \sigma), u(\varepsilon \sigma))
-        \,d\sigma, \]
-    whose integrand is the field of $s'$ under $u'$ along $t \mapsto x(\varepsilon t)$.  The same
+      = \int_{\varepsilon a}^{\varepsilon b} F(\tau, x(\tau))\,d\tau
+      = \int_a^b \varepsilon\,F(\varepsilon \sigma, x(\varepsilon \sigma))\,d\sigma, \]
+    whose integrand is the field of $s'$ along $t \mapsto x(\varepsilon t)$.  The same
     substitution carries integrability on $[\varepsilon a, \varepsilon b]$ to integrability on
     $[a, b]$. -/)]
-lemma IsTrajectoryOn.comp_mul_of_vectorField_eq {U' Y' : Type*} {s' : ContinuousSystem E U' Y'}
-    {u' : ℝ → U'} {ε : ℝ}
+lemma IsTrajectoryOn.comp_mul_of_vectorField_eq {s' : ContinuousSystem E Unit} {ε : ℝ}
     (hε : 0 < ε)
-    (hF : ∀ t, s'.vectorField u' t = ε • s.vectorField u (ε * t))
-    (h : s.IsTrajectoryOn u x I) :
-    s'.IsTrajectoryOn u' (fun t => x (ε * t)) ((fun t => ε * t) ⁻¹' I) := by
+    (hF : ∀ t, s'.vectorField t = ε • s.vectorField (ε * t))
+    (h : s.IsTrajectoryOn x I) :
+    s'.IsTrajectoryOn (fun t => x (ε * t)) ((fun t => ε * t) ⁻¹' I) := by
   intro a b hab hJ
   obtain ⟨h_int, h_eq⟩ := h (ε * a) (ε * b) (mul_le_mul_of_nonneg_left hab hε.le) fun τ hτ => by
     have := hJ (show τ / ε ∈ Icc a b from
       ⟨(le_div_iff₀' hε).2 hτ.1, (div_le_iff₀' hε).2 hτ.2⟩)
     rwa [mem_preimage, mul_div_cancel₀ _ hε.ne'] at this
   -- the field of `s'` at `σ` is `ε` times the field of `s` at `ε σ`
-  have h_fun : (fun σ => s'.vectorField u' σ (x (ε * σ))) =
-      fun σ => ε • s.vectorField u (ε * σ) (x (ε * σ)) := funext fun σ => by rw [hF]; rfl
+  have h_fun : (fun σ => s'.vectorField σ (x (ε * σ))) =
+      fun σ => ε • s.vectorField (ε * σ) (x (ε * σ)) := funext fun σ => by rw [hF]; rfl
   rw [h_fun, intervalIntegral.integral_smul,
-    intervalIntegral.smul_integral_comp_mul_left (fun τ => s.vectorField u τ (x τ))]
+    intervalIntegral.smul_integral_comp_mul_left (fun τ => s.vectorField τ (x τ))]
   refine ⟨?_, h_eq⟩
   have h_int' := IntervalIntegrable.smul (h_int.comp_mul_left (c := ε)) ε
   rwa [mul_div_cancel_left₀ _ hε.ne', mul_div_cancel_left₀ _ hε.ne'] at h_int'
 
 /-- **Change of coordinates.**  An affine map `x ↦ c + e x`, with `e` linear and continuous, that
-carries the field of `s` under `u` to the field of `s'` under `u'` carries the trajectories of `s`
-to trajectories of `s'`. -/
+carries the field of `s` to the field of `s'` carries the trajectories of `s` to trajectories of
+`s'`. -/
 @[blueprint "lem:continuousSystem-isTrajectoryOn-semiconj"
   (title := "Trajectories under a change of coordinates")
   (latexEnv := "lemma")
   (statement := /-- Let $e : E \to E'$ be a bounded linear map and $c \in E'$ with
-    $F'(t, c + e\,x, u'(t)) = e\,F(t, x, u(t))$ for all $t$ and $x$.  If $x$ is a trajectory of
-    $s$ under $u$ on $I$ (\cref{def:continuousSystem-isTrajectoryOn}), then
-    $t \mapsto c + e\,x(t)$ is a trajectory of $s'$ under $u'$ on $I$. -/)
+    $F'(t, c + e\,x) = e\,F(t, x)$ for all $t$ and $x$.  If $x$ is a trajectory of $s$ on $I$
+    (\cref{def:continuousSystem-isTrajectoryOn}), then $t \mapsto c + e\,x(t)$ is a trajectory of
+    $s'$ on $I$. -/)
   (proof := /-- A bounded linear map commutes with the integral. -/)]
-lemma IsTrajectoryOn.semiconj {E' U' Y' : Type*} [NormedAddCommGroup E'] [NormedSpace ℝ E']
-    [CompleteSpace E'] {s' : ContinuousSystem E' U' Y'} {u' : ℝ → U'} (e : E →L[ℝ] E') (c : E')
-    (he : ∀ t x, s'.F t (c + e x) (u' t) = e (s.F t x (u t))) (h : s.IsTrajectoryOn u x I) :
-    s'.IsTrajectoryOn u' (fun t => c + e (x t)) I := fun a b hab hJ => by
+lemma IsTrajectoryOn.semiconj {E' : Type*} [NormedAddCommGroup E'] [NormedSpace ℝ E']
+    [CompleteSpace E'] {s' : ContinuousSystem E' Unit} (e : E →L[ℝ] E') (c : E')
+    (he : ∀ t x, s'.vectorField t (c + e x) = e (s.vectorField t x)) (h : s.IsTrajectoryOn x I) :
+    s'.IsTrajectoryOn (fun t => c + e (x t)) I := fun a b hab hJ => by
   obtain ⟨h_int, h_eq⟩ := h a b hab hJ
-  simp only [vectorField_apply, he] at h_int h_eq ⊢
+  simp only [he]
   refine ⟨⟨e.integrable_comp h_int.1, e.integrable_comp h_int.2⟩, ?_⟩
   rw [e.intervalIntegral_comp_comm h_int, ← h_eq, map_sub]
   abel
 
-/-- **An equilibrium is a constant trajectory**: if `F(t, p, u(t)) = 0` for all `t`, the constant
+/-- **An equilibrium is a constant trajectory**: if `F(t, p) = 0` for all `t`, the constant
 map at `p` is a trajectory on every set. -/
 @[blueprint "lem:continuousSystem-isTrajectoryOn-const"
   (title := "Constant trajectories at equilibria")
   (latexEnv := "lemma")
-  (statement := /-- If $F(t, p, u(t)) = 0$ for every $t$, the constant map $t \mapsto p$ is a
+  (statement := /-- If $F(t, p) = 0$ for every $t$, the constant map $t \mapsto p$ is a
     trajectory (\cref{def:continuousSystem-isTrajectoryOn}) on every set. -/)]
-lemma isTrajectoryOn_const {p : E} (h : ∀ t, s.vectorField u t p = 0) :
-    s.IsTrajectoryOn u (fun _ => p) I := fun _ _ _ _ => by
+lemma isTrajectoryOn_const {p : E} (h : ∀ t, s.vectorField t p = 0) :
+    s.IsTrajectoryOn (fun _ => p) I := fun _ _ _ _ => by
   simp only [h, sub_self, intervalIntegral.integral_zero]
   exact ⟨intervalIntegrable_const, trivial⟩
 
@@ -673,35 +784,35 @@ at most `B (b - a)` between `a` and `b`. -/
   (title := "Trajectories of a bounded field move at bounded speed")
   (latexEnv := "lemma")
   (statement := /-- If $x$ is a trajectory on $I$ (\cref{def:continuousSystem-isTrajectoryOn}),
-    $[a, b] \subseteq I$ and $\|F(\tau, x(\tau), u(\tau))\| \le B$ for $\tau \in [a, b]$, then
+    $[a, b] \subseteq I$ and $\|F(\tau, x(\tau))\| \le B$ for $\tau \in [a, b]$, then
     $\|x(b) - x(a)\| \le B\,(b - a)$. -/)]
-lemma IsTrajectoryOn.norm_sub_le (h : s.IsTrajectoryOn u x I) {a b B : ℝ} (hab : a ≤ b)
-    (hJ : Icc a b ⊆ I) (hB : ∀ τ ∈ Icc a b, ‖s.vectorField u τ (x τ)‖ ≤ B) :
+lemma IsTrajectoryOn.norm_sub_le (h : s.IsTrajectoryOn x I) {a b B : ℝ} (hab : a ≤ b)
+    (hJ : Icc a b ⊆ I) (hB : ∀ τ ∈ Icc a b, ‖s.vectorField τ (x τ)‖ ≤ B) :
     ‖x b - x a‖ ≤ B * (b - a) := by
   rw [(h a b hab hJ).2]
   exact intervalIntegral.norm_integral_le_const_mul hab hB
 
 /-- Along a trajectory of a continuous-time system, a continuous linear functional `ℓ` satisfies
-`ℓ(x(b) - x(a)) = ∫ₐᵇ ℓ(f(τ, x(τ), u(τ))) dτ`. -/
+`ℓ(x(b) - x(a)) = ∫ₐᵇ ℓ(f(τ, x(τ))) dτ`. -/
 @[blueprint "lem:continuousSystem-isTrajectoryOn-map-sub-eq-integral"
   (title := "Linear functionals along a trajectory")
   (latexEnv := "lemma")
   (statement := /-- Let $x$ be a trajectory of a continuous-time system
-    $\dot x = f(t, x, u(t))$ with state space $E$ on $I \subseteq \mathbb{R}$
+    $\dot x = f(t, x)$ with state space $E$ on $I \subseteq \mathbb{R}$
     (\cref{def:continuousSystem-isTrajectoryOn}), let $\ell : E \to \mathbb{R}$ be a continuous
     linear functional and let $a \le b$ with $[a, b] \subseteq I$. Then
-    \[ \ell\bigl(x(b) - x(a)\bigr) = \int_a^b \ell\bigl(f(\tau, x(\tau), u(\tau))\bigr)\, d\tau. \]
+    \[ \ell\bigl(x(b) - x(a)\bigr) = \int_a^b \ell\bigl(f(\tau, x(\tau))\bigr)\, d\tau. \]
     -/)
-  (proof := /-- The trajectory satisfies $x(b) - x(a) = \int_a^b f(\tau, x(\tau), u(\tau))\, d\tau$
+  (proof := /-- The trajectory satisfies $x(b) - x(a) = \int_a^b f(\tau, x(\tau))\, d\tau$
     with an integrable integrand, and the continuous linear map $\ell$ commutes with the
     integral. -/)]
 theorem IsTrajectoryOn.map_sub_eq_integral
-    (hx : s.IsTrajectoryOn u x I)
+    (hx : s.IsTrajectoryOn x I)
     (ℓ : E →L[ℝ] ℝ)
     {a b : ℝ}
     (hab : a ≤ b)
     (hI : Icc a b ⊆ I) :
-    ℓ (x b - x a) = ∫ τ in a..b, ℓ (s.vectorField u τ (x τ)) := by
+    ℓ (x b - x a) = ∫ τ in a..b, ℓ (s.vectorField τ (x τ)) := by
   obtain ⟨hint, heq⟩ := hx a b hab hI
   rw [heq]
   exact (ℓ.intervalIntegral_comp_comm hint).symm
@@ -712,16 +823,16 @@ system is constant along its trajectories. -/
   (title := "Linear conserved quantities")
   (latexEnv := "lemma")
   (statement := /-- Let $\ell : E \to \mathbb{R}$ be a continuous linear functional on the state
-    space of a continuous-time system $\dot x = f(t, x, u(t))$ with
-    $\ell\bigl(f(t, z, u(t))\bigr) = 0$ for all $t$ and $z$. Then every trajectory $x$ on
+    space of a continuous-time system $\dot x = f(t, x)$ with
+    $\ell\bigl(f(t, z)\bigr) = 0$ for all $t$ and $z$. Then every trajectory $x$ on
     $I \subseteq \mathbb{R}$ (\cref{def:continuousSystem-isTrajectoryOn}) satisfies
     $\ell(x(b)) = \ell(x(a))$ for all $a \le b$ with $[a, b] \subseteq I$. -/)
   (proof := /-- \cref{lem:continuousSystem-isTrajectoryOn-map-sub-eq-integral} with a zero
     integrand. -/)]
 theorem IsTrajectoryOn.map_eq_of_map_vectorField_eq_zero
-    (hx : s.IsTrajectoryOn u x I)
+    (hx : s.IsTrajectoryOn x I)
     {ℓ : E →L[ℝ] ℝ}
-    (hℓ : ∀ τ z, ℓ (s.vectorField u τ z) = 0)
+    (hℓ : ∀ τ z, ℓ (s.vectorField τ z) = 0)
     {a b : ℝ}
     (hab : a ≤ b)
     (hI : Icc a b ⊆ I) :
@@ -733,7 +844,7 @@ theorem IsTrajectoryOn.map_eq_of_map_vectorField_eq_zero
 /-! ### Classical solutions -/
 
 /-- **A continuous curve with the right derivative off a countable set is a trajectory.**  Let `x`
-be continuous on `I` with derivative `F(t, x(t), u(t))` within `I` at every `t ∈ I` outside a
+be continuous on `I` with derivative `F(t, x(t))` within `I` at every `t ∈ I` outside a
 countable set `S`, and let the field along `x` be integrable on every segment of `I`.  Then `x` is a
 trajectory on `I`.
 
@@ -743,97 +854,97 @@ the set of their jumps. -/
   (title := "Solutions off a countable set of times are trajectories")
   (latexEnv := "lemma")
   (statement := /-- Let $S$ be countable and $x$ continuous on $I$, with
-    $\dot x(t) = F(t, x(t), u(t))$ within $I$ for every $t \in I \setminus S$, and let
-    $\tau \mapsto F(\tau, x(\tau), u(\tau))$ be integrable on every $[a, b] \subseteq I$.  Then
+    $\dot x(t) = F(t, x(t))$ within $I$ for every $t \in I \setminus S$, and let
+    $\tau \mapsto F(\tau, x(\tau))$ be integrable on every $[a, b] \subseteq I$.  Then
     $x$ is a trajectory on $I$ (\cref{def:continuousSystem-isTrajectoryOn}). -/)
   (proof := /-- The fundamental theorem of calculus on $[a, b] \subseteq I$ holds for a continuous
     function differentiable off a countable set, with integrable derivative. -/)]
 lemma isTrajectoryOn_of_hasDerivWithinAt_off_countable {S : Set ℝ} (hS : S.Countable)
     (hx : ContinuousOn x I)
-    (hd : ∀ t ∈ I \ S, HasDerivWithinAt x (s.vectorField u t (x t)) I t)
+    (hd : ∀ t ∈ I \ S, HasDerivWithinAt x (s.vectorField t (x t)) I t)
     (h_int : ∀ a b, a ≤ b → Icc a b ⊆ I →
-      IntervalIntegrable (fun τ => s.vectorField u τ (x τ)) volume a b) :
-    s.IsTrajectoryOn u x I := fun a b hab hI =>
+      IntervalIntegrable (fun τ => s.vectorField τ (x τ)) volume a b) :
+    s.IsTrajectoryOn x I := fun a b hab hI =>
   ⟨h_int a b hab hI, (MeasureTheory.integral_eq_of_hasDerivAt_off_countable_of_le x _ hab hS
     (hx.mono hI) (fun t ht => (hd t ⟨hI (Ioo_subset_Icc_self ht.1), ht.2⟩).hasDerivAt
       (Filter.mem_of_superset (Icc_mem_nhds ht.1.1 ht.1.2) hI)) (h_int a b hab hI)).symm⟩
 
 /-- **Classical solutions are trajectories**: an integral curve of
-`(t, x) ↦ F(t, x, u(t))` along which the field is integrable is a trajectory.  Integrability holds
+`(t, x) ↦ F(t, x)` along which the field is integrable is a trajectory.  Integrability holds
 in particular when the field is continuous along `x` (`isTrajectoryOn_iff_isIntegralCurveOn`). -/
 @[blueprint "lem:continuousSystem-isTrajectoryOn-of-isIntegralCurveOn"
   (title := "Classical solutions are trajectories")
   (latexEnv := "lemma")
   (statement := /-- Let $x$ be differentiable within $I$ with
-    $\dot x(t) = F(t, x(t), u(t))$ for $t \in I$, and $\tau \mapsto F(\tau, x(\tau), u(\tau))$
+    $\dot x(t) = F(t, x(t))$ for $t \in I$, and $\tau \mapsto F(\tau, x(\tau))$
     integrable on every $[a, b] \subseteq I$.  Then $x$ is a trajectory on $I$
     (\cref{def:continuousSystem-isTrajectoryOn}). -/)
   (proof := /-- \cref{lem:continuousSystem-isTrajectoryOn-of-hasDerivWithinAt-off-countable} with
     no exceptional times. -/)]
-lemma isTrajectoryOn_of_isIntegralCurveOn (h : IsIntegralCurveOn x (s.vectorField u) I)
+lemma isTrajectoryOn_of_isIntegralCurveOn (h : IsIntegralCurveOn x s.vectorField I)
     (h_int : ∀ a b, a ≤ b → Icc a b ⊆ I →
-      IntervalIntegrable (fun τ => s.vectorField u τ (x τ)) volume a b) :
-    s.IsTrajectoryOn u x I :=
+      IntervalIntegrable (fun τ => s.vectorField τ (x τ)) volume a b) :
+    s.IsTrajectoryOn x I :=
   isTrajectoryOn_of_hasDerivWithinAt_off_countable countable_empty h.continuousOn
     (fun t ht => h t ht.1) h_int
 
 /-- **A trajectory is differentiable wherever the field along it is continuous.**  On an interval
-`I`, a trajectory has derivative `F(t, x(t), u(t))` within `I` at every `t ∈ I` at which
-`τ ↦ F(τ, x(τ), u(τ))` is continuous within `I`.  Continuity at other times is not needed, so this
+`I`, a trajectory has derivative `F(t, x(t))` within `I` at every `t ∈ I` at which
+`τ ↦ F(τ, x(τ))` is continuous within `I`.  Continuity at other times is not needed, so this
 applies between the jumps of a piecewise-continuous input. -/
 @[blueprint "lem:continuousSystem-isTrajectoryOn-hasDerivWithinAt"
   (title := "Derivative of a trajectory at a time of continuity")
   (latexEnv := "lemma")
   (statement := /-- Let $I$ be an interval, $x$ a trajectory on $I$
     (\cref{def:continuousSystem-isTrajectoryOn}) and $t \in I$.  If the restriction to $I$ of
-    $\tau \mapsto F(\tau, x(\tau), u(\tau))$ is continuous at $t$, then $x$ has derivative
-    $F(t, x(t), u(t))$ within $I$ at $t$. -/)
+    $\tau \mapsto F(\tau, x(\tau))$ is continuous at $t$, then $x$ has derivative
+    $F(t, x(t))$ within $I$ at $t$. -/)
   (proof := /-- On $I$, $x$ is $x(t)$ plus the primitive from $t$ of
-    $\tau \mapsto F(\tau, x(\tau), u(\tau))$, which is differentiable at $t$
+    $\tau \mapsto F(\tau, x(\tau))$, which is differentiable at $t$
     (\cref{lem:hasDerivWithinAt-integral-of-continuousWithinAt}). -/)]
-lemma IsTrajectoryOn.hasDerivWithinAt {t : ℝ} (h : s.IsTrajectoryOn u x I) (hI : I.OrdConnected)
-    (ht : t ∈ I) (hg : ContinuousWithinAt (fun τ => s.vectorField u τ (x τ)) I t) :
-    HasDerivWithinAt x (s.vectorField u t (x t)) I t := by
-  have h_eq : ∀ z ∈ I, IntervalIntegrable (fun τ => s.vectorField u τ (x τ)) volume t z ∧
-      x z = x t + ∫ τ in t..z, s.vectorField u τ (x τ) := fun z hz =>
+lemma IsTrajectoryOn.hasDerivWithinAt {t : ℝ} (h : s.IsTrajectoryOn x I) (hI : I.OrdConnected)
+    (ht : t ∈ I) (hg : ContinuousWithinAt (fun τ => s.vectorField τ (x τ)) I t) :
+    HasDerivWithinAt x (s.vectorField t (x t)) I t := by
+  have h_eq : ∀ z ∈ I, IntervalIntegrable (fun τ => s.vectorField τ (x τ)) volume t z ∧
+      x z = x t + ∫ τ in t..z, s.vectorField τ (x τ) := fun z hz =>
     h.isIntegralSolution (hI.uIcc_subset ht hz) z right_mem_uIcc
   exact ((hasDerivWithinAt_integral_of_continuousWithinAt hI (fun z hz => (h_eq z hz).1) ht
     hg).const_add (x t)).congr (fun z hz => (h_eq z hz).2) (h_eq t ht).2
 
 /-- **Trajectories with a continuous field are classical solutions**: on an interval, if
-`τ ↦ F(τ, x(τ), u(τ))` is continuous, a trajectory is differentiable within the interval with
-`ẋ(t) = F(t, x(t), u(t))`. -/
+`τ ↦ F(τ, x(τ))` is continuous, a trajectory is differentiable within the interval with
+`ẋ(t) = F(t, x(t))`. -/
 @[blueprint "lem:continuousSystem-isTrajectoryOn-isIntegralCurveOn"
   (title := "Trajectories with a continuous field are classical")
   (latexEnv := "lemma")
   (statement := /-- Let $I$ be an interval, $x$ a trajectory on $I$
-    (\cref{def:continuousSystem-isTrajectoryOn}), and $\tau \mapsto F(\tau, x(\tau), u(\tau))$
+    (\cref{def:continuousSystem-isTrajectoryOn}), and $\tau \mapsto F(\tau, x(\tau))$
     continuous on $I$.  Then $x$ is differentiable within $I$, with
-    $\dot x(t) = F(t, x(t), u(t))$ for every $t \in I$. -/)
+    $\dot x(t) = F(t, x(t))$ for every $t \in I$. -/)
   (proof := /-- \cref{lem:continuousSystem-isTrajectoryOn-hasDerivWithinAt} at every time. -/)]
-lemma IsTrajectoryOn.isIntegralCurveOn (h : s.IsTrajectoryOn u x I) (hI : I.OrdConnected)
-    (hg : ContinuousOn (fun τ => s.vectorField u τ (x τ)) I) :
-    IsIntegralCurveOn x (s.vectorField u) I :=
+lemma IsTrajectoryOn.isIntegralCurveOn (h : s.IsTrajectoryOn x I) (hI : I.OrdConnected)
+    (hg : ContinuousOn (fun τ => s.vectorField τ (x τ)) I) :
+    IsIntegralCurveOn x s.vectorField I :=
   fun t ht => h.hasDerivWithinAt hI ht (hg t ht)
 
 /-- **Trajectories with a continuous field are locally Lipschitz**: on an interval, if
-`τ ↦ F(τ, x(τ), u(τ))` is continuous, a trajectory is locally Lipschitz there.  Its derivative is
+`τ ↦ F(τ, x(τ))` is continuous, a trajectory is locally Lipschitz there.  Its derivative is
 the field along it, which is continuous, hence locally bounded. -/
 @[blueprint "lem:continuousSystem-isTrajectoryOn-locallyLipschitzOn"
   (title := "Trajectories with a continuous field are locally Lipschitz")
   (latexEnv := "lemma")
   (statement := /-- Let $I$ be an interval, $x$ a trajectory on $I$
-    (\cref{def:continuousSystem-isTrajectoryOn}), and $\tau \mapsto F(\tau, x(\tau), u(\tau))$
+    (\cref{def:continuousSystem-isTrajectoryOn}), and $\tau \mapsto F(\tau, x(\tau))$
     continuous on $I$.  Then $x$ is locally Lipschitz on $I$. -/)
-  (proof := /-- $x$ is differentiable within $I$ with derivative $F(t, x(t), u(t))$
+  (proof := /-- $x$ is differentiable within $I$ with derivative $F(t, x(t))$
     (\cref{lem:continuousSystem-isTrajectoryOn-isIntegralCurveOn}), which is continuous, so $x$ is
     locally Lipschitz (\cref{lem:locallyLipschitzOn-of-hasDerivWithinAt}). -/)]
-lemma IsTrajectoryOn.locallyLipschitzOn (h : s.IsTrajectoryOn u x I) (hI : I.OrdConnected)
-    (hg : ContinuousOn (fun τ => s.vectorField u τ (x τ)) I) :
+lemma IsTrajectoryOn.locallyLipschitzOn (h : s.IsTrajectoryOn x I) (hI : I.OrdConnected)
+    (hg : ContinuousOn (fun τ => s.vectorField τ (x τ)) I) :
     LocallyLipschitzOn I x :=
   locallyLipschitzOn_of_hasDerivWithinAt hI.convex (h.isIntegralCurveOn hI hg) hg
 
-/-- **On an interval, trajectories and classical solutions agree** when `τ ↦ F(τ, x(τ), u(τ))` is
+/-- **On an interval, trajectories and classical solutions agree** when `τ ↦ F(τ, x(τ))` is
 continuous there.
 
 The interval may be closed, open, half-open, a ray, all of `ℝ`, or a single point.
@@ -843,9 +954,9 @@ rationals, the integral form says nothing and the derivative form does not. -/
 @[blueprint "thm:continuousSystem-isTrajectoryOn-iff-isIntegralCurveOn"
   (title := "Trajectories and classical solutions agree for continuous fields")
   (statement := /-- Let $I \subseteq \mathbb{R}$ be an interval (order-connected) and let
-    $\tau \mapsto F(\tau, x(\tau), u(\tau))$ be continuous on $I$.  Then $x$ is a trajectory on
+    $\tau \mapsto F(\tau, x(\tau))$ be continuous on $I$.  Then $x$ is a trajectory on
     $I$ (\cref{def:continuousSystem-isTrajectoryOn}) if and only if it is differentiable within
-    $I$ with $\dot x(t) = F(t, x(t), u(t))$ for every $t \in I$.
+    $I$ with $\dot x(t) = F(t, x(t))$ for every $t \in I$.
 
     Order-connectedness cannot be dropped: on $\mathbb{Q}$, which contains no segment, every map
     is a trajectory, but not every map is differentiable within $\mathbb{Q}$. -/)
@@ -853,101 +964,107 @@ rationals, the integral form says nothing and the derivative form does not. -/
     \cref{lem:continuousSystem-isTrajectoryOn-of-isIntegralCurveOn}; a continuous function is
     integrable on every segment. -/)]
 theorem isTrajectoryOn_iff_isIntegralCurveOn (hI : I.OrdConnected)
-    (hg : ContinuousOn (fun τ => s.vectorField u τ (x τ)) I) :
-    s.IsTrajectoryOn u x I ↔ IsIntegralCurveOn x (s.vectorField u) I :=
+    (hg : ContinuousOn (fun τ => s.vectorField τ (x τ)) I) :
+    s.IsTrajectoryOn x I ↔ IsIntegralCurveOn x s.vectorField I :=
   ⟨fun h => h.isIntegralCurveOn hI hg, fun h => isTrajectoryOn_of_isIntegralCurveOn h
     fun _ _ hab hJ => (hg.mono hJ).intervalIntegrable_of_Icc hab⟩
 
 /-- **For a continuous field, trajectories on an interval are the classical solutions**: if
-`(t, x) ↦ F(t, x, u(t))` is jointly continuous, the field is continuous along every trajectory and
+`(t, x) ↦ F(t, x)` is jointly continuous, the field is continuous along every trajectory and
 along every classical solution, so `isTrajectoryOn_iff_isIntegralCurveOn` needs no hypothesis on
 `x`. -/
 @[blueprint "thm:continuousSystem-isTrajectoryOn-iff-isIntegralCurveOn-of-continuous"
   (title := "Trajectories of a continuous field are the classical solutions")
   (statement := /-- Let $I \subseteq \mathbb{R}$ be an interval and let
-    $(t, x) \mapsto F(t, x, u(t))$ be continuous.  Then $x$ is a trajectory on $I$
+    $(t, x) \mapsto F(t, x)$ be continuous.  Then $x$ is a trajectory on $I$
     (\cref{def:continuousSystem-isTrajectoryOn}) if and only if it is differentiable within $I$
-    with $\dot x(t) = F(t, x(t), u(t))$ for every $t \in I$. -/)
+    with $\dot x(t) = F(t, x(t))$ for every $t \in I$. -/)
   (proof := /-- A trajectory is continuous on $I$
     (\cref{lem:continuousSystem-isTrajectoryOn-continuousOn}), and so is a classical solution; in
-    both cases $\tau \mapsto F(\tau, x(\tau), u(\tau))$ is continuous on $I$, and
+    both cases $\tau \mapsto F(\tau, x(\tau))$ is continuous on $I$, and
     \cref{thm:continuousSystem-isTrajectoryOn-iff-isIntegralCurveOn} applies. -/)]
 theorem isTrajectoryOn_iff_isIntegralCurveOn_of_continuous
-    (hF : Continuous (Function.uncurry (s.vectorField u))) (hI : I.OrdConnected) :
-    s.IsTrajectoryOn u x I ↔ IsIntegralCurveOn x (s.vectorField u) I :=
+    (hF : Continuous (Function.uncurry s.vectorField)) (hI : I.OrdConnected) :
+    s.IsTrajectoryOn x I ↔ IsIntegralCurveOn x s.vectorField I :=
   ⟨fun h => (isTrajectoryOn_iff_isIntegralCurveOn hI
       (hF.comp_continuousOn (continuousOn_id.prodMk (h.continuousOn hI)))).1 h,
     fun h => (isTrajectoryOn_iff_isIntegralCurveOn hI
       (hF.comp_continuousOn (continuousOn_id.prodMk h.continuousOn))).2 h⟩
 
 open Matrix in
-/-- A trajectory on an interval `I` of `ẋ = A x + u(t)` with a continuous input is a classical
+/-- A trajectory on an interval `I` of `ẋ = A x + u(t)` with a continuous signal `u` is a classical
 solution: it has derivative `A x(t) + u(t)` within `I` at every `t ∈ I`. -/
 @[blueprint "lem:continuousSystem-isTrajectoryOn-hasDerivWithinAt-mulVec-add"
   (title := "Trajectories of a linear system are classical solutions")
   (latexEnv := "lemma")
   (statement := /-- Let $A \in \mathbb{R}^{n \times n}$, let $u : \mathbb{R} \to \mathbb{R}^n$
     be continuous and let $I \subseteq \mathbb{R}$ be an interval. Every trajectory $x$ on $I$
-    (\cref{def:continuousSystem-isTrajectoryOn}) of the time-invariant system
-    (\cref{def:continuousSystem-timeInvariant}) $\dot x = A x + u(t)$ has derivative
-    $A x(t) + u(t)$ within $I$ at every $t \in I$. -/)
+    (\cref{def:continuousSystem-isTrajectoryOn}) of $\dot x = A x + u(t)$, the time-invariant
+    system $\dot x = A x + w$ (\cref{def:continuousSystem-controlledTI}) forced by $u$
+    (\cref{def:continuousSystem-forcedBy}), has derivative $A x(t) + u(t)$ within $I$ at every
+    $t \in I$. -/)
   (proof := /-- The field $(t, y) \mapsto A y + u(t)$ is jointly continuous, so
     \cref{thm:continuousSystem-isTrajectoryOn-iff-isIntegralCurveOn-of-continuous} applies. -/)]
 theorem IsTrajectoryOn.hasDerivWithinAt_mulVec_add {ι : Type*} [Fintype ι]
     {A : Matrix ι ι ℝ} {x u : ℝ → ι → ℝ} {I : Set ℝ}
-    (hx : (ContinuousSystem.timeInvariant (fun y w ↦ A *ᵥ y + w) (fun _ _ ↦ ())).IsTrajectoryOn
-      u x I)
+    (hx : ((ContinuousSystem.controlledTI fun y w ↦ A *ᵥ y + w).forcedBy u).IsTrajectoryOn x I)
     (hu : Continuous u)
     (hI : I.OrdConnected) :
     ∀ t ∈ I, HasDerivWithinAt x (A *ᵥ x t + u t) I t := by
   have hF : Continuous (Function.uncurry
-      ((ContinuousSystem.timeInvariant (fun y w ↦ A *ᵥ y + w) (fun _ _ ↦ ())).vectorField u)) := by
+      ((ContinuousSystem.controlledTI fun y w ↦ A *ᵥ y + w).forcedBy u).vectorField) := by
+    rw [ContinuousSystem.controlledTI_forcedBy, ContinuousSystem.vectorField_autonomousTV]
     change Continuous fun z : ℝ × (ι → ℝ) => A *ᵥ z.2 + u z.1
     exact (continuous_const.matrix_mulVec continuous_snd).add (hu.comp continuous_fst)
   have hcurve := (ContinuousSystem.isTrajectoryOn_iff_isIntegralCurveOn_of_continuous hF hI).1 hx
+  rw [ContinuousSystem.controlledTI_forcedBy, ContinuousSystem.vectorField_autonomousTV] at hcurve
   exact fun t ht => hcurve t ht
 
 /-! ### The derivative of a function along the system -/
 
-/-- The derivative of `V(t, x)` along the system at the input value `u`,
-`∂V/∂t + ∂V/∂x · F(t, x, u)`: the rate of change of `V` along a trajectory through `x` at time
-`t` while the input takes the value `u`.  It is the Lie derivative (`_root_.lieDerivative`) of
-`V` along the field `F(·, ·, u)`, so the lemmas of `Analysis.LieDerivative` apply to it
-directly: where the field is continuous along it, a trajectory is an integral curve of
-`s.vectorField` (`IsTrajectoryOn.isIntegralCurveOn`).  Input-free notions such as
-Lyapunov stability use `u = ()`; input-to-state notions use a general `u`. -/
+/-- The derivative of `V(t, x)` along a system with no controls, `∂V/∂t + ∂V/∂x · F(t, x)`: the
+rate of change of `V` along a trajectory through `x` at time `t`.  It is the Lie derivative
+(`_root_.lieDerivative`) of `V` along the field `F`, so the lemmas of `Analysis.LieDerivative`
+apply to it directly: where the field is continuous along it, a trajectory is an integral curve of
+`s.vectorField` (`IsTrajectoryOn.isIntegralCurveOn`).
+
+For a system with controls, the derivative while the input takes the value `v` is
+`(s.forcedBy fun _ => v).lieDerivative V t x`.  Along a signal `u` it is
+`(s.forcedBy u).lieDerivative V t x`, which only uses the value `u t`. -/
 @[blueprint "def:continuousSystem-lieDerivative"
   (title := "Derivative along the system")
-  (statement := /-- For $V : \mathbb{R} \times E \to \mathbb{R}$ and an input value $u \in U$,
-    the \emph{derivative of $V$ along the system} $\dot x = F(t, x, u)$ is
+  (statement := /-- For $V : \mathbb{R} \times E \to \mathbb{R}$, the \emph{derivative of $V$
+    along the system} $\dot x = F(t, x)$ with no controls is
     \[
-      \dot V(t, x, u) = \frac{\partial V}{\partial t}(t, x)
-        + \frac{\partial V}{\partial x}(t, x)\, F(t, x, u),
+      \dot V(t, x) = \frac{\partial V}{\partial t}(t, x)
+        + \frac{\partial V}{\partial x}(t, x)\, F(t, x),
     \]
-    the Lie derivative of $V$ along the field $F(\cdot, \cdot, u)$ (\cref{def:lieDerivative}).
-    -/)]
-noncomputable def lieDerivative (s : ContinuousSystem E U Y) (V : ℝ → E → ℝ) (t : ℝ) (x : E)
-    (u : U) : ℝ :=
-  _root_.lieDerivative V (fun t x => s.F t x u) t x
+    the Lie derivative of $V$ along the field $F$ (\cref{def:lieDerivative}).  For a system
+    $\dot x = F(t, x, u)$ with controls and an input value $v \in U$, $\dot V(t, x, v)$ is the
+    derivative of $V$ along the system forced by the constant signal $v$
+    (\cref{def:continuousSystem-forcedBy}). -/)]
+noncomputable def lieDerivative (s : ContinuousSystem E Unit) (V : ℝ → E → ℝ) (t : ℝ) (x : E) :
+    ℝ :=
+  _root_.lieDerivative V s.vectorField t x
 
 omit [CompleteSpace E] in
-/-- The derivative along the system is the Lie derivative along the field `F(·, ·, u)`. -/
-lemma lieDerivative_def (s : ContinuousSystem E U Y) (V : ℝ → E → ℝ) (t : ℝ) (x : E) (u : U) :
-    s.lieDerivative V t x u = _root_.lieDerivative V (fun t x => s.F t x u) t x :=
+/-- The derivative along the system is the Lie derivative along its field `F`. -/
+lemma lieDerivative_def (s : ContinuousSystem E Unit) (V : ℝ → E → ℝ) (t : ℝ) (x : E) :
+    s.lieDerivative V t x = _root_.lieDerivative V s.vectorField t x :=
   rfl
 
 omit [CompleteSpace E] in
-/-- For `V` independent of time, the derivative along the system is `DV(x) F(t, x, u)`. -/
-lemma lieDerivative_eq_fderiv (s : ContinuousSystem E U Y) {V : E → ℝ} {t : ℝ} {x : E} (u : U)
+/-- For `V` independent of time, the derivative along the system is `DV(x) F(t, x)`. -/
+lemma lieDerivative_eq_fderiv (s : ContinuousSystem E Unit) {V : E → ℝ} {t : ℝ} {x : E}
     (hV : DifferentiableAt ℝ V x) :
-    s.lieDerivative (fun _ => V) t x u = fderiv ℝ V x (s.F t x u) :=
+    s.lieDerivative (fun _ => V) t x = fderiv ℝ V x (s.vectorField t x) :=
   _root_.lieDerivative_const hV
 
 /-! ### Functions along trajectories
 
 A trajectory is absolutely continuous, so a function `V(t, x)` that is locally Lipschitz on a set
 containing its graph is absolutely continuous along it, with derivative the derivative along the
-system `s.lieDerivative V t (x t) (u t)` at almost every time where `V` is differentiable.  The
+system `s.lieDerivative V t (x t)` at almost every time where `V` is differentiable.  The
 consequences below are the Lyapunov arguments along trajectories: an almost-everywhere
 bound on the derivative along the system integrates to a bound on the increment of `V`, to
 monotonicity, to a level bound and to exponential decay.  They hold with no continuity of the
@@ -959,40 +1076,40 @@ variable {V : ℝ → E → ℝ} {S : Set (ℝ × E)} {a b : ℝ}
 
 /-- **Chain rule along a trajectory**: at almost every time of the interior of `I` at which `V`
 is differentiable along the trajectory, `t ↦ V(t, x(t))` has derivative
-`s.lieDerivative V t (x t) (u t)`. -/
+`s.lieDerivative V t (x t)`. -/
 @[blueprint "lem:continuousSystem-isTrajectoryOn-ae-hasDerivAt-lieDerivative"
   (title := "Chain rule along a trajectory")
   (latexEnv := "lemma")
   (statement := /-- Let $x$ be a trajectory on $I$ (\cref{def:continuousSystem-isTrajectoryOn}).
     Then for almost every $t$ in the interior of $I$, if $V$ is differentiable at $(t, x(t))$,
     \[
-      \frac{d}{dt}\, V(t, x(t)) = \dot V(t, x(t), u(t))
+      \frac{d}{dt}\, V(t, x(t)) = \dot V(t, x(t))
     \]
     (\cref{def:continuousSystem-lieDerivative}). -/)
-  (proof := /-- At almost every such $t$, $\dot x(t) = F(t, x(t), u(t))$
+  (proof := /-- At almost every such $t$, $\dot x(t) = F(t, x(t))$
     (\cref{lem:continuousSystem-isTrajectoryOn-ae-hasDerivAt}); apply the chain rule. -/)]
-lemma IsTrajectoryOn.ae_hasDerivAt_lieDerivative (h : s.IsTrajectoryOn u x I) :
+lemma IsTrajectoryOn.ae_hasDerivAt_lieDerivative (h : s.IsTrajectoryOn x I) :
     ∀ᵐ t, t ∈ interior I → DifferentiableAt ℝ (Function.uncurry V) (t, x t) →
-      HasDerivAt (fun τ => V τ (x τ)) (s.lieDerivative V t (x t) (u t)) t := by
+      HasDerivAt (fun τ => V τ (x τ)) (s.lieDerivative V t (x t)) t := by
   filter_upwards [h.ae_hasDerivAt] with t ht hmem hV
   exact hasDerivWithinAt_univ.mp ((ht hmem).hasDerivWithinAt.hasDerivWithinAt_lieDerivative hV)
 
 /-- **Derivative along a trajectory**: on a segment, at almost every time at which `V` is
 differentiable along the trajectory, the derivative of `t ↦ V(t, x(t))` is
-`s.lieDerivative V t (x t) (u t)`.  The form of the chain rule that the bounds below consume. -/
+`s.lieDerivative V t (x t)`.  The form of the chain rule that the bounds below consume. -/
 @[blueprint "lem:continuousSystem-isTrajectoryOn-ae-deriv-eq-lieDerivative"
   (title := "Derivative along a trajectory on a segment")
   (latexEnv := "lemma")
   (statement := /-- Let $x$ be a trajectory on $[a, b]$
     (\cref{def:continuousSystem-isTrajectoryOn}) and $V$ differentiable at $(t, x(t))$ for almost
     every $t \in (a, b)$.  Then for almost every $t \in (a, b)$ the derivative of
-    $\tau \mapsto V(\tau, x(\tau))$ at $t$ is $\dot V(t, x(t), u(t))$
+    $\tau \mapsto V(\tau, x(\tau))$ at $t$ is $\dot V(t, x(t))$
     (\cref{def:continuousSystem-lieDerivative}). -/)
   (proof := /-- \cref{lem:continuousSystem-isTrajectoryOn-ae-hasDerivAt-lieDerivative}; the
     interior of $[a, b]$ is $(a, b)$. -/)]
-lemma IsTrajectoryOn.ae_deriv_eq_lieDerivative (hx : s.IsTrajectoryOn u x (Icc a b))
+lemma IsTrajectoryOn.ae_deriv_eq_lieDerivative (hx : s.IsTrajectoryOn x (Icc a b))
     (hVd : ∀ᵐ t, t ∈ Ioo a b → DifferentiableAt ℝ (Function.uncurry V) (t, x t)) :
-    ∀ᵐ t, t ∈ Ioo a b → deriv (fun τ => V τ (x τ)) t = s.lieDerivative V t (x t) (u t) := by
+    ∀ᵐ t, t ∈ Ioo a b → deriv (fun τ => V τ (x τ)) t = s.lieDerivative V t (x t) := by
   filter_upwards [hx.ae_hasDerivAt_lieDerivative (V := V), hVd] with t ht hVt hmem
   exact (ht (by rwa [interior_Icc]) (hVt hmem)).deriv
 
@@ -1009,7 +1126,7 @@ lemma IsTrajectoryOn.ae_deriv_eq_lieDerivative (hx : s.IsTrajectoryOn u x (Icc a
     (\cref{lem:continuousSystem-isTrajectoryOn-absolutelyContinuousOnInterval},
     \cref{lem:absolutelyContinuousOnInterval-graph}); apply
     \cref{lem:locallyLipschitzOn-comp-absolutelyContinuousOnInterval}. -/)]
-lemma IsTrajectoryOn.absolutelyContinuousOnInterval_comp (hx : s.IsTrajectoryOn u x (Icc a b))
+lemma IsTrajectoryOn.absolutelyContinuousOnInterval_comp (hx : s.IsTrajectoryOn x (Icc a b))
     (hab : a ≤ b) (hV : LocallyLipschitzOn S (Function.uncurry V))
     (hxS : ∀ t ∈ Icc a b, (t, x t) ∈ S) :
     AbsolutelyContinuousOnInterval (fun t => V t (x t)) a b :=
@@ -1024,7 +1141,7 @@ at most `h t` at almost every time of `(a, b)`, then `V` increases by at most `�
   (statement := /-- Let $x$ be a trajectory on $[a, b]$
     (\cref{def:continuousSystem-isTrajectoryOn}), $a \le b$, and $V$ locally Lipschitz on a set
     containing $\{(t, x(t)) : t \in [a, b]\}$ and differentiable at $(t, x(t))$ for
-    almost every $t \in (a, b)$.  If $\dot V(t, x(t), u(t)) \le h(t)$
+    almost every $t \in (a, b)$.  If $\dot V(t, x(t)) \le h(t)$
     (\cref{def:continuousSystem-lieDerivative}) for almost every $t \in (a, b)$, with $h$
     integrable, then
     \[
@@ -1032,15 +1149,15 @@ at most `h t` at almost every time of `(a, b)`, then `V` increases by at most `�
     \] -/)
   (proof := /-- $t \mapsto V(t, x(t))$ is absolutely continuous
     (\cref{lem:continuousSystem-isTrajectoryOn-absolutelyContinuousOnInterval-comp}) with
-    derivative $\dot V(t, x(t), u(t))$ almost everywhere
+    derivative $\dot V(t, x(t))$ almost everywhere
     (\cref{lem:continuousSystem-isTrajectoryOn-ae-deriv-eq-lieDerivative}); apply
     \cref{lem:absolutelyContinuousOnInterval-sub-le-integral-of-deriv-le}. -/)]
-lemma IsTrajectoryOn.sub_le_integral_of_lieDerivative_le (hx : s.IsTrajectoryOn u x (Icc a b))
+lemma IsTrajectoryOn.sub_le_integral_of_lieDerivative_le (hx : s.IsTrajectoryOn x (Icc a b))
     (hab : a ≤ b) (hV : LocallyLipschitzOn S (Function.uncurry V))
     (hxS : ∀ t ∈ Icc a b, (t, x t) ∈ S)
     (hVd : ∀ᵐ t, t ∈ Ioo a b → DifferentiableAt ℝ (Function.uncurry V) (t, x t)) {h : ℝ → ℝ}
     (hh : IntervalIntegrable h volume a b)
-    (h_le : ∀ᵐ t, t ∈ Ioo a b → s.lieDerivative V t (x t) (u t) ≤ h t) :
+    (h_le : ∀ᵐ t, t ∈ Ioo a b → s.lieDerivative V t (x t) ≤ h t) :
     V b (x b) - V a (x a) ≤ ∫ t in a..b, h t := by
   refine (hx.absolutelyContinuousOnInterval_comp hab hV hxS).sub_le_integral_of_deriv_le hab hh ?_
   filter_upwards [hx.ae_deriv_eq_lieDerivative hVd, h_le] with t ht hle hmem
@@ -1056,15 +1173,15 @@ nonpositive at almost every time of `(a, b)`, then `V` does not increase along t
     (\cref{def:continuousSystem-isTrajectoryOn}) and $V$ locally Lipschitz on a set containing
     $\{(t, x(t)) : t \in [a, b]\}$ and differentiable at $(t, x(t))$ for almost every
     $t \in (a, b)$.  If
-    $\dot V(t, x(t), u(t)) \le 0$ (\cref{def:continuousSystem-lieDerivative}) for almost every
+    $\dot V(t, x(t)) \le 0$ (\cref{def:continuousSystem-lieDerivative}) for almost every
     $t \in (a, b)$, then $t \mapsto V(t, x(t))$ is nonincreasing on $[a, b]$. -/)
   (proof := /-- As in
     \cref{lem:continuousSystem-isTrajectoryOn-sub-le-integral-of-lieDerivative-le},
     with \cref{lem:absolutelyContinuousOnInterval-antitoneOn-of-deriv-nonpos}. -/)]
-lemma IsTrajectoryOn.antitoneOn_of_lieDerivative_nonpos (hx : s.IsTrajectoryOn u x (Icc a b))
+lemma IsTrajectoryOn.antitoneOn_of_lieDerivative_nonpos (hx : s.IsTrajectoryOn x (Icc a b))
     (hV : LocallyLipschitzOn S (Function.uncurry V)) (hxS : ∀ t ∈ Icc a b, (t, x t) ∈ S)
     (hVd : ∀ᵐ t, t ∈ Ioo a b → DifferentiableAt ℝ (Function.uncurry V) (t, x t))
-    (h_nonpos : ∀ᵐ t, t ∈ Ioo a b → s.lieDerivative V t (x t) (u t) ≤ 0) :
+    (h_nonpos : ∀ᵐ t, t ∈ Ioo a b → s.lieDerivative V t (x t) ≤ 0) :
     AntitoneOn (fun t => V t (x t)) (Icc a b) := by
   rcases lt_or_ge b a with hba | hab
   · exact fun _ hs _ _ _ => absurd (hs.1.trans hs.2) (not_le.2 hba)
@@ -1082,16 +1199,16 @@ trajectory on `[a, b]`. -/
     (\cref{def:continuousSystem-isTrajectoryOn}) and $V$ locally Lipschitz on a set containing
     $\{(t, x(t)) : t \in [a, b]\}$ and differentiable at $(t, x(t))$ for almost every
     $t \in (a, b)$.  If
-    $\dot V(t, x(t), u(t)) \le 0$ (\cref{def:continuousSystem-lieDerivative}) for almost every
+    $\dot V(t, x(t)) \le 0$ (\cref{def:continuousSystem-lieDerivative}) for almost every
     $t \in (a, b)$ with $V(t, x(t)) > \eta$, then
     $V(t, x(t)) \le \max\{V(a, x(a)), \eta\}$ for all $t \in [a, b]$. -/)
   (proof := /-- As in
     \cref{lem:continuousSystem-isTrajectoryOn-sub-le-integral-of-lieDerivative-le},
     with \cref{lem:absolutelyContinuousOnInterval-le-max-of-deriv-nonpos}. -/)]
-lemma IsTrajectoryOn.le_max_of_lieDerivative_nonpos (hx : s.IsTrajectoryOn u x (Icc a b))
+lemma IsTrajectoryOn.le_max_of_lieDerivative_nonpos (hx : s.IsTrajectoryOn x (Icc a b))
     (hV : LocallyLipschitzOn S (Function.uncurry V)) (hxS : ∀ t ∈ Icc a b, (t, x t) ∈ S)
     (hVd : ∀ᵐ t, t ∈ Ioo a b → DifferentiableAt ℝ (Function.uncurry V) (t, x t)) {η : ℝ}
-    (h_dec : ∀ᵐ t, t ∈ Ioo a b → η < V t (x t) → s.lieDerivative V t (x t) (u t) ≤ 0) :
+    (h_dec : ∀ᵐ t, t ∈ Ioo a b → η < V t (x t) → s.lieDerivative V t (x t) ≤ 0) :
     ∀ t ∈ Icc a b, V t (x t) ≤ max (V a (x a)) η := by
   intro t ht
   refine (hx.absolutelyContinuousOnInterval_comp (ht.1.trans ht.2) hV hxS
@@ -1108,16 +1225,16 @@ lemma IsTrajectoryOn.le_max_of_lieDerivative_nonpos (hx : s.IsTrajectoryOn u x (
   (statement := /-- Let $x$ be a trajectory on $[a, b]$
     (\cref{def:continuousSystem-isTrajectoryOn}), $V$ locally Lipschitz on a set containing
     $\{(t, x(t)) : t \in [a, b]\}$ and differentiable at $(t, x(t))$ for almost every
-    $t \in (a, b)$, and $c \in \mathbb{R}$.  If $\dot V(t, x(t), u(t)) \le -c\, V(t, x(t))$
+    $t \in (a, b)$, and $c \in \mathbb{R}$.  If $\dot V(t, x(t)) \le -c\, V(t, x(t))$
     (\cref{def:continuousSystem-lieDerivative}) for almost every $t \in (a, b)$, then
     $V(t, x(t)) \le V(a, x(a))\, e^{-c(t - a)}$ for all $t \in [a, b]$. -/)
   (proof := /-- As in
     \cref{lem:continuousSystem-isTrajectoryOn-sub-le-integral-of-lieDerivative-le},
     with \cref{lem:absolutelyContinuousOnInterval-le-mul-exp-of-deriv-le}. -/)]
-lemma IsTrajectoryOn.le_mul_exp_of_lieDerivative_le (hx : s.IsTrajectoryOn u x (Icc a b))
+lemma IsTrajectoryOn.le_mul_exp_of_lieDerivative_le (hx : s.IsTrajectoryOn x (Icc a b))
     (hV : LocallyLipschitzOn S (Function.uncurry V)) (hxS : ∀ t ∈ Icc a b, (t, x t) ∈ S)
     (hVd : ∀ᵐ t, t ∈ Ioo a b → DifferentiableAt ℝ (Function.uncurry V) (t, x t)) {c : ℝ}
-    (h_rate : ∀ᵐ t, t ∈ Ioo a b → s.lieDerivative V t (x t) (u t) ≤ -c * V t (x t)) :
+    (h_rate : ∀ᵐ t, t ∈ Ioo a b → s.lieDerivative V t (x t) ≤ -c * V t (x t)) :
     ∀ t ∈ Icc a b, V t (x t) ≤ V a (x a) * Real.exp (-c * (t - a)) := by
   intro t ht
   refine (hx.absolutelyContinuousOnInterval_comp (ht.1.trans ht.2) hV hxS
@@ -1126,7 +1243,7 @@ lemma IsTrajectoryOn.le_mul_exp_of_lieDerivative_le (hx : s.IsTrajectoryOn u x (
   exact (ht hmem).trans_le (hle hmem)
 
 /-- **Integrated Lyapunov inequality, time-invariant form.**  For `V : E → ℝ` locally Lipschitz on
-a set containing the trajectory, a bound `DV(x(t)) F(t, x(t), u(t)) ≤ h t` at almost every time of
+a set containing the trajectory, a bound `DV(x(t)) F(t, x(t)) ≤ h t` at almost every time of
 `(a, b)` integrates to `V(x(b)) - V(x(a)) ≤ ∫ₐᵇ h`. -/
 @[blueprint "lem:continuousSystem-isTrajectoryOn-sub-le-integral-of-fderiv-le"
   (title := "Integrated Lyapunov inequality, time-invariant function")
@@ -1134,7 +1251,7 @@ a set containing the trajectory, a bound `DV(x(t)) F(t, x(t), u(t)) ≤ h t` at 
   (statement := /-- Let $x$ be a trajectory on $[a, b]$
     (\cref{def:continuousSystem-isTrajectoryOn}), $a \le b$, with values in $D$ on $[a, b]$, and
     $V : E \to \mathbb{R}$ locally Lipschitz on $D$ and differentiable at $x(t)$ for almost every
-    $t \in (a, b)$.  If $DV(x(t))\, F(t, x(t), u(t)) \le h(t)$ for almost every $t \in (a, b)$,
+    $t \in (a, b)$.  If $DV(x(t))\, F(t, x(t)) \le h(t)$ for almost every $t \in (a, b)$,
     with $h$ integrable, then
     \[
       V(x(b)) - V(x(a)) \le \int_a^b h(t)\,\mathrm{d}t.
@@ -1142,12 +1259,12 @@ a set containing the trajectory, a bound `DV(x(t)) F(t, x(t), u(t)) ≤ h t` at 
   (proof := /-- \cref{lem:continuousSystem-isTrajectoryOn-sub-le-integral-of-lieDerivative-le}
     for $(t, x) \mapsto V(x)$, which is locally Lipschitz
     (\cref{lem:locallyLipschitzOn-comp-snd}) and whose derivative along the system is
-    $DV(x)\, F(t, x, u)$ (\cref{lem:lieDerivative-const}). -/)]
+    $DV(x)\, F(t, x)$ (\cref{lem:lieDerivative-const}). -/)]
 lemma IsTrajectoryOn.sub_le_integral_of_fderiv_le {V : E → ℝ} {D : Set E}
-    (hx : s.IsTrajectoryOn u x (Icc a b)) (hab : a ≤ b) (hV : LocallyLipschitzOn D V)
+    (hx : s.IsTrajectoryOn x (Icc a b)) (hab : a ≤ b) (hV : LocallyLipschitzOn D V)
     (hxD : ∀ t ∈ Icc a b, x t ∈ D) (hVd : ∀ᵐ t, t ∈ Ioo a b → DifferentiableAt ℝ V (x t))
     {h : ℝ → ℝ} (hh : IntervalIntegrable h volume a b)
-    (h_le : ∀ᵐ t, t ∈ Ioo a b → fderiv ℝ V (x t) (s.vectorField u t (x t)) ≤ h t) :
+    (h_le : ∀ᵐ t, t ∈ Ioo a b → fderiv ℝ V (x t) (s.vectorField t (x t)) ≤ h t) :
     V (x b) - V (x a) ≤ ∫ t in a..b, h t :=
   hx.sub_le_integral_of_lieDerivative_le (V := fun _ => V) hab hV.comp_snd hxD
     (hVd.mono fun t ht hmem => (ht hmem).comp (t, x t) differentiableAt_snd) hh (by
@@ -1155,7 +1272,7 @@ lemma IsTrajectoryOn.sub_le_integral_of_fderiv_le {V : E → ℝ} {D : Set E}
       exact (lieDerivative_const (hVt hmem)).trans_le (hle hmem))
 
 /-- **Nonpositive derivative along a trajectory, time-invariant form.**  For `V : E → ℝ` locally
-Lipschitz on a set containing the trajectory, if `DV(x(t)) F(t, x(t), u(t)) ≤ 0` at almost every
+Lipschitz on a set containing the trajectory, if `DV(x(t)) F(t, x(t)) ≤ 0` at almost every
 time of `(a, b)`, then `V` does not increase along the trajectory on `[a, b]`. -/
 @[blueprint "lem:continuousSystem-isTrajectoryOn-antitoneOn-of-fderiv-nonpos"
   (title := "Nonpositive derivative along a trajectory, time-invariant function")
@@ -1163,15 +1280,15 @@ time of `(a, b)`, then `V` does not increase along the trajectory on `[a, b]`. -
   (statement := /-- Let $x$ be a trajectory on $[a, b]$
     (\cref{def:continuousSystem-isTrajectoryOn}) with values in $D$ on $[a, b]$, and
     $V : E \to \mathbb{R}$ locally Lipschitz on $D$ and differentiable at $x(t)$ for almost every
-    $t \in (a, b)$.  If $DV(x(t))\, F(t, x(t), u(t)) \le 0$ for almost every $t \in (a, b)$,
+    $t \in (a, b)$.  If $DV(x(t))\, F(t, x(t)) \le 0$ for almost every $t \in (a, b)$,
     then $t \mapsto V(x(t))$ is nonincreasing on $[a, b]$. -/)
   (proof := /-- \cref{lem:continuousSystem-isTrajectoryOn-antitoneOn-of-lieDerivative-nonpos}
     for $(t, x) \mapsto V(x)$, as in
     \cref{lem:continuousSystem-isTrajectoryOn-sub-le-integral-of-fderiv-le}. -/)]
 lemma IsTrajectoryOn.antitoneOn_of_fderiv_nonpos {V : E → ℝ} {D : Set E}
-    (hx : s.IsTrajectoryOn u x (Icc a b)) (hV : LocallyLipschitzOn D V)
+    (hx : s.IsTrajectoryOn x (Icc a b)) (hV : LocallyLipschitzOn D V)
     (hxD : ∀ t ∈ Icc a b, x t ∈ D) (hVd : ∀ᵐ t, t ∈ Ioo a b → DifferentiableAt ℝ V (x t))
-    (h_nonpos : ∀ᵐ t, t ∈ Ioo a b → fderiv ℝ V (x t) (s.vectorField u t (x t)) ≤ 0) :
+    (h_nonpos : ∀ᵐ t, t ∈ Ioo a b → fderiv ℝ V (x t) (s.vectorField t (x t)) ≤ 0) :
     AntitoneOn (fun t => V (x t)) (Icc a b) :=
   hx.antitoneOn_of_lieDerivative_nonpos (V := fun _ => V) hV.comp_snd hxD
     (hVd.mono fun t ht hmem => (ht hmem).comp (t, x t) differentiableAt_snd) (by
@@ -1194,30 +1311,30 @@ Forward completeness is kept apart from the notions that need it.  Statements ab
 time would be silently left out of them. -/
 @[blueprint "def:continuousSystem-isForwardCompleteOn"
   (title := "Forward completeness from a set")
-  (statement := /-- A continuous-time system is \emph{forward complete} from a set $S$ at time
-    $t_0$ under the input $u$ when every trajectory on a segment $[t_0, t_1]$
+  (statement := /-- A system with no controls is \emph{forward complete} from a set $S$ at time
+    $t_0$ when every trajectory on a segment $[t_0, t_1]$
     (\cref{def:continuousSystem-isTrajectoryOn}) with $x(t_0) \in S$ agrees on that segment with
     a trajectory on $[t_0, \infty)$. -/)]
-def IsForwardCompleteOn (s : ContinuousSystem E U Y) (u : ℝ → U) (t₀ : ℝ) (S : Set E) : Prop :=
-  ∀ (t₁ : ℝ) (x : ℝ → E), t₀ ≤ t₁ → s.IsTrajectoryOn u x (Set.Icc t₀ t₁) → x t₀ ∈ S →
-    ∃ y : ℝ → E, s.IsTrajectoryOn u y (Set.Ici t₀) ∧ Set.EqOn y x (Set.Icc t₀ t₁)
+def IsForwardCompleteOn (s : ContinuousSystem E Unit) (t₀ : ℝ) (S : Set E) : Prop :=
+  ∀ (t₁ : ℝ) (x : ℝ → E), t₀ ≤ t₁ → s.IsTrajectoryOn x (Set.Icc t₀ t₁) → x t₀ ∈ S →
+    ∃ y : ℝ → E, s.IsTrajectoryOn y (Set.Ici t₀) ∧ Set.EqOn y x (Set.Icc t₀ t₁)
 
 /-- Every solution segment, from any initial time and state, extends to a solution on
 `[t₀, ∞)`. -/
 @[blueprint "def:continuousSystem-isForwardComplete"
   (title := "Forward completeness")
-  (statement := /-- A continuous-time system is \emph{forward complete} under the input $u$ when
-    it is forward complete (\cref{def:continuousSystem-isForwardCompleteOn}) from every state at
-    every initial time. -/)]
-def IsForwardComplete (s : ContinuousSystem E U Y) (u : ℝ → U) : Prop :=
-  ∀ t₀ : ℝ, s.IsForwardCompleteOn u t₀ Set.univ
+  (statement := /-- A system with no controls is \emph{forward complete} when it is forward
+    complete (\cref{def:continuousSystem-isForwardCompleteOn}) from every state at every initial
+    time. -/)]
+def IsForwardComplete (s : ContinuousSystem E Unit) : Prop :=
+  ∀ t₀ : ℝ, s.IsForwardCompleteOn t₀ Set.univ
 
 /-- **Solutions from a forward complete set exist for all forward time**: if the system is
 forward complete from `S` at time `t₀`, from every `p ∈ S` there is a trajectory on `[t₀, ∞)`. -/
 @[blueprint "lem:continuousSystem-isForwardCompleteOn-exists-isTrajectoryOn"
   (title := "Solutions from a forward complete set exist for all forward time")
   (latexEnv := "lemma")
-  (statement := /-- If the system is forward complete from $S$ at time $t_0$ under $u$
+  (statement := /-- If the system is forward complete from $S$ at time $t_0$
     (\cref{def:continuousSystem-isForwardCompleteOn}), then for every $p \in S$ there is a
     trajectory $y$ on $[t_0, \infty)$ (\cref{def:continuousSystem-isTrajectoryOn}) with
     $y(t_0) = p$. -/)
@@ -1225,9 +1342,9 @@ forward complete from `S` at time `t₀`, from every `p ∈ S` there is a trajec
     (\cref{lem:continuousSystem-isTrajectoryOn-of-subsingleton}); forward completeness extends
     it to $[t_0, \infty)$. -/)]
 lemma IsForwardCompleteOn.exists_isTrajectoryOn {t₀ : ℝ} {S : Set E} {p : E}
-    (h : s.IsForwardCompleteOn u t₀ S)
+    (h : s.IsForwardCompleteOn t₀ S)
     (hp : p ∈ S) :
-    ∃ y : ℝ → E, s.IsTrajectoryOn u y (Set.Ici t₀) ∧ y t₀ = p := by
+    ∃ y : ℝ → E, s.IsTrajectoryOn y (Set.Ici t₀) ∧ y t₀ = p := by
   obtain ⟨y, hy, hyp⟩ := h t₀ (fun _ => p) le_rfl
     (isTrajectoryOn_of_subsingleton (Set.subsingleton_Icc_of_ge le_rfl)) hp
   exact ⟨y, hy, hyp ⟨le_rfl, le_rfl⟩⟩
@@ -1239,13 +1356,13 @@ This is the uniqueness that a vector field locally Lipschitz on an open set `D` 
 `HasUniqueSolutions` is the case `D = univ`. -/
 @[blueprint "def:continuousSystem-hasUniqueSolutionsOn"
   (title := "Uniqueness of solutions on a region")
-  (statement := /-- A continuous-time system has \emph{unique solutions} in a set $D$ under the
-    input $u$ when any two trajectories on a segment $[t_0, t_1]$
+  (statement := /-- A system with no controls has \emph{unique solutions} in a set $D$ when any
+    two trajectories on a segment $[t_0, t_1]$
     (\cref{def:continuousSystem-isTrajectoryOn}) that stay in $D$ and agree at $t_0$ agree on
     all of $[t_0, t_1]$. -/)]
-def HasUniqueSolutionsOn (s : ContinuousSystem E U Y) (u : ℝ → U) (D : Set E) : Prop :=
-  ∀ (t₀ t₁ : ℝ) (x y : ℝ → E), s.IsTrajectoryOn u x (Set.Icc t₀ t₁) →
-    s.IsTrajectoryOn u y (Set.Icc t₀ t₁) → Set.MapsTo x (Set.Icc t₀ t₁) D →
+def HasUniqueSolutionsOn (s : ContinuousSystem E Unit) (D : Set E) : Prop :=
+  ∀ (t₀ t₁ : ℝ) (x y : ℝ → E), s.IsTrajectoryOn x (Set.Icc t₀ t₁) →
+    s.IsTrajectoryOn y (Set.Icc t₀ t₁) → Set.MapsTo x (Set.Icc t₀ t₁) D →
     Set.MapsTo y (Set.Icc t₀ t₁) D → x t₀ = y t₀ → Set.EqOn x y (Set.Icc t₀ t₁)
 
 /-- Solutions are *unique* forward in time: two solution segments on `[t₀, t₁]` that agree at
@@ -1256,19 +1373,18 @@ uniqueness: theorems that use it assume it.  Uniqueness is among all trajectorie
 not: for a continuous field, a classical solution is then unique among all trajectories. -/
 @[blueprint "def:continuousSystem-hasUniqueSolutions"
   (title := "Uniqueness of solutions")
-  (statement := /-- A continuous-time system has \emph{unique solutions} under the input $u$
-    when it has unique solutions on all of $E$
-    (\cref{def:continuousSystem-hasUniqueSolutionsOn}). -/)]
-abbrev HasUniqueSolutions (s : ContinuousSystem E U Y) (u : ℝ → U) : Prop :=
-  s.HasUniqueSolutionsOn u Set.univ
+  (statement := /-- A system with no controls has \emph{unique solutions} when it has unique
+    solutions on all of $E$ (\cref{def:continuousSystem-hasUniqueSolutionsOn}). -/)]
+abbrev HasUniqueSolutions (s : ContinuousSystem E Unit) : Prop :=
+  s.HasUniqueSolutionsOn Set.univ
 
-/-- **Grönwall separation of trajectories, with a time-varying rate.**  If `x ↦ F(t, x, u(t))` is
+/-- **Grönwall separation of trajectories, with a time-varying rate.**  If `x ↦ F(t, x)` is
 `K(t)`-Lipschitz on a set `S` for every `t ∈ (t₀, t₁)`, with `K` integrable on `[t₀, t₁]`, two
 trajectories on `[t₀, t₁]` that stay in `S` satisfy
 `‖x(t) - y(t)‖ ≤ ‖x(t₀) - y(t₀)‖ exp (∫ K)`, the integral running from `t₀` to `t`. -/
 @[blueprint "thm:continuousSystem-isTrajectoryOn-dist-le-mul-exp-integral"
   (title := "Grönwall separation of trajectories with a time-varying rate")
-  (statement := /-- Let $K$ be integrable on $[t_0, t_1]$ and $x \mapsto F(t, x, u(t))$ be
+  (statement := /-- Let $K$ be integrable on $[t_0, t_1]$ and $x \mapsto F(t, x)$ be
     $K(t)$-Lipschitz on a set $S$ for every $t \in (t_0, t_1)$.  If $x, y$ are trajectories on
     $[t_0, t_1]$ (\cref{def:continuousSystem-isTrajectoryOn}) that stay in $S$, then
     \[
@@ -1282,8 +1398,8 @@ trajectories on `[t₀, t₁]` that stay in `S` satisfy
     \cref{thm:isIntegralSolution-norm-sub-le-mul-exp-integral}. -/)]
 theorem IsTrajectoryOn.dist_le_mul_exp_integral {K : ℝ → NNReal} {t₀ t₁ : ℝ} {S : Set E}
     (hK : IntervalIntegrable (fun t => (K t : ℝ)) volume t₀ t₁)
-    (hx : s.IsTrajectoryOn u x (Icc t₀ t₁)) (hy : s.IsTrajectoryOn u y (Icc t₀ t₁))
-    (hL : ∀ t ∈ Ioo t₀ t₁, LipschitzOnWith (K t) (s.vectorField u t) S)
+    (hx : s.IsTrajectoryOn x (Icc t₀ t₁)) (hy : s.IsTrajectoryOn y (Icc t₀ t₁))
+    (hL : ∀ t ∈ Ioo t₀ t₁, LipschitzOnWith (K t) (s.vectorField t) S)
     (hxS : MapsTo x (Icc t₀ t₁) S) (hyS : MapsTo y (Icc t₀ t₁) S) :
     ∀ t ∈ Icc t₀ t₁, dist (x t) (y t) ≤ dist (x t₀) (y t₀) * Real.exp (∫ τ in t₀..t, K τ) := by
   intro t ht
@@ -1294,7 +1410,7 @@ theorem IsTrajectoryOn.dist_le_mul_exp_integral {K : ℝ → NNReal} {t₀ t₁ 
     (fun r hr => (hL r hr).norm_sub_le (hxS (Ioo_subset_Icc_self hr))
       (hyS (Ioo_subset_Icc_self hr))) t ht
 
-/-- **Grönwall separation of trajectories.**  If `x ↦ F(t, x, u(t))` is `K`-Lipschitz on a set
+/-- **Grönwall separation of trajectories.**  If `x ↦ F(t, x)` is `K`-Lipschitz on a set
 `S` for every `t ∈ (t₀, t₁)`, two trajectories on `[t₀, t₁]` that stay in `S` separate at most
 exponentially: `‖x(t) - y(t)‖ ≤ ‖x(t₀) - y(t₀)‖ e^{K(t - t₀)}`.  No regularity in time is
 assumed; `S = univ` is the globally Lipschitz case.
@@ -1303,7 +1419,7 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), continuous dependence on initi
 the unperturbed case. -/
 @[blueprint "thm:continuousSystem-isTrajectoryOn-dist-le-mul-exp"
   (title := "Grönwall separation of trajectories")
-  (statement := /-- If $x \mapsto F(t, x, u(t))$ is $K$-Lipschitz on a set $S$ for every
+  (statement := /-- If $x \mapsto F(t, x)$ is $K$-Lipschitz on a set $S$ for every
     $t \in (t_0, t_1)$ and $x, y$ are trajectories on $[t_0, t_1]$
     (\cref{def:continuousSystem-isTrajectoryOn}) that stay in $S$, then
     \[
@@ -1315,8 +1431,8 @@ the unperturbed case. -/
   (proof := /-- \cref{thm:continuousSystem-isTrajectoryOn-dist-le-mul-exp-integral} with a constant
     rate. -/)]
 theorem IsTrajectoryOn.dist_le_mul_exp {K : NNReal} {t₀ t₁ : ℝ} {S : Set E}
-    (hx : s.IsTrajectoryOn u x (Icc t₀ t₁)) (hy : s.IsTrajectoryOn u y (Icc t₀ t₁))
-    (hL : ∀ t ∈ Ioo t₀ t₁, LipschitzOnWith K (s.vectorField u t) S)
+    (hx : s.IsTrajectoryOn x (Icc t₀ t₁)) (hy : s.IsTrajectoryOn y (Icc t₀ t₁))
+    (hL : ∀ t ∈ Ioo t₀ t₁, LipschitzOnWith K (s.vectorField t) S)
     (hxS : MapsTo x (Icc t₀ t₁) S) (hyS : MapsTo y (Icc t₀ t₁) S) :
     ∀ t ∈ Icc t₀ t₁, dist (x t) (y t) ≤ dist (x t₀) (y t₀) * Real.exp (K * (t - t₀)) :=
   fun t ht => by
@@ -1324,7 +1440,7 @@ theorem IsTrajectoryOn.dist_le_mul_exp {K : NNReal} {t₀ t₁ : ℝ} {S : Set E
       hx.dist_le_mul_exp_integral (K := fun _ => K) intervalIntegrable_const hy hL hxS hyS t ht
 
 /-- **Locally Lipschitz systems have unique solutions on a region.**  If every point of `D` has a
-neighbourhood within `D` on which `x ↦ F(t, x, u(t))` is Lipschitz, with a constant uniform in
+neighbourhood within `D` on which `x ↦ F(t, x)` is Lipschitz, with a constant uniform in
 `t`, solutions are unique in `D`.  `D` need not be open.
 
 For a time-invariant field `f`, the hypothesis is exactly `LocallyLipschitzOn D f`.  The constant
@@ -1333,8 +1449,8 @@ be integrable along a trajectory, as Grönwall's inequality requires. -/
 @[blueprint "thm:continuousSystem-hasUniqueSolutionsOn-of-locallyLipschitzOn"
   (title := "Locally Lipschitz systems have unique solutions on a region")
   (statement := /-- If every $p \in D$ has a neighbourhood $V$ within $D$ and a constant $K$ such
-    that $x \mapsto F(t, x, u(t))$ is $K$-Lipschitz on $V$ for every $t$, the system has unique
-    solutions in $D$ under $u$ (\cref{def:continuousSystem-hasUniqueSolutionsOn}). -/)
+    that $x \mapsto F(t, x)$ is $K$-Lipschitz on $V$ for every $t$, the system has unique
+    solutions in $D$ (\cref{def:continuousSystem-hasUniqueSolutionsOn}). -/)
   (proof := /-- Let $x, y$ be trajectories on $[t_0, t_1]$ that stay in $D$ and agree at $t_0$.
     The set of times in $[t_0, t_1]$ at which they agree contains $t_0$ and is closed, since
     trajectories are continuous.  Let $\tau < t_1$ be such a time, $p = x(\tau) = y(\tau)$, and
@@ -1344,8 +1460,8 @@ be integrable along a trajectory, as Grönwall's inequality requires. -/
     the set contains a right neighbourhood of each of its points below $t_1$, and is all of
     $[t_0, t_1]$. -/)]
 theorem hasUniqueSolutionsOn_of_locallyLipschitzOn {D : Set E}
-    (hL : ∀ x ∈ D, ∃ K : NNReal, ∃ V ∈ 𝓝[D] x, ∀ t, LipschitzOnWith K (s.vectorField u t) V) :
-    s.HasUniqueSolutionsOn u D := by
+    (hL : ∀ x ∈ D, ∃ K : NNReal, ∃ V ∈ 𝓝[D] x, ∀ t, LipschitzOnWith K (s.vectorField t) V) :
+    s.HasUniqueSolutionsOn D := by
   intro t₀ t₁ x y hx hy hxD hyD h₀
   have hxc := hx.continuousOn ordConnected_Icc
   have hyc := hy.continuousOn ordConnected_Icc
@@ -1369,72 +1485,61 @@ theorem hasUniqueSolutionsOn_of_locallyLipschitzOn {D : Set E}
     (fun t _ => hKV t) (fun r hr => (hb hr).2.1) (fun r hr => (hb hr).2.2) r
     (Ioo_subset_Icc_self hr)
 
-omit [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E] in
-/-- A time-invariant field: if `F(t, x, u(t)) = f(x)` for all `t` and `x`, the field at every
-time is `f`. -/
-lemma vectorField_eq_of_timeInvariant {f : E → E} (hF : ∀ t x, s.F t x (u t) = f x)
-    (t : ℝ) : s.vectorField u t = f :=
-  funext (hF t)
-
 omit [NormedSpace ℝ E] [CompleteSpace E] in
-/-- **A continuous time-invariant field is jointly continuous**: if `F(t, x, u(t)) = f(x)` for all
-`t` and `x` and `f` is continuous, then `(t, x) ↦ F(t, x, u(t))` is continuous. -/
-@[blueprint "lem:continuousSystem-continuous-uncurry-vectorField-of-timeInvariant"
+/-- **A continuous time-invariant field is jointly continuous**: if `f` is continuous, the field
+`(t, x) ↦ f(x)` of the system `ẋ = f(x)` is continuous. -/
+@[blueprint "lem:continuousSystem-continuous-uncurry-vectorField-of-autonomousTI"
   (title := "A continuous time-invariant field is jointly continuous")
   (latexEnv := "lemma")
-  (statement := /-- If $F(t, x, u(t)) = f(x)$ for all $t$ and $x$, and $f$ is continuous, then
-    the vector field $(t, x) \mapsto F(t, x, u(t))$ (\cref{def:continuousSystem-vectorField}) is
-    continuous. -/)
+  (statement := /-- If $f$ is continuous, the vector field $(t, x) \mapsto f(x)$
+    (\cref{def:continuousSystem-vectorField}) of the system $\dot x = f(x)$
+    (\cref{def:continuousSystem-autonomousTI}) is continuous. -/)
   (proof := /-- It is $f$ composed with the projection $(t, x) \mapsto x$. -/)]
-lemma continuous_uncurry_vectorField_of_timeInvariant {f : E → E}
-    (hF : ∀ t x, s.F t x (u t) = f x)
-    (hf : Continuous f) :
-    Continuous (Function.uncurry (s.vectorField u)) :=
-  (continuous_congr fun q : ℝ × E => (hF q.1 q.2).symm).1 (hf.comp continuous_snd)
+lemma continuous_uncurry_vectorField_of_autonomousTI {f : E → E} (hf : Continuous f) :
+    Continuous (Function.uncurry (autonomousTI f).vectorField) := by
+  rw [autonomousTI_eq_autonomousTV, vectorField_autonomousTV]
+  change Continuous fun q : ℝ × E => f q.2
+  exact hf.comp continuous_snd
 
-/-- **Time-invariant locally Lipschitz systems have unique solutions on a region.**  If the
-field under `u` is a fixed `f`, `F(t, x, u(t)) = f(x)`, and `f` is locally Lipschitz on `D`,
-solutions are unique in `D`.  `D` need not be open. -/
-@[blueprint "lem:continuousSystem-hasUniqueSolutionsOn-of-locallyLipschitzOn-timeInvariant"
+/-- **Time-invariant locally Lipschitz systems have unique solutions on a region.**  If `f` is
+locally Lipschitz on `D`, solutions of `ẋ = f(x)` are unique in `D`.  `D` need not be open. -/
+@[blueprint "lem:continuousSystem-hasUniqueSolutionsOn-of-locallyLipschitzOn-autonomousTI"
   (title := "Time-invariant locally Lipschitz systems have unique solutions on a region")
   (latexEnv := "lemma")
-  (statement := /-- If $F(t, x, u(t)) = f(x)$ for all $t$ and $x$, and $f$ is locally Lipschitz
-    on $D$, the system has unique solutions in $D$ under $u$
+  (statement := /-- If $f$ is locally Lipschitz on $D$, the system $\dot x = f(x)$
+    (\cref{def:continuousSystem-autonomousTI}) has unique solutions in $D$
     (\cref{def:continuousSystem-hasUniqueSolutionsOn}). -/)
   (proof := /-- The field does not depend on $t$, so the Lipschitz constant of $f$ near a point is
     uniform in $t$: this is
     \cref{thm:continuousSystem-hasUniqueSolutionsOn-of-locallyLipschitzOn}. -/)]
-theorem hasUniqueSolutionsOn_of_locallyLipschitzOn_timeInvariant
+theorem hasUniqueSolutionsOn_of_locallyLipschitzOn_autonomousTI
     {f : E → E}
     {D : Set E}
-    (hF : ∀ t x, s.F t x (u t) = f x)
     (hf : LocallyLipschitzOn D f) :
-    s.HasUniqueSolutionsOn u D :=
+    (autonomousTI f).HasUniqueSolutionsOn D :=
   hasUniqueSolutionsOn_of_locallyLipschitzOn fun y hy => by
     obtain ⟨K, V, hV, hKV⟩ := hf hy
-    exact ⟨K, V, hV, fun t => by rwa [vectorField_eq_of_timeInvariant hF t]⟩
+    exact ⟨K, V, hV, fun _ => by rw [vectorField_autonomousTI]; exact hKV⟩
 
-/-- **Uniqueness backward in time at an equilibrium**: for a time-invariant field
-`F(t, x, u(t)) = f(x)` with `f` locally Lipschitz, a trajectory on `[a, b]` that is at an
-equilibrium `p`, `f(p) = 0`, at time `b` was at `p` on all of `[a, b]`.  A trajectory that does
-not start at an equilibrium never reaches one. -/
+/-- **Uniqueness backward in time at an equilibrium**: for the system `ẋ = f(x)` with `f` locally
+Lipschitz, a trajectory on `[a, b]` that is at an equilibrium `p`, `f(p) = 0`, at time `b` was at
+`p` on all of `[a, b]`.  A trajectory that does not start at an equilibrium never reaches one. -/
 @[blueprint "lem:continuousSystem-isTrajectoryOn-eqOn-const-of-eq-equilibrium"
   (title := "A trajectory that reaches an equilibrium was there all along")
   (latexEnv := "lemma")
-  (statement := /-- Suppose $F(t, x, u(t)) = f(x)$ for all $t$ and $x$, with $f$ locally
-    Lipschitz, and let $f(p) = 0$.  If $x$ is a trajectory on $[a, b]$
-    (\cref{def:continuousSystem-isTrajectoryOn}) with $x(b) = p$, then $x(t) = p$ for every
-    $t \in [a, b]$. -/)
+  (statement := /-- Let $f$ be locally Lipschitz with $f(p) = 0$.  If $x$ is a trajectory
+    (\cref{def:continuousSystem-isTrajectoryOn}) of $\dot x = f(x)$
+    (\cref{def:continuousSystem-autonomousTI}) on $[a, b]$ with $x(b) = p$, then $x(t) = p$ for
+    every $t \in [a, b]$. -/)
   (proof := /-- The field is continuous, so $x$ is a classical solution
     (\cref{thm:continuousSystem-isTrajectoryOn-iff-isIntegralCurveOn-of-continuous}), and so is
     the constant $p$.  On the compact set $\{p\} \cup x([a, b])$ the locally Lipschitz $f$ is
     Lipschitz, and Gr\"onwall's uniqueness estimate, run backward in time from $b$, where the two
     solutions agree, gives $x = p$ on $[a, b]$. -/)]
 theorem IsTrajectoryOn.eqOn_const_of_eq_equilibrium {f : E → E} {p : E} {a b : ℝ}
-    (hF : ∀ t x, s.F t x (u t) = f x)
     (hf : LocallyLipschitz f)
     (hp : f p = 0)
-    (hx : s.IsTrajectoryOn u x (Icc a b))
+    (hx : (autonomousTI f).IsTrajectoryOn x (Icc a b))
     (hxb : x b = p) :
     EqOn x (fun _ => p) (Icc a b) := by
   have hxc := hx.continuousOn ordConnected_Icc
@@ -1443,31 +1548,31 @@ theorem IsTrajectoryOn.eqOn_const_of_eq_equilibrium {f : E → E} {p : E} {a b :
     ((isCompact_Icc.image_of_continuousOn hxc).insert p)
   -- `x` is a classical solution, from the left at every `t ∈ (a, b]`
   have hcurve := (isTrajectoryOn_iff_isIntegralCurveOn_of_continuous
-    (continuous_uncurry_vectorField_of_timeInvariant hF hf.continuous) ordConnected_Icc).1 hx
+    (continuous_uncurry_vectorField_of_autonomousTI hf.continuous) ordConnected_Icc).1 hx
   refine ODE_solution_unique_of_mem_Icc_left (v := fun _ => f) (fun _ _ => hK) hxc
     (fun t ht => ?_) (fun t ht => subset_insert _ _ ⟨t, Ioc_subset_Icc_self ht, rfl⟩)
     continuousOn_const (fun t _ => by simpa [hp] using hasDerivWithinAt_const t (Iic t) p)
     (fun _ _ => mem_insert _ _) hxb
-  simpa only [vectorField_apply, hF] using
+  simpa only [vectorField_autonomousTI] using
     (hcurve t (Ioc_subset_Icc_self ht)).mono_of_mem_nhdsWithin
       (Filter.mem_of_superset (Icc_mem_nhdsLE ht.1) (Icc_subset_Icc_right ht.2))
 
-/-- **Lipschitz right-hand sides have unique solutions.**  If `x ↦ F(t, x, u(t))` is
+/-- **Lipschitz right-hand sides have unique solutions.**  If `x ↦ F(t, x)` is
 `K`-Lipschitz for every `t`, solutions are unique forward in time.  No regularity in time is
 assumed. -/
 @[blueprint "thm:continuousSystem-hasUniqueSolutions-of-lipschitz"
   (title := "Lipschitz systems have unique solutions")
-  (statement := /-- If $x \mapsto F(t, x, u(t))$ is $K$-Lipschitz for every $t$, the system has
-    unique solutions under $u$ (\cref{def:continuousSystem-hasUniqueSolutions}). -/)
+  (statement := /-- If $x \mapsto F(t, x)$ is $K$-Lipschitz for every $t$, the system has
+    unique solutions (\cref{def:continuousSystem-hasUniqueSolutions}). -/)
   (proof := /-- The case $D = E$ of
     \cref{thm:continuousSystem-hasUniqueSolutionsOn-of-locallyLipschitzOn}, with $V = E$ for
     every point. -/)]
 theorem hasUniqueSolutions_of_lipschitz {K : NNReal}
-    (hL : ∀ t, LipschitzWith K (s.vectorField u t)) : s.HasUniqueSolutions u :=
+    (hL : ∀ t, LipschitzWith K (s.vectorField t)) : s.HasUniqueSolutions :=
   hasUniqueSolutionsOn_of_locallyLipschitzOn fun _ _ =>
     ⟨K, univ, Filter.univ_mem, fun t => (hL t).lipschitzOnWith⟩
 
-/-- **Globally Lipschitz systems are forward complete.**  If `(t, x) ↦ F(t, x, u(t))` is
+/-- **Globally Lipschitz systems are forward complete.**  If `(t, x) ↦ F(t, x)` is
 continuous and `K`-Lipschitz in `x` uniformly in `t`, every trajectory segment extends to
 `[t₀, ∞)`.
 
@@ -1475,8 +1580,8 @@ Global Lipschitz is what rules out escape in finite time here; a local Lipschitz
 alone does not (`ẋ = x²`). -/
 @[blueprint "thm:continuousSystem-isForwardComplete-of-lipschitz"
   (title := "Globally Lipschitz systems are forward complete")
-  (statement := /-- If $(t, x) \mapsto F(t, x, u(t))$ is continuous and $K$-Lipschitz in $x$
-    uniformly in $t$, the system is forward complete under $u$
+  (statement := /-- If $(t, x) \mapsto F(t, x)$ is continuous and $K$-Lipschitz in $x$
+    uniformly in $t$, the system is forward complete
     (\cref{def:continuousSystem-isForwardComplete}). -/)
   (proof := /-- From the endpoint $x(t_0)$ of a segment, Picard--Lindel\"of gives a classical
     solution on $[t_0, \infty)$ (\cref{thm:exists-isIntegralCurveOn-Ici}), which is a trajectory
@@ -1484,11 +1589,11 @@ alone does not (`ẋ = x²`). -/
     with the segment by uniqueness
     (\cref{thm:continuousSystem-hasUniqueSolutions-of-lipschitz}). -/)]
 theorem isForwardComplete_of_lipschitz {K : NNReal}
-    (hF : Continuous (Function.uncurry (s.vectorField u)))
-    (hL : ∀ t, LipschitzWith K (s.vectorField u t)) : s.IsForwardComplete u := by
+    (hF : Continuous (Function.uncurry s.vectorField))
+    (hL : ∀ t, LipschitzWith K (s.vectorField t)) : s.IsForwardComplete := by
   intro t₀ t₁ x _ hx _
   obtain ⟨y, hy₀, hy, -⟩ := exists_isIntegralCurveOn_Ici hF hL t₀ (x t₀)
-  have hy' : s.IsTrajectoryOn u y (Ici t₀) :=
+  have hy' : s.IsTrajectoryOn y (Ici t₀) :=
     (isTrajectoryOn_iff_isIntegralCurveOn_of_continuous hF ordConnected_Ici).2 hy
   exact ⟨y, hy', hasUniqueSolutions_of_lipschitz hL t₀ t₁ y x (hy'.mono Icc_subset_Ici_self) hx
     (mapsTo_univ _ _) (mapsTo_univ _ _) hy₀⟩
@@ -1496,7 +1601,7 @@ theorem isForwardComplete_of_lipschitz {K : NNReal}
 /-- **Continuation from an a priori bound**: if solutions cannot escape to infinity in finite
 time, they exist for all time.
 
-Let `(t, x) ↦ F(t, x, u(t))`, on a finite-dimensional `E`, be continuous on `[t₀, ∞) × E`.  If,
+Let `(t, x) ↦ F(t, x)`, on a finite-dimensional `E`, be continuous on `[t₀, ∞) × E`.  If,
 for every `x₀ ∈ S` and every horizon `T`, the trajectory segments from `x₀` at `t₀` that end
 before `T` all stay in one compact set `K_T`, the system is forward complete from `S` at `t₀`.
 
@@ -1507,7 +1612,7 @@ it holds: continuity gives local solutions (Peano); up to time `T` the field is 
 before `T`.  No uniqueness is assumed: each segment is extended on its own. -/
 @[blueprint "thm:continuousSystem-isForwardCompleteOn-of-forall-mapsTo-isCompact"
   (title := "Continuation of solutions from an a priori bound")
-  (statement := /-- Let $E$ be finite-dimensional and $(t, x) \mapsto F(t, x, u(t))$
+  (statement := /-- Let $E$ be finite-dimensional and $(t, x) \mapsto F(t, x)$
     continuous on $[t_0, \infty) \times E$.  Suppose that for every $x_0 \in S$ and every $T$
     there is a compact $K \subseteq E$ containing every trajectory on a segment $[t_0, t_1]$
     (\cref{def:continuousSystem-isTrajectoryOn}) with $t_1 \le T$ and $x(t_0) = x_0$.  Then the
@@ -1531,15 +1636,15 @@ before `T`.  No uniqueness is assumed: each segment is extended on its own. -/
     (\cref{lem:continuousSystem-isTrajectoryOn-Ici-iff}) that extends $x$. -/)]
 theorem isForwardCompleteOn_of_forall_mapsTo_isCompact [FiniteDimensional ℝ E]
     {t₀ : ℝ}
-    (hF : ContinuousOn (Function.uncurry (s.vectorField u)) (Ici t₀ ×ˢ univ))
+    (hF : ContinuousOn (Function.uncurry s.vectorField) (Ici t₀ ×ˢ univ))
     {S : Set E}
     (hbound : ∀ x₀ ∈ S, ∀ T, ∃ K, IsCompact K ∧ ∀ t₁ ≤ T, ∀ x : ℝ → E,
-      s.IsTrajectoryOn u x (Icc t₀ t₁) → x t₀ = x₀ → MapsTo x (Icc t₀ t₁) K) :
-    s.IsForwardCompleteOn u t₀ S := by
+      s.IsTrajectoryOn x (Icc t₀ t₁) → x t₀ = x₀ → MapsTo x (Icc t₀ t₁) K) :
+    s.IsForwardCompleteOn t₀ S := by
   intro t₁ x ht₁ hx hx₀
   -- A trajectory from `x t₀` on `[t₀, c]` with `c ≤ T` extends to one on `[t₀, T]`.
-  have hreach : ∀ c T, t₀ ≤ c → c ≤ T → ∀ y : ℝ → E, s.IsTrajectoryOn u y (Icc t₀ c) →
-      y t₀ = x t₀ → ∃ z : ℝ → E, s.IsTrajectoryOn u z (Icc t₀ T) ∧ z t₀ = x t₀ ∧
+  have hreach : ∀ c T, t₀ ≤ c → c ≤ T → ∀ y : ℝ → E, s.IsTrajectoryOn y (Icc t₀ c) →
+      y t₀ = x t₀ → ∃ z : ℝ → E, s.IsTrajectoryOn z (Icc t₀ T) ∧ z t₀ = x t₀ ∧
         EqOn z y (Icc t₀ c) := by
     intro c T htc hcT y hy hy₀
     obtain ⟨K, hK, hKT⟩ := hbound (x t₀) hx₀ T
@@ -1549,19 +1654,19 @@ theorem isForwardCompleteOn_of_forall_mapsTo_isCompact [FiniteDimensional ℝ E]
     set δ := min 1 (1 / (max M 0 + 1))
     have hδ : 0 < δ := lt_min one_pos (by positivity)
     -- one step: a trajectory from `x t₀` on `[t₀, e]` with `e ≤ T` extends to `[t₀, e + δ]`
-    have hstep : ∀ e, t₀ ≤ e → e ≤ T → ∀ z : ℝ → E, s.IsTrajectoryOn u z (Icc t₀ e) →
-        z t₀ = x t₀ → ∃ w : ℝ → E, s.IsTrajectoryOn u w (Icc t₀ (e + δ)) ∧
+    have hstep : ∀ e, t₀ ≤ e → e ≤ T → ∀ z : ℝ → E, s.IsTrajectoryOn z (Icc t₀ e) →
+        z t₀ = x t₀ → ∃ w : ℝ → E, s.IsTrajectoryOn w (Icc t₀ (e + δ)) ∧
           EqOn w z (Icc t₀ e) := by
       intro e hte heT z hz hz₀
       -- it ends in `K`; Peano's theorem from its endpoint, on `[e, e + 1] × B̄(z e, 1)`
       have hzK : z e ∈ K := hKT e heT z hz hz₀ (right_mem_Icc.2 hte)
-      obtain ⟨α, hα₀, hα⟩ := exists_isIntegralCurveOn_Icc_of_norm_le (f := s.vectorField u)
+      obtain ⟨α, hα₀, hα⟩ := exists_isIntegralCurveOn_Icc_of_norm_le (f := s.vectorField)
         one_pos (hF.mono (prod_mono (fun t ht => hte.trans ht.1) (subset_univ _))) fun t ht w hw =>
           (hM (t, w) ⟨⟨hte.trans ht.1, by linarith [ht.2]⟩,
             Metric.mem_cthickening_of_dist_le w (z e) 1 K hzK (Metric.mem_closedBall.1 hw)⟩).trans
             (le_max_left M 0)
       -- the solution is a trajectory: the field is continuous along it
-      have hαtraj : s.IsTrajectoryOn u α (Icc e (e + δ)) :=
+      have hαtraj : s.IsTrajectoryOn α (Icc e (e + δ)) :=
         (isTrajectoryOn_iff_isIntegralCurveOn ordConnected_Icc (hF.comp
           (continuousOn_id.prodMk hα.continuousOn)
           fun t ht => ⟨hte.trans ht.1, mem_univ _⟩)).2 hα
@@ -1573,7 +1678,7 @@ theorem isForwardCompleteOn_of_forall_mapsTo_isCompact [FiniteDimensional ℝ E]
         · simp [hα₀]
         · simp [not_le.2 het]
     -- `m` steps reach `min (c + m δ) T`
-    have hchain : ∀ m : ℕ, ∃ z : ℝ → E, s.IsTrajectoryOn u z (Icc t₀ (min (c + m * δ) T)) ∧
+    have hchain : ∀ m : ℕ, ∃ z : ℝ → E, s.IsTrajectoryOn z (Icc t₀ (min (c + m * δ) T)) ∧
         z t₀ = x t₀ ∧ EqOn z y (Icc t₀ c) := by
       intro m
       induction m with
@@ -1595,11 +1700,11 @@ theorem isForwardCompleteOn_of_forall_mapsTo_isCompact [FiniteDimensional ℝ E]
     rw [min_eq_right (by linarith)] at hz
     exact ⟨z, hz, hz₀, hzy⟩
   -- Extending `[t₀, t₁ + k]` to `[t₀, t₁ + k + 1]`, chosen once for all `k` and segments.
-  have hnext : ∀ (k : ℕ) (y : ℝ → E), ∃ z : ℝ → E, s.IsTrajectoryOn u y (Icc t₀ (t₁ + k)) →
-      y t₀ = x t₀ → s.IsTrajectoryOn u z (Icc t₀ (t₁ + (k + 1 : ℕ))) ∧ z t₀ = x t₀ ∧
+  have hnext : ∀ (k : ℕ) (y : ℝ → E), ∃ z : ℝ → E, s.IsTrajectoryOn y (Icc t₀ (t₁ + k)) →
+      y t₀ = x t₀ → s.IsTrajectoryOn z (Icc t₀ (t₁ + (k + 1 : ℕ))) ∧ z t₀ = x t₀ ∧
         EqOn z y (Icc t₀ (t₁ + k)) := by
     intro k y
-    by_cases h : s.IsTrajectoryOn u y (Icc t₀ (t₁ + k)) ∧ y t₀ = x t₀
+    by_cases h : s.IsTrajectoryOn y (Icc t₀ (t₁ + k)) ∧ y t₀ = x t₀
     · obtain ⟨z, hz⟩ := hreach (t₁ + k) (t₁ + (k + 1 : ℕ)) (by linarith [k.cast_nonneg (α := ℝ)])
         (by push_cast; linarith) y h.1 h.2
       exact ⟨z, fun _ _ => hz⟩
@@ -1607,7 +1712,7 @@ theorem isForwardCompleteOn_of_forall_mapsTo_isCompact [FiniteDimensional ℝ E]
   choose next hnext using hnext
   -- the chain of segments: `ys k` on `[t₀, t₁ + k]`, each extending the previous one
   let ys : ℕ → ℝ → E := fun k => Nat.rec (motive := fun _ => ℝ → E) x (fun k y => next k y) k
-  have hys : ∀ k, s.IsTrajectoryOn u (ys k) (Icc t₀ (t₁ + k)) ∧ ys k t₀ = x t₀ := by
+  have hys : ∀ k, s.IsTrajectoryOn (ys k) (Icc t₀ (t₁ + k)) ∧ ys k t₀ = x t₀ := by
     intro k
     induction k with
     | zero => exact ⟨by simpa [ys] using hx, rfl⟩
@@ -1630,7 +1735,7 @@ theorem isForwardCompleteOn_of_forall_mapsTo_isCompact [FiniteDimensional ℝ E]
     rfl
 
 /-- **Exponential bounds on the distance of a trajectory to a point**: if
-`‖F(t, x(t), u(t))‖ ≤ L ‖x(t) - x_c‖` at almost every time of a trajectory on `[t₀, t₁]`, then
+`‖F(t, x(t))‖ ≤ L ‖x(t) - x_c‖` at almost every time of a trajectory on `[t₀, t₁]`, then
 `‖x(t₀) - x_c‖ e^{-L(t - t₀)} ≤ ‖x(t) - x_c‖ ≤ ‖x(t₀) - x_c‖ e^{L(t - t₀)}` there.  For a field
 `L`-Lipschitz in the state with an equilibrium at `x_c`, the hypothesis holds everywhere.
 
@@ -1642,7 +1747,7 @@ solutions of a system with a Lipschitz right-hand side. -/
   (title := "Exponential bounds on a trajectory")
   (statement := /-- If $x$ is a trajectory on $[t_0, t_1]$
     (\cref{def:continuousSystem-isTrajectoryOn}) with
-    $\|F(t, x(t), u(t))\| \le L\|x(t) - x_c\|$ for almost every $t \in (t_0, t_1)$, then for
+    $\|F(t, x(t))\| \le L\|x(t) - x_c\|$ for almost every $t \in (t_0, t_1)$, then for
     every $t \in [t_0, t_1]$
     \[
       \|x(t_0) - x_c\|\,e^{-L(t - t_0)} \le \|x(t) - x_c\| \le \|x(t_0) - x_c\|\,e^{L(t - t_0)}.
@@ -1653,13 +1758,13 @@ solutions of a system with a Lipschitz right-hand side. -/
   (proof := /-- $v(t) = \|x(t) - x_c\|$ is absolutely continuous
     (\cref{lem:continuousSystem-isTrajectoryOn-absolutelyContinuousOnInterval},
     \cref{lem:absolutelyContinuousOnInterval-norm}), and at almost every $t$,
-    $|v'(t)| \le \|\dot x(t)\| = \|F(t, x(t), u(t))\| \le L\, v(t)$
+    $|v'(t)| \le \|\dot x(t)\| = \|F(t, x(t))\| \le L\, v(t)$
     (\cref{lem:hasDerivAt-abs-le-norm-of-norm},
     \cref{lem:continuousSystem-isTrajectoryOn-ae-hasDerivAt}).  Apply
     \cref{lem:absolutelyContinuousOnInterval-le-mul-exp-of-deriv-le} to $v$ and to $-v$. -/)]
 theorem IsTrajectoryOn.norm_exp_bounds {x_c : E} {t₀ t₁ L : ℝ}
-    (hx : s.IsTrajectoryOn u x (Icc t₀ t₁))
-    (hL : ∀ᵐ t, t ∈ Ioo t₀ t₁ → ‖s.vectorField u t (x t)‖ ≤ L * ‖x t - x_c‖) {t : ℝ}
+    (hx : s.IsTrajectoryOn x (Icc t₀ t₁))
+    (hL : ∀ᵐ t, t ∈ Ioo t₀ t₁ → ‖s.vectorField t (x t)‖ ≤ L * ‖x t - x_c‖) {t : ℝ}
     (ht : t ∈ Icc t₀ t₁) :
     ‖x t₀ - x_c‖ * Real.exp (-L * (t - t₀)) ≤ ‖x t - x_c‖ ∧
       ‖x t - x_c‖ ≤ ‖x t₀ - x_c‖ * Real.exp (L * (t - t₀)) := by
@@ -1687,12 +1792,12 @@ theorem IsTrajectoryOn.norm_exp_bounds {x_c : E} {t₀ t₁ L : ℝ}
 which a trajectory from `x₀` exists, that is, the maximal interval of existence `[t₀, T)`. -/
 @[blueprint "def:continuousSystem-existenceInterval"
   (title := "Existence interval")
-  (statement := /-- The \emph{existence interval} of the trajectory of $s$ under $u$ from $x_0$
+  (statement := /-- The \emph{existence interval} of the trajectory of $s$ from $x_0$
     at time $t_0$ is the set of $t \ge t_0$ for which a trajectory on $[t_0, t]$
     (\cref{def:continuousSystem-isTrajectoryOn}) with $x(t_0) = x_0$ exists: the maximal interval
     of existence. -/)]
-def existenceInterval (s : ContinuousSystem E U Y) (u : ℝ → U) (t₀ : ℝ) (x₀ : E) : Set ℝ :=
-  {t | t₀ ≤ t ∧ ∃ x : ℝ → E, x t₀ = x₀ ∧ s.IsTrajectoryOn u x (Set.Icc t₀ t)}
+def existenceInterval (s : ContinuousSystem E Unit) (t₀ : ℝ) (x₀ : E) : Set ℝ :=
+  {t | t₀ ≤ t ∧ ∃ x : ℝ → E, x t₀ = x₀ ∧ s.IsTrajectoryOn x (Set.Icc t₀ t)}
 
 open scoped Classical in
 /-- The **state transition map** `φ(t; t₀, x₀)`: the value at `t` of a trajectory from `x₀` at
@@ -1705,26 +1810,26 @@ trajectories assume.  Without uniqueness the trajectory is chosen separately for
 object is the set of solutions from `x₀`, which is how the stability definitions are stated. -/
 @[blueprint "def:continuousSystem-stateTransitionMap"
   (title := "State transition map")
-  (statement := /-- The \emph{state transition map} $\varphi(t; t_0, x_0)$ of $s$ under $u$ is
+  (statement := /-- The \emph{state transition map} $\varphi(t; t_0, x_0)$ of $s$ is
     the value at time $t$ of a trajectory from $x_0$ at time $t_0$, for $t$ in the existence
     interval (\cref{def:continuousSystem-existenceInterval}); with unique solutions
     (\cref{def:continuousSystem-hasUniqueSolutions}) it does not depend on the trajectory chosen.
     Outside the existence interval it is $x_0$, by convention. -/)]
-noncomputable def stateTransitionMap (s : ContinuousSystem E U Y) (u : ℝ → U)
+noncomputable def stateTransitionMap (s : ContinuousSystem E Unit)
     (t t₀ : ℝ) (x₀ : E) : E :=
-  if h : t ∈ s.existenceInterval u t₀ x₀ then h.2.choose t else x₀
+  if h : t ∈ s.existenceInterval t₀ x₀ then h.2.choose t else x₀
 
 /-- In the existence interval, `φ(t; t₀, x₀)` is the value at `t` of a trajectory on `[t₀, t]`
 from `x₀`. -/
 lemma exists_isTrajectoryOn_stateTransitionMap_eq {t₀ t : ℝ} {x₀ : E}
-    (ht : t ∈ s.existenceInterval u t₀ x₀) :
-    ∃ x : ℝ → E, x t₀ = x₀ ∧ s.IsTrajectoryOn u x (Set.Icc t₀ t) ∧
-      s.stateTransitionMap u t t₀ x₀ = x t :=
+    (ht : t ∈ s.existenceInterval t₀ x₀) :
+    ∃ x : ℝ → E, x t₀ = x₀ ∧ s.IsTrajectoryOn x (Set.Icc t₀ t) ∧
+      s.stateTransitionMap t t₀ x₀ = x t :=
   ⟨ht.2.choose, ht.2.choose_spec.1, ht.2.choose_spec.2, dite_eq_left ht⟩
 
 /-- Outside the existence interval, `φ(t; t₀, x₀) = x₀`. -/
-lemma stateTransitionMap_of_notMem {t₀ t : ℝ} {x₀ : E} (ht : t ∉ s.existenceInterval u t₀ x₀) :
-    s.stateTransitionMap u t t₀ x₀ = x₀ :=
+lemma stateTransitionMap_of_notMem {t₀ t : ℝ} {x₀ : E} (ht : t ∉ s.existenceInterval t₀ x₀) :
+    s.stateTransitionMap t t₀ x₀ = x₀ :=
   dite_eq_right ht
 
 /-- The initial time is in the existence interval: a trajectory on `[t₀, t₀]` is trivial. -/
@@ -1735,7 +1840,7 @@ lemma stateTransitionMap_of_notMem {t₀ t : ℝ} {x₀ : E} (ht : t ∉ s.exist
     (\cref{def:continuousSystem-existenceInterval}). -/)
   (proof := /-- Every map is a trajectory on $[t_0, t_0]$
     (\cref{lem:continuousSystem-isTrajectoryOn-of-subsingleton}). -/)]
-lemma mem_existenceInterval_self (t₀ : ℝ) (x₀ : E) : t₀ ∈ s.existenceInterval u t₀ x₀ :=
+lemma mem_existenceInterval_self (t₀ : ℝ) (x₀ : E) : t₀ ∈ s.existenceInterval t₀ x₀ :=
   ⟨le_rfl, fun _ => x₀, rfl, isTrajectoryOn_of_subsingleton (Set.subsingleton_Icc_of_ge le_rfl)⟩
 
 /-- The existence interval is an interval: with `t`, it contains every time between `t₀` and
@@ -1748,8 +1853,8 @@ lemma mem_existenceInterval_self (t₀ : ℝ) (x₀ : E) : t₀ ∈ s.existenceI
     it. -/)
   (proof := /-- Restrict a trajectory on $[t_0, t]$ to $[t_0, \tau]$
     (\cref{lem:continuousSystem-isTrajectoryOn-mono}). -/)]
-lemma mem_existenceInterval_of_le {t₀ t τ : ℝ} {x₀ : E} (ht : t ∈ s.existenceInterval u t₀ x₀)
-    (h₀ : t₀ ≤ τ) (h₁ : τ ≤ t) : τ ∈ s.existenceInterval u t₀ x₀ :=
+lemma mem_existenceInterval_of_le {t₀ t τ : ℝ} {x₀ : E} (ht : t ∈ s.existenceInterval t₀ x₀)
+    (h₀ : t₀ ≤ τ) (h₁ : τ ≤ t) : τ ∈ s.existenceInterval t₀ x₀ :=
   ⟨h₀, ht.2.choose, ht.2.choose_spec.1, ht.2.choose_spec.2.mono (Set.Icc_subset_Icc_right h₁)⟩
 
 /-- `φ(t₀; t₀, x₀) = x₀`. -/
@@ -1762,9 +1867,9 @@ lemma mem_existenceInterval_of_le {t₀ t τ : ℝ} {x₀ : E} (ht : t ∈ s.exi
     (\cref{lem:continuousSystem-mem-existenceInterval-self}), and the trajectory chosen there
     starts at $x_0$. -/),
   simp]
-lemma stateTransitionMap_self (t₀ : ℝ) (x₀ : E) : s.stateTransitionMap u t₀ t₀ x₀ = x₀ := by
+lemma stateTransitionMap_self (t₀ : ℝ) (x₀ : E) : s.stateTransitionMap t₀ t₀ x₀ = x₀ := by
   obtain ⟨x, hx₀, -, hφ⟩ :=
-    exists_isTrajectoryOn_stateTransitionMap_eq (mem_existenceInterval_self (s := s) (u := u) t₀ x₀)
+    exists_isTrajectoryOn_stateTransitionMap_eq (mem_existenceInterval_self (s := s) t₀ x₀)
   rw [hφ, hx₀]
 
 /-- **Forward completeness means global existence**: if every trajectory extends to `[t₀, ∞)`,
@@ -1772,39 +1877,40 @@ the existence interval is all of `[t₀, ∞)`. -/
 @[blueprint "lem:continuousSystem-existenceInterval-eq-Ici"
   (title := "Existence intervals of a forward complete system")
   (latexEnv := "lemma")
-  (statement := /-- If $s$ is forward complete under $u$
+  (statement := /-- If $s$ is forward complete
     (\cref{def:continuousSystem-isForwardComplete}), the existence interval
     (\cref{def:continuousSystem-existenceInterval}) from every $(t_0, x_0)$ is $[t_0, \infty)$. -/)
   (proof := /-- Every map is a trajectory on $[t_0, t_0]$; forward completeness extends it to
     $[t_0, \infty)$. -/)]
-lemma existenceInterval_eq_Ici (hfc : s.IsForwardComplete u) (t₀ : ℝ) (x₀ : E) :
-    s.existenceInterval u t₀ x₀ = Set.Ici t₀ := by
+lemma existenceInterval_eq_Ici (hfc : s.IsForwardComplete) (t₀ : ℝ) (x₀ : E) :
+    s.existenceInterval t₀ x₀ = Set.Ici t₀ := by
   refine Set.Subset.antisymm (fun t ht => ht.1) fun t ht => ⟨ht, ?_⟩
   obtain ⟨y, hy, hy₀⟩ := (hfc t₀).exists_isTrajectoryOn (Set.mem_univ x₀)
   exact ⟨y, hy₀, hy.mono Set.Icc_subset_Ici_self⟩
 
 /-! ### Invariance -/
 
-/-- `S` is **forward invariant** (positively invariant) under the input `u`: every trajectory
-segment that starts in `S` stays in `S` for as long as it is defined.  This is for the one input
-signal `u`; robust and controlled invariance quantify over `u`.
+/-- `S` is **forward invariant** (positively invariant) for the system `s` with no controls: every
+trajectory segment that starts in `S` stays in `S` for as long as it is defined.  For a system with
+controls, forward invariance under one input signal `u` is about `s.forcedBy u`; robust and
+controlled invariance quantify over `u`.
 
 Stated on segments `[t₀, t₁]` and for every initial time, so it constrains solutions that escape
 in finite time up to their escape, and it makes sense for time-varying systems. -/
 @[blueprint "def:continuousSystem-isForwardInvariant"
   (title := "Forward invariant set")
   (statement := /-- A set $S \subseteq E$ is \emph{forward invariant} (or positively invariant)
-    for $s$ under the input $u$ when every trajectory on a segment $[t_0, t_1]$
+    for a system $s$ with no controls when every trajectory on a segment $[t_0, t_1]$
     (\cref{def:continuousSystem-isTrajectoryOn}) that starts in $S$ stays in $S$:
     \[
       x(t_0) \in S \;\Rightarrow\; x(t) \in S \quad \forall\, t \in [t_0, t_1].
     \] -/)]
-def IsForwardInvariant (s : ContinuousSystem E U Y) (u : ℝ → U) (S : Set E) : Prop :=
-  ∀ (t₀ t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn u x (Set.Icc t₀ t₁) → x t₀ ∈ S →
+def IsForwardInvariant (s : ContinuousSystem E Unit) (S : Set E) : Prop :=
+  ∀ (t₀ t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn x (Set.Icc t₀ t₁) → x t₀ ∈ S →
     ∀ t ∈ Set.Icc t₀ t₁, x t ∈ S
 
-/-- `S` is **forward invariant relative to** `D` under the input `u`: every trajectory segment
-that starts in `S` and stays in `D` stays in `S`.  This is forward invariance for the system with
+/-- `S` is **forward invariant relative to** `D`: every trajectory segment that starts in `S` and
+stays in `D` stays in `S`.  This is forward invariance for the system with
 state space `D`, whose solutions exist only while they remain in `D`; trajectories that leave `D`
 are not constrained.
 
@@ -1814,7 +1920,7 @@ agree (`IsForwardInvariantWithin.isForwardInvariant`). -/
 @[blueprint "def:continuousSystem-isForwardInvariantWithin"
   (title := "Forward invariant set relative to a set")
   (statement := /-- A set $S \subseteq E$ is \emph{forward invariant relative to} $D \subseteq E$
-    for $s$ under the input $u$ when every trajectory on a segment $[t_0, t_1]$
+    for a system $s$ with no controls when every trajectory on a segment $[t_0, t_1]$
     (\cref{def:continuousSystem-isTrajectoryOn}) that starts in $S$ and takes its values in $D$
     stays in $S$:
     \[
@@ -1822,12 +1928,12 @@ agree (`IsForwardInvariantWithin.isForwardInvariant`). -/
       \forall\, t \in [t_0, t_1].
     \]
     For $D = E$ this is forward invariance (\cref{def:continuousSystem-isForwardInvariant}). -/)]
-def IsForwardInvariantWithin (s : ContinuousSystem E U Y) (u : ℝ → U) (D S : Set E) : Prop :=
-  ∀ (t₀ t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn u x (Set.Icc t₀ t₁) → x t₀ ∈ S →
+def IsForwardInvariantWithin (s : ContinuousSystem E Unit) (D S : Set E) : Prop :=
+  ∀ (t₀ t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn x (Set.Icc t₀ t₁) → x t₀ ∈ S →
     (∀ t ∈ Set.Icc t₀ t₁, x t ∈ D) → ∀ t ∈ Set.Icc t₀ t₁, x t ∈ S
 
-/-- `S` is **invariant relative to** `D` under the input `u`: along every trajectory segment
-`[t₀, t₁]`, `t₀ ≤ t₁`, that stays in `D`, `x(t₀) ∈ S` iff `x(t₁) ∈ S`.  Forward in time this is
+/-- `S` is **invariant relative to** `D`: along every trajectory segment `[t₀, t₁]`, `t₀ ≤ t₁`,
+that stays in `D`, `x(t₀) ∈ S` iff `x(t₁) ∈ S`.  Forward in time this is
 `IsForwardInvariantWithin` (`IsInvariantWithin.isForwardInvariantWithin`); backward in time it
 says a segment that ends in `S` started in `S`, so trajectories inside `D` neither enter nor
 leave `S`.  At `D = univ` it is invariance in both time directions.  No existence of solutions is
@@ -1837,8 +1943,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 Definition 9.8. -/
 @[blueprint "def:continuousSystem-isInvariantWithin"
   (title := "Invariant set relative to a set")
-  (statement := /-- A set $S \subseteq E$ is \emph{invariant relative to} $D \subseteq E$ for $s$
-    under the input $u$ when every trajectory on a segment $[t_0, t_1]$ with $t_0 \le t_1$
+  (statement := /-- A set $S \subseteq E$ is \emph{invariant relative to} $D \subseteq E$ for a
+    system $s$ with no controls when every trajectory on a segment $[t_0, t_1]$ with $t_0 \le t_1$
     (\cref{def:continuousSystem-isTrajectoryOn}) that takes its values in $D$ satisfies
     \[
       x(t_0) \in S \iff x(t_1) \in S .
@@ -1849,8 +1955,8 @@ Definition 9.8. -/
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Definition~9.8. -/)]
-def IsInvariantWithin (s : ContinuousSystem E U Y) (u : ℝ → U) (D S : Set E) : Prop :=
-  ∀ (t₀ t₁ : ℝ) (x : ℝ → E), t₀ ≤ t₁ → s.IsTrajectoryOn u x (Set.Icc t₀ t₁) →
+def IsInvariantWithin (s : ContinuousSystem E Unit) (D S : Set E) : Prop :=
+  ∀ (t₀ t₁ : ℝ) (x : ℝ → E), t₀ ≤ t₁ → s.IsTrajectoryOn x (Set.Icc t₀ t₁) →
     (∀ t ∈ Set.Icc t₀ t₁, x t ∈ D) → (x t₀ ∈ S ↔ x t₁ ∈ S)
 
 /-- An invariant set is forward invariant. -/
@@ -1863,7 +1969,7 @@ def IsInvariantWithin (s : ContinuousSystem E U Y) (u : ℝ → U) (D S : Set E)
   (proof := /-- Apply invariance to the segment $[t_0, t]$, on which the trajectory still takes
     its values in $D$. -/)]
 lemma IsInvariantWithin.isForwardInvariantWithin {D S : Set E}
-    (h : s.IsInvariantWithin u D S) : s.IsForwardInvariantWithin u D S :=
+    (h : s.IsInvariantWithin D S) : s.IsForwardInvariantWithin D S :=
   fun t₀ _ x hx hx₀ hxD t ht =>
     (h t₀ t x ht.1 (hx.mono (Set.Icc_subset_Icc_right ht.2))
       (fun τ hτ => hxD τ ⟨hτ.1, hτ.2.trans ht.2⟩)).1 hx₀
@@ -1873,15 +1979,15 @@ forward invariant set `C` takes its values in `C`. -/
 @[blueprint "lem:continuousSystem-isTrajectoryOn-mapsTo-of-isForwardInvariant"
   (title := "Trajectories stay in a forward invariant set")
   (latexEnv := "lemma")
-  (statement := /-- Let $C$ be forward invariant under $u$
+  (statement := /-- Let $C$ be forward invariant
     (\cref{def:continuousSystem-isForwardInvariant}).  Every trajectory $x$ on $[t_0, \infty)$
     (\cref{def:continuousSystem-isTrajectoryOn}) with $x(t_0) \in C$ satisfies $x(t) \in C$ for
     every $t \ge t_0$. -/)
   (proof := /-- For $t \ge t_0$, apply forward invariance to the restriction of $x$ to
     $[t_0, t]$ (\cref{lem:continuousSystem-isTrajectoryOn-mono}) at its endpoint $t$. -/)]
 lemma IsTrajectoryOn.mapsTo_of_isForwardInvariant {C : Set E} {t₀ : ℝ}
-    (hx : s.IsTrajectoryOn u x (Set.Ici t₀))
-    (hC : s.IsForwardInvariant u C)
+    (hx : s.IsTrajectoryOn x (Set.Ici t₀))
+    (hC : s.IsForwardInvariant C)
     (hx₀ : x t₀ ∈ C) :
     MapsTo x (Set.Ici t₀) C := fun t ht =>
   hC t₀ t x (hx.mono Set.Icc_subset_Ici_self) hx₀ t ⟨ht, le_rfl⟩
@@ -1895,8 +2001,8 @@ lemma IsTrajectoryOn.mapsTo_of_isForwardInvariant {C : Set E} {t₀ : ℝ}
     (\cref{def:continuousSystem-isForwardInvariantWithin}). -/)
   (proof := /-- The extra hypothesis $x([t_0, t_1]) \subseteq D$ is not used. -/)]
 theorem IsForwardInvariant.isForwardInvariantWithin {S D : Set E}
-    (h : s.IsForwardInvariant u S) :
-    s.IsForwardInvariantWithin u D S :=
+    (h : s.IsForwardInvariant S) :
+    s.IsForwardInvariantWithin D S :=
   fun t₀ t₁ x hx hx₀ _ => h t₀ t₁ x hx hx₀
 
 /-- **A closed set inside an open state space.**  If `S ⊆ D` is closed, `D` is open, and `S` is
@@ -1919,8 +2025,8 @@ theorem IsForwardInvariantWithin.isForwardInvariant {S D : Set E}
     (hD : IsOpen D)
     (hS : IsClosed S)
     (hSD : S ⊆ D)
-    (h : s.IsForwardInvariantWithin u D S) :
-    s.IsForwardInvariant u S := by
+    (h : s.IsForwardInvariantWithin D S) :
+    s.IsForwardInvariant S := by
   intro t₀ t₁ x hx hx₀
   have hcont := hx.continuousOn ordConnected_Icc
   -- the set of times in `[t₀, t₁]` at which `x` is in `S` contains `t₀`, is closed, and
@@ -1942,8 +2048,8 @@ theorem IsForwardInvariantWithin.isForwardInvariant {S D : Set E}
 /-! ### The state transition map on a forward invariant set
 
 From a forward invariant set `C` every trajectory stays in `C`, so uniqueness in `C`
-(`HasUniqueSolutionsOn u C`) is enough for the flow lemmas.  With `C = univ` they give the flow
-lemmas under unique solutions on all of `E` (`HasUniqueSolutions u`), which follow. -/
+(`HasUniqueSolutionsOn C`) is enough for the flow lemmas.  With `C = univ` they give the flow
+lemmas under unique solutions on all of `E` (`HasUniqueSolutions`), which follow. -/
 
 /-- **Trajectories from a forward invariant set are given by the state transition map**: with
 unique solutions in a forward invariant set `C`, a trajectory on `[t₀, t₁]` starting in `C` is
@@ -1952,23 +2058,23 @@ unique solutions in a forward invariant set `C`, a trajectory on `[t₀, t₁]` 
   (title := "Trajectories from a forward invariant set are given by the state transition map")
   (latexEnv := "lemma")
   (statement := /-- Let $C$ be forward invariant (\cref{def:continuousSystem-isForwardInvariant})
-    with unique solutions in $C$ (\cref{def:continuousSystem-hasUniqueSolutionsOn}) under $u$.
+    with unique solutions in $C$ (\cref{def:continuousSystem-hasUniqueSolutionsOn}).
     Every trajectory $x$ on $[t_0, t_1]$ with $x(t_0) \in C$ satisfies
     $x(t) = \varphi(t; t_0, x(t_0))$ there (\cref{def:continuousSystem-stateTransitionMap}). -/)
   (proof := /-- $x$ itself witnesses that $t$ is in the existence interval, and the trajectory
     chosen by $\varphi$ agrees with $x$ on $[t_0, t]$ by uniqueness in $C$, both trajectories
     staying in $C$ by forward invariance. -/)]
 lemma eq_stateTransitionMap_of_isForwardInvariant {C : Set E}
-    (hu : s.HasUniqueSolutionsOn u C)
-    (hC : s.IsForwardInvariant u C)
+    (hu : s.HasUniqueSolutionsOn C)
+    (hC : s.IsForwardInvariant C)
     {t₀ t₁ : ℝ}
-    (hx : s.IsTrajectoryOn u x (Set.Icc t₀ t₁))
+    (hx : s.IsTrajectoryOn x (Set.Icc t₀ t₁))
     (hx₀ : x t₀ ∈ C) :
-    ∀ t ∈ Set.Icc t₀ t₁, x t = s.stateTransitionMap u t t₀ (x t₀) := by
+    ∀ t ∈ Set.Icc t₀ t₁, x t = s.stateTransitionMap t t₀ (x t₀) := by
   intro t ht
-  have hx_t : s.IsTrajectoryOn u x (Set.Icc t₀ t) := hx.mono (Set.Icc_subset_Icc_right ht.2)
+  have hx_t : s.IsTrajectoryOn x (Set.Icc t₀ t) := hx.mono (Set.Icc_subset_Icc_right ht.2)
   obtain ⟨y, hy₀, hy, hφ⟩ :=
-    exists_isTrajectoryOn_stateTransitionMap_eq (show t ∈ s.existenceInterval u t₀ (x t₀) from
+    exists_isTrajectoryOn_stateTransitionMap_eq (show t ∈ s.existenceInterval t₀ (x t₀) from
       ⟨ht.1, x, rfl, hx_t⟩)
   rw [hφ]
   -- both trajectories stay in `C`, where solutions are unique
@@ -1982,7 +2088,7 @@ existence interval. -/
   (title := "The state transition map from a forward invariant set is a trajectory")
   (latexEnv := "lemma")
   (statement := /-- Let $C$ be forward invariant (\cref{def:continuousSystem-isForwardInvariant})
-    with unique solutions in $C$ (\cref{def:continuousSystem-hasUniqueSolutionsOn}) under $u$,
+    with unique solutions in $C$ (\cref{def:continuousSystem-hasUniqueSolutionsOn}),
     and $x_0 \in C$.  Then $t \mapsto \varphi(t; t_0, x_0)$
     (\cref{def:continuousSystem-stateTransitionMap}) is a trajectory on the existence interval
     (\cref{def:continuousSystem-existenceInterval}). -/)
@@ -1991,12 +2097,12 @@ existence interval. -/
     (\cref{lem:continuousSystem-eq-stateTransitionMap-of-isForwardInvariant}), so it satisfies
     the equation between $a$ and $b$ (\cref{lem:continuousSystem-isTrajectoryOn-congr}). -/)]
 lemma isTrajectoryOn_stateTransitionMap_of_isForwardInvariant {C : Set E}
-    (hu : s.HasUniqueSolutionsOn u C)
-    (hC : s.IsForwardInvariant u C)
+    (hu : s.HasUniqueSolutionsOn C)
+    (hC : s.IsForwardInvariant C)
     {t₀ : ℝ} {x₀ : E}
     (hx₀ : x₀ ∈ C) :
-    s.IsTrajectoryOn u (fun t => s.stateTransitionMap u t t₀ x₀)
-      (s.existenceInterval u t₀ x₀) := by
+    s.IsTrajectoryOn (fun t => s.stateTransitionMap t t₀ x₀)
+      (s.existenceInterval t₀ x₀) := by
   intro a b hab hJ
   have ha := hJ (left_mem_Icc.2 hab)
   have hb := hJ (right_mem_Icc.2 hab)
@@ -2013,7 +2119,7 @@ all forward time**: with unique solutions in a forward invariant set `C`, forwar
   (title := "The state transition map from a forward invariant, forward complete set")
   (latexEnv := "lemma")
   (statement := /-- Let $C$ be forward invariant (\cref{def:continuousSystem-isForwardInvariant})
-    with unique solutions in $C$ (\cref{def:continuousSystem-hasUniqueSolutionsOn}) under $u$,
+    with unique solutions in $C$ (\cref{def:continuousSystem-hasUniqueSolutionsOn}),
     and let the system be forward complete from $C$ at time $t_0$
     (\cref{def:continuousSystem-isForwardCompleteOn}).  For $x_0 \in C$,
     $t \mapsto \varphi(t; t_0, x_0)$ (\cref{def:continuousSystem-stateTransitionMap}) is a
@@ -2023,12 +2129,12 @@ all forward time**: with unique solutions in a forward invariant set `C`, forwar
     interval (\cref{def:continuousSystem-existenceInterval}) contains $[t_0, \infty)$; apply
     \cref{lem:continuousSystem-isTrajectoryOn-stateTransitionMap-of-isForwardInvariant}. -/)]
 lemma isTrajectoryOn_stateTransitionMap_Ici_of_isForwardInvariant {C : Set E}
-    (hu : s.HasUniqueSolutionsOn u C)
-    (hC : s.IsForwardInvariant u C)
+    (hu : s.HasUniqueSolutionsOn C)
+    (hC : s.IsForwardInvariant C)
     {t₀ : ℝ} {x₀ : E}
-    (hcomplete : s.IsForwardCompleteOn u t₀ C)
+    (hcomplete : s.IsForwardCompleteOn t₀ C)
     (hx₀ : x₀ ∈ C) :
-    s.IsTrajectoryOn u (fun t => s.stateTransitionMap u t t₀ x₀) (Set.Ici t₀) := by
+    s.IsTrajectoryOn (fun t => s.stateTransitionMap t t₀ x₀) (Set.Ici t₀) := by
   obtain ⟨y, hy, hy₀⟩ := hcomplete.exists_isTrajectoryOn hx₀
   exact (isTrajectoryOn_stateTransitionMap_of_isForwardInvariant hu hC hx₀).mono fun t ht =>
     ⟨ht, y, hy₀, hy.mono Set.Icc_subset_Ici_self⟩
@@ -2040,7 +2146,7 @@ existence interval. -/
   (title := "The semigroup property on a forward invariant set")
   (latexEnv := "lemma")
   (statement := /-- Let $C$ be forward invariant (\cref{def:continuousSystem-isForwardInvariant})
-    with unique solutions in $C$ (\cref{def:continuousSystem-hasUniqueSolutionsOn}) under $u$,
+    with unique solutions in $C$ (\cref{def:continuousSystem-hasUniqueSolutionsOn}),
     and $x_0 \in C$.  For $t_0 \le \tau \le t$ with $t$ in the existence interval from
     $(t_0, x_0)$,
     \[
@@ -2053,47 +2159,47 @@ existence interval. -/
     $(\tau, \varphi(\tau; t_0, x_0))$
     (\cref{lem:continuousSystem-eq-stateTransitionMap-of-isForwardInvariant}). -/)]
 lemma stateTransitionMap_semigroup_of_isForwardInvariant {C : Set E}
-    (hu : s.HasUniqueSolutionsOn u C)
-    (hC : s.IsForwardInvariant u C)
+    (hu : s.HasUniqueSolutionsOn C)
+    (hC : s.IsForwardInvariant C)
     {t₀ τ t : ℝ} {x₀ : E}
     (hx₀ : x₀ ∈ C)
     (hτ : t₀ ≤ τ)
     (hτt : τ ≤ t)
-    (ht : t ∈ s.existenceInterval u t₀ x₀) :
-    s.stateTransitionMap u t τ (s.stateTransitionMap u τ t₀ x₀) =
-      s.stateTransitionMap u t t₀ x₀ := by
-  have hy : s.IsTrajectoryOn u (fun r => s.stateTransitionMap u r t₀ x₀) (Set.Icc t₀ t) :=
+    (ht : t ∈ s.existenceInterval t₀ x₀) :
+    s.stateTransitionMap t τ (s.stateTransitionMap τ t₀ x₀) =
+      s.stateTransitionMap t t₀ x₀ := by
+  have hy : s.IsTrajectoryOn (fun r => s.stateTransitionMap r t₀ x₀) (Set.Icc t₀ t) :=
     (isTrajectoryOn_stateTransitionMap_of_isForwardInvariant hu hC hx₀).mono
       fun r hr => mem_existenceInterval_of_le ht hr.1 hr.2
   -- `φ(τ; t₀, x₀) ∈ C` by forward invariance
-  have hτC : s.stateTransitionMap u τ t₀ x₀ ∈ C :=
+  have hτC : s.stateTransitionMap τ t₀ x₀ ∈ C :=
     hC t₀ t _ hy (by simpa using hx₀) τ ⟨hτ, hτt⟩
   exact (eq_stateTransitionMap_of_isForwardInvariant hu hC (hy.mono (Set.Icc_subset_Icc_left hτ))
     hτC t ⟨hτt, le_rfl⟩).symm
 
 /-- **An equilibrium in a forward invariant set stays put**: with unique solutions in a forward
-invariant set `C`, if `x_eq ∈ C` and `F(t, x_eq, u(t)) = 0` for all `t`, then
+invariant set `C`, if `x_eq ∈ C` and `F(t, x_eq) = 0` for all `t`, then
 `φ(t; t₀, x_eq) = x_eq` for `t ≥ t₀`. -/
 @[blueprint "lem:continuousSystem-stateTransitionMap-of-equilibrium-of-isForwardInvariant"
   (title := "The state transition map at an equilibrium in a forward invariant set")
   (latexEnv := "lemma")
   (statement := /-- Let $C$ be forward invariant (\cref{def:continuousSystem-isForwardInvariant})
-    with unique solutions in $C$ (\cref{def:continuousSystem-hasUniqueSolutionsOn}) under $u$.
-    If $x_{\mathrm{eq}} \in C$ and $F(t, x_{\mathrm{eq}}, u(t)) = 0$ for every $t$, then
+    with unique solutions in $C$ (\cref{def:continuousSystem-hasUniqueSolutionsOn}).
+    If $x_{\mathrm{eq}} \in C$ and $F(t, x_{\mathrm{eq}}) = 0$ for every $t$, then
     $\varphi(t; t_0, x_{\mathrm{eq}}) = x_{\mathrm{eq}}$ for $t \ge t_0$
     (\cref{def:continuousSystem-stateTransitionMap}). -/)
   (proof := /-- The constant map is a trajectory (\cref{lem:continuousSystem-isTrajectoryOn-const})
     starting in $C$, so it is given by $\varphi$
     (\cref{lem:continuousSystem-eq-stateTransitionMap-of-isForwardInvariant}). -/)]
 lemma stateTransitionMap_of_equilibrium_of_isForwardInvariant {C : Set E}
-    (hu : s.HasUniqueSolutionsOn u C)
-    (hC : s.IsForwardInvariant u C)
+    (hu : s.HasUniqueSolutionsOn C)
+    (hC : s.IsForwardInvariant C)
     {x_eq : E}
     (hx_eq : x_eq ∈ C)
-    (h_eq : ∀ t, s.vectorField u t x_eq = 0)
+    (h_eq : ∀ t, s.vectorField t x_eq = 0)
     {t₀ t : ℝ}
     (ht : t₀ ≤ t) :
-    s.stateTransitionMap u t t₀ x_eq = x_eq := by
+    s.stateTransitionMap t t₀ x_eq = x_eq := by
   exact (eq_stateTransitionMap_of_isForwardInvariant hu hC (isTrajectoryOn_const h_eq) hx_eq t
     ⟨ht, le_rfl⟩).symm
 
@@ -2103,15 +2209,15 @@ trajectory on `[t₀, t₁]` is `t ↦ φ(t; t₀, x(t₀))` there.  This is
 @[blueprint "lem:continuousSystem-eq-stateTransitionMap"
   (title := "Trajectories are given by the state transition map")
   (latexEnv := "lemma")
-  (statement := /-- If $s$ has unique solutions under $u$
+  (statement := /-- If $s$ has unique solutions
     (\cref{def:continuousSystem-hasUniqueSolutions}), every trajectory $x$ on $[t_0, t_1]$
     satisfies $x(t) = \varphi(t; t_0, x(t_0))$ there
     (\cref{def:continuousSystem-stateTransitionMap}). -/)
   (proof := /-- Apply \cref{lem:continuousSystem-eq-stateTransitionMap-of-isForwardInvariant} with
     $C = E$, which is forward invariant. -/)]
-lemma eq_stateTransitionMap (hu : s.HasUniqueSolutions u) {t₀ t₁ : ℝ} {x : ℝ → E}
-    (hx : s.IsTrajectoryOn u x (Set.Icc t₀ t₁)) :
-    ∀ t ∈ Set.Icc t₀ t₁, x t = s.stateTransitionMap u t t₀ (x t₀) :=
+lemma eq_stateTransitionMap (hu : s.HasUniqueSolutions) {t₀ t₁ : ℝ} {x : ℝ → E}
+    (hx : s.IsTrajectoryOn x (Set.Icc t₀ t₁)) :
+    ∀ t ∈ Set.Icc t₀ t₁, x t = s.stateTransitionMap t t₀ (x t₀) :=
   eq_stateTransitionMap_of_isForwardInvariant hu (fun _ _ _ _ _ _ _ => mem_univ _) hx (mem_univ _)
 
 /-- **The state transition map is a trajectory**: with unique solutions,
@@ -2120,16 +2226,16 @@ lemma eq_stateTransitionMap (hu : s.HasUniqueSolutions u) {t₀ t₁ : ℝ} {x :
 @[blueprint "lem:continuousSystem-isTrajectoryOn-stateTransitionMap"
   (title := "The state transition map is a trajectory")
   (latexEnv := "lemma")
-  (statement := /-- If $s$ has unique solutions under $u$
+  (statement := /-- If $s$ has unique solutions
     (\cref{def:continuousSystem-hasUniqueSolutions}), $t \mapsto \varphi(t; t_0, x_0)$
     (\cref{def:continuousSystem-stateTransitionMap}) is a trajectory on the existence interval
     (\cref{def:continuousSystem-existenceInterval}). -/)
   (proof := /-- Apply
     \cref{lem:continuousSystem-isTrajectoryOn-stateTransitionMap-of-isForwardInvariant} with
     $C = E$, which is forward invariant. -/)]
-lemma isTrajectoryOn_stateTransitionMap (hu : s.HasUniqueSolutions u) (t₀ : ℝ) (x₀ : E) :
-    s.IsTrajectoryOn u (fun t => s.stateTransitionMap u t t₀ x₀)
-      (s.existenceInterval u t₀ x₀) :=
+lemma isTrajectoryOn_stateTransitionMap (hu : s.HasUniqueSolutions) (t₀ : ℝ) (x₀ : E) :
+    s.IsTrajectoryOn (fun t => s.stateTransitionMap t t₀ x₀)
+      (s.existenceInterval t₀ x₀) :=
   isTrajectoryOn_stateTransitionMap_of_isForwardInvariant hu
     (fun _ _ _ _ _ _ _ => mem_univ _) (mem_univ x₀)
 
@@ -2139,38 +2245,38 @@ lemma isTrajectoryOn_stateTransitionMap (hu : s.HasUniqueSolutions u) (t₀ : �
   (title := "The state transition map of a forward complete system is a trajectory")
   (latexEnv := "lemma")
   (statement := /-- If $s$ is forward complete (\cref{def:continuousSystem-isForwardComplete})
-    and has unique solutions (\cref{def:continuousSystem-hasUniqueSolutions}) under $u$, then
+    and has unique solutions (\cref{def:continuousSystem-hasUniqueSolutions}), then
     $t \mapsto \varphi(t; t_0, x_0)$ (\cref{def:continuousSystem-stateTransitionMap}) is a
     trajectory on $[t_0, \infty)$. -/)
   (proof := /-- \cref{lem:continuousSystem-isTrajectoryOn-stateTransitionMap}; the existence
     interval is $[t_0, \infty)$ (\cref{lem:continuousSystem-existenceInterval-eq-Ici}). -/)]
-lemma isTrajectoryOn_stateTransitionMap_Ici (hfc : s.IsForwardComplete u)
-    (hu : s.HasUniqueSolutions u) (t₀ : ℝ) (x₀ : E) :
-    s.IsTrajectoryOn u (fun t => s.stateTransitionMap u t t₀ x₀) (Set.Ici t₀) := by
+lemma isTrajectoryOn_stateTransitionMap_Ici (hfc : s.IsForwardComplete)
+    (hu : s.HasUniqueSolutions) (t₀ : ℝ) (x₀ : E) :
+    s.IsTrajectoryOn (fun t => s.stateTransitionMap t t₀ x₀) (Set.Ici t₀) := by
   simpa [existenceInterval_eq_Ici hfc] using isTrajectoryOn_stateTransitionMap hu t₀ x₀
 
 /-- **For a continuous field, the state transition map is a classical solution**: with forward
-completeness, unique solutions and `(t, x) ↦ F(t, x, u(t))` jointly continuous,
+completeness, unique solutions and `(t, x) ↦ F(t, x)` jointly continuous,
 `t ↦ φ(t; t₀, x₀)` is differentiable within `[t₀, ∞)` with derivative
-`F(t, φ(t; t₀, x₀), u(t))`. -/
+`F(t, φ(t; t₀, x₀))`. -/
 @[blueprint "lem:continuousSystem-isIntegralCurveOn-stateTransitionMap-Ici"
   (title := "The state transition map of a continuous field is a classical solution")
   (latexEnv := "lemma")
-  (statement := /-- Let $s$ be forward complete under $u$
+  (statement := /-- Let $s$ be forward complete
     (\cref{def:continuousSystem-isForwardComplete}) with unique solutions
-    (\cref{def:continuousSystem-hasUniqueSolutions}), and let $(t, x) \mapsto F(t, x, u(t))$ be
+    (\cref{def:continuousSystem-hasUniqueSolutions}), and let $(t, x) \mapsto F(t, x)$ be
     continuous.  Then $t \mapsto \varphi(t; t_0, x_0)$
     (\cref{def:continuousSystem-stateTransitionMap}) is differentiable within $[t_0, \infty)$,
-    with derivative $F(t, \varphi(t; t_0, x_0), u(t))$ at every $t \ge t_0$. -/)
+    with derivative $F(t, \varphi(t; t_0, x_0))$ at every $t \ge t_0$. -/)
   (proof := /-- It is a trajectory on $[t_0, \infty)$
     (\cref{lem:continuousSystem-isTrajectoryOn-stateTransitionMap},
     \cref{lem:continuousSystem-existenceInterval-eq-Ici}), and trajectories of a continuous field
     on an interval are classical solutions
     (\cref{thm:continuousSystem-isTrajectoryOn-iff-isIntegralCurveOn-of-continuous}). -/)]
 lemma isIntegralCurveOn_stateTransitionMap_Ici
-    (hF : Continuous (Function.uncurry (s.vectorField u))) (hfc : s.IsForwardComplete u)
-    (hu : s.HasUniqueSolutions u) (t₀ : ℝ) (x₀ : E) :
-    IsIntegralCurveOn (fun t => s.stateTransitionMap u t t₀ x₀) (s.vectorField u) (Set.Ici t₀) :=
+    (hF : Continuous (Function.uncurry s.vectorField)) (hfc : s.IsForwardComplete)
+    (hu : s.HasUniqueSolutions) (t₀ : ℝ) (x₀ : E) :
+    IsIntegralCurveOn (fun t => s.stateTransitionMap t t₀ x₀) s.vectorField (Set.Ici t₀) :=
   (isTrajectoryOn_iff_isIntegralCurveOn_of_continuous hF Set.ordConnected_Ici).1
     (isTrajectoryOn_stateTransitionMap_Ici hfc hu t₀ x₀)
 
@@ -2181,7 +2287,7 @@ with `C = univ`. -/
 @[blueprint "lem:continuousSystem-stateTransitionMap-semigroup"
   (title := "The semigroup property")
   (latexEnv := "lemma")
-  (statement := /-- If $s$ has unique solutions under $u$
+  (statement := /-- If $s$ has unique solutions
     (\cref{def:continuousSystem-hasUniqueSolutions}), then for $t_0 \le \tau \le t$ with $t$ in
     the existence interval from $(t_0, x_0)$,
     \[
@@ -2190,29 +2296,29 @@ with `C = univ`. -/
   (proof := /-- Apply
     \cref{lem:continuousSystem-stateTransitionMap-semigroup-of-isForwardInvariant} with $C = E$,
     which is forward invariant. -/)]
-lemma stateTransitionMap_semigroup (hu : s.HasUniqueSolutions u) {t₀ τ t : ℝ} {x₀ : E}
-    (hτ : t₀ ≤ τ) (hτt : τ ≤ t) (ht : t ∈ s.existenceInterval u t₀ x₀) :
-    s.stateTransitionMap u t τ (s.stateTransitionMap u τ t₀ x₀) =
-      s.stateTransitionMap u t t₀ x₀ :=
+lemma stateTransitionMap_semigroup (hu : s.HasUniqueSolutions) {t₀ τ t : ℝ} {x₀ : E}
+    (hτ : t₀ ≤ τ) (hτt : τ ≤ t) (ht : t ∈ s.existenceInterval t₀ x₀) :
+    s.stateTransitionMap t τ (s.stateTransitionMap τ t₀ x₀) =
+      s.stateTransitionMap t t₀ x₀ :=
   stateTransitionMap_semigroup_of_isForwardInvariant hu
     (fun _ _ _ _ _ _ _ => mem_univ _) (mem_univ x₀) hτ hτt ht
 
-/-- **An equilibrium stays put**: if `F(t, x_eq, u(t)) = 0` for all `t`, then
+/-- **An equilibrium stays put**: if `F(t, x_eq) = 0` for all `t`, then
 `φ(t; t₀, x_eq) = x_eq` for `t ≥ t₀`.  This is
 `stateTransitionMap_of_equilibrium_of_isForwardInvariant` with `C = univ`. -/
 @[blueprint "lem:continuousSystem-stateTransitionMap-of-equilibrium"
   (title := "The state transition map at an equilibrium")
   (latexEnv := "lemma")
-  (statement := /-- If $s$ has unique solutions under $u$
-    (\cref{def:continuousSystem-hasUniqueSolutions}) and $F(t, x_{\mathrm{eq}}, u(t)) = 0$ for
+  (statement := /-- If $s$ has unique solutions
+    (\cref{def:continuousSystem-hasUniqueSolutions}) and $F(t, x_{\mathrm{eq}}) = 0$ for
     every $t$, then $\varphi(t; t_0, x_{\mathrm{eq}}) = x_{\mathrm{eq}}$ for $t \ge t_0$
     (\cref{def:continuousSystem-stateTransitionMap}). -/)
   (proof := /-- Apply
     \cref{lem:continuousSystem-stateTransitionMap-of-equilibrium-of-isForwardInvariant} with
     $C = E$, which is forward invariant. -/)]
-lemma stateTransitionMap_of_equilibrium (hu : s.HasUniqueSolutions u) {x_eq : E}
-    (h_eq : ∀ t, s.vectorField u t x_eq = 0) {t₀ t : ℝ} (ht : t₀ ≤ t) :
-    s.stateTransitionMap u t t₀ x_eq = x_eq :=
+lemma stateTransitionMap_of_equilibrium (hu : s.HasUniqueSolutions) {x_eq : E}
+    (h_eq : ∀ t, s.vectorField t x_eq = 0) {t₀ t : ℝ} (ht : t₀ ≤ t) :
+    s.stateTransitionMap t t₀ x_eq = x_eq :=
   stateTransitionMap_of_equilibrium_of_isForwardInvariant hu
     (fun _ _ _ _ _ _ _ => mem_univ _) (mem_univ x_eq) h_eq ht
 
@@ -2223,8 +2329,8 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), continuous dependence on initi
 without perturbation. -/
 @[blueprint "thm:continuousSystem-dist-stateTransitionMap-le"
   (title := "Lipschitz dependence on the initial state")
-  (statement := /-- If the system is forward complete under $u$
-    (\cref{def:continuousSystem-isForwardComplete}) and $x \mapsto F(t, x, u(t))$ is
+  (statement := /-- If the system is forward complete
+    (\cref{def:continuousSystem-isForwardComplete}) and $x \mapsto F(t, x)$ is
     $L$-Lipschitz for every $t$, then for $t \ge t_0$
     \[
       \|\varphi(t; t_0, x_0) - \varphi(t; t_0, y_0)\| \le \|x_0 - y_0\|\, e^{L(t - t_0)}
@@ -2236,9 +2342,9 @@ without perturbation. -/
   (proof := /-- Both maps are trajectories on $[t_0, \infty)$
     (\cref{thm:continuousSystem-hasUniqueSolutions-of-lipschitz}); apply Gr\"onwall separation
     (\cref{thm:continuousSystem-isTrajectoryOn-dist-le-mul-exp}) on $[t_0, t]$. -/)]
-theorem dist_stateTransitionMap_le (hfc : s.IsForwardComplete u) {L : NNReal}
-    (hL : ∀ t, LipschitzWith L (s.vectorField u t)) {t₀ t : ℝ} (ht : t₀ ≤ t) (x₀ y₀ : E) :
-    dist (s.stateTransitionMap u t t₀ x₀) (s.stateTransitionMap u t t₀ y₀) ≤
+theorem dist_stateTransitionMap_le (hfc : s.IsForwardComplete) {L : NNReal}
+    (hL : ∀ t, LipschitzWith L (s.vectorField t)) {t₀ t : ℝ} (ht : t₀ ≤ t) (x₀ y₀ : E) :
+    dist (s.stateTransitionMap t t₀ x₀) (s.stateTransitionMap t t₀ y₀) ≤
       dist x₀ y₀ * Real.exp (L * (t - t₀)) := by
   have hu := hasUniqueSolutions_of_lipschitz hL
   simpa using IsTrajectoryOn.dist_le_mul_exp
@@ -2256,8 +2362,8 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), continuous dependence on initi
 and parameters. -/
 @[blueprint "thm:continuousSystem-norm-stateTransitionMap-sub-le"
   (title := "Lipschitz dependence on the initial time and state")
-  (statement := /-- If the system is forward complete under $u$
-    (\cref{def:continuousSystem-isForwardComplete}), and $x \mapsto F(t, x, u(t))$ is
+  (statement := /-- If the system is forward complete
+    (\cref{def:continuousSystem-isForwardComplete}), and $x \mapsto F(t, x)$ is
     $L$-Lipschitz and bounded by $B$ for every $t$, then for $\sigma \ge 0$
     \[
       \|\varphi(t_0 + \sigma; t_0, x_0) - \varphi(t_0' + \sigma; t_0', x_0')\|
@@ -2272,15 +2378,15 @@ and parameters. -/
     the two initial times and between the two final times; from $t_0'$ on, the two solutions
     separate at most like $e^{L\sigma}$
     (\cref{thm:continuousSystem-dist-stateTransitionMap-le}). -/)]
-theorem norm_stateTransitionMap_sub_le (hfc : s.IsForwardComplete u) {L : NNReal}
-    (hL : ∀ t, LipschitzWith L (s.vectorField u t)) {B : ℝ}
-    (hB : ∀ t y, ‖s.vectorField u t y‖ ≤ B) (z z' : ℝ × E) {σ : ℝ} (hσ : 0 ≤ σ) :
-    ‖s.stateTransitionMap u (z.1 + σ) z.1 z.2 - s.stateTransitionMap u (z'.1 + σ) z'.1 z'.2‖ ≤
+theorem norm_stateTransitionMap_sub_le (hfc : s.IsForwardComplete) {L : NNReal}
+    (hL : ∀ t, LipschitzWith L (s.vectorField t)) {B : ℝ}
+    (hB : ∀ t y, ‖s.vectorField t y‖ ≤ B) (z z' : ℝ × E) {σ : ℝ} (hσ : 0 ≤ σ) :
+    ‖s.stateTransitionMap (z.1 + σ) z.1 z.2 - s.stateTransitionMap (z'.1 + σ) z'.1 z'.2‖ ≤
       (2 * B + 1) * Real.exp (L * σ) * dist z z' := by
   have hu := hasUniqueSolutions_of_lipschitz hL
-  let φ : ℝ × E → ℝ → E := fun p τ => s.stateTransitionMap u τ p.1 p.2
+  let φ : ℝ × E → ℝ → E := fun p τ => s.stateTransitionMap τ p.1 p.2
   have hφ0 : ∀ p, φ p p.1 = p.2 := fun p => stateTransitionMap_self p.1 p.2
-  have hφ : ∀ p, s.IsTrajectoryOn u (φ p) (Set.Ici p.1) := fun p =>
+  have hφ : ∀ p, s.IsTrajectoryOn (φ p) (Set.Ici p.1) := fun p =>
     isTrajectoryOn_stateTransitionMap_Ici hfc hu p.1 p.2
   have hB0 : 0 ≤ B := (norm_nonneg _).trans (hB 0 z.2)
   have h_exp : 1 ≤ Real.exp (L * σ) := Real.one_le_exp (by positivity)
@@ -2339,18 +2445,18 @@ it `φ(t; t₀, x₀) = x₀`. -/
   (title := "The state transition map preserves a forward invariant set")
   (latexEnv := "lemma")
   (statement := /-- If $C$ is forward invariant (\cref{def:continuousSystem-isForwardInvariant})
-    under $u$, then $\varphi(t; t_0, x_0) \in C$ for every $x_0 \in C$ and all $t, t_0$
+    then $\varphi(t; t_0, x_0) \in C$ for every $x_0 \in C$ and all $t, t_0$
     (\cref{def:continuousSystem-stateTransitionMap}). -/)
   (proof := /-- If $t$ is in the existence interval from $(t_0, x_0)$
     (\cref{def:continuousSystem-existenceInterval}), $\varphi(t; t_0, x_0)$ is the value at $t$ of
     a trajectory on $[t_0, t]$ starting at $x_0 \in C$, which stays in $C$.  Otherwise
     $\varphi(t; t_0, x_0) = x_0 \in C$. -/)]
 lemma IsForwardInvariant.mapsTo_stateTransitionMap {C : Set E}
-    (hC : s.IsForwardInvariant u C)
+    (hC : s.IsForwardInvariant C)
     (t t₀ : ℝ) :
-    MapsTo (s.stateTransitionMap u t t₀) C C := by
+    MapsTo (s.stateTransitionMap t t₀) C C := by
   intro x₀ hx₀
-  by_cases ht : t ∈ s.existenceInterval u t₀ x₀
+  by_cases ht : t ∈ s.existenceInterval t₀ x₀
   · -- `φ(t; t₀, x₀)` is the value at `t` of a trajectory on `[t₀, t]` from `x₀ ∈ C`
     obtain ⟨x, hx₀', hx, hφ⟩ := exists_isTrajectoryOn_stateTransitionMap_eq ht
     exact hφ ▸ hC t₀ t x hx (hx₀' ▸ hx₀) t ⟨ht.1, le_rfl⟩
@@ -2360,24 +2466,23 @@ end Trajectory
 
 /-! ### Time-invariant systems: existence, continuation, the flow
 
-A time-invariant system without input, `ẋ = f(x)`, is a `ContinuousSystem E Unit Y` with
-`s.F t x () = f x`.  For `f` locally Lipschitz on an open set `D`, solutions exist for a time that
-is uniform over a compact `K ⊆ D`, a solution confined to a compact subset of `D` exists for all
-forward time, and solutions depend continuously on their initial state.  The flow is the state
-transition map from initial time `0`, written `φ[s]_t x`. -/
+The time-invariant system with no controls `ẋ = f(x)` is `autonomousTI f`.  For `f` locally
+Lipschitz on an open set `D`, solutions exist for a time that is uniform over a compact `K ⊆ D`, a
+solution confined to a compact subset of `D` exists for all forward time, and solutions depend
+continuously on their initial state.  The flow of a system `s` is the state transition map from
+initial time `0`, written `φ[s]_t x`. -/
 
 section TimeInvariant
 
 open Set Filter Topology
 
-variable [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-  {s : ContinuousSystem E Unit Y} {f : E → E}
+variable [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E] {f : E → E}
 
-/-- The **flow** of a system without input, `φ[s]_t x = φ(t; 0, x)`: the value at time `t ≥ 0`
+/-- The **flow** of a system with no controls, `φ[s]_t x = φ(t; 0, x)`: the value at time `t ≥ 0`
 of the trajectory from `x` at time `0` (`stateTransitionMap`).  Meant for time-invariant systems
 with unique solutions. -/
 scoped notation:max "φ[" s "]_" t:max x:max =>
-  ContinuousSystem.stateTransitionMap s (fun _ => ()) t 0 x
+  ContinuousSystem.stateTransitionMap s t 0 x
 
 /-- **Uniform existence time on compact sets.**  Let `f` be locally Lipschitz on an open set `D`
 and `K ⊆ D` compact.  There is one `T > 0` such that from every `x₀ ∈ K` a trajectory exists on
@@ -2402,13 +2507,13 @@ Local existence is the case `K = {x₀}`.  Other initial times follow by a time 
     and the classical solution is a trajectory
     (\cref{thm:continuousSystem-isTrajectoryOn-iff-isIntegralCurveOn}). -/)]
 theorem exists_existenceTime_of_isCompact
-    (hF : ∀ t x, s.F t x () = f x)
     {D K : Set E}
     (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f)
     (hK : IsCompact K)
     (hKD : K ⊆ D) :
-    ∃ T > 0, ∀ x₀ ∈ K, ∃ x : ℝ → E, s.IsTrajectoryOn (fun _ => ()) x (Icc 0 T) ∧ x 0 = x₀ := by
+    ∃ T > 0, ∀ x₀ ∈ K, ∃ x : ℝ → E,
+      (autonomousTI f).IsTrajectoryOn x (Icc 0 T) ∧ x 0 = x₀ := by
   -- One radius `r` and one constant `L`: `f` is `L`-Lipschitz on `B̄(x₀, r) ⊆ D` for `x₀ ∈ K`.
   obtain ⟨r, hr, L, hrD, hL⟩ : ∃ r : NNReal, 0 < r ∧ ∃ L : NNReal,
       (∀ x₀ ∈ K, Metric.closedBall x₀ r ⊆ D) ∧
@@ -2478,10 +2583,10 @@ theorem exists_existenceTime_of_isCompact
     exact (hfence ht).trans (mul_le_mul_of_nonneg_left ht.2 (by positivity))
   refine ⟨α, ?_, hα0⟩
   -- A classical solution along which `f` is continuous is a trajectory.
-  have hv : s.vectorField (fun _ => ()) = fun _ => f := funext (vectorField_eq_of_timeInvariant hF)
-  rw [isTrajectoryOn_iff_isIntegralCurveOn ordConnected_Icc, hv]
-  · exact hcurve
-  · rw [hv]
+  rw [isTrajectoryOn_iff_isIntegralCurveOn ordConnected_Icc]
+  · rw [autonomousTI_eq_autonomousTV, vectorField_autonomousTV]
+    exact hcurve
+  · simp only [vectorField_autonomousTI]
     exact hf.continuousOn.comp hcurve.continuousOn fun t ht => hrD x₀ hx₀ (hball ht)
 
 omit [NormedSpace ℝ E] [CompleteSpace E] in
@@ -2515,14 +2620,13 @@ an open set `D` and `K ⊆ D` compact.  There is one `T > 0` such that every tra
     $r \le \|x(\tau) - x_0\| = \|\int_0^\tau f(x(\sigma))\, d\sigma\| \le M\tau \le r/2$,
     a contradiction.  So $x$ stays in $B(x_0, r) \subseteq D$. -/)]
 theorem exists_time_mapsTo_of_isCompact
-    (hF : ∀ t x, s.F t x () = f x)
     {D K : Set E}
     (hD : IsOpen D)
     (hf : ContinuousOn f D)
     (hK : IsCompact K)
     (hKD : K ⊆ D) :
     ∃ T > 0, ∀ t ≤ T, ∀ x : ℝ → E,
-      s.IsTrajectoryOn (fun _ => ()) x (Icc 0 t) → x 0 ∈ K → MapsTo x (Icc 0 t) D := by
+      (autonomousTI f).IsTrajectoryOn x (Icc 0 t) → x 0 ∈ K → MapsTo x (Icc 0 t) D := by
   -- `‖f‖ < M` on `K`; the points of `D` where `‖f‖ < M` form an open set containing `K`, so the
   -- `r`-thickening of `K` lies in `D` and `‖f‖ < M` on it, for some `r > 0`.
   obtain ⟨M, hMpos, hfM⟩ : ∃ M > 0, ∀ y ∈ K, ‖f y‖ < M := by
@@ -2548,7 +2652,7 @@ theorem exists_time_mapsTo_of_isCompact
     (hball _ hx₀ _ (by rw [Metric.mem_ball, dist_eq_norm]; exact not_le.1 (hfirst σ hσ))).2
   -- so `r ≤ ‖x τ - x₀‖ = ‖∫₀^τ f (x σ) dσ‖ ≤ M τ ≤ M T = r / 2`, impossible
   have hint := (hx 0 τ hτ.1 (Icc_subset_Icc le_rfl hτ.2)).2
-  simp only [vectorField_apply, hF] at hint
+  simp only [vectorField_autonomousTI] at hint
   have : r ≤ r / 2 := calc
     r ≤ ‖x τ - x 0‖ := hτr
     _ ≤ M * |τ - 0| := by
@@ -2563,21 +2667,6 @@ theorem exists_time_mapsTo_of_isCompact
       exact hτ.2.trans ht
     _ = r / 2 := by field_simp
   linarith
-
-omit [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E] in
-/-- **A time-invariant system has the same equation at every time**: if `F(t, x, ()) = f(x)` for
-all `t` and `x`, then `F(t, ·, ·) = F(t', ·, ·)` for all `t` and `t'`.  This is the hypothesis of
-the time-shift lemmas (`IsTrajectoryOn.comp_add`). -/
-@[blueprint "lem:continuousSystem-F-eq-of-timeInvariant"
-  (title := "A time-invariant system has the same equation at every time")
-  (latexEnv := "lemma")
-  (statement := /-- If $F(t, x) = f(x)$ for all $t$ and $x$, then $F(t, \cdot) = F(t', \cdot)$ for
-    all $t, t'$: time shifts of trajectories are trajectories
-    (\cref{lem:continuousSystem-isTrajectoryOn-comp-add}). -/)
-  (proof := /-- Both sides are $f$. -/)]
-lemma F_eq_of_timeInvariant (hF : ∀ t x, s.F t x () = f x) (t t' : ℝ) :
-    s.F t = s.F t' :=
-  funext₂ fun _ _ => by rw [hF, hF]
 
 /-- **Continuation in a compact set.**  Let `f` be locally Lipschitz on an open set `D` and
 `K ⊆ D` compact.  If every trajectory segment from `S ⊆ K` at `t₀` that stays in `D` stays in
@@ -2599,12 +2688,11 @@ lemma F_eq_of_timeInvariant (hF : ∀ t x, s.F t x () = f x) (t t' : ℝ) :
     (\cref{lem:continuousSystem-isTrajectoryOn-glue-Icc}) gives one on $[t_0, t_0 + (n + 1)T]$.
     By induction, from $x(t_0)$ a trajectory exists on $[t_0, t]$ for every $t$.  These
     trajectories stay in $K \subseteq D$, where solutions are unique
-    (\cref{lem:continuousSystem-hasUniqueSolutionsOn-of-locallyLipschitzOn-timeInvariant}),
+    (\cref{lem:continuousSystem-hasUniqueSolutionsOn-of-locallyLipschitzOn-autonomousTI}),
     so any two of them agree where both are defined, and each agrees with the given segment.
     Together they form one trajectory on $[t_0, \infty)$
     (\cref{lem:continuousSystem-isTrajectoryOn-Ici-iff}) that extends the segment. -/)]
 theorem isForwardCompleteOn_of_mapsTo_isCompact
-    (hF : ∀ t x, s.F t x () = f x)
     {D K S : Set E}
     (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f)
@@ -2612,11 +2700,11 @@ theorem isForwardCompleteOn_of_mapsTo_isCompact
     (hKD : K ⊆ D)
     (hSK : S ⊆ K)
     {t₀ : ℝ}
-    (hbound : ∀ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → x t₀ ∈ S →
+    (hbound : ∀ (t₁ : ℝ) (x : ℝ → E), (autonomousTI f).IsTrajectoryOn x (Icc t₀ t₁) → x t₀ ∈ S →
       MapsTo x (Icc t₀ t₁) D → MapsTo x (Icc t₀ t₁) K) :
-    s.IsForwardCompleteOn (fun _ => ()) t₀ S := by
+    (autonomousTI f).IsForwardCompleteOn t₀ S := by
   -- A trajectory segment from `S` cannot leave `D`, so it stays in `K`.
-  have hstay : ∀ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) →
+  have hstay : ∀ (t₁ : ℝ) (x : ℝ → E), (autonomousTI f).IsTrajectoryOn x (Icc t₀ t₁) →
       x t₀ ∈ S → MapsTo x (Icc t₀ t₁) K := by
     intro t₁ x hx hx₀
     refine hbound t₁ x hx hx₀ fun t ht => ?_
@@ -2638,15 +2726,15 @@ theorem isForwardCompleteOn_of_mapsTo_isCompact
     · rw [closure_Ico hτ₀]
       exact right_mem_Icc.2 hτ.1
   -- Solutions are unique in `D`.
-  have huniq : s.HasUniqueSolutionsOn (fun _ => ()) D :=
-    hasUniqueSolutionsOn_of_locallyLipschitzOn_timeInvariant hF hf
+  have huniq : (autonomousTI f).HasUniqueSolutionsOn D :=
+    hasUniqueSolutionsOn_of_locallyLipschitzOn_autonomousTI hf
   -- `T`: the uniform existence time on `K`.
-  obtain ⟨T, hT, hex⟩ := exists_existenceTime_of_isCompact hF hD hf hK hKD
+  obtain ⟨T, hT, hex⟩ := exists_existenceTime_of_isCompact hD hf hK hKD
   intro t₁ x ht₁ hx hx₀
   -- From `x t₀` a trajectory exists on `[t₀, t₀ + n T]` for every `n`, extending by `T`
   -- at each step.
   have hstep : ∀ n : ℕ, ∃ y : ℝ → E,
-      s.IsTrajectoryOn (fun _ => ()) y (Icc t₀ (t₀ + n * T)) ∧ y t₀ = x t₀ := by
+      (autonomousTI f).IsTrajectoryOn y (Icc t₀ (t₀ + n * T)) ∧ y t₀ = x t₀ := by
     intro n
     induction n with
     | zero => exact ⟨x, hx.mono (by simp [ht₁]), rfl⟩
@@ -2656,8 +2744,8 @@ theorem isForwardCompleteOn_of_mapsTo_isCompact
       -- the segment ends in `K`; append a trajectory `z` on `[0, T]` from its endpoint
       have hc : t₀ ≤ c := le_add_of_nonneg_right (by positivity)
       obtain ⟨z, hz, hz₀⟩ := hex (y c) (hstay c y hy (hy₀ ▸ hx₀) (right_mem_Icc.2 hc))
-      have hzc : s.IsTrajectoryOn (fun _ => ()) (fun t => z (t + -c)) (Icc c (c + T)) :=
-        hz.comp_add_of_mapsTo (F_eq_of_timeInvariant hF) (-c) fun t ht =>
+      have hzc : (autonomousTI f).IsTrajectoryOn (fun t => z (t + -c)) (Icc c (c + T)) :=
+        hz.comp_add_of_mapsTo (isTimeInvariant_autonomousTI f) (-c) fun t ht =>
           ⟨by linarith [ht.1], by linarith [ht.2]⟩
       refine ⟨fun t => if t ≤ c then y t else z (t + -c), ?_, by simp [hc, hy₀]⟩
       rw [show t₀ + (n + 1 : ℕ) * T = c + T by push_cast; ring]
@@ -2667,7 +2755,7 @@ theorem isForwardCompleteOn_of_mapsTo_isCompact
         · simp [hz₀]
         · simp [not_le.2 hct]
   -- hence on `[t₀, c]` for every `c`
-  have hext : ∀ c : ℝ, ∃ y : ℝ → E, s.IsTrajectoryOn (fun _ => ()) y (Icc t₀ c) ∧
+  have hext : ∀ c : ℝ, ∃ y : ℝ → E, (autonomousTI f).IsTrajectoryOn y (Icc t₀ c) ∧
       y t₀ = x t₀ := fun c => by
     obtain ⟨n, hn⟩ := exists_nat_ge ((c - t₀) / T)
     obtain ⟨y, hy, hy₀⟩ := hstep n
@@ -2676,7 +2764,7 @@ theorem isForwardCompleteOn_of_mapsTo_isCompact
     linarith
   choose y hy hy₀ using hext
   -- These trajectories stay in `K ⊆ D`, so by uniqueness they agree with each other and with `x`.
-  have hagree : ∀ (c : ℝ) (w : ℝ → E), s.IsTrajectoryOn (fun _ => ()) w (Icc t₀ c) →
+  have hagree : ∀ (c : ℝ) (w : ℝ → E), (autonomousTI f).IsTrajectoryOn w (Icc t₀ c) →
       w t₀ = x t₀ → EqOn (y c) w (Icc t₀ c) := fun c w hw hw₀ =>
     huniq t₀ c (y c) w (hy c) hw ((hstay c _ (hy c) (by rwa [hy₀ c])).mono_right hKD)
       ((hstay c w hw (by rwa [hw₀])).mono_right hKD) ((hy₀ c).trans hw₀.symm)
@@ -2702,16 +2790,15 @@ the `x k` are hypotheses, not conclusions. -/
     $\|x_k(t) - y(t)\| \le \|x_k(t_0) - y(t_0)\|\,e^{L(t_1 - t_0)}$ on $[t_0, t_1]$, and the right
     side tends to $0$. -/)]
 theorem tendstoUniformlyOn_of_tendsto_initial
-    (hF : ∀ t x, s.F t x () = f x)
     {Ω : Set E}
     (hΩ : IsCompact Ω)
     (hf : LocallyLipschitzOn Ω f)
     {t₀ t₁ : ℝ}
     {x : ℕ → ℝ → E}
     {y : ℝ → E}
-    (hx : ∀ k, s.IsTrajectoryOn (fun _ => ()) (x k) (Icc t₀ t₁))
+    (hx : ∀ k, (autonomousTI f).IsTrajectoryOn (x k) (Icc t₀ t₁))
     (hxΩ : ∀ k, MapsTo (x k) (Icc t₀ t₁) Ω)
-    (hy : s.IsTrajectoryOn (fun _ => ()) y (Icc t₀ t₁))
+    (hy : (autonomousTI f).IsTrajectoryOn y (Icc t₀ t₁))
     (hyΩ : MapsTo y (Icc t₀ t₁) Ω)
     (h₀ : Tendsto (fun k => x k t₀) atTop (𝓝 (y t₀))) :
     TendstoUniformlyOn x y atTop (Icc t₀ t₁) := by
@@ -2729,15 +2816,14 @@ theorem tendstoUniformlyOn_of_tendsto_initial
   calc dist (y t) (x k t) = dist (x k t) (y t) := dist_comm _ _
     _ ≤ dist (x k t₀) (y t₀) * Real.exp (L * (t - t₀)) :=
       IsTrajectoryOn.dist_le_mul_exp (hx k) hy
-        (fun τ _ => by rwa [vectorField_eq_of_timeInvariant hF τ])
-        (hxΩ k) hyΩ t ht
+        (fun _ _ => by rw [vectorField_autonomousTI]; exact hL) (hxΩ k) hyΩ t ht
     _ ≤ dist (x k t₀) (y t₀) * Real.exp (L * (t₁ - t₀)) := by
       gcongr
       exact ht.2
     _ < ε := hk
 
-/-- **Forward completeness at time `0` is enough** for a time-invariant system: it gives forward
-completeness from the same set at every initial time. -/
+/-- **Forward completeness at time `0` is enough** for the time-invariant system `ẋ = f(x)`: it
+gives forward completeness from the same set at every initial time. -/
 @[blueprint "lem:continuousSystem-isForwardCompleteOn-of-isForwardCompleteOn-zero"
   (title := "Forward completeness at the initial time zero")
   (latexEnv := "lemma")
@@ -2748,21 +2834,20 @@ completeness from the same set at every initial time. -/
     (\cref{lem:continuousSystem-isTrajectoryOn-comp-add}), extend the shifted segment to
     $[0, \infty)$, and shift back. -/)]
 lemma IsForwardCompleteOn.of_zero
-    (hF : ∀ t x, s.F t x () = f x)
     {S : Set E}
-    (h : s.IsForwardCompleteOn (fun _ => ()) 0 S)
+    (h : (autonomousTI f).IsForwardCompleteOn 0 S)
     (t₀ : ℝ) :
-    s.IsForwardCompleteOn (fun _ => ()) t₀ S := by
+    (autonomousTI f).IsForwardCompleteOn t₀ S := by
   intro t₁ x ht₁ hx hx₀
   -- the segment shifted by `t₀` starts at time `0`
-  have hz : s.IsTrajectoryOn (fun _ => ()) (fun t => x (t + t₀)) (Icc 0 (t₁ - t₀)) :=
-    hx.comp_add_of_mapsTo (F_eq_of_timeInvariant hF) t₀ fun t ht =>
+  have hz : (autonomousTI f).IsTrajectoryOn (fun t => x (t + t₀)) (Icc 0 (t₁ - t₀)) :=
+    hx.comp_add_of_mapsTo (isTimeInvariant_autonomousTI f) t₀ fun t ht =>
       ⟨by linarith [ht.1], by linarith [ht.2]⟩
   -- extend it to `[0, ∞)`
   obtain ⟨y, hy, hyz⟩ := h (t₁ - t₀) _ (by linarith) hz (by simpa using hx₀)
   -- and shift the extension back
   refine ⟨fun t => y (t + -t₀), ?_, fun t ht => ?_⟩
-  · exact hy.comp_add_of_mapsTo (F_eq_of_timeInvariant hF) (-t₀) fun t ht =>
+  · exact hy.comp_add_of_mapsTo (isTimeInvariant_autonomousTI f) (-t₀) fun t ht =>
       mem_Ici.2 (by linarith [mem_Ici.1 ht])
   · simpa using hyz (show t + -t₀ ∈ Icc 0 (t₁ - t₀) from ⟨by linarith [ht.1], by linarith [ht.2]⟩)
 
@@ -2771,25 +2856,25 @@ end TimeInvariant
 /-! ### The upper Dini derivative along the flow
 
 For a continuous `V` that need not be differentiable, the rate of change of `V` along the
-solutions of `ẋ = f(x)` is the upper right Dini derivative of `h ↦ V(φ[s]_h x)` at `0`.  Along a
-trajectory it is the upper Dini derivative of `t ↦ V(x(t))`, and for `V` differentiable at `x` it
-is the Lie derivative `DV(x) f(x)`. -/
+solutions of `ẋ = f(x)` is the upper right Dini derivative of `h ↦ V(φ[autonomousTI f]_h x)` at
+`0`.  Along a trajectory it is the upper Dini derivative of `t ↦ V(x(t))`, and for `V`
+differentiable at `x` it is the Lie derivative `DV(x) f(x)`. -/
 
 section DiniAlong
 
 open Set Filter Topology
 
 variable [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-  {s : ContinuousSystem E Unit Y} {f : E → E}
+  {s : ContinuousSystem E Unit} {f : E → E}
 
-/-- The **upper Dini derivative of `V` along the flow** of a system without input,
+/-- The **upper Dini derivative of `V` along the flow** of a system with no controls,
 `D⁺[s] V x = limsup_{h → 0⁺} (V(φ[s]_h x) − V(x)) / h`, in the extended reals.  Meant for
 time-invariant systems with unique solutions near `x`.
 
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Section 2.5. -/
 @[blueprint "ctds:sec:lyap-stab-criteria:dini-along"
   (title := "Upper Dini derivative along a vector field")
-  (statement := /-- For $V : E \to \mathbb{R}$ and a system without input with flow
+  (statement := /-- For $V : E \to \mathbb{R}$ and a system with no controls with flow
     $\varphi_t$ (\cref{def:continuousSystem-stateTransitionMap}, from initial time $0$), the
     \emph{upper Dini derivative of $V$ along $F$} at $x$ is
     \[
@@ -2800,7 +2885,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Section 2.
     at $0$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2), Section~2.5. -/)]
-noncomputable def diniDerivAlong (s : ContinuousSystem E Unit Y) (V : E → ℝ) (x : E) : EReal :=
+noncomputable def diniDerivAlong (s : ContinuousSystem E Unit) (V : E → ℝ) (x : E) : EReal :=
   D⁺ (fun h => V (φ[s]_h x)) 0
 
 /-- Notation `D⁺[s] V` for the upper Dini derivative of `V` along the flow of `s`. -/
@@ -2808,19 +2893,20 @@ scoped notation:max "D⁺[" s "]" => ContinuousSystem.diniDerivAlong s
 
 /-- A trajectory is the flow when solutions are unique in `D` and the trajectories from its
 initial state stay in `D`: `x(h) = φ[s]_h (x(0))`. -/
-private lemma eq_flow_of_mapsTo {D : Set E} (hu : s.HasUniqueSolutionsOn (fun _ => ()) D)
-    {x : ℝ → E} {h : ℝ} (hh : 0 ≤ h) (hx : s.IsTrajectoryOn (fun _ => ()) x (Icc 0 h))
-    (hD : ∀ y : ℝ → E, s.IsTrajectoryOn (fun _ => ()) y (Icc 0 h) → y 0 = x 0 →
+private lemma eq_flow_of_mapsTo {D : Set E} (hu : s.HasUniqueSolutionsOn D)
+    {x : ℝ → E} {h : ℝ} (hh : 0 ≤ h) (hx : s.IsTrajectoryOn x (Icc 0 h))
+    (hD : ∀ y : ℝ → E, s.IsTrajectoryOn y (Icc 0 h) → y 0 = x 0 →
       MapsTo y (Icc 0 h) D) :
     x h = φ[s]_h (x 0) := by
-  have hmem : h ∈ s.existenceInterval (fun _ => ()) 0 (x 0) := ⟨hh, x, rfl, hx⟩
+  have hmem : h ∈ s.existenceInterval 0 (x 0) := ⟨hh, x, rfl, hx⟩
   obtain ⟨w, hw₀, hw, hφ⟩ := exists_isTrajectoryOn_stateTransitionMap_eq hmem
   rw [hφ]
   exact hu 0 h x w hx hw (hD x hx rfl) (hD w hw hw₀) hw₀.symm ⟨hh, le_rfl⟩
 
 /-- **The Dini derivative along a trajectory**: for `f` locally Lipschitz on an open set `D`, the
-upper Dini derivative of `t ↦ V(x(t))` along a trajectory is `D⁺[s] V` at the current state,
-at every time before the end of the segment at which the state lies in `D`.
+upper Dini derivative of `t ↦ V(x(t))` along a trajectory of `ẋ = f(x)` is
+`D⁺[autonomousTI f] V` at the current state, at every time before the end of the segment at which
+the state lies in `D`.
 
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Section 2.5. -/
 @[blueprint "ctds:sec:lyap-stab-criteria:dini-along-trajectory"
@@ -2842,32 +2928,31 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Section 2.
     of $x(t)$ and $\varphi_h(x(t))$ is the value at $h$ of some trajectory from $x(t)$.  There is
     $T > 0$ such that every trajectory from $x(t)$ on $[0, h]$ with $h \le T$ stays in $D$
     (\cref{thm:continuousSystem-exists-time-mapsTo-of-isCompact}), where solutions are unique
-    (\cref{lem:continuousSystem-hasUniqueSolutionsOn-of-locallyLipschitzOn-timeInvariant});
+    (\cref{lem:continuousSystem-hasUniqueSolutionsOn-of-locallyLipschitzOn-autonomousTI});
     so for $0 < h < \min(T, b - t)$ the two trajectories agree at $h$. -/)]
 theorem IsTrajectoryOn.diniDerivRight_eq_diniDerivAlong
-    (hF : ∀ t x, s.F t x () = f x)
     {D : Set E}
     (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f)
     {V : E → ℝ}
     {x : ℝ → E}
     {a b t : ℝ}
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Icc a b))
+    (hx : (autonomousTI f).IsTrajectoryOn x (Icc a b))
     (ht : t ∈ Ico a b)
     (hxt : x t ∈ D) :
-    D⁺ (fun τ => V (x τ)) t = D⁺[s] V (x t) := by
+    D⁺ (fun τ => V (x τ)) t = D⁺[autonomousTI f] V (x t) := by
   -- solutions are unique in `D`
-  have hu : s.HasUniqueSolutionsOn (fun _ => ()) D :=
-    hasUniqueSolutionsOn_of_locallyLipschitzOn_timeInvariant hF hf
+  have hu : (autonomousTI f).HasUniqueSolutionsOn D :=
+    hasUniqueSolutionsOn_of_locallyLipschitzOn_autonomousTI hf
   -- trajectories from `x t` stay in `D` up to some time `T`
-  obtain ⟨T, hT, hTD⟩ := exists_time_mapsTo_of_isCompact hF hD hf.continuousOn
+  obtain ⟨T, hT, hTD⟩ := exists_time_mapsTo_of_isCompact hD hf.continuousOn
     isCompact_singleton (singleton_subset_iff.2 hxt)
   -- `h ↦ x (h + t)` is a trajectory from `x t` at time `0`
-  have hz : s.IsTrajectoryOn (fun _ => ()) (fun h => x (h + t)) (Icc 0 (b - t)) :=
-    hx.comp_add_of_mapsTo (F_eq_of_timeInvariant hF) t fun h hh =>
+  have hz : (autonomousTI f).IsTrajectoryOn (fun h => x (h + t)) (Icc 0 (b - t)) :=
+    hx.comp_add_of_mapsTo (isTimeInvariant_autonomousTI f) t fun h hh =>
       ⟨by linarith [hh.1, ht.1], by linarith [hh.2]⟩
   -- for small `h > 0` it is the flow from `x t`
-  have hflow : ∀ h ∈ Ioo 0 (min T (b - t)), x (t + h) = φ[s]_h (x t) := by
+  have hflow : ∀ h ∈ Ioo 0 (min T (b - t)), x (t + h) = φ[autonomousTI f]_h (x t) := by
     intro h hh
     have hzh := hz.mono (Icc_subset_Icc_right (hh.2.le.trans (min_le_right _ _)))
     simpa [add_comm] using eq_flow_of_mapsTo hu hh.1.le hzh fun w hw hw₀ =>
@@ -2879,7 +2964,7 @@ theorem IsTrajectoryOn.diniDerivRight_eq_diniDerivAlong
 
 /-- **The Dini derivative of a differentiable function is its Lie derivative**: for `f` locally
 Lipschitz on an open set `D` and `V` differentiable at `x ∈ D`,
-`D⁺[s] V x = DV(x) f(x)`.
+`D⁺[autonomousTI f] V x = DV(x) f(x)`.
 
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Section 2.5. -/
 @[blueprint "ctds:sec:lyap-stab-criteria:dini-along-lie"
@@ -2900,7 +2985,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Section 2.
     $DV(x)\, f(x)$ at $0$, and the upper Dini derivative of a right-differentiable function is
     its right derivative (\cref{lem:diniDerivRight-of-hasDerivWithinAt}). -/)]
 theorem diniDerivAlong_eq_fderiv
-    (hF : ∀ t x, s.F t x () = f x)
     {D : Set E}
     (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f)
@@ -2908,28 +2992,28 @@ theorem diniDerivAlong_eq_fderiv
     {x : E}
     (hx : x ∈ D)
     (hV : DifferentiableAt ℝ V x) :
-    D⁺[s] V x = ((fderiv ℝ V x (f x) : ℝ) : EReal) := by
+    D⁺[autonomousTI f] V x = ((fderiv ℝ V x (f x) : ℝ) : EReal) := by
   -- a trajectory `z` from `x` on some `[0, T]` that stays in `D`
-  obtain ⟨T₁, hT₁, hex⟩ := exists_existenceTime_of_isCompact hF hD hf isCompact_singleton
+  obtain ⟨T₁, hT₁, hex⟩ := exists_existenceTime_of_isCompact hD hf isCompact_singleton
     (singleton_subset_iff.2 hx)
-  obtain ⟨T₂, hT₂, hTD⟩ := exists_time_mapsTo_of_isCompact hF hD hf.continuousOn
+  obtain ⟨T₂, hT₂, hTD⟩ := exists_time_mapsTo_of_isCompact hD hf.continuousOn
     isCompact_singleton (singleton_subset_iff.2 hx)
   obtain ⟨z, hz, rfl⟩ := hex x rfl
   have hzT := hz.mono (Icc_subset_Icc_right (min_le_left T₁ T₂))
   have h0 : (0 : ℝ) ∈ Ico 0 (min T₁ T₂) := ⟨le_rfl, lt_min hT₁ hT₂⟩
-  rw [← hzT.diniDerivRight_eq_diniDerivAlong hF hD hf h0 hx]
+  rw [← hzT.diniDerivRight_eq_diniDerivAlong hD hf h0 hx]
   -- `f` is continuous along `z`, so `z` has right derivative `f (z 0)` at `0`
   have hcurve := hzT.isIntegralCurveOn ordConnected_Icc <| by
-    simp only [vectorField_apply, hF]
+    simp only [vectorField_autonomousTI]
     exact hf.continuousOn.comp (hzT.continuousOn ordConnected_Icc)
       (hTD _ (min_le_right T₁ T₂) z hzT rfl)
   have hz' := hasDerivWithinAt_Ici_of_isIntegralCurveOn hcurve 0 h0
-  rw [vectorField_apply, hF] at hz'
+  rw [vectorField_autonomousTI] at hz'
   exact diniDerivRight_of_hasDerivWithinAt (hV.hasFDerivAt.comp_hasDerivWithinAt 0 hz')
 
 /-- **Nonpositive Dini derivative along the flow**: for `f` locally Lipschitz on an open set `D`
-and `V` continuous on `S ⊆ D` with `D⁺[s] V ≤ 0` on `S`, `V` does not increase along trajectory
-segments in `S`. -/
+and `V` continuous on `S ⊆ D` with `D⁺[autonomousTI f] V ≤ 0` on `S`, `V` does not increase along
+trajectory segments of `ẋ = f(x)` in `S`. -/
 @[blueprint "lem:continuousSystem-isTrajectoryOn-antitoneOn-of-diniDerivAlong-nonpos"
   (title := "Nonpositive Dini derivative along the flow")
   (latexEnv := "lemma")
@@ -2944,25 +3028,24 @@ segments in `S`. -/
     $[t_1, t_2] \subseteq [a, b]$, Gr\"onwall's inequality in Dini form with $K = 0$
     (\cref{thm:le-mul-exp-of-diniDerivRight-le}) gives $V(x(t_2)) \le V(x(t_1))$. -/)]
 theorem IsTrajectoryOn.antitoneOn_of_diniDerivAlong_nonpos
-    (hF : ∀ t x, s.F t x () = f x)
     {D S : Set E}
     (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f)
     (hSD : S ⊆ D)
     {V : E → ℝ}
     (hV : ContinuousOn V S)
-    (hV_dec : ∀ y ∈ S, D⁺[s] V y ≤ 0)
+    (hV_dec : ∀ y ∈ S, D⁺[autonomousTI f] V y ≤ 0)
     {x : ℝ → E}
     {a b : ℝ}
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Icc a b))
+    (hx : (autonomousTI f).IsTrajectoryOn x (Icc a b))
     (hxS : MapsTo x (Icc a b) S) :
     AntitoneOn (fun t => V (x t)) (Icc a b) := by
   -- `t ↦ V (x t)` is continuous on `[a, b]`
   have hVx : ContinuousOn (fun t => V (x t)) (Icc a b) :=
     hV.comp (hx.continuousOn ordConnected_Icc) hxS
-  -- its upper Dini derivative on `[a, b)` is `D⁺[s] V (x t) ≤ 0`
+  -- its upper Dini derivative on `[a, b)` is `D⁺[autonomousTI f] V (x t) ≤ 0`
   have hdini : ∀ t ∈ Ico a b, D⁺ (fun τ => V (x τ)) t ≤ 0 := fun t ht => by
-    rw [hx.diniDerivRight_eq_diniDerivAlong hF hD hf ht (hSD (hxS (Ico_subset_Icc_self ht)))]
+    rw [hx.diniDerivRight_eq_diniDerivAlong hD hf ht (hSD (hxS (Ico_subset_Icc_self ht)))]
     exact hV_dec _ (hxS (Ico_subset_Icc_self ht))
   -- Grönwall in Dini form with `K = 0` on each `[t₁, t₂] ⊆ [a, b]`
   intro t₁ ht₁ t₂ ht₂ h12
@@ -2972,8 +3055,8 @@ theorem IsTrajectoryOn.antitoneOn_of_diniDerivAlong_nonpos
     t₂ ⟨h12, le_rfl⟩
 
 /-- **Negative Dini derivative along the flow gives strict decrease**: for `f` locally Lipschitz
-on an open set `D`, if `D⁺[s] V y < 0` at `y ∈ D`, there is `h > 0` such that every trajectory
-from `y` on `[0, h]` ends with `V(x(h)) < V(y)`. -/
+on an open set `D`, if `D⁺[autonomousTI f] V y < 0` at `y ∈ D`, there is `h > 0` such that every
+trajectory of `ẋ = f(x)` from `y` on `[0, h]` ends with `V(x(h)) < V(y)`. -/
 @[blueprint "lem:continuousSystem-exists-lt-of-diniDerivAlong-neg"
   (title := "Negative Dini derivative along the flow gives strict decrease")
   (latexEnv := "lemma")
@@ -2985,34 +3068,33 @@ from `y` on `[0, h]` ends with `V(x(h)) < V(y)`. -/
     For small $h$, every trajectory from $y$ on $[0, h]$ stays in $D$
     (\cref{thm:continuousSystem-exists-time-mapsTo-of-isCompact}), where solutions
     are unique
-    (\cref{lem:continuousSystem-hasUniqueSolutionsOn-of-locallyLipschitzOn-timeInvariant}),
+    (\cref{lem:continuousSystem-hasUniqueSolutionsOn-of-locallyLipschitzOn-autonomousTI}),
     so $x(h) = \varphi_h(y)$. -/)]
 theorem exists_lt_of_diniDerivAlong_neg
-    (hF : ∀ t x, s.F t x () = f x)
     {D : Set E}
     (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f)
     {V : E → ℝ}
     {y : E}
     (hy : y ∈ D)
-    (hV : D⁺[s] V y < 0) :
-    ∃ h > 0, ∀ x : ℝ → E, s.IsTrajectoryOn (fun _ => ()) x (Icc 0 h) → x 0 = y →
+    (hV : D⁺[autonomousTI f] V y < 0) :
+    ∃ h > 0, ∀ x : ℝ → E, (autonomousTI f).IsTrajectoryOn x (Icc 0 h) → x 0 = y →
       V (x h) < V y := by
-  -- the limsup is negative, so `V (φ[s]_h y) < V y` for `h ∈ (0, ε)`
-  obtain ⟨ε, hε, hεV⟩ : ∃ ε > 0, ∀ h ∈ Ioo 0 ε, V (φ[s]_h y) < V y := by
+  -- the limsup is negative, so `V (φ[autonomousTI f]_h y) < V y` for `h ∈ (0, ε)`
+  obtain ⟨ε, hε, hεV⟩ : ∃ ε > 0, ∀ h ∈ Ioo 0 ε, V (φ[autonomousTI f]_h y) < V y := by
     obtain ⟨ε, hε, hsub⟩ := mem_nhdsGT_iff_exists_Ioo_subset.1 (eventually_lt_of_limsup_lt hV)
     refine ⟨ε, hε, fun h hh => ?_⟩
-    have hq : (V (φ[s]_h y) - V y) / h < 0 := by
+    have hq : (V (φ[autonomousTI f]_h y) - V y) / h < 0 := by
       simpa [stateTransitionMap_self] using EReal.coe_lt_coe_iff.1 (hsub hh)
     linarith [(div_lt_iff₀ hh.1).1 hq]
   -- trajectories from `y` stay in `D` up to some time `T`, where solutions are unique
-  obtain ⟨T, hT, hTD⟩ := exists_time_mapsTo_of_isCompact hF hD hf.continuousOn
+  obtain ⟨T, hT, hTD⟩ := exists_time_mapsTo_of_isCompact hD hf.continuousOn
     isCompact_singleton (singleton_subset_iff.2 hy)
-  have hu : s.HasUniqueSolutionsOn (fun _ => ()) D :=
-    hasUniqueSolutionsOn_of_locallyLipschitzOn_timeInvariant hF hf
+  have hu : (autonomousTI f).HasUniqueSolutionsOn D :=
+    hasUniqueSolutionsOn_of_locallyLipschitzOn_autonomousTI hf
   have hh : min ε T / 2 ∈ Ioo 0 (min ε T) := ⟨by positivity, half_lt_self (by positivity)⟩
   refine ⟨min ε T / 2, hh.1, fun x hx hx0 => ?_⟩
-  -- so a trajectory from `y` on `[0, h]` ends at `φ[s]_h y`
+  -- so a trajectory from `y` on `[0, h]` ends at `φ[autonomousTI f]_h y`
   rw [eq_flow_of_mapsTo hu hh.1.le hx fun w hw hw₀ =>
     hTD _ (hh.2.le.trans (min_le_right _ _)) w hw (by simp [hw₀, hx0]), hx0]
   exact hεV _ ⟨hh.1, hh.2.trans_le (min_le_left _ _)⟩
@@ -3077,24 +3159,23 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 2.
     $\liminf_{h \to 0^{+}} (d(t + h) - d(t))/h \le L d(t)$ everywhere, and Gr\"onwall's
     inequality, which needs the difference quotient only along a sequence, gives
     $d(t) \le d(t_0) e^{L(t - t_0)} = 0$: $\xi$ stays in the closed set $S$. -/)]
-theorem nagumo {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x)
+theorem nagumo {f : E → E}
     (hf : LocallyLipschitz f)
     {S : Set E}
     (hS : IsClosed S) :
-    s.IsForwardInvariant (fun _ => ()) S ↔ ∀ x ∈ frontier S, f x ∈ posTangentConeAt S x := by
+    (autonomousTI f).IsForwardInvariant S ↔ ∀ x ∈ frontier S, f x ∈ posTangentConeAt S x := by
   open Filter Topology Metric in
   constructor
   · -- (⇒) the trajectory from a boundary point stays in `S`, and its velocity there is `f x`
     intro hinv x hx
-    obtain ⟨T, hT, hex⟩ := exists_existenceTime_of_isCompact hF isOpen_univ
+    obtain ⟨T, hT, hex⟩ := exists_existenceTime_of_isCompact isOpen_univ
       hf.locallyLipschitzOn isCompact_singleton (subset_univ _)
     obtain ⟨ξ, hξ, hξ₀⟩ := hex x rfl
     have hderiv : HasDerivWithinAt ξ (f x) (Ioi 0) 0 := by
       have hcurve := hξ.isIntegralCurveOn ordConnected_Icc (by
-        simp only [vectorField_apply, hF]
+        simp only [vectorField_autonomousTI]
         exact hf.continuous.comp_continuousOn (hξ.continuousOn ordConnected_Icc))
-      simpa only [vectorField_apply, hF, hξ₀] using
+      simpa only [vectorField_autonomousTI, hξ₀] using
         (hcurve 0 (left_mem_Icc.2 hT.le)).mono_of_mem_nhdsWithin
           (Icc_mem_nhdsGT_of_mem (left_mem_Ico.2 hT))
     refine mem_tangentConeAt_of_seq (𝓝[>] 0) (fun h => h⁻¹.toNNReal) (fun h => ξ h - x) ?_ ?_ ?_
@@ -3135,10 +3216,10 @@ theorem nagumo {s : ContinuousSystem E Unit Y} {f : E → E}
     -- the trajectory leaves `ξ(τ)` with velocity `f(ξ(τ))`
     have hslope : ∀ τ ∈ Ico t₀ t₁, Tendsto (slope ξ τ) (𝓝[>] τ) (𝓝 (f (ξ τ))) := by
       have hcurve := hξ.isIntegralCurveOn ordConnected_Icc (by
-        simp only [vectorField_apply, hF]
+        simp only [vectorField_autonomousTI]
         exact hf.continuous.comp_continuousOn hcont)
       intro τ hτ
-      simpa only [vectorField_apply, hF] using (hasDerivWithinAt_iff_tendsto_slope'
+      simpa only [vectorField_autonomousTI] using (hasDerivWithinAt_iff_tendsto_slope'
         (lt_irrefl τ)).1 ((hcurve τ (Ico_subset_Icc_self hτ)).mono_of_mem_nhdsWithin
           (Icc_mem_nhdsGT_of_mem hτ))
     -- the distance to `S` along the trajectory
@@ -3219,15 +3300,14 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), equation (
     (\cref{lem:forall-mem-frontier-posTangentConeAt-iff}); there the tangent cone
     (\cref{lem:posTangentConeAt-Ici-pi}) makes it the sign condition on the active
     coordinates. -/)]
-theorem isForwardInvariant_Ici_iff {s : ContinuousSystem (n → ℝ) Unit Y} {f : (n → ℝ) → n → ℝ}
-    (hF : ∀ t x, s.F t x () = f x)
+theorem isForwardInvariant_Ici_iff {f : (n → ℝ) → n → ℝ}
     (hf : LocallyLipschitz f)
     (a : n → ℝ) :
-    s.IsForwardInvariant (fun _ => ()) (Ici a) ↔ ∀ x ∈ Ici a, ∀ i, x i = a i → 0 ≤ f x i := by
+    (autonomousTI f).IsForwardInvariant (Ici a) ↔ ∀ x ∈ Ici a, ∀ i, x i = a i → 0 ≤ f x i := by
   -- Nagumo's Theorem: invariance is the cone condition `f x ∈ posTangentConeAt (Ici a) x` on
   -- the boundary, equivalently on the whole orthant, where that cone is the sign condition on
   -- the active coordinates.
-  rw [nagumo hF hf isClosed_Ici, isClosed_Ici.forall_mem_frontier_posTangentConeAt_iff]
+  rw [nagumo hf isClosed_Ici, isClosed_Ici.forall_mem_frontier_posTangentConeAt_iff]
   exact forall₂_congr fun x hx => by rw [posTangentConeAt_Ici_pi hx]; rfl
 
 /-- **Invariance of a box**: `{x | a ≤ x ≤ b}` is forward invariant for a locally Lipschitz
@@ -3249,16 +3329,15 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), equation (
     the boundary, equivalently at every point of the box
     (\cref{lem:forall-mem-frontier-posTangentConeAt-iff}); there the tangent cone
     (\cref{lem:posTangentConeAt-Icc-pi}) makes it the sign condition on the active faces. -/)]
-theorem isForwardInvariant_Icc_iff {s : ContinuousSystem (n → ℝ) Unit Y} {f : (n → ℝ) → n → ℝ}
-    (hF : ∀ t x, s.F t x () = f x)
+theorem isForwardInvariant_Icc_iff {f : (n → ℝ) → n → ℝ}
     (hf : LocallyLipschitz f)
     (a b : n → ℝ) :
-    s.IsForwardInvariant (fun _ => ()) (Icc a b) ↔
+    (autonomousTI f).IsForwardInvariant (Icc a b) ↔
       ∀ x ∈ Icc a b, ∀ i, (x i = a i → 0 ≤ f x i) ∧ (x i = b i → f x i ≤ 0) := by
   -- Nagumo's Theorem: invariance is the cone condition `f x ∈ posTangentConeAt (Icc a b) x` on
   -- the boundary, equivalently on the whole box, where that cone is the sign condition on the
   -- active faces.
-  rw [nagumo hF hf isClosed_Icc, isClosed_Icc.forall_mem_frontier_posTangentConeAt_iff]
+  rw [nagumo hf isClosed_Icc, isClosed_Icc.forall_mem_frontier_posTangentConeAt_iff]
   exact forall₂_congr fun x hx => by rw [posTangentConeAt_Icc_pi hx]; rfl
 
 end Orthant
@@ -3277,9 +3356,9 @@ section Monotone
 open Set Filter Topology
 
 variable {n : Type*} [Fintype n]
-  {s : ContinuousSystem (n → ℝ) Unit Y} {f : (n → ℝ) → n → ℝ}
+  {s : ContinuousSystem (n → ℝ) Unit} {f : (n → ℝ) → n → ℝ}
 
-/-- A system without input on `n → ℝ` is **strongly monotone** on `X` when, for `x, y ∈ X` with
+/-- A system with no controls on `n → ℝ` is **strongly monotone** on `X` when, for `x, y ∈ X` with
 `y < x`, its flow satisfies `StrongLT (φ[s]_t y) (φ[s]_t x)` for every `t > 0`: the strict order
 is entrywise (Mathlib's `StrongLT`), stronger than `<` on `n → ℝ`.
 
@@ -3293,7 +3372,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Definition
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
     Definition~2.20(ii). -/)]
-def IsStronglyMonotoneOn (s : ContinuousSystem (n → ℝ) Unit Y) (X : Set (n → ℝ)) : Prop :=
+def IsStronglyMonotoneOn (s : ContinuousSystem (n → ℝ) Unit) (X : Set (n → ℝ)) : Prop :=
   ∀ t > 0, ∀ x ∈ X, ∀ y ∈ X, y < x → StrongLT (φ[s]_t y) (φ[s]_t x)
 
 /-- **The Kamke–Müller conditions.**  For a field with a Jacobian `J` at every point of an
@@ -3326,7 +3405,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 2.
     Theorem~2.21. -/)
   (proof := /-- Near each point of $X$, $\|J\|$ is bounded on a convex piece of $X$, where $f$
     is therefore Lipschitz (mean value theorem); so solutions are unique in $X$
-    (\cref{lem:continuousSystem-hasUniqueSolutionsOn-of-locallyLipschitzOn-timeInvariant}).
+    (\cref{lem:continuousSystem-hasUniqueSolutionsOn-of-locallyLipschitzOn-autonomousTI}).
     Hence, for $x_0 \in X$, $t \mapsto \varphi_t(x_0)$ is the solution on $[0, \infty)$ given
     by forward completeness: it stays in $X$ and, $f$ being continuous on $X$, it is
     differentiable with derivative $f(\varphi_t(x_0))$, from the right at $t = 0$.
@@ -3352,17 +3431,16 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 2.
     $[\varepsilon, t]$ gives $m(t) \le m(\varepsilon)\, e^{L (t - \varepsilon)}$, which tends to
     $m(0) = 0$ as $\varepsilon \to 0^{+}$.  So $m(t) = 0$, that is, $y(t) \le x(t)$. -/)]
 theorem kamke_muller [DecidableEq n]
-    (hF : ∀ t x, s.F t x () = f x)
     {I : n → Set ℝ}
     (hI : ∀ i, (I i).OrdConnected)
     (hI_int : ∀ i, (interior (I i)).Nonempty)
     {J : (n → ℝ) → Matrix n n ℝ}
     (hJ : ∀ x ∈ univ.pi I, HasJacobianAt f (J x) x)
     (hJc : ContinuousOn J (univ.pi I))
-    (hinv : s.IsForwardInvariant (fun _ => ()) (univ.pi I))
-    (hfc : s.IsForwardCompleteOn (fun _ => ()) 0 (univ.pi I)) :
+    (hinv : (autonomousTI f).IsForwardInvariant (univ.pi I))
+    (hfc : (autonomousTI f).IsForwardCompleteOn 0 (univ.pi I)) :
     List.TFAE
-      [∀ t ≥ 0, MonotoneOn (fun x => φ[s]_t x) (univ.pi I),
+      [∀ t ≥ 0, MonotoneOn (fun x => φ[autonomousTI f]_t x) (univ.pi I),
         ∀ x ∈ univ.pi I, ∀ y ∈ univ.pi I, y ≤ x → ∀ i, y i = x i → f y i ≤ f x i,
         ∀ x ∈ univ.pi I, (J x).IsMetzler] := by
   -- `X = univ.pi I` is convex, as a product of intervals.
@@ -3374,8 +3452,8 @@ theorem kamke_muller [DecidableEq n]
       hJc
   -- Solutions are unique in `X`, where `f` is locally Lipschitz: near each point of `X`, `‖J‖`
   -- is bounded on a convex piece of `X`.
-  have huniq : s.HasUniqueSolutionsOn (fun _ => ()) (univ.pi I) := by
-    refine hasUniqueSolutionsOn_of_locallyLipschitzOn_timeInvariant hF fun x hx => ?_
+  have huniq : (autonomousTI f).HasUniqueSolutionsOn (univ.pi I) := by
+    refine hasUniqueSolutionsOn_of_locallyLipschitzOn_autonomousTI fun x hx => ?_
     obtain ⟨δ, hδ, hball⟩ := Metric.continuousWithinAt_iff.1 (hJc' x hx) 1 one_pos
     refine ⟨‖(J x).toCLM‖₊ + 1, univ.pi I ∩ Metric.ball x δ,
       inter_mem_nhdsWithin _ (Metric.ball_mem_nhds x hδ), ?_⟩
@@ -3385,34 +3463,37 @@ theorem kamke_muller [DecidableEq n]
     linarith [hball hz.1 hz.2, norm_le_norm_add_norm_sub' ((J z).toCLM) ((J x).toCLM),
       dist_eq_norm ((J z).toCLM) ((J x).toCLM)]
   -- The flow from a point of `X` stays in `X` and is a classical solution on `[0, ∞)`.
-  have hflow : ∀ x₀ ∈ univ.pi I, ∀ τ ≥ 0, φ[s]_τ x₀ ∈ univ.pi I ∧
-      HasDerivWithinAt (fun τ => φ[s]_τ x₀) (f (φ[s]_τ x₀)) (Ici 0) τ := by
+  have hflow : ∀ x₀ ∈ univ.pi I, ∀ τ ≥ 0, φ[autonomousTI f]_τ x₀ ∈ univ.pi I ∧
+      HasDerivWithinAt (fun τ => φ[autonomousTI f]_τ x₀) (f (φ[autonomousTI f]_τ x₀))
+        (Ici 0) τ := by
     intro x₀ hx₀
     -- a solution `γ` from `x₀` on `[0, ∞)`, by forward completeness; it stays in `X`
     obtain ⟨γ, hγ, hγ0⟩ := hfc.exists_isTrajectoryOn hx₀
     have hγX := hγ.mapsTo_of_isForwardInvariant hinv (hγ0 ▸ hx₀)
     -- the flow follows `γ`, by uniqueness in `X`
-    have hφγ : EqOn (fun τ => φ[s]_τ x₀) γ (Ici 0) := fun τ (hτ : 0 ≤ τ) => by
+    have hφγ : EqOn (fun τ => φ[autonomousTI f]_τ x₀) γ (Ici 0) := fun τ (hτ : 0 ≤ τ) => by
       rw [← hγ0]
       exact (eq_flow_of_mapsTo huniq hτ (hγ.mono Icc_subset_Ici_self) fun w hw hw₀ =>
         hinv 0 τ w hw (by rwa [hw₀, hγ0])).symm
     -- `γ` is a classical solution, since `f` is continuous along it
-    have hγc : IsIntegralCurveOn γ (s.vectorField fun _ => ()) (Ici 0) :=
+    have hγc : IsIntegralCurveOn γ (autonomousTI f).vectorField (Ici 0) :=
       hγ.isIntegralCurveOn ordConnected_Ici fun τ hτ => by
-        simp only [vectorField_eq_of_timeInvariant hF]
+        simp only [vectorField_autonomousTI]
         exact (hJ _ (hγX hτ)).continuousAt.comp_continuousWithinAt
           (hγ.continuousOn ordConnected_Ici τ hτ)
     intro τ hτ
-    have hφτ : φ[s]_τ x₀ = γ τ := hφγ hτ
+    have hφτ : φ[autonomousTI f]_τ x₀ = γ τ := hφγ hτ
     refine ⟨hφτ ▸ hγX hτ, ?_⟩
-    rw [hφτ, ← vectorField_eq_of_timeInvariant hF τ]
-    exact (hγc τ hτ).congr hφγ (hφγ hτ)
+    rw [hφτ]
+    have hγτ := hγc τ hτ
+    rw [vectorField_autonomousTI] at hγτ
+    exact hγτ.congr hφγ (hφγ hτ)
   tfae_have 1 → 2 := by
     -- `g(t) = (φ_t x - φ_t y)_i ≥ 0` vanishes at `0`, so its right derivative
     -- `f_i(x) - f_i(y)` there is nonnegative.
     intro hmono x hx y hy hyx i hi
     have hder (z) (hz : z ∈ univ.pi I) :
-        HasDerivWithinAt (fun t => φ[s]_t z i) (f z i) (Ioi 0) 0 := by
+        HasDerivWithinAt (fun t => φ[autonomousTI f]_t z i) (f z i) (Ioi 0) 0 := by
       simpa using (hasDerivWithinAt_pi.1 ((hflow z hz 0 le_rfl).2.mono Ioi_subset_Ici_self)) i
     have h := (hasDerivWithinAt_const (0 : ℝ) (Ioi 0) (0 : ℝ)).le_of_le_of_eq
       ((hder x hx).sub (hder y hy)) (by simp [hi])
@@ -3473,8 +3554,8 @@ theorem kamke_muller [DecidableEq n]
     intro h2 t ht y₀ hy₀ x₀ hx₀ hyx
     rcases ht.eq_or_lt with rfl | ht
     · simpa using hyx
-    set x := fun τ => φ[s]_τ x₀
-    set y := fun τ => φ[s]_τ y₀
+    set x := fun τ => φ[autonomousTI f]_τ x₀
+    set y := fun τ => φ[autonomousTI f]_τ y₀
     have hxX : ∀ τ ≥ 0, x τ ∈ univ.pi I := fun τ hτ => (hflow x₀ hx₀ τ hτ).1
     have hyX : ∀ τ ≥ 0, y τ ∈ univ.pi I := fun τ hτ => (hflow y₀ hy₀ τ hτ).1
     have hxc : ContinuousOn x (Ici 0) := fun τ hτ => (hflow x₀ hx₀ τ hτ).2.continuousWithinAt
@@ -3578,10 +3659,9 @@ theorem kamke_muller [DecidableEq n]
 /-- The integral Kamke–Müller condition for a `C¹`, forward complete, monotone field on `ℝⁿ`:
 `f y i ≤ f x i` whenever `y ≤ x` and `y i = x i`. -/
 private lemma kamke_muller_integral_of_monotone
-    (hF : ∀ t x, s.F t x () = f x)
     (hf : ContDiff ℝ 1 f)
-    (hfc : s.IsForwardCompleteOn (fun _ => ()) 0 univ)
-    (hmono : ∀ t ≥ 0, Monotone (fun x => φ[s]_t x)) :
+    (hfc : (autonomousTI f).IsForwardCompleteOn 0 univ)
+    (hmono : ∀ t ≥ 0, Monotone (fun x => φ[autonomousTI f]_t x)) :
     ∀ x y : n → ℝ, y ≤ x → ∀ i, y i = x i → f y i ≤ f x i := by
   classical
   -- the Kamke–Müller theorem on `X = ℝⁿ`, with the Jacobian `J x` of `f` at `x`
@@ -3594,7 +3674,7 @@ private lemma kamke_muller_integral_of_monotone
     (((LinearMap.toMatrix' : ((n → ℝ) →ₗ[ℝ] n → ℝ) ≃ₗ[ℝ] Matrix n n ℝ).toLinearMap ∘ₗ
       ContinuousLinearMap.coeLM ℝ).continuous_of_finiteDimensional.comp
         (hf.continuous_fderiv one_ne_zero)).continuousOn
-  have hiff := (kamke_muller hF (fun _ => ordConnected_univ) (fun _ => by simp) hJ hJc
+  have hiff := (kamke_muller (fun _ => ordConnected_univ) (fun _ => by simp) hJ hJc
     (fun _ _ _ _ _ _ _ => by simp) (by simpa using hfc)).out 1 2
   simpa using hiff.1 fun t ht => (hmono t ht).monotoneOn _
 
@@ -3621,19 +3701,18 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 2.24
     is active, which gives $f(a) \ge 0$.  Conversely, if $f(a) \ge 0$, the integral condition for
     $a \le x$ gives $f_i(x) \ge f_i(a) \ge 0$. -/)]
 theorem isForwardInvariant_Ici_iff_of_monotone
-    (hF : ∀ t x, s.F t x () = f x)
     (hf : ContDiff ℝ 1 f)
-    (hfc : s.IsForwardCompleteOn (fun _ => ()) 0 univ)
-    (hmono : ∀ t ≥ 0, Monotone (fun x => φ[s]_t x))
+    (hfc : (autonomousTI f).IsForwardCompleteOn 0 univ)
+    (hmono : ∀ t ≥ 0, Monotone (fun x => φ[autonomousTI f]_t x))
     (a : n → ℝ) :
-    s.IsForwardInvariant (fun _ => ()) (Ici a) ↔ 0 ≤ f a := by
+    (autonomousTI f).IsForwardInvariant (Ici a) ↔ 0 ≤ f a := by
   -- The orthant is invariant iff `f x i ≥ 0` on each face `x i = a i`.  At the corner `a` every
   -- coordinate is active, which gives `f a ≥ 0`; conversely, on the `i`-th face
   -- `f x i ≥ f a i ≥ 0` by the Kamke–Müller condition for `a ≤ x`.
-  rw [isForwardInvariant_Ici_iff hF hf.locallyLipschitz]
+  rw [isForwardInvariant_Ici_iff hf.locallyLipschitz]
   exact ⟨fun h i => h a (mem_Ici.2 le_rfl) i rfl,
     fun h x hx i hi =>
-      (h i).trans (kamke_muller_integral_of_monotone hF hf hfc hmono x a hx i hi.symm)⟩
+      (h i).trans (kamke_muller_integral_of_monotone hf hfc hmono x a hx i hi.symm)⟩
 
 /-- **Invariant boxes of a monotone system**: for a `C¹`, forward complete, monotone field on
 `n → ℝ` and `a < b` entrywise (`StrongLT a b`), the box `{x | a ≤ x ≤ b}` is forward
@@ -3655,27 +3734,26 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 2.24
     and $f(b) \le 0$; conversely, the integral Kamke--M\"uller condition (\cref{ctds:thm:Kamke})
     gives $f_i(x) \ge f_i(a)$ on the lower faces and $f_i(x) \le f_i(b)$ on the upper ones. -/)]
 theorem isForwardInvariant_Icc_iff_of_monotone
-    (hF : ∀ t x, s.F t x () = f x)
     (hf : ContDiff ℝ 1 f)
-    (hfc : s.IsForwardCompleteOn (fun _ => ()) 0 univ)
-    (hmono : ∀ t ≥ 0, Monotone (fun x => φ[s]_t x))
+    (hfc : (autonomousTI f).IsForwardCompleteOn 0 univ)
+    (hmono : ∀ t ≥ 0, Monotone (fun x => φ[autonomousTI f]_t x))
     {a b : n → ℝ}
     (hab : StrongLT a b) :
-    s.IsForwardInvariant (fun _ => ()) (Icc a b) ↔ 0 ≤ f a ∧ f b ≤ 0 := by
-  have hkm := kamke_muller_integral_of_monotone hF hf hfc hmono
+    (autonomousTI f).IsForwardInvariant (Icc a b) ↔ 0 ≤ f a ∧ f b ≤ 0 := by
+  have hkm := kamke_muller_integral_of_monotone hf hfc hmono
   -- The box is invariant iff `f x i ≥ 0` on each lower face `x i = a i` and `f x i ≤ 0` on each
   -- upper face `x i = b i`.  The corners `a` and `b` lie on all lower, respectively upper,
   -- faces, which gives `f a ≥ 0` and `f b ≤ 0`; conversely, the Kamke–Müller condition gives
   -- `f x i ≥ f a i` on the lower faces (`a ≤ x`) and `f x i ≤ f b i` on the upper ones (`x ≤ b`).
-  rw [isForwardInvariant_Icc_iff hF hf.locallyLipschitz]
+  rw [isForwardInvariant_Icc_iff hf.locallyLipschitz]
   refine ⟨fun h => ⟨fun i => (h a ⟨le_rfl, hab.le⟩ i).1 rfl,
       fun i => (h b ⟨hab.le, le_rfl⟩ i).2 rfl⟩,
     fun h x hx i => ⟨fun hi => (h.1 i).trans (hkm x a hx.1 i hi.symm),
       fun hi => (hkm b x hx.2 i hi).trans (h.2 i)⟩⟩
 
 /-- **The zero solution of a positive monotone system is nondecreasing**: for a `C¹`, forward
-complete, monotone field on `n → ℝ` whose nonnegative orthant is forward invariant,
-`t ↦ φ[s]_t 0` is entrywise nondecreasing on `[0, ∞)`.
+complete, monotone field `f` on `n → ℝ` whose nonnegative orthant is forward invariant,
+`t ↦ φ[autonomousTI f]_t 0` is entrywise nondecreasing on `[0, ∞)`.
 
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 2.24(iv). -/
 @[blueprint "ctds:lemma:mon+pos:iv"
@@ -3689,7 +3767,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 2.24
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
     Lemma~2.24(iv). -/)
   (proof := /-- $f$ is locally Lipschitz, so solutions are unique
-    (\cref{lem:continuousSystem-hasUniqueSolutionsOn-of-locallyLipschitzOn-timeInvariant}), and
+    (\cref{lem:continuousSystem-hasUniqueSolutionsOn-of-locallyLipschitzOn-autonomousTI}), and
     by forward completeness $z$ is a trajectory on $[0, \infty)$
     (\cref{lem:continuousSystem-isTrajectoryOn-stateTransitionMap-Ici}).  The shifted
     solution $\tau \mapsto z(\tau + s)$ (\cref{lem:continuousSystem-isTrajectoryOn-comp-add})
@@ -3698,35 +3776,34 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 2.24
     Positivity gives $z(s) \ge 0$, so by monotonicity
     $z(t + s) = \varphi_t(z(s)) \ge \varphi_t(0) = z(t)$. -/)]
 theorem monotoneOn_stateTransitionMap_zero
-    (hF : ∀ t x, s.F t x () = f x)
     (hf : ContDiff ℝ 1 f)
-    (hfc : s.IsForwardCompleteOn (fun _ => ()) 0 univ)
-    (hmono : ∀ t ≥ 0, Monotone (fun x => φ[s]_t x))
-    (hpos : s.IsForwardInvariant (fun _ => ()) (Ici 0)) :
-    MonotoneOn (fun t => φ[s]_t 0) (Ici 0) := by
+    (hfc : (autonomousTI f).IsForwardCompleteOn 0 univ)
+    (hmono : ∀ t ≥ 0, Monotone (fun x => φ[autonomousTI f]_t x))
+    (hpos : (autonomousTI f).IsForwardInvariant (Ici 0)) :
+    MonotoneOn (fun t => φ[autonomousTI f]_t 0) (Ici 0) := by
   -- Solutions are unique, `f` being `C¹` and hence locally Lipschitz.
-  have hu : s.HasUniqueSolutions (fun _ => ()) :=
-    hasUniqueSolutionsOn_of_locallyLipschitzOn_timeInvariant hF
+  have hu : (autonomousTI f).HasUniqueSolutions :=
+    hasUniqueSolutionsOn_of_locallyLipschitzOn_autonomousTI
       hf.locallyLipschitz.locallyLipschitzOn
   -- `z(t) = φ_t(0)` is a trajectory on `[0, ∞)`.
-  have hz : s.IsTrajectoryOn (fun _ => ()) (fun t => φ[s]_t 0) (Ici 0) :=
-    isTrajectoryOn_stateTransitionMap_Ici (fun t₀ => hfc.of_zero hF t₀) hu 0 0
+  have hz : (autonomousTI f).IsTrajectoryOn (fun t => φ[autonomousTI f]_t 0) (Ici 0) :=
+    isTrajectoryOn_stateTransitionMap_Ici (fun t₀ => hfc.of_zero t₀) hu 0 0
   intro a ha b hb hab
   -- The shifted solution `t ↦ z(t + (b - a))` is the solution from `z(b - a)`, so
   -- `z(b) = φ_a(z(b - a))`.
-  have hshift : φ[s]_b 0 = φ[s]_a (φ[s]_(b - a) 0) := by
+  have hshift : φ[autonomousTI f]_b 0 = φ[autonomousTI f]_a (φ[autonomousTI f]_(b - a) 0) := by
     have h := eq_stateTransitionMap hu
-      (hz.comp_add_of_mapsTo (F_eq_of_timeInvariant hF) (b - a) fun t ht =>
+      (hz.comp_add_of_mapsTo (isTimeInvariant_autonomousTI f) (b - a) fun t ht =>
         mem_Ici.2 (by linarith [ht.1, sub_nonneg.2 hab])) a ⟨ha, le_rfl⟩
     simpa using h
   -- `z(b - a) ≥ 0` by positivity, so `z(a) = φ_a(0) ≤ φ_a(z(b - a)) = z(b)` by monotonicity.
-  have hpos' : 0 ≤ φ[s]_(b - a) 0 :=
+  have hpos' : 0 ≤ φ[autonomousTI f]_(b - a) 0 :=
     hz.mapsTo_of_isForwardInvariant hpos (by simp) (sub_nonneg.2 hab)
   simpa only [hshift] using hmono a ha hpos'
 
 /-- **The zero solution of a positive monotone system converges or is unbounded**: under the
-hypotheses of `monotoneOn_stateTransitionMap_zero`, `t ↦ φ[s]_t 0` either converges to an
-equilibrium or is unbounded on `[0, ∞)`.
+hypotheses of `monotoneOn_stateTransitionMap_zero`, `t ↦ φ[autonomousTI f]_t 0` either converges to
+an equilibrium or is unbounded on `[0, ∞)`.
 
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 2.24(v). -/
 @[blueprint "ctds:lemma:mon+pos:v"
@@ -3749,24 +3826,23 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 2.24
     $\varphi_s(x^{\star}) = \lim_k z(s + k) = x^{\star}$.  So the solution from $x^{\star}$ is
     constant, and its derivative $f(x^{\star})$ at $0$ vanishes. -/)]
 theorem tendsto_or_not_isBounded_stateTransitionMap_zero
-    (hF : ∀ t x, s.F t x () = f x)
     (hf : ContDiff ℝ 1 f)
-    (hfc : s.IsForwardCompleteOn (fun _ => ()) 0 univ)
-    (hmono : ∀ t ≥ 0, Monotone (fun x => φ[s]_t x))
-    (hpos : s.IsForwardInvariant (fun _ => ()) (Ici 0)) :
-    (∃ xstar, f xstar = 0 ∧ Tendsto (fun t => φ[s]_t 0) atTop (𝓝 xstar)) ∨
-      ¬ Bornology.IsBounded ((fun t => φ[s]_t 0) '' Ici 0) := by
+    (hfc : (autonomousTI f).IsForwardCompleteOn 0 univ)
+    (hmono : ∀ t ≥ 0, Monotone (fun x => φ[autonomousTI f]_t x))
+    (hpos : (autonomousTI f).IsForwardInvariant (Ici 0)) :
+    (∃ xstar, f xstar = 0 ∧ Tendsto (fun t => φ[autonomousTI f]_t 0) atTop (𝓝 xstar)) ∨
+      ¬ Bornology.IsBounded ((fun t => φ[autonomousTI f]_t 0) '' Ici 0) := by
   rw [or_iff_not_imp_right, not_not]
   intro hbdd
-  set z := fun t => φ[s]_t 0
+  set z := fun t => φ[autonomousTI f]_t 0
   -- Solutions are unique, `f` being `C¹` and hence locally Lipschitz.
-  have hu : s.HasUniqueSolutions (fun _ => ()) :=
-    hasUniqueSolutionsOn_of_locallyLipschitzOn_timeInvariant hF
+  have hu : (autonomousTI f).HasUniqueSolutions :=
+    hasUniqueSolutionsOn_of_locallyLipschitzOn_autonomousTI
       hf.locallyLipschitz.locallyLipschitzOn
-  have hfc' : s.IsForwardComplete (fun _ => ()) := fun t₀ => hfc.of_zero hF t₀
+  have hfc' : (autonomousTI f).IsForwardComplete := fun t₀ => hfc.of_zero t₀
   -- `z` is nondecreasing and bounded, so it converges to some `xstar`.
   obtain ⟨xstar, hlim⟩ : ∃ xstar, Tendsto z atTop (𝓝 xstar) := by
-    have hmon := monotoneOn_stateTransitionMap_zero hF hf hfc hmono hpos
+    have hmon := monotoneOn_stateTransitionMap_zero hf hfc hmono hpos
     have hg : Monotone fun t => z (max 0 t) := fun a b hab =>
       hmon (le_max_left 0 a) (le_max_left 0 b) (max_le_max le_rfl hab)
     have hgb : BddAbove (range fun t => z (max 0 t)) :=
@@ -3775,8 +3851,8 @@ theorem tendsto_or_not_isBounded_stateTransitionMap_zero
     filter_upwards [eventually_ge_atTop 0] with t ht
     rw [max_eq_right ht]
   refine ⟨xstar, ?_, hlim⟩
-  set y := fun τ => φ[s]_τ xstar
-  have hy : s.IsTrajectoryOn (fun _ => ()) y (Ici 0) :=
+  set y := fun τ => φ[autonomousTI f]_τ xstar
+  have hy : (autonomousTI f).IsTrajectoryOn y (Ici 0) :=
     isTrajectoryOn_stateTransitionMap_Ici hfc' hu 0 xstar
   -- `xstar` is fixed by the flow: `φ_σ(z(k)) = z(σ + k)` tends both to `xstar` and, by
   -- continuous dependence on the initial state, to `φ_σ(xstar)`.
@@ -3784,13 +3860,13 @@ theorem tendsto_or_not_isBounded_stateTransitionMap_zero
     intro σ hσ
     -- the trajectories `τ ↦ z(τ + k)` and `y` on `[0, σ]` stay in the compact set
     -- `closure (z '' [0, ∞)) ∪ y '' [0, σ]`
-    have h := tendstoUniformlyOn_of_tendsto_initial hF (t₀ := 0) (t₁ := σ)
+    have h := tendstoUniformlyOn_of_tendsto_initial (t₀ := 0) (t₁ := σ)
       (x := fun (k : ℕ) τ => z (τ + k))
       (hbdd.isCompact_closure.union (isCompact_Icc.image_of_continuousOn
         ((hy.continuousOn ordConnected_Ici).mono Icc_subset_Ici_self)))
       hf.locallyLipschitz.locallyLipschitzOn
       (fun k => (isTrajectoryOn_stateTransitionMap_Ici hfc' hu 0 0).comp_add_of_mapsTo
-        (F_eq_of_timeInvariant hF) k fun τ hτ =>
+        (isTimeInvariant_autonomousTI f) k fun τ hτ =>
           mem_Ici.2 (by linarith [hτ.1, k.cast_nonneg (α := ℝ)]))
       (fun k τ hτ => Or.inl (subset_closure ⟨τ + k, mem_Ici.2 (by linarith [hτ.1]), rfl⟩))
       (hy.mono Icc_subset_Ici_self) (fun τ hτ => Or.inr ⟨τ, hτ, rfl⟩)
@@ -3799,9 +3875,8 @@ theorem tendsto_or_not_isBounded_stateTransitionMap_zero
       (hlim.comp (tendsto_atTop_add_const_left _ σ tendsto_natCast_atTop_atTop))
   -- So the solution from `xstar` is constant, and its derivative `f(xstar)` at `0` vanishes.
   have hder : HasDerivWithinAt y (f xstar) (Ici 0) 0 := by
-    simpa [vectorField_apply, hF] using isIntegralCurveOn_stateTransitionMap_Ici
-      (by simpa [Function.uncurry_def, vectorField_apply, hF, Function.comp_def] using
-        hf.continuous.comp continuous_snd) hfc' hu 0 xstar 0 self_mem_Ici
+    simpa using isIntegralCurveOn_stateTransitionMap_Ici
+      (continuous_uncurry_vectorField_of_autonomousTI hf.continuous) hfc' hu 0 xstar 0 self_mem_Ici
   exact (uniqueDiffWithinAt_Ici 0).eq_deriv _ hder
     ((hasDerivWithinAt_const 0 (Ici 0) xstar).congr hfix (hfix 0 le_rfl))
 
@@ -3825,7 +3900,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 2.24
     monotonicity, as $0 \le x_0$. -/)]
 theorem stateTransitionMap_zero_mem_Icc
     (hmono : ∀ t ≥ 0, Monotone (fun x => φ[s]_t x))
-    (hpos : s.IsForwardInvariant (fun _ => ()) (Ici 0))
+    (hpos : s.IsForwardInvariant (Ici 0))
     {x₀ : n → ℝ}
     (hx₀ : 0 ≤ x₀)
     {t : ℝ}
@@ -3834,7 +3909,7 @@ theorem stateTransitionMap_zero_mem_Icc
   -- `0 ≤ φ_t(0)`: the trajectory chosen by `φ` stays in the orthant, and outside the existence
   -- interval `φ_t(0) = 0`.
   have hzero : 0 ≤ φ[s]_t 0 := by
-    by_cases h : t ∈ s.existenceInterval (fun _ => ()) 0 0
+    by_cases h : t ∈ s.existenceInterval 0 0
     · obtain ⟨x, hx₀, hx, hφ⟩ := exists_isTrajectoryOn_stateTransitionMap_eq h
       rw [hφ]
       exact hpos 0 t x hx (by rw [hx₀]; exact mem_Ici.2 le_rfl) t ⟨ht, le_rfl⟩
@@ -3843,129 +3918,53 @@ theorem stateTransitionMap_zero_mem_Icc
 
 end Monotone
 
-/-! ### Holding the input constant -/
-
-section ConstInput
-
-/-- The system with its input **held at `u₀`**: the autonomous system `ẋ = F(t, x, u₀)`,
-`y = h(t, x, u₀)`.  With `u₀ = 0` this is the unforced system (`zeroInput`); a general `u₀` is
-the operating point of a system whose equilibrium is not at the zero input. -/
-@[blueprint "def:continuousSystem-constInput"
-  (title := "The system with its input held constant")
-  (statement := /-- For $u_0$ in the input space, the autonomous system
-    (\cref{def:continuousSystem-autonomous}) $\dot x = F(t, x, u_0)$, $y = h(t, x, u_0)$ obtained
-    by holding the input at $u_0$. -/)]
-def constInput (s : ContinuousSystem E U Y) (u₀ : U) : ContinuousSystem E Unit Y :=
-  autonomous (fun t x => s.F t x u₀) (fun t x => s.h t x u₀)
-
-@[simp] lemma constInput_F (s : ContinuousSystem E U Y) (u₀ : U) (t : ℝ) (x : E) (v : Unit) :
-    (s.constInput u₀).F t x v = s.F t x u₀ := rfl
-
-@[simp] lemma constInput_h (s : ContinuousSystem E U Y) (u₀ : U) (t : ℝ) (x : E) (v : Unit) :
-    (s.constInput u₀).h t x v = s.h t x u₀ := rfl
-
-/-- The system with its input held constant is autonomous. -/
-@[simp, blueprint "lem:continuousSystem-isAutonomous-constInput"
-  (title := "The system with its input held constant is autonomous")
-  (latexEnv := "lemma")
-  (statement := /-- The system of \cref{def:continuousSystem-constInput} is autonomous
-    (\cref{def:continuousSystem-isAutonomous}). -/)]
-lemma isAutonomous_constInput (s : ContinuousSystem E U Y) (u₀ : U) :
-    (s.constInput u₀).IsAutonomous :=
-  isAutonomous_autonomous _ _
-
-/-- The trajectories of the system with its input held at `u₀` are those of the system under the
-constant input `u₀`. -/
-@[blueprint "lem:continuousSystem-constInput-isTrajectoryOn-iff"
-  (title := "Trajectories of the system with its input held constant")
-  (latexEnv := "lemma")
-  (statement := /-- A map is a trajectory of the system with its input held at $u_0$
-    (\cref{def:continuousSystem-constInput}) on $I$ exactly when it is a trajectory of $s$ under
-    the constant input $u_0$ on $I$. -/)]
-lemma constInput_isTrajectoryOn_iff [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-    (s : ContinuousSystem E U Y) (u₀ : U) {x : ℝ → E} {I : Set ℝ} :
-    (s.constInput u₀).IsTrajectoryOn (fun _ => ()) x I ↔ s.IsTrajectoryOn (fun _ => u₀) x I :=
-  Iff.rfl
-
-variable [Zero U]
-
-/-- The *unforced* system: the input held at `0` (`constInput`), as an autonomous system
-`ẋ = F(t, x, 0)`, `y = h(t, x, 0)`.  Stability of a system with input is stability of this system;
-input–output notions such as input-to-state stability are stated on the system itself. -/
-@[blueprint "def:continuousSystem-zeroInput"
-  (title := "The unforced system")
-  (statement := /-- The system with its input held at $0$
-    (\cref{def:continuousSystem-constInput}): $\dot x = F(t, x, 0)$, $y = h(t, x, 0)$.
-    Stability of a system with input means stability of this system. -/)]
-def zeroInput (s : ContinuousSystem E U Y) : ContinuousSystem E Unit Y :=
-  s.constInput 0
-
-@[simp] lemma zeroInput_F (s : ContinuousSystem E U Y) (t : ℝ) (x : E) (v : Unit) :
-    s.zeroInput.F t x v = s.F t x 0 := rfl
-
-@[simp] lemma zeroInput_h (s : ContinuousSystem E U Y) (t : ℝ) (x : E) (v : Unit) :
-    s.zeroInput.h t x v = s.h t x 0 := rfl
-
-/-- The unforced system is autonomous. -/
-@[simp, blueprint "lem:continuousSystem-isAutonomous-zeroInput"
-  (title := "The unforced system is autonomous")
-  (latexEnv := "lemma")
-  (statement := /-- The unforced system (\cref{def:continuousSystem-zeroInput}) is autonomous
-    (\cref{def:continuousSystem-isAutonomous}). -/)]
-lemma isAutonomous_zeroInput (s : ContinuousSystem E U Y) : s.zeroInput.IsAutonomous :=
-  isAutonomous_constInput s 0
-
-/-- The trajectories of the unforced system are those of the system under the zero input. -/
-@[blueprint "lem:continuousSystem-zeroInput-isTrajectoryOn-iff"
-  (title := "Trajectories of the unforced system")
-  (latexEnv := "lemma")
-  (statement := /-- A map is a trajectory of the unforced system
-    (\cref{def:continuousSystem-zeroInput}) on $I$ exactly when it is a trajectory of $s$ under
-    the zero input on $I$. -/)]
-lemma zeroInput_isTrajectoryOn_iff [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-    (s : ContinuousSystem E U Y) {x : ℝ → E} {I : Set ℝ} :
-    s.zeroInput.IsTrajectoryOn (fun _ => ()) x I ↔ s.IsTrajectoryOn 0 x I :=
-  Iff.rfl
-
-end ConstInput
-
 /-! ### Cascades -/
 
 section Cascade
 
-variable {E₂ Y₂ W : Type*}
+variable {E₂ W : Type*}
 
 /-- The **cascade** of `s₁`, driven by the state of `s₂`, with `s₂`, driven by the external input:
-`ẋ₁ = F₁(t, x₁, x₂)`, `ẋ₂ = F₂(t, x₂, w)`, with output `(h₁(t, x₁, x₂), h₂(t, x₂, w))`.  With
-`W = Unit` this is the cascade of `s₁` with an autonomous system. -/
+`ẋ₁ = F₁(t, x₁, x₂)`, `ẋ₂ = F₂(t, x₂, w)`.  With `W = Unit` this is the cascade of `s₁` with a
+system with no controls. -/
 @[simps, blueprint "def:continuousSystem-cascade"
   (title := "Cascade of continuous-time systems")
   (statement := /-- For a system $s_1$ whose input space is the state space of a system $s_2$
     with input $w$, the \emph{cascade} is the system on pairs $(x_1, x_2)$ with input $w$
     \[
-      \dot x_1 = F_1(t, x_1, x_2), \qquad \dot x_2 = F_2(t, x_2, w),
+      \dot x_1 = F_1(t, x_1, x_2), \qquad \dot x_2 = F_2(t, x_2, w):
     \]
-    with output $(h_1(t, x_1, x_2), h_2(t, x_2, w))$: the state of $s_2$ drives $s_1$. -/)]
-def cascade (s₁ : ContinuousSystem E E₂ Y) (s₂ : ContinuousSystem E₂ W Y₂) :
-    ContinuousSystem (E × E₂) W (Y × Y₂) where
+    the state of $s_2$ drives $s_1$. -/)]
+def cascade (s₁ : ContinuousSystem E E₂) (s₂ : ContinuousSystem E₂ W) :
+    ContinuousSystem (E × E₂) W where
   F t x w := (s₁.F t x.1 x.2, s₂.F t x.2 w)
-  h t x w := (s₁.h t x.1 x.2, s₂.h t x.2 w)
 
-/-- A trajectory of the cascade is a pair of trajectories: of `s₁` under the input `x₂`, and of
-`s₂` under the external input. -/
+/-- A trajectory of the cascade forced by `u` is a pair of trajectories: of `s₁` forced by the
+state `x₂` of `s₂`, and of `s₂` forced by `u`. -/
 @[blueprint "lem:continuousSystem-cascade-isTrajectoryOn-iff"
   (title := "Trajectories of a cascade")
   (latexEnv := "lemma")
   (statement := /-- A map $(x_1, x_2)$ is a trajectory of the cascade
-    (\cref{def:continuousSystem-cascade}) under the input $w$ on $I$ exactly when $x_1$ is a
-    trajectory of $s_1$ under the input $x_2$ on $I$ and $x_2$ is a trajectory of $s_2$ under
-    $w$ on $I$. -/)]
+    (\cref{def:continuousSystem-cascade}) forced by $w$ (\cref{def:continuousSystem-forcedBy}) on
+    $I$ exactly when $x_1$ is a trajectory of $s_1$ forced by $x_2$ on $I$ and $x_2$ is a
+    trajectory of $s_2$ forced by $w$ on $I$. -/)]
 lemma cascade_isTrajectoryOn_iff [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-    [NormedAddCommGroup E₂] [NormedSpace ℝ E₂] [CompleteSpace E₂] {s₁ : ContinuousSystem E E₂ Y}
-    {s₂ : ContinuousSystem E₂ W Y₂} {u : ℝ → W} {x : ℝ → E × E₂} {I : Set ℝ} :
-    (cascade s₁ s₂).IsTrajectoryOn u x I ↔
-      s₁.IsTrajectoryOn (fun τ => (x τ).2) (fun τ => (x τ).1) I ∧
-        s₂.IsTrajectoryOn u (fun τ => (x τ).2) I := by
+    [NormedAddCommGroup E₂] [NormedSpace ℝ E₂] [CompleteSpace E₂] {s₁ : ContinuousSystem E E₂}
+    {s₂ : ContinuousSystem E₂ W} {u : ℝ → W} {x : ℝ → E × E₂} {I : Set ℝ} :
+    ((cascade s₁ s₂).forcedBy u).IsTrajectoryOn x I ↔
+      (s₁.forcedBy fun τ => (x τ).2).IsTrajectoryOn (fun τ => (x τ).1) I ∧
+        (s₂.forcedBy u).IsTrajectoryOn (fun τ => (x τ).2) I := by
+  -- along `x`, the field of the cascade is the pair of the fields of `s₁` and `s₂`
+  have hfield (τ : ℝ) : ((cascade s₁ s₂).forcedBy u).vectorField τ (x τ) =
+      ((s₁.forcedBy fun σ => (x σ).2).vectorField τ (x τ).1,
+        (s₂.forcedBy u).vectorField τ (x τ).2) := by
+    simp only [forcedBy_vectorField, cascade_F]
+  have hfst (τ : ℝ) : (s₁.forcedBy fun σ => (x σ).2).vectorField τ (x τ).1 =
+      ContinuousLinearMap.fst ℝ E E₂ (((cascade s₁ s₂).forcedBy u).vectorField τ (x τ)) :=
+    (congrArg Prod.fst (hfield τ)).symm
+  have hsnd (τ : ℝ) : (s₂.forcedBy u).vectorField τ (x τ).2 =
+      ContinuousLinearMap.snd ℝ E E₂ (((cascade s₁ s₂).forcedBy u).vectorField τ (x τ)) :=
+    (congrArg Prod.snd (hfield τ)).symm
   constructor
   · intro hx
     -- the integral of a pair is the pair of integrals
@@ -3973,20 +3972,25 @@ lemma cascade_isTrajectoryOn_iff [NormedAddCommGroup E] [NormedSpace ℝ E] [Com
       obtain ⟨h_int, h_eq⟩ := hx a b hab hJ
     · have h_int₁ := (ContinuousLinearMap.fst ℝ E E₂).integrable_comp h_int.1
       have h_int₁' := (ContinuousLinearMap.fst ℝ E E₂).integrable_comp h_int.2
+      simp only [hfst]
       refine ⟨⟨h_int₁, h_int₁'⟩, ?_⟩
       exact (congrArg Prod.fst h_eq).trans
         ((ContinuousLinearMap.fst ℝ E E₂).intervalIntegral_comp_comm h_int).symm
     · have h_int₂ := (ContinuousLinearMap.snd ℝ E E₂).integrable_comp h_int.1
       have h_int₂' := (ContinuousLinearMap.snd ℝ E E₂).integrable_comp h_int.2
+      simp only [hsnd]
       refine ⟨⟨h_int₂, h_int₂'⟩, ?_⟩
       exact (congrArg Prod.snd h_eq).trans
         ((ContinuousLinearMap.snd ℝ E E₂).intervalIntegral_comp_comm h_int).symm
   · rintro ⟨h₁, h₂⟩ a b hab hJ
     obtain ⟨hi₁, he₁⟩ := h₁ a b hab hJ
     obtain ⟨hi₂, he₂⟩ := h₂ a b hab hJ
-    have h_int : IntervalIntegrable (fun τ => (cascade s₁ s₂).vectorField u τ (x τ))
-        MeasureTheory.volume a b :=
-      ⟨hi₁.1.prodMk hi₂.1, hi₁.2.prodMk hi₂.2⟩
+    have h_int : IntervalIntegrable (fun τ => ((cascade s₁ s₂).forcedBy u).vectorField τ (x τ))
+        MeasureTheory.volume a b := by
+      simp only [hfield]
+      exact ⟨hi₁.1.prodMk hi₂.1, hi₁.2.prodMk hi₂.2⟩
+    simp only [hfst] at he₁
+    simp only [hsnd] at he₂
     refine ⟨h_int, Prod.ext ?_ ?_⟩
     · exact he₁.trans ((ContinuousLinearMap.fst ℝ E E₂).intervalIntegral_comp_comm h_int)
     · exact he₂.trans ((ContinuousLinearMap.snd ℝ E E₂).intervalIntegral_comp_comm h_int)
@@ -3994,6 +3998,79 @@ lemma cascade_isTrajectoryOn_iff [NormedAddCommGroup E] [NormedSpace ℝ E] [Com
 end Cascade
 
 end ContinuousSystem
+
+/-! ## Systems with outputs -/
+
+namespace ContinuousSystemWithOutput
+
+variable {E U Y : Type*}
+
+/-- The time-invariant system with outputs `ẋ = f(x, u)`, `y = g(x, u)`. -/
+@[blueprint "def:continuousSystemWithOutput-controlledTI"
+  (title := "Time-invariant continuous-time system with outputs")
+  (statement := /-- The continuous-time system with outputs $\dot x = f(x, u)$, $y = g(x, u)$
+    (\cref{def:continuousSystemWithOutput}), whose equations do not depend on time. -/)]
+def controlledTI (f : E → U → E) (g : E → U → Y) : ContinuousSystemWithOutput E U Y where
+  toContinuousSystem := ContinuousSystem.controlledTI f
+  h := fun _ => g
+
+/-- The dynamics of `controlledTI f g` are `ẋ = f(x, u)`. -/
+@[simp] lemma controlledTI_toContinuousSystem (f : E → U → E) (g : E → U → Y) :
+    (controlledTI f g).toContinuousSystem = ContinuousSystem.controlledTI f := rfl
+
+@[simp] lemma controlledTI_h (f : E → U → E) (g : E → U → Y) (t : ℝ) :
+    (controlledTI f g).h t = g := rfl
+
+/-- The system with outputs is *time-invariant*: its state and output equations take the same form
+at every time. -/
+@[blueprint "def:continuousSystemWithOutput-isTimeInvariant"
+  (title := "Time invariance, continuous-time system with outputs")
+  (statement := /-- A continuous-time system with outputs is \emph{time-invariant} when
+    $F(t, \cdot, \cdot)$ and $h(t, \cdot, \cdot)$ are the same for every $t$. -/)]
+def IsTimeInvariant (s : ContinuousSystemWithOutput E U Y) : Prop :=
+  ∀ t t' : ℝ, s.F t = s.F t' ∧ s.h t = s.h t'
+
+/-- A system with outputs built by `controlledTI` is time-invariant. -/
+@[simp, blueprint "lem:continuousSystemWithOutput-isTimeInvariant-controlledTI"
+  (title := "Time-invariant systems with outputs are time-invariant")
+  (latexEnv := "lemma")
+  (statement := /-- The system of \cref{def:continuousSystemWithOutput-controlledTI} is
+    time-invariant (\cref{def:continuousSystemWithOutput-isTimeInvariant}). -/)]
+theorem isTimeInvariant_controlledTI (f : E → U → E) (g : E → U → Y) :
+    (controlledTI f g).IsTimeInvariant :=
+  fun t t' => ⟨ContinuousSystem.isTimeInvariant_controlledTI f t t', rfl⟩
+
+/-- A time-invariant system with outputs is built by `controlledTI`. -/
+@[blueprint "lem:continuousSystemWithOutput-isTimeInvariant-exists-eq"
+  (title := "Time-invariant systems with outputs come from time-free data")
+  (latexEnv := "lemma")
+  (statement := /-- A time-invariant continuous-time system with outputs
+    (\cref{def:continuousSystemWithOutput-isTimeInvariant}) is $\dot x = f(x, u)$, $y = g(x, u)$
+    for some $f$ and $g$.  The converse of
+    \cref{lem:continuousSystemWithOutput-isTimeInvariant-controlledTI}. -/)
+  (proof := /-- Read $f$ and $g$ off at $t = 0$; time invariance says every other time agrees with
+    it. -/)]
+theorem IsTimeInvariant.exists_eq {s : ContinuousSystemWithOutput E U Y}
+    (hs : s.IsTimeInvariant) :
+    ∃ (f : E → U → E) (g : E → U → Y), s = controlledTI f g :=
+  ⟨s.F 0, s.h 0,
+    ContinuousSystemWithOutput.ext
+      (funext fun t => (hs t 0).1.trans (ContinuousSystem.controlledTI_F (s.F 0) t).symm)
+      (funext fun t => (hs t 0).2)⟩
+
+/-- The output equation under the input signal `u`, `(t, x) ↦ h(t, x, u(t))`. -/
+@[blueprint "def:continuousSystemWithOutput-outputMap"
+  (title := "Output equation of a continuous-time system")
+  (statement := /-- Under an input signal $u$, the output equation of a system with outputs
+    (\cref{def:continuousSystemWithOutput}) is $(t, x) \mapsto h(t, x, u(t))$.  An instantaneous
+    relation: no derivative appears. -/)]
+def outputMap (s : ContinuousSystemWithOutput E U Y) (u : ℝ → U) : ℝ → E → Y :=
+  fun t x => s.h t x (u t)
+
+@[simp] lemma outputMap_apply (s : ContinuousSystemWithOutput E U Y) (u : ℝ → U) (t : ℝ) (x : E) :
+    s.outputMap u t x = s.h t x (u t) := rfl
+
+end ContinuousSystemWithOutput
 
 /-! ## Equilibria of vector fields -/
 
@@ -4025,9 +4102,8 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 2.
     Peano is applied to the field $(t, x) \mapsto f(x)$ on $\mathbb{R} \times U$, with $T$
     shrunk so that the solution stays in the open set $U$; along it $f \circ x$ is continuous,
     which gives the integrability that makes it a trajectory. -/)]
-theorem halpern_bergman {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    [FiniteDimensional ℝ E] {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x)
+theorem halpern_bergman {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [FiniteDimensional ℝ E] {f : E → E}
     {U C : Set E}
     (hU : IsOpen U)
     (hf : ContinuousOn f U)
@@ -4035,7 +4111,7 @@ theorem halpern_bergman {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
     (hne : C.Nonempty)
     (hconv : Convex ℝ C)
     (hcpt : IsCompact C)
-    (hinv : s.IsForwardInvariant (fun _ => ()) C) :
+    (hinv : (ContinuousSystem.autonomousTI f).IsForwardInvariant C) :
     ∃ xstar ∈ C, f xstar = 0 := by
   -- a linear homeomorphism `e` onto Euclidean space carries `C` to a compact convex set `D`
   let e : E ≃L[ℝ] EuclideanSpace ℝ (Fin (Module.finrank ℝ E)) := toEuclidean
@@ -4074,14 +4150,14 @@ theorem halpern_bergman {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
     exact inter_mem self_mem_nhdsWithin ((hα.continuousOn 0 ⟨le_rfl, hT.le⟩)
       |>.preimage_mem_nhdsWithin (hU.mem_nhds (hα0 ▸ hCU hxstar)))
   -- `α` is a trajectory on `[0, τ]`, since `f ∘ α` is continuous there
-  have hv : s.vectorField (fun _ => ()) = fun _ => f :=
-    funext (ContinuousSystem.vectorField_eq_of_timeInvariant hF)
-  have htraj : s.IsTrajectoryOn (fun _ => ()) α (Icc 0 τ) := by
-    refine ContinuousSystem.isTrajectoryOn_of_isIntegralCurveOn
-      (hv ▸ hα.mono fun t ht => (hτU ht).1) fun a b hab habτ => ?_
-    rw [hv]
-    exact (hf.comp (hα.continuousOn.mono fun t ht => (hτU (habτ ht)).1)
-      fun t ht => (hτU (habτ ht)).2).intervalIntegrable_of_Icc hab
+  have htraj : (ContinuousSystem.autonomousTI f).IsTrajectoryOn α (Icc 0 τ) := by
+    refine ContinuousSystem.isTrajectoryOn_of_isIntegralCurveOn ?_ fun a b hab habτ => ?_
+    · rw [ContinuousSystem.autonomousTI_eq_autonomousTV,
+        ContinuousSystem.vectorField_autonomousTV]
+      exact hα.mono fun t ht => (hτU ht).1
+    · simp only [ContinuousSystem.vectorField_autonomousTI]
+      exact (hf.comp (hα.continuousOn.mono fun t ht => (hτU (habτ ht)).1)
+        fun t ht => (hτU (habτ ht)).2).intervalIntegrable_of_Icc hab
   -- so it stays in `C` by invariance
   have hC : ∀ t ∈ Icc 0 τ, α t ∈ C := hinv 0 τ α htraj (hα0 ▸ hxstar)
   -- the slopes `⟪e (f xstar), e ((α t - xstar) / t)⟫ ≤ 0` tend to `‖e (f xstar)‖²` as `t → 0⁺`

@@ -707,8 +707,9 @@ closed-loop vector field `x ↦ Ax + Bu(x)` is infinitesimally contracting with 
     continuous-time system (\cref{def:continuousSystem}) on $\mathbb{R}^n$ carrying the weighted
     Euclidean norm $\|\cdot\|_{2,P^{1/2}}$ (\cref{def:vectorNorm-weightedEuclidean}) have the
     state equation $\dot x = A x + B u(x)$ (\cref{ctds:eq:vector-field:Lure-implicit}).  Then,
-    under every input, the system is infinitesimally contracting with rate $c$ on
-    $\mathbb{R}^n$ (\cref{def:continuousSystem-isInfinitesimallyContractingOn}). -/)]
+    under every input signal, the forced system (\cref{def:continuousSystem-forcedBy}) is
+    infinitesimally contracting with rate $c$ on $\mathbb{R}^n$
+    (\cref{def:continuousSystem-isInfinitesimallyContractingOn}). -/)]
 theorem isInfinitesimallyContractingOn_of_isCTCertificate
     {L : ImplicitSystem n m q} {P : Matrix (Fin n) (Fin n) ℝ}
     {M : Fin p → Matrix (Fin m ⊕ Fin q) (Fin m ⊕ Fin q) ℝ} {lam : Fin p → ℝ} {c : ℝ}
@@ -718,12 +719,13 @@ theorem isInfinitesimallyContractingOn_of_isCTCertificate
     (hLMI : L.IsCTCertificate P c M lam)
     (hΨ : ∀ j, IsIncrMultiplier (M j) Ψ)
     (hu : L.IsFeedback Ψ u)
-    {U Y : Type*} (s : ContinuousSystem (WithVectorNorm (weightedEuclidean hP)) U Y)
+    {U : Type*} (s : ContinuousSystem (WithVectorNorm (weightedEuclidean hP)) U)
     (hF : ∀ t z v, (s.F t z v).vec = L.vectorField u z.vec)
     (w : ℝ → U) :
-    s.IsInfinitesimallyContractingOn w Set.univ c :=
-  s.isInfinitesimallyContractingOn_of_forall_oneSidedLipschitz_le (f := fun _ x _ ↦
-    L.vectorField u x) hF fun _ ↦ absoluteContractivity_ct hP hlam hLMI hΨ hu
+    (s.forcedBy w).IsInfinitesimallyContractingOn Set.univ c :=
+  (s.forcedBy w).isInfinitesimallyContractingOn_of_forall_oneSidedLipschitz_le
+    (f := fun _ ↦ L.vectorField u) (fun t z ↦ by rw [forcedBy_F]; exact hF t z (w t))
+    fun _ ↦ absoluteContractivity_ct hP hlam hLMI hΨ hu
 
 /-- Absolute contractivity for trajectories, continuous time: under a continuous-time multiplier
 certificate with `P ≻ 0`, any two trajectories of the system of
@@ -733,8 +735,9 @@ certificate with `P ≻ 0`, any two trajectories of the system of
   (title := "Trajectories of absolutely contracting Lur'e systems")
   (latexEnv := "corollary")
   (statement := /-- In the setting of \cref{cor:lure-absolute-contractivity-ct-system}, under
-    every input the system is contracting with rate $c$ in $\|\cdot\|_{2,P^{1/2}}$ on
-    $\mathbb{R}^n$ (\cref{def:continuousSystem-isContractingOn}): any two trajectories satisfy
+    every input signal the forced system (\cref{def:continuousSystem-forcedBy}) is contracting
+    with rate $c$ in $\|\cdot\|_{2,P^{1/2}}$ on $\mathbb{R}^n$
+    (\cref{def:continuousSystem-isContractingOn}): any two trajectories satisfy
     $\|x(t) - y(t)\|_{2,P^{1/2}} \le e^{-c (t - t_0)} \|x(t_0) - y(t_0)\|_{2,P^{1/2}}$. -/)]
 theorem isContractingOn_of_isCTCertificate
     {L : ImplicitSystem n m q} {P : Matrix (Fin n) (Fin n) ℝ}
@@ -745,10 +748,10 @@ theorem isContractingOn_of_isCTCertificate
     (hLMI : L.IsCTCertificate P c M lam)
     (hΨ : ∀ j, IsIncrMultiplier (M j) Ψ)
     (hu : L.IsFeedback Ψ u)
-    {U Y : Type*} (s : ContinuousSystem (WithVectorNorm (weightedEuclidean hP)) U Y)
+    {U : Type*} (s : ContinuousSystem (WithVectorNorm (weightedEuclidean hP)) U)
     (hF : ∀ t z v, (s.F t z v).vec = L.vectorField u z.vec)
     (w : ℝ → U) :
-    s.IsContractingOn w Set.univ (fun x y ↦ ‖x - y‖) c :=
+    (s.forcedBy w).IsContractingOn Set.univ (fun x y ↦ ‖x - y‖) c :=
   (s.isInfinitesimallyContractingOn_of_isCTCertificate hP hlam hLMI hΨ hu hF w).isContractingOn
 
 /-- Time-varying Lur'e systems: a system on `ℝⁿ` carrying `‖·‖_{2,P^{1/2}}`, `P ≻ 0`, with state
@@ -761,8 +764,9 @@ under every input, if each `L t` has a continuous-time multiplier certificate. -
     system (\cref{def:continuousSystem}) on $\mathbb{R}^n$ carrying $\|\cdot\|_{2,P^{1/2}}$
     (\cref{def:vectorNorm-weightedEuclidean}) with input $w \in \mathbb{R}^n$ have the state
     equation $\dot x = A(t) x + B(t) u(t, x) + w$ (\cref{ctds:eq:vector-field:Lure-implicit}).
-    Then, under every input signal $w$, the system is infinitesimally contracting with rate $c$
-    on $\mathbb{R}^n$ (\cref{def:continuousSystem-isInfinitesimallyContractingOn}). -/)]
+    Then, for every input signal $w$, the system forced by $w$
+    (\cref{def:continuousSystem-forcedBy}) is infinitesimally contracting with rate $c$ on
+    $\mathbb{R}^n$ (\cref{def:continuousSystem-isInfinitesimallyContractingOn}). -/)]
 theorem isInfinitesimallyContractingOn_of_isCTCertificate_timeVarying
     {L : ℝ → ImplicitSystem n m q} {P : Matrix (Fin n) (Fin n) ℝ}
     {M : Fin p → Matrix (Fin m ⊕ Fin q) (Fin m ⊕ Fin q) ℝ} {lam : ℝ → Fin p → ℝ} {c : ℝ}
@@ -772,12 +776,14 @@ theorem isInfinitesimallyContractingOn_of_isCTCertificate_timeVarying
     (hLMI : ∀ t, (L t).IsCTCertificate P c M (lam t))
     (hΨ : ∀ t j, IsIncrMultiplier (M j) (Ψ t))
     (hu : ∀ t, (L t).IsFeedback (Ψ t) (u t))
-    {Y : Type*} (s : ContinuousSystem (WithVectorNorm (weightedEuclidean hP)) (Fin n → ℝ) Y)
+    (s : ContinuousSystem (WithVectorNorm (weightedEuclidean hP)) (Fin n → ℝ))
     (hF : ∀ t z v, (s.F t z v).vec = (L t).vectorField (u t) z.vec + v)
     (w : ℝ → Fin n → ℝ) :
-    s.IsInfinitesimallyContractingOn w Set.univ c :=
-  s.isInfinitesimallyContractingOn_of_forall_oneSidedLipschitz_le hF fun t ↦
-    absoluteContractivity_ct_timeVarying (w := w) hP hlam hLMI hΨ hu t
+    (s.forcedBy w).IsInfinitesimallyContractingOn Set.univ c :=
+  (s.forcedBy w).isInfinitesimallyContractingOn_of_forall_oneSidedLipschitz_le
+    (f := fun t x ↦ (L t).vectorField (u t) x + w t)
+    (fun t z ↦ by rw [forcedBy_F]; exact hF t z (w t))
+    fun t ↦ absoluteContractivity_ct_timeVarying (w := w) hP hlam hLMI hΨ hu t
 
 end ContinuousSystem
 
@@ -797,8 +803,8 @@ certificate with `P ≻ 0` and `ρ ≥ 0`, a discrete-time system on `ℝⁿ` ca
     discrete-time system (\cref{def:discreteSystem}) on $\mathbb{R}^n$ carrying
     $\|\cdot\|_{2,P^{1/2}}$ (\cref{def:vectorNorm-weightedEuclidean}) have the next-state map
     $x \mapsto A x + B u(x)$ (\cref{ctds:eq:vector-field:Lure-implicit}).  Then, under every
-    input sequence, the system is contracting with factor $\rho$ on $\mathbb{R}^n$
-    (\cref{ctds:def:discrete-contractivity}). -/)]
+    input sequence, the forced system (\cref{def:discreteSystem-forcedBy}) is contracting with
+    factor $\rho$ on $\mathbb{R}^n$ (\cref{ctds:def:discrete-contractivity}). -/)]
 theorem isContractingOn_of_isDTCertificate
     {L : ImplicitSystem n m q} {P : Matrix (Fin n) (Fin n) ℝ}
     {M : Fin p → Matrix (Fin m ⊕ Fin q) (Fin m ⊕ Fin q) ℝ} {lam : Fin p → ℝ} {ρ : NNReal}
@@ -808,14 +814,15 @@ theorem isContractingOn_of_isDTCertificate
     (hLMI : L.IsDTCertificate P ρ M lam)
     (hΨ : ∀ j, IsIncrMultiplier (M j) Ψ)
     (hu : L.IsFeedback Ψ u)
-    {U Y : Type*} (s : DiscreteSystem (WithVectorNorm (weightedEuclidean hP)) U Y)
+    {U : Type*} (s : DiscreteSystem (WithVectorNorm (weightedEuclidean hP)) U)
     (hF : ∀ k z v, (s.F k z v).vec = L.vectorField u z.vec)
     (w : ℕ → U) :
-    s.IsContractingOn w Set.univ ρ := by
+    (s.forcedBy w).IsContractingOn Set.univ ρ := by
   intro k
   -- in coordinates the next-state map is `L.vectorField u`
-  have hv : s.vectorField w k = fun z ↦ WithVectorNorm.equiv _ (L.vectorField u z.vec) :=
-    funext fun z ↦ WithVectorNorm.ext (hF k z (w k))
+  have hv : (s.forcedBy w).vectorField k =
+      fun z ↦ WithVectorNorm.equiv _ (L.vectorField u z.vec) :=
+    funext fun z ↦ WithVectorNorm.ext (by rw [forcedBy_vectorField]; exact hF k z (w k))
   have himage : WithVectorNorm.equiv (weightedEuclidean hP) '' Set.univ = Set.univ :=
     Set.image_univ_of_surjective (WithVectorNorm.equiv _).surjective
   rw [hv, ← himage]

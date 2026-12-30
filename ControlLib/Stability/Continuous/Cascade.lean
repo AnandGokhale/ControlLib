@@ -71,16 +71,16 @@ data `β₁, γ₁`, and let the driving state obey
 `‖x₂(τ) - x_e‖ ≤ β₂(r, τ - t₀) + g` on `[t₀, t]`, with `‖x₁(t₀) - x_c‖ ≤ r`.  Then, applying
 input-to-state stability on `[t₀, m]` and on `[m, t]`, `m = (t₀ + t)/2`,
 `‖x₁(t) - x_c‖ ≤ β₁(β₁(r, s/2) + γ₁(β₂(r, 0) + g), s/2) + γ₁(β₂(r, s/2) + g)`, `s = t - t₀`. -/
-private lemma norm_fst_sub_le_of_cascade {E₁ E₂ Y₁ : Type*} [NormedAddCommGroup E₁]
+private lemma norm_fst_sub_le_of_cascade {E₁ E₂ : Type*} [NormedAddCommGroup E₁]
     [NormedSpace ℝ E₁] [CompleteSpace E₁] [NormedAddCommGroup E₂]
-    {s₁ : ContinuousSystem E₁ E₂ Y₁} {x_c : E₁} {x_e : E₂} {β₁ : ClassKLGlobal}
+    {s₁ : ContinuousSystem E₁ E₂} {x_c : E₁} {x_e : E₂} {β₁ : ClassKLGlobal}
     {γ₁ : ClassKInfty}
     (hISS : ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (u : ℝ → E₂) (x : ℝ → E₁),
-      s₁.IsTrajectoryOn u x (Icc t₀ t₁) →
+      (s₁.forcedBy u).IsTrajectoryOn x (Icc t₀ t₁) →
         ∀ t ∈ Icc t₀ t₁, ∀ M : ℝ, (∀ τ ∈ Icc t₀ t, ‖u τ - x_e‖ ≤ M) →
           ‖x t - x_c‖ ≤ β₁.toFun ‖x t₀ - x_c‖ (t - t₀) + γ₁.toFun M)
     {β₂ : ClassKLGlobal} {g r t₀ t₁ t : ℝ} (ht₀ : 0 ≤ t₀) (ht : t ∈ Icc t₀ t₁)
-    {x₁ : ℝ → E₁} {x₂ : ℝ → E₂} (hx₁ : s₁.IsTrajectoryOn x₂ x₁ (Icc t₀ t₁))
+    {x₁ : ℝ → E₁} {x₂ : ℝ → E₂} (hx₁ : (s₁.forcedBy x₂).IsTrajectoryOn x₁ (Icc t₀ t₁))
     (hr₁ : ‖x₁ t₀ - x_c‖ ≤ r) (h_x₂ : ∀ τ ∈ Icc t₀ t, ‖x₂ τ - x_e‖ ≤ β₂.toFun r (τ - t₀) + g) :
     ‖x₁ t - x_c‖ ≤ β₁.toFun (β₁.toFun r ((t - t₀) / 2) + γ₁.toFun (β₂.toFun r 0 + g))
       ((t - t₀) / 2) + γ₁.toFun (β₂.toFun r ((t - t₀) / 2) + g) := by
@@ -105,7 +105,7 @@ private lemma norm_fst_sub_le_of_cascade {E₁ E₂ Y₁ : Type*} [NormedAddComm
   rw [h_half'] at h
   exact h.trans (add_le_add (β₁.mono_r (norm_nonneg _) hσ h_mid) le_rfl)
 
-variable {E₁ E₂ Y₁ Y₂ : Type*} [NormedAddCommGroup E₁] [NormedSpace ℝ E₁] [CompleteSpace E₁]
+variable {E₁ E₂ : Type*} [NormedAddCommGroup E₁] [NormedSpace ℝ E₁] [CompleteSpace E₁]
   [NormedAddCommGroup E₂] [NormedSpace ℝ E₂] [CompleteSpace E₂]
 
 /-- **A cascade of an input-to-state stable system and a globally uniformly asymptotically stable
@@ -142,8 +142,8 @@ of the fields is assumed; the equilibria are general, with `s₁`'s input measur
     and $\|x_2(t) - x_e\| \le \beta_2(r, s)$.  The sum $\beta(r, s)$ of the right-hand sides is
     class $\mathcal{KL}$, and bounds
     $\|x(t) - (x_c, x_e)\| = \max(\|x_1 - x_c\|, \|x_2 - x_e\|)$. -/)]
-theorem cascade_globallyUniformlyAsymptoticallyStable {s₁ : ContinuousSystem E₁ E₂ Y₁}
-    {s₂ : ContinuousSystem E₂ Unit Y₂} {x_c : E₁} {x_e : E₂}
+theorem cascade_globallyUniformlyAsymptoticallyStable {s₁ : ContinuousSystem E₁ E₂}
+    {s₂ : ContinuousSystem E₂ Unit} {x_c : E₁} {x_e : E₂}
     (h₁ : s₁.InputToStateStable x_c x_e) (h₂ : s₂.GloballyUniformlyAsymptoticallyStable x_e) :
     (cascade s₁ s₂).GloballyUniformlyAsymptoticallyStable (x_c, x_e) := by
   obtain ⟨β₁, γ₁, hISS⟩ := h₁
@@ -156,7 +156,8 @@ theorem cascade_globallyUniformlyAsymptoticallyStable {s₁ : ContinuousSystem E
   refine (globallyUniformlyAsymptoticallyStable_iff_classKL _ _).2 ⟨β, ?_⟩
   -- The estimate along a trajectory.
   intro t₀ ht₀ t₁ x hx t ht
-  obtain ⟨hx₁, hx₂⟩ := cascade_isTrajectoryOn_iff.1 hx
+  rw [← forcedBy_unit (cascade s₁ s₂), cascade_isTrajectoryOn_iff, forcedBy_unit s₂] at hx
+  obtain ⟨hx₁, hx₂⟩ := hx
   set r := ‖x t₀ - (x_c, x_e)‖
   have hr₁ : ‖(x t₀).1 - x_c‖ ≤ r := norm_fst_le (x t₀ - (x_c, x_e))
   have hr₂ : ‖(x t₀).2 - x_e‖ ≤ r := norm_snd_le (x t₀ - (x_c, x_e))
@@ -205,7 +206,7 @@ stability; Sontag (2008). -/
     $\gamma(M) = \beta_1(2\gamma_1(2\gamma_2(M)), 0) + \gamma_1(2\gamma_2(M)) + \gamma_2(M)$,
     class $\mathcal{K}_\infty$ by \cref{lem:classKInfty-addMonotone}. -/)]
 theorem cascade_inputToStateStable {W : Type*} [NormedAddCommGroup W]
-    {s₁ : ContinuousSystem E₁ E₂ Y₁} {s₂ : ContinuousSystem E₂ W Y₂} {x_c : E₁} {x_e : E₂}
+    {s₁ : ContinuousSystem E₁ E₂} {s₂ : ContinuousSystem E₂ W} {x_c : E₁} {x_e : E₂}
     {w_eq : W} (h₁ : s₁.InputToStateStable x_c x_e) (h₂ : s₂.InputToStateStable x_e w_eq) :
     (cascade s₁ s₂).InputToStateStable (x_c, x_e) w_eq := by
   obtain ⟨β₁, γ₁, hISS₁⟩ := h₁

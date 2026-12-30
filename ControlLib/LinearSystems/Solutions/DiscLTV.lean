@@ -306,9 +306,9 @@ theorem discHomogeneousResponse_self (A : ℕ → Matrix X X ℝ) (t₀ : ℕ) (
     discHomogeneousResponse A t₀ x₀ t₀ = x₀ := by
   simp
 
-/-- The homogeneous response satisfies the unforced recursion forward from `t₀`. -/
+/-- The homogeneous response satisfies the recursion `x(t+1) = A(t) x(t)` forward from `t₀`. -/
 @[blueprint "lem:discHomogeneousResponse-succ"
-  (title := "The discrete homogeneous response solves the unforced recursion")
+  (title := "The discrete homogeneous response solves the zero-input recursion")
   (latexEnv := "lemma")
   (statement := /-- For $t \ge t_0$ the homogeneous response
     (\cref{def:discHomogeneousResponse}) satisfies $x(t+1) = A(t)x(t)$. -/)
@@ -351,53 +351,56 @@ variable {Y : Type*}
   (title := "The discrete forced response is a trajectory")
   (statement := /-- For a discrete-time LTV system $s$ and input $u$, the forced response
     (\cref{def:discForcedResponse}) from $x_0$ at $t_0$ is a trajectory of $s$ under $u$ on
-    $[t_0, \infty)$ (\cref{def:discreteLTV-isTrajectoryOn}). -/)
+    $[t_0, \infty)$ (\cref{def:discreteLTV-forcedBy}). -/)
   (proof := /-- \cref{lem:discForcedResponse-succ}, which is the trajectory condition on the
     nose. -/)]
 theorem isTrajectoryOn_discForcedResponse (s : DiscreteLTV X U Y ℝ) (u : ℕ → U → ℝ)
     (t₀ : ℕ) (x₀ : X → ℝ) :
-    s.IsTrajectoryOn u (discForcedResponse s.A s.B u t₀ x₀) (Set.Ici t₀) :=
-  fun _ ht => discForcedResponse_succ s.A s.B u x₀ ht
+    (s.forcedBy u).IsTrajectoryOn (discForcedResponse s.A s.B u t₀ x₀) (Set.Ici t₀) := by
+  intro t ht
+  rw [vectorField_apply]
+  exact discForcedResponse_succ s.A s.B u x₀ ht
 
 /-- Every trajectory of the system on the forward ray is its own forced response. -/
 @[blueprint "thm:eq-discForcedResponse-of-isTrajectoryOn"
   (title := "Discrete trajectories are forced responses")
   (statement := /-- If $x$ is a trajectory of $s$ under $u$ on $[t_0, \infty)$
-    (\cref{def:discreteLTV-isTrajectoryOn}), then $x(t)$ is the forced response
+    (\cref{def:discreteLTV-forcedBy}), then $x(t)$ is the forced response
     (\cref{def:discForcedResponse}) from $x(t_0)$ at $t_0$, for every $t \ge t_0$. -/)
   (proof := /-- Both satisfy the forced recursion from the same initial value, so they agree by
     \cref{thm:discVariationOfConstants-unique}. -/)]
 theorem eq_discForcedResponse_of_isTrajectoryOn (s : DiscreteLTV X U Y ℝ)
-    {u : ℕ → U → ℝ} {x : ℕ → X → ℝ} {t₀ : ℕ} (hx : s.IsTrajectoryOn u x (Set.Ici t₀))
+    {u : ℕ → U → ℝ} {x : ℕ → X → ℝ} {t₀ : ℕ} (hx : (s.forcedBy u).IsTrajectoryOn x (Set.Ici t₀))
     {t : ℕ} (ht : t₀ ≤ t) :
     x t = discForcedResponse s.A s.B u t₀ (x t₀) t :=
-  discVariationOfConstants_unique s.A (x t₀) rfl (discForcedResponse_self s.A s.B u t₀ (x t₀))
-    (fun t ht => hx t ht) (fun _ ht => discForcedResponse_succ s.A s.B u (x t₀) ht) t ht
+  discVariationOfConstants_unique (B := s.B) (u := u) s.A (x t₀) rfl
+    (discForcedResponse_self s.A s.B u t₀ (x t₀)) (fun k hk => by rw [hx k hk, vectorField_apply])
+    (fun _ hk => discForcedResponse_succ s.A s.B u (x t₀) hk) t ht
 
-/-- The homogeneous response is a trajectory of the unforced system on the forward ray. -/
+/-- The homogeneous response is a trajectory under zero input on the forward ray. -/
 @[blueprint "thm:isTrajectoryOn-discHomogeneousResponse"
   (title := "The discrete homogeneous response is a trajectory")
   (statement := /-- The homogeneous response (\cref{def:discHomogeneousResponse}) from $x_0$ at
-    $t_0$ is a trajectory of the unforced system on $[t_0, \infty)$
-    (\cref{def:discreteLTV-isTrajectoryOn}). -/)
-  (proof := /-- \cref{lem:discHomogeneousResponse-succ}, after reducing the unforced state
-    equation by \cref{lem:discreteLTV-vectorField-zero-input}. -/)]
+    $t_0$ is a trajectory of the system under zero input on $[t_0, \infty)$
+    (\cref{def:discreteLTV-forcedBy}). -/)
+  (proof := /-- \cref{lem:discHomogeneousResponse-succ}, after reducing the state equation under
+    zero input by \cref{lem:discreteLTV-vectorField-zero-input}. -/)]
 theorem isTrajectoryOn_discHomogeneousResponse (s : DiscreteLTV X U Y ℝ) (t₀ : ℕ)
     (x₀ : X → ℝ) :
-    s.IsTrajectoryOn 0 (discHomogeneousResponse s.A t₀ x₀) (Set.Ici t₀) := fun _ ht => by
+    (s.forcedBy 0).IsTrajectoryOn (discHomogeneousResponse s.A t₀ x₀) (Set.Ici t₀) := fun _ ht => by
   simpa using discHomogeneousResponse_succ s.A x₀ ht
 
-/-- Every trajectory of the unforced system on the forward ray is its own homogeneous
-response. -/
+/-- Every trajectory under zero input on the forward ray is its own homogeneous response. -/
 @[blueprint "thm:eq-discHomogeneousResponse-of-isTrajectoryOn"
-  (title := "Discrete unforced trajectories are homogeneous responses")
-  (statement := /-- If $x$ is a trajectory of the unforced system on $[t_0, \infty)$
-    (\cref{def:discreteLTV-isTrajectoryOn}), then $x(t) = \Phi(t, t_0)\,x(t_0)$ for every
+  (title := "Discrete trajectories under zero input are homogeneous responses")
+  (statement := /-- If $x$ is a trajectory of the system under zero input on $[t_0, \infty)$
+    (\cref{def:discreteLTV-forcedBy}), then $x(t) = \Phi(t, t_0)\,x(t_0)$ for every
     $t \ge t_0$. -/)
-  (proof := /-- \cref{thm:discStateTransitionMatrix-mulVec-unique}, after reducing the unforced
-    state equation by \cref{lem:discreteLTV-vectorField-zero-input}. -/)]
+  (proof := /-- \cref{thm:discStateTransitionMatrix-mulVec-unique}, after reducing the state
+    equation under zero input by \cref{lem:discreteLTV-vectorField-zero-input}. -/)]
 theorem eq_discHomogeneousResponse_of_isTrajectoryOn (s : DiscreteLTV X U Y ℝ)
-    {x : ℕ → X → ℝ} {t₀ : ℕ} (hx : s.IsTrajectoryOn 0 x (Set.Ici t₀)) {t : ℕ} (ht : t₀ ≤ t) :
+    {x : ℕ → X → ℝ} {t₀ : ℕ} (hx : (s.forcedBy 0).IsTrajectoryOn x (Set.Ici t₀)) {t : ℕ}
+    (ht : t₀ ≤ t) :
     x t = discHomogeneousResponse s.A t₀ (x t₀) t :=
   discStateTransitionMatrix_mulVec_unique s.A (x t₀) rfl (fun k hk => by simpa using hx k hk) t ht
 
@@ -407,22 +410,22 @@ namespace DiscreteLTI
 
 variable {Y 𝕜 : Type*} [Semiring 𝕜]
 
-/-- **Unforced LTI trajectories are matrix powers**: every trajectory of `x(k+1) = A x(k)` on the
-forward ray from `t₀` is `x(t) = A ^ (t - t₀) x(t₀)`.
+/-- **LTI trajectories under zero input are matrix powers**: every trajectory of
+`x(k+1) = A x(k)` on the forward ray from `t₀` is `x(t) = A ^ (t - t₀) x(t₀)`.
 
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 3.12. -/
 @[blueprint "ctds:lemma:discrete-time-bounds:iii"
-  (title := "Unforced discrete-time LTI trajectories")
+  (title := "Discrete-time LTI trajectories under zero input")
   (statement := /-- Let $x$ be a trajectory of the discrete-time LTI system
     (\cref{def:discreteLTI}) under zero input on $[t_0, \infty)$
-    (\cref{def:discreteLTV-isTrajectoryOn}), that is, $x(k+1) = A x(k)$ for all $k \ge t_0$.
+    (\cref{def:discreteLTV-forcedBy}), that is, $x(k+1) = A x(k)$ for all $k \ge t_0$.
     Then $x(t) = A^{t - t_0} x(t_0)$ for every $t \ge t_0$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2), Lemma~3.12. -/)
   (proof := /-- Induction on $t \ge t_0$: the case $t = t_0$ is $A^0 = I$, and
     $x(t+1) = A x(t) = A A^{t - t_0} x(t_0) = A^{t + 1 - t_0} x(t_0)$. -/)]
 theorem eq_pow_mulVec_of_isTrajectoryOn (sys : DiscreteLTI X U Y 𝕜) {x : ℕ → X → 𝕜} {t₀ : ℕ}
-    (hx : sys.IsTrajectoryOn 0 x (Set.Ici t₀))
+    (hx : (sys.forcedBy 0).IsTrajectoryOn x (Set.Ici t₀))
     {t : ℕ} (ht : t₀ ≤ t) :
     x t = sys.A ^ (t - t₀) *ᵥ x t₀ := by
   induction t, ht using Nat.le_induction with

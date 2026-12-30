@@ -202,10 +202,10 @@ attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebr
 /-- `IsStateObserver sys obs`: the linear time-invariant system `obs`, `x̂' = Fx̂ + G(u, y)` (input
 `(u, y) ∈ ℝ^{m+p}`, `Sum.elim`, state `x̂ ∈ ℝⁿ`), is a state observer for `sys`, `ẋ = Ax + Bu`,
 `y = Cx + Du`: for every piecewise-continuous input `u`, every plant trajectory `x` on `[0, ∞)` and
-every observer trajectory `x̂` on `[0, ∞)` driven by `u` and `y` (`ContinuousLTI.IsTrajectoryOn`),
-`‖x̂(t) - x(t)‖₂ → 0` as `t → ∞`. The book allows any dynamical system as observer; the chapter
-only uses linear time-invariant ones. "Every `x(0)`, every `x̂(0)`" is every trajectory, one for
-each initial state.
+every observer trajectory `x̂` on `[0, ∞)` driven by `u` and `y`
+(`ContinuousSystem.IsTrajectoryOn`), `‖x̂(t) - x(t)‖₂ → 0` as `t → ∞`. The book allows any
+dynamical system as observer; the chapter only uses linear time-invariant ones. "Every `x(0)`,
+every `x̂(0)`" is every trajectory, one for each initial state.
 The signal `e(t) = x̂(t) - x(t)` is the estimation error.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
@@ -222,7 +222,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $u : \mathbb{R} \to \mathbb{R}^m$ piecewise continuous on $[0, \infty)$
     (\cref{def:isPiecewiseContinuous}), every solution $x$ of $\dot x = Ax + Bu$ on
     $[0, \infty)$ and every solution $\hat x$ of the observer equation with $y = Cx + Du$ on
-    $[0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}),
+    $[0, \infty)$ (\cref{def:continuousLTV-forcedBy}),
     \[
     \lim_{t\to\infty}\left\lVert \hat x(t) - x(t)\right\rVert_{2} = 0 .
     \]
@@ -237,8 +237,9 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 def IsStateObserver {Y : Type*} [Fintype Y] (sys : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ)
     (obs : ContinuousLTI (Fin n) (Fin m ⊕ Fin p) Y ℝ) : Prop :=
   ∀ (u : ℝ → Fin m → ℝ) (x xh : ℝ → Fin n → ℝ), IsPiecewiseContinuous 0 u →
-    sys.IsTrajectoryOn u x (Set.Ici 0) →
-    obs.IsTrajectoryOn (fun t => Sum.elim (u t) (sys.outputMap u t (x t))) xh (Set.Ici 0) →
+    (sys.forcedBy u).IsTrajectoryOn x (Set.Ici 0) →
+    (obs.forcedBy fun t => Sum.elim (u t) (sys.outputMap u t (x t))).IsTrajectoryOn xh
+      (Set.Ici 0) →
       Tendsto (fun t => lpNorm ℝ 2 (xh t - x t)) atTop (𝓝 0)
 
 /-- Helper (l18:pro:error): `F` is Hurwitz iff `e^{Ft}v → 0` for every `v`. -/
@@ -326,7 +327,7 @@ asked of the input `u`. -/
     $C \in \mathbb{R}^{p\times n}$, $D \in \mathbb{R}^{p\times m}$ and
     $L \in \mathbb{R}^{n\times p}$, let
     $u : \mathbb{R} \to \mathbb{R}^m$ and let $I \subseteq \mathbb{R}$. If $x$ is a trajectory
-    (\cref{def:continuousLTV-isTrajectoryOn}) of $\dot x = Ax + Bu$ on $I$ and $\hat x$ one of
+    (\cref{def:continuousLTV-forcedBy}) of $\dot x = Ax + Bu$ on $I$ and $\hat x$ one of
     the Luenberger observer $\dot{\hat x} = A\hat x + Bu + L(y - C\hat x - Du)$, $y = Cx + Du$, on
     $I$, then $e = \hat x - x$ is a trajectory of $\dot e = (A - LC)e$
     (\cref{def:continuousLTI-toContinuousSystem}) on $I$. -/)
@@ -339,13 +340,13 @@ asked of the input `u`. -/
 theorem isTrajectoryOn_luenberger_error {sys : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ}
     {L : Matrix (Fin n) (Fin p) ℝ}
     {u : ℝ → Fin m → ℝ} {x xh : ℝ → Fin n → ℝ} {I : Set ℝ}
-    (hx : sys.IsTrajectoryOn u x I)
-    (hxh : (sys.observer L).IsTrajectoryOn
-      (fun t => Sum.elim (u t) (sys.outputMap u t (x t))) xh I) :
-    (sys.observer L).IsTrajectoryOn 0 (fun t => xh t - x t) I := by
+    (hx : (sys.forcedBy u).IsTrajectoryOn x I)
+    (hxh : ((sys.observer L).forcedBy fun t =>
+      Sum.elim (u t) (sys.outputMap u t (x t))).IsTrajectoryOn xh I) :
+    ((sys.observer L).forcedBy 0).IsTrajectoryOn (fun t => xh t - x t) I := by
   -- the plant trajectory solves the observer equation too
-  have hx' : (sys.observer L).IsTrajectoryOn
-      (fun t => Sum.elim (u t) (sys.outputMap u t (x t))) x I :=
+  have hx' : ((sys.observer L).forcedBy fun t =>
+      Sum.elim (u t) (sys.outputMap u t (x t))).IsTrajectoryOn x I :=
     ContinuousSystem.IsTrajectoryOn.congr_vectorField hx fun t _ => by
       simpa using (ContinuousLTI.vectorField_observer sys L u (fun t => sys.outputMap u t (x t)) t
         (x t)).symm
@@ -356,7 +357,7 @@ theorem isTrajectoryOn_luenberger_error {sys : ContinuousLTI (Fin n) (Fin m) (Fi
 
 /-- For the Luenberger observer `sys.observer L` driven by an input `u` and the
 output `y = Cx + Du` of a plant trajectory `x` (both trajectories on `[0, ∞)`,
-`ContinuousLTI.IsTrajectoryOn`), the estimation error is `x̂(t) - x(t) = e^{(A - LC)t}(x̂(0) -
+`ContinuousSystem.IsTrajectoryOn`), the estimation error is `x̂(t) - x(t) = e^{(A - LC)t}(x̂(0) -
 x(0))` for every `t ≥ 0`, whatever `u` and `x` are.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
@@ -372,7 +373,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \[
     \dot{\hat x} = A\hat x + Bu + L(y - C\hat x - Du) , \qquad y = Cx + Du ,
     \]
-    on $[0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}). Then for every $t \ge 0$
+    on $[0, \infty)$ (\cref{def:continuousLTV-forcedBy}). Then for every $t \ge 0$
     \[
     \hat x(t) - x(t) = e^{(A - LC)t}\bigl(\hat x(0) - x(0)\bigr) .
     \]
@@ -389,9 +390,9 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 lemma luenberger_error_eq_expm {sys : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ}
     {L : Matrix (Fin n) (Fin p) ℝ} {u : ℝ → Fin m → ℝ}
     {x xh : ℝ → Fin n → ℝ}
-    (hx : sys.IsTrajectoryOn u x (Set.Ici 0))
-    (hxh : (sys.observer L).IsTrajectoryOn
-      (fun t => Sum.elim (u t) (sys.outputMap u t (x t))) xh (Set.Ici 0)) :
+    (hx : (sys.forcedBy u).IsTrajectoryOn x (Set.Ici 0))
+    (hxh : ((sys.observer L).forcedBy fun t =>
+      Sum.elim (u t) (sys.outputMap u t (x t))).IsTrajectoryOn xh (Set.Ici 0)) :
     ∀ t, 0 ≤ t → xh t - x t = NormedSpace.exp ((t : ℝ) • (sys.A - L * sys.C)) *ᵥ (xh 0 - x 0) :=
   fun t ht => by
     simpa using ContinuousLTI.eq_exp_of_isTrajectoryOn _ Set.ordConnected_Ici
@@ -399,7 +400,7 @@ lemma luenberger_error_eq_expm {sys : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ}
 
 /-- The Luenberger observer with gain `L` is `x̂' = Ax̂ + Bu + L(y - ŷ)`, `ŷ = Cx̂ + Du`. For every
 input `u`, every output signal `y` and every `x̂`, `x̂` solves this equation on `[0, ∞)` (the system
-`inj` with matrices `A` and `[B L]` under the input `(u, y - ŷ)`, `ContinuousLTI.IsTrajectoryOn`)
+`inj` with matrices `A` and `[B L]` under the input `(u, y - ŷ)`, `ContinuousSystem.IsTrajectoryOn`)
 iff it is a trajectory of `sys.observer L` under the input `(u, y)`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
@@ -415,7 +416,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \[
     \dot{\hat x} = A\hat x + Bu + L(y - \hat y), \qquad \hat y = C\hat x + Du ,
     \]
-    on $[0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}, input $(u, y - \hat y)$ through
+    on $[0, \infty)$ (\cref{def:continuousLTV-forcedBy}, input $(u, y - \hat y)$ through
     $[B\ L]$) if and only if $\hat x$ solves
     \[
     \dot{\hat x} = (A - LC)\hat x + \begin{bmatrix} B - LD & L \end{bmatrix}
@@ -437,10 +438,13 @@ theorem isTrajectoryOn_luenberger_iff {Y : Type*} [Fintype Y]
     {L : Matrix (Fin n) (Fin p) ℝ} {inj : ContinuousLTI (Fin n) (Fin m ⊕ Fin p) Y ℝ}
     (hA : inj.A = sys.A) (hB : inj.B = Matrix.fromCols sys.B L) (u : ℝ → Fin m → ℝ)
     (y : ℝ → Fin p → ℝ) (xh : ℝ → Fin n → ℝ) :
-    inj.IsTrajectoryOn (fun t => Sum.elim (u t) (y t - sys.outputMap u t (xh t))) xh (Set.Ici 0) ↔
-      (sys.observer L).IsTrajectoryOn (fun t => Sum.elim (u t) (y t)) xh (Set.Ici 0) := by
-  have h : ∀ t, inj.vectorField (fun t => Sum.elim (u t) (y t - sys.outputMap u t (xh t))) t
-      (xh t) = (sys.observer L).vectorField (fun t => Sum.elim (u t) (y t)) t (xh t) := fun t => by
+    (inj.forcedBy fun t => Sum.elim (u t) (y t - sys.outputMap u t (xh t))).IsTrajectoryOn xh
+        (Set.Ici 0) ↔
+      ((sys.observer L).forcedBy fun t => Sum.elim (u t) (y t)).IsTrajectoryOn xh (Set.Ici 0) := by
+  have h : ∀ t,
+      (inj.forcedBy fun t => Sum.elim (u t) (y t - sys.outputMap u t (xh t))).vectorField t (xh t) =
+        ((sys.observer L).forcedBy fun t => Sum.elim (u t) (y t)).vectorField t (xh t) :=
+    fun t => by
     rw [ContinuousLTI.vectorField_observer]
     simp [hA, hB, add_assoc]
   exact ⟨fun hx => ContinuousSystem.IsTrajectoryOn.congr_vectorField hx fun t _ => h t,
@@ -454,9 +458,9 @@ DECISION: `ė = (A - LC)e` holds at every `t ≥ 0` (one-sided at `0`), also whe
 private theorem luenberger_error_dynamics (sys : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ)
     (L : Matrix (Fin n) (Fin p) ℝ) :
     (∀ (u : ℝ → Fin m → ℝ) (x xh : ℝ → Fin n → ℝ),
-      sys.IsTrajectoryOn u x (Set.Ici 0) →
-      (sys.observer L).IsTrajectoryOn
-        (fun t => Sum.elim (u t) (sys.outputMap u t (x t))) xh (Set.Ici 0) →
+      (sys.forcedBy u).IsTrajectoryOn x (Set.Ici 0) →
+      ((sys.observer L).forcedBy fun t =>
+        Sum.elim (u t) (sys.outputMap u t (x t))).IsTrajectoryOn xh (Set.Ici 0) →
       (∀ t, 0 ≤ t → HasDerivWithinAt (fun s => xh s - x s) ((sys.A - L * sys.C) *ᵥ (xh t - x t))
         (Set.Ici 0) t) ∧
       ∀ t, 0 ≤ t → xh t - x t = NormedSpace.exp ((t : ℝ) • (sys.A - L * sys.C)) *ᵥ (xh 0 - x 0)) ∧
@@ -467,12 +471,11 @@ private theorem luenberger_error_dynamics (sys : ContinuousLTI (Fin n) (Fin m) (
   · rw [isHurwitz_iff_tendsto_expm_mulVec]
     constructor
     · intro hobs v
-      have hx : sys.IsTrajectoryOn (fun _ => 0)
+      have hx : (sys.forcedBy fun _ => 0).IsTrajectoryOn
           (fun _ => (0 : Fin n → ℝ)) (Set.Ici 0) :=
         ContinuousSystem.isTrajectoryOn_const fun t => by simp
-      have hxh : (sys.observer L).IsTrajectoryOn
-          (fun t => Sum.elim ((fun _ => (0 : Fin m → ℝ)) t)
-            (sys.outputMap (fun _ => 0) t ((fun _ => (0 : Fin n → ℝ)) t)))
+      have hxh : ((sys.observer L).forcedBy fun t => Sum.elim ((fun _ => (0 : Fin m → ℝ)) t)
+            (sys.outputMap (fun _ => 0) t ((fun _ => (0 : Fin n → ℝ)) t))).IsTrajectoryOn
           (fun t => NormedSpace.exp ((t : ℝ) • (sys.A - L * sys.C)) *ᵥ v) (Set.Ici 0) :=
         (ContinuousLTI.isTrajectoryOn_iff_hasDerivWithinAt (by simpa using continuousOn_const)
           Set.ordConnected_Ici).2 fun t _ =>
@@ -1176,7 +1179,7 @@ private lemma hasDerivWithinAt_of_observer_gain {Z : Type*} [NormedAddCommGroup 
     (hC : Continuous C) (hW : Continuous W) (hWu : ∀ t, t₁ ≤ t → IsUnit (W t).det)
     {sys : ContinuousLTV (Fin n → ℝ) U Z}
     (hsys : ∀ t, sys.A t = (A t - (W t)⁻¹ * (C t)ᵀ * C t).toCLM)
-    (he : sys.IsTrajectoryOn 0 e (Set.Ici t₁)) (t : ℝ) (ht : t₁ ≤ t) :
+    (he : (sys.forcedBy 0).IsTrajectoryOn e (Set.Ici t₁)) (t : ℝ) (ht : t₁ ≤ t) :
     HasDerivWithinAt e ((A t - (W t)⁻¹ * (C t)ᵀ * C t) *ᵥ e t) (Set.Ici t₁) t := by
   have hcl : ContinuousOn (fun t => A t - (W t)⁻¹ * (C t)ᵀ * C t) (Set.Ici t₁) := by
     have hW' : ContinuousOn (fun t => (W t)⁻¹) (Set.Ici t₁) :=
@@ -1260,7 +1263,7 @@ private theorem obsSlidingGramian_observer_gain {Z : Type*} [NormedAddCommGroup 
           (ρ • (1 : Matrix (Fin n) (Fin n) ℝ) - W t).PosSemidef) →
       let L : ℝ → Matrix (Fin n) (Fin p) ℝ := fun t => (W t)⁻¹ * (C t)ᵀ
       ∀ sys : ContinuousLTV (Fin n → ℝ) U Z, (∀ t, sys.A t = (A t - L t * C t).toCLM) →
-      ∀ t₁, t₀ + T ≤ t₁ → ∀ e : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 e (Set.Ici t₁) →
+      ∀ t₁, t₀ + T ≤ t₁ → ∀ e : ℝ → Fin n → ℝ, (sys.forcedBy 0).IsTrajectoryOn e (Set.Ici t₁) →
         (∀ t, t₁ ≤ t →
           lpNorm ℝ 2 (e t) ≤ Real.sqrt (ρ / η) * lpNorm ℝ 2 (e t₁)) ∧
         AntitoneOn (fun t => e t ⬝ᵥ (W t *ᵥ e t)) (Set.Ici t₁) := by
@@ -1464,7 +1467,7 @@ theorem obsw_quad_bounds {A : ℝ → Matrix (Fin n) (Fin n) ℝ} {C : ℝ → M
 /-- Let `A(·)`, `C(·)` be continuous, `T > 0`, and `ηI ≤ W̄_o(t) ≤ ρI` for all `t ≥ t₀ + T`
 with `η > 0` (`obsSlidingGramian`; `PosSemidef` of the differences), and let `γ > 0`. With the
 gain `L_γ(t) = W̄_{o,γ}(t)⁻¹C(t)ᵀ` (`weightedObsSlidingGramian`), every solution `e` of the error
-dynamics `ė = (A(t) - L_γ(t)C(t))e` on `[t₁, ∞)` (`ContinuousLTV.IsTrajectoryOn`), for any
+dynamics `ė = (A(t) - L_γ(t)C(t))e` on `[t₁, ∞)` (`ContinuousSystem.IsTrajectoryOn`), for any
 `t₁ ≥ t₀ + T`, satisfies `‖e(t)‖₂ ≤ e^{γT}√(ρ/η)e^{-γ(t - t₁)}‖e(t₁)‖₂` for all `t ≥ t₁`: the
 error decays exponentially with rate `γ`, uniformly in `t₁`.
 
@@ -1487,7 +1490,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \]
     (\cref{def:weightedObsSlidingGramian}). Then for every $t_1 \ge t_0 + T$, every solution
     $e$ of the error dynamics $\dot e = \bigl(A(t) - L_\gamma(t)C(t)\bigr)e$ on
-    $[t_1, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}, \cref{def:continuousLTV-observer})
+    $[t_1, \infty)$ (\cref{def:continuousLTV-forcedBy}, \cref{def:continuousLTV-observer})
     satisfies
     \[
     \lVert e(t)\rVert_2 \le e^{\gamma T}\sqrt{\rho/\eta}\;e^{-\gamma(t - t_1)}
@@ -1522,7 +1525,7 @@ theorem weightedObsSlidingGramian_observer_gain
       fun t => (weightedObsSlidingGramian sys.stateMatrix sys.outputMatrix T γ t)⁻¹ *
         (sys.outputMatrix t)ᵀ
     ∀ t₁, t₀ + T ≤ t₁ → ∀ e : ℝ → Fin n → ℝ,
-      (sys.observer fun t => (L t).toCLM).IsTrajectoryOn 0 e (Set.Ici t₁) →
+      ((sys.observer fun t => (L t).toCLM).forcedBy 0).IsTrajectoryOn e (Set.Ici t₁) →
       ∀ t, t₁ ≤ t → lpNorm ℝ 2 (e t) ≤
         Real.exp (γ * T) * Real.sqrt (ρ / η) * Real.exp (-γ * (t - t₁)) *
           lpNorm ℝ 2 (e t₁) := by
@@ -1829,7 +1832,7 @@ attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebr
 /-- `IsStabilizingObserverController sys K L`: the observer-based controller with feedback gain
 `K` and observer gain `L`, `x̂' = Ax̂ + Bu + L(y - Cx̂ - Du)`, `u = Kx̂`, stabilizes the plant
 `sys`, `ẋ = Ax + Bu`, `y = Cx + Du`. For every closed-loop solution pair on `[0, ∞)`
-(`ContinuousLTI.IsTrajectoryOn`): `x` solving the plant driven by `u = Kx̂`, and `x̂` solving the
+(`ContinuousSystem.IsTrajectoryOn`): `x` solving the plant driven by `u = Kx̂`, and `x̂` solving the
 observer `sys.observer L` driven by `u = Kx̂` and the output `y` of the plant, both
 `‖x(t)‖₂ → 0` (state stabilization) and `‖x̂(t) - x(t)‖₂ → 0` (state estimation). "For every `x(0)`
 and every `x̂(0)`" is "for every solution pair".
@@ -1849,7 +1852,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \dot{\hat x} = A\hat x + Bu + L(y - C\hat x - Du)
     \]
     on $[0, \infty)$ with the same $u$ and $y = Cx + Du$
-    (\cref{def:continuousLTV-isTrajectoryOn}),
+    (\cref{def:continuousLTV-forcedBy}),
     \[
     \lim_{t\to\infty}\lVert x(t)\rVert_2 = 0 \quad\text{(state stabilization)}
     \qquad\text{and}\qquad
@@ -1864,9 +1867,10 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 def IsStabilizingObserverController (sys : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ)
     (K : Matrix (Fin m) (Fin n) ℝ) (L : Matrix (Fin n) (Fin p) ℝ) : Prop :=
   ∀ x xh : ℝ → Fin n → ℝ,
-    sys.IsTrajectoryOn (fun t => K *ᵥ xh t) x (Set.Ici 0) →
-    (sys.observer L).IsTrajectoryOn
-      (fun t => Sum.elim (K *ᵥ xh t) (sys.outputMap (fun s => K *ᵥ xh s) t (x t))) xh (Set.Ici 0) →
+    (sys.forcedBy fun t => K *ᵥ xh t).IsTrajectoryOn x (Set.Ici 0) →
+    ((sys.observer L).forcedBy fun t =>
+      Sum.elim (K *ᵥ xh t) (sys.outputMap (fun s => K *ᵥ xh s) t (x t))).IsTrajectoryOn xh
+        (Set.Ici 0) →
       Tendsto (fun t => lpNorm ℝ 2 (x t)) atTop (𝓝 0) ∧
         Tendsto (fun t => lpNorm ℝ 2 (xh t - x t)) atTop (𝓝 0)
 
@@ -1874,7 +1878,7 @@ def IsStabilizingObserverController (sys : ContinuousLTI (Fin n) (Fin m) (Fin p)
 `u = Kx̂`, with `u` eliminated, is the observer of the state-feedback closed loop: for every `y`,
 a signal `x̂` is a trajectory of `sys.observer L` driven by `(Kx̂, y)` iff it is one of
 `(sys.stateFeedback K).observer L` driven by `(0, y)`, `x̂' = (A + BK - L(C + DK))x̂ + Ly`
-(`ContinuousLTI.IsTrajectory`, for all time). It is a dynamic
+(`ContinuousSystem.IsTrajectory`, for all time). It is a dynamic
 output feedback of order `n`, with input `y`, output `u = Kx̂` and state `x̂ ∈ ℝⁿ`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
@@ -1891,7 +1895,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \[
     \dot{\hat x} = A\hat x + Bu + L(y - C\hat x - Du), \qquad u = K\hat x
     \]
-    (\cref{def:continuousLTI-observer}, \cref{def:continuousLTV-isTrajectory}), if and only if
+    (\cref{def:continuousLTI-observer}, \cref{def:continuousLTV-forcedBy}), if and only if
     $\hat x$ solves, for all time,
     \[
     \dot{\hat x} = \bigl(A + BK - L(C + DK)\bigr)\hat x + Ly ,
@@ -1911,10 +1915,12 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 theorem isTrajectory_observer_controller_iff (sys : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ)
     (K : Matrix (Fin m) (Fin n) ℝ) (L : Matrix (Fin n) (Fin p) ℝ) (y : ℝ → Fin p → ℝ)
     (xh : ℝ → Fin n → ℝ) :
-    (sys.observer L).IsTrajectory (fun t => Sum.elim (K *ᵥ xh t) (y t)) xh ↔
-      ((sys.stateFeedback K).observer L).IsTrajectory (fun t => Sum.elim 0 (y t)) xh := by
-  have key : ∀ t, (sys.observer L).vectorField (fun t => Sum.elim (K *ᵥ xh t) (y t)) t (xh t) =
-      ((sys.stateFeedback K).observer L).vectorField (fun t => Sum.elim 0 (y t)) t (xh t) :=
+    ((sys.observer L).forcedBy fun t => Sum.elim (K *ᵥ xh t) (y t)).IsTrajectory xh ↔
+      (((sys.stateFeedback K).observer L).forcedBy fun t => Sum.elim 0 (y t)).IsTrajectory xh := by
+  have key : ∀ t,
+      ((sys.observer L).forcedBy fun t => Sum.elim (K *ᵥ xh t) (y t)).vectorField t (xh t) =
+        (((sys.stateFeedback K).observer L).forcedBy fun t =>
+          Sum.elim 0 (y t)).vectorField t (xh t) :=
     fun t => by
       rw [ContinuousLTI.vectorField_observer, ContinuousLTI.vectorField_observer]
       simp [add_mulVec]
@@ -1926,7 +1932,7 @@ theorem sep_eq_expm_mulVec {k : ℕ} {N : Matrix (Fin k) (Fin k) ℝ} {z : ℝ �
     (hd : ∀ t, 0 ≤ t → HasDerivWithinAt z (N *ᵥ z t) (Set.Ici 0) t) :
     ∀ t, 0 ≤ t → z t = NormedSpace.exp ((t : ℝ) • N) *ᵥ z 0 := fun t ht => by
   let sys : ContinuousLTI (Fin k) (Fin 0) (Fin 0) ℝ := ⟨N, 0, 0, 0⟩
-  have hz : sys.IsTrajectoryOn 0 z (Set.Ici 0) :=
+  have hz : (sys.forcedBy 0).IsTrajectoryOn z (Set.Ici 0) :=
     (ContinuousLTI.isTrajectoryOn_iff_hasDerivWithinAt continuousOn_const
       Set.ordConnected_Ici).2 fun t ht => by simpa using hd t ht
   simpa using ContinuousLTI.eq_exp_of_isTrajectoryOn _ Set.ordConnected_Ici hz Set.self_mem_Ici
@@ -1968,11 +1974,12 @@ theorem sep_mem_spectrum_iff {k : ℕ} (M : Matrix (Fin k) (Fin k) ℝ) (μ : �
 `ẋ = (A + BK)x + BKe` under the input `e = x̂ - x`, and `e` one of `ė = (A - LC)e`. -/
 private lemma sep_closed_loop_isTrajectoryOn {sys : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ}
     {K : Matrix (Fin m) (Fin n) ℝ} {L : Matrix (Fin n) (Fin p) ℝ} {x xh : ℝ → Fin n → ℝ}
-    (hx : sys.IsTrajectoryOn (fun t => K *ᵥ xh t) x (Set.Ici 0))
-    (hxh : (sys.observer L).IsTrajectoryOn
-      (fun t => Sum.elim (K *ᵥ xh t) (sys.outputMap (fun s => K *ᵥ xh s) t (x t))) xh (Set.Ici 0)) :
-    (sys.stateFeedback K).IsTrajectoryOn (fun t => K *ᵥ (xh t - x t)) x (Set.Ici 0) ∧
-      (sys.observer L).IsTrajectoryOn 0 (fun t => xh t - x t) (Set.Ici 0) := by
+    (hx : (sys.forcedBy fun t => K *ᵥ xh t).IsTrajectoryOn x (Set.Ici 0))
+    (hxh : ((sys.observer L).forcedBy fun t =>
+      Sum.elim (K *ᵥ xh t) (sys.outputMap (fun s => K *ᵥ xh s) t (x t))).IsTrajectoryOn xh
+        (Set.Ici 0)) :
+    ((sys.stateFeedback K).forcedBy fun t => K *ᵥ (xh t - x t)).IsTrajectoryOn x (Set.Ici 0) ∧
+      ((sys.observer L).forcedBy 0).IsTrajectoryOn (fun t => xh t - x t) (Set.Ici 0) := by
   refine ⟨ContinuousLTI.isTrajectoryOn_stateFeedback_iff.2 ?_,
     isTrajectoryOn_luenberger_error hx hxh⟩
   simpa only [← mulVec_add, add_sub_cancel] using hx
@@ -1981,9 +1988,10 @@ private lemma sep_closed_loop_isTrajectoryOn {sys : ContinuousLTI (Fin n) (Fin m
 `ė = (A - LC)e` at every `t ≥ 0`. -/
 theorem sep_closed_loop_deriv (sys : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ)
     (K : Matrix (Fin m) (Fin n) ℝ) (L : Matrix (Fin n) (Fin p) ℝ) (x xh : ℝ → Fin n → ℝ)
-    (hx : sys.IsTrajectoryOn (fun t => K *ᵥ xh t) x (Set.Ici 0))
-    (hxh : (sys.observer L).IsTrajectoryOn
-      (fun t => Sum.elim (K *ᵥ xh t) (sys.outputMap (fun s => K *ᵥ xh s) t (x t))) xh (Set.Ici 0))
+    (hx : (sys.forcedBy fun t => K *ᵥ xh t).IsTrajectoryOn x (Set.Ici 0))
+    (hxh : ((sys.observer L).forcedBy fun t =>
+      Sum.elim (K *ᵥ xh t) (sys.outputMap (fun s => K *ᵥ xh s) t (x t))).IsTrajectoryOn xh
+        (Set.Ici 0))
       (t : ℝ) (ht : 0 ≤ t) :
     HasDerivWithinAt x ((sys.A + sys.B * K) *ᵥ x t + (sys.B * K) *ᵥ (xh t - x t)) (Set.Ici 0) t ∧
       HasDerivWithinAt (fun s => xh s - x s) ((sys.A - L * sys.C) *ᵥ (xh t - x t)) (Set.Ici 0) t :=
@@ -2014,9 +2022,10 @@ private theorem separation_principle (sys : ContinuousLTI (Fin n) (Fin m) (Fin p
     (K : Matrix (Fin m) (Fin n) ℝ) (L : Matrix (Fin n) (Fin p) ℝ) :
     let Acl := Matrix.fromBlocks (sys.A + sys.B * K) (sys.B * K) 0 (sys.A - L * sys.C)
     (∀ x xh : ℝ → Fin n → ℝ,
-      sys.IsTrajectoryOn (fun t => K *ᵥ xh t) x (Set.Ici 0) →
-      (sys.observer L).IsTrajectoryOn
-      (fun t => Sum.elim (K *ᵥ xh t) (sys.outputMap (fun s => K *ᵥ xh s) t (x t))) xh (Set.Ici 0) →
+      (sys.forcedBy fun t => K *ᵥ xh t).IsTrajectoryOn x (Set.Ici 0) →
+      ((sys.observer L).forcedBy fun t =>
+      Sum.elim (K *ᵥ xh t) (sys.outputMap (fun s => K *ᵥ xh s) t (x t))).IsTrajectoryOn xh
+        (Set.Ici 0) →
       ∀ t, 0 ≤ t → HasDerivWithinAt (fun s => Sum.elim (x s) (xh s - x s))
         (Acl *ᵥ Sum.elim (x t) (xh t - x t)) (Set.Ici 0) t) ∧
     Acl.charpoly = (sys.A + sys.B * K).charpoly * (sys.A - L * sys.C).charpoly ∧
@@ -2026,9 +2035,10 @@ private theorem separation_principle (sys : ContinuousLTI (Fin n) (Fin m) (Fin p
     (sys.A - L * sys.C)) ∧
     (IsHurwitz (sys.A + sys.B * K) → IsHurwitz (sys.A - L * sys.C) →
       ∀ x xh : ℝ → Fin n → ℝ,
-        sys.IsTrajectoryOn (fun t => K *ᵥ xh t) x (Set.Ici 0) →
-        (sys.observer L).IsTrajectoryOn
-      (fun t => Sum.elim (K *ᵥ xh t) (sys.outputMap (fun s => K *ᵥ xh s) t (x t))) xh (Set.Ici 0) →
+        (sys.forcedBy fun t => K *ᵥ xh t).IsTrajectoryOn x (Set.Ici 0) →
+        ((sys.observer L).forcedBy fun t =>
+      Sum.elim (K *ᵥ xh t) (sys.outputMap (fun s => K *ᵥ xh s) t (x t))).IsTrajectoryOn xh
+        (Set.Ici 0) →
       ∀ t, 0 ≤ t →
           x t = NormedSpace.exp ((t : ℝ) • (sys.A + sys.B * K)) *ᵥ x 0 + ∫ τ in (0)..t,
             NormedSpace.exp (((t - τ) : ℝ) • (sys.A + sys.B * K)) *ᵥ
@@ -2039,9 +2049,10 @@ private theorem separation_principle (sys : ContinuousLTI (Fin n) (Fin m) (Fin p
   set N := Matrix.reindex finSumFinEquiv finSumFinEquiv Acl with hN
   -- closed-loop derivative
   have hcl : ∀ x xh : ℝ → Fin n → ℝ,
-      sys.IsTrajectoryOn (fun t => K *ᵥ xh t) x (Set.Ici 0) →
-      (sys.observer L).IsTrajectoryOn
-      (fun t => Sum.elim (K *ᵥ xh t) (sys.outputMap (fun s => K *ᵥ xh s) t (x t))) xh (Set.Ici 0) →
+      (sys.forcedBy fun t => K *ᵥ xh t).IsTrajectoryOn x (Set.Ici 0) →
+      ((sys.observer L).forcedBy fun t =>
+      Sum.elim (K *ᵥ xh t) (sys.outputMap (fun s => K *ᵥ xh s) t (x t))).IsTrajectoryOn xh
+        (Set.Ici 0) →
       ∀ t, 0 ≤ t → HasDerivWithinAt (fun s => Sum.elim (x s) (xh s - x s))
         (Acl *ᵥ Sum.elim (x t) (xh t - x t)) (Set.Ici 0) t := by
     intro x xh hx hxh t ht
@@ -2096,15 +2107,16 @@ private theorem separation_principle (sys : ContinuousLTI (Fin n) (Fin m) (Fin p
     have hxc : Continuous x := continuous_iff_continuousAt.2 fun t => (hxd t).continuousAt
     have hec : Continuous e := continuous_iff_continuousAt.2 fun t => (hed t).continuousAt
     have hxec : Continuous fun t => x t + e t := hxc.add hec
-    have hsx : sys.IsTrajectoryOn (fun t => K *ᵥ (x t + e t)) x
+    have hsx : (sys.forcedBy fun t => K *ᵥ (x t + e t)).IsTrajectoryOn x
         (Set.Ici 0) := by
       refine (ContinuousLTI.isTrajectoryOn_iff_hasDerivWithinAt
         (continuous_const.matrix_mulVec hxec).continuousOn Set.ordConnected_Ici).2
         fun t _ => (hxd t).hasDerivWithinAt.congr_deriv ?_
       simp only [add_mulVec, mulVec_add, ← mulVec_mulVec]
       abel
-    have hsxh : (sys.observer L).IsTrajectoryOn (fun t => Sum.elim (K *ᵥ (x t + e t))
-        (sys.outputMap (fun s => K *ᵥ (x s + e s)) t (x t))) (fun t => x t + e t) (Set.Ici 0) := by
+    have hsxh : ((sys.observer L).forcedBy fun t => Sum.elim (K *ᵥ (x t + e t))
+        (sys.outputMap (fun s => K *ᵥ (x s + e s)) t (x t))).IsTrajectoryOn (fun t => x t + e t)
+        (Set.Ici 0) := by
       have hc : Continuous fun t => Sum.elim (K *ᵥ (x t + e t))
           (sys.outputMap (fun s => K *ᵥ (x s + e s)) t (x t)) := by
         refine continuous_pi ?_
@@ -2417,8 +2429,8 @@ Luenberger observer with gain `L` is the system `x̂' = (A - LC)x̂ + [B L](u, y
 -- The estimation error obeys ė = (A - LC)e
 /-- For the Luenberger observer `sys.observer L` driven by an input `u` and the
 output `y = Cx + Du` of a plant trajectory `x` (both trajectories on `[0, ∞)`,
-`ContinuousLTI.IsTrajectoryOn`), the estimation error `e = x̂ - x` satisfies `ė(t) = (A - LC)e(t)`
-at every `t ≥ 0` (a right derivative at `0`), whatever `u` and `x` are.
+`ContinuousSystem.IsTrajectoryOn`), the estimation error `e = x̂ - x` satisfies
+`ė(t) = (A - LC)e(t)` at every `t ≥ 0` (a right derivative at `0`), whatever `u` and `x` are.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Proposition 18.1. -/
@@ -2433,7 +2445,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \[
     \dot{\hat x} = A\hat x + Bu + L(y - C\hat x - Du) , \qquad y = Cx + Du ,
     \]
-    on $[0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}). Then the estimation error
+    on $[0, \infty)$ (\cref{def:continuousLTV-forcedBy}). Then the estimation error
     $e = \hat x - x$ satisfies, at every $t \ge 0$ (a right derivative at $t = 0$),
     \[
     \dot e(t) = (A - LC)\,e(t) .
@@ -2451,9 +2463,9 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 theorem luenberger_error_hasDerivWithinAt {sys : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ}
     {L : Matrix (Fin n) (Fin p) ℝ}
     {u : ℝ → Fin m → ℝ} {x xh : ℝ → Fin n → ℝ}
-    (hx : sys.IsTrajectoryOn u x (Set.Ici 0))
-    (hxh : (sys.observer L).IsTrajectoryOn
-      (fun t => Sum.elim (u t) (sys.outputMap u t (x t))) xh (Set.Ici 0)) :
+    (hx : (sys.forcedBy u).IsTrajectoryOn x (Set.Ici 0))
+    (hxh : ((sys.observer L).forcedBy fun t =>
+      Sum.elim (u t) (sys.outputMap u t (x t))).IsTrajectoryOn xh (Set.Ici 0)) :
     ∀ t, 0 ≤ t → HasDerivWithinAt (fun s => xh s - x s) ((sys.A - L * sys.C) *ᵥ (xh t - x t))
       (Set.Ici 0) t :=
   ((luenberger_error_dynamics sys L).1 u x xh hx hxh).1
@@ -3046,8 +3058,8 @@ theorem isHurwitz_obsGramian_observer (A : Matrix (Fin n) (Fin n) ℝ)
 -- The Gramian Lyapunov function along the error dynamics
 /-- If `(A, C)` is observable on every horizon and `T > 0`, let `W̄_{o,T}` be the Gramian of
 `(-A, C)` (`obsGramian (-A) C T`), `E = e^{-AᵀT}CᵀCe^{-AT}` and `L = W̄_{o,T}⁻¹Cᵀ`. Along every
-trajectory `e` of `ė = (A - LC)e` for all time (`ContinuousLTI.IsTrajectory`), `V(e) = eᵀW̄_{o,T}e`
-has derivative `V̇(t) = -e(t)ᵀ(CᵀC + E)e(t)` at every `t`.
+trajectory `e` of `ė = (A - LC)e` for all time (`ContinuousSystem.IsTrajectory`),
+`V(e) = eᵀW̄_{o,T}e` has derivative `V̇(t) = -e(t)ᵀ(CᵀC + E)e(t)` at every `t`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 18.3. -/
@@ -3064,7 +3076,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     L = \bar W_{o,T}^{-1}C^{\mathsf{T}} .
     \]
     Let $e : \mathbb{R} \to \mathbb{R}^n$ be a trajectory for all time
-    (\cref{def:continuousLTV-isTrajectory}) of $\dot e = (A - LC)e$
+    (\cref{def:continuousLTV-forcedBy}) of $\dot e = (A - LC)e$
     (\cref{def:continuousLTI-toContinuousSystem}). Then $V(t) = e(t)^{\mathsf{T}}\bar W_{o,T}e(t)$
     is differentiable at every $t$, with
     \[
@@ -3085,7 +3097,7 @@ theorem hasDerivAt_quadForm_obsGramian_neg {U : Type*} [Fintype U] [DecidableEq 
     let E := (NormedSpace.exp ((T : ℝ) • (-sys.A)))ᵀ * sys.Cᵀ * sys.C *
       NormedSpace.exp ((T : ℝ) • (-sys.A))
     let L := W⁻¹ * sys.Cᵀ
-    ∀ e : ℝ → Fin n → ℝ, (sys.observer L).IsTrajectory 0 e → ∀ t,
+    ∀ e : ℝ → Fin n → ℝ, ((sys.observer L).forcedBy 0).IsTrajectory e → ∀ t,
       HasDerivAt (fun s => e s ⬝ᵥ (W *ᵥ e s)) (-(e t ⬝ᵥ ((sys.Cᵀ * sys.C + E) *ᵥ e t))) t := by
   intro W E L e he t
   refine ((observer_gramian_gain sys.A sys.C ho T hT).2.2.2.2 e (fun t => ?_) t).1
@@ -3133,7 +3145,7 @@ theorem posDef_obsSlidingGramian_iff_ltvObservableOn (A : ℝ → Matrix (Fin n)
 /-- Let `A(·)`, `C(·)` be continuous, `T > 0`, and `ηI ≤ W̄_o(t) ≤ ρI` for all `t ≥ t₀ + T`
 with `η > 0` (`obsSlidingGramian`; `PosSemidef` of the differences). With the gain
 `L(t) = W̄_o(t)⁻¹C(t)ᵀ`, every solution `e` of the error dynamics `ė = (A(t) - L(t)C(t))e` on
-`[t₁, ∞)` (`ContinuousLTV.IsTrajectoryOn`), for any `t₁ ≥ t₀ + T`, satisfies
+`[t₁, ∞)` (`ContinuousSystem.IsTrajectoryOn`), for any `t₁ ≥ t₀ + T`, satisfies
 `‖e(t)‖₂ ≤ √(ρ/η)‖e(t₁)‖₂` for all `t ≥ t₁`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
@@ -3154,7 +3166,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \]
     Then for every $t_1 \ge t_0 + T$, every solution $e$ of the error dynamics
     $\dot e = \bigl(A(t) - L(t)C(t)\bigr)e$ on $[t_1, \infty)$
-    (\cref{def:continuousLTV-isTrajectoryOn}, \cref{def:continuousLTV-observer}) satisfies
+    (\cref{def:continuousLTV-forcedBy}, \cref{def:continuousLTV-observer}) satisfies
     \[
     \lVert e(t)\rVert_2 \le \sqrt{\rho/\eta}\;\lVert e(t_1)\rVert_2 \qquad
     \text{for all } t \ge t_1 .
@@ -3186,7 +3198,7 @@ theorem lpNorm_two_ltvSolution_le_obsSlidingGramian_observer
     let L : ℝ → Matrix (Fin n) (Fin p) ℝ := fun t =>
       (obsSlidingGramian sys.stateMatrix sys.outputMatrix T t)⁻¹ * (sys.outputMatrix t)ᵀ
     ∀ t₁, t₀ + T ≤ t₁ → ∀ e : ℝ → Fin n → ℝ,
-      (sys.observer fun t => (L t).toCLM).IsTrajectoryOn 0 e (Set.Ici t₁) →
+      ((sys.observer fun t => (L t).toCLM).forcedBy 0).IsTrajectoryOn e (Set.Ici t₁) →
       ∀ t, t₁ ≤ t →
         lpNorm ℝ 2 (e t) ≤ Real.sqrt (ρ / η) * lpNorm ℝ 2 (e t₁) := by
   intro L t₁ ht₁ e he
@@ -3198,7 +3210,7 @@ theorem lpNorm_two_ltvSolution_le_obsSlidingGramian_observer
 /-- Under the hypotheses of `lpNorm_two_ltvSolution_le_obsSlidingGramian_observer`, with the gain
 `L(t) = W̄_o(t)⁻¹C(t)ᵀ` (`obsSlidingGramian`), `V(t) = e(t)ᵀW̄_o(t)e(t)` is nonincreasing on
 `[t₁, ∞)` along every solution `e` of `ė = (A(t) - L(t)C(t))e` on `[t₁, ∞)`
-(`ContinuousLTV.IsTrajectoryOn`), for any `t₁ ≥ t₀ + T`.
+(`ContinuousSystem.IsTrajectoryOn`), for any `t₁ ≥ t₀ + T`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 18.4. -/
@@ -3212,7 +3224,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $\eta I \le \bar W_o(t) \le \rho I$ for all $t \ge t_0 + T$ (positive semidefinite
     differences), and let $L(t) = \bar W_o(t)^{-1}C(t)^{\mathsf{T}}$. Then for every
     $t_1 \ge t_0 + T$ and every solution $e$ of $\dot e = \bigl(A(t) - L(t)C(t)\bigr)e$ on
-    $[t_1, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}, \cref{def:continuousLTV-observer}),
+    $[t_1, \infty)$ (\cref{def:continuousLTV-forcedBy}, \cref{def:continuousLTV-observer}),
     the function
     \[
     V(t) = e(t)^{\mathsf{T}}\bar W_o(t)e(t)
@@ -3236,7 +3248,7 @@ theorem antitoneOn_quadForm_obsSlidingGramian_observer
     let L : ℝ → Matrix (Fin n) (Fin p) ℝ := fun t =>
       (obsSlidingGramian sys.stateMatrix sys.outputMatrix T t)⁻¹ * (sys.outputMatrix t)ᵀ
     ∀ t₁, t₀ + T ≤ t₁ → ∀ e : ℝ → Fin n → ℝ,
-      (sys.observer fun t => (L t).toCLM).IsTrajectoryOn 0 e (Set.Ici t₁) →
+      ((sys.observer fun t => (L t).toCLM).forcedBy 0).IsTrajectoryOn e (Set.Ici t₁) →
       AntitoneOn (fun t => e t ⬝ᵥ (obsSlidingGramian sys.stateMatrix sys.outputMatrix T t *ᵥ e t))
         (Set.Ici t₁) := by
   intro L t₁ ht₁ e he
@@ -3271,7 +3283,7 @@ here: it is Mathlib's `Matrix.charpoly_fromBlocks_zero₂₁`.
 
 Conventions: the closed loop of the plant `sys`, `ẋ = Ax + Bu`, `y = Cx + Du`, with the
 observer-based controller is a pair `(x, x̂)` of solutions on `[0, ∞)`
-(`ContinuousLTI.IsTrajectoryOn`), `x` of the plant driven by `u = Kx̂` and `x̂` of the observer
+(`ContinuousSystem.IsTrajectoryOn`), `x` of the plant driven by `u = Kx̂` and `x̂` of the observer
 `sys.observer L` driven by `u = Kx̂` and the output `y` of the plant;
 `e = x̂ - x` is the estimation error. `A_cl = [A + BK, BK; 0, A - LC]` is `Matrix.fromBlocks` on
 `Fin n ⊕ Fin n`, re-indexed to `Fin (n + n)` for its spectrum; the closed loop with an LTI
@@ -3304,7 +3316,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $K \in \mathbb{R}^{m\times n}$ and $L \in \mathbb{R}^{n\times p}$. Let $x$ be a solution of
     $\dot x = Ax + Bu$ on $[0, \infty)$ with input $u(t) = K\hat x(t)$, and $\hat x$ a solution of
     $\dot{\hat x} = A\hat x + Bu + L(y - C\hat x - Du)$ on $[0, \infty)$ with the same $u$ and
-    $y = Cx + Du$ (\cref{def:continuousLTV-isTrajectoryOn}), and let $e = \hat x - x$. Then for
+    $y = Cx + Du$ (\cref{def:continuousLTV-forcedBy}), and let $e = \hat x - x$. Then for
     every $t \ge 0$
     \[
     \begin{bmatrix}\dot x(t)\\ \dot e(t)\end{bmatrix}
@@ -3333,9 +3345,10 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 theorem hasDerivWithinAt_observerController_closedLoop
     (sys : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ)
     (K : Matrix (Fin m) (Fin n) ℝ) (L : Matrix (Fin n) (Fin p) ℝ) (x xh : ℝ → Fin n → ℝ)
-    (hx : sys.IsTrajectoryOn (fun t => K *ᵥ xh t) x (Set.Ici 0))
-    (hxh : (sys.observer L).IsTrajectoryOn
-      (fun t => Sum.elim (K *ᵥ xh t) (sys.outputMap (fun s => K *ᵥ xh s) t (x t))) xh (Set.Ici 0))
+    (hx : (sys.forcedBy fun t => K *ᵥ xh t).IsTrajectoryOn x (Set.Ici 0))
+    (hxh : ((sys.observer L).forcedBy fun t =>
+      Sum.elim (K *ᵥ xh t) (sys.outputMap (fun s => K *ᵥ xh s) t (x t))).IsTrajectoryOn xh
+        (Set.Ici 0))
       (t : ℝ) (ht : 0 ≤ t) :
     HasDerivWithinAt (fun s => Sum.elim (x s) (xh s - x s))
       (Matrix.fromBlocks (sys.A + sys.B * K) (sys.B * K) 0 (sys.A - L * sys.C) *ᵥ Sum.elim (x t)
@@ -3445,7 +3458,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Hurwitz (\cref{def:stability-isHurwitz}). Let $x$ be a solution of $\dot x = Ax + Bu$ on
     $[0, \infty)$ with input $u(t) = K\hat x(t)$, and $\hat x$ a solution of
     $\dot{\hat x} = A\hat x + Bu + L(y - C\hat x - Du)$ on $[0, \infty)$ with the same $u$ and
-    $y = Cx + Du$ (\cref{def:continuousLTV-isTrajectoryOn}), and let $e(0) = \hat x(0) - x(0)$. Then
+    $y = Cx + Du$ (\cref{def:continuousLTV-forcedBy}), and let $e(0) = \hat x(0) - x(0)$. Then
     for every $t \ge 0$
     \[
     x(t) = e^{(A + BK)t}x(0)
@@ -3465,9 +3478,10 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 theorem observerController_state_eq_exp_add_integral (sys : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ)
     (K : Matrix (Fin m) (Fin n) ℝ) (L : Matrix (Fin n) (Fin p) ℝ)
     (hK : IsHurwitz (sys.A + sys.B * K)) (hL : IsHurwitz (sys.A - L * sys.C)) (x xh : ℝ → Fin n → ℝ)
-    (hx : sys.IsTrajectoryOn (fun t => K *ᵥ xh t) x (Set.Ici 0))
-    (hxh : (sys.observer L).IsTrajectoryOn
-      (fun t => Sum.elim (K *ᵥ xh t) (sys.outputMap (fun s => K *ᵥ xh s) t (x t))) xh (Set.Ici 0))
+    (hx : (sys.forcedBy fun t => K *ᵥ xh t).IsTrajectoryOn x (Set.Ici 0))
+    (hxh : ((sys.observer L).forcedBy fun t =>
+      Sum.elim (K *ᵥ xh t) (sys.outputMap (fun s => K *ᵥ xh s) t (x t))).IsTrajectoryOn xh
+        (Set.Ici 0))
       (t : ℝ) (ht : 0 ≤ t) :
     x t = NormedSpace.exp ((t : ℝ) • (sys.A + sys.B * K)) *ᵥ x 0 + ∫ τ in (0)..t,
       NormedSpace.exp (((t - τ) : ℝ) • (sys.A + sys.B * K)) *ᵥ
@@ -3488,7 +3502,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Hurwitz (\cref{def:stability-isHurwitz}). Let $x$ be a solution of $\dot x = Ax + Bu$ on
     $[0, \infty)$ with input $u(t) = K\hat x(t)$, and $\hat x$ a solution of
     $\dot{\hat x} = A\hat x + Bu + L(y - C\hat x - Du)$ on $[0, \infty)$ with the same $u$ and
-    $y = Cx + Du$ (\cref{def:continuousLTV-isTrajectoryOn}). Then the estimation error
+    $y = Cx + Du$ (\cref{def:continuousLTV-forcedBy}). Then the estimation error
     $e = \hat x - x$ satisfies, for every $t \ge 0$,
     \[
     e(t) = e^{(A - LC)t}e(0) .
@@ -3504,9 +3518,10 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 theorem observerController_error_eq_exp_mulVec (sys : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ)
     (K : Matrix (Fin m) (Fin n) ℝ) (L : Matrix (Fin n) (Fin p) ℝ)
     (hK : IsHurwitz (sys.A + sys.B * K)) (hL : IsHurwitz (sys.A - L * sys.C)) (x xh : ℝ → Fin n → ℝ)
-    (hx : sys.IsTrajectoryOn (fun t => K *ᵥ xh t) x (Set.Ici 0))
-    (hxh : (sys.observer L).IsTrajectoryOn
-      (fun t => Sum.elim (K *ᵥ xh t) (sys.outputMap (fun s => K *ᵥ xh s) t (x t))) xh (Set.Ici 0))
+    (hx : (sys.forcedBy fun t => K *ᵥ xh t).IsTrajectoryOn x (Set.Ici 0))
+    (hxh : ((sys.observer L).forcedBy fun t =>
+      Sum.elim (K *ᵥ xh t) (sys.outputMap (fun s => K *ᵥ xh s) t (x t))).IsTrajectoryOn xh
+        (Set.Ici 0))
       (t : ℝ) (ht : 0 ≤ t) :
     xh t - x t = NormedSpace.exp ((t : ℝ) • (sys.A - L * sys.C)) *ᵥ (xh 0 - x 0) :=
   ((separation_principle sys K L).2.2.2.2 hK hL x xh hx hxh t ht).2

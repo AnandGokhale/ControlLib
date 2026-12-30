@@ -21,11 +21,11 @@ one-sided Lipschitz with `-c` on `C` in some norm, is contracting with rate `c` 
 * `ContinuousSystem.IsContractingOn.of_oneSidedLipschitz_conj` — in coordinates `z = e x`:
   `osL ≤ -c` for the field in those coordinates gives contraction in `‖e (x - y)‖`;
 * `ContinuousSystem.IsInfinitesimallyContractingOn.isContractingOn` — the contraction bound:
-  `IsInfinitesimallyContractingOn s u C c` gives `IsContractingOn s u C (fun x y => ‖x - y‖) c`;
+  `IsInfinitesimallyContractingOn s C c` gives `IsContractingOn s C (fun x y => ‖x - y‖) c`;
 * `ContinuousSystem.IsInfinitesimallyContractingOn.of_logNorm` — the Jacobian form:
   `μ(DF(t, x)) ≤ -c` on an open convex `C`, for almost every `t`;
-* `ContinuousSystem.IsInfinitesimallyContractingOn.of_affine` — `F(t, x, u(t)) = A x + b(t)` with
-  `μ(A) ≤ -c`;
+* `ContinuousSystem.IsInfinitesimallyContractingOn.of_affine` — the affine system
+  `ẋ = A x + b(t)` with `μ(A) ≤ -c`;
 * `ContinuousSystem.IsInfinitesimallyContractingOn.eqOn` — forward uniqueness: in an
   infinitesimally contracting system, trajectories in `C` from the same point agree;
   `ContinuousSystem.IsInfinitesimallyContractingOn.hasUniqueSolutions` — on the whole space, the
@@ -44,7 +44,7 @@ continuous `b(t)`:
   `‖x(t) - y(t)‖ ≤ exp (∫_{t₀}^t b) ‖x(t₀) - y(t₀)‖`;
   `ContinuousSystem.IsTrajectoryOn.eqOn_of_oneSidedLipschitz_le` — so they are forward unique;
 * `ContinuousSystem.IsTrajectoryOn.norm_sub_le_integral_exp_integral` — the displacement bound
-  `‖x(t) - x₀‖ ≤ ∫_{t₀}^t exp (∫_τ^t b) ‖F(τ, x₀, u(τ))‖ dτ`;
+  `‖x(t) - x₀‖ ≤ ∫_{t₀}^t exp (∫_τ^t b) ‖F(τ, x₀)‖ dτ`;
 * `ContinuousSystem.exists_isTrajectoryOn_Ici_of_oneSidedLipschitz_le`,
   `ContinuousSystem.IsTrajectoryOn.eqOn_Ici_of_oneSidedLipschitz_le` — a unique solution on
   `[t₀, ∞)` from every initial state.
@@ -85,36 +85,36 @@ open scoped LogNorm
 
 namespace ContinuousSystem
 
-variable {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-  {s : ContinuousSystem E U Y} {u : ℝ → U} {C : Set E} {c : ℝ}
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+  {s : ContinuousSystem E Unit} {C : Set E} {c : ℝ}
 
 /-- **The contraction bound in a change of coordinates**: for `e : E ≃L[ℝ] F`, if the vector field
-in the coordinates `z = e x`, `z ↦ e (F(t, e⁻¹ z, u(t)))`, has `osL ≤ -c` on `e '' C` for almost
+in the coordinates `z = e x`, `z ↦ e (F(t, e⁻¹ z))`, has `osL ≤ -c` on `e '' C` for almost
 every `t`, the system is contracting with rate `c` on `C` in the distance `‖e (x - y)‖`. -/
 @[blueprint "thm:continuousSystem-isContractingOn-of-oneSidedLipschitz-conj"
   (title := "Contraction bound in a change of coordinates")
   (statement := /-- Let $e : E \to F$ be an invertible bounded linear map.  If
-    $\operatorname{osL}\bigl(z \mapsto e\, F(t, e^{-1} z, u(t))\bigr) \le -c$ on $e(C)$
+    $\operatorname{osL}\bigl(z \mapsto e\, F(t, e^{-1} z)\bigr) \le -c$ on $e(C)$
     (\cref{def:oneSidedLipschitz}) for almost every $t$, the system is contracting with rate $c$
     on $C$ (\cref{def:continuousSystem-isContractingOn}) in the distance $\|e(x - y)\|$. -/)
   (proof := /-- A trajectory $x$ on $[t_0, t_1]$ (\cref{def:continuousSystem-isTrajectoryOn}) is
     absolutely continuous
     (\cref{lem:continuousSystem-isTrajectoryOn-absolutelyContinuousOnInterval}) with derivative
-    $F(t, x(t), u(t))$ at almost every $t$
+    $F(t, x(t))$ at almost every $t$
     (\cref{lem:continuousSystem-isTrajectoryOn-ae-hasDerivAt}), so $e \circ x$ is absolutely
-    continuous with derivative $e\, F(t, e^{-1}(e\, x(t)), u(t))$ at almost every $t$; apply
+    continuous with derivative $e\, F(t, e^{-1}(e\, x(t)))$ at almost every $t$; apply
     \cref{thm:norm-sub-le-exp-integral-of-oneSidedLipschitz} with $b = -c$ to $e \circ x$ and
     $e \circ y$. -/)]
 theorem IsContractingOn.of_oneSidedLipschitz_conj [CompleteSpace E] {F : Type*}
     [NormedAddCommGroup F] [NormedSpace ℝ F] (e : E ≃L[ℝ] F)
-    (hF : ∀ᵐ t, osL (fun z => e (s.vectorField u t (e.symm z))) on (e '' C) ≤ ((-c : ℝ) : EReal)) :
-    s.IsContractingOn u C (fun x y => ‖e (x - y)‖) c := by
+    (hF : ∀ᵐ t, osL (fun z => e (s.vectorField t (e.symm z))) on (e '' C) ≤ ((-c : ℝ) : EReal)) :
+    s.IsContractingOn C (fun x y => ‖e (x - y)‖) c := by
   intro t₀ t₁ h01 x y hx hy hxC hyC t ht
   -- in the coordinates `e`, a trajectory is absolutely continuous and follows the conjugate field
   -- almost everywhere
-  have hconj {z : ℝ → E} (hz : s.IsTrajectoryOn u z (Icc t₀ t₁)) :
+  have hconj {z : ℝ → E} (hz : s.IsTrajectoryOn z (Icc t₀ t₁)) :
       AbsolutelyContinuousOnInterval (e ∘ z) t₀ t₁ ∧
-        ∀ᵐ r, r ∈ Ioo t₀ t₁ → HasDerivAt (e ∘ z) (e (s.vectorField u r (e.symm (e (z r))))) r := by
+        ∀ᵐ r, r ∈ Ioo t₀ t₁ → HasDerivAt (e ∘ z) (e (s.vectorField r (e.symm (e (z r))))) r := by
     refine ⟨(e : E →L[ℝ] F).lipschitzWith.comp_absolutelyContinuousOnInterval
       (hz.absolutelyContinuousOnInterval (uIcc_of_le h01.le).subset), ?_⟩
     filter_upwards [hz.ae_hasDerivAt] with r hr hr'
@@ -122,7 +122,7 @@ theorem IsContractingOn.of_oneSidedLipschitz_conj [CompleteSpace E] {F : Type*}
     exact e.hasFDerivAt.comp_hasDerivAt r (hr (by rwa [interior_Icc]))
   -- the distance between `e ∘ x` and `e ∘ y` with the constant rate `b = -c`
   have hb := norm_sub_le_exp_integral_of_oneSidedLipschitz
-    (v := fun r z => e (s.vectorField u r (e.symm z))) (b := fun _ => -c) intervalIntegrable_const
+    (v := fun r z => e (s.vectorField r (e.symm z))) (b := fun _ => -c) intervalIntegrable_const
     (hF.mono fun _ hr _ => hr) (hconj hx).1 (hconj hx).2 (hconj hy).1 (hconj hy).2
     (.of_forall fun r hr => mem_image_of_mem e (hxC r (Ioo_subset_Icc_self hr)))
     (.of_forall fun r hr => mem_image_of_mem e (hyC r (Ioo_subset_Icc_self hr))) t ht
@@ -144,8 +144,8 @@ contracting with rate `c` on `C` in the norm, `‖x(t) - y(t)‖ ≤ e^{-c(t - t
   (proof := /-- \cref{thm:continuousSystem-isContractingOn-of-oneSidedLipschitz-conj} with $e$ the
     identity. -/)]
 theorem IsInfinitesimallyContractingOn.isContractingOn [CompleteSpace E]
-    (h : s.IsInfinitesimallyContractingOn u C c) :
-    s.IsContractingOn u C (fun x y => ‖x - y‖) c := by
+    (h : s.IsInfinitesimallyContractingOn C c) :
+    s.IsContractingOn C (fun x y => ‖x - y‖) c := by
   simpa using IsContractingOn.of_oneSidedLipschitz_conj (ContinuousLinearEquiv.refl ℝ E)
     (by
       simp only [ContinuousLinearEquiv.refl_apply, ContinuousLinearEquiv.coe_refl', image_id_eq,
@@ -157,38 +157,38 @@ the vector field has derivative `DF t x` with `μ(DF t x) ≤ -c` at every `x �
 infinitesimally contracting with rate `c` on `C`. -/
 @[blueprint "thm:continuousSystem-isInfinitesimallyContractingOn-of-logNorm"
   (title := "Contraction from the log norm of the Jacobian")
-  (statement := /-- Let $C$ be open and convex.  If, for almost every $t$, $x \mapsto F(t, x, u(t))$
+  (statement := /-- Let $C$ be open and convex.  If, for almost every $t$, $x \mapsto F(t, x)$
     has derivative $DF(t, x)$ with $\mu(DF(t, x)) \le -c$ (\cref{def:logNorm}) at every $x \in C$,
     the system is infinitesimally contracting with rate $c$ on $C$
     (\cref{def:continuousSystem-isInfinitesimallyContractingOn}). -/)
   (proof := /-- The Jacobian test (\cref{thm:oneSidedLipschitz-eq-iSup-logNorm}) gives
-    $\operatorname{osL}(F(t, \cdot, u(t))) \le -c$ on $C$ for almost every $t$. -/)]
+    $\operatorname{osL}(F(t, \cdot)) \le -c$ on $C$ for almost every $t$. -/)]
 theorem IsInfinitesimallyContractingOn.of_logNorm [Nontrivial E] {DF : ℝ → E → E →L[ℝ] E}
     (hCo : IsOpen C) (hCc : Convex ℝ C)
-    (hF : ∀ᵐ t, ∀ x ∈ C, HasFDerivAt (s.vectorField u t) (DF t x) x)
+    (hF : ∀ᵐ t, ∀ x ∈ C, HasFDerivAt (s.vectorField t) (DF t x) x)
     (hμ : ∀ᵐ t, ∀ x ∈ C, μ (DF t x) ≤ -c) :
-    s.IsInfinitesimallyContractingOn u C c := by
+    s.IsInfinitesimallyContractingOn C c := by
   -- the Jacobian test turns the log-norm bound into the one-sided Lipschitz bound
   filter_upwards [hF, hμ] with t hFt hμt
   exact (oneSidedLipschitz_le_iff_logNorm_le hCo hCc hFt _).2 hμt
 
-/-- **Affine systems**: if `F(t, x, u(t)) = A x + b(t)` with `μ(A) ≤ -c`, the system is
-infinitesimally contracting with rate `c` on the whole space. -/
+/-- **Affine systems**: if `μ(A) ≤ -c`, the system `ẋ = A x + b(t)` is infinitesimally
+contracting with rate `c` on the whole space. -/
 @[blueprint "thm:continuousSystem-isInfinitesimallyContractingOn-of-affine"
   (title := "Contracting affine systems")
-  (statement := /-- If the vector field is affine, $F(t, x, u(t)) = A x + b(t)$ for a bounded
-    operator $A$, and $\mu(A) \le -c$ (\cref{def:logNorm}), the system is infinitesimally
-    contracting with rate $c$ on the whole space
+  (statement := /-- If $A$ is a bounded operator with $\mu(A) \le -c$ (\cref{def:logNorm}), the
+    affine system $\dot x = A x + b(t)$ (\cref{def:continuousSystem-autonomousTV}) is
+    infinitesimally contracting with rate $c$ on the whole space
     (\cref{def:continuousSystem-isInfinitesimallyContractingOn}). -/)
   (proof := /-- $\operatorname{osL}(x \mapsto A x + b(t)) = \mu(A)$
     (\cref{thm:oneSidedLipschitz-affine}). -/)]
 theorem IsInfinitesimallyContractingOn.of_affine [Nontrivial E] (A : E →L[ℝ] E) (b : ℝ → E)
-    (hF : ∀ t x, s.vectorField u t x = A x + b t) (hA : μ A ≤ -c) :
-    s.IsInfinitesimallyContractingOn u univ c :=
+    (hA : μ A ≤ -c) :
+    (autonomousTV fun t x => A x + b t).IsInfinitesimallyContractingOn univ c :=
   -- `osL(x ↦ A x + b(t)) = μ(A)`
   Filter.Eventually.of_forall fun t => by
-    rw [show s.vectorField u t = fun x => A x + b t from funext (hF t), oneSidedLipschitz_affine]
-    exact EReal.coe_le_coe_iff.2 hA
+    rw [vectorField_autonomousTV]
+    exact (oneSidedLipschitz_affine A (b t)).trans_le (EReal.coe_le_coe_iff.2 hA)
 
 /-- **Forward uniqueness**: in a system infinitesimally contracting on `C`, two trajectories
 in `C` that start at the same point agree. -/
@@ -202,9 +202,9 @@ in `C` that start at the same point agree. -/
     (\cref{thm:continuousSystem-isInfinitesimallyContractingOn-isContractingOn}) bounds
     $\|x(t) - y(t)\|$ by a multiple of $\|x(t_0) - y(t_0)\| = 0$. -/)]
 theorem IsInfinitesimallyContractingOn.eqOn [CompleteSpace E]
-    (h : s.IsInfinitesimallyContractingOn u C c)
+    (h : s.IsInfinitesimallyContractingOn C c)
     {x y : ℝ → E} {t₀ t₁ : ℝ}
-    (hx : s.IsTrajectoryOn u x (Icc t₀ t₁)) (hy : s.IsTrajectoryOn u y (Icc t₀ t₁))
+    (hx : s.IsTrajectoryOn x (Icc t₀ t₁)) (hy : s.IsTrajectoryOn y (Icc t₀ t₁))
     (hxC : ∀ t ∈ Icc t₀ t₁, x t ∈ C) (hyC : ∀ t ∈ Icc t₀ t₁, y t ∈ C) (h₀ : x t₀ = y t₀) :
     EqOn x y (Icc t₀ t₁) := by
   intro t ht
@@ -228,7 +228,7 @@ infinitesimally contracting on `C`, with any rate, has unique solutions in `C`. 
   (proof := /-- Two trajectories in $C$ that agree at the initial time agree on the segment
     (\cref{thm:continuousSystem-isInfinitesimallyContractingOn-eqOn}). -/)]
 theorem IsInfinitesimallyContractingOn.hasUniqueSolutionsOn [CompleteSpace E]
-    (h : s.IsInfinitesimallyContractingOn u C c) : s.HasUniqueSolutionsOn u C := by
+    (h : s.IsInfinitesimallyContractingOn C c) : s.HasUniqueSolutionsOn C := by
   exact fun _ _ _ _ hx hy hxC hyC h₀ => h.eqOn hx hy hxC hyC h₀
 
 /-- **Contracting systems have unique solutions**: a system infinitesimally contracting on the whole
@@ -242,7 +242,7 @@ space, with any rate, has unique solutions. -/
     \cref{thm:continuousSystem-isInfinitesimallyContractingOn-hasUniqueSolutionsOn} with $C$ the
     whole space. -/)]
 theorem IsInfinitesimallyContractingOn.hasUniqueSolutions [CompleteSpace E]
-    (h : s.IsInfinitesimallyContractingOn u univ c) : s.HasUniqueSolutions u :=
+    (h : s.IsInfinitesimallyContractingOn univ c) : s.HasUniqueSolutions :=
   h.hasUniqueSolutionsOn
 
 end ContinuousSystem
@@ -254,8 +254,8 @@ namespace ContinuousSystem
 open Matrix
 open VectorNorm (weightedEuclidean)
 
-variable {n : Type*} [Fintype n] [DecidableEq n] [Nonempty n] {U Y : Type*}
-  {s : ContinuousSystem (n → ℝ) U Y} {u : ℝ → U} {C : Set (n → ℝ)} {c : ℝ}
+variable {n : Type*} [Fintype n] [DecidableEq n] [Nonempty n]
+  {s : ContinuousSystem (n → ℝ) Unit} {C : Set (n → ℝ)} {c : ℝ}
   {J : ℝ → (n → ℝ) → Matrix n n ℝ}
 
 /-- **Contraction in a norm of `ℝⁿ` from the Jacobian**: on an open convex `C`, if for almost
@@ -265,7 +265,7 @@ every `x ∈ C`, the system is contracting with rate `c` in the distance `N (x -
   (title := "Contraction in a norm of $\\mathbb{R}^n$")
   (statement := /-- Let $N$ be a norm on $\mathbb{R}^n$ (\cref{def:vectorNorm}) and
     $C \subseteq \mathbb{R}^n$ open and convex.  If, for almost every $t$,
-    $x \mapsto F(t, x, u(t))$ has Jacobian matrix $J(t, x)$ (\cref{def:hasJacobianAt}) whose log
+    $x \mapsto F(t, x)$ has Jacobian matrix $J(t, x)$ (\cref{def:hasJacobianAt}) whose log
     norm in $N$ (\cref{def:vectorNorm-logNorm}) satisfies $\mu(J(t, x)) \le -c$ at every
     $x \in C$, the system is contracting with rate $c$ on $C$
     (\cref{def:continuousSystem-isContractingOn}) in the distance $N(x - y)$. -/)
@@ -275,9 +275,9 @@ every `x ∈ C`, the system is contracting with rate `c` in the distance `N (x -
     \cref{thm:continuousSystem-isContractingOn-of-oneSidedLipschitz-conj}. -/)]
 theorem IsContractingOn.of_logNorm (N : VectorNorm ℝ (n → ℝ)) (hCo : IsOpen C)
     (hCc : Convex ℝ C)
-    (hF : ∀ᵐ t, ∀ x ∈ C, HasJacobianAt (s.vectorField u t) (J t x) x)
+    (hF : ∀ᵐ t, ∀ x ∈ C, HasJacobianAt (s.vectorField t) (J t x) x)
     (hμ : ∀ᵐ t, ∀ x ∈ C, N.logNorm (J t x) ≤ -c) :
-    s.IsContractingOn u C (fun x y => N (x - y)) c := by
+    s.IsContractingOn C (fun x y => N (x - y)) c := by
   -- the Jacobian test gives `osL ≤ -c` in `N`, which is `osL ≤ -c` in the coordinates
   -- `continuousLinearEquiv N`, whose norm is `N`
   refine IsContractingOn.of_oneSidedLipschitz_conj (WithVectorNorm.continuousLinearEquiv N) ?_
@@ -286,13 +286,13 @@ theorem IsContractingOn.of_logNorm (N : VectorNorm ℝ (n → ℝ)) (hCo : IsOpe
     (iSup₂_le fun x hx => EReal.coe_le_coe_iff.2 (hμt x hx))
 
 omit [DecidableEq n] in
-/-- **Hurwitz affine systems are contracting**: if `F(t, x, u(t)) = A x + b(t)` with `A` Hurwitz,
-the system is contracting with some rate `c > 0` in `√((x - y)ᵀ P (x - y))` for some `P ≻ 0`. -/
+/-- **Hurwitz affine systems are contracting**: if `A` is Hurwitz, the system `ẋ = A x + b(t)`
+is contracting with some rate `c > 0` in `√((x - y)ᵀ P (x - y))` for some `P ≻ 0`. -/
 @[blueprint "thm:continuousSystem-exists-isContractingOn-of-isHurwitz"
   (title := "Hurwitz affine systems are contracting")
-  (statement := /-- If the vector field is affine, $F(t, x, u(t)) = A x + b(t)$, with $A$ Hurwitz,
-    there are $P \succ 0$ and $c > 0$ such that the system is contracting with rate $c$ on
-    $\mathbb{R}^n$ (\cref{def:continuousSystem-isContractingOn}) in the distance
+  (statement := /-- If $A$ is Hurwitz, there are $P \succ 0$ and $c > 0$ such that the affine
+    system $\dot x = A x + b(t)$ (\cref{def:continuousSystem-autonomousTV}) is contracting with
+    rate $c$ on $\mathbb{R}^n$ (\cref{def:continuousSystem-isContractingOn}) in the distance
     $\sqrt{(x - y)^\top P (x - y)}$ of the weighted Euclidean norm
     (\cref{def:vectorNorm-weightedEuclidean}). -/)
   (proof := /-- A Hurwitz $A$ has a negative log norm $\mu_{2,P^{1/2}}(A) < 0$ in the weighted
@@ -301,9 +301,10 @@ the system is contracting with some rate `c > 0` in `√((x - y)ᵀ P (x - y))` 
     \cref{thm:continuousSystem-isContractingOn-of-logNorm} with that norm, the constant
     Jacobian $A$ and $c = -\mu_{2,P^{1/2}}(A)$. -/)]
 theorem exists_isContractingOn_of_isHurwitz (A : Matrix n n ℝ) (b : ℝ → n → ℝ)
-    (hF : ∀ t x, s.vectorField u t x = A *ᵥ x + b t) (hA : LinearSystems.IsHurwitz A) :
+    (hA : LinearSystems.IsHurwitz A) :
     ∃ P : Matrix n n ℝ, ∃ hP : P.PosDef, ∃ c, 0 < c ∧
-      s.IsContractingOn u univ (fun x y => weightedEuclidean hP (x - y)) c := by
+      (autonomousTV fun t x => A *ᵥ x + b t).IsContractingOn univ
+        (fun x y => weightedEuclidean hP (x - y)) c := by
   classical
   -- a weight `P` with a negative log norm, and the rate `c = -μ(A)`
   obtain ⟨P, hP, hμ⟩ := (isHurwitz_iff_exists_logNorm_weightedEuclidean_neg A).1 hA
@@ -311,30 +312,30 @@ theorem exists_isContractingOn_of_isHurwitz (A : Matrix n n ℝ) (b : ℝ → n 
   -- the Jacobian matrix of `x ↦ A x + b(t)` is `A`
   refine IsContractingOn.of_logNorm (weightedEuclidean hP) isOpen_univ convex_univ
     (J := fun _ _ => A) (.of_forall fun t x _ => ?_) (.of_forall fun _ _ _ => (neg_neg _).ge)
-  rw [show s.vectorField u t = fun x => A *ᵥ x + b t from funext (hF t)]
+  simp only [vectorField_autonomousTV]
   exact A.toCLM.hasFDerivAt.add_const (b t)
 
 end ContinuousSystem
 
 /-! ### Existence, forward uniqueness and completeness under a one-sided Lipschitz bound
 
-The field `(t, x) ↦ F(t, x, u(t))` is continuous on `[0, ∞) × E` where existence is concerned, and
-its one-sided Lipschitz constant in the state, `osL (s.vectorField u t)`, is bounded by a
+The field `(t, x) ↦ F(t, x)` is continuous on `[0, ∞) × E` where existence is concerned, and
+its one-sided Lipschitz constant in the state, `osL (s.vectorField t)`, is bounded by a
 continuous function of time `b(t)`. -/
 
 namespace ContinuousSystem
 
-variable {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-  {s : ContinuousSystem E U Y} {u : ℝ → U}
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+  {s : ContinuousSystem E Unit}
 
 /-- Where the field is continuous on `[0, ∞) × C`, a trajectory on `[t₀, t₁]`, `t₀ ≥ 0`, with values
 in `C` is a classical solution: the field is continuous along it. -/
 private lemma IsTrajectoryOn.isIntegralCurveOn_of_mapsTo {C : Set E} {z : ℝ → E} {t₀ t₁ : ℝ}
-    (hF : ContinuousOn (Function.uncurry (s.vectorField u)) (Ici 0 ×ˢ C))
+    (hF : ContinuousOn (Function.uncurry s.vectorField) (Ici 0 ×ˢ C))
     (ht₀ : 0 ≤ t₀)
-    (hz : s.IsTrajectoryOn u z (Icc t₀ t₁))
+    (hz : s.IsTrajectoryOn z (Icc t₀ t₁))
     (hzC : MapsTo z (Icc t₀ t₁) C) :
-    IsIntegralCurveOn z (s.vectorField u) (Icc t₀ t₁) :=
+    IsIntegralCurveOn z s.vectorField (Icc t₀ t₁) :=
   hz.isIntegralCurveOn ordConnected_Icc (hF.comp (continuousOn_id.prodMk
     (hz.continuousOn ordConnected_Icc)) fun _ hr => ⟨ht₀.trans hr.1, hzC hr⟩)
 
@@ -343,13 +344,13 @@ on `[0, ∞) × C`, `C` open, from every `z₀ ∈ C` at `t₀ ≥ 0` there is a
 `[t₀, t₀ + δ]`, `δ > 0`, with values in `C`. -/
 private lemma exists_isTrajectoryOn_Icc_mapsTo [FiniteDimensional ℝ E] {C : Set E}
     (hC : IsOpen C)
-    (hF : ContinuousOn (Function.uncurry (s.vectorField u)) (Ici 0 ×ˢ C))
+    (hF : ContinuousOn (Function.uncurry s.vectorField) (Ici 0 ×ˢ C))
     {t₀ : ℝ}
     (ht₀ : 0 ≤ t₀)
     {z₀ : E}
     (hz₀ : z₀ ∈ C) :
     ∃ δ > 0, ∃ z : ℝ → E,
-      s.IsTrajectoryOn u z (Icc t₀ (t₀ + δ)) ∧ z t₀ = z₀ ∧ MapsTo z (Icc t₀ (t₀ + δ)) C := by
+      s.IsTrajectoryOn z (Icc t₀ (t₀ + δ)) ∧ z t₀ = z₀ ∧ MapsTo z (Icc t₀ (t₀ + δ)) C := by
   -- the field is continuous, hence bounded by some `M`, on a cylinder
   -- `[t₀, t₀ + r] × B̄(z₀, r) ⊆ [0, ∞) × C`
   obtain ⟨r, hr, hrC⟩ := Metric.nhds_basis_closedBall.mem_iff.1 (hC.mem_nhds hz₀)
@@ -360,7 +361,7 @@ private lemma exists_isTrajectoryOn_Icc_mapsTo [FiniteDimensional ℝ E] {C : Se
   have hM₀ : 0 ≤ M := (norm_nonneg _).trans
     (hM (t₀, z₀) ⟨left_mem_Icc.2 (by linarith), Metric.mem_closedBall_self hr.le⟩)
   -- Peano's theorem on the cylinder: a classical solution on `[t₀, t₀ + T]`
-  obtain ⟨z, hz₀', hz⟩ := exists_isIntegralCurveOn_Icc_of_norm_le (f := s.vectorField u) hr
+  obtain ⟨z, hz₀', hz⟩ := exists_isIntegralCurveOn_Icc_of_norm_le (f := s.vectorField) hr
     (hF.mono hcyl) fun t ht w hw => hM (t, w) ⟨ht, hw⟩
   set T := min r (r / (M + 1))
   have hT : 0 < T := lt_min hr (div_pos hr (by linarith))
@@ -380,14 +381,14 @@ private lemma exists_isTrajectoryOn_Icc_mapsTo [FiniteDimensional ℝ E] {C : Se
     (continuousOn_id.prodMk (hz.continuousOn.mono hsub)) fun t ht => ⟨ht₀.trans ht.1, hmaps ht⟩)).2
     (hz.mono hsub), hz₀', hmaps⟩
 
-/-- **Local existence of solutions**: on a finite-dimensional `E`, if `(t, x) ↦ F(t, x, u(t))` is
+/-- **Local existence of solutions**: on a finite-dimensional `E`, if `(t, x) ↦ F(t, x)` is
 continuous on `[0, ∞) × E`, through every `(t₀, x₀)` with `t₀ ≥ 0` there is a trajectory on some
 `[t₀, t₀ + T]`, `T > 0`, with `x(t₀) = x₀`.
 
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 4.10(i). -/
 @[blueprint "ctds:thm:osL-well-posedness:i"
   (title := "Local existence of solutions")
-  (statement := /-- Let $E$ be finite-dimensional and $(t, x) \mapsto F(t, x, u(t))$ continuous
+  (statement := /-- Let $E$ be finite-dimensional and $(t, x) \mapsto F(t, x)$ continuous
     on $[0, \infty) \times E$.  For every $t_0 \ge 0$ and $x_0 \in E$ there are $T > 0$ and a
     trajectory $x$ on $[t_0, t_0 + T]$ (\cref{def:continuousSystem-isTrajectoryOn}) with
     $x(t_0) = x_0$.
@@ -401,17 +402,17 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 4.
     continuous along it, so it is a trajectory
     (\cref{thm:continuousSystem-isTrajectoryOn-iff-isIntegralCurveOn}). -/)]
 theorem exists_isTrajectoryOn_Icc [FiniteDimensional ℝ E]
-    (hF : ContinuousOn (Function.uncurry (s.vectorField u)) (Ici 0 ×ˢ univ))
+    (hF : ContinuousOn (Function.uncurry s.vectorField) (Ici 0 ×ˢ univ))
     {t₀ : ℝ}
     (ht₀ : 0 ≤ t₀)
     (x₀ : E) :
-    ∃ T > 0, ∃ x : ℝ → E, s.IsTrajectoryOn u x (Icc t₀ (t₀ + T)) ∧ x t₀ = x₀ := by
+    ∃ T > 0, ∃ x : ℝ → E, s.IsTrajectoryOn x (Icc t₀ (t₀ + T)) ∧ x t₀ = x₀ := by
   -- Peano's theorem on a cylinder around `(t₀, x₀)`, with `C` the whole space
   obtain ⟨T, hT, x, hx, hx₀, -⟩ := exists_isTrajectoryOn_Icc_mapsTo isOpen_univ hF ht₀ (mem_univ x₀)
   exact ⟨T, hT, x, hx, hx₀⟩
 
 /-- **The distance between two trajectories under a one-sided Lipschitz bound**: if, for a
-regular pairing, `osL (F(r, ·, u(r))) ≤ b(r)` at every `r ∈ [t₀, t]`, with `b` continuous on
+regular pairing, `osL (F(r, ·)) ≤ b(r)` at every `r ∈ [t₀, t]`, with `b` continuous on
 `[t₀, t]`, two trajectories on `[t₀, t]` satisfy `‖x(t) - y(t)‖ ≤ exp (∫_{t₀}^t b) ‖x(t₀) - y(t₀)‖`.
 No continuity of the field is used.
 
@@ -420,7 +421,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 4.
   (title := "Distance between trajectories under a one-sided Lipschitz bound")
   (statement := /-- Let $\pair{\cdot}{\cdot}$ be a regular pairing (\cref{def:regularPairing}),
     $t_0 \le t$, and $b : [t_0, t] \to \mathbb{R}$ continuous with
-    $\operatorname{osL}(F(r, \cdot, u(r))) \le b(r)$ (\cref{ctds:eq:osLip}) for every
+    $\operatorname{osL}(F(r, \cdot)) \le b(r)$ (\cref{ctds:eq:osLip}) for every
     $r \in [t_0, t]$.  If $x, y$ are trajectories on $[t_0, t]$
     (\cref{def:continuousSystem-isTrajectoryOn}), then
     \[ \|x(t) - y(t)\| \le \exp\Bigl( \int_{t_0}^{t} b(r) \, dr \Bigr) \|x(t_0) - y(t_0)\|. \]
@@ -429,7 +430,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 4.
     Theorem~4.10(ii). -/)
   (proof := /-- The difference $\delta = x - y$ is absolutely continuous
     (\cref{lem:continuousSystem-isTrajectoryOn-absolutelyContinuousOnInterval}) with derivative
-    $F(r, x(r), u(r)) - F(r, y(r), u(r))$ at almost every $r$
+    $F(r, x(r)) - F(r, y(r))$ at almost every $r$
     (\cref{lem:continuousSystem-isTrajectoryOn-ae-hasDerivAt}), whose pairing with $\delta(r)$ is
     at most $b(r) \|\delta(r)\|^2$ by the one-sided Lipschitz bound
     (\cref{thm:regularPairing-oneSidedLipschitz-le-iff}).
@@ -437,17 +438,17 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 4.
     $[t_0, t]$ since it is continuous there. -/)]
 theorem IsTrajectoryOn.norm_sub_le_exp_integral {p : RegularPairing E} {b : ℝ → ℝ} {t₀ t : ℝ}
     (hb : ContinuousOn b (Icc t₀ t))
-    (hosL : ∀ r ∈ Icc t₀ t, p.oneSidedLipschitz univ (s.vectorField u r) ≤ b r)
+    (hosL : ∀ r ∈ Icc t₀ t, p.oneSidedLipschitz univ (s.vectorField r) ≤ b r)
     {x y : ℝ → E}
     (ht : t₀ ≤ t)
-    (hx : s.IsTrajectoryOn u x (Icc t₀ t))
-    (hy : s.IsTrajectoryOn u y (Icc t₀ t)) :
+    (hx : s.IsTrajectoryOn x (Icc t₀ t))
+    (hy : s.IsTrajectoryOn y (Icc t₀ t)) :
     ‖x t - y t‖ ≤ Real.exp (∫ r in t₀..t, b r) * ‖x t₀ - y t₀‖ := by
   have hI : uIcc t₀ t ⊆ Icc t₀ t := (uIcc_of_le ht).subset
   -- `x - y` is absolutely continuous, with derivative `F(r, x(r)) - F(r, y(r))` almost everywhere,
   -- whose pairing with `x(r) - y(r)` the one-sided Lipschitz bound controls
   refine p.norm_le_exp_integral_of_pairing_le (x := fun r => x r - y r)
-    (w := fun r => s.vectorField u r (x r) - s.vectorField u r (y r))
+    (w := fun r => s.vectorField r (x r) - s.vectorField r (y r))
     (hb.intervalIntegrable_of_Icc ht)
     ((hx.absolutelyContinuousOnInterval hI).sub (hy.absolutelyContinuousOnInterval hI)) ?_
     (.of_forall fun r hr => (p.oneSidedLipschitz_le_iff (b r)).1
@@ -458,7 +459,7 @@ theorem IsTrajectoryOn.norm_sub_le_exp_integral {p : RegularPairing E} {b : ℝ 
   exact (hxr hr).sub (hyr hr)
 
 /-- **Forward uniqueness under a one-sided Lipschitz bound**: if, for a regular pairing,
-`osL (F(r, ·, u(r))) ≤ b(r)` at every `r ∈ [t₀, t₁]`, with `b` continuous on `[t₀, t₁]`, two
+`osL (F(r, ·)) ≤ b(r)` at every `r ∈ [t₀, t₁]`, with `b` continuous on `[t₀, t₁]`, two
 trajectories on `[t₀, t₁]` that agree at `t₀` agree on `[t₀, t₁]`.
 
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 4.10(ii). -/
@@ -466,7 +467,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 4.
   (title := "Forward uniqueness under a one-sided Lipschitz bound")
   (statement := /-- Let $\pair{\cdot}{\cdot}$ be a regular pairing (\cref{def:regularPairing})
     and $b : [t_0, t_1] \to \mathbb{R}$ continuous with
-    $\operatorname{osL}(F(r, \cdot, u(r))) \le b(r)$ (\cref{ctds:eq:osLip}) for every
+    $\operatorname{osL}(F(r, \cdot)) \le b(r)$ (\cref{ctds:eq:osLip}) for every
     $r \in [t_0, t_1]$.  If $x, y$ are trajectories on $[t_0, t_1]$
     (\cref{def:continuousSystem-isTrajectoryOn}) and $x(t_0) = y(t_0)$, then $x = y$ on
     $[t_0, t_1]$.
@@ -478,10 +479,10 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 4.
 theorem IsTrajectoryOn.eqOn_of_oneSidedLipschitz_le {p : RegularPairing E} {b : ℝ → ℝ}
     {t₀ t₁ : ℝ}
     (hb : ContinuousOn b (Icc t₀ t₁))
-    (hosL : ∀ r ∈ Icc t₀ t₁, p.oneSidedLipschitz univ (s.vectorField u r) ≤ b r)
+    (hosL : ∀ r ∈ Icc t₀ t₁, p.oneSidedLipschitz univ (s.vectorField r) ≤ b r)
     {x y : ℝ → E}
-    (hx : s.IsTrajectoryOn u x (Icc t₀ t₁))
-    (hy : s.IsTrajectoryOn u y (Icc t₀ t₁))
+    (hx : s.IsTrajectoryOn x (Icc t₀ t₁))
+    (hy : s.IsTrajectoryOn y (Icc t₀ t₁))
     (h₀ : x t₀ = y t₀) :
     EqOn x y (Icc t₀ t₁) := by
   intro t ht
@@ -492,24 +493,24 @@ theorem IsTrajectoryOn.eqOn_of_oneSidedLipschitz_le {p : RegularPairing E} {b : 
   rw [h₀, sub_self, norm_zero, mul_zero] at h
   exact sub_eq_zero.1 (norm_le_zero_iff.1 h)
 
-/-- **The displacement bound**: if `osL (F(t, ·, u(t))) ≤ b(t)` for `t ≥ 0`, with `b` continuous,
+/-- **The displacement bound**: if `osL (F(t, ·)) ≤ b(t)` for `t ≥ 0`, with `b` continuous,
 and the field is continuous on `[0, ∞) × E`, a trajectory on `[t₀, t]` from `x₀`, `t₀ ≥ 0`,
-satisfies `‖x(t) - x₀‖ ≤ ∫_{t₀}^t exp (∫_τ^t b) ‖F(τ, x₀, u(τ))‖ dτ`.
+satisfies `‖x(t) - x₀‖ ≤ ∫_{t₀}^t exp (∫_τ^t b) ‖F(τ, x₀)‖ dτ`.
 
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 4.10(iii). -/
 @[blueprint "ctds:thm:osL-well-posedness:iii:displacement"
   (title := "Displacement bound under a one-sided Lipschitz bound")
-  (statement := /-- Let $(t, x) \mapsto F(t, x, u(t))$ be continuous on $[0, \infty) \times E$
+  (statement := /-- Let $(t, x) \mapsto F(t, x)$ be continuous on $[0, \infty) \times E$
     and $b : [0, \infty) \to \mathbb{R}$ continuous with
-    $\operatorname{osL}(F(t, \cdot, u(t))) \le b(t)$ (\cref{def:oneSidedLipschitz}) for every
+    $\operatorname{osL}(F(t, \cdot)) \le b(t)$ (\cref{def:oneSidedLipschitz}) for every
     $t \ge 0$.  If $0 \le t_0 \le t$ and $x$ is a trajectory on $[t_0, t]$
     (\cref{def:continuousSystem-isTrajectoryOn}) with $x(t_0) = x_0$, then
     \[ \|x(t) - x_0\| \le \int_{t_0}^{t} \exp\Bigl( \int_{\tau}^{t} b(r) \, dr \Bigr)
-      \|F(\tau, x_0, u(\tau))\| \, d\tau. \]
+      \|F(\tau, x_0)\| \, d\tau. \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
     Theorem~4.10(iii). -/)
-  (proof := /-- Replace $b$ and $r \mapsto \|F(r, x_0, u(r))\|$ by their continuous extensions
+  (proof := /-- Replace $b$ and $r \mapsto \|F(r, x_0)\|$ by their continuous extensions
     from $[t_0, t]$ to $\mathbb{R}$, which change no integral over $[t_0, t]$.  The field is
     continuous along $x$, so $x$ is a classical solution
     (\cref{thm:continuousSystem-isTrajectoryOn-iff-isIntegralCurveOn}) and locally Lipschitz
@@ -526,24 +527,24 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 4.
     Comparison Lemma (\cref{ctds:ex:comparison-lemma:i}) with $m(t_0) = 0$ gives the bound on
     $[t_0, t)$.  Both sides are continuous on $[t_0, t]$, so the bound holds at $t$. -/)]
 theorem IsTrajectoryOn.norm_sub_le_integral_exp_integral
-    (hF : ContinuousOn (Function.uncurry (s.vectorField u)) (Ici 0 ×ˢ univ))
+    (hF : ContinuousOn (Function.uncurry s.vectorField) (Ici 0 ×ˢ univ))
     {b : ℝ → ℝ}
     (hb : ContinuousOn b (Ici 0))
-    (hosL : ∀ t ≥ 0, osL (s.vectorField u t) ≤ b t)
+    (hosL : ∀ t ≥ 0, osL (s.vectorField t) ≤ b t)
     {t₀ t : ℝ} {x : ℝ → E} {x₀ : E}
     (ht₀ : 0 ≤ t₀)
     (ht : t₀ ≤ t)
-    (hx : s.IsTrajectoryOn u x (Icc t₀ t))
+    (hx : s.IsTrajectoryOn x (Icc t₀ t))
     (hx₀ : x t₀ = x₀) :
-    ‖x t - x₀‖ ≤ ∫ τ in t₀..t, Real.exp (∫ r in τ..t, b r) * ‖s.vectorField u τ x₀‖ := by
+    ‖x t - x₀‖ ≤ ∫ τ in t₀..t, Real.exp (∫ r in τ..t, b r) * ‖s.vectorField τ x₀‖ := by
   rcases ht.eq_or_lt with rfl | htt
   · simp [hx₀]
   have hsub : Icc t₀ t ⊆ Ici 0 := fun r hr => ht₀.trans hr.1
-  -- continuous extensions of `b` and of `‖F(·, x₀, u(·))‖` from `[t₀, t]` to `ℝ`
+  -- continuous extensions of `b` and of `‖F(·, x₀)‖` from `[t₀, t]` to `ℝ`
   set a := IccExtend ht ((Icc t₀ t).domRestrict b)
-  set c := IccExtend ht ((Icc t₀ t).domRestrict fun r => ‖s.vectorField u r x₀‖)
+  set c := IccExtend ht ((Icc t₀ t).domRestrict fun r => ‖s.vectorField r x₀‖)
   have ha {r : ℝ} (hr : r ∈ Icc t₀ t) : a r = b r := IccExtend_of_mem ht _ hr
-  have hc {r : ℝ} (hr : r ∈ Icc t₀ t) : c r = ‖s.vectorField u r x₀‖ := IccExtend_of_mem ht _ hr
+  have hc {r : ℝ} (hr : r ∈ Icc t₀ t) : c r = ‖s.vectorField r x₀‖ := IccExtend_of_mem ht _ hr
   have ha_cont : Continuous a := (hb.mono hsub).domRestrict.Icc_extend'
   have hc_cont : Continuous c := (hF.comp (continuousOn_id.prodMk continuousOn_const)
     fun r hr => ⟨hsub hr, mem_univ _⟩).norm.domRestrict.Icc_extend'
@@ -567,7 +568,7 @@ theorem IsTrajectoryOn.norm_sub_le_integral_exp_integral
           Ioi_subset_Ici_self)).trans_le (EReal.coe_le_coe_iff.2 ?_)
       rw [ha (Ico_subset_Icc_self hr), hc (Ico_subset_Icc_self hr)]
       have hadd := (RegularPairing.ofNorm E).add_left_le
-        (s.vectorField u r (x r) - s.vectorField u r x₀) (s.vectorField u r x₀) (x r - x₀)
+        (s.vectorField r (x r) - s.vectorField r x₀) (s.vectorField r x₀) (x r - x₀)
       rw [sub_add_cancel] at hadd
       exact hadd.trans (add_le_add ((oneSidedLipschitz_le_iff (b r)).1
         (hosL r (hsub (Ico_subset_Icc_self hr))) _ (mem_univ _) _ (mem_univ _))
@@ -599,15 +600,15 @@ theorem IsTrajectoryOn.norm_sub_le_integral_exp_integral
   simp only [hab, hc hτ]
 
 /-- **Existence of solutions for all forward time**: on a finite-dimensional `E`, if the field is
-continuous on `[0, ∞) × E` and `osL (F(t, ·, u(t))) ≤ b(t)` for `t ≥ 0`, with `b` continuous,
+continuous on `[0, ∞) × E` and `osL (F(t, ·)) ≤ b(t)` for `t ≥ 0`, with `b` continuous,
 from every `(t₀, x₀)` with `t₀ ≥ 0` there is a trajectory on `[t₀, ∞)` with `x(t₀) = x₀`.
 
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 4.10(iii). -/
 @[blueprint "ctds:thm:osL-well-posedness:iii:exists"
   (title := "Forward completeness under a one-sided Lipschitz bound")
-  (statement := /-- Let $E$ be finite-dimensional, $(t, x) \mapsto F(t, x, u(t))$ continuous on
+  (statement := /-- Let $E$ be finite-dimensional, $(t, x) \mapsto F(t, x)$ continuous on
     $[0, \infty) \times E$ and $b : [0, \infty) \to \mathbb{R}$ continuous with
-    $\operatorname{osL}(F(t, \cdot, u(t))) \le b(t)$ (\cref{def:oneSidedLipschitz}) for every
+    $\operatorname{osL}(F(t, \cdot)) \le b(t)$ (\cref{def:oneSidedLipschitz}) for every
     $t \ge 0$.  For every $t_0 \ge 0$ and $x_0 \in E$ there is a trajectory $x$ on
     $[t_0, \infty)$ (\cref{def:continuousSystem-isTrajectoryOn}) with $x(t_0) = x_0$.
 
@@ -617,23 +618,23 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 4.
     by \cref{thm:continuousSystem-isForwardCompleteOn-of-forall-mapsTo-isCompact}, whose a priori
     bound is the displacement bound \cref{ctds:thm:osL-well-posedness:iii:displacement}: up to a
     horizon $T'$, with $T = \max(T', t_0)$ and $M_b$, $M_F$ bounds of $|b|$ and of
-    $\|F(\cdot, x_0, u(\cdot))\|$ on the compact $[t_0, T]$, the integrand of the displacement
+    $\|F(\cdot, x_0)\|$ on the compact $[t_0, T]$, the integrand of the displacement
     bound is at most $e^{M_b (T - t_0)} M_F$, so every trajectory from $x_0$ at $t_0$ stays in
     the closed ball around $x_0$ of radius $(T - t_0) \, e^{M_b (T - t_0)} M_F$, which is compact
     since $E$ is finite-dimensional. -/)]
 theorem exists_isTrajectoryOn_Ici_of_oneSidedLipschitz_le [FiniteDimensional ℝ E]
-    (hF : ContinuousOn (Function.uncurry (s.vectorField u)) (Ici 0 ×ˢ univ))
+    (hF : ContinuousOn (Function.uncurry s.vectorField) (Ici 0 ×ˢ univ))
     {b : ℝ → ℝ}
     (hb : ContinuousOn b (Ici 0))
-    (hosL : ∀ t ≥ 0, osL (s.vectorField u t) ≤ b t)
+    (hosL : ∀ t ≥ 0, osL (s.vectorField t) ≤ b t)
     {t₀ : ℝ}
     (ht₀ : 0 ≤ t₀)
     (x₀ : E) :
-    ∃ x : ℝ → E, s.IsTrajectoryOn u x (Ici t₀) ∧ x t₀ = x₀ := by
+    ∃ x : ℝ → E, s.IsTrajectoryOn x (Ici t₀) ∧ x t₀ = x₀ := by
   -- the a priori bound: up to a horizon `T`, every trajectory from `x₀` at `t₀` stays in a closed
   -- ball around `x₀`, by the displacement bound with `|b| ≤ M_b` and `‖F(·, x₀)‖ ≤ M_F`
   have hbound : ∀ z₀ ∈ ({x₀} : Set E), ∀ T, ∃ K, IsCompact K ∧ ∀ t₁ ≤ T, ∀ x : ℝ → E,
-      s.IsTrajectoryOn u x (Icc t₀ t₁) → x t₀ = z₀ → MapsTo x (Icc t₀ t₁) K := by
+      s.IsTrajectoryOn x (Icc t₀ t₁) → x t₀ = z₀ → MapsTo x (Icc t₀ t₁) K := by
     rintro z₀ hz₀ T
     rw [mem_singleton_iff] at hz₀
     subst z₀
@@ -643,7 +644,7 @@ theorem exists_isTrajectoryOn_Ici_of_oneSidedLipschitz_le [FiniteDimensional ℝ
     obtain ⟨Mb, hMb⟩ := isCompact_Icc.exists_bound_of_continuousOn (hb.mono hsub)
     obtain ⟨MF, hMF⟩ := isCompact_Icc.exists_bound_of_continuousOn
       (hF.comp (continuousOn_id.prodMk continuousOn_const) fun r hr => ⟨hsub hr, mem_univ _⟩ :
-        ContinuousOn (fun r => s.vectorField u r x₀) (Icc t₀ T'))
+        ContinuousOn (fun r => s.vectorField r x₀) (Icc t₀ T'))
     have hMb₀ : 0 ≤ Mb := (norm_nonneg _).trans (hMb t₀ ht₀T')
     have hMF₀ : 0 ≤ MF := (norm_nonneg _).trans (hMF t₀ ht₀T')
     -- for `t₀ ≤ τ ≤ t ≤ T'`, the exponent of the displacement bound is at most `Mb (T' - t₀)`
@@ -662,7 +663,7 @@ theorem exists_isTrajectoryOn_Ici_of_oneSidedLipschitz_le [FiniteDimensional ℝ
     have htT' : t ≤ T' := ht.2.trans (ht₁.trans (le_max_left _ _))
     rw [Metric.mem_closedBall, dist_eq_norm]
     calc ‖x t - x₀‖
-        ≤ ∫ τ in t₀..t, Real.exp (∫ r in τ..t, b r) * ‖s.vectorField u τ x₀‖ :=
+        ≤ ∫ τ in t₀..t, Real.exp (∫ r in τ..t, b r) * ‖s.vectorField τ x₀‖ :=
           IsTrajectoryOn.norm_sub_le_integral_exp_integral hF hb hosL ht₀ ht.1
             (hx.mono (Icc_subset_Icc_right ht.2)) hx₀
       -- the integrand is at most `exp (Mb (T' - t₀)) MF`
@@ -679,7 +680,7 @@ theorem exists_isTrajectoryOn_Ici_of_oneSidedLipschitz_le [FiniteDimensional ℝ
   exact (isForwardCompleteOn_of_forall_mapsTo_isCompact
     (hF.mono (prod_mono (Ici_subset_Ici.2 ht₀) subset_rfl)) hbound).exists_isTrajectoryOn rfl
 
-/-- **Uniqueness of solutions for all forward time**: if `osL (F(t, ·, u(t))) ≤ b(t)` for `t ≥ 0`,
+/-- **Uniqueness of solutions for all forward time**: if `osL (F(t, ·)) ≤ b(t)` for `t ≥ 0`,
 with `b` continuous, two trajectories on `[t₀, ∞)`, `t₀ ≥ 0`, that agree at `t₀` agree on
 `[t₀, ∞)`.
 
@@ -687,7 +688,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 4.
 @[blueprint "ctds:thm:osL-well-posedness:iii:unique"
   (title := "Forward uniqueness for all time under a one-sided Lipschitz bound")
   (statement := /-- Let $b : [0, \infty) \to \mathbb{R}$ be continuous with
-    $\operatorname{osL}(F(t, \cdot, u(t))) \le b(t)$ (\cref{def:oneSidedLipschitz}) for every
+    $\operatorname{osL}(F(t, \cdot)) \le b(t)$ (\cref{def:oneSidedLipschitz}) for every
     $t \ge 0$.  If $t_0 \ge 0$ and $x, y$ are trajectories on $[t_0, \infty)$
     (\cref{def:continuousSystem-isTrajectoryOn}) with $x(t_0) = y(t_0)$, then $x = y$ on
     $[t_0, \infty)$.
@@ -698,11 +699,11 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 4.
     $[t_0, t]$, with the pairing of the norm (\cref{def:regularPairing-ofNorm}). -/)]
 theorem IsTrajectoryOn.eqOn_Ici_of_oneSidedLipschitz_le {b : ℝ → ℝ}
     (hb : ContinuousOn b (Ici 0))
-    (hosL : ∀ t ≥ 0, osL (s.vectorField u t) ≤ b t)
+    (hosL : ∀ t ≥ 0, osL (s.vectorField t) ≤ b t)
     {t₀ : ℝ} {x y : ℝ → E}
     (ht₀ : 0 ≤ t₀)
-    (hx : s.IsTrajectoryOn u x (Ici t₀))
-    (hy : s.IsTrajectoryOn u y (Ici t₀))
+    (hx : s.IsTrajectoryOn x (Ici t₀))
+    (hy : s.IsTrajectoryOn y (Ici t₀))
     (h₀ : x t₀ = y t₀) :
     EqOn x y (Ici t₀) := by
   intro t ht
@@ -713,14 +714,14 @@ theorem IsTrajectoryOn.eqOn_Ici_of_oneSidedLipschitz_le {b : ℝ → ℝ}
 
 /-- Uniqueness on `ℝⁿ` for all forward time under a one-sided Lipschitz bound in a norm: if the
 one-sided Lipschitz constant of the field of a system on `ℝⁿ` in the norm `N` satisfies
-`osL (F(t, ·, u(t))) ≤ b(t)` for `t ≥ 0`, with `b` continuous, two trajectories on `[t₀, ∞)`,
+`osL (F(t, ·)) ≤ b(t)` for `t ≥ 0`, with `b` continuous, two trajectories on `[t₀, ∞)`,
 `t₀ ≥ 0`, that agree at `t₀` agree on `[t₀, ∞)`. -/
 @[blueprint "lem:continuousSystem-isTrajectoryOn-eqOn-Ici-of-vectorNorm-oneSidedLipschitz-le"
   (title := "Uniqueness for all forward time under a one-sided Lipschitz bound in a norm")
   (latexEnv := "lemma")
   (statement := /-- Let $N$ be a norm on $\mathbb{R}^n$ (\cref{def:vectorNorm}) and
     $b : [0, \infty) \to \mathbb{R}$ continuous with
-    $\operatorname{osL}(F(t, \cdot, u(t))) \le b(t)$ in $N$
+    $\operatorname{osL}(F(t, \cdot)) \le b(t)$ in $N$
     (\cref{def:vectorNorm-oneSidedLipschitz}) for every $t \ge 0$.  If $t_0 \ge 0$ and $x, y$
     are trajectories on $[t_0, \infty)$ (\cref{def:continuousSystem-isTrajectoryOn}) with
     $x(t_0) = y(t_0)$, then $x = y$ on $[t_0, \infty)$. -/)
@@ -730,26 +731,26 @@ one-sided Lipschitz constant of the field of a system on `ℝⁿ` in the norm `N
     Lipschitz bound of the norm (\cref{lem:vectorNorm-oneSidedLipschitz-univ}).  Forward
     uniqueness there (\cref{ctds:thm:osL-well-posedness:iii:unique}) gives $x = y$. -/)]
 theorem IsTrajectoryOn.eqOn_Ici_of_vectorNorm_oneSidedLipschitz_le
-    {U Y n : Type*} [Fintype n] {N : VectorNorm ℝ (n → ℝ)} {s : ContinuousSystem (n → ℝ) U Y}
-    {u : ℝ → U} {b : ℝ → ℝ}
+    {n : Type*} [Fintype n] {N : VectorNorm ℝ (n → ℝ)} {s : ContinuousSystem (n → ℝ) Unit}
+    {b : ℝ → ℝ}
     (hb : ContinuousOn b (Ici 0))
-    (hosL : ∀ t ≥ 0, N.oneSidedLipschitz univ (s.vectorField u t) ≤ b t)
+    (hosL : ∀ t ≥ 0, N.oneSidedLipschitz univ (s.vectorField t) ≤ b t)
     {t₀ : ℝ} {x y : ℝ → n → ℝ}
     (ht₀ : 0 ≤ t₀)
-    (hx : s.IsTrajectoryOn u x (Ici t₀))
-    (hy : s.IsTrajectoryOn u y (Ici t₀))
+    (hx : s.IsTrajectoryOn x (Ici t₀))
+    (hy : s.IsTrajectoryOn y (Ici t₀))
     (h₀ : x t₀ = y t₀) :
     EqOn x y (Ici t₀) := by
   -- the system read on `ℝⁿ` carrying `N`, whose trajectories are those of `s`
-  let sN : ContinuousSystem (WithVectorNorm N) U Y :=
-    ⟨fun t x v ↦ WithVectorNorm.of N (s.F t x.vec v), fun t x v ↦ s.h t x.vec v⟩
+  let sN : ContinuousSystem (WithVectorNorm N) Unit :=
+    ⟨fun t x v ↦ WithVectorNorm.of N (s.F t x.vec v)⟩
   have hsN : ∀ t x v, (sN.F t x v).vec = s.F t x.vec v := fun _ _ _ => rfl
-  have hxN : sN.IsTrajectoryOn u (fun t ↦ WithVectorNorm.of N (x t)) (Ici t₀) :=
+  have hxN : sN.IsTrajectoryOn (fun t ↦ WithVectorNorm.of N (x t)) (Ici t₀) :=
     (ContinuousSystem.isTrajectoryOn_iff_vectorNorm hsN).2 hx
-  have hyN : sN.IsTrajectoryOn u (fun t ↦ WithVectorNorm.of N (y t)) (Ici t₀) :=
+  have hyN : sN.IsTrajectoryOn (fun t ↦ WithVectorNorm.of N (y t)) (Ici t₀) :=
     (ContinuousSystem.isTrajectoryOn_iff_vectorNorm hsN).2 hy
   -- `osL` on `ℝⁿ` carrying `N` is, by definition, `osL` in `N`
-  have hosLN : ∀ t ≥ 0, oneSidedLipschitz univ (sN.vectorField u t) ≤ b t := fun t ht => by
+  have hosLN : ∀ t ≥ 0, oneSidedLipschitz univ (sN.vectorField t) ≤ b t := fun t ht => by
     have h := hosL t ht
     rw [VectorNorm.oneSidedLipschitz_univ] at h
     exact h
@@ -759,27 +760,27 @@ theorem IsTrajectoryOn.eqOn_Ici_of_vectorNorm_oneSidedLipschitz_le
       (congrArg (WithVectorNorm.of N) h₀) ht)
 
 /-- **Forward completeness under a one-sided Lipschitz bound**: on a finite-dimensional `E`, if the
-field is continuous on `[0, ∞) × E` and `osL (F(t, ·, u(t))) ≤ b(t)` for `t ≥ 0`, with `b`
+field is continuous on `[0, ∞) × E` and `osL (F(t, ·)) ≤ b(t)` for `t ≥ 0`, with `b`
 continuous, the system is forward complete from every state at every initial time `t₀ ≥ 0`. -/
 @[blueprint "lem:continuousSystem-isForwardCompleteOn-univ-of-oneSidedLipschitz-le"
   (title := "Forward completeness from every state under a one-sided Lipschitz bound")
   (latexEnv := "lemma")
-  (statement := /-- Let $E$ be finite-dimensional, $(t, x) \mapsto F(t, x, u(t))$ continuous on
+  (statement := /-- Let $E$ be finite-dimensional, $(t, x) \mapsto F(t, x)$ continuous on
     $[0, \infty) \times E$ and $b : [0, \infty) \to \mathbb{R}$ continuous with
-    $\operatorname{osL}(F(t, \cdot, u(t))) \le b(t)$ (\cref{def:oneSidedLipschitz}) for every
+    $\operatorname{osL}(F(t, \cdot)) \le b(t)$ (\cref{def:oneSidedLipschitz}) for every
     $t \ge 0$.  For every $t_0 \ge 0$ the system is forward complete from $E$ at time $t_0$
-    under $u$ (\cref{def:continuousSystem-isForwardCompleteOn}). -/)
+    (\cref{def:continuousSystem-isForwardCompleteOn}). -/)
   (proof := /-- Let $x$ be a trajectory on $[t_0, t_1]$.  There is a trajectory $y$ on
     $[t_0, \infty)$ with $y(t_0) = x(t_0)$ (\cref{ctds:thm:osL-well-posedness:iii:exists}), and
     it agrees with $x$ on $[t_0, t_1]$ (\cref{ctds:thm:osL-well-posedness:ii:unique}). -/)]
 theorem isForwardCompleteOn_univ_of_oneSidedLipschitz_le [FiniteDimensional ℝ E]
-    (hF : ContinuousOn (Function.uncurry (s.vectorField u)) (Ici 0 ×ˢ univ))
+    (hF : ContinuousOn (Function.uncurry s.vectorField) (Ici 0 ×ˢ univ))
     {b : ℝ → ℝ}
     (hb : ContinuousOn b (Ici 0))
-    (hosL : ∀ t ≥ 0, osL (s.vectorField u t) ≤ b t)
+    (hosL : ∀ t ≥ 0, osL (s.vectorField t) ≤ b t)
     {t₀ : ℝ}
     (ht₀ : 0 ≤ t₀) :
-    s.IsForwardCompleteOn u t₀ univ := by
+    s.IsForwardCompleteOn t₀ univ := by
   intro t₁ x _ hx _
   -- the solution on `[t₀, ∞)` from `x(t₀)`, which agrees with `x` on `[t₀, t₁]`
   obtain ⟨y, hy, hy₀⟩ := exists_isTrajectoryOn_Ici_of_oneSidedLipschitz_le hF hb hosL ht₀ (x t₀)
@@ -789,17 +790,17 @@ theorem isForwardCompleteOn_univ_of_oneSidedLipschitz_le [FiniteDimensional ℝ 
 
 /-- Forward completeness on `ℝⁿ` under a one-sided Lipschitz bound in a norm: if the field of a
 system on `ℝⁿ` is continuous on `[0, ∞) × ℝⁿ` and its one-sided Lipschitz constant in the norm
-`N` satisfies `osL (F(t, ·, u(t))) ≤ b(t)` for `t ≥ 0`, with `b` continuous, the system is forward
+`N` satisfies `osL (F(t, ·)) ≤ b(t)` for `t ≥ 0`, with `b` continuous, the system is forward
 complete from every state at every initial time `t₀ ≥ 0`. -/
 @[blueprint "lem:continuousSystem-isForwardCompleteOn-univ-of-vectorNorm-oneSidedLipschitz-le"
   (title := "Forward completeness under a one-sided Lipschitz bound in a norm")
   (latexEnv := "lemma")
   (statement := /-- Let $N$ be a norm on $\mathbb{R}^n$ (\cref{def:vectorNorm}),
-    $(t, x) \mapsto F(t, x, u(t))$ continuous on $[0, \infty) \times \mathbb{R}^n$ and
+    $(t, x) \mapsto F(t, x)$ continuous on $[0, \infty) \times \mathbb{R}^n$ and
     $b : [0, \infty) \to \mathbb{R}$ continuous with
-    $\operatorname{osL}(F(t, \cdot, u(t))) \le b(t)$ in $N$
+    $\operatorname{osL}(F(t, \cdot)) \le b(t)$ in $N$
     (\cref{def:vectorNorm-oneSidedLipschitz}) for every $t \ge 0$.  For every $t_0 \ge 0$ the
-    system is forward complete from $\mathbb{R}^n$ at time $t_0$ under $u$
+    system is forward complete from $\mathbb{R}^n$ at time $t_0$
     (\cref{def:continuousSystem-isForwardCompleteOn}). -/)
   (proof := /-- Read the system on $\mathbb{R}^n$ carrying $N$ (\cref{def:withVectorNorm}).
     There the field is continuous and the bound is the one-sided Lipschitz bound of the norm
@@ -808,19 +809,18 @@ complete from every state at every initial time `t₀ ≥ 0`. -/
     completeness transfers to coordinates
     (\cref{thm:continuousSystem-isForwardCompleteOn-iff-vectorNorm}). -/)]
 theorem isForwardCompleteOn_univ_of_vectorNorm_oneSidedLipschitz_le
-    {U Y n : Type*} [Fintype n] {N : VectorNorm ℝ (n → ℝ)} {s : ContinuousSystem (n → ℝ) U Y}
-    {u : ℝ → U}
-    (hF : ContinuousOn (Function.uncurry (s.vectorField u)) (Ici 0 ×ˢ univ))
+    {n : Type*} [Fintype n] {N : VectorNorm ℝ (n → ℝ)} {s : ContinuousSystem (n → ℝ) Unit}
+    (hF : ContinuousOn (Function.uncurry s.vectorField) (Ici 0 ×ˢ univ))
     {b : ℝ → ℝ}
     (hb : ContinuousOn b (Ici 0))
-    (hosL : ∀ t ≥ 0, N.oneSidedLipschitz univ (s.vectorField u t) ≤ b t)
+    (hosL : ∀ t ≥ 0, N.oneSidedLipschitz univ (s.vectorField t) ≤ b t)
     {t₀ : ℝ}
     (ht₀ : 0 ≤ t₀) :
-    s.IsForwardCompleteOn u t₀ univ := by
+    s.IsForwardCompleteOn t₀ univ := by
   -- the system read on `ℝⁿ` carrying `N`
   let e := WithVectorNorm.continuousLinearEquiv N
-  let sN : ContinuousSystem (WithVectorNorm N) U Y :=
-    ⟨fun t x v ↦ WithVectorNorm.of N (s.F t x.vec v), fun t x v ↦ s.h t x.vec v⟩
+  let sN : ContinuousSystem (WithVectorNorm N) Unit :=
+    ⟨fun t x v ↦ WithVectorNorm.of N (s.F t x.vec v)⟩
   have hsN : ∀ t x v, (sN.F t x v).vec = s.F t x.vec v := fun _ _ _ => rfl
   have himage : WithVectorNorm.of N '' (univ : Set (n → ℝ)) = univ :=
     image_univ_of_surjective fun x => ⟨x.vec, rfl⟩
@@ -841,7 +841,7 @@ end ContinuousSystem
 
 /-! ### The Main Equivalence Theorem
 
-A Lipschitz bound on the maps `F(k, ·, u(k))` of a discrete-time system is a one-step bound on the
+A Lipschitz bound on the maps `F(k, ·)` of a discrete-time system is a one-step bound on the
 distance between its trajectories; a one-sided Lipschitz bound on the vector field of a
 continuous-time system is a bound on the upper right Dini derivative of the distance between its
 trajectories.  `IsInfinitesimallyContractingOn.isContractingOn` is the integrated form of the
@@ -851,21 +851,21 @@ namespace DiscreteSystem
 
 open scoped NNReal Lipschitz
 
-variable {E U Y : Type*} [MetricSpace E] {s : DiscreteSystem E U Y} {u : ℕ → U}
+variable {E : Type*} [MetricSpace E] {s : DiscreteSystem E Unit}
 
-/-- **The Main Equivalence Theorem, discrete time**: if every map `F(k, ·, u(k))` maps `C` into
-itself, the system is contracting with factor `b` on `C`, every `F(k, ·, u(k))` `b`-Lipschitz on
+/-- **The Main Equivalence Theorem, discrete time**: if every map `F(k, ·)` maps `C` into
+itself, the system is contracting with factor `b` on `C`, every `F(k, ·)` `b`-Lipschitz on
 `C`, if and only if any two trajectories from `C` satisfy
 `d(x(k + 1), y(k + 1)) ≤ b d(x(k), y(k))` at every later time.
 
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 4.13. -/
 @[blueprint "ctds:thm:main-equivalence:i-ii"
   (title := "Main Equivalence Theorem, discrete time")
-  (statement := /-- Let $C$ be a set of states with $F(k, C, u(k)) \subseteq C$ for every
+  (statement := /-- Let $C$ be a set of states with $F(k, C) \subseteq C$ for every
     $k \in \mathbb{N}$, and $b \ge 0$.  The following are equivalent:
     \begin{enumerate}
     \item[(i)] the system is contracting with factor $b$ on $C$
-      (\cref{ctds:def:discrete-contractivity}): $\operatorname{Lip}(F(k, \cdot, u(k))) \le b$ on
+      (\cref{ctds:def:discrete-contractivity}): $\operatorname{Lip}(F(k, \cdot)) \le b$ on
       $C$ for every $k$;
     \item[(ii)] for every $k_0$ and all trajectories $x, y$ on $[k_0, \infty)$
       (\cref{def:discreteSystem-isTrajectoryOn}) with $x(k_0), y(k_0) \in C$,
@@ -876,19 +876,19 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 4.
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
     Theorem~4.13. -/)
   (proof := /-- (i) $\Rightarrow$ (ii): the trajectories stay in $C$, since each map sends $C$
-    into $C$ (induction on $k$), and $x(k + 1) = F(k, x(k), u(k))$, $y(k + 1) = F(k, y(k), u(k))$;
+    into $C$ (induction on $k$), and $x(k + 1) = F(k, x(k))$, $y(k + 1) = F(k, y(k))$;
     apply the Lipschitz bound (\cref{lem:lipschitzConstant-le-iff}) at $x(k), y(k) \in C$.
     (ii) $\Rightarrow$ (i): for $x_0, y_0 \in C$ and $k$, the trajectories from $x_0$ and $y_0$ at
     time $k$ (\cref{lem:discreteSystem-exists-isTrajectoryOn}) give, at $k_0 = k$,
-    $d(F(k, x_0, u(k)), F(k, y_0, u(k))) \le b \, d(x_0, y_0)$, which is the Lipschitz bound. -/)]
+    $d(F(k, x_0), F(k, y_0)) \le b \, d(x_0, y_0)$, which is the Lipschitz bound. -/)]
 theorem isContractingOn_iff_dist_succ_le {C : Set E} {b : ℝ≥0}
-    (hC : ∀ k, MapsTo (s.vectorField u k) C C) :
-    s.IsContractingOn u C b ↔
-      ∀ (k₀ : ℕ) (x y : ℕ → E), s.IsTrajectoryOn u x (Ici k₀) → s.IsTrajectoryOn u y (Ici k₀) →
+    (hC : ∀ k, MapsTo (s.vectorField k) C C) :
+    s.IsContractingOn C b ↔
+      ∀ (k₀ : ℕ) (x y : ℕ → E), s.IsTrajectoryOn x (Ici k₀) → s.IsTrajectoryOn y (Ici k₀) →
         x k₀ ∈ C → y k₀ ∈ C → ∀ k ≥ k₀, dist (x (k + 1)) (y (k + 1)) ≤ b * dist (x k) (y k) := by
   refine ⟨fun h k₀ x y hx hy hx₀ hy₀ k hk => ?_, fun h k => ?_⟩
   · -- the trajectories stay in `C`, since each map sends `C` into `C`
-    have hstay {z : ℕ → E} (hz : s.IsTrajectoryOn u z (Ici k₀)) (hz₀ : z k₀ ∈ C) :
+    have hstay {z : ℕ → E} (hz : s.IsTrajectoryOn z (Ici k₀)) (hz₀ : z k₀ ∈ C) :
         ∀ j ≥ k₀, z j ∈ C := by
       intro j hj
       induction j, hj using Nat.le_induction with
@@ -899,8 +899,8 @@ theorem isContractingOn_iff_dist_succ_le {C : Set E} {b : ℝ≥0}
       (hstay hy hy₀ k hk)
   · -- the trajectories from `x₀` and `y₀` at time `k`, one step later
     refine lipschitzConstant_le_iff.2 (LipschitzOnWith.of_dist_le_mul fun x₀ hx₀ y₀ hy₀ => ?_)
-    obtain ⟨x, hx, hxk⟩ := s.exists_isTrajectoryOn u k x₀
-    obtain ⟨y, hy, hyk⟩ := s.exists_isTrajectoryOn u k y₀
+    obtain ⟨x, hx, hxk⟩ := s.exists_isTrajectoryOn k x₀
+    obtain ⟨y, hy, hyk⟩ := s.exists_isTrajectoryOn k y₀
     have hstep := h k x y hx hy (hxk ▸ hx₀) (hyk ▸ hy₀) k le_rfl
     rwa [hx k self_mem_Ici, hy k self_mem_Ici, hxk, hyk] at hstep
 
@@ -908,20 +908,20 @@ end DiscreteSystem
 
 namespace ContinuousSystem
 
-variable {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-  {s : ContinuousSystem E U Y} {u : ℝ → U}
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+  {s : ContinuousSystem E Unit}
 
 /-- **The Main Equivalence Theorem, continuous time, (iii) ⇒ (iv)**: if the field is continuous on
-`[0, ∞) × C` and `osL (F(t, ·, u(t))) ≤ b` on `C` for every `t ≥ 0`, two trajectories on
+`[0, ∞) × C` and `osL (F(t, ·)) ≤ b` on `C` for every `t ≥ 0`, two trajectories on
 `[t₀, t₁]`, `t₀ ≥ 0`, with values in `C` satisfy `D⁺‖x(t) - y(t)‖ ≤ b ‖x(t) - y(t)‖` at every
 `t ∈ [t₀, t₁)`.  `C` is any set.
 
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 4.13. -/
 @[blueprint "ctds:thm:main-equivalence:iii-iv"
   (title := "Main Equivalence Theorem, continuous time: from the vector field to trajectories")
-  (statement := /-- Let $C$ be a set of states, $(t, x) \mapsto F(t, x, u(t))$ continuous on
+  (statement := /-- Let $C$ be a set of states, $(t, x) \mapsto F(t, x)$ continuous on
     $[0, \infty) \times C$, and $b \in \mathbb{R}$ with
-    $\operatorname{osL}(F(t, \cdot, u(t))) \le b$ on $C$ (\cref{def:oneSidedLipschitz}) for every
+    $\operatorname{osL}(F(t, \cdot)) \le b$ on $C$ (\cref{def:oneSidedLipschitz}) for every
     $t \ge 0$.  If $0 \le t_0$ and $x, y$ are trajectories on $[t_0, t_1]$
     (\cref{def:continuousSystem-isTrajectoryOn}) with values in $C$, then
     \[ D^{+} \|x(t) - y(t)\| \le b \, \|x(t) - y(t)\| \qquad \text{for all } t \in [t_0, t_1)
@@ -934,19 +934,19 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 4.
     (\cref{thm:continuousSystem-isTrajectoryOn-iff-isIntegralCurveOn}) and locally Lipschitz
     (\cref{lem:continuousSystem-isTrajectoryOn-locallyLipschitzOn}) on $[t_0, t_1]$; so is
     $m = \|\delta\|$, where $\delta = x - y$ has right derivative
-    $F(t, x(t), u(t)) - F(t, y(t), u(t))$ at every $t \in [t_0, t_1)$.  By the upper pairing
+    $F(t, x(t)) - F(t, y(t))$ at every $t \in [t_0, t_1)$.  By the upper pairing
     along a curve (\cref{ctds:eq:upper-pairing-curve}) and the one-sided Lipschitz bound
     (\cref{thm:oneSidedLipschitz-le-iff}),
     $m(t) \, D^{+} m(t) = \pair{F(t, x(t)) - F(t, y(t))}{\delta(t)} \le b \, m(t)^2$ at every
     $t \in [t_0, t_1)$.  The Promotion Lemma (\cref{ctds:lemma:promotion:ii}), with the constant
     rate $b$ and no forcing, gives $D^{+} m(t) \le b \, m(t)$ there. -/)]
 theorem IsTrajectoryOn.diniDerivRight_norm_sub_le {C : Set E} {b : ℝ}
-    (hF : ContinuousOn (Function.uncurry (s.vectorField u)) (Ici 0 ×ˢ C))
-    (hosL : ∀ t ≥ 0, osL (s.vectorField u t) on C ≤ b)
+    (hF : ContinuousOn (Function.uncurry s.vectorField) (Ici 0 ×ˢ C))
+    (hosL : ∀ t ≥ 0, osL (s.vectorField t) on C ≤ b)
     {t₀ t₁ : ℝ} {x y : ℝ → E}
     (ht₀ : 0 ≤ t₀)
-    (hx : s.IsTrajectoryOn u x (Icc t₀ t₁))
-    (hy : s.IsTrajectoryOn u y (Icc t₀ t₁))
+    (hx : s.IsTrajectoryOn x (Icc t₀ t₁))
+    (hy : s.IsTrajectoryOn y (Icc t₀ t₁))
     (hxC : MapsTo x (Icc t₀ t₁) C)
     (hyC : MapsTo y (Icc t₀ t₁) C) :
     ∀ t ∈ Ico t₀ t₁, D⁺ (fun r => ‖x r - y r‖) t ≤ ((b * ‖x t - y t‖ : ℝ) : EReal) := by
@@ -956,7 +956,7 @@ theorem IsTrajectoryOn.diniDerivRight_norm_sub_le {C : Set E} {b : ℝ}
   -- `x` and `y` are locally Lipschitz on `[t₀, t₁]`, the field being continuous along them; so is
   -- `‖x - y‖`
   have hlip : LocallyLipschitzOn (Ico t₀ t₁) fun r => ‖x r - y r‖ := by
-    have hloc {z : ℝ → E} (hz : s.IsTrajectoryOn u z (Icc t₀ t₁)) (hzC : MapsTo z (Icc t₀ t₁) C) :
+    have hloc {z : ℝ → E} (hz : s.IsTrajectoryOn z (Icc t₀ t₁)) (hzC : MapsTo z (Icc t₀ t₁) C) :
         LocallyLipschitzOn (Icc t₀ t₁) z :=
       hz.locallyLipschitzOn ordConnected_Icc (hF.comp (continuousOn_id.prodMk
         (hz.continuousOn ordConnected_Icc)) fun _ hr => ⟨ht₀.trans hr.1, hzC hr⟩)
@@ -975,7 +975,7 @@ theorem IsTrajectoryOn.diniDerivRight_norm_sub_le {C : Set E} {b : ℝ}
     (hxC (Ico_subset_Icc_self hr)) _ (hyC (Ico_subset_Icc_self hr))
 
 /-- **The Main Equivalence Theorem, continuous time**: on a finite-dimensional `E` and an open `C`,
-if the field is continuous on `[0, ∞) × C`, `osL (F(t, ·, u(t))) ≤ b` on `C` for every `t ≥ 0`
+if the field is continuous on `[0, ∞) × C`, `osL (F(t, ·)) ≤ b` on `C` for every `t ≥ 0`
 if and only if any two trajectories on `[t₀, t₁]`, `t₀ ≥ 0`, with values in `C` satisfy
 `D⁺‖x(t) - y(t)‖ ≤ b ‖x(t) - y(t)‖` at every `t ∈ [t₀, t₁)`.
 
@@ -983,10 +983,10 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 4.
 @[blueprint "ctds:thm:main-equivalence:iii-iff-iv"
   (title := "Main Equivalence Theorem, continuous time")
   (statement := /-- Let $E$ be finite-dimensional, $C \subseteq E$ open,
-    $(t, x) \mapsto F(t, x, u(t))$ continuous on $[0, \infty) \times C$, and $b \in \mathbb{R}$.
+    $(t, x) \mapsto F(t, x)$ continuous on $[0, \infty) \times C$, and $b \in \mathbb{R}$.
     The following are equivalent:
     \begin{enumerate}
-    \item[(iii)] $\operatorname{osL}(F(t, \cdot, u(t))) \le b$ on $C$
+    \item[(iii)] $\operatorname{osL}(F(t, \cdot)) \le b$ on $C$
       (\cref{def:oneSidedLipschitz}) for every $t \ge 0$;
     \item[(iv)] for all $t_0 \ge 0$, $t_1 \in \mathbb{R}$ and all trajectories $x, y$ on
       $[t_0, t_1]$ (\cref{def:continuousSystem-isTrajectoryOn}) with values in $C$,
@@ -1012,10 +1012,10 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 4.
 theorem oneSidedLipschitz_le_iff_diniDerivRight_norm_sub_le [FiniteDimensional ℝ E] {C : Set E}
     {b : ℝ}
     (hC : IsOpen C)
-    (hF : ContinuousOn (Function.uncurry (s.vectorField u)) (Ici 0 ×ˢ C)) :
-    (∀ t ≥ 0, osL (s.vectorField u t) on C ≤ b) ↔
-      ∀ t₀ ≥ 0, ∀ (t₁ : ℝ) (x y : ℝ → E), s.IsTrajectoryOn u x (Icc t₀ t₁) →
-        s.IsTrajectoryOn u y (Icc t₀ t₁) → MapsTo x (Icc t₀ t₁) C → MapsTo y (Icc t₀ t₁) C →
+    (hF : ContinuousOn (Function.uncurry s.vectorField) (Ici 0 ×ˢ C)) :
+    (∀ t ≥ 0, osL (s.vectorField t) on C ≤ b) ↔
+      ∀ t₀ ≥ 0, ∀ (t₁ : ℝ) (x y : ℝ → E), s.IsTrajectoryOn x (Icc t₀ t₁) →
+        s.IsTrajectoryOn y (Icc t₀ t₁) → MapsTo x (Icc t₀ t₁) C → MapsTo y (Icc t₀ t₁) C →
           ∀ t ∈ Ico t₀ t₁, D⁺ (fun r => ‖x r - y r‖) t ≤ ((b * ‖x t - y t‖ : ℝ) : EReal) := by
   refine ⟨fun h t₀ ht₀ t₁ x y hx hy hxC hyC =>
     IsTrajectoryOn.diniDerivRight_norm_sub_le hF h ht₀ hx hy hxC hyC, fun h t₀ ht₀ => ?_⟩
@@ -1089,9 +1089,12 @@ theorem _root_.RegularPairing.oneSidedLipschitz_eq_ofNorm_oneSidedLipschitz
   refine le_antisymm (hreal _ _ fun b hb => (p.oneSidedLipschitz_le_iff b).2 fun x hx y hy =>
     p.pairing_le_of_oneSidedLipschitz_le hb hx hy) (hreal _ _ fun b hb => ?_)
   -- the trajectories of `ẋ = F(x)` with values in `C` satisfy `D⁺‖x - y‖ ≤ b ‖x - y‖`
-  set s : ContinuousSystem E Unit Unit := timeInvariant (fun z _ => F z) fun _ _ => ()
-  have hs : ContinuousOn (Function.uncurry (s.vectorField fun _ => ())) (Ici 0 ×ˢ C) :=
-    hF.comp continuousOn_snd fun _ hz => hz.2
+  set s : ContinuousSystem E Unit := autonomousTI F
+  have hfield (t : ℝ) : s.vectorField t = F := vectorField_autonomousTI F t
+  have hs : ContinuousOn (Function.uncurry s.vectorField) (Ici 0 ×ˢ C) := by
+    simp only [Function.uncurry_def, hfield]
+    exact hF.comp continuousOn_snd fun _ hz => hz.2
+  rw [← hfield 0]
   refine (oneSidedLipschitz_le_iff_diniDerivRight_norm_sub_le hC hs).2 ?_ 0 le_rfl
   intro t₀ _ t₁ x y hx hy hxC hyC t ht
   have hsub : Icc t t₁ ⊆ Icc t₀ t₁ := Icc_subset_Icc_left ht.1
@@ -1105,6 +1108,7 @@ theorem _root_.RegularPairing.oneSidedLipschitz_eq_ofNorm_oneSidedLipschitz
       have hr' : r ∈ interior (Icc t₀ t₁) := by
         rw [interior_Icc]
         exact ⟨ht.1.trans_lt hr.1, hr.2⟩
+      simp only [hfield] at hxr hyr
       exact (hxr hr').sub (hyr hr'))
     (.of_forall fun r hr => (p.oneSidedLipschitz_le_iff b).1 hb _
       (hxC (hsub (Ioo_subset_Icc_self hr))) _ (hyC (hsub (Ioo_subset_Icc_self hr))))

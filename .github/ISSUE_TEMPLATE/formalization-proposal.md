@@ -19,10 +19,10 @@ import ControlLib.Stability.Continuous.LyapunovFunctions
 
 namespace ContinuousSystem
 
-variable {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
 
 /-- Reference: Khalil, *Nonlinear Systems* (3rd ed.), the uniform stability theorem. -/
-theorem uniformlyStable_example {s : ContinuousSystem E Unit Y} {V : ℝ → E → ℝ} {x_eq : E}
+theorem uniformlyStable_example {s : ContinuousSystem E Unit} {V : ℝ → E → ℝ} {x_eq : E}
     {D : Set E} (hV : s.IsUniformLyapunovFunction V x_eq D) : s.UniformlyStable x_eq := by
   sorry
 

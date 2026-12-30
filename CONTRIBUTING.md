@@ -34,6 +34,13 @@ whether you or an AI tool wrote it.
   version.
 - **State results on objects.** A property of solutions is about a `ContinuousSystem` `s`, as in
   `s.UniformlyStable x_eq`, not about a function `f` and a curve `φ`.
+- **Name a time-invariant system by its constructor.** `autonomousTI f` is `ẋ = f(x)` and
+  `controlledTI f` is `ẋ = f(x, u)`, as in
+  `(autonomousTI f).GloballyAsymptoticallyStable x_eq`. Do not take an arbitrary system with a
+  hypothesis tying its field to `f`. A general time-varying system with no controls is a variable
+  `s`, with field `s.vectorField t x`; use `autonomousTV` only for a specific formula.
+- **Apply an input signal once**, with `s.forcedBy u`, as in `(s.forcedBy u).IsTrajectoryOn x I`.
+  A system has no output; a statement that uses the readout takes a `ContinuousSystemWithOutput`.
 - **Be general.** Delete unused hypotheses, work in a normed space `E` where possible, and assume
   regularity only on the region the result is about.
 - **One fact per declaration.** Split a statement with three or more `∧`-parts.
@@ -41,7 +48,7 @@ whether you or an AI tool wrote it.
 
 | Topic | Definitions | Location in `ControlLib/` |
 |---|---|---|
-| Systems and trajectories | `ContinuousSystem`, `DiscreteSystem` | `Systems/` |
+| Systems and trajectories | `ContinuousSystem`, `DiscreteSystem`, `ContinuousSystemWithOutput`, `DiscreteSystemWithOutput` | `Systems/` |
 | Stability | `Stable`, `UniformlyStable`, … | `Stability/Continuous/Defs.lean` |
 | Comparison functions | `ClassK`, `ClassKInfty`, `ClassKL` | `Comparison/` |
 | Norms | `VectorNorm`, `RegularPairing` | `Norms/Defs.lean` |

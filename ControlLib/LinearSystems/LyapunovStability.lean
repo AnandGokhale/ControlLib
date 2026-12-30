@@ -17,15 +17,15 @@ public import Mathlib.Analysis.SpecialFunctions.Sqrt
 public import Architect
 
 /-!
-# Lyapunov stability of autonomous systems
+# Lyapunov stability of time-invariant systems with no controls
 
 Chapter 9 of Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*: stability,
 asymptotic and exponential stability of the origin of `ẋ = f(x)` with `f` locally Lipschitz on an
 open domain `D`; the stability hierarchy and why it is strict; the derivative along trajectories;
 Lyapunov's stability and exponential stability theorems; LaSalle's invariance principle.
 
-The statements are George Pappas's, for a system `s : ContinuousSystem (Fin n → ℝ) Unit Y` with
-state equation `ẋ = f(x)`. Trajectories and stability are those of the library
+The statements are George Pappas's, for the system `autonomousTI f` on `ℝⁿ`, with state equation
+`ẋ = f(x)`. Trajectories and stability are those of the library
 (`ContinuousSystem.IsTrajectoryOn`, `ContinuousSystem.Stable`, …). The existence of solutions for
 all `t ≥ 0` is not part of stability: near a stable origin it is
 `ContinuousSystem.Stable.exists_isForwardCompleteOn_ball`, and under a Lyapunov function with
@@ -202,11 +202,11 @@ end LocalExistence
 /-! ## The derivative along trajectories -/
 
 open Set Metric Filter Topology Matrix VectorNorm
+open ContinuousSystem (autonomousTI)
 
 section Lyapunov
 
-variable {n : ℕ} {Y : Type*} {s : ContinuousSystem (Fin n → ℝ) Unit Y}
-  {f : (Fin n → ℝ) → Fin n → ℝ} {D : Set (Fin n → ℝ)} {V : (Fin n → ℝ) → ℝ}
+variable {n : ℕ} {f : (Fin n → ℝ) → Fin n → ℝ} {D : Set (Fin n → ℝ)} {V : (Fin n → ℝ) → ℝ}
 
 /-- `V : ℝⁿ → ℝ` is radially unbounded: `V(x) → ∞` as `‖x‖₂ → ∞`, i.e. for every `M` there is `R`
 with `V(x) ≥ M` whenever `‖x‖₂ ≥ R`. -/
@@ -318,15 +318,16 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (proof := /-- Since $f$ is continuous along $x$, the trajectory is differentiable with
     $\dot x(t) = f(x(t))$ (\cref{lem:continuousSystem-isTrajectoryOn-hasDerivWithinAt}); apply the
     chain rule. -/)]
-theorem hasDerivWithinAt_comp_of_isTrajectoryOn (hF : ∀ t x, s.F t x () = f x) (hD : IsOpen D)
+theorem hasDerivWithinAt_comp_of_isTrajectoryOn (hD : IsOpen D)
     (hf : ContinuousOn f D) (hV : DifferentiableOn ℝ V D) {I : Set ℝ} (hI : I.OrdConnected)
-    {x : ℝ → Fin n → ℝ} (hx : s.IsTrajectoryOn (fun _ => ()) x I) (hxD : MapsTo x I D) {t : ℝ}
+    {x : ℝ → Fin n → ℝ} (hx : (autonomousTI f).IsTrajectoryOn x I) (hxD : MapsTo x I D) {t : ℝ}
     (ht : t ∈ I) :
     HasDerivWithinAt (fun τ => V (x τ)) (lieDeriv V f (x t)) I t := by
-  have hfx : ContinuousWithinAt (fun τ => s.F τ (x τ) ()) I t := by
-    simpa only [hF, Function.comp_def] using (hf.comp (hx.continuousOn hI) hxD) t ht
+  have hfx : ContinuousWithinAt (fun τ => (autonomousTI f).vectorField τ (x τ)) I t := by
+    simp only [ContinuousSystem.vectorField_autonomousTI]
+    exact (hf.comp (hx.continuousOn hI) hxD) t ht
   have hd : HasDerivWithinAt x (f (x t)) I t := by
-    simpa only [ContinuousSystem.vectorField_apply, hF] using hx.hasDerivWithinAt hI ht hfx
+    simpa only [ContinuousSystem.vectorField_autonomousTI] using hx.hasDerivWithinAt hI ht hfx
   exact (hV.differentiableAt (hD.mem_nhds (hxD ht))).hasFDerivAt.comp_hasDerivWithinAt t hd
 
 /-- A continuously differentiable function on an open set is locally Lipschitz there. -/
@@ -345,16 +346,16 @@ continuously differentiable on `D` with `V̇ ≤ 0` on `D` is nonincreasing. -/
     (\cref{def:continuousSystem-isTrajectoryOn}) on $[a, b]$ with values in $D$. -/)
   (proof := /-- \cref{lem:continuousSystem-isTrajectoryOn-antitoneOn-of-fderiv-nonpos}: a
     continuously differentiable function is locally Lipschitz. -/)]
-theorem antitoneOn_comp_of_isTrajectoryOn (hF : ∀ t x, s.F t x () = f x) (hD : IsOpen D)
+theorem antitoneOn_comp_of_isTrajectoryOn (hD : IsOpen D)
     (hV : ContDiffOn ℝ 1 V D) (hVdot : ∀ x ∈ D, lieDeriv V f x ≤ 0) {a b : ℝ}
-    {x : ℝ → Fin n → ℝ} (hx : s.IsTrajectoryOn (fun _ => ()) x (Icc a b))
+    {x : ℝ → Fin n → ℝ} (hx : (autonomousTI f).IsTrajectoryOn x (Icc a b))
     (hxD : ∀ t ∈ Icc a b, x t ∈ D) : AntitoneOn (fun t => V (x t)) (Icc a b) :=
   hx.antitoneOn_of_fderiv_nonpos (locallyLipschitzOn_of_contDiffOn_isOpen hD hV) hxD
     (.of_forall fun t ht => (hV.differentiableOn one_ne_zero).differentiableAt
       (hD.mem_nhds (hxD t (Ioo_subset_Icc_self ht))))
     (.of_forall fun t ht => by
-      simpa only [ContinuousSystem.vectorField_apply, hF, lieDeriv] using
-        hVdot _ (hxD t (Ioo_subset_Icc_self ht)))
+      simpa only [ContinuousSystem.vectorField_apply, ContinuousSystem.autonomousTI_F, lieDeriv]
+        using hVdot _ (hxD t (Ioo_subset_Icc_self ht)))
 
 /-! ## Sublevel sets of a Lyapunov function -/
 
@@ -369,10 +370,10 @@ theorem antitoneOn_comp_of_isTrajectoryOn (hF : ∀ t x, s.F t x () = f x) (hD :
     (\cref{def:continuousSystem-isForwardInvariantWithin}) for $\dot x = f(x)$. -/)
   (proof := /-- $V$ does not increase along a trajectory in $D$
     (\cref{lem:antitoneOn-comp-of-isTrajectoryOn}). -/)]
-theorem isForwardInvariantWithin_sublevel (hF : ∀ t x, s.F t x () = f x) (hD : IsOpen D)
+theorem isForwardInvariantWithin_sublevel (hD : IsOpen D)
     (hV : ContDiffOn ℝ 1 V D) (hVdot : ∀ x ∈ D, lieDeriv V f x ≤ 0) (c : ℝ) :
-    s.IsForwardInvariantWithin (fun _ => ()) D {x ∈ D | V x ≤ c} :=
-  fun _ _ _ hx hx₀ hxD t ht => ⟨hxD t ht, (antitoneOn_comp_of_isTrajectoryOn hF hD hV hVdot hx hxD
+    (autonomousTI f).IsForwardInvariantWithin D {x ∈ D | V x ≤ c} :=
+  fun _ _ _ hx hx₀ hxD t ht => ⟨hxD t ht, (antitoneOn_comp_of_isTrajectoryOn hD hV hVdot hx hxD
     (left_mem_Icc.2 (ht.1.trans ht.2)) ht ht.1).trans hx₀.2⟩
 
 /-- **Existence from a compact sublevel set.** Let `f` be locally Lipschitz on the open set `D` and
@@ -388,12 +389,12 @@ that starts in this set extends to all future times. -/
   (proof := /-- The set is forward invariant within $D$
     (\cref{lem:isForwardInvariantWithin-sublevel}), and a trajectory confined to a compact subset
     of $D$ extends (\cref{thm:continuousSystem-isForwardCompleteOn-of-mapsTo-isCompact}). -/)]
-theorem isForwardCompleteOn_sublevel (hF : ∀ t x, s.F t x () = f x) (hD : IsOpen D)
+theorem isForwardCompleteOn_sublevel (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f) (hV : ContDiffOn ℝ 1 V D) (hVdot : ∀ x ∈ D, lieDeriv V f x ≤ 0)
     {c : ℝ} (hS : IsCompact {x ∈ D | V x ≤ c}) (t₀ : ℝ) :
-    s.IsForwardCompleteOn (fun _ => ()) t₀ {x ∈ D | V x ≤ c} :=
-  s.isForwardCompleteOn_of_mapsTo_isCompact hF hD hf hS (fun _ hx => hx.1) subset_rfl
-    fun t₁ x hx hx₀ hxD => isForwardInvariantWithin_sublevel hF hD hV hVdot c t₀ t₁ x hx hx₀ hxD
+    (autonomousTI f).IsForwardCompleteOn t₀ {x ∈ D | V x ≤ c} :=
+  ContinuousSystem.isForwardCompleteOn_of_mapsTo_isCompact hD hf hS (fun _ hx => hx.1) subset_rfl
+    fun t₁ x hx hx₀ hxD => isForwardInvariantWithin_sublevel hD hV hVdot c t₀ t₁ x hx hx₀ hxD
 
 /-- Let `f` be locally Lipschitz on `ℝⁿ` and `V̇ ≤ 0` on `ℝⁿ`, with all sublevel sets of `V`
 compact. Then every trajectory of `ẋ = f(x)` extends to all future times. -/
@@ -406,19 +407,19 @@ compact. Then every trajectory of `ẋ = f(x)` extends to all future times. -/
     (\cref{def:continuousSystem-isForwardComplete}). -/)
   (proof := /-- Every initial state $p$ lies in the compact sublevel set $\{V \le V(p)\}$; apply
     \cref{thm:isForwardCompleteOn-sublevel}. -/)]
-theorem isForwardComplete_of_hasCompactSublevelsOn (hF : ∀ t x, s.F t x () = f x)
+theorem isForwardComplete_of_hasCompactSublevelsOn
     (hf : LocallyLipschitz f) (hV : ContDiff ℝ 1 V) (hVdot : ∀ x, lieDeriv V f x ≤ 0)
-    (hS : HasCompactSublevelsOn V univ) : s.IsForwardComplete (fun _ => ()) :=
-  fun t₀ t₁ x ht hx _ => isForwardCompleteOn_sublevel hF isOpen_univ hf.locallyLipschitzOn
+    (hS : HasCompactSublevelsOn V univ) : (autonomousTI f).IsForwardComplete :=
+  fun t₀ t₁ x ht hx _ => isForwardCompleteOn_sublevel isOpen_univ hf.locallyLipschitzOn
     hV.contDiffOn (fun x _ => hVdot x) (hS (V (x t₀))) t₀ t₁ x ht hx ⟨mem_univ _, le_rfl⟩
 
 /-- The local trap. Under the hypotheses of Lyapunov's theorem the origin has a compact
 neighbourhood `Ω ⊆ D` that no trajectory leaves: `Ω = {‖x‖ < r, V x ≤ β}`, with `β` below the
 minimum of `V` on the sphere `‖x‖ = r`. -/
-private theorem exists_isCompact_isForwardInvariant_nhds (hF : ∀ t x, s.F t x () = f x)
+private theorem exists_isCompact_isForwardInvariant_nhds
     (hD : IsOpen D) (h0 : (0 : Fin n → ℝ) ∈ D) (hV : ContDiffOn ℝ 1 V D)
     (hVpd : IsPositiveDefiniteOn V 0 D) (hVdot : ∀ x ∈ D, lieDeriv V f x ≤ 0) :
-    ∃ Ω ∈ 𝓝 (0 : Fin n → ℝ), IsCompact Ω ∧ Ω ⊆ D ∧ s.IsForwardInvariant (fun _ => ()) Ω := by
+    ∃ Ω ∈ 𝓝 (0 : Fin n → ℝ), IsCompact Ω ∧ Ω ⊆ D ∧ (autonomousTI f).IsForwardInvariant Ω := by
   obtain ⟨hVc, hV0, hVpos⟩ := hVpd
   obtain ⟨r, hr, hrD⟩ := nhds_basis_closedBall.mem_iff.1 (hD.mem_nhds h0)
   obtain ⟨m, hm, hmS⟩ : ∃ m > (0 : ℝ), ∀ x ∈ sphere (0 : Fin n → ℝ) r, m ≤ V x :=
@@ -437,7 +438,7 @@ private theorem exists_isCompact_isForwardInvariant_nhds (hF : ∀ t x, s.F t x 
     fun x hx => hball hx.1, ?_⟩
   · filter_upwards [ball_mem_nhds 0 hr, (hVc.continuousAt (hD.mem_nhds h0)).eventually_lt_const
       (show V 0 < m / 2 by rw [hV0]; positivity)] with x hx hxV using ⟨hx, hxV.le⟩
-  · exact (isForwardInvariantWithin_sublevel hF isOpen_ball (hV.mono hball)
+  · exact (isForwardInvariantWithin_sublevel isOpen_ball (hV.mono hball)
       (fun x hx => hVdot x (hball hx)) (m / 2)).isForwardInvariant isOpen_ball hΩc fun x hx => hx.1
 
 /-! ## Lyapunov's theorems -/
@@ -467,13 +468,14 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $\delta$ so that $V < \alpha$ on $B_\delta$. Along a solution from $B_\delta$, $V$ does not
     increase, so the solution cannot reach the sphere $\lVert x\rVert = r$: it stays in $\bar B_r$
     and satisfies $\lVert x(t)\rVert < \varepsilon$. -/)]
-theorem stable_of_lieDeriv_nonpos (hF : ∀ t x, s.F t x () = f x) (hD : IsOpen D)
+theorem stable_of_lieDeriv_nonpos (hD : IsOpen D)
     (h0 : (0 : Fin n → ℝ) ∈ D) (hf : LocallyLipschitzOn D f) (hV : ContDiffOn ℝ 1 V D)
     (hV0 : V 0 = 0) (hVpos : ∀ x ∈ D, x ≠ 0 → 0 < V x) (hVdot : ∀ x ∈ D, lieDeriv V f x ≤ 0) :
-    s.Stable 0 := by
-  have hS : s.StableOn D 0 := s.stableOn_of_lyapunov hF hD hf subset_rfl inter_subset_right
-    (fun _ _ _ _ _ hxD => hxD) h0 hV ⟨D, self_mem_nhdsWithin, hV.continuousOn, hV0, hVpos⟩
-    (eventually_of_mem self_mem_nhdsWithin hVdot)
+    (autonomousTI f).Stable 0 := by
+  have hS : (autonomousTI f).StableOn D 0 :=
+    ContinuousSystem.stableOn_of_lyapunov hD hf subset_rfl inter_subset_right
+      (fun _ _ _ _ _ hxD => hxD) h0 hV ⟨D, self_mem_nhdsWithin, hV.continuousOn, hV0, hVpos⟩
+      (eventually_of_mem self_mem_nhdsWithin hVdot)
   obtain ⟨ρ, hρ, hρD⟩ := Metric.isOpen_iff.1 hD 0 h0
   intro ε hε t₀ ht₀
   obtain ⟨δ, hδ, h⟩ := hS ε hε t₀ ht₀
@@ -503,10 +505,11 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     origin is stable, and therefore solutions from near the origin exist for all $t \ge 0$
     (\cref{thm:continuousSystem-stable-exists-isForwardCompleteOn-ball}); and
     $k e^{-\gamma t}\lVert x_0\rVert \to 0$ gives convergence from the $c$-ball. -/)]
-theorem locallyAsymptoticallyStable_of_locallyExponentiallyStable (hF : ∀ t x, s.F t x () = f x)
+theorem locallyAsymptoticallyStable_of_locallyExponentiallyStable
     (hD : IsOpen D) (h0 : (0 : Fin n → ℝ) ∈ D) (hf : LocallyLipschitzOn D f)
-    (h : s.LocallyExponentiallyStable 0) : s.LocallyAsymptoticallyStable 0 := by
-  obtain ⟨r, hr, hfc⟩ := h.uniformlyStable.stable.exists_isForwardCompleteOn_ball hF hD hf h0
+    (h : (autonomousTI f).LocallyExponentiallyStable 0) :
+    (autonomousTI f).LocallyAsymptoticallyStable 0 := by
+  obtain ⟨r, hr, hfc⟩ := h.uniformlyStable.stable.exists_isForwardCompleteOn_ball hD hf h0
   exact h.locallyAsymptoticallyStable fun t₀ _ => ⟨r, hr, hfc t₀⟩
 
 /-- **Exponential bound.** If `c₁‖x‖₂² ≤ V(x) ≤ c₂‖x‖₂²` and `V̇(x) ≤ -c₃‖x‖₂²` on `D`, every
@@ -533,11 +536,11 @@ trajectory of `ẋ = f(x)` on `[t₀, t₁]` in `D` satisfies
     $V(x(t)) \le e^{-(c_3/c_2)(t - t_0)}V(x(t_0))$
     (\cref{lem:continuousSystem-isTrajectoryOn-le-mul-exp-of-lieDerivative-le}). Insert the
     quadratic bounds and take square roots. -/)]
-theorem lpNorm_two_le_of_lyapunov_decay (hF : ∀ t x, s.F t x () = f x) (hD : IsOpen D)
+theorem lpNorm_two_le_of_lyapunov_decay (hD : IsOpen D)
     (hV : ContDiffOn ℝ 1 V D) {c₁ c₂ c₃ : ℝ} (hc₁ : 0 < c₁) (hc₂ : 0 < c₂) (hc₃ : 0 ≤ c₃)
     (hbounds : ∀ x ∈ D, c₁ * lpNorm ℝ 2 x ^ 2 ≤ V x ∧ V x ≤ c₂ * lpNorm ℝ 2 x ^ 2)
     (hdecay : ∀ x ∈ D, lieDeriv V f x ≤ -c₃ * lpNorm ℝ 2 x ^ 2) {t₀ t₁ : ℝ}
-    {x : ℝ → Fin n → ℝ} (hx : s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁))
+    {x : ℝ → Fin n → ℝ} (hx : (autonomousTI f).IsTrajectoryOn x (Icc t₀ t₁))
     (hxD : ∀ t ∈ Icc t₀ t₁, x t ∈ D) :
     ∀ t ∈ Icc t₀ t₁, lpNorm ℝ 2 (x t) ≤
       √(c₂ / c₁) * Real.exp (-(c₃ / (2 * c₂)) * (t - t₀)) * lpNorm ℝ 2 (x t₀) := by
@@ -551,7 +554,8 @@ theorem lpNorm_two_le_of_lyapunov_decay (hF : ∀ t x, s.F t x () = f x) (hD : I
       (.of_forall fun τ hτ => (hVd τ hτ).comp (τ, x τ) differentiableAt_snd)
       (.of_forall fun τ hτ => ?_) t ht
     have hτD := hxD τ (Ioo_subset_Icc_self hτ)
-    rw [ContinuousSystem.lieDerivative_eq_fderiv _ _ (hVd τ hτ), hF]
+    rw [ContinuousSystem.lieDerivative_eq_fderiv _ (hVd τ hτ),
+      ContinuousSystem.vectorField_autonomousTI]
     calc lieDeriv V f (x τ) ≤ -c₃ * lpNorm ℝ 2 (x τ) ^ 2 := hdecay _ hτD
       _ = -(c₃ / c₂) * (c₂ * lpNorm ℝ 2 (x τ) ^ 2) := by field_simp
       _ ≤ -(c₃ / c₂) * V (x τ) :=
@@ -626,13 +630,13 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $V(x(t)) \le e^{-(c_3/c_2)(t - t_0)} V(x(t_0))$, and the quadratic bounds turn this into
     $\lVert x(t)\rVert_2 \le \sqrt{c_2/c_1}\, e^{-(c_3/(2c_2))(t - t_0)}\lVert x(t_0)\rVert_2$
     (\cref{thm:lpNorm-two-le-of-lyapunov-decay}). -/)]
-theorem locallyExponentiallyStable_of_quadratic_bounds (hF : ∀ t x, s.F t x () = f x)
+theorem locallyExponentiallyStable_of_quadratic_bounds
     (hD : IsOpen D) (h0 : (0 : Fin n → ℝ) ∈ D) (hV : ContDiffOn ℝ 1 V D) {c₁ c₂ c₃ : ℝ}
     (hc₁ : 0 < c₁) (hc₂ : 0 < c₂) (hc₃ : 0 < c₃)
     (hbounds : ∀ x ∈ D, c₁ * lpNorm ℝ 2 x ^ 2 ≤ V x ∧ V x ≤ c₂ * lpNorm ℝ 2 x ^ 2)
     (hdecay : ∀ x ∈ D, lieDeriv V f x ≤ -c₃ * lpNorm ℝ 2 x ^ 2) :
-    s.LocallyExponentiallyStable 0 := by
-  obtain ⟨Ω, hΩ, -, hΩD, hΩinv⟩ := exists_isCompact_isForwardInvariant_nhds hF hD h0 hV
+    (autonomousTI f).LocallyExponentiallyStable 0 := by
+  obtain ⟨Ω, hΩ, -, hΩD, hΩinv⟩ := exists_isCompact_isForwardInvariant_nhds hD h0 hV
     (isPositiveDefiniteOn_of_quadratic_bounds hV h0 hc₁ hbounds)
     fun x hx => (hdecay x hx).trans (by nlinarith [sq_nonneg (lpNorm ℝ 2 x)])
   obtain ⟨c, hc, hcΩ⟩ := Metric.mem_nhds_iff.1 hΩ
@@ -641,7 +645,7 @@ theorem locallyExponentiallyStable_of_quadratic_bounds (hF : ∀ t x, s.F t x ()
   refine ⟨c, hc, k, hk, c₃ / (2 * c₂), by positivity, fun t₀ _ t₁ x hx _ hx₀ t ht => ?_⟩
   have hxΩ := hΩinv t₀ t₁ x hx (hcΩ (mem_ball_iff_norm.2 hx₀))
   simpa only [sub_zero] using hnorm _ _ _ (Real.exp_pos _).le
-    (lpNorm_two_le_of_lyapunov_decay hF hD hV hc₁ hc₂ hc₃.le hbounds hdecay hx
+    (lpNorm_two_le_of_lyapunov_decay hD hV hc₁ hc₂ hc₃.le hbounds hdecay hx
       (fun τ hτ => hΩD (hxΩ τ hτ)) t ht)
 
 /-- Under the hypotheses of Lyapunov's exponential stability theorem, every solution starting in
@@ -667,19 +671,19 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (proof := /-- As in \cref{thm:locallyExponentiallyStable-of-quadratic-bounds}: take for $U$ a
     neighbourhood that solutions do not leave, and compare $V(x(t))$ with
     $e^{-(c_3/c_2)t}V(x(0))$. -/)]
-theorem exists_nhds_lpNorm_two_le_of_quadratic_bounds (hF : ∀ t x, s.F t x () = f x)
+theorem exists_nhds_lpNorm_two_le_of_quadratic_bounds
     (hD : IsOpen D) (h0 : (0 : Fin n → ℝ) ∈ D) (hV : ContDiffOn ℝ 1 V D) {c₁ c₂ c₃ : ℝ}
     (hc₁ : 0 < c₁) (hc₂ : 0 < c₂) (hc₃ : 0 < c₃)
     (hbounds : ∀ x ∈ D, c₁ * lpNorm ℝ 2 x ^ 2 ≤ V x ∧ V x ≤ c₂ * lpNorm ℝ 2 x ^ 2)
     (hdecay : ∀ x ∈ D, lieDeriv V f x ≤ -c₃ * lpNorm ℝ 2 x ^ 2) :
-    ∃ U ∈ 𝓝 (0 : Fin n → ℝ), ∀ x, s.IsTrajectoryOn (fun _ => ()) x (Ici 0) → x 0 ∈ U →
+    ∃ U ∈ 𝓝 (0 : Fin n → ℝ), ∀ x, (autonomousTI f).IsTrajectoryOn x (Ici 0) → x 0 ∈ U →
       ∀ t, 0 ≤ t → lpNorm ℝ 2 (x t) ≤
         √(c₂ / c₁) * Real.exp (-(c₃ / (2 * c₂)) * t) * lpNorm ℝ 2 (x 0) := by
-  obtain ⟨Ω, hΩ, -, hΩD, hΩinv⟩ := exists_isCompact_isForwardInvariant_nhds hF hD h0 hV
+  obtain ⟨Ω, hΩ, -, hΩD, hΩinv⟩ := exists_isCompact_isForwardInvariant_nhds hD h0 hV
     (isPositiveDefiniteOn_of_quadratic_bounds hV h0 hc₁ hbounds)
     fun x hx => (hdecay x hx).trans (by nlinarith [sq_nonneg (lpNorm ℝ 2 x)])
   refine ⟨Ω, hΩ, fun x hx hx₀ t ht => ?_⟩
-  simpa only [sub_zero] using lpNorm_two_le_of_lyapunov_decay hF hD hV hc₁ hc₂ hc₃.le hbounds
+  simpa only [sub_zero] using lpNorm_two_le_of_lyapunov_decay hD hV hc₁ hc₂ hc₃.le hbounds
     hdecay (hx.mono Icc_subset_Ici_self)
     (fun τ hτ => hΩD (hx.mapsTo_of_isForwardInvariant hΩinv hx₀ hτ.1)) t ⟨ht, le_rfl⟩
 
@@ -703,15 +707,15 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)
   (proof := /-- With $D = \mathbb{R}^n$ no solution can leave $D$, and
     \cref{thm:lpNorm-two-le-of-lyapunov-decay} applies from every $x(0)$. -/)]
-theorem lpNorm_two_le_of_quadratic_bounds_univ (hF : ∀ t x, s.F t x () = f x)
+theorem lpNorm_two_le_of_quadratic_bounds_univ
     (hV : ContDiff ℝ 1 V) {c₁ c₂ c₃ : ℝ} (hc₁ : 0 < c₁) (hc₂ : 0 < c₂) (hc₃ : 0 < c₃)
     (hbounds : ∀ x, c₁ * lpNorm ℝ 2 x ^ 2 ≤ V x ∧ V x ≤ c₂ * lpNorm ℝ 2 x ^ 2)
     (hdecay : ∀ x, lieDeriv V f x ≤ -c₃ * lpNorm ℝ 2 x ^ 2) {x : ℝ → Fin n → ℝ}
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0)) :
+    (hx : (autonomousTI f).IsTrajectoryOn x (Ici 0)) :
     ∀ t, 0 ≤ t → lpNorm ℝ 2 (x t) ≤
       √(c₂ / c₁) * Real.exp (-(c₃ / (2 * c₂)) * t) * lpNorm ℝ 2 (x 0) := by
   intro t ht
-  simpa only [sub_zero] using lpNorm_two_le_of_lyapunov_decay hF isOpen_univ hV.contDiffOn hc₁ hc₂
+  simpa only [sub_zero] using lpNorm_two_le_of_lyapunov_decay isOpen_univ hV.contDiffOn hc₁ hc₂
     hc₃.le (fun x _ => hbounds x) (fun x _ => hdecay x) (hx.mono Icc_subset_Ici_self)
     (fun _ _ => mem_univ _) t ⟨ht, le_rfl⟩
 
@@ -732,16 +736,16 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)
   (proof := /-- The bound of \cref{thm:lpNorm-two-le-of-lyapunov-decay} on all of $\mathbb{R}^n$
     gives the rate $c_3/(2c_2)$. -/)]
-theorem globallyExponentiallyStable_of_quadratic_bounds (hF : ∀ t x, s.F t x () = f x)
+theorem globallyExponentiallyStable_of_quadratic_bounds
     (hV : ContDiff ℝ 1 V) {c₁ c₂ c₃ : ℝ} (hc₁ : 0 < c₁) (hc₂ : 0 < c₂) (hc₃ : 0 < c₃)
     (hbounds : ∀ x, c₁ * lpNorm ℝ 2 x ^ 2 ≤ V x ∧ V x ≤ c₂ * lpNorm ℝ 2 x ^ 2)
     (hdecay : ∀ x, lieDeriv V f x ≤ -c₃ * lpNorm ℝ 2 x ^ 2) :
-    s.GloballyExponentiallyStable 0 := by
+    (autonomousTI f).GloballyExponentiallyStable 0 := by
   obtain ⟨k, hk, hnorm⟩ := exists_norm_le_mul_exp_of_lpNorm_two_le (n := n)
     (Real.sqrt_pos.2 (div_pos hc₂ hc₁))
   refine ⟨k, hk, c₃ / (2 * c₂), by positivity, fun t₀ _ t₁ x hx _ t ht => ?_⟩
   simpa only [sub_zero] using hnorm _ _ _ (Real.exp_pos _).le
-    (lpNorm_two_le_of_lyapunov_decay hF isOpen_univ hV.contDiffOn hc₁ hc₂ hc₃.le
+    (lpNorm_two_le_of_lyapunov_decay isOpen_univ hV.contDiffOn hc₁ hc₂ hc₃.le
       (fun x _ => hbounds x) (fun x _ => hdecay x) hx (fun _ _ => mem_univ _) t ht)
 
 /-- If the quadratic bounds of Lyapunov's exponential stability theorem hold on `ℝⁿ` and `f` is
@@ -761,11 +765,11 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)
   (proof := /-- Sublevel sets of $V$ are compact by the quadratic bound; apply
     \cref{thm:isForwardComplete-of-hasCompactSublevelsOn}. -/)]
-theorem isForwardComplete_of_quadratic_bounds (hF : ∀ t x, s.F t x () = f x)
+theorem isForwardComplete_of_quadratic_bounds
     (hf : LocallyLipschitz f) (hV : ContDiff ℝ 1 V) {c₁ : ℝ} (hc₁ : 0 < c₁)
     (hbound : ∀ x, c₁ * lpNorm ℝ 2 x ^ 2 ≤ V x) (hVdot : ∀ x, lieDeriv V f x ≤ 0) :
-    s.IsForwardComplete (fun _ => ()) := by
-  refine isForwardComplete_of_hasCompactSublevelsOn hF hf hV hVdot fun b => ?_
+    (autonomousTI f).IsForwardComplete := by
+  refine isForwardComplete_of_hasCompactSublevelsOn hf hV hVdot fun b => ?_
   refine ((lpNorm ℝ 2).isCompact_le √(b / c₁)).of_isClosed_subset
     (isClosed_univ.inter (isClosed_le hV.continuous continuous_const)) fun x hx => ?_
   exact Real.le_sqrt_of_sq_le ((le_div_iff₀' hc₁).2 ((hbound x).trans hx.2))
@@ -796,29 +800,31 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $\{x \in \Omega : \dot V(x) = 0\}$ (\cref{ctds:thm:invariance-principle}). A solution from a
     point $p$ of this invariant set exists for all $t \ge 0$, because $\Omega$ is compact, and
     stays in $\{\dot V = 0\}$; by hypothesis it is $0$, so $p = 0$. -/)]
-theorem tendsto_zero_of_lasalle (hF : ∀ t x, s.F t x () = f x) (hD : IsOpen D)
+theorem tendsto_zero_of_lasalle (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f) (hV : ContDiffOn ℝ 1 V D) (hVdot : ∀ x ∈ D, lieDeriv V f x ≤ 0)
-    (hZ : ∀ x, s.IsTrajectoryOn (fun _ => ()) x (Ici 0) → MapsTo x (Ici 0) D →
+    (hZ : ∀ x, (autonomousTI f).IsTrajectoryOn x (Ici 0) → MapsTo x (Ici 0) D →
       (∀ t, 0 ≤ t → lieDeriv V f (x t) = 0) → ∀ t, 0 ≤ t → x t = 0)
     {Ω : Set (Fin n → ℝ)} (hΩ : IsCompact Ω) (hΩD : Ω ⊆ D)
-    (hΩinv : s.IsForwardInvariantWithin (fun _ => ()) D Ω) {t₀ : ℝ} {x : ℝ → Fin n → ℝ}
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici t₀)) (hx₀ : x t₀ ∈ Ω) :
+    (hΩinv : (autonomousTI f).IsForwardInvariantWithin D Ω) {t₀ : ℝ} {x : ℝ → Fin n → ℝ}
+    (hx : (autonomousTI f).IsTrajectoryOn x (Ici t₀)) (hx₀ : x t₀ ∈ Ω) :
     Tendsto x atTop (𝓝 0) := by
-  have hinv : s.IsForwardInvariant (fun _ => ()) Ω := hΩinv.isForwardInvariant hD hΩ.isClosed hΩD
+  have hinv : (autonomousTI f).IsForwardInvariant Ω :=
+    hΩinv.isForwardInvariant hD hΩ.isClosed hΩD
   -- the only invariant subset of `{V̇ = 0}` in `Ω` is `{0}`
-  have hN : ∀ N ⊆ {y ∈ Ω | fderiv ℝ V y (f y) = 0}, s.IsForwardInvariant (fun _ => ()) N →
+  have hN : ∀ N ⊆ {y ∈ Ω | fderiv ℝ V y (f y) = 0}, (autonomousTI f).IsForwardInvariant N →
       N ⊆ {0} := by
     intro N hNΩ hNinv p hp
-    obtain ⟨y, hy, rfl⟩ := (s.isForwardCompleteOn_of_mapsTo_isCompact hF hD hf hΩ hΩD subset_rfl
-      fun t₁ y hy hy₀ _ => hinv 0 t₁ y hy hy₀).exists_isTrajectoryOn (hNΩ hp).1
+    obtain ⟨y, hy, rfl⟩ := (ContinuousSystem.isForwardCompleteOn_of_mapsTo_isCompact hD hf hΩ hΩD
+      subset_rfl fun t₁ y hy hy₀ _ => hinv 0 t₁ y hy hy₀).exists_isTrajectoryOn (hNΩ hp).1
     have hyN := hy.mapsTo_of_isForwardInvariant hNinv hp
     exact hZ y hy (fun t ht => hΩD (hNΩ (hyN ht)).1) (fun t ht => (hNΩ (hyN ht)).2) 0 le_rfl
   -- shift the initial time to `0`
-  have hy : s.IsTrajectoryOn (fun _ => ()) (fun t => x (t + t₀)) (Ici 0) :=
-    hx.comp_add_of_mapsTo (s.F_eq_of_timeInvariant hF) t₀ fun t ht => by
+  have hy : (autonomousTI f).IsTrajectoryOn (fun t => x (t + t₀)) (Ici 0) :=
+    hx.comp_add_of_mapsTo (ContinuousSystem.isTimeInvariant_autonomousTI f) t₀ fun t ht => by
       simpa using ht
-  obtain ⟨b, hb⟩ := s.krasovskii_lasalle hF hD hf hΩD
-    (s.trajectories_bounded_of_isForwardInvariant hΩ.isBounded hinv) hΩ.isClosed hinv hV
+  obtain ⟨b, hb⟩ := ContinuousSystem.krasovskii_lasalle hD hf hΩD
+    (ContinuousSystem.trajectories_bounded_of_isForwardInvariant hΩ.isBounded hinv)
+    hΩ.isClosed hinv hV
     (fun y hy => hVdot y (hΩD hy)) hy (by simpa using hx₀)
   have hlim : Tendsto (fun t => x (t + t₀)) atTop (𝓝 0) := by
     rw [← nhdsSet_singleton]
@@ -846,20 +852,20 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     to the compact set $\Omega$
     (\cref{thm:continuousSystem-isForwardCompleteOn-of-mapsTo-isCompact}), and every such solution
     converges to the origin by \cref{thm:tendsto-zero-of-lasalle}. -/)]
-theorem subset_regionOfAttraction_of_lasalle (hF : ∀ t x, s.F t x () = f x) (hD : IsOpen D)
+theorem subset_regionOfAttraction_of_lasalle (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f) (hV : ContDiffOn ℝ 1 V D) (hVdot : ∀ x ∈ D, lieDeriv V f x ≤ 0)
-    (hZ : ∀ x, s.IsTrajectoryOn (fun _ => ()) x (Ici 0) → MapsTo x (Ici 0) D →
+    (hZ : ∀ x, (autonomousTI f).IsTrajectoryOn x (Ici 0) → MapsTo x (Ici 0) D →
       (∀ t, 0 ≤ t → lieDeriv V f (x t) = 0) → ∀ t, 0 ≤ t → x t = 0)
     {Ω : Set (Fin n → ℝ)} (hΩ : IsCompact Ω) (hΩD : Ω ⊆ D)
-    (hΩinv : s.IsForwardInvariantWithin (fun _ => ()) D Ω) :
-    Ω ⊆ s.regionOfAttraction D 0 := by
+    (hΩinv : (autonomousTI f).IsForwardInvariantWithin D Ω) :
+    Ω ⊆ (autonomousTI f).regionOfAttraction D 0 := by
   rw [ContinuousSystem.regionOfAttraction_eq]
   refine fun x₀ hx₀ => ⟨hΩD hx₀, fun t₀ _ => ⟨?_, ?_⟩⟩
-  · refine s.isForwardCompleteOn_of_mapsTo_isCompact hF hD hf hΩ hΩD
+  · refine ContinuousSystem.isForwardCompleteOn_of_mapsTo_isCompact hD hf hΩ hΩD
       (singleton_subset_iff.2 hx₀) fun t₁ x hx hxx₀ hxD => ?_
     exact hΩinv t₀ t₁ x hx (mem_singleton_iff.1 hxx₀ ▸ hx₀) hxD
   · rintro x hx rfl
-    exact tendsto_zero_of_lasalle hF hD hf hV hVdot hZ hΩ hΩD hΩinv hx hx₀
+    exact tendsto_zero_of_lasalle hD hf hV hVdot hZ hΩ hΩD hΩinv hx hx₀
 
 /-- LaSalle's invariance principle, part (i): if `V` is positive definite on `D` with `V̇ ≤ 0`, and
 no trajectory other than `x ≡ 0` stays in `{V̇ = 0}` for all `t ≥ 0`, the origin is asymptotically
@@ -884,19 +890,19 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (proof := /-- The origin is stable by \cref{thm:stable-of-lieDeriv-nonpos}. A small sublevel set
     of $V$ is a compact forward invariant neighbourhood of the origin, and lies in the region of
     attraction by \cref{thm:subset-regionOfAttraction-of-lasalle}. -/)]
-theorem locallyAsymptoticallyStable_of_lasalle (hF : ∀ t x, s.F t x () = f x) (hD : IsOpen D)
+theorem locallyAsymptoticallyStable_of_lasalle (hD : IsOpen D)
     (h0 : (0 : Fin n → ℝ) ∈ D) (hf : LocallyLipschitzOn D f) (hV : ContDiffOn ℝ 1 V D)
     (hVpd : IsPositiveDefiniteOn V 0 D) (hVdot : ∀ x ∈ D, lieDeriv V f x ≤ 0)
-    (hZ : ∀ x, s.IsTrajectoryOn (fun _ => ()) x (Ici 0) → MapsTo x (Ici 0) D →
+    (hZ : ∀ x, (autonomousTI f).IsTrajectoryOn x (Ici 0) → MapsTo x (Ici 0) D →
       (∀ t, 0 ≤ t → lieDeriv V f (x t) = 0) → ∀ t, 0 ≤ t → x t = 0) :
-    s.LocallyAsymptoticallyStable 0 := by
-  obtain ⟨Ω, hΩ, hΩc, hΩD, hΩinv⟩ := exists_isCompact_isForwardInvariant_nhds hF hD h0 hV hVpd hVdot
+    (autonomousTI f).LocallyAsymptoticallyStable 0 := by
+  obtain ⟨Ω, hΩ, hΩc, hΩD, hΩinv⟩ := exists_isCompact_isForwardInvariant_nhds hD h0 hV hVpd hVdot
   obtain ⟨c, hc, hcΩ⟩ := Metric.mem_nhds_iff.1 hΩ
-  refine ⟨stable_of_lieDeriv_nonpos hF hD h0 hf hV hVpd.2.1 hVpd.2.2 hVdot,
+  refine ⟨stable_of_lieDeriv_nonpos hD h0 hf hV hVpd.2.1 hVpd.2.2 hVdot,
     fun t₀ _ => ⟨c, hc, ?_, fun x hx _ hx₀ => ?_⟩⟩
-  · exact s.isForwardCompleteOn_of_mapsTo_isCompact hF hD hf hΩc hΩD
+  · exact ContinuousSystem.isForwardCompleteOn_of_mapsTo_isCompact hD hf hΩc hΩD
       (inter_subset_left.trans hcΩ) fun t₁ x hx hx₀ _ => hΩinv t₀ t₁ x hx (hcΩ hx₀.1)
-  · exact tendsto_zero_of_lasalle hF hD hf hV hVdot hZ hΩc hΩD hΩinv.isForwardInvariantWithin hx
+  · exact tendsto_zero_of_lasalle hD hf hV hVdot hZ hΩc hΩD hΩinv.isForwardInvariantWithin hx
       (hcΩ (mem_ball_iff_norm.2 hx₀))
 
 /-- LaSalle's invariance principle, part (iii): under the hypotheses of part (i) with `D = ℝⁿ`, if
@@ -919,25 +925,25 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     (\cref{lem:isForwardInvariantWithin-sublevel}). Hence the system is forward complete
     (\cref{thm:isForwardComplete-of-hasCompactSublevelsOn}); every $x_0$ lies in one of these
     sets, so \cref{thm:tendsto-zero-of-lasalle} applies from every $x_0$. -/)]
-theorem globallyAsymptoticallyStable_of_lasalle (hF : ∀ t x, s.F t x () = f x)
+theorem globallyAsymptoticallyStable_of_lasalle
     (hf : LocallyLipschitz f) (hV : ContDiff ℝ 1 V) (hVpd : IsPositiveDefiniteOn V 0 univ)
     (hVdot : ∀ x, lieDeriv V f x ≤ 0)
-    (hZ : ∀ x, s.IsTrajectoryOn (fun _ => ()) x (Ici 0) →
+    (hZ : ∀ x, (autonomousTI f).IsTrajectoryOn x (Ici 0) →
       (∀ t, 0 ≤ t → lieDeriv V f (x t) = 0) → ∀ t, 0 ≤ t → x t = 0)
     (hVru : IsRadiallyUnbounded V) :
-    s.GloballyAsymptoticallyStable 0 := by
+    (autonomousTI f).GloballyAsymptoticallyStable 0 := by
   have hS : HasCompactSublevelsOn V univ := fun b => by
     obtain ⟨R, hR⟩ := hVru (b + 1)
     refine ((lpNorm ℝ 2).isCompact_le R).of_isClosed_subset
       (isClosed_univ.inter (isClosed_le hV.continuous continuous_const)) fun x hx => ?_
     by_contra h
     linarith [hR x (lt_of_not_ge h).le, hx.2]
-  refine ⟨stable_of_lieDeriv_nonpos hF isOpen_univ (mem_univ _) hf.locallyLipschitzOn hV.contDiffOn
+  refine ⟨stable_of_lieDeriv_nonpos isOpen_univ (mem_univ _) hf.locallyLipschitzOn hV.contDiffOn
     hVpd.2.1 hVpd.2.2 fun x _ => hVdot x, fun t₀ _ =>
-      ⟨isForwardComplete_of_hasCompactSublevelsOn hF hf hV hVdot hS t₀, fun x hx _ => ?_⟩⟩
-  exact tendsto_zero_of_lasalle hF isOpen_univ hf.locallyLipschitzOn hV.contDiffOn
+      ⟨isForwardComplete_of_hasCompactSublevelsOn hf hV hVdot hS t₀, fun x hx _ => ?_⟩⟩
+  exact tendsto_zero_of_lasalle isOpen_univ hf.locallyLipschitzOn hV.contDiffOn
     (fun x _ => hVdot x) (fun x hx _ => hZ x hx) (hS (V (x t₀))) (subset_univ _)
-    (isForwardInvariantWithin_sublevel hF isOpen_univ hV.contDiffOn (fun x _ => hVdot x) _) hx
+    (isForwardInvariantWithin_sublevel isOpen_univ hV.contDiffOn (fun x _ => hVdot x) _) hx
     ⟨mem_univ _, le_rfl⟩
 
 end Lyapunov
@@ -945,8 +951,6 @@ end Lyapunov
 /-! ## The stability hierarchy is strict -/
 
 section Hierarchy
-
-variable {Y : Type*}
 
 /-- The origin of `ẋ = -x³` is globally asymptotically stable.
 
@@ -963,9 +967,10 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)
   (proof := /-- $V(x) = x^2$ is positive definite with compact sublevel sets, and
     $\dot V(x) = -2x^4 < 0$ for $x \ne 0$ (\cref{ctds:thm:Lyapunov:gas}). -/)]
-lemma globallyAsymptoticallyStable_cubic {s : ContinuousSystem ℝ Unit Y}
-    (hF : ∀ t x, s.F t x () = -x ^ 3) : s.GloballyAsymptoticallyStable 0 := by
-  refine s.globallyAsymptoticallyStable_of_lyapunov (f := fun x => -x ^ 3) (V := fun x => x ^ 2) hF
+lemma globallyAsymptoticallyStable_cubic :
+    (autonomousTI fun x : ℝ => -x ^ 3).GloballyAsymptoticallyStable 0 := by
+  refine ContinuousSystem.globallyAsymptoticallyStable_of_lyapunov (f := fun x : ℝ => -x ^ 3)
+    (V := fun x => x ^ 2)
     (ContDiff.locallyLipschitz (𝕂 := ℝ) (by fun_prop)) (by fun_prop)
     ⟨by fun_prop, by simp, fun x _ hx => by positivity⟩ (fun x hx => ?_) fun b => ?_
   · have h4 : 0 < x ^ 4 := by positivity
@@ -1006,8 +1011,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)
   (proof := /-- The solution $x_0/\sqrt{1 + 2x_0^2 t}$ decays like $t^{-1/2}$, which no bound
     $k e^{-\gamma t}\lvert x_0\rvert$ with $\gamma > 0$ dominates for large $t$. -/)]
-lemma not_locallyExponentiallyStable_cubic {s : ContinuousSystem ℝ Unit Y}
-    (hF : ∀ t x, s.F t x () = -x ^ 3) : ¬ s.LocallyExponentiallyStable 0 := by
+lemma not_locallyExponentiallyStable_cubic :
+    ¬ (autonomousTI fun x : ℝ => -x ^ 3).LocallyExponentiallyStable 0 := by
   rintro ⟨c, hc, k, hk, γ, hγ, h⟩
   set a : ℝ := min (c / 2) (√γ / 2)
   have ha : 0 < a := lt_min (by positivity) (by positivity)
@@ -1016,11 +1021,12 @@ lemma not_locallyExponentiallyStable_cubic {s : ContinuousSystem ℝ Unit Y}
     have h1 : a ≤ √γ / 2 := min_le_right _ _
     nlinarith [Real.sqrt_nonneg γ, Real.sq_sqrt hγ.le]
   set x : ℝ → ℝ := fun t => a / √(1 + 2 * a ^ 2 * t)
-  have hx : ∀ t, s.IsTrajectoryOn (fun _ => ()) x (Icc 0 t) := fun t =>
-    (s.isTrajectoryOn_iff_isIntegralCurveOn_of_continuous
-      (s.continuous_uncurry_vectorField_of_timeInvariant (f := fun x => -x ^ 3) hF (by fun_prop))
+  have hx : ∀ t, (autonomousTI fun x : ℝ => -x ^ 3).IsTrajectoryOn x (Icc 0 t) := fun t =>
+    (ContinuousSystem.isTrajectoryOn_iff_isIntegralCurveOn_of_continuous
+      (ContinuousSystem.continuous_uncurry_vectorField_of_autonomousTI (f := fun x : ℝ => -x ^ 3)
+        (by fun_prop))
       ordConnected_Icc).2 fun τ hτ => by
-        simpa only [ContinuousSystem.vectorField_apply, hF] using
+        simpa only [ContinuousSystem.vectorField_apply, ContinuousSystem.autonomousTI_F] using
           (hasDerivAt_cubic_sol a τ hτ.1).hasDerivWithinAt
   have hx0 : x 0 = a := by simp [x]
   -- `e^{-(γ - a²)t} → 0`, so eventually it is below `1/k`.
@@ -1071,14 +1077,17 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 lemma stable_rotation
     {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U] {sys : ContinuousLTI (Fin 2) U Y ℝ}
     (hA : sys.A = !![0, 1; -1, 0]) :
-    sys.zeroInput.Stable 0 := by
+    (sys.forcedBy 0).Stable 0 := by
   have hV : ∀ x : Fin 2 → ℝ, HasFDerivAt (fun y : Fin 2 → ℝ => y 0 ^ 2 + y 1 ^ 2)
       ((2 * x 0) • ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin 2 => ℝ) 0 +
         (2 * x 1) • ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin 2 => ℝ) 1) x := fun x => by
     simpa [Pi.add_def] using
       ((hasFDerivAt_apply (𝕜 := ℝ) 0 x).pow 2).add ((hasFDerivAt_apply (𝕜 := ℝ) 1 x).pow 2)
+  have hs : sys.forcedBy 0 = autonomousTI fun y => !![(0 : ℝ), 1; -1, 0] *ᵥ y :=
+    ContinuousSystem.eq_autonomousTI_iff.2 fun t x => by simp [hA]
+  rw [hs]
   refine stable_of_lieDeriv_nonpos (f := fun y => !![(0 : ℝ), 1; -1, 0] *ᵥ y)
-    (V := fun y => y 0 ^ 2 + y 1 ^ 2) (fun t x => by simp [hA]) isOpen_univ (mem_univ _)
+    (V := fun y => y 0 ^ 2 + y 1 ^ 2) isOpen_univ (mem_univ _)
     (Matrix.toCLM !![(0 : ℝ), 1; -1, 0]).lipschitzWith.locallyLipschitz.locallyLipschitzOn
     (by fun_prop) (by simp) (fun x _ hx => ?_) fun x _ => ?_
   · by_contra h
@@ -1111,7 +1120,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 lemma not_locallyAsymptoticallyStable_rotation
     {U Y : Type*} [Fintype U] [Fintype Y] [DecidableEq U] {sys : ContinuousLTI (Fin 2) U Y ℝ}
     (hA : sys.A = !![0, 1; -1, 0]) :
-    ¬ sys.zeroInput.LocallyAsymptoticallyStable 0 := by
+    ¬ (sys.forcedBy 0).LocallyAsymptoticallyStable 0 := by
   rw [ContinuousLTI.locallyAsymptoticallyStable_iff_isHurwitz, hA, isHurwitz_fin_two_iff]
   simp
 

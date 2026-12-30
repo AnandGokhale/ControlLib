@@ -592,7 +592,7 @@ private theorem ae_wDisagreement_mul_le [Nonempty ι] [Nonempty κ]
     (hcond : ∀ i t x, ((lpNorm ℝ 2).weighted hQ).logNorm (J i t x) ≤
       algebraicConnectivity (laplacianOf a) - c)
     {X : ℝ → ι × κ → ℝ} {T : ℝ}
-    (hX : (ode (diffusiveField a F)).IsTrajectoryOn (fun _ ↦ ()) X (Icc 0 T)) :
+    (hX : (ContinuousSystem.autonomousTV (diffusiveField a F)).IsTrajectoryOn X (Icc 0 T)) :
     ∀ᵐ s, s ∈ Ioo 0 T → ∀ d, HasDerivAt (fun r ↦ wDisagreement Q (X r)) d s →
       wDisagreement Q (X s) * d ≤ -c * wDisagreement Q (X s) ^ 2 +
         heterogeneity Q F s ((Fintype.card ι : ℝ)⁻¹ • ∑ j, node (X s) j) *
@@ -601,8 +601,9 @@ private theorem ae_wDisagreement_mul_le [Nonempty ι] [Nonempty κ]
   set p := wDisagreement (ι := ι) Q
   have hsq : ∀ s, p (X s) ^ 2 = (K *ᵥ X s) ⬝ᵥ (K *ᵥ X s) := fun s => wDisagreement_sq Q (X s)
   filter_upwards [hX.ae_hasDerivAt] with s hXs hs d hd
-  have hXs' : HasDerivAt X (diffusiveField a F s (X s)) s :=
-    hXs (by rw [interior_Icc]; exact hs)
+  have hXs' : HasDerivAt X (diffusiveField a F s (X s)) s := by
+    simpa only [ContinuousSystem.vectorField_autonomousTV] using
+      hXs (by rw [interior_Icc]; exact hs)
   have hy : HasDerivAt (fun r ↦ K *ᵥ X r) (K *ᵥ diffusiveField a F s (X s)) s :=
     K.toCLM.hasFDerivAt.comp_hasDerivAt s hXs'
   have hg : HasDerivAt (fun r ↦ p (X r) ^ 2)
@@ -662,7 +663,7 @@ theorem diffusive_diniDerivRight_le
     (hcond : ∀ i t x, ((lpNorm ℝ 2).weighted hQ).logNorm (J i t x) ≤
       algebraicConnectivity (laplacianOf a) - c)
     {X : ℝ → ι × κ → ℝ} {T : ℝ}
-    (hX : (ode (diffusiveField a F)).IsTrajectoryOn (fun _ ↦ ()) X (Icc 0 T)) :
+    (hX : (ContinuousSystem.autonomousTV (diffusiveField a F)).IsTrajectoryOn X (Icc 0 T)) :
     ∀ t ∈ Ico 0 T, D⁺ (fun τ ↦ wDisagreement Q (X τ)) t ≤
       ((-c * wDisagreement Q (X t) +
         heterogeneity Q F t ((Fintype.card ι : ℝ)⁻¹ • ∑ j, node (X t) j) : ℝ) : EReal) := by
@@ -696,7 +697,8 @@ theorem diffusive_diniDerivRight_le
   have hLip : LipschitzWith ⟨C, hC0⟩ p := LipschitzWith.of_dist_le_mul fun x y => by
     rw [Real.dist_eq, dist_eq_norm]
     exact (abs_sub_map_le_sub p x y).trans (hC _)
-  have hXL := hX.locallyLipschitzOn ordConnected_Icc hfield
+  have hXL := hX.locallyLipschitzOn ordConnected_Icc
+    (by rw [ContinuousSystem.vectorField_autonomousTV]; exact hfield)
   have hmL : LocallyLipschitzOn (Ico 0 T) fun τ ↦ p (X τ) := fun τ hτ => by
     obtain ⟨K, U, hU, hK⟩ := (hXL.mono Ico_subset_Icc_self) hτ
     exact ⟨⟨C, hC0⟩ * K, U, hU, hLip.comp_lipschitzOnWith hK⟩
@@ -755,7 +757,7 @@ theorem diffusive_practicalSync
       algebraicConnectivity (laplacianOf a) - c)
     (hh : ∀ t u, heterogeneity Q F t u ≤ hmax)
     {X : ℝ → ι × κ → ℝ} {T : ℝ}
-    (hX : (ode (diffusiveField a F)).IsTrajectoryOn (fun _ ↦ ()) X (Icc 0 T)) :
+    (hX : (ContinuousSystem.autonomousTV (diffusiveField a F)).IsTrajectoryOn X (Icc 0 T)) :
     ∀ t ∈ Icc 0 T, wDisagreement Q (X t) ≤
       Real.exp (-c * t) * wDisagreement Q (X 0) + (1 - Real.exp (-c * t)) / c * hmax := by
   have : Nonempty ι := Fintype.card_pos_iff.1 (by omega)
@@ -963,22 +965,28 @@ theorem diffusive_identical_bound
     (hcond : ∀ t x, ((lpNorm ℝ 2).weighted hQ).logNorm (J₀ t x) ≤
       algebraicConnectivity (laplacianOf a) - c)
     {X : ℝ → ι × κ → ℝ} {T : ℝ}
-    (hX : (ode (diffusiveField a fun _ ↦ F₀)).IsTrajectoryOn (fun _ ↦ ()) X (Icc 0 T))
+    (hX : (ContinuousSystem.autonomousTV (diffusiveField a fun _ ↦ F₀)).IsTrajectoryOn X
+      (Icc 0 T))
     {t : ℝ}
     (ht : t ∈ Icc 0 T) :
     wDisagreement Q (X t) ≤ Real.exp (-c * t) * wDisagreement Q (X 0) := by
   have : Nonempty ι := Fintype.card_pos_iff.1 (by omega)
   have haff : ∀ t, ∀ w ∈ kernel (wDisagreement (ι := ι) Q),
-      (ode (diffusiveField a fun _ ↦ F₀)).vectorField (fun _ ↦ ()) t (0 + w) ∈
+      (ContinuousSystem.autonomousTV (diffusiveField a fun _ ↦ F₀)).vectorField t (0 + w) ∈
         kernel (wDisagreement (ι := ι) Q) := by
     intro t w hw
-    change diffusiveField a (fun _ ↦ F₀) t (0 + w) ∈ kernel (wDisagreement (ι := ι) Q)
-    rw [zero_add]
+    rw [ContinuousSystem.vectorField_autonomousTV, zero_add]
     rw [mem_kernel_wDisagreement_iff hQ] at hw ⊢
     exact diffusive_identical_invariant a F₀ t hw
-  have h := partialContraction (s := ode (diffusiveField a fun _ ↦ F₀)) (u := fun _ ↦ ())
-    (wDisagreement_ne_zero hQ hn)
-    (fun t x ↦ hasJacobianAt_diffusiveField (a := a) (fun _ ↦ hF) t x)
+  have hJac : ∀ t x, HasJacobianAt
+      ((ContinuousSystem.autonomousTV (diffusiveField a fun _ ↦ F₀)).vectorField t)
+      (diffusiveJac a (fun _ ↦ J₀) t x) x := by
+    intro t x
+    rw [ContinuousSystem.vectorField_autonomousTV]
+    exact hasJacobianAt_diffusiveField (fun _ ↦ hF) t x
+  have h := partialContraction
+    (s := ContinuousSystem.autonomousTV (diffusiveField a fun _ ↦ F₀))
+    (wDisagreement_ne_zero hQ hn) hJac
     (diffusive_semicontracting hn hQ fun _ ↦ hcond) (Submodule.zero_mem _) haff hX t ht
   simpa using h
 
@@ -1134,11 +1142,16 @@ theorem diffusive_forwardComplete
       algebraicConnectivity (laplacianOf a) - c)
     {t₀ : ℝ}
     (ht₀ : 0 ≤ t₀) :
-    (ode (diffusiveField a F)).IsForwardCompleteOn (fun _ ↦ ()) t₀ univ :=
+    (ContinuousSystem.autonomousTV (diffusiveField a F)).IsForwardCompleteOn t₀ univ := by
   -- the network field is continuous and one-sided Lipschitz in `‖(I_n ⊗ Q) ·‖₂`
-  ContinuousSystem.isForwardCompleteOn_univ_of_vectorNorm_oneSidedLipschitz_le
-    (s := ode (diffusiveField a F)) (continuous_diffusiveField hFc).continuousOn
-    continuousOn_const (fun t _ => oneSidedLipschitz_diffusiveField_le hQ hF hcond t) ht₀
+  have hosL := oneSidedLipschitz_diffusiveField_le (a := a) hQ hF hcond
+  rw [← ContinuousSystem.vectorField_autonomousTV (diffusiveField a F)] at hosL
+  exact ContinuousSystem.isForwardCompleteOn_univ_of_vectorNorm_oneSidedLipschitz_le
+    (s := ContinuousSystem.autonomousTV (diffusiveField a F))
+    (by
+      rw [ContinuousSystem.vectorField_autonomousTV]
+      exact (continuous_diffusiveField hFc).continuousOn)
+    continuousOn_const (fun t _ => hosL t) ht₀
 
 /-- Solutions of a diffusively-coupled network for all forward time: if `Q` is invertible, the
 node fields are continuous and the node Jacobians satisfy `μ_{2,Q}(Jᵢ(t, x)) ≤ λ₂(L) - c`, then
@@ -1170,7 +1183,7 @@ theorem diffusive_exists_isTrajectoryOn_Ici
     (ht₀ : 0 ≤ t₀)
     (X₀ : ι × κ → ℝ) :
     ∃ X : ℝ → ι × κ → ℝ,
-      (ode (diffusiveField a F)).IsTrajectoryOn (fun _ ↦ ()) X (Ici t₀) ∧ X t₀ = X₀ :=
+      (ContinuousSystem.autonomousTV (diffusiveField a F)).IsTrajectoryOn X (Ici t₀) ∧ X t₀ = X₀ :=
   (diffusive_forwardComplete hQ hF hFc hcond ht₀).exists_isTrajectoryOn (mem_univ X₀)
 
 /-- The disagreement inequality for all forward time: if `n ≥ 2`, `Q` is invertible, the node
@@ -1197,7 +1210,7 @@ theorem diffusive_diniDerivRight_le_Ici
     (hcond : ∀ i t x, ((lpNorm ℝ 2).weighted hQ).logNorm (J i t x) ≤
       algebraicConnectivity (laplacianOf a) - c)
     {X : ℝ → ι × κ → ℝ}
-    (hX : (ode (diffusiveField a F)).IsTrajectoryOn (fun _ ↦ ()) X (Ici 0))
+    (hX : (ContinuousSystem.autonomousTV (diffusiveField a F)).IsTrajectoryOn X (Ici 0))
     {t : ℝ}
     (ht : 0 ≤ t) :
     D⁺ (fun τ ↦ wDisagreement Q (X τ)) t ≤
@@ -1231,7 +1244,7 @@ theorem diffusive_practicalSync_Ici
       algebraicConnectivity (laplacianOf a) - c)
     (hh : ∀ t u, heterogeneity Q F t u ≤ hmax)
     {X : ℝ → ι × κ → ℝ}
-    (hX : (ode (diffusiveField a F)).IsTrajectoryOn (fun _ ↦ ()) X (Ici 0))
+    (hX : (ContinuousSystem.autonomousTV (diffusiveField a F)).IsTrajectoryOn X (Ici 0))
     {t : ℝ}
     (ht : 0 ≤ t) :
     wDisagreement Q (X t) ≤
@@ -1260,7 +1273,7 @@ theorem diffusive_identical_bound_Ici
     (hcond : ∀ t x, ((lpNorm ℝ 2).weighted hQ).logNorm (J₀ t x) ≤
       algebraicConnectivity (laplacianOf a) - c)
     {X : ℝ → ι × κ → ℝ}
-    (hX : (ode (diffusiveField a fun _ ↦ F₀)).IsTrajectoryOn (fun _ ↦ ()) X (Ici 0))
+    (hX : (ContinuousSystem.autonomousTV (diffusiveField a fun _ ↦ F₀)).IsTrajectoryOn X (Ici 0))
     {t : ℝ}
     (ht : 0 ≤ t) :
     wDisagreement Q (X t) ≤ Real.exp (-c * t) * wDisagreement Q (X 0) :=
@@ -1295,14 +1308,16 @@ theorem diffusive_eqOn_Ici
       algebraicConnectivity (laplacianOf a) - c)
     {t₀ : ℝ} {X Y : ℝ → ι × κ → ℝ}
     (ht₀ : 0 ≤ t₀)
-    (hX : (ode (diffusiveField a F)).IsTrajectoryOn (fun _ ↦ ()) X (Ici t₀))
-    (hY : (ode (diffusiveField a F)).IsTrajectoryOn (fun _ ↦ ()) Y (Ici t₀))
+    (hX : (ContinuousSystem.autonomousTV (diffusiveField a F)).IsTrajectoryOn X (Ici t₀))
+    (hY : (ContinuousSystem.autonomousTV (diffusiveField a F)).IsTrajectoryOn Y (Ici t₀))
     (h₀ : X t₀ = Y t₀) :
-    EqOn X Y (Ici t₀) :=
+    EqOn X Y (Ici t₀) := by
   -- the network field is one-sided Lipschitz in `‖(I_n ⊗ Q) ·‖₂`, with a constant bound
-  ContinuousSystem.IsTrajectoryOn.eqOn_Ici_of_vectorNorm_oneSidedLipschitz_le
-    (s := ode (diffusiveField a F)) continuousOn_const
-    (fun t _ => oneSidedLipschitz_diffusiveField_le hQ hF hcond t) ht₀ hX hY h₀
+  have hosL := oneSidedLipschitz_diffusiveField_le (a := a) hQ hF hcond
+  rw [← ContinuousSystem.vectorField_autonomousTV (diffusiveField a F)] at hosL
+  exact ContinuousSystem.IsTrajectoryOn.eqOn_Ici_of_vectorNorm_oneSidedLipschitz_le
+    (s := ContinuousSystem.autonomousTV (diffusiveField a F)) continuousOn_const
+    (fun t _ => hosL t) ht₀ hX hY h₀
 
 omit [DecidableEq ι] [Fintype κ] [DecidableEq κ] in
 /-- For symmetric weights the coupling cancels in the sum of the node fields. -/
@@ -1422,9 +1437,9 @@ theorem diffusive_blended
     (havg : ∀ t u, ((lpNorm ℝ 2).weighted hQ).logNorm
       ((Fintype.card ι : ℝ)⁻¹ • ∑ i, J i t u) ≤ -cavg)
     {X : ℝ → ι × κ → ℝ} {y : ℝ → κ → ℝ}
-    (hX : (ode (diffusiveField a F)).IsTrajectoryOn (fun _ ↦ ()) X (Ici 0))
-    (hy : (ode fun t u ↦ (Fintype.card ι : ℝ)⁻¹ • ∑ i, F i t u).IsTrajectoryOn (fun _ ↦ ()) y
-      (Ici 0))
+    (hX : (ContinuousSystem.autonomousTV (diffusiveField a F)).IsTrajectoryOn X (Ici 0))
+    (hy : (ContinuousSystem.autonomousTV fun t u ↦
+      (Fintype.card ι : ℝ)⁻¹ • ∑ i, F i t u).IsTrajectoryOn y (Ici 0))
     (i : ι) :
     ∀ ε > 0, ∃ T, ∀ t ≥ T, (lpNorm ℝ 2).weighted hQ (node (X t) i - y t) ≤
       (1 + ℓ / (Real.sqrt (Fintype.card ι) * cavg)) * hmax / c + ε := by
@@ -1495,8 +1510,10 @@ theorem diffusive_blended
     have hr0 : r ∈ interior (Ici (0 : ℝ)) := by
       rw [interior_Ici]
       exact hs.trans_lt hr.1
-    have hXr' : HasDerivAt X (diffusiveField a F r (X r)) r := hXr hr0
-    have hyr' : HasDerivAt y (n⁻¹ • ∑ j, F j r (y r)) r := hyr hr0
+    have hXr' : HasDerivAt X (diffusiveField a F r (X r)) r := by
+      simpa only [ContinuousSystem.vectorField_autonomousTV] using hXr hr0
+    have hyr' : HasDerivAt y (n⁻¹ • ∑ j, F j r (y r)) r := by
+      simpa only [ContinuousSystem.vectorField_autonomousTV] using hyr hr0
     have hxbr : HasDerivAt xbar (n⁻¹ • ∑ j, F j r (node (X r) j)) r := by
       have h := Pbar.hasFDerivAt.comp_hasDerivAt r hXr'
       rwa [show ⇑Pbar ∘ X = xbar from funext fun r => hP (X r), hP,

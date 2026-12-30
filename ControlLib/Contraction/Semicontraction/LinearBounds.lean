@@ -246,7 +246,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems*
   (statement := /-- For a seminorm $p$ on $\mathbb{R}^n$ with kernel $K$
     (\cref{ctds:sec:seminorms:kernel}) and $A \in \mathbb{R}^{n \times n}$ with
     $A K \subseteq K$, every trajectory (\cref{def:discreteSystem-isTrajectory}) of the
-    time-invariant system (\cref{def:discreteSystem-timeInvariant})
+    time-invariant system (\cref{def:discreteSystem-controlledTI})
     $x(k+1) = A x(k) + u(k)$ satisfies, for every $k \in \mathbb{N}$,
     \[ p(x(k)) \le \|A\|^k p(x(0)) + \sum_{s=0}^{k-1} \|A\|^{k-s-1} p(u(s)) \]
     (\cref{ctds:def:induced-norm:seminorm}).
@@ -261,14 +261,15 @@ theorem linear_dt_bound
     {A : Matrix ι ι ℝ}
     (hA : ∀ v ∈ kernel p, A *ᵥ v ∈ kernel p)
     {x u : ℕ → ι → ℝ}
-    (hx : (DiscreteSystem.timeInvariant (fun y w ↦ A *ᵥ y + w) (fun _ _ ↦ ())).IsTrajectory u x)
+    (hx : ((DiscreteSystem.controlledTI fun y w ↦ A *ᵥ y + w).forcedBy u).IsTrajectory x)
     (k : ℕ) :
     p (x k) ≤ inducedSeminorm p A ^ k * p (x 0) +
       ∑ s ∈ Finset.range k, inducedSeminorm p A ^ (k - s - 1) * p (u s) := by
   classical
   have hstep : ∀ n, p (x (n + 1)) ≤ inducedSeminorm p A * p (x n) + p (u n) := fun n => by
     have h := hx n
-    simp only [DiscreteSystem.vectorField_apply, DiscreteSystem.timeInvariant_F] at h
+    simp only [DiscreteSystem.vectorField_apply, DiscreteSystem.forcedBy_F,
+      DiscreteSystem.controlledTI_F] at h
     rw [h]
     exact (map_add_le_add p _ _).trans (by gcongr; exact le_inducedSeminorm_of_invariant hA _)
   refine (discrete_gronwall_pow_sum (p := fun n => p (x n)) (q := fun n => p (u n))
@@ -286,7 +287,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), equation (
     (\cref{ctds:sec:seminorms:kernel}), $A \in \mathbb{R}^{n \times n}$ with
     $A K \subseteq K$, a continuous input $u$ and $T \in \mathbb{R}$, every trajectory on
     $[0, T]$ (\cref{def:continuousSystem-isTrajectoryOn}) of the time-invariant system
-    (\cref{def:continuousSystem-timeInvariant}) $\dot x = A x + u(t)$ satisfies, for every
+    (\cref{def:continuousSystem-controlledTI}) $\dot x = A x + u(t)$ satisfies, for every
     $t$ with $0 \le t < T$,
     \[ D^{+} p(x(t)) \le \mu(A)\, p(x(t)) + p(u(t)) \]
     (\cref{ctds:def:induced-norm:log-seminorm}).
@@ -306,8 +307,8 @@ theorem linear_ct_diniDerivRight_le
     (hA : ∀ v ∈ kernel p, A *ᵥ v ∈ kernel p)
     {x u : ℝ → ι → ℝ} {T : ℝ}
     (hu : Continuous u)
-    (hx : (ContinuousSystem.timeInvariant (fun y w ↦ A *ᵥ y + w) (fun _ _ ↦ ())).IsTrajectoryOn
-      u x (Icc 0 T)) :
+    (hx : ((ContinuousSystem.controlledTI fun y w ↦ A *ᵥ y + w).forcedBy u).IsTrajectoryOn
+      x (Icc 0 T)) :
     ∀ t ∈ Ico 0 T, D⁺ (fun τ => p (x τ)) t ≤
       ((logSeminorm p A * p (x t) + p (u t) : ℝ) : EReal) := by
   intro t ht
@@ -328,7 +329,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), equation (
     (\cref{ctds:sec:seminorms:kernel}), $A \in \mathbb{R}^{n \times n}$ with
     $A K \subseteq K$, a continuous input $u$ and $T \in \mathbb{R}$, every trajectory on
     $[0, T]$ (\cref{def:continuousSystem-isTrajectoryOn}) of the time-invariant system
-    (\cref{def:continuousSystem-timeInvariant}) $\dot x = A x + u(t)$ satisfies, for every
+    (\cref{def:continuousSystem-controlledTI}) $\dot x = A x + u(t)$ satisfies, for every
     $t \in [0, T]$,
     \[ p(x(t)) \le e^{\mu(A) t} p(x(0)) + \int_0^t e^{(t - \tau) \mu(A)} p(u(\tau))\,
       \mathrm{d}\tau \]
@@ -346,8 +347,8 @@ theorem linear_ct_bound
     (hA : ∀ v ∈ kernel p, A *ᵥ v ∈ kernel p)
     {x u : ℝ → ι → ℝ} {T : ℝ}
     (hu : Continuous u)
-    (hx : (ContinuousSystem.timeInvariant (fun y w ↦ A *ᵥ y + w) (fun _ _ ↦ ())).IsTrajectoryOn
-      u x (Icc 0 T)) :
+    (hx : ((ContinuousSystem.controlledTI fun y w ↦ A *ᵥ y + w).forcedBy u).IsTrajectoryOn
+      x (Icc 0 T)) :
     ∀ t ∈ Icc 0 T, p (x t) ≤ Real.exp (logSeminorm p A * t) * p (x 0) +
       ∫ τ in (0 : ℝ)..t, Real.exp ((t - τ) * logSeminorm p A) * p (u τ) :=
   le_exp_mul_add_integral_of_diniDerivRight_le
@@ -683,7 +684,7 @@ theorem linear_dt_bound_of_perp_invariant
     {A : Matrix ι ι ℝ}
     (hA : ∀ v ∈ perp (kernel p), A *ᵥ v ∈ perp (kernel p))
     (x u : ℕ → ι → ℝ)
-    (hx : (DiscreteSystem.timeInvariant (fun y w ↦ A *ᵥ y + w) (fun _ _ ↦ ())).IsTrajectory u x)
+    (hx : ((DiscreteSystem.controlledTI fun y w ↦ A *ᵥ y + w).forcedBy u).IsTrajectory x)
     (hx0 : x 0 ∈ perp (kernel p))
     (hu : ∀ k, u k ∈ perp (kernel p))
     (k : ℕ) :
@@ -691,7 +692,8 @@ theorem linear_dt_bound_of_perp_invariant
       ∑ s ∈ Finset.range k, inducedSeminorm p A ^ (k - s - 1) * p (u s) := by
   have hrec : ∀ k, x (k + 1) = A *ᵥ x k + u k := fun k => by
     have h := hx k
-    simp only [DiscreteSystem.vectorField_apply, DiscreteSystem.timeInvariant_F] at h
+    simp only [DiscreteSystem.vectorField_apply, DiscreteSystem.forcedBy_F,
+      DiscreteSystem.controlledTI_F] at h
     exact h
   have hmem : ∀ k, x k ∈ perp (kernel p) := by
     intro k
@@ -734,8 +736,8 @@ theorem linear_ct_bound_of_perp_invariant
     (hA : ∀ v ∈ perp (kernel p), A *ᵥ v ∈ perp (kernel p))
     (x u : ℝ → ι → ℝ) (T : ℝ)
     (hu : Continuous u)
-    (hx : (ContinuousSystem.timeInvariant (fun y w ↦ A *ᵥ y + w) (fun _ _ ↦ ())).IsTrajectoryOn
-      u x (Icc 0 T))
+    (hx : ((ContinuousSystem.controlledTI fun y w ↦ A *ᵥ y + w).forcedBy u).IsTrajectoryOn
+      x (Icc 0 T))
     (hx0 : x 0 ∈ perp (kernel p))
     (hu' : ∀ t, u t ∈ perp (kernel p)) :
     ∀ t ∈ Icc 0 T, p (x t) ≤ Real.exp (logSeminorm p A * t) * p (x 0) +

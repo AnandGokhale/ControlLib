@@ -22,7 +22,7 @@ along `v` at `(t, x)` is
   `∂V/∂t (t, x) + ∂V/∂x (t, x) · v(t, x)`,
 
 the derivative of `V` at `(t, x)` in the direction `(1, v(t, x))`.  It is the Lie derivative in
-the strict sense of `V`, as a function on `ℝ × E`, along the autonomous field
+the strict sense of `V`, as a function on `ℝ × E`, along the time-invariant field
 `(t, x) ↦ (1, v(t, x))`; for a function `V(x)` of the state alone it is the familiar `∇V · v`.
 Along an integral curve `γ` of `v` it is the rate of change of `t ↦ V(t, γ(t))`.
 
@@ -50,7 +50,8 @@ variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
 
 /-- The Lie derivative of `V(t, x)` along the time-dependent vector field `v`:
 `∂V/∂t + ∂V/∂x · v(t, x)`, the derivative of `V` at `(t, x)` in the direction `(1, v(t, x))`.
-This is the Lie derivative of `V` on `ℝ × E` along the autonomous field `(t, x) ↦ (1, v(t, x))`. -/
+This is the Lie derivative of `V` on `ℝ × E` along the time-invariant field
+`(t, x) ↦ (1, v(t, x))`. -/
 @[blueprint "def:lieDerivative"
   (title := "Lie derivative along a vector field")
   (statement := /-- For $V : \mathbb{R} \times E \to \mathbb{R}$ and a time-dependent vector
@@ -60,7 +61,7 @@ This is the Lie derivative of `V` on `ℝ × E` along the autonomous field `(t, 
         + \frac{\partial V}{\partial x}(t, x)\, v(t, x),
     \]
     the derivative of $V$ at $(t, x)$ in the direction $(1, v(t, x))$: the Lie derivative of
-    $V$, as a function on $\mathbb{R} \times E$, along the autonomous field
+    $V$, as a function on $\mathbb{R} \times E$, along the time-invariant field
     $(t, x) \mapsto (1, v(t, x))$. -/)]
 noncomputable def lieDerivative (V : ℝ → E → ℝ) (v : ℝ → E → E) (t : ℝ) (x : E) : ℝ :=
   fderiv ℝ (Function.uncurry V) (t, x) (1, v t x)

@@ -31,8 +31,8 @@ and for time-varying systems, and its converse; Hahn, *Stability of Motion*.
 
 ## Main results
 
-Time-invariant systems `ẋ = f(x)`, `A = Df(x_eq)` (Lyapunov's indirect method), stated for any
-system whose state equation is `ẋ = f(x)` (`s.F t x () = f x`):
+Time-invariant systems `ẋ = f(x)` (`ContinuousSystem.autonomousTI f`), `A = Df(x_eq)` (Lyapunov's
+indirect method):
 
 * `hurwitz_linearization_locally_exponentially_stable` — the **stable branch**: if `A` is
   Hurwitz, `x_eq` is locally exponentially stable.  A positive-definite solution of the Lyapunov
@@ -118,19 +118,18 @@ private theorem exists_centeredQuadraticForm_decay
     _ = -(1 / 2 : ℝ) * ‖x - x_eq‖ ^ 2 := by rfl
 
 /-- A positive-definite solution of the identity-forced Lyapunov equation for the linearization
-makes the quadratic form `(x - x_eq)ᵀ P (x - x_eq)` an exponential Lyapunov function of the
-nonlinear system on a small ball about `x_eq`, with exponent `2`: it is sandwiched between
+makes the quadratic form `(x - x_eq)ᵀ P (x - x_eq)` an exponential Lyapunov function of
+`ẋ = f(x)` on a small ball about `x_eq`, with exponent `2`: it is sandwiched between
 `m‖x - x_eq‖²` and `(‖P‖ + 1)‖x - x_eq‖²` and decreases at rate `½‖x - x_eq‖²`. -/
 private theorem isExponentialLyapunovFunction_of_continuousLyapunovEquation
-    (hn : 0 < n) {Y : Type*} {sys : ContinuousSystem ℝⁿ Unit Y} {f : ℝⁿ → ℝⁿ}
-    (hF : ∀ t x, sys.F t x () = f x) {x_eq : ℝⁿ}
+    (hn : 0 < n) {f : ℝⁿ → ℝⁿ} {x_eq : ℝⁿ}
     (A P : Matrix (Fin n) (Fin n) ℝ)
     (hf : ContDiff ℝ 1 f) (heq : f x_eq = 0)
     (hJac : fderiv ℝ f x_eq =
       Matrix.toEuclideanCLM (n := Fin n) (𝕜 := ℝ) A)
     (hP : P.PosDef) (hLyap : ContinuousLyapunovEquation A P 1) :
-    ∃ r > 0, sys.IsExponentialLyapunovFunction (fun _ => centeredQuadraticForm P x_eq) x_eq
-      (Metric.ball x_eq r) 2 := by
+    ∃ r > 0, (ContinuousSystem.autonomousTI f).IsExponentialLyapunovFunction
+      (fun _ => centeredQuadraticForm P x_eq) x_eq (Metric.ball x_eq r) 2 := by
   let : NeZero n := ⟨Nat.ne_of_gt hn⟩
   obtain ⟨r, hr, hdecay⟩ := exists_centeredQuadraticForm_decay A P hf heq hJac hLyap
   obtain ⟨m, hm, hm_lower⟩ := exists_pos_mul_norm_sq_le_quadraticForm P hP
@@ -139,19 +138,20 @@ private theorem isExponentialLyapunovFunction_of_continuousLyapunovEquation
     (centeredQuadraticForm_contDiff P x_eq).of_le (by norm_num)
   refine ⟨r, hr, .of_timeInvariant_of_contDiffAt
     (mem_nhdsWithin_of_mem_nhds (Metric.ball_mem_nhds x_eq hr)) (fun _ _ => hV.contDiffAt) two_pos
-    ⟨m, hm, ‖p‖ + 1, by positivity, 1 / 2, by norm_num, fun t _ x hx => ⟨?_, ?_, ?_⟩⟩⟩
+    (k₁ := m) (k₂ := ‖p‖ + 1) (k₃ := 1 / 2) hm (by positivity) (by norm_num)
+    (fun x _ => ?_) (fun x _ => ?_) (fun t _ x hx => ?_)⟩
   · rw [Real.rpow_two]
     simpa [centeredQuadraticForm] using hm_lower (x - x_eq)
   · rw [Real.rpow_two]
     calc centeredQuadraticForm P x_eq x ≤ ‖p‖ * ‖x - x_eq‖ ^ 2 := by
           simpa [centeredQuadraticForm, p] using quadraticForm_le_opNorm_mul_norm_sq P (x - x_eq)
       _ ≤ (‖p‖ + 1) * ‖x - x_eq‖ ^ 2 := by gcongr; linarith
-  · rw [Real.rpow_two, hF]
+  · rw [Real.rpow_two, ContinuousSystem.vectorField_autonomousTI]
     linarith [hdecay x (by simpa [Metric.mem_ball, dist_eq_norm] using hx)]
 
-/-- **Stable branch of Lyapunov's indirect method.** If the Jacobian at a `C¹`
-equilibrium is Hurwitz, then the equilibrium is locally exponentially stable on every
-finite forward solution segment.
+/-- **Stable branch of Lyapunov's indirect method.** If `f` is `C¹` and its Jacobian at an
+equilibrium is Hurwitz, then the equilibrium is locally exponentially stable for `ẋ = f(x)`, on
+every finite forward solution segment.
 
 Reference: Khalil, *Nonlinear Systems*.
 -/
@@ -160,8 +160,8 @@ Reference: Khalil, *Nonlinear Systems*.
   (statement := /-- Let $f : \mathbb{R}^n \to \mathbb{R}^n$ be $C^1$, and let
     $x_{\rm eq}$ be an equilibrium. If its Jacobian $A$ at the equilibrium is
     Hurwitz, then $x_{\rm eq}$ is locally exponentially stable
-    (\cref{def:continuousSystem-locallyExponentiallyStable}) for any system whose state
-    equation is $\dot x = f(x)$.
+    (\cref{def:continuousSystem-locallyExponentiallyStable}) for the system
+    $\dot x = f(x)$ (\cref{def:continuousSystem-autonomousTI}).
 
     Reference: Khalil, \emph{Nonlinear Systems}.
   -/)
@@ -171,14 +171,14 @@ Reference: Khalil, *Nonlinear Systems*.
     exponent $2$ there, so
     \cref{thm:continuousSystem-isExponentialLyapunovFunction-locallyExponentiallyStable}
     applies. -/)]
-theorem hurwitz_linearization_locally_exponentially_stable {Y : Type*}
-    {sys : ContinuousSystem ℝⁿ Unit Y} {f : ℝⁿ → ℝⁿ} (hF : ∀ t x, sys.F t x () = f x) {x_eq : ℝⁿ}
+theorem hurwitz_linearization_locally_exponentially_stable
+    {f : ℝⁿ → ℝⁿ} {x_eq : ℝⁿ}
     (A : Matrix (Fin n) (Fin n) ℝ)
     (hf : ContDiff ℝ 1 f) (heq : f x_eq = 0)
     (hJac : fderiv ℝ f x_eq =
       Matrix.toEuclideanCLM (n := Fin n) (𝕜 := ℝ) A)
     (hA : IsHurwitz A) :
-    sys.LocallyExponentiallyStable x_eq := by
+    (ContinuousSystem.autonomousTI f).LocallyExponentiallyStable x_eq := by
   by_cases hn0 : n = 0
   · subst n
     refine ⟨1, one_pos, 1, one_pos, 1, one_pos, fun t₀ _ t₁ φ _ _ _ t _ => ?_⟩
@@ -188,7 +188,7 @@ theorem hurwitz_linearization_locally_exponentially_stable {Y : Type*}
     obtain ⟨P, hP, hLyap, _⟩ :=
       hA.exists_posDef_unique_solution_continuous_lyapunov 1 Matrix.PosDef.one
     obtain ⟨r, -, hV⟩ :=
-      isExponentialLyapunovFunction_of_continuousLyapunovEquation hn hF A P hf heq hJac hP hLyap
+      isExponentialLyapunovFunction_of_continuousLyapunovEquation hn A P hf heq hJac hP hLyap
     exact hV.locallyExponentiallyStable
 
 end Stable
@@ -231,7 +231,7 @@ private theorem exists_centered_quadratic_seed
     positivity
 
 /-- A quadratic Chetaev certificate for the shifted linearization implies
-forward instability of the nonlinear equilibrium.
+forward instability of the equilibrium of `ẋ = f(x)`.
 
 The positive-definite shifted Lie matrix supplies strict growth on the cone
 where the quadratic form is positive.  The `C¹` remainder is absorbed
@@ -239,8 +239,7 @@ on a sufficiently small ball.
 
 Reference: Hahn, *Stability of Motion* (quadratic Chetaev construction).
 -/
-private theorem unstable_of_quadratic_certificate {Y : Type*} {s : ContinuousSystem ℝⁿ Unit Y}
-    {f : ℝⁿ → ℝⁿ} (hF : ∀ t x, s.F t x () = f x) {x_eq : ℝⁿ}
+private theorem unstable_of_quadratic_certificate {f : ℝⁿ → ℝⁿ} {x_eq : ℝⁿ}
     (A H : Matrix (Fin n) (Fin n) ℝ) (α : ℝ)
     (hf : ContDiff ℝ 1 f) (heq : f x_eq = 0)
     (hJac : fderiv ℝ f x_eq =
@@ -249,7 +248,7 @@ private theorem unstable_of_quadratic_certificate {Y : Type*} {s : ContinuousSys
     (hshift : (H * A + Aᵀ * H - (2 * α) • H).PosDef)
     (w : ℝⁿ) (hw : w ≠ 0)
     (hHw : 0 < Matrix.quadraticForm H w) :
-    s.Unstable x_eq := by
+    (ContinuousSystem.autonomousTI f).Unstable x_eq := by
   have hn : n ≠ 0 := by
     intro hnzero
     subst n
@@ -268,7 +267,7 @@ private theorem unstable_of_quadratic_certificate {Y : Type*} {s : ContinuousSys
   let ρ : ℝ := r / 2
   have hρ : 0 < ρ := by dsimp [ρ]; positivity
   let V : ℝⁿ → ℝ := Matrix.centeredQuadraticForm H x_eq
-  apply ContinuousSystem.unstable_of_exponential_chetaev hF hf
+  apply ContinuousSystem.unstable_of_exponential_chetaev hf
     ((Matrix.centeredQuadraticForm_contDiff H x_eq).of_le (by norm_num))
       hρ hα hp_nonneg
   · intro x hx
@@ -312,11 +311,11 @@ private theorem unstable_of_quadratic_certificate {Y : Type*} {s : ContinuousSys
 
 open Matrix
 
-/-- A `C¹` equilibrium is forward unstable if its Jacobian has some complex
-eigenvalue with positive real part.
+/-- An equilibrium of `ẋ = f(x)`, with `f` of class `C¹`, is forward unstable if the Jacobian of
+`f` there has some complex eigenvalue with positive real part.
 
-Here existence of an eigenvalue is stated concretely by a nonzero eigenvector,
-matching the repository's matrix spectral API.
+The eigenvalue `μ` is given together with a nonzero eigenvector `v`, matching the repository's
+matrix spectral API.
 
 Reference: Khalil, *Nonlinear Systems* (Lyapunov's indirect method).
 -/
@@ -325,8 +324,8 @@ Reference: Khalil, *Nonlinear Systems* (Lyapunov's indirect method).
   (statement := /-- Let $f:\mathbb R^n\to\mathbb R^n$ be $C^1$ with
     $f(x_{\rm eq})=0$.  If the Jacobian at $x_{\rm eq}$ has a complex
     eigenvalue with positive real part, then $x_{\rm eq}$ is unstable
-    (\cref{def:continuousSystem-unstable}) for any system whose state equation is
-    $\dot x = f(x)$.
+    (\cref{def:continuousSystem-unstable}) for the system $\dot x = f(x)$
+    (\cref{def:continuousSystem-autonomousTI}).
 
     Reference: Khalil, \emph{Nonlinear Systems} (Lyapunov's indirect method).
   -/)
@@ -334,21 +333,20 @@ Reference: Khalil, *Nonlinear Systems* (Lyapunov's indirect method).
     \cref{thm:positive-real-eigenvalue-quadratic-certificate}, absorb the
     first-order nonlinear remainder on a small ball, and apply the exponential
     Chetaev criterion. -/)]
-theorem unstable_of_exists_complex_eigenvalue_re_pos {Y : Type*}
-    {s : ContinuousSystem ℝⁿ Unit Y} {f : ℝⁿ → ℝⁿ} (hF : ∀ t x, s.F t x () = f x) {x_eq : ℝⁿ}
+theorem unstable_of_exists_complex_eigenvalue_re_pos
+    {f : ℝⁿ → ℝⁿ} {x_eq : ℝⁿ}
     (A : Matrix (Fin n) (Fin n) ℝ)
     (hf : ContDiff ℝ 1 f)
     (heq : f x_eq = 0)
     (hJac : fderiv ℝ f x_eq =
       Matrix.toEuclideanCLM (n := Fin n) (𝕜 := ℝ) A)
-    (hunstable : ∃ (μ : ℂ) (v : Fin n → ℂ),
-      v ≠ 0 ∧ A.complexify *ᵥ v = μ • v ∧ 0 < μ.re) :
-    s.Unstable x_eq := by
-  obtain ⟨μ, v, hv, heig, hμ⟩ := hunstable
+    (μ : ℂ) (v : Fin n → ℂ) (hv : v ≠ 0) (heig : A.complexify *ᵥ v = μ • v)
+    (hμ : 0 < μ.re) :
+    (ContinuousSystem.autonomousTI f).Unstable x_eq := by
   obtain ⟨α, H, w, hα, _hH, hw, hHw, hshift⟩ :=
     LinearSystems.exists_instability_quadratic_certificate_of_complex_eigenvalue_re_pos
       A hv heig hμ
-  exact unstable_of_quadratic_certificate hF A H α hf heq hJac hα hshift w hw hHw
+  exact unstable_of_quadratic_certificate A H α hf heq hJac hα hshift w hw hHw
 
 /-- A linear system `ẋ = A x` is unstable at the origin when `A` has a complex eigenvalue
 with positive real part.  An equilibrium `x_eq` of the affine field `x ↦ A (x - x_eq)` is the
@@ -363,22 +361,21 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), Lyapunov's indirect method.
   (title := "Instability of a linear system")
   (statement := /-- If $A \in \mathbb{R}^{n \times n}$ has a complex eigenvalue $\mu$ with
     $\operatorname{Re}\mu > 0$, then the origin is unstable
-    (\cref{def:continuousSystem-unstable}) for any system on $\mathbb{R}^n$ whose state
-    equation is $\dot x = A x$.
+    (\cref{def:continuousSystem-unstable}) for the system $\dot x = A x$ on $\mathbb{R}^n$
+    (\cref{def:continuousSystem-autonomousTI}).
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), Lyapunov's indirect method.
   -/)
   (proof := /-- The field $x \mapsto Ax$ is $C^1$, vanishes at $0$ and is its own Jacobian, so
     this is \cref{thm:positive-real-eigenvalue-unstable} at $x_{\mathrm{eq}} = 0$. -/)]
-theorem unstable_linear_of_eigenvalue_re_pos {Y : Type*} {s : ContinuousSystem ℝⁿ Unit Y}
+theorem unstable_linear_of_eigenvalue_re_pos
     (A : Matrix (Fin n) (Fin n) ℝ)
-    (hF : ∀ t x, s.F t x () = A • x)
     (mu : ℂ) (v : Fin n → ℂ) (hv : v ≠ 0) (hAv : A.complexify *ᵥ v = mu • v)
     (hmu : 0 < mu.re) :
-    s.Unstable 0 :=
-  unstable_of_exists_complex_eigenvalue_re_pos hF A
+    (ContinuousSystem.autonomousTI fun x : ℝⁿ => A • x).Unstable 0 :=
+  unstable_of_exists_complex_eigenvalue_re_pos A
     (Matrix.toEuclideanCLM (n := Fin n) (𝕜 := ℝ) A).contDiff (smul_zero A)
-    (Matrix.toEuclideanCLM (n := Fin n) (𝕜 := ℝ) A).fderiv ⟨mu, v, hv, hAv, hmu⟩
+    (Matrix.toEuclideanCLM (n := Fin n) (𝕜 := ℝ) A).fderiv mu v hv hAv hmu
 
 end Unstable
 
@@ -393,14 +390,15 @@ open scoped NNReal
 `L₁`-Lipschitz on the ball, `‖A(t)(x - x_eq) - f(t, x)‖ ≤ L₁ ‖x - x_eq‖²` there.  The quadratic
 linearization error (`Convex.norm_image_sub_sub_le_of_lipschitzOnWith`) for `f(t, ·)` at an
 equilibrium; Khalil's bound `‖g(t, x)‖ ≤ L‖x‖²` on the remainder. -/
-private lemma norm_linearization_remainder_le {Y : Type*} {s : ContinuousSystem ℝⁿ Unit Y}
-    {x_eq : ℝⁿ} {r : ℝ} (hr : 0 < r) (h_eq : ∀ t : ℝ, s.F t x_eq () = 0)
-    (hf : ContDiffOn ℝ 1 (fun p : ℝ × ℝⁿ => s.F p.1 p.2 ()) (univ ×ˢ ball x_eq r))
-    {L₁ : ℝ≥0} (hL₁ : ∀ t : ℝ, LipschitzOnWith L₁ (fderiv ℝ (fun x => s.F t x ())) (ball x_eq r))
+private lemma norm_linearization_remainder_le {s : ContinuousSystem ℝⁿ Unit}
+    {x_eq : ℝⁿ} {r : ℝ} (hr : 0 < r) (h_eq : ∀ t : ℝ, s.vectorField t x_eq = 0)
+    (hf : ContDiffOn ℝ 1 (Function.uncurry s.vectorField) (univ ×ˢ ball x_eq r))
+    {L₁ : ℝ≥0} (hL₁ : ∀ t : ℝ, LipschitzOnWith L₁ (fderiv ℝ (s.vectorField t)) (ball x_eq r))
     (t : ℝ) {x : ℝⁿ} (hx : x ∈ ball x_eq r) :
-    ‖fderiv ℝ (fun y => s.F t y ()) x_eq (x - x_eq) - s.F t x ()‖ ≤ L₁ * ‖x - x_eq‖ ^ 2 := by
-  have h_diff : ∀ y ∈ ball x_eq r, HasFDerivWithinAt (fun x => s.F t x ())
-      (fderiv ℝ (fun x => s.F t x ()) y) (ball x_eq r) y := fun y hy =>
+    ‖fderiv ℝ (s.vectorField t) x_eq (x - x_eq) - s.vectorField t x‖ ≤
+      L₁ * ‖x - x_eq‖ ^ 2 := by
+  have h_diff : ∀ y ∈ ball x_eq r, HasFDerivWithinAt (s.vectorField t)
+      (fderiv ℝ (s.vectorField t) y) (ball x_eq r) y := fun y hy =>
     (((hf.contDiffAt (prod_mem_nhds Filter.univ_mem (isOpen_ball.mem_nhds hy))).differentiableAt
       one_ne_zero).comp y ((differentiableAt_const t).prodMk differentiableAt_id)).hasFDerivAt
       |>.hasFDerivWithinAt
@@ -412,25 +410,25 @@ private lemma norm_linearization_remainder_le {Y : Type*} {s : ContinuousSystem 
 
 /-- With the input space `Unit`, the linearization at a constant reference `(x_eq, ())` has the
 state equation `x̂' = A(t) x̂`, `A(t) = ∂f/∂x(t, x_eq)`. -/
-private lemma linearization_F_unit {Y : Type*} [NormedAddCommGroup Y] [NormedSpace ℝ Y]
-    (s : ContinuousSystem ℝⁿ Unit Y) (x_eq : ℝⁿ) (t : ℝ) (x : ℝⁿ) :
-    (s.linearization (fun _ => x_eq) (fun _ => ())).toContinuousSystem.F t x () =
-      fderiv ℝ (fun y => s.F t y ()) x_eq x := by
-  rw [ContinuousLTV.toContinuousSystem_F, ContinuousSystem.linearization_A,
-    show ((s.linearization (fun _ => x_eq) (fun _ => ())).B t) () = 0 from map_zero _, add_zero]
+private lemma linearization_F_unit (s : ContinuousSystem ℝⁿ Unit) (x_eq : ℝⁿ) (t : ℝ) (x : ℝⁿ) :
+    (s.linearization (fun _ => x_eq) (fun _ => ())).F t x () =
+      fderiv ℝ (s.vectorField t) x_eq x := by
+  change _ = fderiv ℝ (fun y => s.F t y ()) x_eq x
+  rw [ContinuousSystem.linearization_F,
+    show (fderiv ℝ (fun u => s.F t x_eq u) ()) () = 0 from map_zero _, add_zero]
 
 /-- The linearization at `(x_eq, ())`, in the deviation `x̂ = x - x_eq`, is exponentially stable at
 the origin if and only if `ẋ = A(t)(x - x_eq)` is exponentially stable at `x_eq`. -/
-private lemma locallyExponentiallyStable_linearization_iff {Y : Type*} [NormedAddCommGroup Y]
-    [NormedSpace ℝ Y] (s : ContinuousSystem ℝⁿ Unit Y) (x_eq : ℝⁿ) :
-    (s.linearization (fun _ => x_eq) (fun _ => ())).toContinuousSystem.LocallyExponentiallyStable
-      0 ↔ (ContinuousSystem.autonomous (fun t x => fderiv ℝ (fun y => s.F t y ()) x_eq (x - x_eq))
-      (fun _ _ => ())).LocallyExponentiallyStable x_eq := by
+private lemma locallyExponentiallyStable_linearization_iff (s : ContinuousSystem ℝⁿ Unit)
+    (x_eq : ℝⁿ) :
+    (s.linearization (fun _ => x_eq) (fun _ => ())).LocallyExponentiallyStable 0 ↔
+      (ContinuousSystem.autonomousTV fun t x =>
+        fderiv ℝ (s.vectorField t) x_eq (x - x_eq)).LocallyExponentiallyStable x_eq := by
   constructor <;> intro h <;>
     refine h.of_semiconj (ContinuousLinearMap.id ℝ ℝⁿ) one_pos one_pos (fun v => by simp)
       (fun v => by simp) fun t x => ?_
-  · rw [linearization_F_unit]; simp
-  · rw [linearization_F_unit]; simp
+  · simp only [ContinuousSystem.vectorField_apply, linearization_F_unit]; simp
+  · simp only [ContinuousSystem.vectorField_apply, linearization_F_unit]; simp
 
 /-- **Exponential stability passes to the linearization** (the "only if" direction of Khalil's
 linearization theorem).  Let `x_eq` be an equilibrium of `ẋ = f(t, x)` with `f` continuously
@@ -467,17 +465,15 @@ linearization near `x_eq`: the two vector fields differ by `O(‖x - x_eq‖²)`
     Lyapunov function for it near $x_{\mathrm{eq}}$
     (\cref{lem:continuousSystem-isExponentialLyapunovFunction-of-norm-sub-le-sq}); conclude by
     \cref{thm:continuousSystem-isExponentialLyapunovFunction-locallyExponentiallyStable}. -/)]
-theorem ContinuousSystem.locallyExponentiallyStable_linearization {Y : Type*}
-    [NormedAddCommGroup Y] [NormedSpace ℝ Y]
-    {s : ContinuousSystem ℝⁿ Unit Y} {x_eq : ℝⁿ} {r : ℝ} (hr : 0 < r)
-    (h_eq : ∀ t : ℝ, s.F t x_eq () = 0)
-    (hf : ContDiffOn ℝ 1 (fun p : ℝ × ℝⁿ => s.F p.1 p.2 ()) (univ ×ˢ ball x_eq r))
-    (h_lip : ∃ L : ℝ≥0, ∀ t : ℝ, LipschitzOnWith L (fun x => s.F t x ()) (ball x_eq r))
+theorem ContinuousSystem.locallyExponentiallyStable_linearization
+    {s : ContinuousSystem ℝⁿ Unit} {x_eq : ℝⁿ} {r : ℝ} (hr : 0 < r)
+    (h_eq : ∀ t : ℝ, s.vectorField t x_eq = 0)
+    (hf : ContDiffOn ℝ 1 (Function.uncurry s.vectorField) (univ ×ˢ ball x_eq r))
+    (h_lip : ∃ L : ℝ≥0, ∀ t : ℝ, LipschitzOnWith L (s.vectorField t) (ball x_eq r))
     (h_jac_lip : ∃ L₁ : ℝ≥0, ∀ t : ℝ,
-      LipschitzOnWith L₁ (fderiv ℝ (fun x => s.F t x ())) (ball x_eq r))
+      LipschitzOnWith L₁ (fderiv ℝ (s.vectorField t)) (ball x_eq r))
     (h_les : s.LocallyExponentiallyStable x_eq) :
-    (s.linearization (fun _ => x_eq) (fun _ => ())).toContinuousSystem.LocallyExponentiallyStable
-      0 := by
+    (s.linearization (fun _ => x_eq) (fun _ => ())).LocallyExponentiallyStable 0 := by
   rw [locallyExponentiallyStable_linearization_iff]
   obtain ⟨L₁, hL₁⟩ := h_jac_lip
   obtain ⟨c, hc, k, hk, γ, hγ, h_est⟩ := h_les
@@ -492,10 +488,11 @@ theorem ContinuousSystem.locallyExponentiallyStable_linearization {Y : Type*}
       h_est t₀ ht₀ t₁ x hx trivial (h_init.trans_le (min_le_left _ _))
   -- Step 2. The linearization differs from `f` by the quadratic remainder and
   -- `∂V/∂x = O(‖x - x_eq‖)`, so `V` serves for it near `x_eq`.
-  obtain ⟨ρ, -, hV_lin⟩ := hV.of_norm_sub_le_sq (s' := ContinuousSystem.autonomous
-    (fun t x => fderiv ℝ (fun y => s.F t y ()) x_eq (x - x_eq)) (fun _ _ => ())) hc₄.le
-    L₁.coe_nonneg hr h_grad fun t _ x _ hx =>
-      norm_linearization_remainder_le hr h_eq hf hL₁ t (mem_ball_iff_norm.mpr hx)
+  obtain ⟨ρ, -, hV_lin⟩ := hV.of_norm_sub_le_sq (s' := ContinuousSystem.autonomousTV
+    fun t x => fderiv ℝ (s.vectorField t) x_eq (x - x_eq)) hc₄.le
+    L₁.coe_nonneg hr h_grad fun t _ x _ hx => by
+      rw [ContinuousSystem.vectorField_autonomousTV]
+      exact norm_linearization_remainder_le hr h_eq hf hL₁ t (mem_ball_iff_norm.mpr hx)
   exact hV_lin.locallyExponentiallyStable
 
 /-- **Lyapunov's indirect method for time-varying systems** (Khalil).  Let the
@@ -533,38 +530,36 @@ time-varying systems. -/
     $\dot x = f(t, x)$ near the origin
     (\cref{lem:continuousSystem-isExponentialLyapunovFunction-of-norm-sub-le-sq}); conclude by
     \cref{thm:continuousSystem-isExponentialLyapunovFunction-locallyExponentiallyStable}. -/)]
-theorem ContinuousSystem.locallyExponentiallyStable_of_linearization_zero {Y : Type*}
-    [NormedAddCommGroup Y] [NormedSpace ℝ Y]
-    {s : ContinuousSystem ℝⁿ Unit Y} {r : ℝ} (hr : 0 < r) (h_eq : ∀ t : ℝ, s.F t 0 () = 0)
-    (hf : ContDiffOn ℝ 1 (fun p : ℝ × ℝⁿ => s.F p.1 p.2 ()) (univ ×ˢ ball 0 r))
-    (h_lip : ∃ L : ℝ≥0, ∀ t : ℝ, LipschitzOnWith L (fun x => s.F t x ()) (ball 0 r))
+theorem ContinuousSystem.locallyExponentiallyStable_of_linearization_zero
+    {s : ContinuousSystem ℝⁿ Unit} {r : ℝ} (hr : 0 < r) (h_eq : ∀ t : ℝ, s.vectorField t 0 = 0)
+    (hf : ContDiffOn ℝ 1 (Function.uncurry s.vectorField) (univ ×ˢ ball 0 r))
+    (h_lip : ∃ L : ℝ≥0, ∀ t : ℝ, LipschitzOnWith L (s.vectorField t) (ball 0 r))
     (h_jac_lip : ∃ L₁ : ℝ≥0, ∀ t : ℝ,
-      LipschitzOnWith L₁ (fderiv ℝ (fun x => s.F t x ())) (ball 0 r))
-    (h_lin : (s.linearization (fun _ => 0) (fun _ => ())).toContinuousSystem
-      |>.LocallyExponentiallyStable 0) :
+      LipschitzOnWith L₁ (fderiv ℝ (s.vectorField t)) (ball 0 r))
+    (h_lin : (s.linearization (fun _ => 0) (fun _ => ())).LocallyExponentiallyStable 0) :
     s.LocallyExponentiallyStable 0 := by
   obtain ⟨L, hL⟩ := h_lip
   obtain ⟨L₁, hL₁⟩ := h_jac_lip
-  set J : ℝ → ℝⁿ →L[ℝ] ℝⁿ := fun t => fderiv ℝ (fun y => s.F t y ()) 0
+  set J : ℝ → ℝⁿ →L[ℝ] ℝⁿ := fun t => fderiv ℝ (s.vectorField t) 0
   -- Step 1. `A(t) = ∂f/∂x(t, 0)` is continuous and bounded, and the linear system `ẋ = A(t)x`
   -- is exponentially stable.
   have h_open : IsOpen ((univ : Set ℝ) ×ˢ ball (0 : ℝⁿ) r) := isOpen_univ.prod isOpen_ball
   have h_mem : ∀ t : ℝ, (t, (0 : ℝⁿ)) ∈ (univ : Set ℝ) ×ˢ ball (0 : ℝⁿ) r := fun t =>
     ⟨mem_univ t, mem_ball_self hr⟩
   have hJ_cont : Continuous J := by
-    rw [show J = fun t => (fderiv ℝ (fun p : ℝ × ℝⁿ => s.F p.1 p.2 ()) (t, 0)).comp
+    rw [show J = fun t => (fderiv ℝ (Function.uncurry s.vectorField) (t, 0)).comp
         (ContinuousLinearMap.inr ℝ ℝ ℝⁿ) from funext fun t =>
-      fderiv_eq_fderiv_uncurry_comp_inr (V := fun t x => s.F t x ())
+      fderiv_eq_fderiv_uncurry_comp_inr (V := s.vectorField)
         ((hf.contDiffAt (h_open.mem_nhds (h_mem t))).differentiableAt one_ne_zero)]
     exact ((hf.continuousOn_fderiv_of_isOpen h_open le_rfl).comp_continuous
       (continuous_id.prodMk continuous_const) h_mem).clm_comp continuous_const
   set sl : ContinuousLTV ℝⁿ ℝⁿ ℝⁿ := ⟨J, 0, 0, 0⟩
-  have hF : ∀ t y, sl.zeroInput.F t y () = J t y := fun t y => by
+  have h_field : ∀ t y, (sl.forcedBy 0).vectorField t y = J t y := fun t y => by
     simp [sl]
-  have h_sl : sl.zeroInput.LocallyExponentiallyStable 0 :=
+  have h_sl : (sl.forcedBy 0).LocallyExponentiallyStable 0 :=
     h_lin.of_semiconj (x_eq := (0 : ℝⁿ)) (ContinuousLinearMap.id ℝ ℝⁿ) one_pos one_pos
       (fun v => by simp) (fun v => by simp) fun t v => by
-        rw [hF, linearization_F_unit]
+        rw [h_field, ContinuousSystem.vectorField_apply, linearization_F_unit]
         simp [J]
   -- Step 2. The differential Lyapunov equation with `Q = I` gives `P(t)`;
   -- `V(t, x) = ⟪x, P(t) x⟫` is an exponential Lyapunov function for the linear system.
@@ -586,7 +581,7 @@ theorem ContinuousSystem.locallyExponentiallyStable_of_linearization_zero {Y : T
       exact (norm_fderiv_inner_apply_self_le (P t) x).trans (mul_le_mul_of_nonneg_right
         (mul_le_mul_of_nonneg_left (hP_bdd t ht) two_pos.le) (norm_nonneg _)))
     fun t _ x _ hx => by
-      rw [hF, sub_zero, norm_sub_rev]
+      rw [h_field, sub_zero, norm_sub_rev]
       simpa only [sub_zero] using
         norm_linearization_remainder_le hr h_eq hf hL₁ t (mem_ball_zero_iff.mpr (by simpa using hx))
   exact hV_f.locallyExponentiallyStable
@@ -609,45 +604,51 @@ systems at an equilibrium `x_eq`, by translating it to the origin, `y = x - x_eq
     Jacobian at the origin; apply
     \cref{thm:continuousSystem-locallyExponentiallyStable-of-linearization-zero} and translate
     back (\cref{lem:continuousSystem-locallyExponentiallyStable-of-semiconj}). -/)]
-theorem ContinuousSystem.locallyExponentiallyStable_of_linearization {Y : Type*}
-    [NormedAddCommGroup Y] [NormedSpace ℝ Y]
-    {s : ContinuousSystem ℝⁿ Unit Y} {x_eq : ℝⁿ} {r : ℝ} (hr : 0 < r)
-    (h_eq : ∀ t : ℝ, s.F t x_eq () = 0)
-    (hf : ContDiffOn ℝ 1 (fun p : ℝ × ℝⁿ => s.F p.1 p.2 ()) (univ ×ˢ ball x_eq r))
-    (h_lip : ∃ L : ℝ≥0, ∀ t : ℝ, LipschitzOnWith L (fun x => s.F t x ()) (ball x_eq r))
+theorem ContinuousSystem.locallyExponentiallyStable_of_linearization
+    {s : ContinuousSystem ℝⁿ Unit} {x_eq : ℝⁿ} {r : ℝ} (hr : 0 < r)
+    (h_eq : ∀ t : ℝ, s.vectorField t x_eq = 0)
+    (hf : ContDiffOn ℝ 1 (Function.uncurry s.vectorField) (univ ×ˢ ball x_eq r))
+    (h_lip : ∃ L : ℝ≥0, ∀ t : ℝ, LipschitzOnWith L (s.vectorField t) (ball x_eq r))
     (h_jac_lip : ∃ L₁ : ℝ≥0, ∀ t : ℝ,
-      LipschitzOnWith L₁ (fderiv ℝ (fun x => s.F t x ())) (ball x_eq r))
-    (h_lin : (s.linearization (fun _ => x_eq) (fun _ => ())).toContinuousSystem
-      |>.LocallyExponentiallyStable 0) :
+      LipschitzOnWith L₁ (fderiv ℝ (s.vectorField t)) (ball x_eq r))
+    (h_lin : (s.linearization (fun _ => x_eq) (fun _ => ())).LocallyExponentiallyStable 0) :
     s.LocallyExponentiallyStable x_eq := by
   obtain ⟨L, hL⟩ := h_lip
   obtain ⟨L₁, hL₁⟩ := h_jac_lip
   -- The system in the coordinates `y = x - x_eq`.
-  set s' : ContinuousSystem ℝⁿ Unit Y := ⟨fun t y u => s.F t (y + x_eq) u,
-    fun t y u => s.h t (y + x_eq) u⟩
+  set s' : ContinuousSystem ℝⁿ Unit :=
+    ContinuousSystem.autonomousTV fun t y => s.vectorField t (y + x_eq)
+  have h_field : s'.vectorField = fun t y => s.vectorField t (y + x_eq) := by
+    simp only [s', ContinuousSystem.vectorField_autonomousTV]
   have h_maps : MapsTo (· + x_eq) (ball (0 : ℝⁿ) r) (ball x_eq r) := fun y hy => by
     simpa [mem_ball, dist_eq_norm] using hy
   have h_shift : LipschitzWith 1 (· + x_eq : ℝⁿ → ℝⁿ) :=
     LipschitzWith.of_dist_le_mul fun a b => by rw [dist_add_right, NNReal.coe_one, one_mul]
-  have h_jac : ∀ t, fderiv ℝ (fun y => s'.F t y ()) = fun y =>
-      fderiv ℝ (fun x => s.F t x ()) (y + x_eq) :=
-    fun t => funext fun y => fderiv_comp_add_right (f := fun x => s.F t x ()) x_eq
+  have h_jac : ∀ t, fderiv ℝ (s'.vectorField t) = fun y =>
+      fderiv ℝ (s.vectorField t) (y + x_eq) :=
+    fun t => funext fun y => by
+      rw [h_field]
+      exact fderiv_comp_add_right (f := s.vectorField t) x_eq
   have h_zero := ContinuousSystem.locallyExponentiallyStable_of_linearization_zero (s := s') hr
     (fun t => by simpa [s'] using h_eq t)
-    (hf.comp (contDiff_fst.prodMk (contDiff_snd.add contDiff_const)).contDiffOn
-      fun p hp => ⟨mem_univ _, h_maps hp.2⟩)
+    (by
+      have h_cont : ContDiffOn ℝ 1 (fun p : ℝ × ℝⁿ => (p.1, p.2 + x_eq)) (univ ×ˢ ball 0 r) :=
+        (contDiff_fst.prodMk (contDiff_snd.add contDiff_const)).contDiffOn
+      rw [h_field]
+      exact hf.comp h_cont fun p hp => ⟨mem_univ _, h_maps hp.2⟩)
     ⟨L, fun t => by
-      simpa [Function.comp_def] using (hL t).comp h_shift.lipschitzOnWith h_maps⟩
+      simpa [s', Function.comp_def] using (hL t).comp h_shift.lipschitzOnWith h_maps⟩
     ⟨L₁, fun t => by
       rw [h_jac]; simpa [Function.comp_def] using (hL₁ t).comp h_shift.lipschitzOnWith h_maps⟩
     (h_lin.of_semiconj (x_eq := (0 : ℝⁿ)) (ContinuousLinearMap.id ℝ ℝⁿ) one_pos one_pos
       (fun v => by simp) (fun v => by simp) fun t y => by
-        rw [linearization_F_unit, linearization_F_unit, h_jac]
+        rw [ContinuousSystem.vectorField_apply, ContinuousSystem.vectorField_apply,
+          linearization_F_unit, linearization_F_unit, h_jac]
         simp)
   exact h_zero.of_semiconj (ContinuousLinearMap.id ℝ ℝⁿ) one_pos one_pos (fun v => by simp)
     (fun v => by simp) fun t x => by
-      change s.F t (0 + (x - x_eq) + x_eq) () = s.F t x ()
-      rw [zero_add, sub_add_cancel]
+      rw [h_field]
+      simp
 
 /-- **Exponential stability is decided by the linearization** (Khalil): under the
 hypotheses of `ContinuousSystem.locallyExponentiallyStable_linearization`, `x_eq` is locally
@@ -665,17 +666,15 @@ exponentially stable for `ẋ = f(t, x)` if and only if the origin is so for the
     exponential stability. -/)
   (proof := /-- \Cref{thm:continuousSystem-locallyExponentiallyStable-linearization} and
     \cref{thm:continuousSystem-locallyExponentiallyStable-of-linearization}. -/)]
-theorem ContinuousSystem.locallyExponentiallyStable_iff_linearization {Y : Type*}
-    [NormedAddCommGroup Y] [NormedSpace ℝ Y]
-    {s : ContinuousSystem ℝⁿ Unit Y} {x_eq : ℝⁿ} {r : ℝ} (hr : 0 < r)
-    (h_eq : ∀ t : ℝ, s.F t x_eq () = 0)
-    (hf : ContDiffOn ℝ 1 (fun p : ℝ × ℝⁿ => s.F p.1 p.2 ()) (univ ×ˢ ball x_eq r))
-    (h_lip : ∃ L : ℝ≥0, ∀ t : ℝ, LipschitzOnWith L (fun x => s.F t x ()) (ball x_eq r))
+theorem ContinuousSystem.locallyExponentiallyStable_iff_linearization
+    {s : ContinuousSystem ℝⁿ Unit} {x_eq : ℝⁿ} {r : ℝ} (hr : 0 < r)
+    (h_eq : ∀ t : ℝ, s.vectorField t x_eq = 0)
+    (hf : ContDiffOn ℝ 1 (Function.uncurry s.vectorField) (univ ×ˢ ball x_eq r))
+    (h_lip : ∃ L : ℝ≥0, ∀ t : ℝ, LipschitzOnWith L (s.vectorField t) (ball x_eq r))
     (h_jac_lip : ∃ L₁ : ℝ≥0, ∀ t : ℝ,
-      LipschitzOnWith L₁ (fderiv ℝ (fun x => s.F t x ())) (ball x_eq r)) :
+      LipschitzOnWith L₁ (fderiv ℝ (s.vectorField t)) (ball x_eq r)) :
     s.LocallyExponentiallyStable x_eq ↔
-      (s.linearization (fun _ => x_eq) (fun _ => ())).toContinuousSystem.LocallyExponentiallyStable
-        0 :=
+      (s.linearization (fun _ => x_eq) (fun _ => ())).LocallyExponentiallyStable 0 :=
   ⟨s.locallyExponentiallyStable_linearization hr h_eq hf h_lip h_jac_lip,
     s.locallyExponentiallyStable_of_linearization hr h_eq hf h_lip h_jac_lip⟩
 

@@ -50,7 +50,7 @@ The comparison lemma for scalar ODEs: if `u` is an exact solution of `u̇ = f(t,
   `x(t) ≤ e^{A(t₀, t)} x(t₀) + ∫_{t₀}^t e^{A(τ, t)} b(τ) dτ`, for `a` of either sign.
 * `le_exp_mul_add_integral_of_diniDerivRight_le` — its constant-rate form on a closed interval
   `[0, T]`, with the continuity of the right-hand side (`continuous_exp_mul_add_integral`).
-* `nonlinear_comparison` — the comparison lemma for an autonomous, locally Lipschitz right-hand
+* `nonlinear_comparison` — the comparison lemma for a time-invariant, locally Lipschitz right-hand
   side: `D⁺ x ≤ f(x)`, `ṙ = f(r)` and `x(t₀) ≤ r(t₀)` give `x ≤ r`.
 * `nonlinear_comparison_of_antitoneOn` — the same for a nonincreasing `f`, with no Lipschitz
   bound; for `f = -G` with `G` nondecreasing, the solutions of `ρ̇ = -G(ρ)` exist on `[0, ∞)`

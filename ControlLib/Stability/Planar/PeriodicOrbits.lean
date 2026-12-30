@@ -23,7 +23,8 @@ public import Architect
 /-!
 # Periodic orbits of planar systems
 
-Existence and absence of periodic orbits for an autonomous system `ẋ = f(x)` in the plane.
+Existence and absence of periodic orbits for a time-invariant system with no controls, `ẋ = f(x)`,
+in the plane.
 
 ## Main declarations
 
@@ -47,14 +48,13 @@ local notation "ℝ²" => EuclideanSpace ℝ (Fin 2)
 
 namespace ContinuousSystem
 
-variable {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-  {s : ContinuousSystem E Unit Y} {f : E → E}
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E] {f : E → E}
 
 /-- A nonconstant solution that takes a value twice traces a periodic orbit. -/
-private lemma isPeriodicOrbit_range {g : E → E} {L : ℝ≥0} (hF : ∀ t x, s.F t x () = f x)
+private lemma isPeriodicOrbit_range {g : E → E} {L : ℝ≥0}
     (hg : LipschitzWith L g) {ψ : ℝ → E} (hψ : ∀ t, HasDerivAt ψ (g (ψ t)) t)
     (hgf : ∀ t, g (ψ t) = f (ψ t)) (h_ne : g (ψ 0) ≠ 0) (hψinj : ¬ Function.Injective ψ) :
-    s.IsPeriodicOrbit (range ψ) := by
+    (autonomousTI f).IsPeriodicOrbit (range ψ) := by
   /- A solution that takes a value twice is periodic. The minimal period `T` is the first time after
   `0` at which `ψ` returns to `ψ 0`; it is positive because the velocity at `ψ 0` is not zero. If
   `ψ a = ψ b` with `0 ≤ a < b < T`, then `b - a` would be a shorter period. -/
@@ -77,8 +77,9 @@ private lemma isPeriodicOrbit_range {g : E → E} {L : ℝ≥0} (hF : ∀ t x, s
       (hreturn (sub_pos.2 hab) (by simpa using periodic_of_hasDerivAt hg hψ h 0))
     linarith
   refine ⟨ψ, T, ⟨?_, hη.trans_le hηT, ?_, fun a ha b hb h => ?_⟩, rfl⟩
-  · have hv (t : ℝ) : s.vectorField (fun _ => ()) t (ψ t) = g (ψ t) :=
-      (hF t (ψ t)).trans (hgf t).symm
+  · have hv (t : ℝ) : (autonomousTI f).vectorField t (ψ t) = g (ψ t) := by
+      rw [vectorField_autonomousTI]
+      exact (hgf t).symm
     refine isTrajectoryOn_of_isIntegralCurveOn (fun t _ => ?_) fun a b _ _ => ?_
     · rw [hv]; exact (hψ t).hasDerivWithinAt
     · simp only [hv]; exact (hg.continuous.comp hcont).intervalIntegrable a b
@@ -88,16 +89,17 @@ private lemma isPeriodicOrbit_range {g : E → E} {L : ℝ≥0} (hF : ∀ t x, s
     · exact h'
     · exact absurd h.symm (hinj hb.1 ha.2 h')
 
-/-- A trajectory on `[t₀, ∞)` in a set where `f` agrees with a globally Lipschitz field extends to
-a solution of that field for all time. -/
+/-- A trajectory of `ẋ = f(x)` on `[t₀, ∞)` in a set where `f` agrees with a globally Lipschitz
+field extends to a solution of that field for all time. -/
 private lemma IsTrajectoryOn.exists_eqOn_forall_hasDerivAt {g : E → E} {L : ℝ≥0}
-    (hF : ∀ t x, s.F t x () = f x) (hg : LipschitzWith L g) {K : Set E} (hgf : EqOn g f K)
-    {t₀ : ℝ} {φ : ℝ → E} (hφ : s.IsTrajectoryOn (fun _ => ()) φ (Ici t₀))
+    (hg : LipschitzWith L g) {K : Set E} (hgf : EqOn g f K)
+    {t₀ : ℝ} {φ : ℝ → E} (hφ : (autonomousTI f).IsTrajectoryOn φ (Ici t₀))
     (hφK : ∀ t ≥ t₀, φ t ∈ K) :
     ∃ x : ℝ → E, (∀ t, HasDerivAt x (g (x t)) t) ∧ EqOn φ x (Ici t₀) := by
   have hφc : ContinuousOn φ (Ici t₀) := hφ.continuousOn ordConnected_Ici
-  have hv t (ht : t ∈ Ici t₀) : s.vectorField (fun _ => ()) t (φ t) = g (φ t) :=
-    (hF t (φ t)).trans (hgf (hφK t ht)).symm
+  have hv t (ht : t ∈ Ici t₀) : (autonomousTI f).vectorField t (φ t) = g (φ t) := by
+    rw [vectorField_autonomousTI]
+    exact (hgf (hφK t ht)).symm
   have hcurve := hφ.isIntegralCurveOn ordConnected_Ici
     ((hg.continuous.comp_continuousOn hφc).congr hv)
   obtain ⟨x, hx0, hx⟩ := exists_forall_hasDerivAt hg t₀ (φ t₀)
@@ -121,22 +123,21 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), Section 2.6. -/
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), Section~2.6. -/)]
 theorem isPeriodicOrbit_omegaLimitSet
     (hE : Module.finrank ℝ E = 2)
-    (hF : ∀ t x, s.F t x () = f x)
     {K : Set E}
     (hK : IsCompact K)
     (hf : ∀ x ∈ K, ContDiffAt ℝ 1 f x)
     {t₀ : ℝ}
     {φ : ℝ → E}
-    (hφ : s.IsTrajectoryOn (fun _ => ()) φ (Ici t₀))
+    (hφ : (autonomousTI f).IsTrajectoryOn φ (Ici t₀))
     (hφK : ∀ t ≥ t₀, φ t ∈ K)
     (h_eq : ∀ x ∈ omegaLimitSet φ, f x ≠ 0) :
-    s.IsPeriodicOrbit (omegaLimitSet φ) := by
+    (autonomousTI f).IsPeriodicOrbit (omegaLimitSet φ) := by
   /- Outside `K` the field may be changed, so assume that it is bounded and globally Lipschitz, and
   that the trajectory is part of a solution `x` for all time. Then the ω-limit set is the image of
   a solution `ψ` that takes some value twice, and such a solution is periodic. -/
   have : FiniteDimensional ℝ E := .of_finrank_pos (by omega)
   obtain ⟨g, L, B, -, hg, hB, hgf⟩ := exists_lipschitzWith_eqOn_of_contDiffAt hK hf
-  obtain ⟨x, hx, hφx⟩ := hφ.exists_eqOn_forall_hasDerivAt hF hg hgf hφK
+  obtain ⟨x, hx, hφx⟩ := hφ.exists_eqOn_forall_hasDerivAt hg hgf hφK
   have hω : omegaLimitSet φ = omegaLimitSet x := by
     have : φ =ᶠ[atTop] x := (eventually_ge_atTop t₀).mono hφx
     simp only [omegaLimitSet, MapClusterPt, Filter.map_congr this]
@@ -148,17 +149,16 @@ theorem isPeriodicOrbit_omegaLimitSet
   have h_ne p (hp : p ∈ omegaLimitSet x) : g p ≠ 0 := hgf (hωK hp) ▸ h_eq p hp
   obtain ⟨ψ, hψ, hψinj, hψω⟩ := exists_range_eq_omegaLimitSet hE hg hB hx hK hxK h_ne
   have hmem t : ψ t ∈ omegaLimitSet x := hψω ▸ mem_range_self t
-  exact hψω ▸ isPeriodicOrbit_range hF hg hψ (fun t => hgf (hωK (hmem t))) (h_ne _ (hmem 0)) hψinj
+  exact hψω ▸ isPeriodicOrbit_range hg hψ (fun t => hgf (hωK (hmem t))) (h_ne _ (hmem 0)) hψinj
 
 /-- From every point of a compact forward invariant set starts a trajectory that stays in it for
 all forward time. -/
 private lemma IsForwardInvariant.exists_isTrajectoryOn_Ici
-    (hF : ∀ t x, s.F t x () = f x) {M : Set E} (hM : IsCompact M)
-    (hM_inv : s.IsForwardInvariant (fun _ => ()) M) (hf : ∀ x ∈ M, ContDiffAt ℝ 1 f x) {p : E}
-    (hp : p ∈ M) :
-    ∃ φ : ℝ → E, s.IsTrajectoryOn (fun _ => ()) φ (Ici 0) ∧ φ 0 = p ∧ ∀ t ≥ 0, φ t ∈ M := by
+    {M : Set E} (hM : IsCompact M) (hM_inv : (autonomousTI f).IsForwardInvariant M)
+    (hf : ∀ x ∈ M, ContDiffAt ℝ 1 f x) {p : E} (hp : p ∈ M) :
+    ∃ φ : ℝ → E, (autonomousTI f).IsTrajectoryOn φ (Ici 0) ∧ φ 0 = p ∧ ∀ t ≥ 0, φ t ∈ M := by
   -- a trajectory that cannot leave a compact set exists for all forward time
-  have hcomplete := isForwardCompleteOn_of_mapsTo_isCompact hF (isOpen_setOf_contDiffAt f)
+  have hcomplete := isForwardCompleteOn_of_mapsTo_isCompact (f := f) (isOpen_setOf_contDiffAt f)
     (locallyLipschitzOn_of_contDiffAt fun _ hx => hx) hM hf Subset.rfl (t₀ := 0)
     fun t₁ x hx hx0 _ => hM_inv 0 t₁ x hx hx0
   obtain ⟨φ, hφ, hφ0⟩ := hcomplete.exists_isTrajectoryOn hp
@@ -177,20 +177,19 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), Lemma 2.1. -/
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), Lemma~2.1. -/)]
 theorem exists_isPeriodicOrbit_of_forall_ne_zero
     (hE : Module.finrank ℝ E = 2)
-    (hF : ∀ t x, s.F t x () = f x)
     {M : Set E}
     (hM : IsCompact M)
     (hM_ne : M.Nonempty)
-    (hM_inv : s.IsForwardInvariant (fun _ => ()) M)
+    (hM_inv : (autonomousTI f).IsForwardInvariant M)
     (hf : ∀ x ∈ M, ContDiffAt ℝ 1 f x)
     (h_eq : ∀ x ∈ M, f x ≠ 0) :
-    ∃ Γ ⊆ M, s.IsPeriodicOrbit Γ := by
+    ∃ Γ ⊆ M, (autonomousTI f).IsPeriodicOrbit Γ := by
   have : FiniteDimensional ℝ E := .of_finrank_pos (by omega)
   obtain ⟨p, hp⟩ := hM_ne
-  obtain ⟨φ, hφ, -, hφM⟩ := hM_inv.exists_isTrajectoryOn_Ici hF hM hf hp
+  obtain ⟨φ, hφ, -, hφM⟩ := hM_inv.exists_isTrajectoryOn_Ici hM hf hp
   have hω : omegaLimitSet φ ⊆ M := omegaLimitSet_subset_of_eventually_mem hM.isClosed
     ((eventually_ge_atTop 0).mono hφM)
-  exact ⟨_, hω, isPeriodicOrbit_omegaLimitSet hE hF hM hf hφ hφM fun x hx => h_eq x (hω hx)⟩
+  exact ⟨_, hω, isPeriodicOrbit_omegaLimitSet hE hM hf hφ hφM fun x hx => h_eq x (hω hx)⟩
 
 /-- **Poincaré–Bendixson criterion**, one repelling equilibrium. In the plane, let `M` be a compact
 forward invariant set with exactly one equilibrium `p`, at which every eigenvalue of the Jacobian
@@ -207,12 +206,10 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), Lemma 2.1. -/
     (\cref{def:continuousSystem-isPeriodicOrbit}).
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), Lemma~2.1. -/)]
 theorem exists_isPeriodicOrbit_of_repelling_equilibrium
-    {s : ContinuousSystem ℝ² Unit Y}
     {f : ℝ² → ℝ²}
-    (hF : ∀ t x, s.F t x () = f x)
     {M : Set ℝ²}
     (hM : IsCompact M)
-    (hM_inv : s.IsForwardInvariant (fun _ => ()) M)
+    (hM_inv : (autonomousTI f).IsForwardInvariant M)
     (hf : ∀ x ∈ M, ContDiffAt ℝ 1 f x)
     {p : ℝ²}
     (hM_ne : ∃ x ∈ M, x ≠ p)
@@ -221,31 +218,31 @@ theorem exists_isPeriodicOrbit_of_repelling_equilibrium
     {A : Matrix (Fin 2) (Fin 2) ℝ}
     (hJac : fderiv ℝ f p = Matrix.toEuclideanCLM (n := Fin 2) (𝕜 := ℝ) A)
     (hA : IsHurwitz (-A)) :
-    ∃ Γ ⊆ M, s.IsPeriodicOrbit Γ := by
+    ∃ Γ ⊆ M, (autonomousTI f).IsPeriodicOrbit Γ := by
   /- Start a trajectory `φ` in `M` at a point `q ≠ p`. Its ω-limit set is a periodic orbit by the
   Poincaré–Bendixson theorem, as soon as it does not contain `p`. If it did, `φ` would come
   arbitrarily close to `p`. Run time backward from such a moment: for the field `-f` the
   equilibrium `p` is stable, so `φ` was never far from `p`, although it started at `q`. -/
   obtain ⟨q, hq, hqp⟩ := hM_ne
-  obtain ⟨φ, hφ, hφ0, hφM⟩ := hM_inv.exists_isTrajectoryOn_Ici hF hM hf hq
+  obtain ⟨φ, hφ, hφ0, hφM⟩ := hM_inv.exists_isTrajectoryOn_Ici hM hf hq
   have hω : omegaLimitSet φ ⊆ M := omegaLimitSet_subset_of_eventually_mem hM.isClosed
     ((eventually_ge_atTop 0).mono hφM)
   suffices hpω : p ∉ omegaLimitSet φ from
-    ⟨_, hω, isPeriodicOrbit_omegaLimitSet (by simp) hF hM hf hφ hφM fun x hx =>
+    ⟨_, hω, isPeriodicOrbit_omegaLimitSet (by simp) hM hf hφ hφM fun x hx =>
       h_eq x (hω hx) (ne_of_mem_of_not_mem hx hpω)⟩
   intro hpω
   -- replace `f` by a globally Lipschitz field `g` that agrees with it near `M`, so that `φ` is part
   -- of a solution `y` of `ẏ = g(y)` for all time
   obtain ⟨C, hC, hMC, hCU⟩ := exists_compact_between hM (isOpen_setOf_contDiffAt f) hf
   obtain ⟨g, L, -, hg1, hg, -, hgf⟩ := exists_lipschitzWith_eqOn_of_contDiffAt hC hCU
-  obtain ⟨y, hy, hφy⟩ := hφ.exists_eqOn_forall_hasDerivAt hF hg
+  obtain ⟨y, hy, hφy⟩ := hφ.exists_eqOn_forall_hasDerivAt hg
     (hgf.mono (hMC.trans interior_subset)) hφM
   have hgf' : g =ᶠ[𝓝 p] f :=
     hgf.eventuallyEq_of_mem (mem_interior_iff_mem_nhds.1 (hMC (hω hpω)))
   -- backward in time the equilibrium is stable: its Jacobian is `-A`
-  let s' : ContinuousSystem ℝ² Unit ℝ := ⟨fun _ z _ => -g z, fun _ _ _ => 0⟩
+  let s' : ContinuousSystem ℝ² Unit := autonomousTI fun z => -g z
   have hstable : s'.UniformlyStable p :=
-    (hurwitz_linearization_locally_exponentially_stable (sys := s') (f := -g) (fun _ _ => rfl) (-A)
+    (hurwitz_linearization_locally_exponentially_stable (f := -g) (-A)
       hg1.neg (by simp [hgf'.eq_of_nhds, hp])
       (by rw [fderiv_neg, hgf'.fderiv_eq, hJac, map_neg]) hA).uniformlyStable
   obtain ⟨δ, hδ, hstay⟩ := hstable ‖q - p‖ (norm_pos_iff.2 (sub_ne_zero.2 hqp))
@@ -256,9 +253,12 @@ theorem exists_isPeriodicOrbit_of_repelling_equilibrium
     simpa [Function.comp_def] using (hy (t - r)).scomp r ((hasDerivAt_id r).const_sub t)
   have hback_cont : Continuous fun r => y (t - r) :=
     continuous_iff_continuousAt.2 fun r => (hback r).continuousAt
-  have htraj : s'.IsTrajectoryOn (fun _ => ()) (fun r => y (t - r)) (Icc 0 t) :=
-    isTrajectoryOn_of_isIntegralCurveOn (fun r _ => (hback r).hasDerivWithinAt)
-      fun a b _ _ => (hg.continuous.comp hback_cont).neg.intervalIntegrable a b
+  have hv (r : ℝ) (z : ℝ²) : s'.vectorField r z = -g z := by
+    simp only [s', vectorField_autonomousTI]
+  have htraj : s'.IsTrajectoryOn (fun r => y (t - r)) (Icc 0 t) := by
+    refine isTrajectoryOn_of_isIntegralCurveOn (fun r _ => ?_) fun a b _ _ => ?_
+    · rw [hv]; exact (hback r).hasDerivWithinAt
+    · simp only [hv]; exact (hg.continuous.comp hback_cont).neg.intervalIntegrable a b
   have hstart : ‖y (t - 0) - p‖ < δ := by
     rw [sub_zero, ← hφy ht0, ← dist_eq_norm]
     exact ht
@@ -284,7 +284,6 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), Lemma 2.2. -/
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), Lemma~2.2. -/)]
 theorem not_isPeriodicOrbit_of_divergence
     (hE : Module.finrank ℝ E = 2)
-    (hF : ∀ t x, s.F t x () = f x)
     {D : Set E}
     (hD : IsOpen D)
     (hD_sc : IsSimplyConnected D)
@@ -293,7 +292,7 @@ theorem not_isPeriodicOrbit_of_divergence
     (h_ne : ∀ V ⊆ D, IsOpen V → V.Nonempty → ∃ x ∈ V, divergence f x ≠ 0)
     {Γ : Set E}
     (hΓ : Γ ⊆ D) :
-    ¬ s.IsPeriodicOrbit Γ := by
+    ¬ (autonomousTI f).IsPeriodicOrbit Γ := by
   /- Suppose `Γ` is a periodic orbit in `D`, and identify the plane with `ℂ`. Since `D` is simply
   connected, the inside of `Γ` also lies in `D`, so the divergence does not change sign there. The
   field is tangent to `Γ`, so it has no flux through `Γ`, and by Green's theorem the integral of
@@ -304,7 +303,7 @@ theorem not_isPeriodicOrbit_of_divergence
   have hfD x (hx : x ∈ D) : ContDiffAt ℝ 1 f x := hf.contDiffAt (hD.mem_nhds hx)
   -- the orbit, the set `D` and the field in the complex plane
   let e : E ≃L[ℝ] ℂ := .ofFinrankEq (by rw [hE, Complex.finrank_real_complex])
-  have hcurve := hφ.isSimpleClosedCurve hF (fun t => hfD _ (hΓ (mem_range_self t))) e
+  have hcurve := hφ.isSimpleClosedCurve (fun t => hfD _ (hΓ (mem_range_self t))) e
   set Γ' := range fun t => e (φ t)
   have hD' : IsOpen (e.symm ⁻¹' D) := hD.preimage e.symm.continuous
   have hΓD : Γ' ⊆ e.symm ⁻¹' D :=
@@ -528,7 +527,7 @@ theorem fieldIndex_eq_sum
 
 namespace ContinuousSystem
 
-variable {Y : Type*} {s : ContinuousSystem ℝ² Unit Y} {f : ℝ² → ℝ²}
+variable {f : ℝ² → ℝ²}
 
 /-- A periodic trajectory winds exactly once around every point it encloses, in one direction or
 the other. -/
@@ -540,15 +539,14 @@ the other. -/
     (\cref{def:windingNumber}) for every point $p$ enclosed by $\varphi(\mathbb{R})$
     (\cref{def:enclosedBy}). -/)]
 theorem abs_windingNumber_eq_one
-    (hF : ∀ t x, s.F t x () = f x)
     (hf : ContDiff ℝ 1 f)
     {φ : ℝ → ℝ²}
     {T : ℝ}
-    (hφ : s.IsPeriodicTrajectory φ T)
+    (hφ : (autonomousTI f).IsPeriodicTrajectory φ T)
     {p : ℝ²}
     (hp : p ∈ enclosedBy (range φ)) :
     |windingNumber φ 0 T p| = 1 := by
-  obtain ⟨σ, hσ, hw, -⟩ := hφ.exists_orientation hF hf
+  obtain ⟨σ, hσ, hw, -⟩ := hφ.exists_orientation hf
   rw [hw p hp.1, indicator_of_mem hp]
   rcases hσ with rfl | rfl <;> simp
 
@@ -570,29 +568,28 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), Lemma 2.3 (c). -/
     traversed counterclockwise.
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), Lemma~2.3~(c). -/)]
 theorem fieldIndex_eq_windingNumber
-    (hF : ∀ t x, s.F t x () = f x)
     (hf : ContDiff ℝ 1 f)
     {φ : ℝ → ℝ²}
     {T : ℝ}
-    (hφ : s.IsPeriodicTrajectory φ T)
+    (hφ : (autonomousTI f).IsPeriodicTrajectory φ T)
     {p : ℝ²}
     (hp : p ∈ enclosedBy (range φ)) :
     fieldIndex f φ 0 T = windingNumber φ 0 T p := by
-  obtain ⟨σ, -, hw, hturn⟩ := hφ.exists_orientation hF hf
+  obtain ⟨σ, -, hw, hturn⟩ := hφ.exists_orientation hf
   rw [hw p hp.1, indicator_of_mem hp, hturn]
 
 /-- The indices of the equilibria inside a periodic orbit add up to one. -/
 private lemma IsPeriodicTrajectory.sum_equilibriumIndex_eq_one
-    (hF : ∀ t x, s.F t x () = f x) (hf : ContDiff ℝ 1 f) {φ : ℝ → ℝ²} {T : ℝ}
-    (hφ : s.IsPeriodicTrajectory φ T) (Z : Finset ℝ²)
+    (hf : ContDiff ℝ 1 f) {φ : ℝ → ℝ²} {T : ℝ}
+    (hφ : (autonomousTI f).IsPeriodicTrajectory φ T) (Z : Finset ℝ²)
     (hZ : ∀ p, p ∈ Z ↔ p ∈ enclosedBy (range φ) ∧ f p = 0) :
     ∑ p ∈ Z, equilibriumIndex f p = 1 := by
   /- Let `σ = ± 1` be the direction of the orbit. The orbit winds `σ` times around each point of `Z`
   and not at all around the other equilibria, so its index is `σ` times the sum of the indices. But
   the index of the orbit is also `σ`. -/
-  obtain ⟨σ, hσ, hw, hindex⟩ := hφ.exists_orientation hF hf
-  have hd := hφ.hasDerivAt hF fun t => hf.continuous.continuousAt
-  have hne := hφ.apply_ne_zero hF fun t => hf.contDiffAt
+  obtain ⟨σ, hσ, hw, hindex⟩ := hφ.exists_orientation hf
+  have hd := hφ.hasDerivAt fun t => hf.continuous.continuousAt
+  have hne := hφ.apply_ne_zero fun t => hf.contDiffAt
   have hφ1 : ContDiff ℝ 1 φ := by
     refine contDiff_one_iff_deriv.2 ⟨fun t => (hd t).differentiableAt, ?_⟩
     rw [funext fun t => (hd t).deriv]
@@ -622,15 +619,14 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), Corollary 2.1. -/
     encloses (\cref{def:enclosedBy}) a point $p$ with $f(p) = 0$.
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), Corollary~2.1. -/)]
 theorem exists_equilibrium_enclosedBy
-    (hF : ∀ t x, s.F t x () = f x)
     (hf : ContDiff ℝ 1 f)
     {Γ : Set ℝ²}
-    (hΓ : s.IsPeriodicOrbit Γ) :
+    (hΓ : (autonomousTI f).IsPeriodicOrbit Γ) :
     ∃ p ∈ enclosedBy Γ, f p = 0 := by
   -- otherwise the indices of the enclosed equilibria add up to `0`, not to `1`
   obtain ⟨φ, T, hφ, rfl⟩ := hΓ
   by_contra! hne
-  simpa using hφ.sum_equilibriumIndex_eq_one hF hf ∅ fun p => by simpa using hne p
+  simpa using hφ.sum_equilibriumIndex_eq_one hf ∅ fun p => by simpa using hne p
 
 /-- If the Jacobian is invertible at every equilibrium enclosed by a periodic orbit, the enclosed
 equilibria with positive determinant (nodes, foci, centers) are one more than the enclosed saddles.
@@ -646,10 +642,9 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), Corollary 2.1. -/
     $N - S = 1$.
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), Corollary~2.1. -/)]
 theorem ncard_equilibria_enclosedBy
-    (hF : ∀ t x, s.F t x () = f x)
     (hf : ContDiff ℝ 1 f)
     {Γ : Set ℝ²}
-    (hΓ : s.IsPeriodicOrbit Γ)
+    (hΓ : (autonomousTI f).IsPeriodicOrbit Γ)
     (hdet : ∀ p ∈ enclosedBy Γ, f p = 0 → (fderiv ℝ f p).det ≠ 0) :
     {p ∈ enclosedBy Γ ∩ f ⁻¹' {0} | 0 < (fderiv ℝ f p).det}.ncard =
       {p ∈ enclosedBy Γ ∩ f ⁻¹' {0} | (fderiv ℝ f p).det < 0}.ncard + 1 := by
@@ -663,16 +658,16 @@ theorem ncard_equilibria_enclosedBy
   have hfin : (enclosedBy (range φ) ∩ f ⁻¹' {0}).Finite := by
     by_contra hinf
     obtain ⟨p, hp, hacc⟩ := Set.Infinite.exists_accPt_of_subset_isCompact hinf
-      ((hφ.isCompact_range_union_enclosedBy hF hf).inter_right
+      ((hφ.isCompact_range_union_enclosedBy hf).inter_right
         (isClosed_singleton.preimage hf.continuous)) (inter_subset_inter_left _ subset_union_right)
     have hpe : p ∈ enclosedBy (range φ) := hp.1.resolve_left (by
       rintro ⟨t, rfl⟩
-      exact hφ.apply_ne_zero hF (fun t => hf.contDiffAt) t hp.2)
+      exact hφ.apply_ne_zero (fun t => hf.contDiffAt) t hp.2)
     obtain ⟨z, hz, hz0⟩ := ((accPt_iff_frequently_nhdsNE.1 hacc).and_eventually
       (eventually_ne_zero_of_det_ne_zero (hf.differentiable one_ne_zero p)
         (hdet p hpe hp.2))).exists
     exact hz0 hz.2
-  have hsum := hφ.sum_equilibriumIndex_eq_one hF hf hfin.toFinset fun p => by simp
+  have hsum := hφ.sum_equilibriumIndex_eq_one hf hfin.toFinset fun p => by simp
   -- each index is `1` or `-1`
   have hind p (hp : p ∈ hfin.toFinset) : equilibriumIndex f p =
       (if 0 < (fderiv ℝ f p).det then 1 else 0) - if (fderiv ℝ f p).det < 0 then 1 else 0 := by

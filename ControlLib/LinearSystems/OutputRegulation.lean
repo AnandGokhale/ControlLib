@@ -134,8 +134,8 @@ time; for a linear system they do, by `ContinuousLTV.isForwardCompleteOn`. The e
 DECISION: `List.TFAE`; (v) as in `l10:thm:lyapunov`. -/
 theorem locallyAsymptoticallyStable_homogeneous_tfae (sys : ContinuousLTI (Fin n) U Y ℝ) :
     List.TFAE
-      [sys.zeroInput.LocallyAsymptoticallyStable 0,
-        sys.zeroInput.GloballyExponentiallyStable 0,
+      [(sys.forcedBy 0).LocallyAsymptoticallyStable 0,
+        (sys.forcedBy 0).GloballyExponentiallyStable 0,
         Tendsto (fun t => (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • sys.A))) atTop (𝓝 0),
         ∀ lam ∈ spectrum ℂ (complexify sys.A), lam.re < 0,
         ∀ Q : Matrix (Fin n) (Fin n) ℝ, Q.PosDef →
@@ -218,7 +218,7 @@ class `S_r` and disturbance class `S_d`:
 (R1) with `r = 0` and `d = 0`, every closed-loop solution `(x, z)` tends to `0`;
 (R2) for every piecewise-continuous `r ∈ S_r` and `d ∈ S_d` and every closed-loop solution,
 the tracking error `e(t) = y(t) - r(t)` tends to `0`.
-Solutions are the trajectories on `[0, ∞)` (`ContinuousLTI.IsTrajectoryOn`), with plant input
+Solutions are the trajectories on `[0, ∞)` (`ContinuousSystem.IsTrajectoryOn`), with plant input
 `(u, d)` through `[B E]` (`Matrix.fromCols B E`); every solution stands for every initial
 condition. A static controller is the case `k = 0`. For the linear closed loop, "asymptotically
 stable" in (R1) is read as "every solution tends to `0`".
@@ -244,7 +244,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \item for all $x : \mathbb{R} \to \mathbb{R}^n$ and $z : \mathbb{R} \to \mathbb{R}^k$ such
       that $x$ solves $\dot x = Ax + Bu$ with $u = Hz + JMx$ (that is, $r = 0$, $d = 0$) and $z$
       solves $\dot z = Fz + G\left[\begin{smallmatrix}Mx\\ 0\end{smallmatrix}\right]$, both on
-      $[0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}), $x(t) \to 0$ and $z(t) \to 0$ as
+      $[0, \infty)$ (\cref{def:continuousLTV-forcedBy}), $x(t) \to 0$ and $z(t) \to 0$ as
       $t \to \infty$ \hfill (internal stability);
     \item for every $r \in \mathcal S_r$ and $d \in \mathcal S_d$, both piecewise continuous on
       $[0, \infty)$ (\cref{def:isPiecewiseContinuous}), and all $x$, $z$ such that $x$ solves
@@ -267,16 +267,18 @@ def SolvesOutputRegulation {q k l : ℕ} (sys : ContinuousLTI (Fin n) (Fin m) (F
     (ctrl : ContinuousLTI (Fin k) (Fin l ⊕ Fin p) (Fin m) ℝ) (Sr : Set (ℝ → Fin p → ℝ))
     (Sd : Set (ℝ → Fin q → ℝ)) : Prop :=
   (∀ (x : ℝ → Fin n → ℝ) (z : ℝ → Fin k → ℝ),
-      (sys.withDisturbance E).IsTrajectoryOn (fun t =>
-        Sum.elim (ctrl.C *ᵥ z t + ctrl.D *ᵥ Sum.elim (M *ᵥ x t) 0) 0) x (Set.Ici 0) →
-      ctrl.IsTrajectoryOn (fun t => Sum.elim (M *ᵥ x t) 0) z
+      ((sys.withDisturbance E).forcedBy fun t =>
+        Sum.elim (ctrl.C *ᵥ z t + ctrl.D *ᵥ Sum.elim (M *ᵥ x t) 0) 0).IsTrajectoryOn x
+          (Set.Ici 0) →
+      (ctrl.forcedBy fun t => Sum.elim (M *ᵥ x t) 0).IsTrajectoryOn z
         (Set.Ici 0) →
       Tendsto x atTop (𝓝 0) ∧ Tendsto z atTop (𝓝 0)) ∧
   ∀ r ∈ Sr, ∀ d ∈ Sd, IsPiecewiseContinuous 0 r → IsPiecewiseContinuous 0 d →
     ∀ (x : ℝ → Fin n → ℝ) (z : ℝ → Fin k → ℝ),
-    (sys.withDisturbance E).IsTrajectoryOn (fun t =>
-      Sum.elim (ctrl.C *ᵥ z t + ctrl.D *ᵥ Sum.elim (M *ᵥ x t) (r t)) (d t)) x (Set.Ici 0) →
-    ctrl.IsTrajectoryOn (fun t => Sum.elim (M *ᵥ x t) (r t)) z
+    ((sys.withDisturbance E).forcedBy fun t =>
+      Sum.elim (ctrl.C *ᵥ z t + ctrl.D *ᵥ Sum.elim (M *ᵥ x t) (r t)) (d t)).IsTrajectoryOn x
+        (Set.Ici 0) →
+    (ctrl.forcedBy fun t => Sum.elim (M *ᵥ x t) (r t)).IsTrajectoryOn z
       (Set.Ici 0) →
     Tendsto (fun t => sys.C *ᵥ x t - r t) atTop (𝓝 0)
 
@@ -365,13 +367,13 @@ x_ss)`, `x_ss = -M⁻¹Bv`. -/
 lemma isTrajectoryOn_const_eq {k : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
     (sys : ContinuousLTI (Fin k) ι Y ℝ) (hM : IsUnit sys.A.det) (v : ι → ℝ)
     (x : ℝ → Fin k → ℝ)
-    (hx : sys.IsTrajectoryOn (fun _ => v) x (Set.Ici 0)) :
+    (hx : (sys.forcedBy fun _ => v).IsTrajectoryOn x (Set.Ici 0)) :
     ∀ t, 0 ≤ t → x t - -(sys.A⁻¹ *ᵥ (sys.B *ᵥ v)) =
       NormedSpace.exp ((t : ℝ) • sys.A) *ᵥ (x 0 - -(sys.A⁻¹ *ᵥ (sys.B *ᵥ v))) := by
   set xs := -(sys.A⁻¹ *ᵥ (sys.B *ᵥ v)) with hxs
   have hMxs : sys.A *ᵥ xs = -(sys.B *ᵥ v) := by
     rw [hxs, mulVec_neg, mulVec_mulVec, mul_nonsing_inv _ hM, one_mulVec]
-  have he : sys.IsTrajectoryOn 0 (fun t => -xs + x t) (Set.Ici 0) :=
+  have he : (sys.forcedBy 0).IsTrajectoryOn (fun t => -xs + x t) (Set.Ici 0) :=
     ContinuousSystem.IsTrajectoryOn.semiconj (.id ℝ _) (-xs)
       (fun _ y => by simp [mulVec_add, mulVec_neg, hMxs, add_comm]) hx
   intro t ht
@@ -391,7 +393,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (statement := /-- Let $M \in \mathbb{R}^{k\times k}$ be Hurwitz
     (\cref{def:stability-isHurwitz}), $B \in \mathbb{R}^{k\times m}$ (the columns indexed by a
     finite set), $v \in \mathbb{R}^m$ and $C \in \mathbb{R}^{a\times k}$, and let $x$ solve
-    $\dot x = Mx + Bv$ on $[0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}, constant input
+    $\dot x = Mx + Bv$ on $[0, \infty)$ (\cref{def:continuousLTV-forcedBy}, constant input
     $v$). Put $x_{ss} = -M^{-1}Bv$. Then there are $K \in \mathbb{R}$ and $\alpha > 0$ with
     \[
     \bigl\lVert C\bigl(x(t) - x_{ss}\bigr)\bigr\rVert_2 \le K e^{-\alpha t} \qquad (t \ge 0) .
@@ -414,7 +416,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 lemma isTrajectoryOn_const_exp_bound {k : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
     (sys : ContinuousLTI (Fin k) ι Y ℝ) (hM : IsHurwitz sys.A) (v : ι → ℝ)
     (x : ℝ → Fin k → ℝ)
-    (hx : sys.IsTrajectoryOn (fun _ => v) x (Set.Ici 0)) {a : ℕ}
+    (hx : (sys.forcedBy fun _ => v).IsTrajectoryOn x (Set.Ici 0)) {a : ℕ}
     (C : Matrix (Fin a) (Fin k) ℝ) :
     ∃ K α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
       lpNorm ℝ 2 (C *ᵥ (x t - -(sys.A⁻¹ *ᵥ (sys.B *ᵥ v)))) ≤
@@ -430,7 +432,7 @@ lemma isTrajectoryOn_const_exp_bound {k : ℕ} {ι : Type*} [Fintype ι] [Decida
 are an equilibrium. -/
 lemma isTrajectoryOn_limit_eq_zero (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ)
     (u : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ)
-    (hx : sys.IsTrajectoryOn u x (Set.Ici 0)) (xb : Fin n → ℝ)
+    (hx : (sys.forcedBy u).IsTrajectoryOn x (Set.Ici 0)) (xb : Fin n → ℝ)
     (ub : Fin m → ℝ)
     (hxl : Tendsto x atTop (𝓝 xb)) (hul : Tendsto u atTop (𝓝 ub)) :
     sys.A *ᵥ xb + sys.B *ᵥ ub = 0 := by
@@ -458,8 +460,14 @@ lemma isTrajectoryOn_limit_eq_zero (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ)
     have : 0 < 4 / ℓ := by positivity
     linarith
   have hT0' : 0 ≤ T0 := (hT0 T0 le_rfl).2.2
+  have hfield : (fun s => (sys.forcedBy u).vectorField s (x s)) = f' := by
+    funext s
+    simp only [f', ContinuousLTV.vectorField_apply, ContinuousLTI.toLTV_A, ContinuousLTI.toLTV_B,
+      Matrix.toCLM_apply]
   obtain ⟨Hi, hFTC⟩ : IntervalIntegrable f' MeasureTheory.volume T0 t ∧
-      x t - x T0 = ∫ s in T0..t, f' s := hx T0 t hle fun _ hs => hT0'.trans hs.1
+      x t - x T0 = ∫ s in T0..t, f' s := by
+    rw [← hfield]
+    exact hx T0 t hle fun _ hs => hT0'.trans hs.1
   have hφint : IntervalIntegrable (fun s => φ (f' s)) MeasureTheory.volume T0 t :=
     ⟨φ.integrable_comp Hi.1, φ.integrable_comp Hi.2⟩
   have hmono := intervalIntegral.integral_mono_on hle intervalIntegrable_const hφint
@@ -641,7 +649,7 @@ lemma isUnit_det_regMatrix_of_forall (A : Matrix (Fin n) (Fin n) ℝ) (B : Matri
 lemma tendsto_isTrajectoryOn_const {k : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
     (sys : ContinuousLTI (Fin k) ι Y ℝ) (hM : IsHurwitz sys.A) (v : ι → ℝ)
     (x : ℝ → Fin k → ℝ)
-    (hx : sys.IsTrajectoryOn (fun _ => v) x (Set.Ici 0)) :
+    (hx : (sys.forcedBy fun _ => v).IsTrajectoryOn x (Set.Ici 0)) :
     Tendsto x atTop (𝓝 (-(sys.A⁻¹ *ᵥ (sys.B *ᵥ v)))) := by
   have h := isTrajectoryOn_const_eq sys (isUnit_det_of_isHurwitz hM) v x hx
   have := (tendsto_const_nhds (x := -(sys.A⁻¹ *ᵥ (sys.B *ᵥ v)))).add
@@ -657,9 +665,9 @@ lemma isTrajectoryOn_closedLoop {k : ℕ} {ι : Type*} [Fintype ι] [DecidableEq
     (sys : ContinuousLTI (Fin k) ι Y ℝ) (F : (Fin k → ℝ) → ι → ℝ)
     (Mcl : Matrix (Fin k) (Fin k) ℝ) (w : Fin k → ℝ)
     (hrel : ∀ v, sys.A *ᵥ v + sys.B *ᵥ F v = Mcl *ᵥ v + w) (x : ℝ → Fin k → ℝ)
-    (hx : sys.IsTrajectoryOn (fun t => F (x t)) x (Set.Ici 0)) :
-    (⟨Mcl, 1, 1, 0⟩ : ContinuousLTI (Fin k) (Fin k) (Fin k) ℝ).IsTrajectoryOn
-      (fun _ => w) x (Set.Ici 0) :=
+    (hx : (sys.forcedBy fun t => F (x t)).IsTrajectoryOn x (Set.Ici 0)) :
+    ((⟨Mcl, 1, 1, 0⟩ : ContinuousLTI (Fin k) (Fin k) (Fin k) ℝ).forcedBy
+      fun _ => w).IsTrajectoryOn x (Set.Ici 0) :=
   ContinuousSystem.IsTrajectoryOn.congr_vectorField hx fun t _ => by simpa using hrel (x t)
 
 /-- Helper (no book label, l19:pro:offset): matrices agreeing on every vector are equal. -/
@@ -731,7 +739,7 @@ private theorem feedforward_regulation (sys : ContinuousLTI (Fin n) (Fin m) (Fin
     (sys.A + sys.B * K) →
       let N := -(sys.C * (sys.A + sys.B * K)⁻¹ * sys.B)⁻¹
       ∀ (r : Fin m → ℝ) (x : ℝ → Fin n → ℝ),
-        (sys.stateFeedback K).IsTrajectoryOn (fun _ => N *ᵥ r) x
+        ((sys.stateFeedback K).forcedBy fun _ => N *ᵥ r).IsTrajectoryOn x
           (Set.Ici 0) →
         let xss := -((sys.A + sys.B * K)⁻¹ * sys.B * N) *ᵥ r
         (∃ c α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
@@ -741,7 +749,7 @@ private theorem feedforward_regulation (sys : ContinuousLTI (Fin n) (Fin m) (Fin
     (¬ IsUnit (regMatrix sys.A sys.B sys.C).det → ∃ r : Fin m → ℝ,
       (¬ ∃ (xb : Fin n → ℝ) (ub : Fin m → ℝ), sys.A *ᵥ xb + sys.B *ᵥ ub = 0 ∧ sys.C *ᵥ xb = r) ∧
       ¬ ∃ (u : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ) (xb : Fin n → ℝ) (ub : Fin m → ℝ),
-        sys.IsTrajectoryOn u x (Set.Ici 0) ∧
+        (sys.forcedBy u).IsTrajectoryOn x (Set.Ici 0) ∧
           Tendsto x atTop (𝓝 xb) ∧
           Tendsto u atTop (𝓝 ub) ∧
           sys.C *ᵥ xb = r) := by
@@ -792,8 +800,8 @@ private theorem feedforward_offset (A A' : Matrix (Fin n) (Fin n) ℝ) (B B' : M
     let yss : (Fin m → ℝ) → (Fin q → ℝ) → Fin m → ℝ := fun r d =>
       -(C' * (A' + B' * K)⁻¹ * B' * N) *ᵥ r - (C' * (A' + B' * K)⁻¹ * E) *ᵥ d
     (∀ (r : Fin m → ℝ) (d : Fin q → ℝ) (x : ℝ → Fin n → ℝ),
-      ((⟨A', B', C', 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin m) ℝ).withDisturbance E).IsTrajectoryOn
-        (fun t => Sum.elim (K *ᵥ x t + N *ᵥ r) d) x (Set.Ici 0) →
+      (((⟨A', B', C', 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin m) ℝ).withDisturbance E).forcedBy
+        fun t => Sum.elim (K *ᵥ x t + N *ᵥ r) d).IsTrajectoryOn x (Set.Ici 0) →
       Tendsto (fun t => C' *ᵥ x t) atTop (𝓝 (yss r d))) ∧
     ((∀ r d, yss r d = r) ↔ C' * (A' + B' * K)⁻¹ * B' * N = -1 ∧ C' * (A' + B' * K)⁻¹ * E = 0) := by
   intro N yss
@@ -1158,9 +1166,9 @@ private theorem integral_action_regulation (A A' : Matrix (Fin n) (Fin n) ℝ)
         (∃! xbss : Fin (n + p) → ℝ, (Abar A' C' + Bbar B' * Kb) *ᵥ xbss + Eb *ᵥ d + Rb *ᵥ r = 0) ∧
         ∀ xbss : Fin (n + p) → ℝ, (Abar A' C' + Bbar B' * Kb) *ᵥ xbss + Eb *ᵥ d + Rb *ᵥ r = 0 →
         ∀ xb : ℝ → Fin (n + p) → ℝ,
-          (⟨Abar A' C' + Bbar B' * Kb, Matrix.fromCols Eb Rb, 1, 0⟩ :
-            ContinuousLTI (Fin (n + p)) (Fin q ⊕ Fin p) (Fin (n + p)) ℝ).IsTrajectoryOn
-            (fun _ => Sum.elim d r) xb (Set.Ici 0) →
+          ((⟨Abar A' C' + Bbar B' * Kb, Matrix.fromCols Eb Rb, 1, 0⟩ :
+            ContinuousLTI (Fin (n + p)) (Fin q ⊕ Fin p) (Fin (n + p)) ℝ).forcedBy
+            fun _ => Sum.elim d r).IsTrajectoryOn xb (Set.Ici 0) →
           (∃ c α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
             lpNorm ℝ 2 (xb t - xbss) ≤ c * Real.exp (-α * t)) ∧
           (∃ c α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
@@ -1284,8 +1292,8 @@ on `[0, ∞)`, read through `e : ι ≃ Fin k`, solves the re-indexed system wit
 lemma isTrajectoryOn_reindex_of_hasDerivWithinAt {ι : Type*} [Fintype ι] {k : ℕ}
     (e : ι ≃ Fin k) (M : Matrix ι ι ℝ) (w : ι → ℝ) (S : ℝ → ι → ℝ)
     (hS : ∀ t, 0 ≤ t → HasDerivWithinAt S (M *ᵥ S t + w) (Set.Ici 0) t) :
-    (⟨reindex e e M, 1, 1, 0⟩ : ContinuousLTI (Fin k) (Fin k) (Fin k) ℝ).IsTrajectoryOn
-      (fun _ => w ∘ e.symm) (fun t => S t ∘ e.symm) (Set.Ici 0) := by
+    ((⟨reindex e e M, 1, 1, 0⟩ : ContinuousLTI (Fin k) (Fin k) (Fin k) ℝ).forcedBy
+      fun _ => w ∘ e.symm).IsTrajectoryOn (fun t => S t ∘ e.symm) (Set.Ici 0) := by
   refine (ContinuousLTI.isTrajectoryOn_iff_hasDerivWithinAt continuousOn_const
     Set.ordConnected_Ici).2 fun t ht => hasDerivWithinAt_pi.2 fun i =>
       (hasDerivWithinAt_pi.1 (hS t ht) (e.symm i)).congr_deriv ?_
@@ -1431,12 +1439,12 @@ private theorem observer_integral_separation (A A' : Matrix (Fin n) (Fin n) ℝ)
       (Matrix.fromBlocks A' (Matrix.fromCols (B' * K) (B' * Kσ)) (Matrix.fromRows (L * C') C')
         (Matrix.fromBlocks (A + B * K - L * C) (B * Kσ) 0 0))
     (∀ (r : Fin p → ℝ) (d : Fin q → ℝ) (x xh : ℝ → Fin n → ℝ) (σ : ℝ → Fin p → ℝ),
-      ((⟨A, B, C, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ).withDisturbance E).IsTrajectoryOn
-        (fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) d) x (Set.Ici 0) →
-      ((⟨A, B, C, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ).observer L).IsTrajectoryOn
-        (fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) (C *ᵥ x t)) xh (Set.Ici 0) →
-      (ContinuousLTI.integrator (Fin p) ℝ).IsTrajectoryOn
-        (fun t => C *ᵥ x t - r) σ (Set.Ici 0) →
+      (((⟨A, B, C, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ).withDisturbance E).forcedBy
+        fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) d).IsTrajectoryOn x (Set.Ici 0) →
+      (((⟨A, B, C, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ).observer L).forcedBy
+        fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) (C *ᵥ x t)).IsTrajectoryOn xh (Set.Ici 0) →
+      ((ContinuousLTI.integrator (Fin p) ℝ).forcedBy
+        fun t => C *ᵥ x t - r).IsTrajectoryOn σ (Set.Ici 0) →
       ∀ t, 0 ≤ t → HasDerivWithinAt (fun s => Sum.elim (Fin.append (x s) (σ s)) (xh s - x s))
         (Mcl *ᵥ Sum.elim (Fin.append (x t) (σ t)) (xh t - x t) +
           Sum.elim (Eb *ᵥ d) (-(E *ᵥ d)) + Sum.elim (Rb *ᵥ r) 0) (Set.Ici 0) t) ∧
@@ -1445,23 +1453,23 @@ private theorem observer_integral_separation (A A' : Matrix (Fin n) (Fin n) ℝ)
       spectrum ℂ (complexify (Ab + Bb * Kb)) ∪ spectrum ℂ (complexify (A - L * C)) ∧
     (IsHurwitz (Ab + Bb * Kb) → IsHurwitz (A - L * C) →
       ∀ (r : Fin p → ℝ) (d : Fin q → ℝ) (x xh : ℝ → Fin n → ℝ) (σ : ℝ → Fin p → ℝ),
-        ((⟨A, B, C, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ).withDisturbance E).IsTrajectoryOn
-          (fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) d) x (Set.Ici 0) →
-        ((⟨A, B, C, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ).observer L).IsTrajectoryOn
-          (fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) (C *ᵥ x t)) xh (Set.Ici 0) →
-        (ContinuousLTI.integrator (Fin p) ℝ).IsTrajectoryOn
-          (fun t => C *ᵥ x t - r) σ (Set.Ici 0) →
+        (((⟨A, B, C, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ).withDisturbance E).forcedBy
+          fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) d).IsTrajectoryOn x (Set.Ici 0) →
+        (((⟨A, B, C, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ).observer L).forcedBy
+          fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) (C *ᵥ x t)).IsTrajectoryOn xh (Set.Ici 0) →
+        ((ContinuousLTI.integrator (Fin p) ℝ).forcedBy
+          fun t => C *ᵥ x t - r).IsTrajectoryOn σ (Set.Ici 0) →
         Tendsto (fun t => C *ᵥ x t) atTop (𝓝 r) ∧
           Tendsto (fun t => xh t - x t) atTop (𝓝 ((A - L * C)⁻¹ *ᵥ (E *ᵥ d)))) ∧
     (IsHurwitz Mpert →
       ∀ (r : Fin p → ℝ) (d : Fin q → ℝ) (x xh : ℝ → Fin n → ℝ) (σ : ℝ → Fin p → ℝ),
-        ((⟨A', B', C', 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ).withDisturbance
-        E').IsTrajectoryOn
-          (fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) d) x (Set.Ici 0) →
-        ((⟨A, B, C, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ).observer L).IsTrajectoryOn
-          (fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) (C' *ᵥ x t)) xh (Set.Ici 0) →
-        (ContinuousLTI.integrator (Fin p) ℝ).IsTrajectoryOn
-          (fun t => C' *ᵥ x t - r) σ (Set.Ici 0) →
+        (((⟨A', B', C', 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ).withDisturbance
+        E').forcedBy
+          fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) d).IsTrajectoryOn x (Set.Ici 0) →
+        (((⟨A, B, C, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ).observer L).forcedBy
+          fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) (C' *ᵥ x t)).IsTrajectoryOn xh (Set.Ici 0) →
+        ((ContinuousLTI.integrator (Fin p) ℝ).forcedBy
+          fun t => C' *ᵥ x t - r).IsTrajectoryOn σ (Set.Ici 0) →
         Tendsto (fun t => C' *ᵥ x t) atTop (𝓝 r)) := by
   intro Ab Bb Eb Rb Kb Mcl e Mpert
   have hAb : ∀ (x : Fin n → ℝ) (σ : Fin p → ℝ),
@@ -1505,13 +1513,13 @@ private theorem observer_integral_separation (A A' : Matrix (Fin n) (Fin n) ℝ)
   have hderiv : ∀ (A₀ : Matrix (Fin n) (Fin n) ℝ) (B₀ : Matrix (Fin n) (Fin m) ℝ)
       (C₀ : Matrix (Fin p) (Fin n) ℝ) (E₀ : Matrix (Fin n) (Fin q) ℝ) (r : Fin p → ℝ)
       (d : Fin q → ℝ) (x xh : ℝ → Fin n → ℝ) (σ : ℝ → Fin p → ℝ),
-      ((⟨A₀, B₀, C₀, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ).withDisturbance
-      E₀).IsTrajectoryOn
-        (fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) d) x (Set.Ici 0) →
-      ((⟨A, B, C, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ).observer L).IsTrajectoryOn
-        (fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) (C₀ *ᵥ x t)) xh (Set.Ici 0) →
-      (ContinuousLTI.integrator (Fin p) ℝ).IsTrajectoryOn
-        (fun t => C₀ *ᵥ x t - r) σ (Set.Ici 0) →
+      (((⟨A₀, B₀, C₀, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ).withDisturbance
+      E₀).forcedBy
+        fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) d).IsTrajectoryOn x (Set.Ici 0) →
+      (((⟨A, B, C, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ).observer L).forcedBy
+        fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) (C₀ *ᵥ x t)).IsTrajectoryOn xh (Set.Ici 0) →
+      ((ContinuousLTI.integrator (Fin p) ℝ).forcedBy
+        fun t => C₀ *ᵥ x t - r).IsTrajectoryOn σ (Set.Ici 0) →
       ∀ t, 0 ≤ t →
         HasDerivWithinAt x (A₀ *ᵥ x t + B₀ *ᵥ (K *ᵥ xh t + Kσ *ᵥ σ t) + E₀ *ᵥ d) (Set.Ici 0) t ∧
         HasDerivWithinAt xh ((A - L * C) *ᵥ xh t + B *ᵥ (K *ᵥ xh t + Kσ *ᵥ σ t) +
@@ -1542,12 +1550,12 @@ private theorem observer_integral_separation (A A' : Matrix (Fin n) (Fin n) ℝ)
         Set.ordConnected_Ici ht (cy.sub continuousWithinAt_const)).congr_deriv ?_
       simp
   have hP1 : ∀ (r : Fin p → ℝ) (d : Fin q → ℝ) (x xh : ℝ → Fin n → ℝ) (σ : ℝ → Fin p → ℝ),
-      ((⟨A, B, C, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ).withDisturbance E).IsTrajectoryOn
-        (fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) d) x (Set.Ici 0) →
-      ((⟨A, B, C, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ).observer L).IsTrajectoryOn
-        (fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) (C *ᵥ x t)) xh (Set.Ici 0) →
-      (ContinuousLTI.integrator (Fin p) ℝ).IsTrajectoryOn
-        (fun t => C *ᵥ x t - r) σ (Set.Ici 0) →
+      (((⟨A, B, C, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ).withDisturbance E).forcedBy
+        fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) d).IsTrajectoryOn x (Set.Ici 0) →
+      (((⟨A, B, C, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin p) ℝ).observer L).forcedBy
+        fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) (C *ᵥ x t)).IsTrajectoryOn xh (Set.Ici 0) →
+      ((ContinuousLTI.integrator (Fin p) ℝ).forcedBy
+        fun t => C *ᵥ x t - r).IsTrajectoryOn σ (Set.Ici 0) →
       ∀ t, 0 ≤ t → HasDerivWithinAt (fun s => Sum.elim (Fin.append (x s) (σ s)) (xh s - x s))
         (Mcl *ᵥ Sum.elim (Fin.append (x t) (σ t)) (xh t - x t) +
           Sum.elim (Eb *ᵥ d) (-(E *ᵥ d)) + Sum.elim (Rb *ᵥ r) 0) (Set.Ici 0) t := by
@@ -1725,20 +1733,20 @@ private theorem disturbance_rejection (A A' : Matrix (Fin n) (Fin n) ℝ) (B B' 
     spectrum ℂ (complexify (Matrix.reindex finSumFinEquiv finSumFinEquiv (Mcl A B C))) =
       spectrum ℂ (complexify (A + B * K)) ∪ spectrum ℂ (complexify (Ae - Le * Ce)) ∧
     (∀ (r : Fin m → ℝ) (d : Fin q → ℝ) (x : ℝ → Fin n → ℝ) (xe : ℝ → Fin (n + q) → ℝ),
-      ((⟨A, B, C, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin m) ℝ).withDisturbance E).IsTrajectoryOn
-        (fun t => Sum.elim (Ke *ᵥ xe t + N *ᵥ r) d) x (Set.Ici 0) →
-      ((⟨Ae, Be, Ce, 0⟩ : ContinuousLTI (Fin (n + q)) (Fin m) (Fin m) ℝ).observer Le).IsTrajectoryOn
-        (fun t => Sum.elim (Ke *ᵥ xe t + N *ᵥ r) (C *ᵥ x t)) xe (Set.Ici 0) →
+      (((⟨A, B, C, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin m) ℝ).withDisturbance E).forcedBy
+        fun t => Sum.elim (Ke *ᵥ xe t + N *ᵥ r) d).IsTrajectoryOn x (Set.Ici 0) →
+      (((⟨Ae, Be, Ce, 0⟩ : ContinuousLTI (Fin (n + q)) (Fin m) (Fin m) ℝ).observer Le).forcedBy
+        fun t => Sum.elim (Ke *ᵥ xe t + N *ᵥ r) (C *ᵥ x t)).IsTrajectoryOn xe (Set.Ici 0) →
       Tendsto (fun t => xe t - Fin.append (x t) d) atTop (𝓝 0) ∧
         Tendsto (fun t => C *ᵥ x t) atTop (𝓝 r)) ∧
     (q = m → IsHurwitz (Matrix.reindex finSumFinEquiv finSumFinEquiv (Mcl A' B' C')) →
       ∀ (r : Fin m → ℝ) (d : Fin q → ℝ) (x : ℝ → Fin n → ℝ) (xe : ℝ → Fin (n + q) → ℝ),
-        ((⟨A', B', C', 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin m) ℝ).withDisturbance
-        E').IsTrajectoryOn
-          (fun t => Sum.elim (Ke *ᵥ xe t + N *ᵥ r) d) x (Set.Ici 0) →
-        ((⟨Ae, Be, Ce, 0⟩ : ContinuousLTI (Fin (n + q)) (Fin m) (Fin m) ℝ).observer
-        Le).IsTrajectoryOn
-          (fun t => Sum.elim (Ke *ᵥ xe t + N *ᵥ r) (C' *ᵥ x t)) xe (Set.Ici 0) →
+        (((⟨A', B', C', 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin m) ℝ).withDisturbance
+        E').forcedBy
+          fun t => Sum.elim (Ke *ᵥ xe t + N *ᵥ r) d).IsTrajectoryOn x (Set.Ici 0) →
+        (((⟨Ae, Be, Ce, 0⟩ : ContinuousLTI (Fin (n + q)) (Fin m) (Fin m) ℝ).observer
+        Le).forcedBy
+          fun t => Sum.elim (Ke *ᵥ xe t + N *ᵥ r) (C' *ᵥ x t)).IsTrajectoryOn xe (Set.Ici 0) →
         Tendsto (fun t => C' *ᵥ x t) atTop (𝓝 r)) := by
   intro Ae Be Ce Γ Kd N Ke Mcl hLe
   have hAe : ∀ (x : Fin n → ℝ) (d : Fin q → ℝ),
@@ -1853,11 +1861,11 @@ private theorem disturbance_rejection (A A' : Matrix (Fin n) (Fin n) ℝ) (B B' 
   have hderiv : ∀ (A₀ : Matrix (Fin n) (Fin n) ℝ) (B₀ : Matrix (Fin n) (Fin m) ℝ)
       (C₀ : Matrix (Fin m) (Fin n) ℝ) (E₀ : Matrix (Fin n) (Fin q) ℝ) (r : Fin m → ℝ)
       (d : Fin q → ℝ) (x : ℝ → Fin n → ℝ) (xe : ℝ → Fin (n + q) → ℝ),
-      ((⟨A₀, B₀, C₀, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin m) ℝ).withDisturbance
-      E₀).IsTrajectoryOn
-        (fun t => Sum.elim (Ke *ᵥ xe t + N *ᵥ r) d) x (Set.Ici 0) →
-      ((⟨Ae, Be, Ce, 0⟩ : ContinuousLTI (Fin (n + q)) (Fin m) (Fin m) ℝ).observer Le).IsTrajectoryOn
-        (fun t => Sum.elim (Ke *ᵥ xe t + N *ᵥ r) (C₀ *ᵥ x t)) xe (Set.Ici 0) →
+      (((⟨A₀, B₀, C₀, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin m) ℝ).withDisturbance
+      E₀).forcedBy
+        fun t => Sum.elim (Ke *ᵥ xe t + N *ᵥ r) d).IsTrajectoryOn x (Set.Ici 0) →
+      (((⟨Ae, Be, Ce, 0⟩ : ContinuousLTI (Fin (n + q)) (Fin m) (Fin m) ℝ).observer Le).forcedBy
+        fun t => Sum.elim (Ke *ᵥ xe t + N *ᵥ r) (C₀ *ᵥ x t)).IsTrajectoryOn xe (Set.Ici 0) →
       ∀ t, 0 ≤ t →
         HasDerivWithinAt x (A₀ *ᵥ x t + B₀ *ᵥ (Ke *ᵥ xe t + N *ᵥ r) + E₀ *ᵥ d) (Set.Ici 0) t ∧
         HasDerivWithinAt xe ((Ae - Le * Ce) *ᵥ xe t + Be *ᵥ (Ke *ᵥ xe t + N *ᵥ r) +
@@ -2431,8 +2439,9 @@ private theorem francis_regulation {s : ℕ} (A : Matrix (Fin n) (Fin n) ℝ) (B
       X * S = A * X + B * U + E * F → C * X = Q → IsHurwitz (A + B * K) →
       ∀ (w₀ : Fin s → ℝ) (x : ℝ → Fin n → ℝ),
         let w : ℝ → Fin s → ℝ := fun t => NormedSpace.exp ((t : ℝ) • S) *ᵥ w₀
-        ((⟨A, B, 0, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin 0) ℝ).withDisturbance E).IsTrajectoryOn
-          (fun t => Sum.elim (K *ᵥ (x t - X *ᵥ w t) + U *ᵥ w t) (F *ᵥ w t)) x (Set.Ici 0) →
+        (((⟨A, B, 0, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin 0) ℝ).withDisturbance E).forcedBy
+          fun t => Sum.elim (K *ᵥ (x t - X *ᵥ w t) + U *ᵥ w t) (F *ᵥ w t)).IsTrajectoryOn x
+          (Set.Ici 0) →
         (∃ c α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
           lpNorm ℝ 2 (x t - X *ᵥ w t) ≤ c * Real.exp (-α * t)) ∧
         ∃ c α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
@@ -2447,9 +2456,9 @@ private theorem francis_regulation {s : ℕ} (A : Matrix (Fin n) (Fin n) ℝ) (B
   · intro w hx
     set e : ℝ → Fin n → ℝ := fun t => x t - X *ᵥ w t with he_def
     have hwc : Continuous w := (continuous_expm S).matrix_mulVec continuous_const
-    have hXw : ((⟨A, B, 0, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin 0) ℝ).withDisturbance
-      E).IsTrajectoryOn
-        (fun t => Sum.elim (U *ᵥ w t) (F *ᵥ w t)) (fun t => X *ᵥ w t) (Set.Ici 0) := by
+    have hXw : (((⟨A, B, 0, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin 0) ℝ).withDisturbance
+      E).forcedBy fun t => Sum.elim (U *ᵥ w t) (F *ᵥ w t)).IsTrajectoryOn
+        (fun t => X *ᵥ w t) (Set.Ici 0) := by
       refine (ContinuousLTI.isTrajectoryOn_iff_hasDerivWithinAt (Continuous.continuousOn ?_)
         Set.ordConnected_Ici).2 fun t _ => (hasDerivWithinAt_mulVec_expm X S w₀ _ t).congr_deriv ?_
       · refine continuous_pi (Sum.rec (fun i => ?_) fun i => ?_)
@@ -2461,7 +2470,7 @@ private theorem francis_regulation {s : ℕ} (A : Matrix (Fin n) (Fin n) ℝ) (B
           fromCols_mulVec, add_assoc]
         rfl
     let cl : ContinuousLTI (Fin n) (Fin n) (Fin n) ℝ := ⟨A + B * K, 1, 1, 0⟩
-    have he : cl.IsTrajectoryOn (fun _ => 0) e (Set.Ici 0) := by
+    have he : (cl.forcedBy fun _ => 0).IsTrajectoryOn e (Set.Ici 0) := by
       have h := ContinuousLTV.IsTrajectoryOn.add hx
         (ContinuousLTV.IsTrajectoryOn.const_smul hXw (-1))
       rw [show (x + (-1 : ℝ) • fun t => X *ᵥ w t) = e by ext; simp [e, sub_eq_add_neg]] at h
@@ -2623,7 +2632,7 @@ equations have no solution) is the contrapositive of `isUnit_det_regMatrix_of_fo
 Conventions: `p = m`, so that `Π` (`regMatrix A B C`) is square; "invertible" is `IsUnit det`;
 the feedforward gain is `N = -(C(A + BK)⁻¹B)⁻¹`; a pair `(x, u)` is `Sum.elim x u`, and the
 blocks `x_ss`, `u_ss` of `Π⁻¹(0, r)` are read off with `Sum.inl`, `Sum.inr`; solutions are
-trajectories on `[0, ∞)` (`ContinuousLTI.IsTrajectoryOn`); "`f(t) → f_ss` exponentially" is
+trajectories on `[0, ∞)` (`ContinuousSystem.IsTrajectoryOn`); "`f(t) → f_ss` exponentially" is
 `∃ c α, 0 < α ∧ ∀ t ≥ 0, ‖f(t) - f_ss‖₂ ≤ c e^{-αt}`, with `‖v‖₂` written `lpNorm ℝ 2 v`. -/
 
 /-! ### The regulator matrix (Proposition 19.1) -/
@@ -2755,7 +2764,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \[
     \dot x = (A + BK)x + BNr
     \]
-    on $[0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}) there are $c \in \mathbb{R}$ and
+    on $[0, \infty)$ (\cref{def:continuousLTV-forcedBy}) there are $c \in \mathbb{R}$ and
     $\alpha > 0$ with
     \[
     \lVert Cx(t) - r\rVert_2 \le c\,e^{-\alpha t} \qquad (t \ge 0) .
@@ -2777,7 +2786,7 @@ theorem feedforward_output_tendsto_exp (sys : ContinuousLTI (Fin n) (Fin m) (Fin
     (hH : IsHurwitz (sys.A + sys.B * K)) :
     let N := -(sys.C * (sys.A + sys.B * K)⁻¹ * sys.B)⁻¹
     ∀ (r : Fin m → ℝ) (x : ℝ → Fin n → ℝ),
-      (sys.stateFeedback K).IsTrajectoryOn (fun _ => N *ᵥ r) x (Set.Ici 0) →
+      ((sys.stateFeedback K).forcedBy fun _ => N *ᵥ r).IsTrajectoryOn x (Set.Ici 0) →
       ∃ c α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
         lpNorm ℝ 2 (sys.C *ᵥ x t - r) ≤ c * Real.exp (-α * t) := by
   intro N r x hx
@@ -2798,7 +2807,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     the regulator matrix $\Pi = \begin{bmatrix}A & B\\ C & 0\end{bmatrix}$
     (\cref{def:regMatrix}) singular. Then there is $r \in \mathbb{R}^m$ such that for every
     input $u : \mathbb{R} \to \mathbb{R}^m$, every trajectory $x$ of $\dot x = Ax + Bu$ on
-    $[0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}) and all $\bar x \in \mathbb{R}^n$,
+    $[0, \infty)$ (\cref{def:continuousLTV-forcedBy}) and all $\bar x \in \mathbb{R}^n$,
     $\bar u \in \mathbb{R}^m$ with $x(t) \to \bar x$ and $u(t) \to \bar u$ as $t \to \infty$,
     \[
     C\bar x \ne r .
@@ -2820,7 +2829,7 @@ theorem exists_unreachable_setpoint_of_not_isUnit_det_regMatrix
     (hs : IsStabilizable sys.A sys.B)
     (hP : ¬ IsUnit (regMatrix sys.A sys.B sys.C).det) :
     ∃ r : Fin m → ℝ, ∀ (u : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ) (xb : Fin n → ℝ)
-      (ub : Fin m → ℝ), sys.IsTrajectoryOn u x (Set.Ici 0) →
+      (ub : Fin m → ℝ), (sys.forcedBy u).IsTrajectoryOn x (Set.Ici 0) →
         Tendsto x atTop (𝓝 xb) → Tendsto u atTop (𝓝 ub) → sys.C *ᵥ xb ≠ r := by
   obtain ⟨r, -, h⟩ := (feedforward_regulation sys hs).2 hP
   exact ⟨r, fun u x xb ub hx hxl hul hC => h ⟨u, x, xb, ub, hx, hxl, hul, hC⟩⟩
@@ -2846,7 +2855,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     y_{ss}(r, d) = -C'(A' + B'K)^{-1}B'N\,r - C'(A' + B'K)^{-1}E\,d .
     \]
     For every $r \in \mathbb{R}^m$, $d \in \mathbb{R}^q$ and every solution $x$ on
-    $[0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}) of
+    $[0, \infty)$ (\cref{def:continuousLTV-forcedBy}) of
     \[
     \dot x = A'x + B'u + Ed , \qquad u(t) = Kx(t) + Nr ,
     \]
@@ -2869,8 +2878,8 @@ theorem feedforward_offset_tendsto (sys sys' : ContinuousLTI (Fin n) (Fin m) (Fi
       -(sys'.C * (sys'.A + sys'.B * K)⁻¹ * sys'.B * N) *ᵥ r - (sys'.C * (sys'.A + sys'.B * K)⁻¹ * E)
         *ᵥ d
     ∀ (r : Fin m → ℝ) (d : Fin q → ℝ) (x : ℝ → Fin n → ℝ),
-      (sys'.withDisturbance E).IsTrajectoryOn
-        (fun t => Sum.elim (K *ᵥ x t + N *ᵥ r) d) x (Set.Ici 0) →
+      ((sys'.withDisturbance E).forcedBy
+        fun t => Sum.elim (K *ᵥ x t + N *ᵥ r) d).IsTrajectoryOn x (Set.Ici 0) →
       Tendsto (fun t => sys'.C *ᵥ x t) atTop (𝓝 (yss r d)) := by
   obtain ⟨A, B, C, D⟩ := sys
   obtain ⟨A', B', C', D'⟩ := sys'
@@ -3028,7 +3037,7 @@ Conventions: `Ā = [A 0; C 0]`, `B̄ = [B; 0]`, `Ē = [E; 0]`, `R̄ = [0; -I]`
 (`Matrix.fromBlocks`, `Matrix.fromRows`) and `K̄ = [K K_σ]` (`Matrix.fromCols`) are re-indexed
 from `Fin n ⊕ Fin p` to `Fin (n + p)` (`finSumFinEquiv`), and `x̄ = (x, σ)` is
 `Fin.append x σ`; `Π = [A B; C 0]` is `regMatrix A B C`. "Controllable" is `ControllableOn` on
-every horizon `T > 0`. Solutions are trajectories on `[0, ∞)` (`ContinuousLTI.IsTrajectoryOn`)
+every horizon `T > 0`. Solutions are trajectories on `[0, ∞)` (`ContinuousSystem.IsTrajectoryOn`)
 and `‖v‖₂ = lpNorm ℝ 2 v`. Spectra are complex (`complexify`). The convergence parts of
 Theorem 19.3 are stated for an arbitrary plant `(A, B, C, E)`, so they also give the book's
 robustness claim (any plant `(A', B', C', E')` with `Ā' + B̄'K̄` Hurwitz); the nominal plant plays
@@ -3306,8 +3315,8 @@ theorem existsUnique_integralAction_equilibrium {q : ℕ} (A : Matrix (Fin n) (F
 -- Under integral action the augmented state converges exponentially
 /-- If `Ā + B̄K̄` is Hurwitz (`IsHurwitz`) and `x̄_ss` is the equilibrium for the constants `r`,
 `d`, then every solution `x̄ = (x, σ)` of the closed loop `x̄' = (Ā + B̄K̄)x̄ + Ēd + R̄r` on `[0,
-∞)` (`ContinuousLTI.IsTrajectoryOn`) converges exponentially: `‖x̄(t) - x̄_ss‖₂ ≤ ce^{-αt}` for some
-`c` and `α > 0`. The plant `(A, B, C, E)` is arbitrary.
+∞)` (`ContinuousSystem.IsTrajectoryOn`) converges exponentially: `‖x̄(t) - x̄_ss‖₂ ≤ ce^{-αt}` for
+some `c` and `α > 0`. The plant `(A, B, C, E)` is arbitrary.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 19.3. -/
@@ -3325,7 +3334,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \dot{\bar x} = (\bar A + \bar B\bar K)\bar x
       + \begin{bmatrix}\bar E & \bar R\end{bmatrix}\begin{bmatrix}d\\ r\end{bmatrix}
     \]
-    on $[0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}). Then there are $c \in \mathbb{R}$
+    on $[0, \infty)$ (\cref{def:continuousLTV-forcedBy}). Then there are $c \in \mathbb{R}$
     and $\alpha > 0$ with
     \[
     \lVert \bar x(t) - \bar x_{ss}\rVert_2 \le c\,e^{-\alpha t} \qquad (t \ge 0) .
@@ -3358,9 +3367,9 @@ theorem exists_exp_bound_integralAction_state {q : ℕ}
       ∀ (r : Fin p → ℝ) (d : Fin q → ℝ) (xbss : Fin (n + p) → ℝ),
         (Ab + Bb * Kb) *ᵥ xbss + Eb *ᵥ d + Rb *ᵥ r = 0 →
         ∀ xb : ℝ → Fin (n + p) → ℝ,
-          (⟨Ab + Bb * Kb, Matrix.fromCols Eb Rb, 1, 0⟩ :
-            ContinuousLTI (Fin (n + p)) (Fin q ⊕ Fin p) (Fin (n + p)) ℝ).IsTrajectoryOn
-            (fun _ => Sum.elim d r) xb (Set.Ici 0) →
+          ((⟨Ab + Bb * Kb, Matrix.fromCols Eb Rb, 1, 0⟩ :
+            ContinuousLTI (Fin (n + p)) (Fin q ⊕ Fin p) (Fin (n + p)) ℝ).forcedBy
+            fun _ => Sum.elim d r).IsTrajectoryOn xb (Set.Ici 0) →
           ∃ c α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
             lpNorm ℝ 2 (xb t - xbss) ≤ c * Real.exp (-α * t) := by
   obtain ⟨A, B, C, D⟩ := sys
@@ -3369,9 +3378,10 @@ theorem exists_exp_bound_integralAction_state {q : ℕ}
 
 -- Under integral action the input converges exponentially
 /-- If `Ā + B̄K̄` is Hurwitz (`IsHurwitz`) and `x̄_ss` is the equilibrium for the constants `r`,
-`d`, then along every solution `x̄` of the closed loop on `[0, ∞)` (`ContinuousLTI.IsTrajectoryOn`)
-the input `u = K̄x̄` converges exponentially to `u_ss = K̄x̄_ss`: `‖K̄x̄(t) - K̄x̄_ss‖₂ ≤ ce^{-αt}`
-for some `c` and `α > 0`. The plant `(A, B, C, E)` is arbitrary.
+`d`, then along every solution `x̄` of the closed loop on `[0, ∞)`
+(`ContinuousSystem.IsTrajectoryOn`) the input `u = K̄x̄` converges exponentially to
+`u_ss = K̄x̄_ss`: `‖K̄x̄(t) - K̄x̄_ss‖₂ ≤ ce^{-αt}` for some `c` and `α > 0`. The plant
+`(A, B, C, E)` is arbitrary.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 19.3. -/
@@ -3387,7 +3397,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     of
     $\dot{\bar x} = (\bar A + \bar B\bar K)\bar x
       + \left[\begin{smallmatrix}\bar E & \bar R\end{smallmatrix}\right](d, r)$
-    on $[0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}). Then there are $c \in \mathbb{R}$
+    on $[0, \infty)$ (\cref{def:continuousLTV-forcedBy}). Then there are $c \in \mathbb{R}$
     and $\alpha > 0$ with
     \[
     \lVert \bar K\bar x(t) - \bar K\bar x_{ss}\rVert_2 \le c\,e^{-\alpha t} \qquad (t \ge 0) ,
@@ -3417,9 +3427,9 @@ theorem exists_exp_bound_integralAction_input {q : ℕ}
       ∀ (r : Fin p → ℝ) (d : Fin q → ℝ) (xbss : Fin (n + p) → ℝ),
         (Ab + Bb * Kb) *ᵥ xbss + Eb *ᵥ d + Rb *ᵥ r = 0 →
         ∀ xb : ℝ → Fin (n + p) → ℝ,
-          (⟨Ab + Bb * Kb, Matrix.fromCols Eb Rb, 1, 0⟩ :
-            ContinuousLTI (Fin (n + p)) (Fin q ⊕ Fin p) (Fin (n + p)) ℝ).IsTrajectoryOn
-            (fun _ => Sum.elim d r) xb (Set.Ici 0) →
+          ((⟨Ab + Bb * Kb, Matrix.fromCols Eb Rb, 1, 0⟩ :
+            ContinuousLTI (Fin (n + p)) (Fin q ⊕ Fin p) (Fin (n + p)) ℝ).forcedBy
+            fun _ => Sum.elim d r).IsTrajectoryOn xb (Set.Ici 0) →
           ∃ c α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
             lpNorm ℝ 2 (Kb *ᵥ xb t - Kb *ᵥ xbss) ≤
               c * Real.exp (-α * t) := by
@@ -3430,7 +3440,7 @@ theorem exists_exp_bound_integralAction_input {q : ℕ}
 -- Under integral action the output tracks the reference exponentially
 /-- If `Ā + B̄K̄` is Hurwitz (`IsHurwitz`) and `x̄_ss` is the equilibrium for the constants `r`,
 `d`, then along every solution `x̄ = (x, σ)` of the closed loop on `[0, ∞)`
-(`ContinuousLTI.IsTrajectoryOn`) the output `y = Cx` tracks `r` exponentially: `‖Cx(t) - r‖₂ ≤
+(`ContinuousSystem.IsTrajectoryOn`) the output `y = Cx` tracks `r` exponentially: `‖Cx(t) - r‖₂ ≤
 ce^{-αt}` for some `c` and `α > 0`, whatever the disturbance `d`. The plant `(A, B, C, E)` is
 arbitrary, so this is also the book's robustness claim.
 
@@ -3448,7 +3458,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     of
     $\dot{\bar x} = (\bar A + \bar B\bar K)\bar x
       + \left[\begin{smallmatrix}\bar E & \bar R\end{smallmatrix}\right](d, r)$
-    on $[0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}), and $x(t) \in \mathbb{R}^n$ the
+    on $[0, \infty)$ (\cref{def:continuousLTV-forcedBy}), and $x(t) \in \mathbb{R}^n$ the
     first $n$ components of $\bar x(t)$. Then there are $c \in \mathbb{R}$ and $\alpha > 0$ with
     \[
     \lVert Cx(t) - r\rVert_2 \le c\,e^{-\alpha t} \qquad (t \ge 0) .
@@ -3479,9 +3489,9 @@ theorem exists_exp_bound_integralAction_output {q : ℕ}
       ∀ (r : Fin p → ℝ) (d : Fin q → ℝ) (xbss : Fin (n + p) → ℝ),
         (Ab + Bb * Kb) *ᵥ xbss + Eb *ᵥ d + Rb *ᵥ r = 0 →
         ∀ xb : ℝ → Fin (n + p) → ℝ,
-          (⟨Ab + Bb * Kb, Matrix.fromCols Eb Rb, 1, 0⟩ :
-            ContinuousLTI (Fin (n + p)) (Fin q ⊕ Fin p) (Fin (n + p)) ℝ).IsTrajectoryOn
-            (fun _ => Sum.elim d r) xb (Set.Ici 0) →
+          ((⟨Ab + Bb * Kb, Matrix.fromCols Eb Rb, 1, 0⟩ :
+            ContinuousLTI (Fin (n + p)) (Fin q ⊕ Fin p) (Fin (n + p)) ℝ).forcedBy
+            fun _ => Sum.elim d r).IsTrajectoryOn xb (Set.Ici 0) →
           ∃ c α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
             lpNorm ℝ 2 (sys.C *ᵥ (fun i => xb t (Fin.castAdd p i)) - r) ≤
               c * Real.exp (-α * t) := by
@@ -3537,7 +3547,7 @@ theorem obsIntegralController_fromBlocks_mulVec (A : Matrix (Fin n) (Fin n) ℝ)
 /-! ### Separation with integral action (Proposition 19.3) -/
 
 -- The observer-based integral loop in the coordinates (x, σ, x̂ - x)
-/-- Along every closed-loop solution `(x, x̂, σ)` on `[0, ∞)` (`ContinuousLTI.IsTrajectoryOn`) of
+/-- Along every closed-loop solution `(x, x̂, σ)` on `[0, ∞)` (`ContinuousSystem.IsTrajectoryOn`) of
 the plant `ẋ = Ax + Bu + Ed`, the observer `x̂' = (A - LC)x̂ + Bu + Ly` and the integrator `σ̇ = y -
 r`, with `u = Kx̂ + K_σσ`, `y = Cx` and constant `r`, `d`, the coordinates `x̄ = (x, σ)`, `x̃ = x̂ -
 x` obey `(x̄, x̃)' = M_cl(x̄, x̃) + (Ēd, -Ed) + (R̄r, 0)` with `M_cl = [Ā + B̄K̄, B̄K; 0, A - LC]`
@@ -3560,7 +3570,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Let $r \in \mathbb{R}^p$, $d \in \mathbb{R}^q$, and let
     $x, \hat x : \mathbb{R} \to \mathbb{R}^n$ and $\sigma : \mathbb{R} \to \mathbb{R}^p$ be such
     that, with $u(t) = K\hat x(t) + K_\sigma\sigma(t)$, on $[0, \infty)$
-    (\cref{def:continuousLTV-isTrajectoryOn}) $x$ solves
+    (\cref{def:continuousLTV-forcedBy}) $x$ solves
     $\dot x = Ax + \left[\begin{smallmatrix}B & E\end{smallmatrix}\right](u, d)$, $\hat x$ solves
     $\dot{\hat x} = (A - LC)\hat x + \left[\begin{smallmatrix}B & L\end{smallmatrix}\right]
     (u, Cx)$, and $\sigma$ solves $\dot\sigma = Cx - r$. Then with $\bar x = (x, \sigma)$ and
@@ -3600,12 +3610,12 @@ theorem hasDerivWithinAt_obsIntegralController_closedLoop {q : ℕ}
       Matrix.reindex (Equiv.refl _) finSumFinEquiv (Matrix.fromCols K Kσ)
     let Mcl := Matrix.fromBlocks (Ab + Bb * Kb) (Bb * K) 0 (sys.A - L * sys.C)
     ∀ (r : Fin p → ℝ) (d : Fin q → ℝ) (x xh : ℝ → Fin n → ℝ) (σ : ℝ → Fin p → ℝ),
-      (sys.withDisturbance E).IsTrajectoryOn
-        (fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) d) x (Set.Ici 0) →
-      (sys.observer L).IsTrajectoryOn
-        (fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) (sys.C *ᵥ x t)) xh (Set.Ici 0) →
-      (ContinuousLTI.integrator (Fin p) ℝ).IsTrajectoryOn
-        (fun t => sys.C *ᵥ x t - r) σ (Set.Ici 0) →
+      ((sys.withDisturbance E).forcedBy
+        fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) d).IsTrajectoryOn x (Set.Ici 0) →
+      ((sys.observer L).forcedBy
+        fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) (sys.C *ᵥ x t)).IsTrajectoryOn xh (Set.Ici 0) →
+      ((ContinuousLTI.integrator (Fin p) ℝ).forcedBy
+        fun t => sys.C *ᵥ x t - r).IsTrajectoryOn σ (Set.Ici 0) →
       ∀ t, 0 ≤ t → HasDerivWithinAt (fun s => Sum.elim (Fin.append (x s) (σ s)) (xh s - x s))
         (Mcl *ᵥ Sum.elim (Fin.append (x t) (σ t)) (xh t - x t) +
           Sum.elim (Eb *ᵥ d) (-(E *ᵥ d)) + Sum.elim (Rb *ᵥ r) 0) (Set.Ici 0) t := by
@@ -3668,7 +3678,7 @@ theorem spectrum_obsIntegralController_closedLoop (A : Matrix (Fin n) (Fin n) �
 
 -- With both blocks Hurwitz the observer-based integral loop tracks the reference
 /-- If `Ā + B̄K̄` and `A - LC` are both Hurwitz (`IsHurwitz`), then along every closed-loop solution
-`(x, x̂, σ)` on `[0, ∞)` (`ContinuousLTI.IsTrajectoryOn`) of the plant, the observer and the
+`(x, x̂, σ)` on `[0, ∞)` (`ContinuousSystem.IsTrajectoryOn`) of the plant, the observer and the
 integrator (as in `hasDerivWithinAt_obsIntegralController_closedLoop`), with constant `r`, `d`, the
 output tracks the reference: `Cx(t) → r`.
 
@@ -3686,7 +3696,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $r \in \mathbb{R}^p$, $d \in \mathbb{R}^q$, and let
     $x, \hat x : \mathbb{R} \to \mathbb{R}^n$ and $\sigma : \mathbb{R} \to \mathbb{R}^p$ be such
     that, with $u(t) = K\hat x(t) + K_\sigma\sigma(t)$, on $[0, \infty)$
-    (\cref{def:continuousLTV-isTrajectoryOn}) $x$ solves
+    (\cref{def:continuousLTV-forcedBy}) $x$ solves
     $\dot x = Ax + \left[\begin{smallmatrix}B & E\end{smallmatrix}\right](u, d)$, $\hat x$ solves
     $\dot{\hat x} = (A - LC)\hat x + \left[\begin{smallmatrix}B & L\end{smallmatrix}\right]
     (u, Cx)$, and $\sigma$ solves $\dot\sigma = Cx - r$. Then
@@ -3716,12 +3726,12 @@ theorem tendsto_obsIntegralController_output {q : ℕ} (sys : ContinuousLTI (Fin
       Matrix.reindex (Equiv.refl _) finSumFinEquiv (Matrix.fromCols K Kσ)
     IsHurwitz (Ab + Bb * Kb) → IsHurwitz (sys.A - L * sys.C) →
       ∀ (r : Fin p → ℝ) (d : Fin q → ℝ) (x xh : ℝ → Fin n → ℝ) (σ : ℝ → Fin p → ℝ),
-        (sys.withDisturbance E).IsTrajectoryOn
-          (fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) d) x (Set.Ici 0) →
-        (sys.observer L).IsTrajectoryOn
-          (fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) (sys.C *ᵥ x t)) xh (Set.Ici 0) →
-        (ContinuousLTI.integrator (Fin p) ℝ).IsTrajectoryOn
-          (fun t => sys.C *ᵥ x t - r) σ (Set.Ici 0) →
+        ((sys.withDisturbance E).forcedBy
+          fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) d).IsTrajectoryOn x (Set.Ici 0) →
+        ((sys.observer L).forcedBy
+          fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) (sys.C *ᵥ x t)).IsTrajectoryOn xh (Set.Ici 0) →
+        ((ContinuousLTI.integrator (Fin p) ℝ).forcedBy
+          fun t => sys.C *ᵥ x t - r).IsTrajectoryOn σ (Set.Ici 0) →
         Tendsto (fun t => sys.C *ᵥ x t) atTop (𝓝 r) := by
   obtain ⟨A, B, C, D⟩ := sys
   obtain rfl : D = 0 := hD
@@ -3731,7 +3741,7 @@ theorem tendsto_obsIntegralController_output {q : ℕ} (sys : ContinuousLTI (Fin
 
 -- With both blocks Hurwitz the estimation error converges to (A - LC)⁻¹Ed
 /-- If `Ā + B̄K̄` and `A - LC` are both Hurwitz (`IsHurwitz`), then along every closed-loop solution
-`(x, x̂, σ)` on `[0, ∞)` (`ContinuousLTI.IsTrajectoryOn`) of the plant, the observer and the
+`(x, x̂, σ)` on `[0, ∞)` (`ContinuousSystem.IsTrajectoryOn`) of the plant, the observer and the
 integrator (as in `hasDerivWithinAt_obsIntegralController_closedLoop`), with constant `r`, `d`, the
 estimation error converges: `x̂(t) - x(t) → x̃_ss = (A - LC)⁻¹Ed`, which is nonzero in general.
 
@@ -3750,7 +3760,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $r \in \mathbb{R}^p$, $d \in \mathbb{R}^q$, and let
     $x, \hat x : \mathbb{R} \to \mathbb{R}^n$ and $\sigma : \mathbb{R} \to \mathbb{R}^p$ be such
     that, with $u(t) = K\hat x(t) + K_\sigma\sigma(t)$, on $[0, \infty)$
-    (\cref{def:continuousLTV-isTrajectoryOn}) $x$ solves
+    (\cref{def:continuousLTV-forcedBy}) $x$ solves
     $\dot x = Ax + \left[\begin{smallmatrix}B & E\end{smallmatrix}\right](u, d)$, $\hat x$ solves
     $\dot{\hat x} = (A - LC)\hat x + \left[\begin{smallmatrix}B & L\end{smallmatrix}\right]
     (u, Cx)$, and $\sigma$ solves $\dot\sigma = Cx - r$. Then
@@ -3778,12 +3788,12 @@ theorem tendsto_obsIntegralController_error {q : ℕ} (sys : ContinuousLTI (Fin 
       Matrix.reindex (Equiv.refl _) finSumFinEquiv (Matrix.fromCols K Kσ)
     IsHurwitz (Ab + Bb * Kb) → IsHurwitz (sys.A - L * sys.C) →
       ∀ (r : Fin p → ℝ) (d : Fin q → ℝ) (x xh : ℝ → Fin n → ℝ) (σ : ℝ → Fin p → ℝ),
-        (sys.withDisturbance E).IsTrajectoryOn
-          (fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) d) x (Set.Ici 0) →
-        (sys.observer L).IsTrajectoryOn
-          (fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) (sys.C *ᵥ x t)) xh (Set.Ici 0) →
-        (ContinuousLTI.integrator (Fin p) ℝ).IsTrajectoryOn
-          (fun t => sys.C *ᵥ x t - r) σ (Set.Ici 0) →
+        ((sys.withDisturbance E).forcedBy
+          fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) d).IsTrajectoryOn x (Set.Ici 0) →
+        ((sys.observer L).forcedBy
+          fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) (sys.C *ᵥ x t)).IsTrajectoryOn xh (Set.Ici 0) →
+        ((ContinuousLTI.integrator (Fin p) ℝ).forcedBy
+          fun t => sys.C *ᵥ x t - r).IsTrajectoryOn σ (Set.Ici 0) →
         Tendsto (fun t => xh t - x t) atTop (𝓝 ((sys.A - L * sys.C)⁻¹ *ᵥ (E *ᵥ d))) := by
   obtain ⟨A, B, C, D⟩ := sys
   obtain rfl : D = 0 := hD
@@ -3796,8 +3806,8 @@ theorem tendsto_obsIntegralController_error {q : ℕ} (sys : ContinuousLTI (Fin 
 plant `ẋ = A'x + B'u + E'd`, `y = C'x`, its closed loop in the coordinates `(x, x̂, σ)` has
 matrix `M_pert = [A', B'K, B'K_σ; LC', A + BK - LC, BK_σ; C', 0, 0]` (re-indexed to
 `Fin (n + (n + p))`). If `M_pert` is Hurwitz (`IsHurwitz`), then along every closed-loop
-solution on `[0, ∞)` (`ContinuousLTI.IsTrajectoryOn`) with constant `r`, `d`, the output tracks the
-reference: `C'x(t) → r`.
+solution on `[0, ∞)` (`ContinuousSystem.IsTrajectoryOn`) with constant `r`, `d`, the output tracks
+the reference: `C'x(t) → r`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Proposition 19.3. -/
@@ -3815,7 +3825,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     (\cref{def:stability-isHurwitz}). Let $r \in \mathbb{R}^p$, $d \in \mathbb{R}^q$, and let
     $x, \hat x : \mathbb{R} \to \mathbb{R}^n$ and $\sigma : \mathbb{R} \to \mathbb{R}^p$ be such
     that, with $u(t) = K\hat x(t) + K_\sigma\sigma(t)$, on $[0, \infty)$
-    (\cref{def:continuousLTV-isTrajectoryOn}) $x$ solves the plant
+    (\cref{def:continuousLTV-forcedBy}) $x$ solves the plant
     $\dot x = A'x + \left[\begin{smallmatrix}B' & E'\end{smallmatrix}\right](u, d)$, $\hat x$
     solves the observer
     $\dot{\hat x} = (A - LC)\hat x + \left[\begin{smallmatrix}B & L\end{smallmatrix}\right]
@@ -3845,12 +3855,12 @@ theorem tendsto_obsIntegralController_output_perturbed {q : ℕ}
         (Matrix.fromBlocks (sys.A + sys.B * K - L * sys.C) (sys.B * Kσ) 0 0))
     IsHurwitz Mpert →
       ∀ (r : Fin p → ℝ) (d : Fin q → ℝ) (x xh : ℝ → Fin n → ℝ) (σ : ℝ → Fin p → ℝ),
-        (sys'.withDisturbance E').IsTrajectoryOn
-          (fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) d) x (Set.Ici 0) →
-        (sys.observer L).IsTrajectoryOn
-          (fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) (sys'.C *ᵥ x t)) xh (Set.Ici 0) →
-        (ContinuousLTI.integrator (Fin p) ℝ).IsTrajectoryOn
-          (fun t => sys'.C *ᵥ x t - r) σ (Set.Ici 0) →
+        ((sys'.withDisturbance E').forcedBy
+          fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) d).IsTrajectoryOn x (Set.Ici 0) →
+        ((sys.observer L).forcedBy
+          fun t => Sum.elim (K *ᵥ xh t + Kσ *ᵥ σ t) (sys'.C *ᵥ x t)).IsTrajectoryOn xh (Set.Ici 0) →
+        ((ContinuousLTI.integrator (Fin p) ℝ).forcedBy
+          fun t => sys'.C *ᵥ x t - r).IsTrajectoryOn σ (Set.Ici 0) →
         Tendsto (fun t => sys'.C *ᵥ x t) atTop (𝓝 r) := by
   obtain ⟨A, B, C, D⟩ := sys
   obtain ⟨A', B', C', D'⟩ := sys'
@@ -3887,11 +3897,12 @@ Conventions: the augmented state `x_e = (x, d)` is `Fin.append x d`, and
 `Matrix.fromCols` re-indexed to `Fin (n + q)` (`finSumFinEquiv`). "Observable" without a horizon
 is `∀ T, 0 < T → ObservableOn A C T`; "reachable" in discrete time is
 `rank 𝒞(A, B) = n` (`controllabilityMatrix`). Plant and observer signals are solutions on `[0, ∞)`
-(`ContinuousLTI.IsTrajectoryOn`), the plant `ẋ = Ax + Bu + Ed` with input `(u, d)` through `[B E]`
-(`Matrix.fromCols B E`, input `Sum.elim (u t) d`). The regulator matrix is `Π = regMatrix A B C` and
-its inverse has blocks `Π⁻¹ = [Γ₁₁, Γ₁₂; Γ₂₁, Γ₂₂]` (`Matrix.toBlocks₁₁`, …). Spectra are complex
-(`complexify`). Parts that never use one of George's matrices (the unused plant or observer data)
-drop it; the bundle is then applied with the nominal data or `0` in its place. -/
+(`ContinuousSystem.IsTrajectoryOn`), the plant `ẋ = Ax + Bu + Ed` with input `(u, d)` through
+`[B E]` (`Matrix.fromCols B E`, input `Sum.elim (u t) d`). The regulator matrix is
+`Π = regMatrix A B C` and its inverse has blocks `Π⁻¹ = [Γ₁₁, Γ₁₂; Γ₂₁, Γ₂₂]`
+(`Matrix.toBlocks₁₁`, …). Spectra are complex (`complexify`). Parts that never use one of George's
+matrices (the unused plant or observer data) drop it; the bundle is then applied with the nominal
+data or `0` in its place. -/
 section PartsC
 
 open Matrix MeasureTheory intervalIntegral Filter Topology Polynomial
@@ -4264,10 +4275,10 @@ theorem spectrum_disturbanceRejection_closedLoop {q : ℕ} (A : Matrix (Fin n) (
 
 -- The disturbance observer converges: x̂_e(t) - (x(t), d) → 0
 /-- In the setting of `charpoly_disturbanceRejection_closedLoop`, with `N = Γ₂₂ - KΓ₁₂`, let `x`
-solve the plant `ẋ = Ax + Bu + Ed` on `[0, ∞)` (`ContinuousLTI.IsTrajectoryOn`) for constant `r` and
-`d` and the control `u(t) = K_ex̂_e(t) + Nr`, and let `x̂_e` solve the disturbance observer `x̂_e' =
-(A_e - L_eC_e)x̂_e + B_eu + L_ey` on `[0, ∞)` with the same `u` and `y = Cx`. Then the estimate
-converges: `x̂_e(t) - (x(t), d) → 0` as `t → ∞`.
+solve the plant `ẋ = Ax + Bu + Ed` on `[0, ∞)` (`ContinuousSystem.IsTrajectoryOn`) for constant `r`
+and `d` and the control `u(t) = K_ex̂_e(t) + Nr`, and let `x̂_e` solve the disturbance observer
+`x̂_e' = (A_e - L_eC_e)x̂_e + B_eu + L_ey` on `[0, ∞)` with the same `u` and `y = Cx`. Then the
+estimate converges: `x̂_e(t) - (x(t), d) → 0` as `t → ∞`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 19.5. -/
@@ -4278,7 +4289,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $\Pi$ invertible (\cref{def:regMatrix}), $A + BK$ and $A_e - L_eC_e$ Hurwitz
     (\cref{def:stability-isHurwitz}), and put $N = \Gamma_{22} - K\Gamma_{12}$. Let
     $r \in \mathbb{R}^m$ and $d \in \mathbb{R}^q$, let $x$ be a solution of
-    $\dot x = Ax + Bu + Ed$ on $[0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}) with input
+    $\dot x = Ax + Bu + Ed$ on $[0, \infty)$ (\cref{def:continuousLTV-forcedBy}) with input
     $u(t) = K_e\hat x_e(t) + Nr$ and the constant disturbance $d$, and let $\hat x_e$ be a
     solution of
     \[
@@ -4318,10 +4329,10 @@ theorem tendsto_disturbanceObserver_error {q : ℕ}
       Matrix.reindex (Equiv.refl _) finSumFinEquiv (Matrix.fromCols K Kd)
     IsHurwitz (Ae - Le * Ce) →
     ∀ (r : Fin m → ℝ) (d : Fin q → ℝ) (x : ℝ → Fin n → ℝ) (xe : ℝ → Fin (n + q) → ℝ),
-      (sys.withDisturbance E).IsTrajectoryOn
-        (fun t => Sum.elim (Ke *ᵥ xe t + N *ᵥ r) d) x (Set.Ici 0) →
-      ((⟨Ae, Be, Ce, 0⟩ : ContinuousLTI (Fin (n + q)) (Fin m) (Fin m) ℝ).observer Le).IsTrajectoryOn
-        (fun t => Sum.elim (Ke *ᵥ xe t + N *ᵥ r) (sys.C *ᵥ x t)) xe (Set.Ici 0) →
+      ((sys.withDisturbance E).forcedBy
+        fun t => Sum.elim (Ke *ᵥ xe t + N *ᵥ r) d).IsTrajectoryOn x (Set.Ici 0) →
+      (((⟨Ae, Be, Ce, 0⟩ : ContinuousLTI (Fin (n + q)) (Fin m) (Fin m) ℝ).observer Le).forcedBy
+        fun t => Sum.elim (Ke *ᵥ xe t + N *ᵥ r) (sys.C *ᵥ x t)).IsTrajectoryOn xe (Set.Ici 0) →
       Tendsto (fun t => xe t - Fin.append (x t) d) atTop (𝓝 0) := by
   obtain ⟨A, B, C, D⟩ := sys
   intro Ae Be Ce Γ Kd N Ke hLe r d x xe hx hxe
@@ -4340,7 +4351,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \cref{thm:tendsto-disturbanceObserver-error}: $\Pi$ invertible (\cref{def:regMatrix}),
     $A + BK$ and $A_e - L_eC_e$ Hurwitz (\cref{def:stability-isHurwitz}). Let
     $r \in \mathbb{R}^m$ and $d \in \mathbb{R}^q$, let $x$ be a solution of
-    $\dot x = Ax + Bu + Ed$ on $[0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}) with input
+    $\dot x = Ax + Bu + Ed$ on $[0, \infty)$ (\cref{def:continuousLTV-forcedBy}) with input
     $u(t) = K_e\hat x_e(t) + Nr$ and the constant disturbance $d$, and let $\hat x_e$ be a
     solution of $\dot{\hat x}_e = (A_e - L_eC_e)\hat x_e + B_eu + L_ey$ on $[0, \infty)$ with
     the same input $u$ and $y(t) = Cx(t)$. Then
@@ -4380,10 +4391,10 @@ theorem tendsto_output_disturbanceRejection {q : ℕ}
       Matrix.reindex (Equiv.refl _) finSumFinEquiv (Matrix.fromCols K Kd)
     IsHurwitz (Ae - Le * Ce) →
     ∀ (r : Fin m → ℝ) (d : Fin q → ℝ) (x : ℝ → Fin n → ℝ) (xe : ℝ → Fin (n + q) → ℝ),
-      (sys.withDisturbance E).IsTrajectoryOn
-        (fun t => Sum.elim (Ke *ᵥ xe t + N *ᵥ r) d) x (Set.Ici 0) →
-      ((⟨Ae, Be, Ce, 0⟩ : ContinuousLTI (Fin (n + q)) (Fin m) (Fin m) ℝ).observer Le).IsTrajectoryOn
-        (fun t => Sum.elim (Ke *ᵥ xe t + N *ᵥ r) (sys.C *ᵥ x t)) xe (Set.Ici 0) →
+      ((sys.withDisturbance E).forcedBy
+        fun t => Sum.elim (Ke *ᵥ xe t + N *ᵥ r) d).IsTrajectoryOn x (Set.Ici 0) →
+      (((⟨Ae, Be, Ce, 0⟩ : ContinuousLTI (Fin (n + q)) (Fin m) (Fin m) ℝ).observer Le).forcedBy
+        fun t => Sum.elim (Ke *ᵥ xe t + N *ᵥ r) (sys.C *ᵥ x t)).IsTrajectoryOn xe (Set.Ici 0) →
       Tendsto (fun t => sys.C *ᵥ x t) atTop (𝓝 r) := by
   obtain ⟨A, B, C, D⟩ := sys
   intro Ae Be Ce Γ Kd N Ke hLe r d x xe hx hxe
@@ -4413,7 +4424,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     M'_{\mathrm{cl}} = \begin{bmatrix}A' & B'K_e\\ L_eC' & A_e + B_eK_e - L_eC_e\end{bmatrix} ,
     \]
     is Hurwitz. Let $r \in \mathbb{R}^m$ and $d \in \mathbb{R}^q$, let $x$ be a solution of
-    $\dot x = A'x + B'u + E'd$ on $[0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}) with input
+    $\dot x = A'x + B'u + E'd$ on $[0, \infty)$ (\cref{def:continuousLTV-forcedBy}) with input
     $u(t) = K_e\hat x_e(t) + Nr$ and the constant disturbance $d$, and let $\hat x_e$ be a
     solution of $\dot{\hat x}_e = (A_e - L_eC_e)\hat x_e + B_eu + L_ey$ on $[0, \infty)$ with
     the same input $u$ and $y(t) = C'x(t)$. Then
@@ -4462,10 +4473,10 @@ theorem tendsto_output_disturbanceRejection_of_isHurwitz {q : ℕ}
       Matrix.fromBlocks sys'.A (sys'.B * Ke) (Le * sys'.C) (Ae + Be * Ke - Le * Ce)
     IsHurwitz (Ae - Le * Ce) → IsHurwitz (Matrix.reindex finSumFinEquiv finSumFinEquiv Mcl) →
     ∀ (r : Fin m → ℝ) (d : Fin q → ℝ) (x : ℝ → Fin n → ℝ) (xe : ℝ → Fin (n + q) → ℝ),
-      (sys'.withDisturbance E').IsTrajectoryOn
-        (fun t => Sum.elim (Ke *ᵥ xe t + N *ᵥ r) d) x (Set.Ici 0) →
-      ((⟨Ae, Be, Ce, 0⟩ : ContinuousLTI (Fin (n + q)) (Fin m) (Fin m) ℝ).observer Le).IsTrajectoryOn
-        (fun t => Sum.elim (Ke *ᵥ xe t + N *ᵥ r) (sys'.C *ᵥ x t)) xe (Set.Ici 0) →
+      ((sys'.withDisturbance E').forcedBy
+        fun t => Sum.elim (Ke *ᵥ xe t + N *ᵥ r) d).IsTrajectoryOn x (Set.Ici 0) →
+      (((⟨Ae, Be, Ce, 0⟩ : ContinuousLTI (Fin (n + q)) (Fin m) (Fin m) ℝ).observer Le).forcedBy
+        fun t => Sum.elim (Ke *ᵥ xe t + N *ᵥ r) (sys'.C *ᵥ x t)).IsTrajectoryOn xe (Set.Ici 0) →
       Tendsto (fun t => sys'.C *ᵥ x t) atTop (𝓝 r) := by
   obtain ⟨A, B, C, D⟩ := sys
   obtain ⟨A', B', C', D'⟩ := sys'
@@ -4617,7 +4628,7 @@ are `exoClass S Q`, `exoClass S F`) are the definition of `exoClass` and get no 
 Conventions: the exosystem is `ẇ = Sw`, `w ∈ ℝˢ`, with solutions `w(t) = e^{St}w(0)`
 (`NormedSpace.exp (t • S)`); the plant is `ẋ = Ax + Bu + Ed`, `y = Cx`, with input `(u, d)`
 through `[B E]` (`Matrix.fromCols`, `Sum.elim`), and its solutions are the trajectories on
-`[0, ∞)` (`ContinuousLTI.IsTrajectoryOn`); the Euclidean norm is `lpNorm ℝ 2 v`;
+`[0, ∞)` (`ContinuousSystem.IsTrajectoryOn`); the Euclidean norm is `lpNorm ℝ 2 v`;
 `Π(μ) = [A - μI, B; C, 0]` is taken over `ℂ` (`complexify`). -/
 
 /-! ### Exosystems (Definition 19.6) -/
@@ -4778,9 +4789,9 @@ theorem francis_equations_iff_regMatrix_mulVec_eq {q : ℕ} (A : Matrix (Fin n) 
 /-- If `(X, U)` solves the first Francis equation `XS = AX + BU + EF` and `A + BK` is Hurwitz
 (`IsHurwitz`), then with the exosystem state `w(t) = e^{St}w₀` and the controller `u = K(x - Xw) +
 Uw`, every plant solution `x` of `ẋ = Ax + Bu + Ed`, `d = Fw`, on `[0, ∞)`
-(`ContinuousLTI.IsTrajectoryOn`, input `(u, d)` through `[B E]`) has `‖x(t) - Xw(t)‖₂ ≤ c e^{-αt}`
-for all `t ≥ 0`, for some `c` and some `α > 0`. George's statement also assumes `CX = Q`, which this
-part does not use; it is dropped.
+(`ContinuousSystem.IsTrajectoryOn`, input `(u, d)` through `[B E]`) has
+`‖x(t) - Xw(t)‖₂ ≤ c e^{-αt}` for all `t ≥ 0`, for some `c` and some `α > 0`. George's statement
+also assumes `CX = Q`, which this part does not use; it is dropped.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 19.7. -/
@@ -4795,7 +4806,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \]
     and $A + BK$ Hurwitz (\cref{def:stability-isHurwitz}). Let $w_0 \in \mathbb{R}^s$ and
     $w(t) = e^{St}w_0$, and let $x : \mathbb{R} \to \mathbb{R}^n$ be a solution on
-    $[0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}) of
+    $[0, \infty)$ (\cref{def:continuousLTV-forcedBy}) of
     \[
     \dot x = Ax + Bu + Ed, \qquad u = K(x - Xw) + Uw, \qquad d = Fw .
     \]
@@ -4816,8 +4827,9 @@ theorem francis_state_error_exp_bound {q s : ℕ}
     (K : Matrix (Fin m) (Fin n) ℝ) (hXS : X * S = sys.A * X + sys.B * U + E * F)
     (hK : IsHurwitz (sys.A + sys.B * K)) (w₀ : Fin s → ℝ) (x : ℝ → Fin n → ℝ) :
     let w : ℝ → Fin s → ℝ := fun t => NormedSpace.exp ((t : ℝ) • S) *ᵥ w₀
-    (sys.withDisturbance E).IsTrajectoryOn
-        (fun t => Sum.elim (K *ᵥ (x t - X *ᵥ w t) + U *ᵥ w t) (F *ᵥ w t)) x (Set.Ici 0) →
+    ((sys.withDisturbance E).forcedBy
+        fun t => Sum.elim (K *ᵥ (x t - X *ᵥ w t) + U *ᵥ w t) (F *ᵥ w t)).IsTrajectoryOn x
+          (Set.Ici 0) →
       ∃ c α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
         lpNorm ℝ 2 (x t - X *ᵥ w t) ≤ c * Real.exp (-α * t) := by
   obtain ⟨A, B, C, D⟩ := sys
@@ -4829,7 +4841,7 @@ theorem francis_state_error_exp_bound {q s : ℕ}
 /-- If `(X, U)` solves the Francis equations `XS = AX + BU + EF`, `CX = Q` and `A + BK` is Hurwitz
 (`IsHurwitz`), then with the exosystem state `w(t) = e^{St}w₀`, the reference `r = Qw` and the
 controller `u = K(x - Xw) + Uw`, every plant solution `x` of `ẋ = Ax + Bu + Ed`, `d = Fw`, on `[0,
-∞)` (`ContinuousLTI.IsTrajectoryOn`, input `(u, d)` through `[B E]`) has tracking error `‖Cx(t) -
+∞)` (`ContinuousSystem.IsTrajectoryOn`, input `(u, d)` through `[B E]`) has tracking error `‖Cx(t) -
 Qw(t)‖₂ ≤ c e^{-αt}` for all `t ≥ 0`, for some `c` and some `α > 0`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
@@ -4846,7 +4858,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \]
     and $A + BK$ is Hurwitz (\cref{def:stability-isHurwitz}). Let $w_0 \in \mathbb{R}^s$ and
     $w(t) = e^{St}w_0$, and let $x : \mathbb{R} \to \mathbb{R}^n$ be a solution on
-    $[0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}) of
+    $[0, \infty)$ (\cref{def:continuousLTV-forcedBy}) of
     \[
     \dot x = Ax + Bu + Ed, \qquad u = K(x - Xw) + Uw, \qquad d = Fw .
     \]
@@ -4869,8 +4881,9 @@ theorem francis_tracking_error_exp_bound {q s : ℕ}
     (hK : IsHurwitz (sys.A + sys.B * K))
     (w₀ : Fin s → ℝ) (x : ℝ → Fin n → ℝ) :
     let w : ℝ → Fin s → ℝ := fun t => NormedSpace.exp ((t : ℝ) • S) *ᵥ w₀
-    (sys.withDisturbance E).IsTrajectoryOn
-        (fun t => Sum.elim (K *ᵥ (x t - X *ᵥ w t) + U *ᵥ w t) (F *ᵥ w t)) x (Set.Ici 0) →
+    ((sys.withDisturbance E).forcedBy
+        fun t => Sum.elim (K *ᵥ (x t - X *ᵥ w t) + U *ᵥ w t) (F *ᵥ w t)).IsTrajectoryOn x
+          (Set.Ici 0) →
       ∃ c α : ℝ, 0 < α ∧ ∀ t, 0 ≤ t →
         lpNorm ℝ 2 (sys.C *ᵥ x t - Q *ᵥ w t) ≤ c * Real.exp (-α * t) := by
   obtain ⟨A, B, C, D⟩ := sys

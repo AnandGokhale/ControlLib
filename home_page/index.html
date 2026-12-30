@@ -42,8 +42,7 @@ layout: default
       <div class="lean">
         <h3>In Lean</h3>
         <pre tabindex="0"><code><b>theorem</b> globallyAsymptoticallyStable_of_lyapunov
-    {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x)
+    {f : E → E}
     (hf : LocallyLipschitz f)
     {V : E → ℝ}
     {x_eq : E}
@@ -51,7 +50,7 @@ layout: default
     (hV_pos : IsPositiveDefiniteOn V x_eq univ)
     (hV_neg : ∀ x, x ≠ x_eq → fderiv ℝ V x (f x) &lt; 0)
     (hV_proper : HasCompactSublevelsOn V univ) :
-    s.GloballyAsymptoticallyStable x_eq</code></pre>
+    (autonomousTI f).GloballyAsymptoticallyStable x_eq</code></pre>
         <p><a href="{{ '/docs/find/?pattern=ContinuousSystem.globallyAsymptoticallyStable_of_lyapunov#doc' | relative_url }}">Open in the Lean docs</a></p>
       </div>
     </div>

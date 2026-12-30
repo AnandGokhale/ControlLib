@@ -23,8 +23,8 @@ proportional to its size.
 
 ## Continuous time
 
-For a nominal system `ẋ = F(t, x)` and a perturbed system `ẋ = F(t, x) + G(t, x)`, written as two
-systems `s`, `s'` with `F'(t, x, u(t)) = F(t, x, u(t)) + G(t, x)`:
+For the nominal system `ẋ = F(t, x)`, any system `s` with no controls, and the perturbed system
+`ẋ = F(t, x) + G(t, x)`, `autonomousTV fun t x => s.vectorField t x + G t x`:
 
 * `ContinuousSystem.IsInfinitesimallyContractingOn.of_perturbation` — `osL(G_t) ≤ b_G` gives
   rate `c - b_G`;
@@ -44,9 +44,8 @@ systems `s`, `s'` with `F'(t, x, u(t)) = F(t, x, u(t)) + G(t, x)`:
 
 ## Discrete time
 
-For a nominal system `x⁺ = T_k(x)` with `Lip(T_k) ≤ ρ` and a perturbed system
-`x⁺ = T_k(x) + G_k(x)`, written as two systems `s`, `s'` with
-`F'(k, x, u(k)) = F(k, x, u(k)) + G(k, x)`:
+For the nominal system `x⁺ = T_k(x)`, any system `s` with no controls, with `Lip(T_k) ≤ ρ`, and
+the perturbed system `x⁺ = T_k(x) + G_k(x)`, `autonomousTV fun k x => s.vectorField k x + G k x`:
 
 * `DiscreteSystem.IsContractingOn.of_perturbation` — `Lip(G_k) ≤ ℓ_G` gives factor `ρ + ℓ_G`;
 * `DiscreteSystem.IsTrajectory.norm_sub_le_of_perturbation` — nominal versus perturbed
@@ -67,8 +66,8 @@ open scoped NNReal LogNorm
 
 namespace ContinuousSystem
 
-variable {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-  {s s' : ContinuousSystem E U Y} {u : ℝ → U} {G : ℝ → E → E} {C : Set E} {c bG : ℝ}
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+  {s : ContinuousSystem E Unit} {G : ℝ → E → E} {C : Set E} {c bG : ℝ}
 
 omit [CompleteSpace E] in
 /-- Subadditivity of `osL`: `osL(F) ≤ -c` and `osL(G) ≤ b_G` on `C` give
@@ -81,18 +80,17 @@ private lemma oneSidedLipschitz_add_le_neg_sub {F G : E → E} {C : Set E} {c bG
     ((add_le_add hF hG).trans_eq (by rw [← EReal.coe_add]; congr 1; ring))
 
 omit [CompleteSpace E] in
-/-- **Contractivity under perturbations**: if the nominal system is infinitesimally contracting
-with rate `c` on `C` and the perturbed system adds to its vector field maps `G_t` with
-`osL(G_t) ≤ b_G` on `C`, the perturbed system is infinitesimally contracting with rate `c - b_G` on
-`C`; strongly contracting when `b_G < c`.
+/-- **Contractivity under perturbations**: if the nominal system `ẋ = F(t, x)` is infinitesimally
+contracting with rate `c` on `C` and `osL(G_t) ≤ b_G` on `C`, the perturbed system
+`ẋ = F(t, x) + G(t, x)` is infinitesimally contracting with rate `c - b_G` on `C`; strongly
+contracting when `b_G < c`.
 
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.10 (i). -/
 @[blueprint "ctds:thm:robustness-contracting:i"
   (title := "Contractivity under perturbations")
-  (statement := /-- Consider the nominal system $\dot x = F(t, x)$ and the perturbed system
-    $\dot x = F(t, x) + G(t, x)$, where $F(t, \cdot)$ is the vector field of the nominal system
-    (\cref{def:continuousSystem-vectorField}) and the $G(t, \cdot)$ map the state space into
-    itself.  If the nominal system is infinitesimally contracting with rate $c$ on $C$
+  (statement := /-- Consider a nominal system $\dot x = F(t, x)$ with no controls and the
+    perturbed system $\dot x = F(t, x) + G(t, x)$ (\cref{def:continuousSystem-autonomousTV}).  If
+    the nominal system is infinitesimally contracting with rate $c$ on $C$
     (\cref{def:continuousSystem-isInfinitesimallyContractingOn}) and
     $\operatorname{osL}\bigl(G(t, \cdot)\bigr) \le b_G$ on $C$ (\cref{def:oneSidedLipschitz}) for
     all $t$, then the perturbed system is infinitesimally contracting with rate $c - b_G$ on $C$;
@@ -106,13 +104,13 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     \operatorname{osL}\bigl(F(t, \cdot)\bigr) + \operatorname{osL}\bigl(G(t, \cdot)\bigr)
     \le -c + b_G$. -/)]
 theorem IsInfinitesimallyContractingOn.of_perturbation
-    (hs' : ∀ t x, s'.vectorField u t x = s.vectorField u t x + G t x)
-    (hs : s.IsInfinitesimallyContractingOn u C c)
+    (hs : s.IsInfinitesimallyContractingOn C c)
     (hG : ∀ t, osL (G t) on C ≤ (bG : EReal)) :
-    s'.IsInfinitesimallyContractingOn u C (c - bG) := by
+    (autonomousTV fun t x => s.vectorField t x + G t x).IsInfinitesimallyContractingOn C
+      (c - bG) := by
   -- subadditivity of `osL`: `osL(F_t + G_t) ≤ osL(F_t) + osL(G_t) ≤ -c + b_G`
+  rw [isInfinitesimallyContractingOn_iff, vectorField_autonomousTV]
   filter_upwards [hs] with t ht
-  rw [show s'.vectorField u t = s.vectorField u t + G t from funext (hs' t)]
   exact oneSidedLipschitz_add_le_neg_sub ht (hG t)
 
 /-- **Nominal versus perturbed trajectories**: if the nominal field and the perturbation `G` are
@@ -153,13 +151,12 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     and the Gr\"onwall--Bellman Comparison Lemma (\cref{ctds:ex:comparison-lemma:i}) gives the
     estimate on $[t_0, t_1)$, and at $t_1$ by continuity. -/)]
 theorem IsTrajectoryOn.norm_sub_le_of_perturbation {x xhat : ℝ → E} {t₀ t₁ ε₀ ε₁ : ℝ}
-    (hs' : ∀ t x, s'.vectorField u t x = s.vectorField u t x + G t x)
-    (hF : ContinuousOn (uncurry (s.vectorField u)) (Ici 0 ×ˢ C))
+    (hF : ContinuousOn (uncurry s.vectorField) (Ici 0 ×ˢ C))
     (hG : ContinuousOn (uncurry G) (Ici 0 ×ˢ C))
-    (hosL : ∀ t ≥ 0, osL (s.vectorField u t) on C ≤ ((-c : ℝ) : EReal))
+    (hosL : ∀ t ≥ 0, osL (s.vectorField t) on C ≤ ((-c : ℝ) : EReal))
     (ht₀ : 0 ≤ t₀)
-    (hx : s'.IsTrajectoryOn u x (Icc t₀ t₁))
-    (hxhat : s.IsTrajectoryOn u xhat (Icc t₀ t₁))
+    (hx : (autonomousTV fun t x => s.vectorField t x + G t x).IsTrajectoryOn x (Icc t₀ t₁))
+    (hxhat : s.IsTrajectoryOn xhat (Icc t₀ t₁))
     (hxC : MapsTo x (Icc t₀ t₁) C)
     (hxhatC : MapsTo xhat (Icc t₀ t₁) C)
     (hε₁ : ε₁ < c)
@@ -167,25 +164,28 @@ theorem IsTrajectoryOn.norm_sub_le_of_perturbation {x xhat : ℝ → E} {t₀ t�
     ∀ t ∈ Icc t₀ t₁, ‖x t - xhat t‖ ≤ Real.exp (-(c - ε₁) * (t - t₀)) * ‖x t₀ - xhat t₀‖ +
       ε₀ / (c - ε₁) * (1 - Real.exp (-(c - ε₁) * (t - t₀))) := by
   -- the fields are continuous along `x` and `x̂`, so both are classical solutions
-  have hcx : IsIntegralCurveOn x (s'.vectorField u) (Icc t₀ t₁) :=
-    hx.isIntegralCurveOn ordConnected_Icc (((hF.add hG).comp (continuousOn_id.prodMk
-      (hx.continuousOn ordConnected_Icc)) fun _ hr => ⟨ht₀.trans hr.1, hxC hr⟩).congr
-        fun r _ => hs' r (x r))
-  have hcxhat : IsIntegralCurveOn xhat (s.vectorField u) (Icc t₀ t₁) :=
+  have hcx : IsIntegralCurveOn x (fun t x => s.vectorField t x + G t x) (Icc t₀ t₁) := by
+    simpa only [vectorField_autonomousTV] using hx.isIntegralCurveOn ordConnected_Icc (by
+      rw [vectorField_autonomousTV]
+      exact (hF.add hG).comp (continuousOn_id.prodMk (hx.continuousOn ordConnected_Icc))
+        fun _ hr => ⟨ht₀.trans hr.1, hxC hr⟩)
+  have hcxhat : IsIntegralCurveOn xhat s.vectorField (Icc t₀ t₁) :=
     hxhat.isIntegralCurveOn ordConnected_Icc (hF.comp (continuousOn_id.prodMk
       (hxhat.continuousOn ordConnected_Icc)) fun _ hr => ⟨ht₀.trans hr.1, hxhatC hr⟩)
   -- `D⁺‖x - x̂‖ ≤ -c ‖x - x̂‖ + ‖G(t, x(t))‖ ≤ -(c - ε₁) ‖x - x̂‖ + ε₀` on `[t₀, t₁)`
   have hD : ∀ t ∈ Ico t₀ t₁, D⁺ (fun r => ‖x r - xhat r‖) t ≤
       ((-(c - ε₁) * ‖x t - xhat t‖ + ε₀ : ℝ) : EReal) := by
     intro t ht
-    have hδ := (hasDerivWithinAt_Ici_of_isIntegralCurveOn hcx t ht).sub
-      (hasDerivWithinAt_Ici_of_isIntegralCurveOn hcxhat t ht)
+    have hδ : HasDerivWithinAt (x - xhat)
+        (s.vectorField t (x t) + G t (x t) - s.vectorField t (xhat t)) (Ici t) t :=
+      (hasDerivWithinAt_Ici_of_isIntegralCurveOn hcx t ht).sub
+        (hasDerivWithinAt_Ici_of_isIntegralCurveOn hcxhat t ht)
     have hGt := hGx t (Ico_subset_Icc_self ht)
     rcases eq_or_ne (x t) (xhat t) with hxy | hxy
     · -- where `x(t) = x̂(t)`, the right derivative of `x - x̂` is `G(t, x(t))`
       have hDt := diniDerivRight_le_norm_of_hasDerivWithinAt hδ (f := fun r => ‖x r - xhat r‖)
         fun r => norm_sub_norm_le _ _
-      rw [hs', hxy, add_sub_cancel_left] at hDt
+      rw [hxy, add_sub_cancel_left] at hDt
       rw [hxy, sub_self, norm_zero] at hGt ⊢
       exact hDt.trans (EReal.coe_le_coe_iff.2 (by linarith))
     · -- elsewhere, `‖x - x̂‖ D⁺‖x - x̂‖ = ⟦F(t, x) - F(t, x̂) + G(t, x); x - x̂⟧`
@@ -193,10 +193,10 @@ theorem IsTrajectoryOn.norm_sub_le_of_perturbation {x xhat : ℝ → E} {t₀ t�
           ((-(c - ε₁) * ‖x t - xhat t‖ ^ 2 + ε₀ * ‖x t - xhat t‖ : ℝ) : EReal) := by
         refine (RegularPairing.norm_mul_diniDerivRight_norm_eq
           (hδ.mono Ioi_subset_Ici_self)).trans_le (EReal.coe_le_coe_iff.2 ?_)
-        rw [hs', add_sub_right_comm, Pi.sub_apply]
+        rw [add_sub_right_comm, Pi.sub_apply]
         -- subadditivity of the pairing, the one-sided Lipschitz bound and Cauchy–Schwarz
         have hadd := (RegularPairing.ofNorm E).add_left_le
-          (s.vectorField u t (x t) - s.vectorField u t (xhat t)) (G t (x t)) (x t - xhat t)
+          (s.vectorField t (x t) - s.vectorField t (xhat t)) (G t (x t)) (x t - xhat t)
         have hosLt := (oneSidedLipschitz_le_iff (-c)).1 (hosL t (ht₀.trans ht.1)) _
           (hxC (Ico_subset_Icc_self ht)) _ (hxhatC (Ico_subset_Icc_self ht))
         have hCS := (RegularPairing.ofNorm E).le_norm_mul_norm (G t (x t)) (x t - xhat t)
@@ -270,20 +270,21 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     completeness. -/)]
 theorem isForwardCompleteOn_of_perturbation [FiniteDimensional ℝ E] {xhat : ℝ → E} {x₀ : E}
     {t₀ ε₀ ε₁ : ℝ}
-    (hs' : ∀ t x, s'.vectorField u t x = s.vectorField u t x + G t x)
-    (hF : ContinuousOn (uncurry (s.vectorField u)) (Ici 0 ×ˢ univ))
+    (hF : ContinuousOn (uncurry s.vectorField) (Ici 0 ×ˢ univ))
     (hG : ContinuousOn (uncurry G) (Ici 0 ×ˢ univ))
-    (hosL : ∀ t ≥ 0, osL (s.vectorField u t) ≤ ((-c : ℝ) : EReal))
+    (hosL : ∀ t ≥ 0, osL (s.vectorField t) ≤ ((-c : ℝ) : EReal))
     (ht₀ : 0 ≤ t₀)
-    (hxhat : s.IsTrajectoryOn u xhat (Ici t₀))
+    (hxhat : s.IsTrajectoryOn xhat (Ici t₀))
     (hε₁ : ε₁ < c)
-    (hGx : ∀ t₁ (x : ℝ → E), s'.IsTrajectoryOn u x (Icc t₀ t₁) → x t₀ = x₀ →
+    (hGx : ∀ t₁ (x : ℝ → E),
+      (autonomousTV fun t x => s.vectorField t x + G t x).IsTrajectoryOn x (Icc t₀ t₁) → x t₀ = x₀ →
       ∀ t ∈ Icc t₀ t₁, ‖G t (x t)‖ ≤ ε₀ + ε₁ * ‖x t - xhat t‖) :
-    s'.IsForwardCompleteOn u t₀ {x₀} := by
+    (autonomousTV fun t x => s.vectorField t x + G t x).IsForwardCompleteOn t₀ {x₀} := by
   have hr : 0 < c - ε₁ := sub_pos.2 hε₁
   -- continuation from an a priori bound, for the perturbed field `F + G`
-  refine isForwardCompleteOn_of_forall_mapsTo_isCompact (((hF.add hG).mono
-    (prod_mono (Ici_subset_Ici.2 ht₀) subset_rfl)).congr fun p _ => hs' p.1 p.2) ?_
+  refine isForwardCompleteOn_of_forall_mapsTo_isCompact (by
+    rw [vectorField_autonomousTV]
+    exact (hF.add hG).mono (prod_mono (Ici_subset_Ici.2 ht₀) subset_rfl)) ?_
   intro z hz T
   rw [mem_singleton_iff] at hz
   subst hz
@@ -296,7 +297,7 @@ theorem isForwardCompleteOn_of_perturbation [FiniteDimensional ℝ E] {xhat : �
     (mem_image_of_mem _ ⟨ht.1, ht.2.trans (ht₁.trans (le_max_left _ _))⟩) ?_
   rw [dist_eq_norm, ← hx₀]
   -- the estimate of nominal versus perturbed trajectories, with `C = E`
-  have hest := IsTrajectoryOn.norm_sub_le_of_perturbation (C := univ) hs' hF hG hosL ht₀ hx
+  have hest := IsTrajectoryOn.norm_sub_le_of_perturbation (C := univ) hF hG hosL ht₀ hx
     (hxhat.mono Icc_subset_Ici_self) (mapsTo_univ _ _) (mapsTo_univ _ _) hε₁ (hGx t₁ x hx hx₀) t ht
   have he := Real.exp_le_one_iff.2 (by nlinarith [ht.1] : -(c - ε₁) * (t - t₀) ≤ 0)
   have he₀ := Real.exp_pos (-(c - ε₁) * (t - t₀))
@@ -348,7 +349,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     perturbed trajectory $\bar x$, and $\varepsilon_0 = \beta_2$. -/)]
 theorem IsTrajectoryOn.norm_sub_le_of_periodic_perturbation {F : E → E} {T : ℝ} {xstar : E}
     {xbar : ℝ → E} {β₁ β₂ : ℝ}
-    (hs' : ∀ t x, s'.vectorField u t x = F x + G t x)
     (hFc : Continuous F)
     (hGc : ContinuousOn (uncurry G) (Ici 0 ×ˢ univ))
     (hF : osL F ≤ ((-c : ℝ) : EReal))
@@ -358,7 +358,7 @@ theorem IsTrajectoryOn.norm_sub_le_of_periodic_perturbation {F : E → E} {T : �
     (hT : 0 < T)
     (hG_per : ∀ t ≥ 0, ∀ x, G (t + T) x = G t x)
     (hxstar : F xstar = 0)
-    (hxbar : s'.IsTrajectoryOn u xbar (Ici 0))
+    (hxbar : (autonomousTV fun t x => F x + G t x).IsTrajectoryOn xbar (Ici 0))
     (hxbar_per : ∀ t ≥ 0, xbar (t + T) = xbar t)
     (hβ₁ : ∀ t ∈ Icc 0 T, ‖G t xstar‖ ≤ β₁)
     (hβ₂ : ∀ t ∈ Icc 0 T, ‖G t (xbar t)‖ ≤ β₂)
@@ -389,19 +389,20 @@ theorem IsTrajectoryOn.norm_sub_le_of_periodic_perturbation {F : E → E} {T : �
     (Real.exp_lt_exp.2 (by nlinarith : -r * T < 0)).trans_eq Real.exp_zero
   have hsub : Icc t (t + T) ⊆ Ici 0 := fun r hr => ht.trans hr.1
   have htT : t + T ∈ Icc t (t + T) := right_mem_Icc.2 (by linarith)
-  -- the nominal field `F` as a system, with the constant trajectory `x⋆`
-  let sF : ContinuousSystem E U Y := ⟨fun _ z _ => F z, s'.h⟩
-  have hxstar' : sF.IsTrajectoryOn u (fun _ => xstar) (Icc t (t + T)) :=
-    isTrajectoryOn_const fun _ => hxstar
   refine le_min ?_ ?_
   · -- nominal field `F + G` (rate `c - b_G`), trajectory `x̄`; perturbation `-G`, perturbed
     -- trajectory `x⋆`; one period of the estimate
-    have hbound := IsTrajectoryOn.norm_sub_le_of_perturbation (s := s') (s' := sF)
-      (G := fun t z => -G t z) (C := univ) (c := c - bG) (ε₀ := β₁) (ε₁ := 0)
-      (fun t z => (add_neg_cancel_right (F z) (G t z)).symm.trans (by rw [hs']))
-      (((hFc.comp continuous_snd).continuousOn.add hGc).congr fun p _ => hs' p.1 p.2) hGc.neg
+    have hxstar' : (autonomousTV fun τ z =>
+        (autonomousTV fun τ z => F z + G τ z).vectorField τ z + -G τ z).IsTrajectoryOn
+        (fun _ => xstar) (Icc t (t + T)) := isTrajectoryOn_const fun τ => by simp [hxstar]
+    have hbound := IsTrajectoryOn.norm_sub_le_of_perturbation
+      (s := autonomousTV fun τ z => F z + G τ z)
+      (G := fun τ z => -G τ z) (C := univ) (c := c - bG) (ε₀ := β₁) (ε₁ := 0)
+      (by
+        rw [vectorField_autonomousTV]
+        exact (hFc.comp continuous_snd).continuousOn.add hGc) hGc.neg
       (fun τ hτ => by
-        rw [show s'.vectorField u τ = F + G τ from funext (hs' τ)]
+        rw [vectorField_autonomousTV]
         exact oneSidedLipschitz_add_le_neg_sub hF (hG τ hτ))
       ht hxstar' (hxbar.mono hsub) (mapsTo_univ _ _) (mapsTo_univ _ _) (by linarith)
       (fun τ hτ => by
@@ -411,9 +412,15 @@ theorem IsTrajectoryOn.norm_sub_le_of_periodic_perturbation {F : E → E} {T : �
     simp only [sub_zero, add_sub_cancel_left] at hbound
     exact hstep (hexp (sub_pos.2 hbG)) hbound
   · -- nominal field `F` (rate `c`), trajectory `x⋆`; perturbation `G`, perturbed trajectory `x̄`
-    have hbound := IsTrajectoryOn.norm_sub_le_of_perturbation (s := sF) (s' := s') (C := univ)
-      (ε₀ := β₂) (ε₁ := 0) (fun t z => hs' t z) (hFc.comp continuous_snd).continuousOn hGc
-      (fun _ _ => hF) ht (hxbar.mono hsub) hxstar' (mapsTo_univ _ _) (mapsTo_univ _ _) hc
+    have hxstar' : (autonomousTI F).IsTrajectoryOn (fun _ => xstar) (Icc t (t + T)) :=
+      isTrajectoryOn_const fun _ => by rw [vectorField_autonomousTI, hxstar]
+    have hxbar' : (autonomousTV fun τ z => (autonomousTI F).vectorField τ z + G τ z).IsTrajectoryOn
+        xbar (Icc t (t + T)) := by
+      simpa only [vectorField_autonomousTI] using hxbar.mono hsub
+    have hbound := IsTrajectoryOn.norm_sub_le_of_perturbation (s := autonomousTI F) (C := univ)
+      (ε₀ := β₂) (ε₁ := 0) (continuous_uncurry_vectorField_of_autonomousTI hFc).continuousOn hGc
+      (fun _ _ => by rw [vectorField_autonomousTI]; exact hF)
+      ht hxbar' hxstar' (mapsTo_univ _ _) (mapsTo_univ _ _) hc
       (fun τ hτ => by
         obtain ⟨r, hr, hGr, hxr⟩ := hper τ (ht.trans hτ.1)
         simpa [hGr, hxr] using hβ₂ r hr) (t + T) htT
@@ -445,20 +452,19 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 5.1
     \cref{ctds:thm:robustness-contracting:ii:complete} with $\varepsilon_1 = 0 < c$ gives forward
     completeness from $x_0$. -/)]
 theorem isForwardCompleteOn_of_norm_perturbation_le [FiniteDimensional ℝ E] {t₀ ε₀ : ℝ}
-    (hs' : ∀ t x, s'.vectorField u t x = s.vectorField u t x + G t x)
-    (hF : ContinuousOn (uncurry (s.vectorField u)) (Ici 0 ×ˢ univ))
+    (hF : ContinuousOn (uncurry s.vectorField) (Ici 0 ×ˢ univ))
     (hG : ContinuousOn (uncurry G) (Ici 0 ×ˢ univ))
-    (hosL : ∀ t ≥ 0, osL (s.vectorField u t) ≤ ((-c : ℝ) : EReal))
+    (hosL : ∀ t ≥ 0, osL (s.vectorField t) ≤ ((-c : ℝ) : EReal))
     (hc : 0 < c)
     (ht₀ : 0 ≤ t₀)
     (hGε : ∀ t ≥ 0, ∀ x, ‖G t x‖ ≤ ε₀) :
-    s'.IsForwardCompleteOn u t₀ univ := by
+    (autonomousTV fun t x => s.vectorField t x + G t x).IsForwardCompleteOn t₀ univ := by
   intro t₁ x ht₁ hx _
   -- the nominal trajectory from `x(t₀)`, which exists for all time
-  obtain ⟨xhat, hxhat, -⟩ := exists_isTrajectoryOn_Ici_of_oneSidedLipschitz_le hF
-    (b := fun _ => -c) continuousOn_const hosL ht₀ (x t₀)
+  obtain ⟨xhat, hxhat, -⟩ := exists_isTrajectoryOn_Ici_of_oneSidedLipschitz_le
+    hF (b := fun _ => -c) continuousOn_const hosL ht₀ (x t₀)
   -- the bound of nominal versus perturbed trajectories holds with `ε₁ = 0`
-  exact isForwardCompleteOn_of_perturbation (x₀ := x t₀) (ε₁ := 0) hs' hF hG hosL ht₀ hxhat hc
+  exact isForwardCompleteOn_of_perturbation (x₀ := x t₀) (ε₁ := 0) hF hG hosL ht₀ hxhat hc
     (fun _ y _ _ t ht => by simpa using hGε t (ht₀.trans ht.1) (y t)) t₁ x ht₁ hx rfl
 
 /-- **Perturbed solutions under a Lipschitz perturbation**: on a finite-dimensional space, if the
@@ -487,18 +493,17 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 5.1
     state. -/)]
 theorem isForwardCompleteOn_of_lipschitzWith_perturbation [FiniteDimensional ℝ E]
     {xhat : ℝ → E} {t₀ ε₀ : ℝ} {ε₁ : ℝ≥0}
-    (hs' : ∀ t x, s'.vectorField u t x = s.vectorField u t x + G t x)
-    (hF : ContinuousOn (uncurry (s.vectorField u)) (Ici 0 ×ˢ univ))
+    (hF : ContinuousOn (uncurry s.vectorField) (Ici 0 ×ˢ univ))
     (hG : ContinuousOn (uncurry G) (Ici 0 ×ˢ univ))
-    (hosL : ∀ t ≥ 0, osL (s.vectorField u t) ≤ ((-c : ℝ) : EReal))
+    (hosL : ∀ t ≥ 0, osL (s.vectorField t) ≤ ((-c : ℝ) : EReal))
     (ht₀ : 0 ≤ t₀)
-    (hxhat : s.IsTrajectoryOn u xhat (Ici t₀))
+    (hxhat : s.IsTrajectoryOn xhat (Ici t₀))
     (hGL : ∀ t ≥ 0, LipschitzWith ε₁ (G t))
     (hε₁ : (ε₁ : ℝ) < c)
     (hGxhat : ∀ t ≥ t₀, ‖G t (xhat t)‖ ≤ ε₀) :
-    s'.IsForwardCompleteOn u t₀ univ := by
+    (autonomousTV fun t x => s.vectorField t x + G t x).IsForwardCompleteOn t₀ univ := by
   intro t₁ x ht₁ hx _
-  refine isForwardCompleteOn_of_perturbation (x₀ := x t₀) (ε₀ := ε₀) (ε₁ := ε₁) hs' hF hG hosL
+  refine isForwardCompleteOn_of_perturbation (x₀ := x t₀) (ε₀ := ε₀) (ε₁ := ε₁) hF hG hosL
     ht₀ hxhat hε₁ (fun _ y _ _ t ht => ?_) t₁ x ht₁ hx rfl
   -- `‖G(t, y)‖ ≤ ‖G(t, x̂(t))‖ + ‖G(t, y) - G(t, x̂(t))‖ ≤ ε₀ + ε₁ ‖y - x̂(t)‖`
   calc ‖G t (y t)‖ ≤ ‖G t (xhat t)‖ + ‖G t (y t) - G t (xhat t)‖ := norm_le_insert' _ _
@@ -590,21 +595,20 @@ end OneSidedLipschitz
 
 namespace DiscreteSystem
 
-variable {E U Y : Type*} [NormedAddCommGroup E] {s s' : DiscreteSystem E U Y} {u : ℕ → U}
-  {G : ℕ → E → E} {ρ ℓG : ℝ≥0}
+variable {E : Type*} [NormedAddCommGroup E] {s : DiscreteSystem E Unit} {G : ℕ → E → E}
+  {ρ ℓG : ℝ≥0}
 
-/-- **Contractivity under perturbations**: if the nominal system is contracting with factor `ρ`
-and the perturbed system adds to it maps `G_k` with `Lip(G_k) ≤ ℓ_G`, the perturbed system is
-contracting with factor `ρ + ℓ_G`; strongly contracting when `ρ + ℓ_G < 1`.
+/-- **Contractivity under perturbations**: if the nominal system `x⁺ = T_k(x)` is contracting with
+factor `ρ` and `Lip(G_k) ≤ ℓ_G`, the perturbed system `x⁺ = T_k(x) + G_k(x)` is contracting with
+factor `ρ + ℓ_G`; strongly contracting when `ρ + ℓ_G < 1`.
 
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.23 (i). -/
 @[blueprint "ctds:thm:discrete-robustness:i"
   (title := "Contractivity under perturbations, discrete time")
-  (statement := /-- Consider the nominal system $x(k+1) = T_k(x(k))$ and the perturbed system
-    $x(k+1) = T_k(x(k)) + G_k(x(k))$, where the $T_k$ are the next-state maps of the nominal
-    system (\cref{def:discreteSystem-vectorField}) and the $G_k$ map the state space into
-    itself.  If $\operatorname{Lip}(T_k) \le \rho$ and $\operatorname{Lip}(G_k) \le \ell_G$ for
-    all $k \in \mathbb{N}$, then the perturbed sequence $H_k = T_k + G_k$ satisfies
+  (statement := /-- Consider a nominal system $x(k+1) = T_k(x(k))$ with no controls and the
+    perturbed system $x(k+1) = T_k(x(k)) + G_k(x(k))$ (\cref{def:discreteSystem-autonomousTV}).  If
+    $\operatorname{Lip}(T_k) \le \rho$ and $\operatorname{Lip}(G_k) \le \ell_G$ for all
+    $k \in \mathbb{N}$, then the perturbed sequence $H_k = T_k + G_k$ satisfies
     \[ \|H_k(x) - H_k(y)\| \le (\rho + \ell_G)\, \|x - y\|, \qquad k \in \mathbb{N}: \]
     the perturbed system is contracting with factor $\rho + \ell_G$
     (\cref{ctds:def:discrete-contractivity}), strongly contracting when $\rho + \ell_G < 1$.
@@ -615,13 +619,12 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     $\operatorname{Lip}(H_k) \le \operatorname{Lip}(T_k) + \operatorname{Lip}(G_k)
     \le \rho + \ell_G$. -/)]
 theorem IsContractingOn.of_perturbation
-    (hs' : ∀ k x, s'.vectorField u k x = s.vectorField u k x + G k x)
-    (hs : s.IsContractingOn u univ ρ)
+    (hs : s.IsContractingOn univ ρ)
     (hG : ∀ k, LipschitzWith ℓG (G k)) :
-    s'.IsContractingOn u univ (ρ + ℓG) := by
+    (autonomousTV fun k x => s.vectorField k x + G k x).IsContractingOn univ (ρ + ℓG) := by
   intro k
-  rw [show s'.vectorField u k = s.vectorField u k + G k from funext (hs' k), ENNReal.coe_add]
-  exact (lipschitzConstant_add_le _ _).trans
+  rw [vectorField_autonomousTV, ENNReal.coe_add]
+  exact (lipschitzConstant_add_le (s.vectorField k) (G k)).trans
     (add_le_add (hs k) (lipschitzConstant_le_iff.2 (hG k).lipschitzOnWith))
 
 /-- **Nominal versus perturbed trajectories**: if a perturbed trajectory `x` and a nominal one
@@ -651,10 +654,9 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     $\|e(k)\| \le (\rho + \varepsilon_1)^k \|e(0)\| + \varepsilon_0 \sum_{s=0}^{k-1}
     (\rho + \varepsilon_1)^s$; sum the geometric series. -/)]
 theorem IsTrajectory.norm_sub_le_of_perturbation {x xhat : ℕ → E} {ε₀ ε₁ : ℝ}
-    (hs' : ∀ k x, s'.vectorField u k x = s.vectorField u k x + G k x)
-    (hs : s.IsContractingOn u univ ρ)
-    (hx : s'.IsTrajectory u x)
-    (hxhat : s.IsTrajectory u xhat)
+    (hs : s.IsContractingOn univ ρ)
+    (hx : (autonomousTV fun k x => s.vectorField k x + G k x).IsTrajectory x)
+    (hxhat : s.IsTrajectory xhat)
     (hε₁ : 0 ≤ ε₁)
     (hρε : ρ + ε₁ < 1)
     (hG : ∀ k, ‖G k (x k)‖ ≤ ε₀ + ε₁ * ‖x k - xhat k‖)
@@ -663,9 +665,9 @@ theorem IsTrajectory.norm_sub_le_of_perturbation {x xhat : ℕ → E} {ε₀ ε�
       (ρ + ε₁) ^ k * ‖x 0 - xhat 0‖ + ε₀ / (1 - ρ - ε₁) * (1 - (ρ + ε₁) ^ k) := by
   -- the one-step bound `‖e(n+1)‖ ≤ (ρ + ε₁) ‖e(n)‖ + ε₀`
   have hstep : ∀ n, ‖x (n + 1) - xhat (n + 1)‖ ≤ (ρ + ε₁) * ‖x n - xhat n‖ + ε₀ := fun n => by
-    rw [hx n, hxhat n, hs' n]
-    calc ‖s.vectorField u n (x n) + G n (x n) - s.vectorField u n (xhat n)‖
-        ≤ ‖s.vectorField u n (x n) - s.vectorField u n (xhat n)‖ + ‖G n (x n)‖ := by
+    rw [hx n, hxhat n, vectorField_autonomousTV]
+    calc ‖s.vectorField n (x n) + G n (x n) - s.vectorField n (xhat n)‖
+        ≤ ‖s.vectorField n (x n) - s.vectorField n (xhat n)‖ + ‖G n (x n)‖ := by
           rw [add_sub_right_comm]
           exact norm_add_le _ _
       _ ≤ ρ * ‖x n - xhat n‖ + (ε₀ + ε₁ * ‖x n - xhat n‖) :=
@@ -719,14 +721,13 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     $\bar{x}$, and $\varepsilon_0 = \beta_2$. -/)]
 theorem IsTrajectory.norm_sub_le_of_periodic_perturbation {T : E → E} {N : ℕ} {xstar : E}
     {xbar : ℕ → E} {β₁ β₂ : ℝ}
-    (hs' : ∀ k x, s'.vectorField u k x = T x + G k x)
     (hT : LipschitzWith ρ T)
     (hG : ∀ k, LipschitzWith ℓG (G k))
     (hρG : ρ + ℓG < 1)
     (hN : 0 < N)
     (hG_per : Periodic G N)
     (hxstar : IsFixedPt T xstar)
-    (hxbar : s'.IsTrajectory u xbar)
+    (hxbar : (autonomousTV fun k x => T x + G k x).IsTrajectory xbar)
     (hxbar_per : Periodic xbar N)
     (hβ₁ : ∀ k < N, ‖G k xstar‖ ≤ β₁)
     (hβ₂ : ∀ k < N, ‖G k (xbar k)‖ ≤ β₂)
@@ -735,9 +736,9 @@ theorem IsTrajectory.norm_sub_le_of_periodic_perturbation {T : E → E} {N : ℕ
   have hρ1 : (ρ : ℝ) + ℓG < 1 := by exact_mod_cast hρG
   have hG_mod : ∀ k z, G k z = G (k % N) z := fun k z => congrFun (hG_per.map_mod_nat k).symm z
   -- the nominal map `T` as a system, with the constant trajectory `x⋆`
-  let s₀ : DiscreteSystem E U Y := ⟨fun _ z _ => T z, s'.h⟩
-  have hs₀ : s₀.IsContractingOn u univ ρ := fun _ => lipschitzConstant_le_iff.2 hT.lipschitzOnWith
-  have hxstar₀ : s₀.IsTrajectory u fun _ => xstar := fun _ => hxstar.symm
+  have hT₀ : (autonomousTI T).IsContractingOn univ ρ :=
+    isContractingOn_of_lipschitzOnWith hT.lipschitzOnWith
+  have hxstar₀ : (autonomousTI T).IsTrajectory fun _ => xstar := fun _ => by simp [hxstar.eq]
   -- a bound `q^n ‖x̄(0) - x⋆‖ + c (1 - q^n)` with `q ∈ [0, 1)` on the periodic error, evaluated
   -- along `k + m N` with `m → ∞`, gives `‖x̄(k) - x⋆‖ ≤ c`
   have hlim : ∀ {q c : ℝ}, 0 ≤ q → q < 1 →
@@ -755,11 +756,14 @@ theorem IsTrajectory.norm_sub_le_of_periodic_perturbation {T : E → E} {N : ℕ
     exact hbound _
   refine le_min ?_ ?_
   · -- nominal maps `T + G_k`, trajectory `x̄`; perturbations `-G_k`, perturbed trajectory `x⋆`
-    have hs₀' : ∀ k z, s₀.vectorField u k z = s'.vectorField u k z + -G k z := fun k z => by
-      rw [hs', add_neg_cancel_right]
-      rfl
-    have hbound := IsTrajectory.norm_sub_le_of_perturbation (ε₁ := 0) hs₀'
-      (IsContractingOn.of_perturbation (fun k z => hs' k z) hs₀ hG) hxstar₀ hxbar
+    have hT₁ : (autonomousTV fun k z => T z + G k z).IsContractingOn univ (ρ + ℓG) := by
+      simpa only [vectorField_autonomousTI] using hT₀.of_perturbation hG
+    have hxstar₁ : (autonomousTV fun k z =>
+        (autonomousTV fun k z => T z + G k z).vectorField k z + -G k z).IsTrajectory
+        fun _ => xstar := fun k => by simp [hxstar.eq]
+    have hbound := IsTrajectory.norm_sub_le_of_perturbation
+      (s := autonomousTV fun k z => T z + G k z) (G := fun k z => -G k z) (ε₁ := 0)
+      hT₁ hxstar₁ hxbar
       le_rfl (by push_cast; linarith)
       (fun k => by simpa [hG_mod k] using hβ₁ _ (Nat.mod_lt k hN))
     refine hlim (by positivity) hρ1 fun n => ?_
@@ -767,8 +771,11 @@ theorem IsTrajectory.norm_sub_le_of_periodic_perturbation {T : E → E} {N : ℕ
     simp only [NNReal.coe_add, add_zero, sub_zero, ← sub_sub, norm_sub_rev xstar] at h
     exact h
   · -- nominal map `T`, trajectory `x⋆`; perturbations `G_k`, perturbed trajectory `x̄`
-    have hbound := IsTrajectory.norm_sub_le_of_perturbation (ε₁ := 0) (fun k z => hs' k z) hs₀
-      hxbar hxstar₀ le_rfl (by linarith [NNReal.coe_nonneg ℓG])
+    have hxbar₁ : (autonomousTV fun k z =>
+        (autonomousTI T).vectorField k z + G k z).IsTrajectory xbar := by
+      simpa only [vectorField_autonomousTI] using hxbar
+    have hbound := IsTrajectory.norm_sub_le_of_perturbation (G := G) (ε₁ := 0) hT₀
+      hxbar₁ hxstar₀ le_rfl (by linarith [NNReal.coe_nonneg ℓG])
       (fun k => by
         simpa [hG_mod k, (hxbar_per.map_mod_nat k).symm] using hβ₂ _ (Nat.mod_lt k hN))
     refine hlim ρ.coe_nonneg (by linarith [NNReal.coe_nonneg ℓG]) fun n => ?_

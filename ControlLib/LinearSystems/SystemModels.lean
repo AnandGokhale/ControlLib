@@ -30,11 +30,14 @@ Mathlib's `Function.IsFixedPt (f · ū) x̄`.
 * `Matrix.companion`, `LinearSystems.ContinuousLTI.companion` — the companion form
   `(A_c, B_c, C_c, 0)` of an input–output model;
 * `LinearSystems.IsIOSolution` — the input–output model `y⁽ⁿ⁾ + Σ αᵢ y⁽ⁱ⁾ = β₀ u`;
-* `ContinuousSystem.linearization` — the linearization of a continuous-time system along a
-  reference `(x̄, ū)`, a `ContinuousLTV` of partial Fréchet derivatives;
-* `ContinuousSystem.deviation` — the dynamics of the deviations `x - x̄`, `u - ū`;
-* `DiscreteSystem.linearization` — the linearization of a discrete-time system along a
-  reference, a `DiscreteLTV` of Jacobian matrices.
+* `ContinuousSystem.linearization` — the linearized dynamics `x̂' = A(t) x̂ + B(t) û` of a
+  continuous-time system along a reference `(x̄, ū)`;
+* `ContinuousSystemWithOutput.linearization` — the linearization of a system with outputs, a
+  `ContinuousLTV` of partial Fréchet derivatives, whose dynamics are the previous ones;
+* `ContinuousSystem.deviation`, `ContinuousSystemWithOutput.deviation` — the dynamics of the
+  deviations `x - x̄`, `u - ū`;
+* `DiscreteSystem.linearization`, `DiscreteSystemWithOutput.linearization` — the same in discrete
+  time; with outputs, a `DiscreteLTV` of Jacobian matrices.
 -/
 
 @[expose] public section
@@ -126,6 +129,70 @@ end LinearSystems
 
 namespace ContinuousSystem
 
+/-- The **linearization** of the system `ẋ = F(t, x, u)` along the reference `(x̄, ū)`: the
+system `x̂' = A(t) x̂ + B(t) û` with the partial derivatives `A(t) = ∂F/∂x`, `B(t) = ∂F/∂u`
+evaluated at `(t, x̄(t), ū(t))`.
+
+The definition makes no assumption; the theorems about it assume that `(x̄, ū)` is a trajectory,
+or an equilibrium, and that `F` is differentiable there.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Theorem 5.2 and Definition 5.5. -/
+@[blueprint "def:continuousSystem-linearization"
+  (title := "Linearized dynamics along a reference")
+  (statement := /-- Let $\dot x = F(t, x, u)$ be a continuous-time system
+    (\cref{def:continuousSystem}) on normed spaces, and let $(\bar x(t), \bar u(t))$ be a
+    reference. The \emph{linearization} of the system along $(\bar x, \bar u)$ is the system
+    \[
+    \dot{\hat x} = A(t)\hat x + B(t)\hat u, \qquad
+    A(t) = \frac{\partial F}{\partial x}, \quad B(t) = \frac{\partial F}{\partial u},
+    \]
+    with the partial derivatives evaluated at $(t, \bar x(t), \bar u(t))$.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Theorem 5.2 and Definition 5.5.
+  -/)]
+noncomputable def linearization {E U : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [NormedAddCommGroup U] [NormedSpace ℝ U] (s : ContinuousSystem E U) (xbar : ℝ → E)
+    (ubar : ℝ → U) : ContinuousSystem E U where
+  F t x u := fderiv ℝ (fun x => s.F t x (ubar t)) (xbar t) x +
+    fderiv ℝ (fun u => s.F t (xbar t) u) (ubar t) u
+
+@[simp] lemma linearization_F {E U : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [NormedAddCommGroup U] [NormedSpace ℝ U] (s : ContinuousSystem E U) (xbar : ℝ → E)
+    (ubar : ℝ → U) (t : ℝ) (x : E) (u : U) :
+    (s.linearization xbar ubar).F t x u = fderiv ℝ (fun x => s.F t x (ubar t)) (xbar t) x +
+      fderiv ℝ (fun u => s.F t (xbar t) u) (ubar t) u := rfl
+
+/-- The **deviation system** of `ẋ = F(t, x, u)` about the reference `(x̄, ū)`: the system in the
+deviations `x̂ = x - x̄`, `û = u - ū`, `x̂' = F(t, x̄ + x̂, ū + û) - F(t, x̄, ū)`.
+
+Its right-hand side is the linearization's plus a remainder that is small near `(0, 0)`.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Theorem 5.2 and Definition 5.5. -/
+@[blueprint "def:continuousSystem-deviation"
+  (title := "Deviation system")
+  (statement := /-- Let $\dot x = F(t, x, u)$ be a continuous-time system
+    (\cref{def:continuousSystem}) and $(\bar x(t), \bar u(t))$ a reference. The \emph{deviation
+    system} about $(\bar x, \bar u)$ is
+    \[
+    \dot{\hat x} = F(t, \bar x + \hat x, \bar u + \hat u) - F(t, \bar x, \bar u),
+    \]
+    with $\bar x$, $\bar u$ evaluated at $t$. Its right-hand side is that of the linearization
+    (\cref{def:continuousSystem-linearization}) plus a remainder.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Theorem 5.2 and Definition 5.5.
+  -/)]
+def deviation {E U : Type*} [AddCommGroup E] [AddCommGroup U] (s : ContinuousSystem E U)
+    (xbar : ℝ → E) (ubar : ℝ → U) : ContinuousSystem E U where
+  F t xhat uhat := s.F t (xbar t + xhat) (ubar t + uhat) - s.F t (xbar t) (ubar t)
+
+end ContinuousSystem
+
+namespace ContinuousSystemWithOutput
+
 /-- The **linearization** of the system `ẋ = F(t, x, u)`, `y = h(t, x, u)` along the reference
 `(x̄, ū)`: the linear time-varying system with the partial derivatives
 `A(t) = ∂F/∂x`, `B(t) = ∂F/∂u`, `C(t) = ∂h/∂x`, `D(t) = ∂h/∂u`, evaluated at `(t, x̄(t), ū(t))`.
@@ -135,11 +202,12 @@ or an equilibrium, and that `F` and `h` are differentiable there.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 5.2 and Definition 5.5. -/
-@[simps, blueprint "def:continuousSystem-linearization"
+@[simps, blueprint "def:continuousSystemWithOutput-linearization"
   (title := "Linearization along a reference")
-  (statement := /-- Let $\dot x = F(t, x, u)$, $y = h(t, x, u)$ be a continuous-time system on
-    normed spaces, and let $(\bar x(t), \bar u(t))$ be a reference. The \emph{linearization} of
-    the system along $(\bar x, \bar u)$ is the LTV model
+  (statement := /-- Let $\dot x = F(t, x, u)$, $y = h(t, x, u)$ be a continuous-time system with
+    outputs (\cref{def:continuousSystemWithOutput}) on normed spaces, and let
+    $(\bar x(t), \bar u(t))$ be a reference. The \emph{linearization} of the system along
+    $(\bar x, \bar u)$ is the LTV model
     $\dot{\hat x} = A(t)\hat x + B(t)\hat u$, $\hat y = C(t)\hat x + D(t)\hat u$ with
     \[
     A(t) = \frac{\partial F}{\partial x}, \quad B(t) = \frac{\partial F}{\partial u}, \quad
@@ -154,43 +222,98 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)]
 noncomputable def linearization {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
     [NormedAddCommGroup U] [NormedSpace ℝ U] [NormedAddCommGroup Y] [NormedSpace ℝ Y]
-    (s : ContinuousSystem E U Y) (xbar : ℝ → E) (ubar : ℝ → U) :
+    (s : ContinuousSystemWithOutput E U Y) (xbar : ℝ → E) (ubar : ℝ → U) :
     LinearSystems.ContinuousLTV E U Y where
   A t := fderiv ℝ (fun x => s.F t x (ubar t)) (xbar t)
   B t := fderiv ℝ (fun u => s.F t (xbar t) u) (ubar t)
   C t := fderiv ℝ (fun x => s.h t x (ubar t)) (xbar t)
   D t := fderiv ℝ (fun u => s.h t (xbar t) u) (ubar t)
 
+/-- The dynamics of the linearization are the linearization of the dynamics: without its output
+equation, the LTV system `s.linearization x̄ ū` is `ContinuousSystem.linearization`. -/
+@[blueprint "lem:continuousSystemWithOutput-toContinuousSystem-linearization"
+  (title := "The dynamics of the linearization")
+  (latexEnv := "lemma")
+  (statement := /-- The state equation of the linearization
+    (\cref{def:continuousSystemWithOutput-linearization}) of a system with outputs along
+    $(\bar x, \bar u)$ is the linearization (\cref{def:continuousSystem-linearization}) of its
+    state equation along $(\bar x, \bar u)$. -/)]
+theorem toContinuousSystem_linearization {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [NormedAddCommGroup U] [NormedSpace ℝ U] [NormedAddCommGroup Y] [NormedSpace ℝ Y]
+    (s : ContinuousSystemWithOutput E U Y) (xbar : ℝ → E) (ubar : ℝ → U) :
+    (s.linearization xbar ubar).toContinuousSystem.toContinuousSystem =
+      s.toContinuousSystem.linearization xbar ubar := rfl
+
 /-- The **deviation system** of `ẋ = F(t, x, u)`, `y = h(t, x, u)` about the reference `(x̄, ū)`:
 the system in the deviations `x̂ = x - x̄`, `û = u - ū`, `ŷ = y - ȳ`,
 `x̂' = F(t, x̄ + x̂, ū + û) - F(t, x̄, ū)`, `ŷ = h(t, x̄ + x̂, ū + û) - h(t, x̄, ū)`.
 
-Its right-hand side is the linearization's plus a remainder that is small near `(0, 0)`.
+Its dynamics are `ContinuousSystem.deviation`, and its output is the linearization's plus a
+remainder that is small near `(0, 0)`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 5.2 and Definition 5.5. -/
-@[blueprint "def:continuousSystem-deviation"
-  (title := "Deviation system")
-  (statement := /-- Let $\dot x = F(t, x, u)$, $y = h(t, x, u)$ be a continuous-time system and
-    $(\bar x(t), \bar u(t))$ a reference. The \emph{deviation system} about $(\bar x, \bar u)$ is
+@[blueprint "def:continuousSystemWithOutput-deviation"
+  (title := "Deviation system with outputs")
+  (statement := /-- Let $\dot x = F(t, x, u)$, $y = h(t, x, u)$ be a continuous-time system with
+    outputs (\cref{def:continuousSystemWithOutput}) and $(\bar x(t), \bar u(t))$ a reference. The
+    \emph{deviation system} about $(\bar x, \bar u)$ has the dynamics of
+    \cref{def:continuousSystem-deviation} and the output deviation as output:
     \[
     \dot{\hat x} = F(t, \bar x + \hat x, \bar u + \hat u) - F(t, \bar x, \bar u), \qquad
     \hat y = h(t, \bar x + \hat x, \bar u + \hat u) - h(t, \bar x, \bar u),
     \]
     with $\bar x$, $\bar u$ evaluated at $t$. Its right-hand side is that of the linearization
-    (\cref{def:continuousSystem-linearization}) plus a remainder.
+    (\cref{def:continuousSystemWithOutput-linearization}) plus a remainder.
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Theorem 5.2 and Definition 5.5.
   -/)]
 def deviation {E U Y : Type*} [AddCommGroup E] [AddCommGroup U] [AddCommGroup Y]
-    (s : ContinuousSystem E U Y) (xbar : ℝ → E) (ubar : ℝ → U) : ContinuousSystem E U Y where
-  F t xhat uhat := s.F t (xbar t + xhat) (ubar t + uhat) - s.F t (xbar t) (ubar t)
+    (s : ContinuousSystemWithOutput E U Y) (xbar : ℝ → E) (ubar : ℝ → U) :
+    ContinuousSystemWithOutput E U Y where
+  toContinuousSystem := s.toContinuousSystem.deviation xbar ubar
   h t xhat uhat := s.h t (xbar t + xhat) (ubar t + uhat) - s.h t (xbar t) (ubar t)
 
-end ContinuousSystem
+end ContinuousSystemWithOutput
 
 namespace DiscreteSystem
+
+/-- The **linearization** of the discrete-time system `x⁺ = F(k, x, u)` along the reference
+`(x̄, ū)`: the system `x̂⁺ = A(k) x̂ + B(k) û` with the partial derivatives `A(k) = ∂F/∂x`,
+`B(k) = ∂F/∂u` evaluated at `(k, x̄(k), ū(k))`.
+
+Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
+(1st ed.), Definition 5.6. -/
+@[blueprint "def:discreteSystem-linearization"
+  (title := "Linearized dynamics of a discrete-time system")
+  (statement := /-- Let $x(k+1) = F(k, x(k), u(k))$ be a discrete-time system
+    (\cref{def:discreteSystem}) on normed spaces, and let $(\bar x(k), \bar u(k))$ be a
+    reference. The \emph{linearization} of the system along $(\bar x, \bar u)$ is the system
+    \[
+    \hat x(k+1) = A(k)\hat x(k) + B(k)\hat u(k), \qquad
+    A(k) = \frac{\partial F}{\partial x}, \quad B(k) = \frac{\partial F}{\partial u},
+    \]
+    with the partial derivatives evaluated at $(k, \bar x(k), \bar u(k))$.
+
+    Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
+    Definition 5.6.
+  -/)]
+noncomputable def linearization {E U : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [NormedAddCommGroup U] [NormedSpace ℝ U] (s : DiscreteSystem E U) (xbar : ℕ → E)
+    (ubar : ℕ → U) : DiscreteSystem E U where
+  F k x u := fderiv ℝ (fun x => s.F k x (ubar k)) (xbar k) x +
+    fderiv ℝ (fun u => s.F k (xbar k) u) (ubar k) u
+
+@[simp] lemma linearization_F {E U : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [NormedAddCommGroup U] [NormedSpace ℝ U] (s : DiscreteSystem E U) (xbar : ℕ → E)
+    (ubar : ℕ → U) (k : ℕ) (x : E) (u : U) :
+    (s.linearization xbar ubar).F k x u = fderiv ℝ (fun x => s.F k x (ubar k)) (xbar k) x +
+      fderiv ℝ (fun u => s.F k (xbar k) u) (ubar k) u := rfl
+
+end DiscreteSystem
+
+namespace DiscreteSystemWithOutput
 
 /-- The **linearization** of the discrete-time system `x⁺ = F(k, x, u)`, `y = h(k, x, u)` on
 `ℝ^X`, `ℝ^U`, `ℝ^Y` along the reference `(x̄, ū)`: the linear time-varying system whose matrices
@@ -199,11 +322,11 @@ are the Jacobians `A(k) = ∂F/∂x`, `B(k) = ∂F/∂u`, `C(k) = ∂h/∂x`, `D
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Definition 5.6. -/
-@[simps, blueprint "def:discreteSystem-linearization"
+@[simps, blueprint "def:discreteSystemWithOutput-linearization"
   (title := "Linearization of a discrete-time system")
   (statement := /-- Let $x(k+1) = F(k, x(k), u(k))$, $y(k) = h(k, x(k), u(k))$ be a discrete-time
-    system on $\mathbb{R}^n$, $\mathbb{R}^m$, $\mathbb{R}^p$, and let
-    $(\bar x(k), \bar u(k))$ be a reference. The \emph{linearization} along
+    system with outputs (\cref{def:discreteSystemWithOutput}) on $\mathbb{R}^n$, $\mathbb{R}^m$,
+    $\mathbb{R}^p$, and let $(\bar x(k), \bar u(k))$ be a reference. The \emph{linearization} along
     $(\bar x, \bar u)$ is the discrete-time LTV model
     $\hat x(k+1) = A(k)\hat x(k) + B(k)\hat u(k)$, $\hat y(k) = C(k)\hat x(k) + D(k)\hat u(k)$
     with the Jacobian matrices
@@ -218,7 +341,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Definition 5.6.
   -/)]
 noncomputable def linearization {X U Y : Type*} [Fintype X] [DecidableEq X] [Fintype U]
-    [DecidableEq U] (s : DiscreteSystem (X → ℝ) (U → ℝ) (Y → ℝ)) (xbar : ℕ → X → ℝ)
+    [DecidableEq U] (s : DiscreteSystemWithOutput (X → ℝ) (U → ℝ) (Y → ℝ)) (xbar : ℕ → X → ℝ)
     (ubar : ℕ → U → ℝ) : LinearSystems.DiscreteLTV X U Y ℝ where
   A k := LinearMap.toMatrix'
     (fderiv ℝ (fun x => s.F k x (ubar k)) (xbar k) : (X → ℝ) →ₗ[ℝ] X → ℝ)
@@ -229,7 +352,25 @@ noncomputable def linearization {X U Y : Type*} [Fintype X] [DecidableEq X] [Fin
   D k := LinearMap.toMatrix'
     (fderiv ℝ (fun u => s.h k (xbar k) u) (ubar k) : (U → ℝ) →ₗ[ℝ] Y → ℝ)
 
-end DiscreteSystem
+/-- The dynamics of the linearization are the linearization of the dynamics: without its output
+equation, the LTV system `s.linearization x̄ ū` is `DiscreteSystem.linearization`. -/
+@[blueprint "lem:discreteSystemWithOutput-toDiscreteSystem-linearization"
+  (title := "The dynamics of the discrete-time linearization")
+  (latexEnv := "lemma")
+  (statement := /-- The state equation of the linearization
+    (\cref{def:discreteSystemWithOutput-linearization}) of a discrete-time system with outputs
+    along $(\bar x, \bar u)$ is the linearization (\cref{def:discreteSystem-linearization}) of its
+    state equation along $(\bar x, \bar u)$. -/)
+  (proof := /-- The matrix of a linear map times a vector is the map applied to the vector. -/)]
+theorem toDiscreteSystem_linearization {X U Y : Type*} [Fintype X] [DecidableEq X] [Fintype U]
+    [DecidableEq U] (s : DiscreteSystemWithOutput (X → ℝ) (U → ℝ) (Y → ℝ)) (xbar : ℕ → X → ℝ)
+    (ubar : ℕ → U → ℝ) :
+    (s.linearization xbar ubar).toDiscreteSystem.toDiscreteSystem =
+      s.toDiscreteSystem.linearization xbar ubar := by
+  ext k x u i
+  simp [LinearMap.toMatrix'_mulVec]
+
+end DiscreteSystemWithOutput
 
 section timeinv
 
@@ -241,7 +382,7 @@ The book's statements that the linearization of a time-invariant system at an eq
 fixed-point hypotheses are not needed for time invariance: any constant reference will do.
 -/
 
-namespace ContinuousSystem
+namespace ContinuousSystemWithOutput
 
 /-- The linearization of a time-invariant system at a constant reference `(x̄, ū)` is
 time-invariant: its coefficients `A(t)`, `B(t)`, `C(t)`, `D(t)` do not depend on `t`, so it is an
@@ -250,13 +391,13 @@ setting; the equilibrium itself is not needed.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 5.2. -/
-@[blueprint "lem:continuousSystem-isTimeInvariant-linearization"
+@[blueprint "lem:continuousSystemWithOutput-isTimeInvariant-linearization"
   (title := "Linearization at a constant reference is time-invariant")
   (latexEnv := "lemma")
   (statement := /-- Let $\dot x = F(t, x, u)$, $y = h(t, x, u)$ be a time-invariant
-    continuous-time system (\cref{def:continuousSystem-isTimeInvariant}) on real normed spaces
-    $E$, $U$, $Y$, and let $\bar x \in E$, $\bar u \in U$. Then the linearization
-    (\cref{def:continuousSystem-linearization}) along the constant reference
+    continuous-time system (\cref{def:continuousSystemWithOutput-isTimeInvariant}) on real normed
+    spaces $E$, $U$, $Y$, and let $\bar x \in E$, $\bar u \in U$. Then the linearization
+    (\cref{def:continuousSystemWithOutput-linearization}) along the constant reference
     $(\bar x, \bar u)$ is time-invariant (\cref{def:continuousLTV-isTimeInvariant}): its
     coefficients
     \[
@@ -275,7 +416,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     functions are the same for every $t$. -/)]
 theorem IsTimeInvariant.linearization {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
     [NormedAddCommGroup U] [NormedSpace ℝ U] [NormedAddCommGroup Y] [NormedSpace ℝ Y]
-    {s : ContinuousSystem E U Y} (hs : s.IsTimeInvariant) (xbar : E) (ubar : U) :
+    {s : ContinuousSystemWithOutput E U Y} (hs : s.IsTimeInvariant) (xbar : E) (ubar : U) :
     (s.linearization (fun _ => xbar) (fun _ => ubar)).IsTimeInvariant := by
   intro t t'
   -- By time invariance, `F(t, ·, ·) = F(t', ·, ·)` and `h(t, ·, ·) = h(t', ·, ·)`.
@@ -292,34 +433,35 @@ instance an equilibrium `f(x̄, ū) = 0`, is time-invariant: an LTI model.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 5.2. -/
-@[simp, blueprint "lem:continuousSystem-isTimeInvariant-linearization-timeInvariant"
+@[simp, blueprint "lem:continuousSystemWithOutput-isTimeInvariant-linearization-controlledTI"
   (title := "Linearization at an equilibrium is an LTI model")
   (latexEnv := "lemma")
   (statement := /-- Let $f : E \times U \to E$ and $g : E \times U \to Y$ on real normed spaces,
     and let $\bar x \in E$, $\bar u \in U$. The linearization
-    (\cref{def:continuousSystem-linearization}) of $\dot x = f(x, u)$, $y = g(x, u)$
-    (\cref{def:continuousSystem-timeInvariant}) along the constant reference $(\bar x, \bar u)$
-    is time-invariant (\cref{def:continuousLTV-isTimeInvariant}): its coefficients
-    $A = \partial f/\partial x$, $B = \partial f/\partial u$, $C = \partial g/\partial x$,
-    $D = \partial g/\partial u$, evaluated at $(\bar x, \bar u)$, are the same at every time, so
-    it is an LTI model $\dot{\hat x} = A\hat x + B\hat u$, $\hat y = C\hat x + D\hat u$. In
-    particular this holds at an equilibrium, $f(\bar x, \bar u) = 0$.
+    (\cref{def:continuousSystemWithOutput-linearization}) of $\dot x = f(x, u)$, $y = g(x, u)$
+    (\cref{def:continuousSystemWithOutput-controlledTI}) along the constant reference
+    $(\bar x, \bar u)$ is time-invariant (\cref{def:continuousLTV-isTimeInvariant}): its
+    coefficients $A = \partial f/\partial x$, $B = \partial f/\partial u$,
+    $C = \partial g/\partial x$, $D = \partial g/\partial u$, evaluated at $(\bar x, \bar u)$,
+    are the same at every time, so it is an LTI model $\dot{\hat x} = A\hat x + B\hat u$,
+    $\hat y = C\hat x + D\hat u$. In particular this holds at an equilibrium,
+    $f(\bar x, \bar u) = 0$.
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Theorem 5.2.
   -/)
   (proof := /-- The system is time-invariant
-    (\cref{lem:continuousSystem-isTimeInvariant-timeInvariant}); apply
-    \cref{lem:continuousSystem-isTimeInvariant-linearization}. -/)]
-theorem isTimeInvariant_linearization_timeInvariant {E U Y : Type*} [NormedAddCommGroup E]
+    (\cref{lem:continuousSystemWithOutput-isTimeInvariant-controlledTI}); apply
+    \cref{lem:continuousSystemWithOutput-isTimeInvariant-linearization}. -/)]
+theorem isTimeInvariant_linearization_controlledTI {E U Y : Type*} [NormedAddCommGroup E]
     [NormedSpace ℝ E] [NormedAddCommGroup U] [NormedSpace ℝ U] [NormedAddCommGroup Y]
     [NormedSpace ℝ Y] (f : E → U → E) (g : E → U → Y) (xbar : E) (ubar : U) :
-    ((timeInvariant f g).linearization (fun _ => xbar) (fun _ => ubar)).IsTimeInvariant :=
-  (isTimeInvariant_timeInvariant f g).linearization xbar ubar
+    ((controlledTI f g).linearization (fun _ => xbar) (fun _ => ubar)).IsTimeInvariant :=
+  (isTimeInvariant_controlledTI f g).linearization xbar ubar
 
-end ContinuousSystem
+end ContinuousSystemWithOutput
 
-namespace DiscreteSystem
+namespace DiscreteSystemWithOutput
 
 /-- The linearization of a time-invariant discrete-time system at a constant reference `(x̄, ū)`
 is time-invariant: its Jacobian matrices `A(k)`, `B(k)`, `C(k)`, `D(k)` do not depend on `k`, so it
@@ -328,15 +470,16 @@ the book's setting; the fixed point itself is not needed.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Definition 5.6. -/
-@[blueprint "lem:discreteSystem-isTimeInvariant-linearization"
+@[blueprint "lem:discreteSystemWithOutput-isTimeInvariant-linearization"
   (title := "Linearization of a map at a constant reference is time-invariant")
   (latexEnv := "lemma")
   (statement := /-- Let $x(k+1) = F(k, x(k), u(k))$, $y(k) = h(k, x(k), u(k))$ be a
-    time-invariant discrete-time system (\cref{def:discreteSystem-isTimeInvariant}) on
+    time-invariant discrete-time system (\cref{def:discreteSystemWithOutput-isTimeInvariant}) on
     $\mathbb{R}^n$, $\mathbb{R}^m$, $\mathbb{R}^p$, and let $\bar x \in \mathbb{R}^n$,
     $\bar u \in \mathbb{R}^m$. Then the linearization
-    (\cref{def:discreteSystem-linearization}) along the constant reference $(\bar x, \bar u)$ is
-    time-invariant (\cref{def:discreteLTV-isTimeInvariant}): its Jacobian matrices
+    (\cref{def:discreteSystemWithOutput-linearization}) along the constant reference
+    $(\bar x, \bar u)$ is time-invariant (\cref{def:discreteLTV-isTimeInvariant}): its Jacobian
+    matrices
     \[
     A(k) = \frac{\partial F}{\partial x}, \quad B(k) = \frac{\partial F}{\partial u}, \quad
     C(k) = \frac{\partial h}{\partial x}, \quad D(k) = \frac{\partial h}{\partial u},
@@ -352,8 +495,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $h(k, \cdot, \cdot)$ at the same point $(\bar x, \bar u)$, and by time invariance these
     functions are the same for every $k$. -/)]
 theorem IsTimeInvariant.linearization {X U Y : Type*} [Fintype X] [DecidableEq X] [Fintype U]
-    [DecidableEq U] {s : DiscreteSystem (X → ℝ) (U → ℝ) (Y → ℝ)} (hs : s.IsTimeInvariant)
-    (xbar : X → ℝ) (ubar : U → ℝ) :
+    [DecidableEq U] {s : DiscreteSystemWithOutput (X → ℝ) (U → ℝ) (Y → ℝ)}
+    (hs : s.IsTimeInvariant) (xbar : X → ℝ) (ubar : U → ℝ) :
     (s.linearization (fun _ => xbar) (fun _ => ubar)).IsTimeInvariant := by
   intro k k'
   -- By time invariance, `F(k, ·, ·) = F(k', ·, ·)` and `h(k, ·, ·) = h(k', ·, ·)`.
@@ -371,16 +514,17 @@ model.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Definition 5.6. -/
-@[simp, blueprint "lem:discreteSystem-isTimeInvariant-linearization-timeInvariant"
+@[simp, blueprint "lem:discreteSystemWithOutput-isTimeInvariant-linearization-controlledTI"
   (title := "Linearization of a map at a fixed point is an LTI model")
   (latexEnv := "lemma")
   (statement := /-- Let $f : \mathbb{R}^n \times \mathbb{R}^m \to \mathbb{R}^n$ and
     $g : \mathbb{R}^n \times \mathbb{R}^m \to \mathbb{R}^p$, and let $\bar x \in \mathbb{R}^n$,
-    $\bar u \in \mathbb{R}^m$. The linearization (\cref{def:discreteSystem-linearization}) of
-    the iteration $x(k+1) = f(x(k), u(k))$, $y(k) = g(x(k), u(k))$
-    (\cref{def:discreteSystem-timeInvariant}) along the constant reference $(\bar x, \bar u)$ is
-    time-invariant (\cref{def:discreteLTV-isTimeInvariant}): its Jacobian matrices
-    $A = \partial f/\partial x$, $B = \partial f/\partial u$, $C = \partial g/\partial x$,
+    $\bar u \in \mathbb{R}^m$. The linearization
+    (\cref{def:discreteSystemWithOutput-linearization}) of the iteration
+    $x(k+1) = f(x(k), u(k))$, $y(k) = g(x(k), u(k))$
+    (\cref{def:discreteSystemWithOutput-controlledTI}) along the constant reference
+    $(\bar x, \bar u)$ is time-invariant (\cref{def:discreteLTV-isTimeInvariant}): its Jacobian
+    matrices $A = \partial f/\partial x$, $B = \partial f/\partial u$, $C = \partial g/\partial x$,
     $D = \partial g/\partial u$, evaluated at $(\bar x, \bar u)$, are the same at every step, so
     it is a discrete-time LTI model $\hat x(k+1) = A\hat x(k) + B\hat u(k)$,
     $\hat y(k) = C\hat x(k) + D\hat u(k)$. In particular this holds at a fixed point,
@@ -390,15 +534,15 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Definition 5.6.
   -/)
   (proof := /-- The system is time-invariant
-    (\cref{lem:discreteSystem-isTimeInvariant-timeInvariant}); apply
-    \cref{lem:discreteSystem-isTimeInvariant-linearization}. -/)]
-theorem isTimeInvariant_linearization_timeInvariant {X U Y : Type*} [Fintype X] [DecidableEq X]
+    (\cref{lem:discreteSystemWithOutput-isTimeInvariant-controlledTI}); apply
+    \cref{lem:discreteSystemWithOutput-isTimeInvariant-linearization}. -/)]
+theorem isTimeInvariant_linearization_controlledTI {X U Y : Type*} [Fintype X] [DecidableEq X]
     [Fintype U] [DecidableEq U] (f : (X → ℝ) → (U → ℝ) → X → ℝ)
     (g : (X → ℝ) → (U → ℝ) → Y → ℝ) (xbar : X → ℝ) (ubar : U → ℝ) :
-    ((timeInvariant f g).linearization (fun _ => xbar) (fun _ => ubar)).IsTimeInvariant :=
-  (isTimeInvariant_timeInvariant f g).linearization xbar ubar
+    ((controlledTI f g).linearization (fun _ => xbar) (fun _ => ubar)).IsTimeInvariant :=
+  (isTimeInvariant_controlledTI f g).linearization xbar ubar
 
-end DiscreteSystem
+end DiscreteSystemWithOutput
 
 end timeinv
 
@@ -427,50 +571,55 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (statement := /-- Let $\dot x = F(t, x, u)$ be a continuous-time system
     (\cref{def:continuousSystem}) whose state space $E$ is a real Banach space, let
     $u : \mathbb{R} \to U$ be an input and let $\bar x \in E$. The constant map
-    $x(t) \equiv \bar x$ is a trajectory (\cref{def:continuousSystem-isTrajectory}) under $u$ if
-    and only if $F(t, \bar x, u(t)) = 0$ for almost every $t \in \mathbb{R}$.
+    $x(t) \equiv \bar x$ is a trajectory (\cref{def:continuousSystem-isTrajectory}) of the system
+    forced by $u$ (\cref{def:continuousSystem-forcedBy}) if and only if
+    $F(t, \bar x, u(t)) = 0$ for almost every $t \in \mathbb{R}$.
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Definition 5.4.
   -/)]
-theorem isTrajectory_const_iff_ae {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    [CompleteSpace E] (s : ContinuousSystem E U Y) (u : ℝ → U) (xbar : E) :
-    s.IsTrajectory u (fun _ => xbar) ↔ ∀ᵐ t, s.F t xbar (u t) = 0 := by
+theorem isTrajectory_const_iff_ae {E U : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [CompleteSpace E] (s : ContinuousSystem E U) (u : ℝ → U) (xbar : E) :
+    (s.forcedBy u).IsTrajectory (fun _ => xbar) ↔ ∀ᵐ t, s.F t xbar (u t) = 0 := by
   constructor
   · -- A trajectory has derivative `F(t, x(t), u(t))` at almost every `t`; the constant map
     -- has derivative `0` everywhere, so the two agree almost everywhere.
     intro htraj
     filter_upwards [IsTrajectoryOn.ae_hasDerivAt htraj] with t hderiv
     rw [interior_univ] at hderiv
+    rw [← forcedBy_vectorField s u t xbar]
     exact (hderiv (Set.mem_univ t)).unique (hasDerivAt_const t xbar)
   · -- If the field vanishes almost everywhere, it is integrable with integral `0` on every
     -- interval, which is the increment `x̄ - x̄` of the constant map.
     intro hzero a b _ _
     have hzero_on_interval :
-        ∀ᵐ t, t ∈ Set.uIoc a b → s.vectorField u t xbar = (0 : ℝ → E) t := by
+        ∀ᵐ t, t ∈ Set.uIoc a b → (s.forcedBy u).vectorField t xbar = (0 : ℝ → E) t := by
       filter_upwards [hzero] with t ht _
       simpa using ht
     have hintegrable :
-        IntervalIntegrable (fun τ => s.vectorField u τ xbar) MeasureTheory.volume a b :=
+        IntervalIntegrable (fun τ => (s.forcedBy u).vectorField τ xbar)
+          MeasureTheory.volume a b :=
       (intervalIntegrable_const (c := (0 : E))).congr_ae
-        (MeasureTheory.ae_restrict_of_ae (by filter_upwards [hzero] with t ht using ht.symm))
-    have hintegral : ∫ τ in a..b, s.vectorField u τ xbar = 0 := by
+        (MeasureTheory.ae_restrict_of_ae (by
+          filter_upwards [hzero] with t ht
+          simpa using ht.symm))
+    have hintegral : ∫ τ in a..b, (s.forcedBy u).vectorField τ xbar = 0 := by
       rw [intervalIntegral.integral_congr_ae hzero_on_interval]
       simp
     refine ⟨hintegrable, ?_⟩
     rw [hintegral, sub_self]
 
 /-- **An equilibrium is a constant trajectory, and conversely.** For the time-invariant system
-`ẋ = f(x, u)`, `y = g(x, u)`, the constant map `x(t) ≡ x̄` is a trajectory under the constant
+`ẋ = f(x, u)`, the constant map `x(t) ≡ x̄` is a trajectory under the constant
 input `u(t) ≡ ū` if and only if `(x̄, ū)` is an equilibrium, `f(x̄, ū) = 0`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Definition 5.4. -/
-@[blueprint "thm:continuousSystem-isTrajectory-timeInvariant-const-iff"
+@[blueprint "thm:continuousSystem-isTrajectory-controlledTI-const-iff"
   (title := "Equilibria are constant trajectories")
-  (statement := /-- Let $\dot x = f(x, u)$, $y = g(x, u)$ be a time-invariant continuous-time
-    system (\cref{def:continuousSystem-timeInvariant}) whose state space $E$ is a real Banach
-    space, and let $\bar x \in E$ and $\bar u \in U$. The constant map $x(t) \equiv \bar x$ is a
+  (statement := /-- Let $\dot x = f(x, u)$ be a time-invariant continuous-time system
+    (\cref{def:continuousSystem-controlledTI}) whose state space $E$ is a real Banach space, and
+    let $\bar x \in E$ and $\bar u \in U$. The constant map $x(t) \equiv \bar x$ is a
     trajectory (\cref{def:continuousSystem-isTrajectory}) under the constant input
     $u(t) \equiv \bar u$ if and only if $f(\bar x, \bar u) = 0$, that is, if and only if
     $(\bar x, \bar u)$ is an \emph{equilibrium}.
@@ -478,9 +627,10 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Definition 5.4.
   -/)]
-theorem isTrajectory_timeInvariant_const_iff {E U Y : Type*} [NormedAddCommGroup E]
-    [NormedSpace ℝ E] [CompleteSpace E] (f : E → U → E) (g : E → U → Y) (xbar : E) (ubar : U) :
-    (timeInvariant f g).IsTrajectory (fun _ => ubar) (fun _ => xbar) ↔ f xbar ubar = 0 := by
+theorem isTrajectory_controlledTI_const_iff {E U : Type*} [NormedAddCommGroup E]
+    [NormedSpace ℝ E] [CompleteSpace E] (f : E → U → E) (xbar : E) (ubar : U) :
+    ((controlledTI f).forcedBy fun _ => ubar).IsTrajectory (fun _ => xbar) ↔
+      f xbar ubar = 0 := by
   -- By the general result the condition is `f x̄ ū = 0` for almost every `t`; it does not
   -- depend on `t`, so "almost every `t`" is the same as "always".
   rw [isTrajectory_const_iff_ae]
@@ -537,22 +687,22 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)
   (proof := /-- On each segment $[a, b] \subseteq I$, subtract the integral equation of
     $\bar x$ from that of $x$. -/)]
-theorem IsTrajectoryOn.deviation {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    [CompleteSpace E] [AddCommGroup U] [AddCommGroup Y] {s : ContinuousSystem E U Y}
+theorem IsTrajectoryOn.deviation {E U : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [CompleteSpace E] [AddCommGroup U] {s : ContinuousSystem E U}
     {u ubar : ℝ → U} {x xbar : ℝ → E} {I : Set ℝ}
-    (hx : s.IsTrajectoryOn u x I)
-    (hxbar : s.IsTrajectoryOn ubar xbar I) :
-    (s.deviation xbar ubar).IsTrajectoryOn (u - ubar) (x - xbar) I := by
+    (hx : (s.forcedBy u).IsTrajectoryOn x I)
+    (hxbar : (s.forcedBy ubar).IsTrajectoryOn xbar I) :
+    ((s.deviation xbar ubar).forcedBy (u - ubar)).IsTrajectoryOn (x - xbar) I := by
   intro a b hab hab_sub
   obtain ⟨hint, heq⟩ := hx a b hab hab_sub
   obtain ⟨hint_bar, heq_bar⟩ := hxbar a b hab hab_sub
   -- Along `x̂ = x - x̄` under `û = u - ū`, the deviation system's right-hand side
   -- `F(t, x̄ + x̂, ū + û) - F(t, x̄, ū)` is the difference of the two right-hand sides.
-  have hfield : (fun τ => (s.deviation xbar ubar).vectorField (u - ubar) τ ((x - xbar) τ)) =
-      fun τ => s.vectorField u τ (x τ) - s.vectorField ubar τ (xbar τ) := by
+  have hfield :
+      (fun τ => ((s.deviation xbar ubar).forcedBy (u - ubar)).vectorField τ ((x - xbar) τ)) =
+        fun τ => (s.forcedBy u).vectorField τ (x τ) - (s.forcedBy ubar).vectorField τ (xbar τ) := by
     funext τ
-    change s.F τ (xbar τ + (x τ - xbar τ)) (ubar τ + (u τ - ubar τ)) - s.F τ (xbar τ) (ubar τ) =
-      s.F τ (x τ) (u τ) - s.F τ (xbar τ) (ubar τ)
+    simp only [forcedBy_vectorField, ContinuousSystem.deviation, Pi.sub_apply]
     rw [add_sub_cancel, add_sub_cancel]
   rw [hfield]
   refine ⟨hint.sub hint_bar, ?_⟩
@@ -583,24 +733,22 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)
   (proof := /-- On each segment $[a, b] \subseteq I$, add the integral equations of $\bar x$
     and $\hat x$. -/)]
-theorem IsTrajectoryOn.of_deviation {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    [CompleteSpace E] [AddCommGroup U] [AddCommGroup Y] {s : ContinuousSystem E U Y}
+theorem IsTrajectoryOn.of_deviation {E U : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [CompleteSpace E] [AddCommGroup U] {s : ContinuousSystem E U}
     {ubar uhat : ℝ → U} {xbar xhat : ℝ → E} {I : Set ℝ}
-    (hxhat : (s.deviation xbar ubar).IsTrajectoryOn uhat xhat I)
-    (hxbar : s.IsTrajectoryOn ubar xbar I) :
-    s.IsTrajectoryOn (ubar + uhat) (xbar + xhat) I := by
+    (hxhat : ((s.deviation xbar ubar).forcedBy uhat).IsTrajectoryOn xhat I)
+    (hxbar : (s.forcedBy ubar).IsTrajectoryOn xbar I) :
+    (s.forcedBy (ubar + uhat)).IsTrajectoryOn (xbar + xhat) I := by
   intro a b hab hab_sub
   obtain ⟨hint_hat, heq_hat⟩ := hxhat a b hab hab_sub
   obtain ⟨hint_bar, heq_bar⟩ := hxbar a b hab hab_sub
   -- Along `x̄ + x̂` under `ū + û`, the right-hand side `F(t, x̄ + x̂, ū + û)` is the deviation
   -- system's right-hand side plus `F(t, x̄, ū)`.
-  have hfield : (fun τ => s.vectorField (ubar + uhat) τ ((xbar + xhat) τ)) =
-      fun τ => (s.deviation xbar ubar).vectorField uhat τ (xhat τ) +
-        s.vectorField ubar τ (xbar τ) := by
+  have hfield : (fun τ => (s.forcedBy (ubar + uhat)).vectorField τ ((xbar + xhat) τ)) =
+      fun τ => ((s.deviation xbar ubar).forcedBy uhat).vectorField τ (xhat τ) +
+        (s.forcedBy ubar).vectorField τ (xbar τ) := by
     funext τ
-    change s.F τ (xbar τ + xhat τ) (ubar τ + uhat τ) =
-      (s.F τ (xbar τ + xhat τ) (ubar τ + uhat τ) - s.F τ (xbar τ) (ubar τ)) +
-        s.F τ (xbar τ) (ubar τ)
+    simp only [forcedBy_vectorField, ContinuousSystem.deviation, Pi.add_apply]
     rw [sub_add_cancel]
   rw [hfield]
   refine ⟨hint_hat.add hint_bar, ?_⟩
@@ -629,12 +777,12 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)
   (proof := /-- \cref{thm:continuousSystem-isTrajectoryOn-deviation} with
     $I = \mathbb{R}$. -/)]
-theorem IsTrajectory.deviation {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    [CompleteSpace E] [AddCommGroup U] [AddCommGroup Y] {s : ContinuousSystem E U Y}
+theorem IsTrajectory.deviation {E U : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [CompleteSpace E] [AddCommGroup U] {s : ContinuousSystem E U}
     {u ubar : ℝ → U} {x xbar : ℝ → E}
-    (hx : s.IsTrajectory u x)
-    (hxbar : s.IsTrajectory ubar xbar) :
-    (s.deviation xbar ubar).IsTrajectory (u - ubar) (x - xbar) :=
+    (hx : (s.forcedBy u).IsTrajectory x)
+    (hxbar : (s.forcedBy ubar).IsTrajectory xbar) :
+    ((s.deviation xbar ubar).forcedBy (u - ubar)).IsTrajectory (x - xbar) :=
   IsTrajectoryOn.deviation hx hxbar
 
 /-- **A reference trajectory plus a trajectory of the deviation system is a trajectory**, for all
@@ -657,12 +805,12 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)
   (proof := /-- \cref{lem:continuousSystem-isTrajectoryOn-of-deviation} with
     $I = \mathbb{R}$. -/)]
-theorem IsTrajectory.of_deviation {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    [CompleteSpace E] [AddCommGroup U] [AddCommGroup Y] {s : ContinuousSystem E U Y}
+theorem IsTrajectory.of_deviation {E U : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [CompleteSpace E] [AddCommGroup U] {s : ContinuousSystem E U}
     {ubar uhat : ℝ → U} {xbar xhat : ℝ → E}
-    (hxhat : (s.deviation xbar ubar).IsTrajectory uhat xhat)
-    (hxbar : s.IsTrajectory ubar xbar) :
-    s.IsTrajectory (ubar + uhat) (xbar + xhat) :=
+    (hxhat : ((s.deviation xbar ubar).forcedBy uhat).IsTrajectory xhat)
+    (hxbar : (s.forcedBy ubar).IsTrajectory xbar) :
+    (s.forcedBy (ubar + uhat)).IsTrajectory (xbar + xhat) :=
   IsTrajectoryOn.of_deviation hxhat hxbar
 
 end ContinuousSystem
@@ -677,7 +825,8 @@ section remainder
 Near a point `(x̄, ū)` where `f` is differentiable, `f(x̄ + x̂, ū + û)` is
 `f(x̄, ū) + (∂f/∂x) x̂ + (∂f/∂u) û` up to a remainder that is `o(‖x̂‖ + ‖û‖)`. Stated for any
 normed spaces, so one theorem covers the state equation `f` and the output equation `h`; then
-in terms of `ContinuousSystem.deviation` and `ContinuousSystem.linearization`.
+in terms of the deviation system and the linearization: the state equation for a
+`ContinuousSystem`, the output equation for a `ContinuousSystemWithOutput`.
 -/
 
 open Asymptotics Filter Topology
@@ -790,21 +939,23 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Theorem 5.2.
   -/)]
-theorem isLittleO_deviation_F_sub_linearization {E U Y : Type*}
+theorem isLittleO_deviation_F_sub_linearization {E U : Type*}
     [NormedAddCommGroup E] [NormedSpace ℝ E]
     [NormedAddCommGroup U] [NormedSpace ℝ U]
-    [NormedAddCommGroup Y] [NormedSpace ℝ Y]
-    (s : ContinuousSystem E U Y) (xbar : ℝ → E) (ubar : ℝ → U) (t : ℝ)
+    (s : ContinuousSystem E U) (xbar : ℝ → E) (ubar : ℝ → U) (t : ℝ)
     (hF : DifferentiableAt ℝ (Function.uncurry (s.F t)) (xbar t, ubar t)) :
     (fun ((xhat, uhat) : E × U) =>
-        (s.deviation xbar ubar).F t xhat uhat
-          - ((s.linearization xbar ubar).A t xhat + (s.linearization xbar ubar).B t uhat))
+        (s.deviation xbar ubar).F t xhat uhat - (s.linearization xbar ubar).F t xhat uhat)
       =o[𝓝 0] fun ((xhat, uhat) : E × U) => ‖xhat‖ + ‖uhat‖ := by
   -- Unfolding the deviation and the linearization, this is the remainder of `F t` at
   -- `(x̄(t), ū(t))`.
   refine (hF.isLittleO_linearization_remainder).congr_left ?_
   rintro ⟨xhat, uhat⟩
   simp only [deviation, linearization, sub_sub, add_assoc]
+
+end ContinuousSystem
+
+namespace ContinuousSystemWithOutput
 
 /-- **The output deviation is the linearization's output plus a small remainder.** Let `(x̄, ū)`
 be a reference for the system with output `y = h(t, x, u)`, and let `h(t, ·, ·)` be
@@ -813,15 +964,15 @@ the linearization, `C(t) x̂ + D(t) û`, by a remainder that is `o(‖x̂‖ + �
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 5.2. -/
-@[blueprint "thm:continuousSystem-isLittleO-deviation-h-sub-linearization"
+@[blueprint "thm:continuousSystemWithOutput-isLittleO-deviation-h-sub-linearization"
   (title := "Jacobian linearization: the output equation")
   (statement := /-- Let $\dot x = F(t, x, u)$, $y = h(t, x, u)$ be a continuous-time system on
     real normed spaces, $(\bar x(t), \bar u(t))$ a reference, and $t \in \mathbb{R}$ a time at
     which $h(t, \cdot, \cdot)$ is differentiable at $(\bar x(t), \bar u(t))$. Let
     $C(t) = \partial h/\partial x$, $D(t) = \partial h/\partial u$ at
     $(t, \bar x(t), \bar u(t))$ be the coefficients of the linearization
-    (\cref{def:continuousSystem-linearization}). Then the output equation of the deviation
-    system (\cref{def:continuousSystem-deviation}) at time $t$ is
+    (\cref{def:continuousSystemWithOutput-linearization}). Then the output equation of the
+    deviation system (\cref{def:continuousSystemWithOutput-deviation}) at time $t$ is
     \[
     h(t, \bar x(t) + \hat x, \bar u(t) + \hat u) - h(t, \bar x(t), \bar u(t))
       = C(t)\hat x + D(t)\hat u + r(\hat x, \hat u), \qquad
@@ -837,7 +988,7 @@ theorem isLittleO_deviation_h_sub_linearization {E U Y : Type*}
     [NormedAddCommGroup E] [NormedSpace ℝ E]
     [NormedAddCommGroup U] [NormedSpace ℝ U]
     [NormedAddCommGroup Y] [NormedSpace ℝ Y]
-    (s : ContinuousSystem E U Y) (xbar : ℝ → E) (ubar : ℝ → U) (t : ℝ)
+    (s : ContinuousSystemWithOutput E U Y) (xbar : ℝ → E) (ubar : ℝ → U) (t : ℝ)
     (hh : DifferentiableAt ℝ (Function.uncurry (s.h t)) (xbar t, ubar t)) :
     (fun ((xhat, uhat) : E × U) =>
         (s.deviation xbar ubar).h t xhat uhat
@@ -849,7 +1000,7 @@ theorem isLittleO_deviation_h_sub_linearization {E U Y : Type*}
   rintro ⟨xhat, uhat⟩
   simp only [deviation, linearization, sub_sub, add_assoc]
 
-end ContinuousSystem
+end ContinuousSystemWithOutput
 
 end remainder
 
@@ -860,7 +1011,7 @@ section jacobian
 
 The entry `(i, j)` of the matrix of the Fréchet derivative of `g : 𝕜^ι → 𝕜^κ` at `x` is the
 one-variable partial derivative `∂gᵢ/∂xⱼ (x)`. As corollaries, the entries of the matrices
-`A(k)` and `B(k)` of `DiscreteSystem.linearization` are the partial derivatives of `F`.
+`A(k)` and `B(k)` of `DiscreteSystemWithOutput.linearization` are the partial derivatives of `F`.
 -/
 
 -- `Fintype κ` is needed for the norm on `κ → 𝕜`; the linter does not see it.
@@ -908,7 +1059,7 @@ theorem DifferentiableAt.toMatrix'_fderiv_apply_eq_deriv {𝕜 ι κ : Type*}
   rw [LinearMap.toMatrix'_apply, hpartial]
   rfl
 
-namespace DiscreteSystem
+namespace DiscreteSystemWithOutput
 
 /-- **The entries of `A(k)` are partial derivatives.** If `x ↦ F(k, x, ū(k))` is differentiable
 at `x̄(k)`, the entry `(i, j)` of the matrix `A(k)` of the linearization along `(x̄, ū)` is
@@ -916,13 +1067,13 @@ at `x̄(k)`, the entry `(i, j)` of the matrix `A(k)` of the linearization along 
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Definition 5.6. -/
-@[blueprint "thm:discreteSystem-linearization-A-apply"
+@[blueprint "thm:discreteSystemWithOutput-linearization-A-apply"
   (title := "Entries of the state matrix of a discrete-time linearization")
   (statement := /-- Let $x(k+1) = F(k, x(k), u(k))$, $y(k) = h(k, x(k), u(k))$ be a
     discrete-time system on $\mathbb{R}^n$, $\mathbb{R}^m$, $\mathbb{R}^p$, let
     $(\bar x, \bar u)$ be a reference, and let $x \mapsto F(k, x, \bar u(k))$ be differentiable
     at $\bar x(k)$. Then the matrix $A(k)$ of the linearization
-    (\cref{def:discreteSystem-linearization}) has the entries
+    (\cref{def:discreteSystemWithOutput-linearization}) has the entries
     \[
     A_{ij}(k) = \frac{\partial F_i}{\partial x_j}(k, \bar x(k), \bar u(k)).
     \]
@@ -932,7 +1083,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)]
 theorem linearization_A_apply {X U Y : Type*}
     [Fintype X] [DecidableEq X] [Fintype U] [DecidableEq U]
-    (s : DiscreteSystem (X → ℝ) (U → ℝ) (Y → ℝ))
+    (s : DiscreteSystemWithOutput (X → ℝ) (U → ℝ) (Y → ℝ))
     (xbar : ℕ → X → ℝ) (ubar : ℕ → U → ℝ) (k : ℕ)
     (hF : DifferentiableAt ℝ (fun x => s.F k x (ubar k)) (xbar k))
     (i j : X) :
@@ -946,13 +1097,13 @@ at `ū(k)`, the entry `(i, j)` of the matrix `B(k)` of the linearization along `
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Definition 5.6. -/
-@[blueprint "thm:discreteSystem-linearization-B-apply"
+@[blueprint "thm:discreteSystemWithOutput-linearization-B-apply"
   (title := "Entries of the input matrix of a discrete-time linearization")
   (statement := /-- Let $x(k+1) = F(k, x(k), u(k))$, $y(k) = h(k, x(k), u(k))$ be a
     discrete-time system on $\mathbb{R}^n$, $\mathbb{R}^m$, $\mathbb{R}^p$, let
     $(\bar x, \bar u)$ be a reference, and let $u \mapsto F(k, \bar x(k), u)$ be differentiable
     at $\bar u(k)$. Then the matrix $B(k)$ of the linearization
-    (\cref{def:discreteSystem-linearization}) has the entries
+    (\cref{def:discreteSystemWithOutput-linearization}) has the entries
     \[
     B_{ij}(k) = \frac{\partial F_i}{\partial u_j}(k, \bar x(k), \bar u(k)).
     \]
@@ -962,7 +1113,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   -/)]
 theorem linearization_B_apply {X U Y : Type*}
     [Fintype X] [DecidableEq X] [Fintype U] [DecidableEq U]
-    (s : DiscreteSystem (X → ℝ) (U → ℝ) (Y → ℝ))
+    (s : DiscreteSystemWithOutput (X → ℝ) (U → ℝ) (Y → ℝ))
     (xbar : ℕ → X → ℝ) (ubar : ℕ → U → ℝ) (k : ℕ)
     (hF : DifferentiableAt ℝ (fun u => s.F k (xbar k) u) (ubar k))
     (i : X) (j : U) :
@@ -970,7 +1121,7 @@ theorem linearization_B_apply {X U Y : Type*}
       deriv (fun r => s.F k (xbar k) (Function.update (ubar k) j r) i) (ubar k j) :=
   hF.toMatrix'_fderiv_apply_eq_deriv i j
 
-end DiscreteSystem
+end DiscreteSystemWithOutput
 
 end jacobian
 
@@ -1037,7 +1188,7 @@ private lemma companion_mulVec_apply_of_succ_eq {n : ℕ} (α : Fin n → ℝ) (
 /-- The `k`-th component of the companion vector field `A_c z + B_c u(t)`. -/
 private lemma companion_vectorField_apply {n : ℕ} (α : Fin n → ℝ) (β₀ : ℝ) (u : ℝ → ℝ)
     (t : ℝ) (z : Fin n → ℝ) (k : Fin n) :
-    (ContinuousLTI.companion α β₀).vectorField (fun t => ![u t]) t z k =
+    ((ContinuousLTI.companion α β₀).forcedBy fun t => ![u t]).vectorField t z k =
       (Matrix.companion α *ᵥ z) k + if (k : ℕ) + 1 = n then β₀ * u t else 0 := by
   by_cases hk : (k : ℕ) + 1 = n <;>
     simp [ContinuousLTI.companion, Matrix.mulVec, dotProduct, hk, mul_comm]
@@ -1052,7 +1203,7 @@ private lemma vec1_eq_smul (r : ℝ) : (![r]) = r • (![(1 : ℝ)]) := by
 corresponding row of `A_c x + B_c u`. -/
 private lemma companion_hasDerivAt_component_of_isIntegralCurve {n : ℕ} {α : Fin n → ℝ}
     {β₀ : ℝ} {u : ℝ → ℝ} {x : ℝ → Fin n → ℝ}
-    (hx : IsIntegralCurve x ((ContinuousLTI.companion α β₀).vectorField fun t => ![u t]))
+    (hx : IsIntegralCurve x ((ContinuousLTI.companion α β₀).forcedBy fun t => ![u t]).vectorField)
     (k : Fin n) (t : ℝ) :
     HasDerivAt (fun s => x s k)
       ((Matrix.companion α *ᵥ x t) k + if (k : ℕ) + 1 = n then β₀ * u t else 0) t := by
@@ -1064,7 +1215,7 @@ private lemma companion_hasDerivAt_component_of_isIntegralCurve {n : ℕ} {α : 
 input, the `k`-th state has classical derivative the `(k + 1)`-st. -/
 private lemma companion_hasDerivAt_component_of_isTrajectory_of_lt {n : ℕ} {α : Fin n → ℝ}
     {β₀ : ℝ} {u : ℝ → ℝ} {x : ℝ → Fin n → ℝ}
-    (hx : (ContinuousLTI.companion α β₀).IsTrajectory (fun t => ![u t]) x) (k : ℕ)
+    (hx : ((ContinuousLTI.companion α β₀).forcedBy fun t => ![u t]).IsTrajectory x) (k : ℕ)
     (hk : k + 1 < n) (t : ℝ) :
     HasDerivAt (fun s => x s ⟨k, by omega⟩) (x t ⟨k + 1, hk⟩) t := by
   set c := ContinuousLTI.companion α β₀
@@ -1072,7 +1223,8 @@ private lemma companion_hasDerivAt_component_of_isTrajectory_of_lt {n : ℕ} {α
     continuousOn_univ.1 (hx.continuousOn Set.ordConnected_univ)
   have hnext : Continuous fun s => x s ⟨k + 1, hk⟩ := (continuous_apply _).comp hcont
   -- The `k`-th row of the field along `x` is `x_{k+1}`: no input in this row.
-  have hrow : ∀ τ, c.vectorField (fun t => ![u t]) τ (x τ) ⟨k, by omega⟩ = x τ ⟨k + 1, hk⟩ := by
+  have hrow : ∀ τ, (c.forcedBy fun t => ![u t]).vectorField τ (x τ) ⟨k, by omega⟩ =
+      x τ ⟨k + 1, hk⟩ := by
     intro τ
     rw [companion_vectorField_apply, companion_mulVec_apply_of_succ_lt _ _ _ hk,
       ite_eq_right (by simp only; omega), add_zero]
@@ -1143,7 +1295,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 theorem IsIOSolution.isIntegralCurve_companion {n : ℕ} {α : Fin n → ℝ} {β₀ : ℝ} {u y : ℝ → ℝ}
     (hy : IsIOSolution α β₀ u y) :
     IsIntegralCurve (iteratedDerivVector n y)
-      ((ContinuousLTI.companion α β₀).vectorField fun t => ![u t]) := by
+      ((ContinuousLTI.companion α β₀).forcedBy fun t => ![u t]).vectorField := by
   obtain ⟨hdiff, hio⟩ := hy
   intro t
   refine hasDerivAt_pi.2 fun k => ?_
@@ -1196,19 +1348,20 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 theorem IsIOSolution.isTrajectory_companion {n : ℕ} {α : Fin n → ℝ} {β₀ : ℝ} {u y : ℝ → ℝ}
     (hu : LocallyIntegrable u)
     (hy : IsIOSolution α β₀ u y) :
-    (ContinuousLTI.companion α β₀).IsTrajectory (fun t => ![u t]) (iteratedDerivVector n y) := by
+    ((ContinuousLTI.companion α β₀).forcedBy fun t => ![u t]).IsTrajectory
+      (iteratedDerivVector n y) := by
   set c := ContinuousLTI.companion α β₀
   -- Step 1: `x = (y, ẏ, …, y⁽ⁿ⁻¹⁾)` is a classical solution of `ẋ = A_c x + B_c u`.
-  have hclassical : IsIntegralCurve (iteratedDerivVector n y) (c.vectorField fun t => ![u t]) :=
+  have hclassical : IsIntegralCurve (iteratedDerivVector n y)
+      (c.forcedBy fun t => ![u t]).vectorField :=
     hy.isIntegralCurve_companion
   -- Step 2: the right-hand side `A_c x(τ) + u(τ) • B_c 1` is locally integrable, because `x` is
   -- continuous and `u` is locally integrable; so `x` is a trajectory.
-  have hsplit : ∀ τ, c.toContinuousSystem.vectorField (fun t => ![u t]) τ
-      (iteratedDerivVector n y τ) =
+  have hsplit : ∀ τ, (c.forcedBy fun t => ![u t]).vectorField τ (iteratedDerivVector n y τ) =
         c.toLTV.A 0 (iteratedDerivVector n y τ) + u τ • c.toLTV.B 0 (![(1 : ℝ)]) := by
     intro τ
     rw [← map_smul, ← vec1_eq_smul]
-    rfl
+    simp only [ContinuousLTV.vectorField_apply, ContinuousLTI.toLTV_A, ContinuousLTI.toLTV_B]
   refine ContinuousSystem.isTrajectoryOn_of_isIntegralCurveOn
     (hclassical.isIntegralCurveOn _) ?_
   intro a b _ _
@@ -1267,7 +1420,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $\dot x_{k+1} = x_{k+2}$ everywhere. Inductively $x_{k+1} = x_1^{(k)}$. -/)]
 theorem ContinuousLTI.eq_iteratedDerivVector_of_isTrajectory_companion {n : ℕ} [NeZero n]
     {α : Fin n → ℝ} {β₀ : ℝ} {u : ℝ → ℝ} {x : ℝ → Fin n → ℝ}
-    (hx : (companion α β₀).IsTrajectory (fun t => ![u t]) x) :
+    (hx : ((companion α β₀).forcedBy fun t => ![u t]).IsTrajectory x) :
     x = iteratedDerivVector n (fun t => x t 0) :=
   eq_iteratedDerivVector_of_hasDerivAt_succ
     (companion_hasDerivAt_component_of_isTrajectory_of_lt hx)
@@ -1295,7 +1448,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     model. -/)]
 theorem ContinuousLTI.isIOSolution_of_isIntegralCurve_companion {n : ℕ} [NeZero n]
     {α : Fin n → ℝ} {β₀ : ℝ} {u : ℝ → ℝ} {x : ℝ → Fin n → ℝ}
-    (hx : IsIntegralCurve x ((companion α β₀).vectorField fun t => ![u t])) :
+    (hx : IsIntegralCurve x ((companion α β₀).forcedBy fun t => ![u t]).vectorField) :
     IsIOSolution α β₀ u (fun t => x t 0) := by
   have hcomponent := companion_hasDerivAt_component_of_isIntegralCurve hx
   -- The state is the derivative vector of `y = x₁`: `y⁽ᵏ⁾ = x_{k+1}` for `k < n`.
@@ -1340,7 +1493,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 theorem ContinuousLTI.isIOSolution_of_isTrajectory_companion {n : ℕ} [NeZero n]
     {α : Fin n → ℝ} {β₀ : ℝ} {u : ℝ → ℝ} {x : ℝ → Fin n → ℝ}
     (hu : Continuous u)
-    (hx : (companion α β₀).IsTrajectory (fun t => ![u t]) x) :
+    (hx : ((companion α β₀).forcedBy fun t => ![u t]).IsTrajectory x) :
     IsIOSolution α β₀ u (fun t => x t 0) := by
   set c := companion α β₀
   -- The input term `B_c u(t) = u(t) • B_c 1` is continuous because `u` is.

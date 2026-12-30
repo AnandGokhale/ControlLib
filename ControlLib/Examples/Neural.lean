@@ -148,9 +148,9 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 10
 theorem globallyExponentiallyStable_two_neuron {a b : ℝ} (ha : 0 < a) (hb : 0 < b)
     (hab : a * b < 1) {u xe : Fin 2 → ℝ}
       (hxe : hopfieldField 1 !![(0 : ℝ), a; b, 0] (fun _ => Real.tanh) u xe = 0) :
-    (ContinuousSystem.timeInvariant
-        (fun z _ => hopfieldField 1 !![(0 : ℝ), a; b, 0] (fun _ => Real.tanh) u z)
-        fun _ _ => ()).GloballyExponentiallyStable xe :=
+    (ContinuousSystem.autonomousTI
+        (hopfieldField 1 !![(0 : ℝ), a; b, 0] (fun _ => Real.tanh) u)).GloballyExponentiallyStable
+      xe :=
   globallyExponentiallyStable_hopfieldField_of_metzlerMajorant
     (spectralAbscissa_metzlerMajorant_two_neuron_lt ha hb hab) (fun _ => slopeRestricted_tanh) hxe
 

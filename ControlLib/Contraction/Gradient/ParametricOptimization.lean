@@ -112,8 +112,7 @@ theorem continuousOn_uncurry
   rw [dist_eq_norm, dist_eq_norm, NNReal.coe_mul, mul_assoc]
   exact (N.norm_le_mul _).trans (mul_le_mul_of_nonneg_left (hℓ z v hv w hw) C.coe_nonneg)
 
-variable [NormedSpace ℝ U] {Y : Type*} {s : ContinuousSystem Z U Y} {zstar : U → Z}
-  {u u' : ℝ → U} {z : ℝ → Z}
+variable [NormedSpace ℝ U] {zstar : U → Z} {u u' : ℝ → U} {z : ℝ → Z}
 
 omit [NormedSpace ℝ U] in
 /-- **Solutions along a parameter curve are forward complete**: if every `F(·, v)`, `v ∈ 𝒰`, is
@@ -130,8 +129,8 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
     $c \ge 0$ with $\operatorname{osL}_N\bigl(\mathsf{F}(\cdot, v)\bigr) \le -c$
     (\cref{def:vectorNorm-oneSidedLipschitz}) for every $v \in \mathcal{U}$, and let
     $u : [0, \infty) \to \mathcal{U}$ be continuous.  Then, from every initial state $z_0$, the
-    system $\dot z = \mathsf{F}(z, u(t))$ (\cref{def:continuousSystem}) has a trajectory on
-    $[0, \infty)$ (\cref{def:continuousSystem-isTrajectoryOn}) with $z(0) = z_0$.
+    system $\dot z = \mathsf{F}(z, u(t))$ (\cref{def:continuousSystem-controlledTI}) has a
+    trajectory on $[0, \infty)$ (\cref{def:continuousSystem-isTrajectoryOn}) with $z(0) = z_0$.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
     Corollary~8.38~(iii). -/)
@@ -144,31 +143,39 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
     \cref{ctds:thm:osL-well-posedness:iii:exists} gives a trajectory on $[0, \infty)$.  Map it
     back. -/)]
 theorem exists_isTrajectoryOn
-    (hF : ∀ t z v, s.F t z v = F z v)
     (hFz : ∀ v ∈ 𝒰, Continuous fun z => F z v)
     (hosL : ∀ v ∈ 𝒰, N.oneSidedLipschitz univ (fun z => F z v) ≤ ((-c : ℝ) : EReal))
     (hℓ : ∀ z, ∀ v ∈ 𝒰, ∀ w ∈ 𝒰, N (F z v - F z w) ≤ ℓ * ‖v - w‖)
     (hu : ContinuousOn u (Ici 0))
     (hu𝒰 : MapsTo u (Ici 0) 𝒰)
     (z₀ : Z) :
-    ∃ z : ℝ → Z, s.IsTrajectoryOn u z (Ici 0) ∧ z 0 = z₀ := by
+    ∃ z : ℝ → Z, ((ContinuousSystem.controlledTI F).forcedBy u).IsTrajectoryOn z (Ici 0) ∧
+      z 0 = z₀ := by
   let e := WithVectorNorm.continuousLinearEquiv N
   -- the system read on `Z` carrying `N`, with a field continuous on `[0, ∞) × Z`
-  let S : ContinuousSystem (WithVectorNorm N) U Unit :=
-    ContinuousSystem.timeInvariant (fun z v => WithVectorNorm.of N (F z.vec v)) fun _ _ => ()
-  have hSc : ContinuousOn (Function.uncurry (S.vectorField u)) (Ici 0 ×ˢ univ) :=
-    e.continuous.comp_continuousOn ((continuousOn_uncurry hFz hℓ).comp
+  let S : ContinuousSystem (WithVectorNorm N) U :=
+    ContinuousSystem.controlledTI fun z v => WithVectorNorm.of N (F z.vec v)
+  have hS : (S.forcedBy u).vectorField = fun t z => WithVectorNorm.of N (F z.vec (u t)) := by
+    simp only [S, ContinuousSystem.controlledTI_forcedBy,
+      ContinuousSystem.vectorField_autonomousTV]
+  have hSc : ContinuousOn (Function.uncurry (S.forcedBy u).vectorField) (Ici 0 ×ˢ univ) := by
+    rw [hS]
+    exact e.continuous.comp_continuousOn ((continuousOn_uncurry hFz hℓ).comp
       ((e.symm.continuous.comp continuous_snd).continuousOn.prodMk
         (hu.comp continuousOn_fst fun _ hp => (mem_prod.1 hp).1))
       fun _ hp => ⟨mem_univ _, hu𝒰 (mem_prod.1 hp).1⟩)
   -- there the one-sided Lipschitz constant is at most `-c` at every time
   obtain ⟨y, hy, hy₀⟩ := ContinuousSystem.exists_isTrajectoryOn_Ici_of_oneSidedLipschitz_le
-    (s := S) (u := u) (b := fun _ => -c) hSc continuousOn_const
-    (fun t ht => (N.oneSidedLipschitz_univ fun z => F z (u t)).symm.trans_le (hosL _ (hu𝒰 ht)))
+    (s := S.forcedBy u) (b := fun _ => -c) hSc continuousOn_const
+    (fun t ht => by
+      rw [hS]
+      exact (N.oneSidedLipschitz_univ fun z => F z (u t)).symm.trans_le (hosL _ (hu𝒰 ht)))
     le_rfl (WithVectorNorm.of N z₀)
   -- map the trajectory back
   exact ⟨fun t => (y t).vec, (ContinuousSystem.isTrajectoryOn_withVectorNorm_iff
-    fun t x v => (hF t x.vec v).symm).1 hy, by simp only [hy₀]⟩
+    (s := S.forcedBy u) (s₀ := (ContinuousSystem.controlledTI F).forcedBy u)
+      fun _ _ _ => by simp only [S, ContinuousSystem.forcedBy_F,
+        ContinuousSystem.controlledTI_F]).1 hy, by simp only [hy₀]⟩
 
 /-- **The tracking error bound**: under the hypotheses of `exists_isTrajectoryOn`, with `c > 0`,
 `U` finite-dimensional and `zstar` an equilibrium map, `F (zstar v) v = 0` on `𝒰`, along every
@@ -195,7 +202,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
     \Cref{ctds:thm:equilibrium-tracking:ii:integral:vectorNorm} with $L^\star = \ell_u / c$ gives
     the bound. -/)]
 theorem vectorNorm_sub_equilibrium_le_exp_integral [FiniteDimensional ℝ U]
-    (hF : ∀ t z v, s.F t z v = F z v)
     (hFz : ∀ v ∈ 𝒰, Continuous fun z => F z v)
     (hosL : ∀ v ∈ 𝒰, N.oneSidedLipschitz univ (fun z => F z v) ≤ ((-c : ℝ) : EReal))
     (hc : 0 < c)
@@ -204,11 +210,11 @@ theorem vectorNorm_sub_equilibrium_le_exp_integral [FiniteDimensional ℝ U]
     (hu : ∀ t ∈ Ici (0 : ℝ), HasDerivWithinAt u (u' t) (Ici 0) t)
     (hu' : ContinuousOn u' (Ici 0))
     (hu𝒰 : MapsTo u (Ici 0) 𝒰)
-    (hz : s.IsTrajectoryOn u z (Ici 0)) :
+    (hz : ((ContinuousSystem.controlledTI F).forcedBy u).IsTrajectoryOn z (Ici 0)) :
     ∀ t ∈ Ici (0 : ℝ), N (z t - zstar (u t)) ≤ Real.exp (-c * t) * N (z 0 - zstar (u 0)) +
       ℓ / c * ∫ τ in (0 : ℝ)..t, Real.exp (-c * (t - τ)) * ‖u' τ‖ := by
   -- the equilibrium map is `(ℓ / c)`-Lipschitz in `N`
-  have h := hz.vectorNorm_sub_equilibrium_le_exp_integral (Lstar := ℓ / c) hF
+  have h := hz.vectorNorm_sub_equilibrium_le_exp_integral (Lstar := ℓ / c)
     (continuousOn_uncurry hFz hℓ) hosL hzstar (by simpa only [NNReal.coe_div] using
       vectorNorm_equilibrium_sub_le_of_vectorNorm_oneSidedLipschitz_le hosL hc hℓ hzstar)
     hu hu' hu𝒰
@@ -234,7 +240,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
     \Cref{ctds:thm:equilibrium-tracking:ii:limsup:vectorNorm} with $L^\star = \ell_u / c$ gives
     the coefficient $(\ell_u / c) / c = \ell_u / c^2$. -/)]
 theorem limsup_vectorNorm_sub_equilibrium_le [FiniteDimensional ℝ U]
-    (hF : ∀ t z v, s.F t z v = F z v)
     (hFz : ∀ v ∈ 𝒰, Continuous fun z => F z v)
     (hosL : ∀ v ∈ 𝒰, N.oneSidedLipschitz univ (fun z => F z v) ≤ ((-c : ℝ) : EReal))
     (hc : 0 < c)
@@ -244,11 +249,11 @@ theorem limsup_vectorNorm_sub_equilibrium_le [FiniteDimensional ℝ U]
     (hu' : ContinuousOn u' (Ici 0))
     (hu𝒰 : MapsTo u (Ici 0) 𝒰)
     (hu'_bdd : IsBoundedUnder (· ≤ ·) atTop (fun t => ‖u' t‖))
-    (hz : s.IsTrajectoryOn u z (Ici 0)) :
+    (hz : ((ContinuousSystem.controlledTI F).forcedBy u).IsTrajectoryOn z (Ici 0)) :
     limsup (fun t => N (z t - zstar (u t))) atTop ≤
       ℓ / c ^ 2 * limsup (fun t => ‖u' t‖) atTop := by
   -- the equilibrium map is `(ℓ / c)`-Lipschitz in `N`, and `(ℓ / c) / c = ℓ / c²`
-  have h := hz.limsup_vectorNorm_sub_equilibrium_le (Lstar := ℓ / c) hF
+  have h := hz.limsup_vectorNorm_sub_equilibrium_le (Lstar := ℓ / c)
     (continuousOn_uncurry hFz hℓ) hosL hc hzstar (by simpa only [NNReal.coe_div] using
       vectorNorm_equilibrium_sub_le_of_vectorNorm_oneSidedLipschitz_le hosL hc hℓ hzstar)
     hu hu' hu𝒰 hu'_bdd

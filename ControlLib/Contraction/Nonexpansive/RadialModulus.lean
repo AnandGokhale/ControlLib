@@ -299,7 +299,7 @@ end RegularPairing
 
 namespace ContinuousSystem
 
-variable [CompleteSpace E] {Y : Type*} {s : ContinuousSystem E Unit Y} {F : E → E} {xstar : E}
+variable [CompleteSpace E] {F : E → E} {xstar : E}
   {p : RegularPairing E} {G : ℝ → ℝ}
 
 /-- **The upper-Dini inequality along every trajectory**: for the time-invariant system
@@ -335,20 +335,20 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     $\|x(t + h) - x^\star\| = o(h)$ as $h \to 0^+$ and
     $D^{+} \|x(t) - x^\star\| = 0 = -G(0)$. -/)]
 theorem IsTrajectoryOn.diniDerivRight_norm_sub_le_of_isRadialModulus {x : ℝ → E} {t₀ t₁ : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
     (hFc : Continuous F)
     (hG : p.IsRadialModulus F xstar G)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁)) :
+    (hx : (autonomousTI F).IsTrajectoryOn x (Icc t₀ t₁)) :
     ∀ t ∈ Ico t₀ t₁, D⁺ (fun r => ‖x r - xstar‖) t ≤ ((-G ‖x t - xstar‖ : ℝ) : EReal) := by
   have hFx := hG.apply_eq_zero hFc.continuousAt
   intro t ht
   -- `F` is continuous, so `x` is a classical solution: `x - xstar` has right derivative `F(x(t))`
-  have hc : Continuous (Function.uncurry (s.vectorField fun _ => ())) :=
-    continuous_uncurry_vectorField_of_timeInvariant hF hFc
+  have hc : Continuous (Function.uncurry (autonomousTI F).vectorField) :=
+    continuous_uncurry_vectorField_of_autonomousTI hFc
   have hxd : HasDerivWithinAt (fun r => x r - xstar) (F (x t)) (Ioi t) t := by
     have h : HasDerivWithinAt x (F (x t)) (Icc t₀ t₁) t := by
-      simpa [hF] using (isTrajectoryOn_iff_isIntegralCurveOn_of_continuous hc ordConnected_Icc).1
-        hx t (Ico_subset_Icc_self ht)
+      simpa only [vectorField_autonomousTI] using
+        (isTrajectoryOn_iff_isIntegralCurveOn_of_continuous hc ordConnected_Icc).1
+          hx t (Ico_subset_Icc_self ht)
     exact (h.mono_of_mem_nhdsWithin (Icc_mem_nhdsGT_of_mem ht)).sub_const xstar
   rcases eq_or_ne (x t) xstar with h | h
   · -- at the equilibrium the right derivative is `F(xstar) = 0`, so `‖x - xstar‖ = o(h)`
@@ -841,7 +841,7 @@ theorem le_div_of_mul_symmetricSaturation_le {G : ℝ → ℝ} {δ c : ℝ}
 
 namespace ContinuousSystem
 
-variable [CompleteSpace E] {Y : Type*} {s : ContinuousSystem E Unit Y} {F : E → E}
+variable [CompleteSpace E] {F : E → E}
   {DF : E → E →L[ℝ] E} {xstar : E} {g : ℝ → ℝ}
 
 /-- **Linear–exponential decay from a radial profile**: for the time-invariant system
@@ -877,12 +877,11 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 6.2
     $h_1 = \delta$ and $c = c_\delta$ gives the bound. -/)]
 theorem IsTrajectoryOn.norm_sub_le_linearExponentialDecay_of_isRadialProfile {x : ℝ → E}
     {δ : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
     (hFc : ContinuousAt F xstar)
     (hFx : F xstar = 0)
     (hg : IsRadialProfile F DF xstar g)
     (hδ : 0 < δ)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0)) :
+    (hx : (autonomousTI F).IsTrajectoryOn x (Ici 0)) :
     ∀ t ∈ Ici (0 : ℝ), ‖x t - xstar‖ ≤
       linearExponentialDecay t ‖x 0 - xstar‖ δ ((∫ r in (0 : ℝ)..δ, g r) / δ) := by
   -- `F` is continuous: differentiable away from `xstar` and continuous at `xstar`
@@ -894,7 +893,7 @@ theorem IsTrajectoryOn.norm_sub_le_linearExponentialDecay_of_isRadialProfile {x 
     (div_pos (hG.pos δ hδ) hδ) ((hx.continuousOn ordConnected_Ici).sub continuousOn_const).norm
     le_rfl fun t (ht : 0 ≤ t) => ?_
   refine (hx.mono (fun u hu => ht.trans hu.1 : Icc t (t + 1) ⊆ Ici 0)
-    |>.diniDerivRight_norm_sub_le_of_isRadialModulus hF hFcont hG t
+    |>.diniDerivRight_norm_sub_le_of_isRadialModulus hFcont hG t
       ⟨le_rfl, by linarith⟩).trans ?_
   exact EReal.coe_le_coe_iff.2
     (by linarith [hg.mul_symmetricSaturation_le_integral hδ (norm_nonneg (x t - xstar))])
@@ -919,12 +918,11 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 6.2
     the linear--exponential decay function is $h_0 e^{-c_\delta t}$
     (\cref{ctds:def:linear-exponential-decay:of-le}), with $c_\delta > 0$ as there. -/)]
 theorem IsTrajectoryOn.norm_sub_le_exp_mul_of_isRadialProfile {x : ℝ → E} {δ : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
     (hFc : ContinuousAt F xstar)
     (hFx : F xstar = 0)
     (hg : IsRadialProfile F DF xstar g)
     (hδ : 0 < δ)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (autonomousTI F).IsTrajectoryOn x (Ici 0))
     (hx₀ : ‖x 0 - xstar‖ ≤ δ) :
     ∀ t ∈ Ici (0 : ℝ), ‖x t - xstar‖ ≤
       Real.exp (-((∫ r in (0 : ℝ)..δ, g r) / δ) * t) * ‖x 0 - xstar‖ := by
@@ -933,7 +931,7 @@ theorem IsTrajectoryOn.norm_sub_le_exp_mul_of_isRadialProfile {x : ℝ → E} {�
   -- below the threshold `δ` the linear–exponential decay function is the exponential
   calc ‖x t - xstar‖
       ≤ linearExponentialDecay t ‖x 0 - xstar‖ δ ((∫ r in (0 : ℝ)..δ, g r) / δ) :=
-        hx.norm_sub_le_linearExponentialDecay_of_isRadialProfile hF hFc hFx hg hδ t ht
+        hx.norm_sub_le_linearExponentialDecay_of_isRadialProfile hFc hFx hg hδ t ht
     _ = Real.exp (-((∫ r in (0 : ℝ)..δ, g r) / δ) * t) * ‖x 0 - xstar‖ := by
         rw [linearExponentialDecay_of_le hδ hc hx₀ ht, mul_comm]
 
@@ -1248,7 +1246,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     (\cref{ctds:thm:radial-modulus:comparison-flow}) is a trajectory on $[0, \infty)$
     (\cref{def:continuousSystem-isTrajectoryOn}) of the scalar system
     \[ \dot\rho = -G(\rho) \]
-    (\cref{def:continuousSystem-autonomous}); for $r_0 \ge 0$ its initial value is $r_0$
+    (\cref{def:continuousSystem-autonomousTI}); for $r_0 \ge 0$ its initial value is $r_0$
     (\cref{ctds:thm:radial-modulus:comparison-flow:initial-value}).
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
@@ -1269,15 +1267,14 @@ theorem isTrajectoryOn_comparisonFlow
     (hGc : ContinuousOn G (Ici 0))
     (hG₀ : G 0 = 0)
     (hG : ∀ r > 0, 0 < G r) :
-    (ContinuousSystem.autonomous (fun _ ρ => -G ρ) (fun _ _ => ())).IsTrajectoryOn
-      (fun _ => ()) (comparisonFlow G r₀) (Ici 0) := by
+    (ContinuousSystem.autonomousTI fun ρ => -G ρ).IsTrajectoryOn (comparisonFlow G r₀) (Ici 0) := by
   have hGc' : ContinuousOn G (Ioi 0) := hGc.mono Ioi_subset_Ici_self
   intro a b hab hsub
   have hc : ContinuousOn (comparisonFlow G r₀) (Icc a b) :=
     (continuousOn_comparisonFlow hGc' hG).mono hsub
   have hcG : ContinuousOn (fun τ => -G (comparisonFlow G r₀ τ)) (Icc a b) :=
     (hGc.comp hc fun τ _ => comparisonFlow_nonneg).neg
-  simp only [ContinuousSystem.vectorField_apply, ContinuousSystem.autonomous_F]
+  simp only [ContinuousSystem.vectorField_apply, ContinuousSystem.autonomousTI_F]
   refine ⟨hcG.intervalIntegrable_of_Icc hab, ?_⟩
   -- the right derivative is `-G(ρ)` at every time, `0 = -G(0)` once `ρ` vanishes
   refine (intervalIntegral.integral_eq_sub_of_hasDeriv_right_of_le hab hc (fun τ hτ => ?_)
@@ -1820,7 +1817,7 @@ section Comparison
 
 open scoped ENNReal
 
-variable [CompleteSpace E] {Y : Type*} {s : ContinuousSystem E Unit Y} {F : E → E} {xstar : E}
+variable [CompleteSpace E] {F : E → E} {xstar : E}
   {p : RegularPairing E} {G : ℝ → ℝ}
 
 /-- **Radial modulus and comparison flow**: for the time-invariant system `ẋ = F(x)`, with `F`
@@ -1863,16 +1860,15 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     comparison flow ($H$ being injective), $\rho(t) = u \ge r(t)$.  No Lipschitz or
     monotonicity property of $G$ is used. -/)]
 theorem IsTrajectoryOn.norm_sub_le_comparisonFlow {x : ℝ → E} {t₁ : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
     (hFc : Continuous F)
     (hG : p.IsRadialModulus F xstar G)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Icc 0 t₁)) :
+    (hx : (autonomousTI F).IsTrajectoryOn x (Icc 0 t₁)) :
     ∀ t ∈ Icc 0 t₁, ‖x t - xstar‖ ≤ comparisonFlow G ‖x 0 - xstar‖ t := by
   have hGc : ContinuousOn G (Ioi 0) := hG.continuousOn.mono Ioi_subset_Ici_self
   -- `r(t) = ‖x(t) - xstar‖` is continuous with `D⁺ r ≤ -G(r) ≤ 0`, so it is nonincreasing
   have hrc : ContinuousOn (fun t => ‖x t - xstar‖) (Icc 0 t₁) :=
     ((hx.continuousOn ordConnected_Icc).sub continuousOn_const).norm
-  have hD := hx.diniDerivRight_norm_sub_le_of_isRadialModulus hF hFc hG
+  have hD := hx.diniDerivRight_norm_sub_le_of_isRadialModulus hFc hG
   have hanti {a b : ℝ} (ha : 0 ≤ a) (hab : a ≤ b) (hb : b ≤ t₁) :
       ‖x b - xstar‖ ≤ ‖x a - xstar‖ := by
     refine (le_mul_exp_of_diniDerivRight_le (K := 0) (hrc.mono (Icc_subset_Icc ha hb))
@@ -1960,13 +1956,12 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     $\rho(t) = 0$ for $t \ge T(\|x(0) - x^\star\|)$ (\cref{ctds:thm:radial-modulus:i:vanish}),
     $G$ being positive and continuous on $(0, \infty)$ as a radial modulus. -/)]
 theorem IsTrajectoryOn.eq_of_travelTime_le {x : ℝ → E} {t₁ : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
     (hFc : Continuous F)
     (hG : p.IsRadialModulus F xstar G)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Icc 0 t₁)) :
+    (hx : (autonomousTI F).IsTrajectoryOn x (Icc 0 t₁)) :
     ∀ t ∈ Icc 0 t₁, travelTime G ‖x 0 - xstar‖ ≤ ENNReal.ofReal t → x t = xstar := by
   intro t ht hT
-  have h := hx.norm_sub_le_comparisonFlow hF hFc hG t ht
+  have h := hx.norm_sub_le_comparisonFlow hFc hG t ht
   -- the comparison flow vanishes from the travel time on
   rw [(comparisonFlow_eq_zero_iff (hG.continuousOn.mono Ioi_subset_Ici_self) hG.pos ht.1).2 hT]
     at h
@@ -1997,12 +1992,11 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     $\Psi(\|x(t) - x^\star\|) \le \Psi(\rho(t)) = \Psi(\|x(0) - x^\star\|) e^{-\lambda t}$
     (\cref{ctds:thm:radial-modulus:ii:flow}). -/)]
 theorem IsTrajectoryOn.linearizingCoordinate_norm_sub_le {x : ℝ → E} {t₁ lam rbar : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
     (hFc : Continuous F)
     (hG : p.IsRadialModulus F xstar G)
     (hlam : 0 < lam)
     (h₀ : travelTime G rbar = ⊤)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Icc 0 t₁)) :
+    (hx : (autonomousTI F).IsTrajectoryOn x (Icc 0 t₁)) :
     ∀ t ∈ Icc 0 t₁, linearizingCoordinate G lam rbar ‖x t - xstar‖ ≤
       linearizingCoordinate G lam rbar ‖x 0 - xstar‖ * Real.exp (-lam * t) := by
   intro t ht
@@ -2012,7 +2006,7 @@ theorem IsTrajectoryOn.linearizingCoordinate_norm_sub_le {x : ℝ → E} {t₁ l
       ≤ linearizingCoordinate G lam rbar (comparisonFlow G ‖x 0 - xstar‖ t) :=
         (strictMonoOn_linearizingCoordinate hGc hG.pos hlam
           (pos_of_travelTime_eq_top h₀)).monotoneOn (norm_nonneg _) comparisonFlow_nonneg
-          (hx.norm_sub_le_comparisonFlow hF hFc hG t ht)
+          (hx.norm_sub_le_comparisonFlow hFc hG t ht)
     _ = linearizingCoordinate G lam rbar ‖x 0 - xstar‖ * Real.exp (-lam * t) :=
         linearizingCoordinate_comparisonFlow hGc hG.pos h₀ ht.1
 
@@ -2047,24 +2041,24 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     finite, and for $t > H(\varepsilon)$ either $\rho(t) = 0$ or $H(\rho(t)) = t > H(\varepsilon)$,
     so $\rho(t) < \varepsilon$ ($H$ decreasing).  Hence $\|x(t) - x^\star\| \to 0$ along every
     trajectory on $[t_0, \infty)$. -/)]
-theorem globallyAsymptoticallyStable_of_isRadialModulus [FiniteDimensional ℝ E] {Y : Type*}
-    {s : ContinuousSystem E Unit Y} {F : E → E} {xstar : E} {p : RegularPairing E}
+theorem globallyAsymptoticallyStable_of_isRadialModulus [FiniteDimensional ℝ E]
+    {F : E → E} {xstar : E} {p : RegularPairing E}
     {G : ℝ → ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
     (hFc : Continuous F)
     (hG : p.IsRadialModulus F xstar G) :
-    s.GloballyAsymptoticallyStable xstar := by
+    (autonomousTI F).GloballyAsymptoticallyStable xstar := by
   have hGc : ContinuousOn G (Ioi 0) := hG.continuousOn.mono Ioi_subset_Ici_self
   -- shifting time by `t₀`, every trajectory segment stays below the comparison flow, so within
   -- its initial distance to `xstar`
-  have hρ {t₀ t₁ : ℝ} {x : ℝ → E} (hx : s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁)) (t : ℝ)
+  have hρ {t₀ t₁ : ℝ} {x : ℝ → E} (hx : (autonomousTI F).IsTrajectoryOn x (Icc t₀ t₁)) (t : ℝ)
       (ht : t ∈ Icc t₀ t₁) :
       ‖x t - xstar‖ ≤ comparisonFlow G ‖x t₀ - xstar‖ (t - t₀) := by
-    have hy := hx.comp_add_of_mapsTo (F_eq_of_timeInvariant hF) t₀
+    have hy := hx.comp_add_of_mapsTo
+      (fun _ _ => funext₂ fun _ _ => by simp only [autonomousTI_F]) t₀
       fun τ (hτ : τ ∈ Icc 0 (t₁ - t₀)) => ⟨by linarith [hτ.1], by linarith [hτ.2]⟩
-    simpa using hy.norm_sub_le_comparisonFlow hF hFc hG (t - t₀)
+    simpa using hy.norm_sub_le_comparisonFlow hFc hG (t - t₀)
       ⟨by linarith [ht.1], by linarith [ht.2]⟩
-  have hball {t₀ t₁ : ℝ} {x : ℝ → E} (hx : s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁)) (t : ℝ)
+  have hball {t₀ t₁ : ℝ} {x : ℝ → E} (hx : (autonomousTI F).IsTrajectoryOn x (Icc t₀ t₁)) (t : ℝ)
       (ht : t ∈ Icc t₀ t₁) : ‖x t - xstar‖ ≤ ‖x t₀ - xstar‖ :=
     (hρ hx t ht).trans (comparisonFlow_le (norm_nonneg _))
   refine ⟨fun ε hε t₀ _ => ⟨ε, hε, fun t₁ x hx _ hx₀ t ht => (hball hx t ht).trans_lt hx₀⟩,
@@ -2073,7 +2067,7 @@ theorem globallyAsymptoticallyStable_of_isRadialModulus [FiniteDimensional ℝ E
     refine ContinuousSystem.isForwardCompleteOn_of_forall_mapsTo_isCompact ?_ fun x₀ _ T =>
       ⟨Metric.closedBall xstar ‖x₀ - xstar‖, isCompact_closedBall _ _,
         fun t₁ _ x hx hx₀ t ht => ?_⟩
-    · exact (continuous_uncurry_vectorField_of_timeInvariant hF hFc).continuousOn
+    · exact (continuous_uncurry_vectorField_of_autonomousTI hFc).continuousOn
     · rw [Metric.mem_closedBall, dist_eq_norm, ← hx₀]
       exact hball hx t ht
   -- attractivity: `ρ(t) < ε` once `t > ∫_ε^{r₀} ds / G(s)`
@@ -2192,14 +2186,13 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Section 6.
     $\sigma \rho(t) = \sigma \rho(t_0) + \int_{t_0}^{t} F(\sigma \rho(s)) \, ds$, the integral
     equation of a trajectory of $\dot x = F(x)$.  (Since $\rho \ge 0$, $|x(t)| = \rho(t)$: the
     comparison bound of \cref{ctds:thm:radial-modulus} holds with equality.) -/)]
-theorem isTrajectoryOn_sign_mul_comparisonFlow {Y : Type*} {s : ContinuousSystem ℝ Unit Y}
-    {G : ℝ → ℝ}
+theorem isTrajectoryOn_sign_mul_comparisonFlow {G : ℝ → ℝ}
     (hGc : ContinuousOn G (Ici 0))
     (hG₀ : G 0 = 0)
     (hG : ∀ r > 0, 0 < G r)
-    (hF : ∀ t x, s.F t x () = -Real.sign x * G |x|)
     (x₀ : ℝ) :
-    s.IsTrajectoryOn (fun _ => ()) (fun t => Real.sign x₀ * comparisonFlow G |x₀| t) (Ici 0) := by
+    (autonomousTI fun x : ℝ => -Real.sign x * G |x|).IsTrajectoryOn
+      (fun t => Real.sign x₀ * comparisonFlow G |x₀| t) (Ici 0) := by
   -- along `σ ρ`, `σ = sign(x₀)`, the field is `σ` times the field `-G(ρ)` of the comparison
   -- equation: `F(σ r) = -σ G(r)` for `r ≥ 0`
   have hfield (r : ℝ) (hr : 0 ≤ r) :
@@ -2215,7 +2208,7 @@ theorem isTrajectoryOn_sign_mul_comparisonFlow {Y : Type*} {s : ContinuousSystem
       ring
   intro a b hab hsub
   obtain ⟨hi, he⟩ := isTrajectoryOn_comparisonFlow (r₀ := |x₀|) hGc hG₀ hG a b hab hsub
-  simp only [vectorField_apply, autonomous_F, hF] at hi he ⊢
+  simp only [vectorField_apply, autonomousTI_F] at hi he ⊢
   simp_rw [hfield _ comparisonFlow_nonneg]
   exact ⟨hi.const_mul _, by rw [intervalIntegral.integral_const_mul, ← he]; ring⟩
 
@@ -2239,14 +2232,15 @@ solutions, `|x(t)| = ρ(t)`, the comparison flow of `G` from `|x(0)|`: the traje
     $|x(t)| = |\operatorname{sign}(x(0))| \, \rho(t) = \rho(t)$: if $x(0) = 0$, then $\rho = 0$,
     the travel time from $0$ being $0$ (\cref{ctds:thm:radial-modulus:i:vanish}); otherwise
     $|\operatorname{sign}(x(0))| = 1$ and $\rho \ge 0$. -/)]
-theorem ContinuousSystem.IsTrajectoryOn.abs_eq_comparisonFlow {Y : Type*}
-    {s : ContinuousSystem ℝ Unit Y} {G : ℝ → ℝ} {x : ℝ → ℝ} {t₁ : ℝ}
+theorem ContinuousSystem.IsTrajectoryOn.abs_eq_comparisonFlow
+    {G : ℝ → ℝ} {x : ℝ → ℝ} {t₁ : ℝ}
     (hGc : ContinuousOn G (Ici 0))
     (hG₀ : G 0 = 0)
     (hG : ∀ r > 0, 0 < G r)
-    (hF : ∀ t x, s.F t x () = -Real.sign x * G |x|)
-    (huniq : s.HasUniqueSolutionsOn (fun _ => ()) univ)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Icc 0 t₁)) :
+    (huniq : (ContinuousSystem.autonomousTI fun x : ℝ =>
+      -Real.sign x * G |x|).HasUniqueSolutionsOn univ)
+    (hx : (ContinuousSystem.autonomousTI fun x : ℝ =>
+      -Real.sign x * G |x|).IsTrajectoryOn x (Icc 0 t₁)) :
     ∀ t ∈ Icc 0 t₁, |x t| = comparisonFlow G |x 0| t := by
   intro t ht
   have hGc' : ContinuousOn G (Ioi 0) := hGc.mono Ioi_subset_Ici_self
@@ -2259,7 +2253,7 @@ theorem ContinuousSystem.IsTrajectoryOn.abs_eq_comparisonFlow {Y : Type*}
     · simp [h]
     · rw [Real.sign_of_pos h, abs_of_pos h, one_mul]
   rw [huniq 0 t₁ _ _ hx ((ContinuousSystem.isTrajectoryOn_sign_mul_comparisonFlow hGc hG₀
-    hG hF (x 0)).mono Icc_subset_Ici_self) (mapsTo_univ _ _) (mapsTo_univ _ _) h₀ ht, abs_mul]
+    hG (x 0)).mono Icc_subset_Ici_self) (mapsTo_univ _ _) (mapsTo_univ _ _) h₀ ht, abs_mul]
   rcases eq_or_ne (x 0) 0 with h | h
   · -- from `0`, `ρ = 0`: the travel time from `0` is `0`
     rw [h, abs_zero, (comparisonFlow_eq_zero_iff hGc' hG ht.1).2 (by simp [travelTime])]
@@ -2335,10 +2329,8 @@ theorem comparisonFlow_le_comparisonFlow {G₁ G₂ : ℝ → ℝ} {r₀ : ℝ}
       exact neg_le_neg (mul_le_mul_of_nonneg_left (hle _ (abs_pos.2 hx)) (abs_nonneg x))⟩
   -- `ρ₁ = sign(r₀) ρ₁` (`r₀ > 0`) is a trajectory of `ẋ = F₁(x)`, so the comparison bound with
   -- the modulus `G₂` gives `|ρ₁(t)| ≤ ρ₂(t)`
-  have hx := ContinuousSystem.isTrajectoryOn_sign_mul_comparisonFlow
-    (s := ContinuousSystem.autonomous (fun _ x : ℝ => -Real.sign x * G₁ |x|) (fun _ _ => ()))
-    hG₁c hG₁₀ hG₁ (fun _ _ => rfl) r₀
-  have h := (hx.mono Icc_subset_Ici_self).norm_sub_le_comparisonFlow (fun _ _ => rfl) hFc hrad
+  have hx := ContinuousSystem.isTrajectoryOn_sign_mul_comparisonFlow hG₁c hG₁₀ hG₁ r₀
+  have h := (hx.mono Icc_subset_Ici_self).norm_sub_le_comparisonFlow hFc hrad
     t ⟨ht, le_rfl⟩
   simpa [Real.sign_of_pos hr₀, abs_of_pos hr₀,
     comparisonFlow_zero (hG₁c.mono Ioi_subset_Ici_self) hG₁ hr₀.le,
@@ -2484,7 +2476,7 @@ end IsRadialProfile
 
 namespace ContinuousSystem
 
-variable {Y : Type*} {s : ContinuousSystem E Unit Y} {F : E → E} {DF : E → E →L[ℝ] E}
+variable {F : E → E} {DF : E → E →L[ℝ] E}
   {xstar : E} {g : ℝ → ℝ}
 
 /-- On the closed ball `B̄(xstar, R)`, a radial profile bounds the increments of the field with the
@@ -2527,14 +2519,13 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     \[ \pair{F(x) - F(y)}{x - y} \le -m \, \|x - y\|^2 < 0 . \]
     The vector field at every time is $F$. -/)]
 theorem isStrictlyInfinitesimallyContractingOn_of_isRadialProfile
-    (hF : ∀ t x, s.F t x () = F x)
     (hFc : ContinuousAt F xstar)
     (hg : IsRadialProfile F DF xstar g)
     (hgpos : ∀ r > 0, 0 < g r)
     (hnorm : ∀ x : E, x ≠ 0 → DifferentiableAt ℝ (fun y => ‖y‖) x) :
-    s.IsStrictlyInfinitesimallyContractingOn (fun _ => ()) univ := by
+    (autonomousTI F).IsStrictlyInfinitesimallyContractingOn univ := by
   refine ⟨hnorm, fun t x _ y _ hxy => ?_⟩
-  simp only [vectorField_apply, hF]
+  simp only [vectorField_autonomousTI]
   -- `R = max(‖x - xstar‖, ‖y - xstar‖)` is positive, as `x` and `y` are not both `xstar`
   set R := max ‖x - xstar‖ ‖y - xstar‖
   have hR : 0 < R := by
@@ -2573,19 +2564,18 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     \cref{thm:regularPairing-pairing-le-of-logNorm-le} on the ball with $b = -g(\delta)$ gives the
     bound, whether or not $F$ is differentiable at $x^\star$. -/)]
 theorem isInfinitesimallyContractingOn_closedBall_of_isRadialProfile {δ : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
     (hFc : ContinuousAt F xstar)
     (hg : IsRadialProfile F DF xstar g) :
-    s.IsInfinitesimallyContractingOn (fun _ => ()) (Metric.closedBall xstar δ) (g δ) := by
+    (autonomousTI F).IsInfinitesimallyContractingOn (Metric.closedBall xstar δ) (g δ) := by
   refine Eventually.of_forall fun t => ?_
-  rw [show s.vectorField (fun _ => ()) t = F from funext fun x => hF t x, oneSidedLipschitz_le_iff]
+  rw [vectorField_autonomousTI, oneSidedLipschitz_le_iff]
   exact fun x hx y hy => pairing_sub_le_of_isRadialProfile hFc hg hx hy
 
 end ContinuousSystem
 
 namespace ContinuousSystem
 
-variable [CompleteSpace E] {Y : Type*} {s : ContinuousSystem E Unit Y} {F : E → E} {xstar : E}
+variable [CompleteSpace E] {F : E → E} {xstar : E}
   {p : RegularPairing E} {G : ℝ → ℝ}
 
 /-- **The closed balls around the equilibrium are forward invariant under a radial modulus**:
@@ -2614,15 +2604,15 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     (\cref{ctds:thm:radial-modulus:comparison-flow}).  Hence
     $\|x(t) - x^\star\| \le r_0 \le \delta$ on $[t_0, t_1]$. -/)]
 theorem isForwardInvariant_closedBall_of_isRadialModulus {δ : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
     (hFc : Continuous F)
     (hG : p.IsRadialModulus F xstar G) :
-    s.IsForwardInvariant (fun _ => ()) (Metric.closedBall xstar δ) := by
+    (autonomousTI F).IsForwardInvariant (Metric.closedBall xstar δ) := by
   intro t₀ t₁ x hx hx₀ t ht
   -- the shifted trajectory `τ ↦ x(τ + t₀)` on `[0, t₁ - t₀]` stays below the comparison flow
-  have hy := hx.comp_add_of_mapsTo (F_eq_of_timeInvariant hF) t₀
+  have hy := hx.comp_add_of_mapsTo
+    (fun _ _ => funext₂ fun _ _ => by simp only [autonomousTI_F]) t₀
     (J := Icc 0 (t₁ - t₀)) fun τ hτ => ⟨by linarith [hτ.1], by linarith [hτ.2]⟩
-  have h := hy.norm_sub_le_comparisonFlow hF hFc hG (t - t₀)
+  have h := hy.norm_sub_le_comparisonFlow hFc hG (t - t₀)
     ⟨by linarith [ht.1], by linarith [ht.2]⟩
   simp only [sub_add_cancel, zero_add] at h
   -- and the comparison flow from `r₀` stays at most `r₀`

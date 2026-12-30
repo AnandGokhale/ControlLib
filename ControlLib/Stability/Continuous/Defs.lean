@@ -12,10 +12,10 @@ public import Architect
 /-!
 # `Stability.Continuous.Defs` — stability of continuous-time systems
 
-Stability notions for an equilibrium `x_eq` of an autonomous (input-free) continuous-time system
-`ẋ = f(t, x)`, as a `ContinuousSystem E Unit Y`.  A system with input is unforced first, by
-`ContinuousSystem.zeroInput`; input–output notions such as input-to-state stability are separate
-and not defined here.
+Stability notions for an equilibrium `x_eq` of a continuous-time system with no controls
+`ẋ = f(t, x)`, as a `ContinuousSystem E Unit`.  For a system with controls, an input signal is
+applied first, by `ContinuousSystem.forcedBy`; notions about all input signals, such as
+input-to-state stability, are separate and not defined here.
 
 Reference: Khalil, *Nonlinear Systems* (3rd ed.), the definitions of stability, exponential
 stability and boundedness for time-varying systems.
@@ -73,7 +73,6 @@ is the stronger reading when solutions are not unique.  Theorems that need uniqu
   Khalil's non-strict definition.
 * The equilibrium is a general `x_eq`; Khalil places it at the origin.  The boundedness notions
   are about a general point `x_c`, which need not be an equilibrium.
-* The output space `Y` plays no role.
 -/
 
 @[expose] public section
@@ -82,7 +81,7 @@ open Set Filter Topology
 
 namespace ContinuousSystem
 
-variable {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
 
 /-! ## Stability and instability -/
 
@@ -109,9 +108,9 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), stability definitions (*stable
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), stability definitions
     (\emph{stable}). -/)]
-def StableOn (s : ContinuousSystem E Unit Y) (C : Set E) (x_eq : E) : Prop :=
+def StableOn (s : ContinuousSystem E Unit) (C : Set E) (x_eq : E) : Prop :=
   ∀ ε > 0, ∀ t₀ : ℝ, 0 ≤ t₀ → ∃ δ > 0, ∀ (t₁ : ℝ) (x : ℝ → E),
-    s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → x t₀ ∈ C → ‖x t₀ - x_eq‖ < δ →
+    s.IsTrajectoryOn x (Icc t₀ t₁) → x t₀ ∈ C → ‖x t₀ - x_eq‖ < δ →
       ∀ t ∈ Icc t₀ t₁, ‖x t - x_eq‖ < ε
 
 /-- The equilibrium `x_eq` is **stable**: stable relative to all of `E`. -/
@@ -119,7 +118,7 @@ def StableOn (s : ContinuousSystem E Unit Y) (C : Set E) (x_eq : E) : Prop :=
   (title := "Stability")
   (statement := /-- The equilibrium $x_{\mathrm{eq}}$ is \emph{stable} when it is stable
     relative to all of $E$ (\cref{def:continuousSystem-stableOn}). -/)]
-abbrev Stable (s : ContinuousSystem E Unit Y) (x_eq : E) : Prop :=
+abbrev Stable (s : ContinuousSystem E Unit) (x_eq : E) : Prop :=
   s.StableOn univ x_eq
 
 /-- The equilibrium `x_eq` is **unstable relative to** `C` when it is not stable relative to `C`.
@@ -131,11 +130,11 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), stability definitions (*unstab
     initial states when it is not stable relative to $C$ (\cref{def:continuousSystem-stableOn}).
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), stability definitions. -/)]
-def UnstableOn (s : ContinuousSystem E Unit Y) (C : Set E) (x_eq : E) : Prop :=
+def UnstableOn (s : ContinuousSystem E Unit) (C : Set E) (x_eq : E) : Prop :=
   ¬ s.StableOn C x_eq
 
 /-- Instability relative to `C` is the negation of stability relative to `C`. -/
-lemma unstableOn_iff_not_stableOn {s : ContinuousSystem E Unit Y} {C : Set E} {x_eq : E} :
+lemma unstableOn_iff_not_stableOn {s : ContinuousSystem E Unit} {C : Set E} {x_eq : E} :
     s.UnstableOn C x_eq ↔ ¬ s.StableOn C x_eq :=
   Iff.rfl
 
@@ -145,11 +144,11 @@ stable. -/
   (title := "Instability")
   (statement := /-- The equilibrium is \emph{unstable} when it is unstable relative to all of
     $E$ (\cref{def:continuousSystem-unstableOn}). -/)]
-abbrev Unstable (s : ContinuousSystem E Unit Y) (x_eq : E) : Prop :=
+abbrev Unstable (s : ContinuousSystem E Unit) (x_eq : E) : Prop :=
   s.UnstableOn univ x_eq
 
 /-- Instability is the negation of stability. -/
-lemma unstable_iff_not_stable {s : ContinuousSystem E Unit Y} {x_eq : E} :
+lemma unstable_iff_not_stable {s : ContinuousSystem E Unit} {x_eq : E} :
     s.Unstable x_eq ↔ ¬ s.Stable x_eq :=
   Iff.rfl
 
@@ -166,9 +165,9 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), stability definitions (*unifor
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), stability definitions
     (\emph{uniformly stable}). -/)]
-def UniformlyStableOn (s : ContinuousSystem E Unit Y) (C : Set E) (x_eq : E) : Prop :=
+def UniformlyStableOn (s : ContinuousSystem E Unit) (C : Set E) (x_eq : E) : Prop :=
   ∀ ε > 0, ∃ δ > 0, ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-    s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → x t₀ ∈ C → ‖x t₀ - x_eq‖ < δ →
+    s.IsTrajectoryOn x (Icc t₀ t₁) → x t₀ ∈ C → ‖x t₀ - x_eq‖ < δ →
       ∀ t ∈ Icc t₀ t₁, ‖x t - x_eq‖ < ε
 
 /-- The equilibrium `x_eq` is **uniformly stable**: uniformly stable relative to all of `E`. -/
@@ -176,7 +175,7 @@ def UniformlyStableOn (s : ContinuousSystem E Unit Y) (C : Set E) (x_eq : E) : P
   (title := "Uniform stability")
   (statement := /-- The equilibrium is \emph{uniformly stable} when it is uniformly stable
     relative to all of $E$ (\cref{def:continuousSystem-uniformlyStableOn}). -/)]
-abbrev UniformlyStable (s : ContinuousSystem E Unit Y) (x_eq : E) : Prop :=
+abbrev UniformlyStable (s : ContinuousSystem E Unit) (x_eq : E) : Prop :=
   s.UniformlyStableOn univ x_eq
 
 /-- The equilibrium `x_eq` is **globally uniformly stable relative to** `C`: uniformly stable
@@ -193,10 +192,10 @@ asymptotically stable*, its stability half). -/
     trajectory starting in $C$ is bounded, so none escapes in finite time.
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), stability definitions. -/)]
-def GloballyUniformlyStableOn (s : ContinuousSystem E Unit Y) (C : Set E) (x_eq : E) : Prop :=
+def GloballyUniformlyStableOn (s : ContinuousSystem E Unit) (C : Set E) (x_eq : E) : Prop :=
   ∃ δ : ℝ → ℝ, (∀ ε > 0, 0 < δ ε) ∧ Tendsto δ atTop atTop ∧
     ∀ ε > 0, ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-      s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → x t₀ ∈ C → ‖x t₀ - x_eq‖ < δ ε →
+      s.IsTrajectoryOn x (Icc t₀ t₁) → x t₀ ∈ C → ‖x t₀ - x_eq‖ < δ ε →
         ∀ t ∈ Icc t₀ t₁, ‖x t - x_eq‖ < ε
 
 /-- The equilibrium `x_eq` is **globally uniformly stable**: globally uniformly stable relative
@@ -206,7 +205,7 @@ to all of `E`. -/
   (statement := /-- The equilibrium is \emph{globally uniformly stable} when it is globally
     uniformly stable relative to all of $E$
     (\cref{def:continuousSystem-globallyUniformlyStableOn}). -/)]
-abbrev GloballyUniformlyStable (s : ContinuousSystem E Unit Y) (x_eq : E) : Prop :=
+abbrev GloballyUniformlyStable (s : ContinuousSystem E Unit) (x_eq : E) : Prop :=
   s.GloballyUniformlyStableOn univ x_eq
 
 /-! ## Asymptotic stability -/
@@ -233,11 +232,11 @@ stable*). -/
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), stability definitions
     (\emph{asymptotically stable}). -/)]
-def LocallyAsymptoticallyStableOn (s : ContinuousSystem E Unit Y) (C : Set E) (x_eq : E) :
+def LocallyAsymptoticallyStableOn (s : ContinuousSystem E Unit) (C : Set E) (x_eq : E) :
     Prop :=
   s.StableOn C x_eq ∧ ∀ t₀ : ℝ, 0 ≤ t₀ → ∃ c > 0,
-    s.IsForwardCompleteOn (fun _ => ()) t₀ (Metric.ball x_eq c ∩ C) ∧
-    ∀ x : ℝ → E, s.IsTrajectoryOn (fun _ => ()) x (Ici t₀) → x t₀ ∈ C → ‖x t₀ - x_eq‖ < c →
+    s.IsForwardCompleteOn t₀ (Metric.ball x_eq c ∩ C) ∧
+    ∀ x : ℝ → E, s.IsTrajectoryOn x (Ici t₀) → x t₀ ∈ C → ‖x t₀ - x_eq‖ < c →
       Tendsto x atTop (𝓝 x_eq)
 
 /-- The equilibrium `x_eq` is **locally asymptotically stable**: locally asymptotically stable
@@ -247,7 +246,7 @@ relative to all of `E`.  This is Khalil's *asymptotically stable*. -/
   (statement := /-- The equilibrium is \emph{locally asymptotically stable} when it is locally
     asymptotically stable relative to all of $E$
     (\cref{def:continuousSystem-locallyAsymptoticallyStableOn}). -/)]
-abbrev LocallyAsymptoticallyStable (s : ContinuousSystem E Unit Y) (x_eq : E) : Prop :=
+abbrev LocallyAsymptoticallyStable (s : ContinuousSystem E Unit) (x_eq : E) : Prop :=
   s.LocallyAsymptoticallyStableOn univ x_eq
 
 /-- The equilibrium `x_eq` is **globally asymptotically stable relative to** `C`: stable
@@ -266,10 +265,10 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), the section on autonomous syst
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), the section on autonomous
     systems. -/)]
-def GloballyAsymptoticallyStableOn (s : ContinuousSystem E Unit Y) (C : Set E) (x_eq : E) :
+def GloballyAsymptoticallyStableOn (s : ContinuousSystem E Unit) (C : Set E) (x_eq : E) :
     Prop :=
-  s.StableOn C x_eq ∧ ∀ t₀ : ℝ, 0 ≤ t₀ → s.IsForwardCompleteOn (fun _ => ()) t₀ C ∧
-    ∀ x : ℝ → E, s.IsTrajectoryOn (fun _ => ()) x (Ici t₀) → x t₀ ∈ C →
+  s.StableOn C x_eq ∧ ∀ t₀ : ℝ, 0 ≤ t₀ → s.IsForwardCompleteOn t₀ C ∧
+    ∀ x : ℝ → E, s.IsTrajectoryOn x (Ici t₀) → x t₀ ∈ C →
       Tendsto x atTop (𝓝 x_eq)
 
 /-- The equilibrium `x_eq` is **globally asymptotically stable**: globally asymptotically stable
@@ -279,7 +278,7 @@ relative to all of `E`. -/
   (statement := /-- The equilibrium is \emph{globally asymptotically stable} when it is globally
     asymptotically stable relative to all of $E$
     (\cref{def:continuousSystem-globallyAsymptoticallyStableOn}). -/)]
-abbrev GloballyAsymptoticallyStable (s : ContinuousSystem E Unit Y) (x_eq : E) : Prop :=
+abbrev GloballyAsymptoticallyStable (s : ContinuousSystem E Unit) (x_eq : E) : Prop :=
   s.GloballyAsymptoticallyStableOn univ x_eq
 
 /-- The **region of attraction** of `x_eq` relative to `C`, **within** `D`: the initial states
@@ -308,15 +307,15 @@ Definition 9.4. -/
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Definition~9.4. -/)]
-def regionOfAttractionWithin (s : ContinuousSystem E Unit Y) (D C : Set E) (x_eq : E) :
+def regionOfAttractionWithin (s : ContinuousSystem E Unit) (D C : Set E) (x_eq : E) :
     Set E :=
   {x₀ ∈ C |
     ∀ t₀ : ℝ, 0 ≤ t₀ →
-      (∀ (t₁ : ℝ) (x : ℝ → E), t₀ ≤ t₁ → s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) →
+      (∀ (t₁ : ℝ) (x : ℝ → E), t₀ ≤ t₁ → s.IsTrajectoryOn x (Icc t₀ t₁) →
         x t₀ = x₀ → MapsTo x (Icc t₀ t₁) D →
-        ∃ y : ℝ → E, s.IsTrajectoryOn (fun _ => ()) y (Ici t₀) ∧ MapsTo y (Ici t₀) D ∧
+        ∃ y : ℝ → E, s.IsTrajectoryOn y (Ici t₀) ∧ MapsTo y (Ici t₀) D ∧
           EqOn y x (Icc t₀ t₁)) ∧
-      ∀ x : ℝ → E, s.IsTrajectoryOn (fun _ => ()) x (Ici t₀) → x t₀ = x₀ →
+      ∀ x : ℝ → E, s.IsTrajectoryOn x (Ici t₀) → x t₀ = x₀ →
         MapsTo x (Ici t₀) D → Tendsto x atTop (𝓝 x_eq)}
 
 /-- The **region of attraction** of `x_eq` relative to `C`: the region of attraction within all
@@ -328,7 +327,7 @@ complete and every trajectory on `[t₀, ∞)` converges to `x_eq`. -/
   (statement := /-- The \emph{region of attraction} of $x_{\mathrm{eq}}$ relative to a set
     $C \subseteq E$ is its region of attraction relative to $C$ within all of $E$
     (\cref{def:continuousSystem-regionOfAttractionWithin}). -/)]
-abbrev regionOfAttraction (s : ContinuousSystem E Unit Y) (C : Set E) (x_eq : E) : Set E :=
+abbrev regionOfAttraction (s : ContinuousSystem E Unit) (C : Set E) (x_eq : E) : Set E :=
   s.regionOfAttractionWithin univ C x_eq
 
 /-- The region of attraction relative to `C`, unfolded: the `x₀ ∈ C` from which, at every
@@ -343,12 +342,12 @@ abbrev regionOfAttraction (s : ContinuousSystem E Unit Y) (C : Set E) (x_eq : E)
     (\cref{def:continuousSystem-isTrajectoryOn}) with $x(t_0) = x_0$ satisfies
     $x(t) \to x_{\mathrm{eq}}$. -/)
   (proof := /-- At $D = E$ the conditions ``with values in $D$'' hold trivially. -/)]
-theorem regionOfAttraction_eq (s : ContinuousSystem E Unit Y) (C : Set E) (x_eq : E) :
+theorem regionOfAttraction_eq (s : ContinuousSystem E Unit) (C : Set E) (x_eq : E) :
     s.regionOfAttraction C x_eq =
       {x₀ ∈ C |
         ∀ t₀ : ℝ, 0 ≤ t₀ →
-          s.IsForwardCompleteOn (fun _ => ()) t₀ {x₀} ∧
-          ∀ x : ℝ → E, s.IsTrajectoryOn (fun _ => ()) x (Ici t₀) → x t₀ = x₀ →
+          s.IsForwardCompleteOn t₀ {x₀} ∧
+          ∀ x : ℝ → E, s.IsTrajectoryOn x (Ici t₀) → x t₀ = x₀ →
             Tendsto x atTop (𝓝 x_eq)} := by
   ext x₀
   simp [regionOfAttractionWithin, IsForwardCompleteOn]
@@ -363,10 +362,10 @@ the uniform asymptotic notions relative to `C`. -/
     $T = T(\eta) > 0$ such that every trajectory on a segment $[t_0, t_1]$, $t_0 \ge 0$, with
     $x(t_0) \in C$ and $\|x(t_0) - x_{\mathrm{eq}}\| < c$ satisfies
     $\|x(t) - x_{\mathrm{eq}}\| < \eta$ for $t \in [t_0 + T, t_1]$. -/)]
-def HasUniformConvergenceTimeOn (s : ContinuousSystem E Unit Y) (C : Set E) (x_eq : E) (c : ℝ) :
+def HasUniformConvergenceTimeOn (s : ContinuousSystem E Unit) (C : Set E) (x_eq : E) (c : ℝ) :
     Prop :=
   ∀ η > 0, ∃ T > 0, ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-    s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → x t₀ ∈ C → ‖x t₀ - x_eq‖ < c →
+    s.IsTrajectoryOn x (Icc t₀ t₁) → x t₀ ∈ C → ‖x t₀ - x_eq‖ < c →
       ∀ t ∈ Icc (t₀ + T) t₁, ‖x t - x_eq‖ < η
 
 /-- Trajectories starting within `c` of `x_eq` have a **uniform convergence time**: relative to
@@ -376,7 +375,7 @@ all of `E`. -/
   (statement := /-- Trajectories starting within $c$ of $x_{\mathrm{eq}}$ have a \emph{uniform
     convergence time} when they have one relative to all of $E$
     (\cref{def:continuousSystem-hasUniformConvergenceTimeOn}). -/)]
-abbrev HasUniformConvergenceTime (s : ContinuousSystem E Unit Y) (x_eq : E) (c : ℝ) : Prop :=
+abbrev HasUniformConvergenceTime (s : ContinuousSystem E Unit) (x_eq : E) (c : ℝ) : Prop :=
   s.HasUniformConvergenceTimeOn univ x_eq c
 
 /-- The equilibrium `x_eq` is **uniformly asymptotically stable relative to** `C`: uniformly
@@ -395,7 +394,7 @@ stable*). -/
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), stability definitions
     (\emph{uniformly asymptotically stable}). -/)]
-def UniformlyAsymptoticallyStableOn (s : ContinuousSystem E Unit Y) (C : Set E) (x_eq : E) :
+def UniformlyAsymptoticallyStableOn (s : ContinuousSystem E Unit) (C : Set E) (x_eq : E) :
     Prop :=
   s.UniformlyStableOn C x_eq ∧ ∃ c > 0, s.HasUniformConvergenceTimeOn C x_eq c
 
@@ -406,7 +405,7 @@ stable relative to all of `E`. -/
   (statement := /-- The equilibrium is \emph{uniformly asymptotically stable} when it is
     uniformly asymptotically stable relative to all of $E$
     (\cref{def:continuousSystem-uniformlyAsymptoticallyStableOn}). -/)]
-abbrev UniformlyAsymptoticallyStable (s : ContinuousSystem E Unit Y) (x_eq : E) : Prop :=
+abbrev UniformlyAsymptoticallyStable (s : ContinuousSystem E Unit) (x_eq : E) : Prop :=
   s.UniformlyAsymptoticallyStableOn univ x_eq
 
 /-- The equilibrium `x_eq` is **globally uniformly asymptotically stable relative to** `C`:
@@ -424,7 +423,7 @@ asymptotically stable*). -/
     (\cref{def:continuousSystem-hasUniformConvergenceTimeOn}).
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), stability definitions. -/)]
-def GloballyUniformlyAsymptoticallyStableOn (s : ContinuousSystem E Unit Y) (C : Set E)
+def GloballyUniformlyAsymptoticallyStableOn (s : ContinuousSystem E Unit) (C : Set E)
     (x_eq : E) : Prop :=
   s.GloballyUniformlyStableOn C x_eq ∧ ∀ c > 0, s.HasUniformConvergenceTimeOn C x_eq c
 
@@ -435,7 +434,7 @@ asymptotically stable relative to all of `E`. -/
   (statement := /-- The equilibrium is \emph{globally uniformly asymptotically stable} when it is
     globally uniformly asymptotically stable relative to all of $E$
     (\cref{def:continuousSystem-globallyUniformlyAsymptoticallyStableOn}). -/)]
-abbrev GloballyUniformlyAsymptoticallyStable (s : ContinuousSystem E Unit Y) (x_eq : E) : Prop :=
+abbrev GloballyUniformlyAsymptoticallyStable (s : ContinuousSystem E Unit) (x_eq : E) : Prop :=
   s.GloballyUniformlyAsymptoticallyStableOn univ x_eq
 
 /-! ## Exponential stability -/
@@ -459,9 +458,9 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), definition of exponential stab
     reference.
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), definition of exponential stability. -/)]
-def LocallyExponentiallyStableOn (s : ContinuousSystem E Unit Y) (C : Set E) (x_eq : E) : Prop :=
+def LocallyExponentiallyStableOn (s : ContinuousSystem E Unit) (C : Set E) (x_eq : E) : Prop :=
   ∃ c > 0, ∃ k > 0, ∃ γ > 0, ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-    s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → x t₀ ∈ C → ‖x t₀ - x_eq‖ < c →
+    s.IsTrajectoryOn x (Icc t₀ t₁) → x t₀ ∈ C → ‖x t₀ - x_eq‖ < c →
       ∀ t ∈ Icc t₀ t₁, ‖x t - x_eq‖ ≤ k * ‖x t₀ - x_eq‖ * Real.exp (-γ * (t - t₀))
 
 /-- The equilibrium `x_eq` is **locally exponentially stable**: locally exponentially stable
@@ -471,7 +470,7 @@ relative to all of `E`. -/
   (statement := /-- The equilibrium is \emph{locally exponentially stable} when it is locally
     exponentially stable relative to all of $E$
     (\cref{def:continuousSystem-locallyExponentiallyStableOn}). -/)]
-abbrev LocallyExponentiallyStable (s : ContinuousSystem E Unit Y) (x_eq : E) : Prop :=
+abbrev LocallyExponentiallyStable (s : ContinuousSystem E Unit) (x_eq : E) : Prop :=
   s.LocallyExponentiallyStableOn univ x_eq
 
 /-- The equilibrium `x_eq` is **globally exponentially stable relative to** `C`: the exponential
@@ -486,10 +485,10 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), definition of exponential stab
     $x(t_0) \in C$, with no radius $c$.
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), definition of exponential stability. -/)]
-def GloballyExponentiallyStableOn (s : ContinuousSystem E Unit Y) (C : Set E) (x_eq : E) :
+def GloballyExponentiallyStableOn (s : ContinuousSystem E Unit) (C : Set E) (x_eq : E) :
     Prop :=
   ∃ k > 0, ∃ γ > 0, ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-    s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → x t₀ ∈ C →
+    s.IsTrajectoryOn x (Icc t₀ t₁) → x t₀ ∈ C →
       ∀ t ∈ Icc t₀ t₁, ‖x t - x_eq‖ ≤ k * ‖x t₀ - x_eq‖ * Real.exp (-γ * (t - t₀))
 
 /-- The equilibrium `x_eq` is **globally exponentially stable**: globally exponentially stable
@@ -499,7 +498,7 @@ relative to all of `E`. -/
   (statement := /-- The equilibrium is \emph{globally exponentially stable} when it is globally
     exponentially stable relative to all of $E$
     (\cref{def:continuousSystem-globallyExponentiallyStableOn}). -/)]
-abbrev GloballyExponentiallyStable (s : ContinuousSystem E Unit Y) (x_eq : E) : Prop :=
+abbrev GloballyExponentiallyStable (s : ContinuousSystem E Unit) (x_eq : E) : Prop :=
   s.GloballyExponentiallyStableOn univ x_eq
 
 /-- The equilibrium `x_eq` is **non-uniformly exponentially stable relative to** `C`: for every
@@ -525,10 +524,10 @@ Definition 11.3. -/
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
     Definition~11.3. -/)]
-def NonuniformlyExponentiallyStableOn (s : ContinuousSystem E Unit Y) (C : Set E) (x_eq : E) :
+def NonuniformlyExponentiallyStableOn (s : ContinuousSystem E Unit) (C : Set E) (x_eq : E) :
     Prop :=
   ∀ t₀ : ℝ, 0 ≤ t₀ → ∃ k > 0, ∃ γ > 0, ∀ (t₁ : ℝ) (x : ℝ → E),
-    s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → x t₀ ∈ C →
+    s.IsTrajectoryOn x (Icc t₀ t₁) → x t₀ ∈ C →
       ∀ t ∈ Icc t₀ t₁, ‖x t - x_eq‖ ≤ k * ‖x t₀ - x_eq‖ * Real.exp (-γ * (t - t₀))
 
 /-- The equilibrium `x_eq` is **non-uniformly exponentially stable**: non-uniformly exponentially
@@ -538,7 +537,7 @@ stable relative to all of `E`. -/
   (statement := /-- The equilibrium is \emph{(non-uniformly) exponentially stable} when it is
     non-uniformly exponentially stable relative to all of $E$
     (\cref{def:continuousSystem-nonuniformlyExponentiallyStableOn}). -/)]
-abbrev NonuniformlyExponentiallyStable (s : ContinuousSystem E Unit Y) (x_eq : E) : Prop :=
+abbrev NonuniformlyExponentiallyStable (s : ContinuousSystem E Unit) (x_eq : E) : Prop :=
   s.NonuniformlyExponentiallyStableOn univ x_eq
 
 /-- Global exponential stability is non-uniform exponential stability with constants that do not
@@ -552,7 +551,7 @@ depend on the initial time. -/
     (\cref{def:continuousSystem-nonuniformlyExponentiallyStableOn}). -/)
   (proof := /-- Take $k(t_0) = k$ and $\gamma(t_0) = \gamma$ for every $t_0$. -/)]
 theorem GloballyExponentiallyStableOn.nonuniformlyExponentiallyStableOn
-    {s : ContinuousSystem E Unit Y} {C : Set E} {x_eq : E}
+    {s : ContinuousSystem E Unit} {C : Set E} {x_eq : E}
     (h : s.GloballyExponentiallyStableOn C x_eq) : s.NonuniformlyExponentiallyStableOn C x_eq := by
   obtain ⟨k, hk, γ, hγ, hb⟩ := h
   exact fun t₀ ht₀ => ⟨k, hk, γ, hγ, hb t₀ ht₀⟩
@@ -574,10 +573,10 @@ there is `k > 0` such that every trajectory starting in `C` satisfies
     Global exponential stability relative to $C$
     (\cref{def:continuousSystem-globallyExponentiallyStableOn}) is this property for some
     $c > 0$. -/)]
-def GloballyExponentiallyStableWithRateOn (s : ContinuousSystem E Unit Y) (C : Set E) (x_eq : E)
+def GloballyExponentiallyStableWithRateOn (s : ContinuousSystem E Unit) (C : Set E) (x_eq : E)
     (c : ℝ) : Prop :=
   ∃ k > 0, ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-    s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → x t₀ ∈ C →
+    s.IsTrajectoryOn x (Icc t₀ t₁) → x t₀ ∈ C →
       ∀ t ∈ Icc t₀ t₁, ‖x t - x_eq‖ ≤ k * ‖x t₀ - x_eq‖ * Real.exp (-c * (t - t₀))
 
 /-- The equilibrium `x_eq` is **globally exponentially stable with rate** `c`: relative to all of
@@ -587,7 +586,7 @@ def GloballyExponentiallyStableWithRateOn (s : ContinuousSystem E Unit Y) (C : S
   (statement := /-- The equilibrium is \emph{globally exponentially stable with rate $c$} when it
     is globally exponentially stable with rate $c$ relative to all of $E$
     (\cref{def:continuousSystem-globallyExponentiallyStableWithRateOn}). -/)]
-abbrev GloballyExponentiallyStableWithRate (s : ContinuousSystem E Unit Y) (x_eq : E) (c : ℝ) :
+abbrev GloballyExponentiallyStableWithRate (s : ContinuousSystem E Unit) (x_eq : E) (c : ℝ) :
     Prop :=
   s.GloballyExponentiallyStableWithRateOn univ x_eq c
 
@@ -603,7 +602,7 @@ equilibrium is globally exponentially stable iff it is so with some rate `c > 0`
   (proof := /-- Both say that there are $k > 0$ and $c > 0$ with the same estimate; only the
     order of the two existential quantifiers differs. -/)]
 theorem globallyExponentiallyStableOn_iff_exists_globallyExponentiallyStableWithRateOn
-    {s : ContinuousSystem E Unit Y} {C : Set E} {x_eq : E} :
+    {s : ContinuousSystem E Unit} {C : Set E} {x_eq : E} :
     s.GloballyExponentiallyStableOn C x_eq ↔
       ∃ c > 0, s.GloballyExponentiallyStableWithRateOn C x_eq c := by
   constructor
@@ -633,9 +632,9 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), boundedness definitions (*unif
     so finite escape violates it.
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), boundedness definitions. -/)]
-def UniformlyBoundedOn (s : ContinuousSystem E Unit Y) (C : Set E) (x_c : E) : Prop :=
+def UniformlyBoundedOn (s : ContinuousSystem E Unit) (C : Set E) (x_c : E) : Prop :=
   ∃ c > 0, ∀ a, 0 < a → a < c → ∃ β > 0, ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-    s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → x t₀ ∈ C → ‖x t₀ - x_c‖ ≤ a →
+    s.IsTrajectoryOn x (Icc t₀ t₁) → x t₀ ∈ C → ‖x t₀ - x_c‖ ≤ a →
       ∀ t ∈ Icc t₀ t₁, ‖x t - x_c‖ ≤ β
 
 /-- Trajectories are **uniformly bounded** around `x_c`: relative to all of `E`. -/
@@ -643,7 +642,7 @@ def UniformlyBoundedOn (s : ContinuousSystem E Unit Y) (C : Set E) (x_c : E) : P
   (title := "Uniform boundedness")
   (statement := /-- Trajectories are \emph{uniformly bounded} around $x_c$ when the trajectories
     starting in all of $E$ are (\cref{def:continuousSystem-uniformlyBoundedOn}). -/)]
-abbrev UniformlyBounded (s : ContinuousSystem E Unit Y) (x_c : E) : Prop :=
+abbrev UniformlyBounded (s : ContinuousSystem E Unit) (x_c : E) : Prop :=
   s.UniformlyBoundedOn univ x_c
 
 /-- Trajectories starting in `C` are **globally uniformly bounded** around `x_c`:
@@ -658,9 +657,9 @@ bounded*). -/
     for every $a > 0$, with no radius $c$.
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), boundedness definitions. -/)]
-def GloballyUniformlyBoundedOn (s : ContinuousSystem E Unit Y) (C : Set E) (x_c : E) : Prop :=
+def GloballyUniformlyBoundedOn (s : ContinuousSystem E Unit) (C : Set E) (x_c : E) : Prop :=
   ∀ a > 0, ∃ β > 0, ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-    s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → x t₀ ∈ C → ‖x t₀ - x_c‖ ≤ a →
+    s.IsTrajectoryOn x (Icc t₀ t₁) → x t₀ ∈ C → ‖x t₀ - x_c‖ ≤ a →
       ∀ t ∈ Icc t₀ t₁, ‖x t - x_c‖ ≤ β
 
 /-- Trajectories are **globally uniformly bounded** around `x_c`: relative to all of `E`. -/
@@ -669,7 +668,7 @@ def GloballyUniformlyBoundedOn (s : ContinuousSystem E Unit Y) (C : Set E) (x_c 
   (statement := /-- Trajectories are \emph{globally uniformly bounded} around $x_c$ when the
     trajectories starting in all of $E$ are
     (\cref{def:continuousSystem-globallyUniformlyBoundedOn}). -/)]
-abbrev GloballyUniformlyBounded (s : ContinuousSystem E Unit Y) (x_c : E) : Prop :=
+abbrev GloballyUniformlyBounded (s : ContinuousSystem E Unit) (x_c : E) : Prop :=
   s.GloballyUniformlyBoundedOn univ x_c
 
 /-- Trajectories starting in `C` are **uniformly ultimately bounded** with ultimate bound `b`
@@ -697,12 +696,12 @@ bounded*). -/
     before $t_0 + T$ would never be tested.
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), boundedness definitions. -/)]
-def UniformlyUltimatelyBoundedOn (s : ContinuousSystem E Unit Y) (C : Set E) (x_c : E) (b : ℝ) :
+def UniformlyUltimatelyBoundedOn (s : ContinuousSystem E Unit) (C : Set E) (x_c : E) (b : ℝ) :
     Prop :=
   ∃ c > 0,
-    (∀ t₀ : ℝ, 0 ≤ t₀ → s.IsForwardCompleteOn (fun _ => ()) t₀ (Metric.ball x_c c ∩ C)) ∧
+    (∀ t₀ : ℝ, 0 ≤ t₀ → s.IsForwardCompleteOn t₀ (Metric.ball x_c c ∩ C)) ∧
     ∀ a, 0 < a → a < c → ∃ T ≥ 0, ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ x : ℝ → E,
-      s.IsTrajectoryOn (fun _ => ()) x (Ici t₀) → x t₀ ∈ C → ‖x t₀ - x_c‖ ≤ a →
+      s.IsTrajectoryOn x (Ici t₀) → x t₀ ∈ C → ‖x t₀ - x_c‖ ≤ a →
         ∀ t ≥ t₀ + T, ‖x t - x_c‖ ≤ b
 
 /-- Trajectories are **uniformly ultimately bounded** with ultimate bound `b` around `x_c`:
@@ -712,7 +711,7 @@ relative to all of `E`. -/
   (statement := /-- Trajectories are \emph{uniformly ultimately bounded} with ultimate bound $b$
     around $x_c$ when the trajectories starting in all of $E$ are
     (\cref{def:continuousSystem-uniformlyUltimatelyBoundedOn}). -/)]
-abbrev UniformlyUltimatelyBounded (s : ContinuousSystem E Unit Y) (x_c : E) (b : ℝ) : Prop :=
+abbrev UniformlyUltimatelyBounded (s : ContinuousSystem E Unit) (x_c : E) (b : ℝ) : Prop :=
   s.UniformlyUltimatelyBoundedOn univ x_c b
 
 /-- Trajectories starting in `C` are **globally uniformly ultimately bounded** with ultimate
@@ -731,11 +730,11 @@ ultimately bounded*). -/
     radius $c$.
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), boundedness definitions. -/)]
-def GloballyUniformlyUltimatelyBoundedOn (s : ContinuousSystem E Unit Y) (C : Set E) (x_c : E)
+def GloballyUniformlyUltimatelyBoundedOn (s : ContinuousSystem E Unit) (C : Set E) (x_c : E)
     (b : ℝ) : Prop :=
-  (∀ t₀ : ℝ, 0 ≤ t₀ → s.IsForwardCompleteOn (fun _ => ()) t₀ C) ∧
+  (∀ t₀ : ℝ, 0 ≤ t₀ → s.IsForwardCompleteOn t₀ C) ∧
     ∀ a > 0, ∃ T ≥ 0, ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ x : ℝ → E,
-      s.IsTrajectoryOn (fun _ => ()) x (Ici t₀) → x t₀ ∈ C → ‖x t₀ - x_c‖ ≤ a →
+      s.IsTrajectoryOn x (Ici t₀) → x t₀ ∈ C → ‖x t₀ - x_c‖ ≤ a →
         ∀ t ≥ t₀ + T, ‖x t - x_c‖ ≤ b
 
 /-- Trajectories are **globally uniformly ultimately bounded** with ultimate bound `b` around
@@ -745,13 +744,13 @@ def GloballyUniformlyUltimatelyBoundedOn (s : ContinuousSystem E Unit Y) (C : Se
   (statement := /-- Trajectories are \emph{globally uniformly ultimately bounded} with ultimate
     bound $b$ around $x_c$ when the trajectories starting in all of $E$ are
     (\cref{def:continuousSystem-globallyUniformlyUltimatelyBoundedOn}). -/)]
-abbrev GloballyUniformlyUltimatelyBounded (s : ContinuousSystem E Unit Y) (x_c : E) (b : ℝ) :
+abbrev GloballyUniformlyUltimatelyBounded (s : ContinuousSystem E Unit) (x_c : E) (b : ℝ) :
     Prop :=
   s.GloballyUniformlyUltimatelyBoundedOn univ x_c b
 
 /-! ## Implications between the notions -/
 
-variable {s : ContinuousSystem E Unit Y} {x_eq : E}
+variable {s : ContinuousSystem E Unit} {x_eq : E}
 
 /-- **Instability relative to `C` from a fixed escape radius.**  If for every `δ > 0` some
 trajectory on a segment `[0, T]` starts in `C` within `δ` of `x_eq` and reaches distance `ε`, then
@@ -768,7 +767,7 @@ violated. -/
     $\delta$; the trajectory for that $\delta$ contradicts it. -/)]
 lemma unstableOn_of_escape {C : Set E} {ε : ℝ} (hε : 0 < ε)
     (hescape : ∀ δ > 0, ∃ (T : ℝ) (x : ℝ → E) (t : ℝ),
-      s.IsTrajectoryOn (fun _ => ()) x (Icc 0 T) ∧ x 0 ∈ C ∧ ‖x 0 - x_eq‖ < δ ∧
+      s.IsTrajectoryOn x (Icc 0 T) ∧ x 0 ∈ C ∧ ‖x 0 - x_eq‖ < δ ∧
         t ∈ Icc 0 T ∧ ε ≤ ‖x t - x_eq‖) :
     s.UnstableOn C x_eq := by
   intro h
@@ -790,7 +789,7 @@ produce their witnesses. -/
   (proof := /-- The case $C = E$ of \cref{lem:continuousSystem-unstableOn-of-escape}. -/)]
 lemma unstable_of_escape {ε : ℝ} (hε : 0 < ε)
     (hescape : ∀ δ > 0, ∃ (T : ℝ) (x : ℝ → E) (t : ℝ),
-      s.IsTrajectoryOn (fun _ => ()) x (Icc 0 T) ∧ ‖x 0 - x_eq‖ < δ ∧
+      s.IsTrajectoryOn x (Icc 0 T) ∧ ‖x 0 - x_eq‖ < δ ∧
         t ∈ Icc 0 T ∧ ε ≤ ‖x t - x_eq‖) :
     s.Unstable x_eq :=
   unstableOn_of_escape hε fun δ hδ => (hescape δ hδ).imp fun _ ⟨x, t, hx, h⟩ =>
@@ -882,14 +881,14 @@ starting in `C`: past `t₀ + T(η)` the trajectory stays within `η`, on every 
 ray. -/
 lemma HasUniformConvergenceTimeOn.tendsto {C : Set E}
     {c : ℝ} (h : s.HasUniformConvergenceTimeOn C x_eq c)
-    {t₀ : ℝ} (ht₀ : 0 ≤ t₀) {x : ℝ → E} (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici t₀))
+    {t₀ : ℝ} (ht₀ : 0 ≤ t₀) {x : ℝ → E} (hx : s.IsTrajectoryOn x (Ici t₀))
     (hxC : x t₀ ∈ C) (hx₀ : ‖x t₀ - x_eq‖ < c) : Tendsto x atTop (𝓝 x_eq) := by
   rw [tendsto_iff_norm_sub_tendsto_zero, Metric.tendsto_atTop]
   intro η hη
   obtain ⟨T, -, hT⟩ := h η hη
   refine ⟨t₀ + T, fun t ht => ?_⟩
   -- restrict the ray trajectory to the segment `[t₀, t]`
-  have h_seg : s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t) :=
+  have h_seg : s.IsTrajectoryOn x (Icc t₀ t) :=
     hx.mono Icc_subset_Ici_self
   have h_near := hT t₀ ht₀ t x h_seg hxC hx₀ t ⟨ht, le_rfl⟩
   rwa [Real.dist_eq, sub_zero, abs_of_nonneg (norm_nonneg _)]
@@ -897,7 +896,7 @@ lemma HasUniformConvergenceTimeOn.tendsto {C : Set E}
 /-- A uniform convergence time gives convergence of every trajectory on a ray: past `t₀ + T(η)`
 the trajectory stays within `η`, on every segment and so on the ray. -/
 lemma HasUniformConvergenceTime.tendsto {c : ℝ} (h : s.HasUniformConvergenceTime x_eq c)
-    {t₀ : ℝ} (ht₀ : 0 ≤ t₀) {x : ℝ → E} (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici t₀))
+    {t₀ : ℝ} (ht₀ : 0 ≤ t₀) {x : ℝ → E} (hx : s.IsTrajectoryOn x (Ici t₀))
     (hx₀ : ‖x t₀ - x_eq‖ < c) : Tendsto x atTop (𝓝 x_eq) :=
   HasUniformConvergenceTimeOn.tendsto h ht₀ hx trivial hx₀
 
@@ -919,7 +918,7 @@ lemma HasUniformConvergenceTime.tendsto {c : ℝ} (h : s.HasUniformConvergenceTi
 lemma UniformlyAsymptoticallyStableOn.locallyAsymptoticallyStableOn {C : Set E}
     (h : s.UniformlyAsymptoticallyStableOn C x_eq)
     (hfc : ∀ t₀ : ℝ, 0 ≤ t₀ →
-      ∃ r > 0, s.IsForwardCompleteOn (fun _ => ()) t₀ (Metric.ball x_eq r ∩ C)) :
+      ∃ r > 0, s.IsForwardCompleteOn t₀ (Metric.ball x_eq r ∩ C)) :
     s.LocallyAsymptoticallyStableOn C x_eq := by
   obtain ⟨h_us, c, hc, h_time⟩ := h
   refine ⟨h_us.stableOn, fun t₀ ht₀ => ?_⟩
@@ -948,7 +947,7 @@ time-invariant system with a locally Lipschitz field it holds automatically
 lemma UniformlyAsymptoticallyStable.locallyAsymptoticallyStable
     (h : s.UniformlyAsymptoticallyStable x_eq)
     (hfc : ∀ t₀ : ℝ, 0 ≤ t₀ →
-      ∃ r > 0, s.IsForwardCompleteOn (fun _ => ()) t₀ (Metric.ball x_eq r)) :
+      ∃ r > 0, s.IsForwardCompleteOn t₀ (Metric.ball x_eq r)) :
     s.LocallyAsymptoticallyStable x_eq :=
   UniformlyAsymptoticallyStableOn.locallyAsymptoticallyStableOn h (by simpa using hfc)
 
@@ -979,7 +978,7 @@ relative to `C`, for a forward-complete system. -/
     time for trajectories starting in $C$. -/)]
 lemma GloballyUniformlyAsymptoticallyStableOn.globallyAsymptoticallyStableOn {C : Set E}
     (h : s.GloballyUniformlyAsymptoticallyStableOn C x_eq)
-    (hfc : s.IsForwardComplete (fun _ => ())) : s.GloballyAsymptoticallyStableOn C x_eq :=
+    (hfc : s.IsForwardComplete) : s.GloballyAsymptoticallyStableOn C x_eq :=
   ⟨h.1.uniformlyStableOn.stableOn, fun t₀ ht₀ =>
     ⟨fun t₁ x ht hx _ => hfc t₀ t₁ x ht hx (mem_univ _), fun x hx hxC =>
       (h.2 (‖x t₀ - x_eq‖ + 1) (by positivity)).tendsto ht₀ hx hxC (lt_add_one _)⟩⟩
@@ -996,7 +995,7 @@ forward-complete system. -/
   (proof := /-- The case $C = E$ of
     \cref{lem:continuousSystem-globallyUniformlyAsymptoticallyStable-globalOn}. -/)]
 lemma GloballyUniformlyAsymptoticallyStable.globallyAsymptoticallyStable
-    (h : s.GloballyUniformlyAsymptoticallyStable x_eq) (hfc : s.IsForwardComplete (fun _ => ())) :
+    (h : s.GloballyUniformlyAsymptoticallyStable x_eq) (hfc : s.IsForwardComplete) :
     s.GloballyAsymptoticallyStable x_eq :=
   GloballyUniformlyAsymptoticallyStableOn.globallyAsymptoticallyStableOn h hfc
 
@@ -1055,7 +1054,7 @@ convergence time relative to `C` from that ball: after time `T` the distance is 
 private lemma hasUniformConvergenceTimeOn_of_exp_estimate {C : Set E}
     {c k γ : ℝ} (hk : 0 < k) (hγ : 0 < γ)
     (h_est : ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-      s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → x t₀ ∈ C → ‖x t₀ - x_eq‖ < c →
+      s.IsTrajectoryOn x (Icc t₀ t₁) → x t₀ ∈ C → ‖x t₀ - x_eq‖ < c →
         ∀ t ∈ Icc t₀ t₁, ‖x t - x_eq‖ ≤ k * ‖x t₀ - x_eq‖ * Real.exp (-γ * (t - t₀))) :
     s.HasUniformConvergenceTimeOn C x_eq c := by
   intro η hη
@@ -1083,7 +1082,7 @@ that ball: after time `T` the distance is below `k c e^{-γ T}`, which is below 
 large. -/
 private lemma hasUniformConvergenceTime_of_exp_estimate {c k γ : ℝ} (hk : 0 < k) (hγ : 0 < γ)
     (h_est : ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-      s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → ‖x t₀ - x_eq‖ < c →
+      s.IsTrajectoryOn x (Icc t₀ t₁) → ‖x t₀ - x_eq‖ < c →
         ∀ t ∈ Icc t₀ t₁, ‖x t - x_eq‖ ≤ k * ‖x t₀ - x_eq‖ * Real.exp (-γ * (t - t₀))) :
     s.HasUniformConvergenceTime x_eq c :=
   hasUniformConvergenceTimeOn_of_exp_estimate hk hγ fun t₀ ht₀ t₁ x hx _ => h_est t₀ ht₀ t₁ x hx
@@ -1126,7 +1125,7 @@ lemma LocallyExponentiallyStable.uniformlyAsymptoticallyStable
 lemma LocallyExponentiallyStableOn.locallyAsymptoticallyStableOn {C : Set E}
     (h : s.LocallyExponentiallyStableOn C x_eq)
     (hfc : ∀ t₀ : ℝ, 0 ≤ t₀ →
-      ∃ r > 0, s.IsForwardCompleteOn (fun _ => ()) t₀ (Metric.ball x_eq r ∩ C)) :
+      ∃ r > 0, s.IsForwardCompleteOn t₀ (Metric.ball x_eq r ∩ C)) :
     s.LocallyAsymptoticallyStableOn C x_eq :=
   h.uniformlyAsymptoticallyStableOn.locallyAsymptoticallyStableOn hfc
 
@@ -1135,7 +1134,7 @@ lemma LocallyExponentiallyStableOn.locallyAsymptoticallyStableOn {C : Set E}
 lemma LocallyExponentiallyStable.locallyAsymptoticallyStable
     (h : s.LocallyExponentiallyStable x_eq)
     (hfc : ∀ t₀ : ℝ, 0 ≤ t₀ →
-      ∃ r > 0, s.IsForwardCompleteOn (fun _ => ()) t₀ (Metric.ball x_eq r)) :
+      ∃ r > 0, s.IsForwardCompleteOn t₀ (Metric.ball x_eq r)) :
     s.LocallyAsymptoticallyStable x_eq :=
   h.uniformlyAsymptoticallyStable.locallyAsymptoticallyStable hfc
 
@@ -1228,19 +1227,19 @@ trajectories of `s` are carried to trajectories of `s'`. -/
     is one of $s'$: applying $e$ to the integral equation of $x$ gives the integral equation of
     the image, since $e$ commutes with the integral.  Its estimate, with radius $c / b$ and
     constant $abk$, is one for $x$. -/)]
-lemma LocallyExponentiallyStable.of_semiconj {E' Y' : Type*} [NormedAddCommGroup E']
-    [NormedSpace ℝ E'] [CompleteSpace E'] {s' : ContinuousSystem E' Unit Y'} {x_eq' : E'}
+lemma LocallyExponentiallyStable.of_semiconj {E' : Type*} [NormedAddCommGroup E']
+    [NormedSpace ℝ E'] [CompleteSpace E'] {s' : ContinuousSystem E' Unit} {x_eq' : E'}
     (e : E →L[ℝ] E')
     {a b : ℝ} (ha : 0 < a) (hb : 0 < b) (h_lo : ∀ x, ‖x‖ ≤ a * ‖e x‖)
     (h_up : ∀ x, ‖e x‖ ≤ b * ‖x‖)
-    (h_conj : ∀ t x, s'.F t (x_eq' + e (x - x_eq)) () = e (s.F t x ()))
+    (h_conj : ∀ t x, s'.vectorField t (x_eq' + e (x - x_eq)) = e (s.vectorField t x))
     (h : s'.LocallyExponentiallyStable x_eq') : s.LocallyExponentiallyStable x_eq := by
   obtain ⟨c, hc, k, hk, γ, hγ, h_est⟩ := h
   refine ⟨c / b, div_pos hc hb, a * b * k, by positivity, γ, hγ,
     fun t₀ ht₀ t₁ x hx _ hx₀ t ht => ?_⟩
   -- The image `y = x_eq' + e(x - x_eq)` is a trajectory of `s'`.
   set y : ℝ → E' := fun τ => (x_eq' - e x_eq) + e (x τ)
-  have hy : s'.IsTrajectoryOn (fun _ => ()) y (Icc t₀ t₁) := hx.semiconj e _ fun t z => by
+  have hy : s'.IsTrajectoryOn y (Icc t₀ t₁) := hx.semiconj e _ fun t z => by
     rw [← h_conj, map_sub, sub_add_eq_add_sub, add_sub_assoc]
   have hy_sub : ∀ τ, y τ - x_eq' = e (x τ - x_eq) := fun τ => by
     simp only [y, map_sub]; abel
@@ -1280,19 +1279,19 @@ those of `s` with time rescaled by `ε`. -/
     $\|y(t) - x_{\mathrm{eq}}\| \le k\,\|y(t_0) - x_{\mathrm{eq}}\|\,
     e^{-c(\varepsilon t - \varepsilon t_0)}$, and
     $c(\varepsilon t - \varepsilon t_0) = (\varepsilon c)(t - t_0)$. -/)]
-lemma GloballyExponentiallyStableWithRateOn.of_time_rescaling {Y' : Type*}
-    {s' : ContinuousSystem E Unit Y'} {C : Set E} {c ε : ℝ}
+lemma GloballyExponentiallyStableWithRateOn.of_time_rescaling
+    {s' : ContinuousSystem E Unit} {C : Set E} {c ε : ℝ}
     (hε : 0 < ε)
-    (hF : ∀ t x, s'.F t x () = ε • s.F (ε * t) x ())
+    (h_field : ∀ t x, s'.vectorField t x = ε • s.vectorField (ε * t) x)
     (h : s.GloballyExponentiallyStableWithRateOn C x_eq c) :
     s'.GloballyExponentiallyStableWithRateOn C x_eq (ε * c) := by
   obtain ⟨k, hk, h_est⟩ := h
   refine ⟨k, hk, fun t₀ ht₀ t₁ y hy hy₀ t ht => ?_⟩
   -- `x(τ) = y(τ / ε)` is a trajectory of `s` on `[ε t₀, ε t₁]`
-  have hx : s.IsTrajectoryOn (fun _ => ()) (fun τ => y (ε⁻¹ * τ)) (Icc (ε * t₀) (ε * t₁)) := by
+  have hx : s.IsTrajectoryOn (fun τ => y (ε⁻¹ * τ)) (Icc (ε * t₀) (ε * t₁)) := by
     refine (hy.comp_mul_of_vectorField_eq (inv_pos.2 hε) fun τ => funext fun z => ?_).mono
       fun τ hτ => ?_
-    · simp only [Pi.smul_apply, vectorField_apply, hF, smul_smul, inv_mul_cancel₀ hε.ne', one_smul,
+    · simp only [Pi.smul_apply, h_field, smul_smul, inv_mul_cancel₀ hε.ne', one_smul,
         mul_inv_cancel_left₀ hε.ne']
     · exact ⟨(le_inv_mul_iff₀ hε).2 hτ.1, (inv_mul_le_iff₀ hε).2 hτ.2⟩
   have := h_est (ε * t₀) (by positivity) (ε * t₁) _ hx (by simpa [hε.ne'] using hy₀) (ε * t)
@@ -1328,13 +1327,14 @@ ball about `x_eq`, at every initial time.  Stability keeps these solutions in a 
     (\cref{thm:continuousSystem-isForwardCompleteOn-of-mapsTo-isCompact}), hence at every $t_0$
     (\cref{lem:continuousSystem-isForwardCompleteOn-of-isForwardCompleteOn-zero}). -/)]
 theorem StableOn.exists_isForwardCompleteOn_ball [FiniteDimensional ℝ E] {f : E → E} {C D : Set E}
-    (h : s.StableOn C x_eq) (hF : ∀ t x, s.F t x () = f x) (hD : IsOpen D)
+    (h : (autonomousTI f).StableOn C x_eq) (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f) (hx_eq : x_eq ∈ D) :
-    ∃ r > 0, ∀ t₀ : ℝ, s.IsForwardCompleteOn (fun _ => ()) t₀ (Metric.ball x_eq r ∩ C) := by
+    ∃ r > 0, ∀ t₀ : ℝ,
+      (autonomousTI f).IsForwardCompleteOn t₀ (Metric.ball x_eq r ∩ C) := by
   obtain ⟨ε, hε, hεD⟩ := Metric.nhds_basis_closedBall.mem_iff.mp (hD.mem_nhds hx_eq)
   obtain ⟨δ, hδ, h_stay⟩ := h ε hε 0 le_rfl
-  refine ⟨min δ ε, lt_min hδ hε, .of_zero hF ?_⟩
-  refine isForwardCompleteOn_of_mapsTo_isCompact hF hD hf (isCompact_closedBall x_eq ε) hεD
+  refine ⟨min δ ε, lt_min hδ hε, .of_zero ?_⟩
+  refine isForwardCompleteOn_of_mapsTo_isCompact hD hf (isCompact_closedBall x_eq ε) hεD
     (inter_subset_left.trans
       ((Metric.ball_subset_ball (min_le_right δ ε)).trans Metric.ball_subset_closedBall))
     fun t₁ x hx hx₀ _ t ht => ?_
@@ -1354,10 +1354,10 @@ stable, the system is forward complete from some ball about it, at every initial
   (proof := /-- The case $C = E$ of
     \cref{thm:continuousSystem-stableOn-exists-isForwardCompleteOn-ball}. -/)]
 theorem Stable.exists_isForwardCompleteOn_ball [FiniteDimensional ℝ E] {f : E → E} {D : Set E}
-    (h : s.Stable x_eq) (hF : ∀ t x, s.F t x () = f x) (hD : IsOpen D)
+    (h : (autonomousTI f).Stable x_eq) (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f) (hx_eq : x_eq ∈ D) :
-    ∃ r > 0, ∀ t₀ : ℝ, s.IsForwardCompleteOn (fun _ => ()) t₀ (Metric.ball x_eq r) := by
-  simpa using StableOn.exists_isForwardCompleteOn_ball h hF hD hf hx_eq
+    ∃ r > 0, ∀ t₀ : ℝ, (autonomousTI f).IsForwardCompleteOn t₀ (Metric.ball x_eq r) := by
+  simpa using StableOn.exists_isForwardCompleteOn_ball h hD hf hx_eq
 
 /-- **Solutions starting near a stable equilibrium exist**: let `ẋ = f(x)` with `f` locally
 Lipschitz on an open set `D ∋ x_eq` of a finite-dimensional space.  If `x_eq` is stable relative
@@ -1380,11 +1380,11 @@ Definition 9.2. -/
     (\cref{thm:continuousSystem-stableOn-exists-isForwardCompleteOn-ball}), and forward
     completeness from a state gives a trajectory on $[t_0, \infty)$ from it. -/)]
 theorem StableOn.exists_isTrajectoryOn_ball [FiniteDimensional ℝ E] {f : E → E} {C D : Set E}
-    (h : s.StableOn C x_eq) (hF : ∀ t x, s.F t x () = f x) (hD : IsOpen D)
+    (h : (autonomousTI f).StableOn C x_eq) (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f) (hx_eq : x_eq ∈ D) :
     ∃ r > 0, ∀ (t₀ : ℝ), ∀ x₀ ∈ C, ‖x₀ - x_eq‖ < r →
-      ∃ x : ℝ → E, s.IsTrajectoryOn (fun _ => ()) x (Ici t₀) ∧ x t₀ = x₀ := by
-  obtain ⟨r, hr, hfc⟩ := h.exists_isForwardCompleteOn_ball hF hD hf hx_eq
+      ∃ x : ℝ → E, (autonomousTI f).IsTrajectoryOn x (Ici t₀) ∧ x t₀ = x₀ := by
+  obtain ⟨r, hr, hfc⟩ := h.exists_isForwardCompleteOn_ball hD hf hx_eq
   exact ⟨r, hr, fun t₀ x₀ hx₀ hr₀ =>
     (hfc t₀).exists_isTrajectoryOn ⟨mem_ball_iff_norm.2 hr₀, hx₀⟩⟩
 
@@ -1411,11 +1411,11 @@ Definition 9.5. -/
     (\cref{thm:continuousSystem-isForwardCompleteOn-of-mapsTo-isCompact}) extends it to
     $[0, \infty)$. -/)]
 theorem GloballyExponentiallyStableOn.isForwardCompleteOn [FiniteDimensional ℝ E] {f : E → E}
-    {C : Set E} (h : s.GloballyExponentiallyStableOn C x_eq) (hF : ∀ t x, s.F t x () = f x)
-    (hf : LocallyLipschitz f) (t₀ : ℝ) : s.IsForwardCompleteOn (fun _ => ()) t₀ C := by
+    {C : Set E} (h : (autonomousTI f).GloballyExponentiallyStableOn C x_eq)
+    (hf : LocallyLipschitz f) (t₀ : ℝ) : (autonomousTI f).IsForwardCompleteOn t₀ C := by
   obtain ⟨k, hk, γ, hγ, hbound⟩ := h
-  refine IsForwardCompleteOn.of_zero hF (fun t₁ x ht₁ hx hx₀ => ?_) t₀
-  refine isForwardCompleteOn_of_mapsTo_isCompact hF isOpen_univ
+  refine IsForwardCompleteOn.of_zero (fun t₁ x ht₁ hx hx₀ => ?_) t₀
+  refine isForwardCompleteOn_of_mapsTo_isCompact isOpen_univ
     (locallyLipschitzOn_univ.2 hf) (isCompact_closedBall x_eq (k * ‖x 0 - x_eq‖))
     (subset_univ _) (singleton_subset_iff.2 (mem_closedBall_iff_norm.2 (by
       simpa using hbound 0 le_rfl t₁ x hx hx₀ 0 ⟨le_rfl, ht₁⟩)))

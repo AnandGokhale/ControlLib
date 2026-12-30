@@ -70,8 +70,8 @@ namespace ContinuousSystem
 
 section OmegaLimit
 
-variable {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-  {s : ContinuousSystem E Unit Y} {F : E → E} {C : Set E}
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+  {F : E → E} {C : Set E}
 
 /-- **The flow maps the ω-limit set onto itself**: for the time-invariant system `ẋ = F(x)` on a
 finite-dimensional space, with `osL(F) ≤ 0` on a closed forward invariant set `C` and solutions
@@ -120,29 +120,28 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     \]
     and $\varphi_\tau(q) = p$. -/)]
 theorem image_stateTransitionMap_omegaLimitSet [FiniteDimensional ℝ E]
-    (hF : ∀ t x, s.F t x () = F x)
     (hosL : osL F on C ≤ 0)
     (hC : IsClosed C)
-    (hC_inv : s.IsForwardInvariant (fun _ => ()) C)
-    (hcomplete : s.IsForwardCompleteOn (fun _ => ()) 0 C)
+    (hC_inv : (autonomousTI F).IsForwardInvariant C)
+    (hcomplete : (autonomousTI F).IsForwardCompleteOn 0 C)
     {t₀ : ℝ}
     {x : ℝ → E}
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici t₀))
+    (hx : (autonomousTI F).IsTrajectoryOn x (Ici t₀))
     (hx₀ : x t₀ ∈ C)
     (hbdd : Bornology.IsBounded (x '' Ici t₀))
     {τ : ℝ}
     (hτ : 0 ≤ τ) :
-    s.stateTransitionMap (fun _ => ()) τ 0 '' omegaLimitSet x = omegaLimitSet x := by
+    (autonomousTI F).stateTransitionMap τ 0 '' omegaLimitSet x = omegaLimitSet x := by
   have hxC := hx.mapsTo_of_isForwardInvariant hC_inv hx₀
   have hΩC : omegaLimitSet x ⊆ C :=
     omegaLimitSet_subset_of_eventually_mem hC ((eventually_ge_atTop t₀).mono hxC)
   -- the system is infinitesimally nonexpansive on `C`, its vector field being `F` at all times
-  have hcontr : s.IsInfinitesimallyContractingOn (fun _ => ()) C 0 :=
-    isInfinitesimallyContractingOn_of_oneSidedLipschitz_le hF (by simpa using hosL)
+  have hcontr : (autonomousTI F).IsInfinitesimallyContractingOn C 0 :=
+    isInfinitesimallyContractingOn_of_oneSidedLipschitz_le (by simpa using hosL)
   refine Subset.antisymm ?_ fun p hp => ?_
   · -- `φ_τ(Ω) ⊆ Ω`: `Ω` is forward invariant
     rintro _ ⟨q, hq, rfl⟩
-    exact isForwardInvariant_omegaLimitSet hF (K := 0) (by simpa using hosL) hC hC_inv hx hx₀ 0 τ
+    exact isForwardInvariant_omegaLimitSet (K := 0) (by simpa using hosL) hC hC_inv hx hx₀ 0 τ
       _ ((isTrajectoryOn_stateTransitionMap_Ici_of_isForwardInvariant hcontr.hasUniqueSolutionsOn
         hC_inv hcomplete (hΩC hq)).mono Icc_subset_Ici_self) (by simpa using hq) τ ⟨hτ, le_rfl⟩
   -- `Ω ⊆ φ_τ(Ω)`: along an ultrafilter `𝒰` on times, `x(t) → p`, and `x(t - τ) → q` by
@@ -156,8 +155,8 @@ theorem image_stateTransitionMap_omegaLimitSet [FiniteDimensional ℝ E]
     mapClusterPt_iff_ultrafilter.2 ⟨𝒰.map (· - τ), (hshift.mono_left h𝒰 :), hxq⟩
   refine ⟨q, hq, ?_⟩
   -- the trajectory `y = φ(·; 0, q)` from `q` on `[0, ∞)`
-  set y := fun σ => s.stateTransitionMap (fun _ => ()) σ 0 q
-  have hy : s.IsTrajectoryOn (fun _ => ()) y (Ici 0) :=
+  set y := fun σ => (autonomousTI F).stateTransitionMap σ 0 q
+  have hy : (autonomousTI F).IsTrajectoryOn y (Ici 0) :=
     isTrajectoryOn_stateTransitionMap_Ici_of_isForwardInvariant hcontr.hasUniqueSolutionsOn hC_inv
       hcomplete (hΩC hq)
   have hy₀ : y 0 = q := stateTransitionMap_self 0 q
@@ -165,8 +164,8 @@ theorem image_stateTransitionMap_omegaLimitSet [FiniteDimensional ℝ E]
   -- increase: `‖φ_τ(q) - x(t)‖ ≤ ‖q - x(t - τ)‖` for `t ≥ t₀ + τ`
   have hle : ∀ᶠ t in (𝒰 : Filter ℝ), ‖y τ - x t‖ ≤ ‖q - x (t - τ)‖ := by
     filter_upwards [h𝒰 (eventually_ge_atTop (t₀ + τ))] with t ht
-    have hw : s.IsTrajectoryOn (fun _ => ()) (fun σ => x (σ + (t - τ))) (Icc 0 τ) :=
-      hx.comp_add_of_mapsTo (F_eq_of_timeInvariant hF) (t - τ)
+    have hw : (autonomousTI F).IsTrajectoryOn (fun σ => x (σ + (t - τ))) (Icc 0 τ) :=
+      hx.comp_add_of_mapsTo (isTimeInvariant_autonomousTI F) (t - τ)
         fun σ hσ => mem_Ici.2 (by linarith [hσ.1])
     simpa [hy₀] using hcontr.antitoneOn_norm_sub (hy.mono Icc_subset_Ici_self) hw
       ((hy.mapsTo_of_isForwardInvariant hC_inv (hy₀ ▸ hΩC hq)).mono_left Icc_subset_Ici_self)
@@ -180,8 +179,8 @@ end OmegaLimit
 
 section Dichotomy
 
-variable {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-  {s : ContinuousSystem E Unit Y} {F : E → E} {C : Set E}
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+  {F : E → E} {C : Set E}
 
 /-- **Dichotomy, bounded branch**: for the time-invariant system `ẋ = F(x)`, with `osL(F) ≤ 0`
 on a forward invariant set `C` whose equilibrium set `E_F = {z ∈ C | F z = 0}` is nonempty,
@@ -203,15 +202,14 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     $[t_0, \infty)$.  With $x^\star \in E_F$, \cref{ctds:thm:monotonicity:iii:bounded} shows
     that $x$ is bounded. -/)]
 theorem IsTrajectoryOn.isBounded_image_of_equilibria_nonempty {x : ℝ → E} {t₀ : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
     (hosL : osL F on C ≤ 0)
-    (hC_inv : s.IsForwardInvariant (fun _ => ()) C)
+    (hC_inv : (autonomousTI F).IsForwardInvariant C)
     (hE : {z ∈ C | F z = 0}.Nonempty)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici t₀))
+    (hx : (autonomousTI F).IsTrajectoryOn x (Ici t₀))
     (hx₀ : x t₀ ∈ C) :
     Bornology.IsBounded (x '' Ici t₀) := by
   obtain ⟨xstar, hxstar, hFxstar⟩ := hE
-  exact hx.isBounded_image_of_oneSidedLipschitz_nonpos hF hosL hxstar hFxstar
+  exact hx.isBounded_image_of_oneSidedLipschitz_nonpos hosL hxstar hFxstar
     (hx.mapsTo_of_isForwardInvariant hC_inv hx₀)
 
 /-- **Dichotomy, unbounded branch**: for the time-invariant system `ẋ = F(x)` on a
@@ -271,17 +269,16 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     $F(x^\star) = 0$. -/)]
 theorem IsTrajectoryOn.not_isBounded_image_of_equilibria_eq_empty [FiniteDimensional ℝ E]
     {U : Set E} {x : ℝ → E} {t₀ : ℝ}
-    (hF : ∀ t x, s.F t x () = F x)
     (hU : IsOpen U)
     (hFU : ContinuousOn F U)
     (hCU : C ⊆ U)
     (hosL : osL F on C ≤ 0)
     (hC : IsClosed C)
     (hC_conv : Convex ℝ C)
-    (hC_inv : s.IsForwardInvariant (fun _ => ()) C)
-    (hcomplete : s.IsForwardCompleteOn (fun _ => ()) 0 C)
+    (hC_inv : (autonomousTI F).IsForwardInvariant C)
+    (hcomplete : (autonomousTI F).IsForwardCompleteOn 0 C)
     (hE : {z ∈ C | F z = 0} = ∅)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici t₀))
+    (hx : (autonomousTI F).IsTrajectoryOn x (Ici t₀))
     (hx₀ : x t₀ ∈ C) :
     ¬ Bornology.IsBounded (x '' Ici t₀) := by
   intro hbdd
@@ -290,34 +287,34 @@ theorem IsTrajectoryOn.not_isBounded_image_of_equilibria_eq_empty [FiniteDimensi
     omegaLimitSet_subset_of_eventually_mem hC ((eventually_ge_atTop t₀).mono hxC)
   have hΩ : IsCompact (omegaLimitSet x) := isCompact_omegaLimitSet_of_isBounded hbdd
   obtain ⟨p₀, hp₀⟩ := nonempty_omegaLimitSet_of_isBounded hbdd
-  have himg : ∀ τ, 0 ≤ τ → s.stateTransitionMap (fun _ => ()) τ 0 '' omegaLimitSet x =
+  have himg : ∀ τ, 0 ≤ τ → (autonomousTI F).stateTransitionMap τ 0 '' omegaLimitSet x =
       omegaLimitSet x := fun τ hτ =>
-    image_stateTransitionMap_omegaLimitSet hF hosL hC hC_inv hcomplete hx hx₀ hbdd hτ
+    image_stateTransitionMap_omegaLimitSet hosL hC hC_inv hcomplete hx hx₀ hbdd hτ
   -- `W = C ∩ ⋂_{p ∈ Ω} B̄(p, diam Ω)` contains `Ω`
   set W := C ∩ ⋂ p ∈ omegaLimitSet x, closedBall p (diam (omegaLimitSet x))
   have hΩW : omegaLimitSet x ⊆ W := fun q hq =>
     ⟨hΩC hq, mem_iInter₂.2 fun p hp => dist_le_diam_of_mem hΩ.isBounded hq hp⟩
   -- the system is infinitesimally nonexpansive on `C`, its vector field being `F` at all times
-  have hcontr : s.IsInfinitesimallyContractingOn (fun _ => ()) C 0 :=
-    isInfinitesimallyContractingOn_of_oneSidedLipschitz_le hF (by simpa using hosL)
+  have hcontr : (autonomousTI F).IsInfinitesimallyContractingOn C 0 :=
+    isInfinitesimallyContractingOn_of_oneSidedLipschitz_le (by simpa using hosL)
   -- `W` is forward invariant: for `p = φ_{t-a}(q)` with `q ∈ Ω`,
   -- `‖y(t) - p‖ ≤ ‖y(a) - q‖ ≤ diam Ω`
-  have hW_inv : s.IsForwardInvariant (fun _ => ()) W := by
+  have hW_inv : (autonomousTI F).IsForwardInvariant W := by
     intro a b y hy hya t ht
     refine ⟨hC_inv a b y hy hya.1 t ht, mem_iInter₂.2 fun p hp => ?_⟩
-    obtain ⟨q, hq, rfl⟩ : p ∈ s.stateTransitionMap (fun _ => ()) (t - a) 0 '' omegaLimitSet x :=
+    obtain ⟨q, hq, rfl⟩ : p ∈ (autonomousTI F).stateTransitionMap (t - a) 0 '' omegaLimitSet x :=
       (himg _ (sub_nonneg.2 ht.1)).symm ▸ hp
     -- the trajectory `z = φ(·; 0, q)` from `q`, shifted to start at time `a`
-    set z := fun σ => s.stateTransitionMap (fun _ => ()) σ 0 q
-    have hz : s.IsTrajectoryOn (fun _ => ()) z (Ici 0) :=
+    set z := fun σ => (autonomousTI F).stateTransitionMap σ 0 q
+    have hz : (autonomousTI F).IsTrajectoryOn z (Ici 0) :=
       isTrajectoryOn_stateTransitionMap_Ici_of_isForwardInvariant hcontr.hasUniqueSolutionsOn
         hC_inv hcomplete (hΩC hq)
-    have hw : s.IsTrajectoryOn (fun _ => ()) (fun σ => z (σ + -a)) (Icc a b) :=
-      hz.comp_add_of_mapsTo (F_eq_of_timeInvariant hF) (-a)
+    have hw : (autonomousTI F).IsTrajectoryOn (fun σ => z (σ + -a)) (Icc a b) :=
+      hz.comp_add_of_mapsTo (isTimeInvariant_autonomousTI F) (-a)
         fun σ hσ => mem_Ici.2 (by linarith [hσ.1])
     have hwa : z (a + -a) = q := by rw [add_neg_cancel]; exact stateTransitionMap_self 0 q
     rw [mem_closedBall, dist_eq_norm]
-    calc ‖y t - s.stateTransitionMap (fun _ => ()) (t - a) 0 q‖ = ‖y t - z (t + -a)‖ := by
+    calc ‖y t - (autonomousTI F).stateTransitionMap (t - a) 0 q‖ = ‖y t - z (t + -a)‖ := by
           rw [← sub_eq_add_neg]
       _ ≤ ‖y a - z (a + -a)‖ :=
           hcontr.antitoneOn_norm_sub hy hw (fun σ hσ => hC_inv a b y hy hya.1 σ hσ)
@@ -326,7 +323,7 @@ theorem IsTrajectoryOn.not_isBounded_image_of_equilibria_eq_empty [FiniteDimensi
       _ = dist (y a) q := by rw [hwa, dist_eq_norm]
       _ ≤ diam (omegaLimitSet x) := mem_iInter₂.1 hya.2 q hq
   -- Halpern–Bergman on the nonempty compact convex forward invariant set `W ⊆ C ⊆ U`
-  obtain ⟨xstar, hxstar, hFxstar⟩ := halpern_bergman hF hU hFU (inter_subset_left.trans hCU)
+  obtain ⟨xstar, hxstar, hFxstar⟩ := halpern_bergman hU hFU (inter_subset_left.trans hCU)
     ⟨p₀, hΩW hp₀⟩ (hC_conv.inter (convex_iInter₂ fun p _ => convex_closedBall p _))
     (isCompact_of_isClosed_isBounded (hC.inter (isClosed_biInter fun p _ => isClosed_closedBall))
       (isBounded_closedBall.subset (inter_subset_right.trans (biInter_subset_of_mem hp₀))))
@@ -345,7 +342,7 @@ open Function
 
 section OmegaLimit
 
-variable {E Y : Type*} [MetricSpace E] {s : DiscreteSystem E Unit Y} {T : E → E} {C : Set E}
+variable {E : Type*} [MetricSpace E] {T : E → E} {C : Set E}
 
 /-- **The map sends the ω-limit set onto itself**: for the time-invariant system `x⁺ = T(x)` on a
 proper metric space, with `T` continuous on a closed set `C`, the ω-limit set `Ω` of a bounded
@@ -371,10 +368,9 @@ trajectory on `[k₀, ∞)` with values in `C` satisfies `T(Ω) = Ω`. -/
     $x(k_j - 1) \to q$, and $q \in \Omega$ since $k_j - 1 \to \infty$.  By continuity of $T$ on
     $C$ at $q$, $x(k_j) = T(x(k_j - 1)) \to T(q)$, so $T(q) = p$. -/)]
 theorem image_omegaLimitSet [ProperSpace E] {x : ℕ → E} {k₀ : ℕ}
-    (hF : ∀ k x, s.F k x () = T x)
     (hTc : ContinuousOn T C)
     (hC : IsClosed C)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici k₀))
+    (hx : (autonomousTI T).IsTrajectoryOn x (Ici k₀))
     (hxC : MapsTo x (Ici k₀) C)
     (hbdd : Bornology.IsBounded (x '' Ici k₀)) :
     T '' omegaLimitSet x = omegaLimitSet x := by
@@ -393,7 +389,7 @@ theorem image_omegaLimitSet [ProperSpace E] {x : ℕ → E} {k₀ : ℕ}
     refine mapClusterPt_iff_ultrafilter.2 ⟨𝒰.map (· + 1), (hshift.mono_left h𝒰 :), ?_⟩
     refine (hTx (g := id) h𝒰 hq hxq).congr' ?_
     filter_upwards [h𝒰 (eventually_ge_atTop k₀)] with k hk
-    simp [hx k hk, hF]
+    simp [hx k hk]
   -- `Ω ⊆ T(Ω)`: along an ultrafilter `𝒰`, `x(k) → p`, and `x(k - 1) → q` by compactness of the
   -- closure of the bounded trajectory; then `x(k) = T(x(k - 1)) → T(q)`
   obtain ⟨𝒰, h𝒰, hxp⟩ := mapClusterPt_iff_ultrafilter.1 hp
@@ -407,14 +403,13 @@ theorem image_omegaLimitSet [ProperSpace E] {x : ℕ → E} {k₀ : ℕ}
   filter_upwards [h𝒰 (eventually_ge_atTop (k₀ + 1))] with k hk
   have h := hx (k - 1) (mem_Ici.2 (by omega))
   rw [Nat.sub_add_cancel (by omega)] at h
-  simp [h, hF]
+  simp [h]
 
 end OmegaLimit
 
 section Dichotomy
 
-variable {E Y : Type*} [NormedAddCommGroup E] {s : DiscreteSystem E Unit Y} {T : E → E}
-  {C : Set E}
+variable {E : Type*} [NormedAddCommGroup E] {T : E → E} {C : Set E}
 
 /-- **Discrete dichotomy, bounded branch**: for the time-invariant system `x⁺ = T(x)`, with `T`
 nonexpansive on a set `C` that it maps into itself and whose fixed-point set
@@ -435,16 +430,16 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     $x(k) \in C$ for every $k \ge k_0$.  With $x^\star \in E_T$,
     \cref{ctds:thm:discrete-monotonicity:iii:bounded} shows that $x$ is bounded. -/)]
 theorem IsTrajectoryOn.isBounded_image_of_fixedPoints_nonempty {x : ℕ → E} {k₀ : ℕ}
-    (hF : ∀ k x, s.F k x () = T x)
     (hT : LipschitzOnWith 1 T C)
     (hTC : MapsTo T C C)
     (hE : {z ∈ C | IsFixedPt T z}.Nonempty)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici k₀))
+    (hx : (autonomousTI T).IsTrajectoryOn x (Ici k₀))
     (hx₀ : x k₀ ∈ C) :
     Bornology.IsBounded (x '' Ici k₀) := by
   obtain ⟨xstar, hxstar, hfix⟩ := hE
-  exact hx.isBounded_image_of_lipschitzOnWith hF hT hxstar hfix (hx.mapsTo_of_mapsTo_vectorField
-    (fun k _ => vectorField_eq_of_timeInvariant hF k ▸ hTC) hx₀)
+  exact hx.isBounded_image_of_lipschitzOnWith hT hxstar hfix
+    (hx.mapsTo_of_mapsTo_vectorField
+      (fun _ _ => by rw [vectorField_autonomousTI]; exact hTC) hx₀)
 
 /-- **Discrete dichotomy, unbounded branch**: for the time-invariant system `x⁺ = T(x)` on a
 finite-dimensional space, with `T` nonexpansive on a closed convex set `C` that it maps into
@@ -489,24 +484,23 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     $T(x^\star) = x^\star$, contradicting $E_T = \emptyset$. -/)]
 theorem IsTrajectoryOn.not_isBounded_image_of_fixedPoints_eq_empty [NormedSpace ℝ E]
     [FiniteDimensional ℝ E] {x : ℕ → E} {k₀ : ℕ}
-    (hF : ∀ k x, s.F k x () = T x)
     (hT : LipschitzOnWith 1 T C)
     (hC : IsClosed C)
     (hC_conv : Convex ℝ C)
     (hTC : MapsTo T C C)
     (hE : {z ∈ C | IsFixedPt T z} = ∅)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici k₀))
+    (hx : (autonomousTI T).IsTrajectoryOn x (Ici k₀))
     (hx₀ : x k₀ ∈ C) :
     ¬ Bornology.IsBounded (x '' Ici k₀) := by
   intro hbdd
   have hxC := hx.mapsTo_of_mapsTo_vectorField
-    (fun k _ => vectorField_eq_of_timeInvariant hF k ▸ hTC) hx₀
+    (fun _ _ => by rw [vectorField_autonomousTI]; exact hTC) hx₀
   have hΩC : omegaLimitSet x ⊆ C :=
     omegaLimitSet_subset_of_eventually_mem hC ((eventually_ge_atTop k₀).mono hxC)
   have hΩ : IsCompact (omegaLimitSet x) := isCompact_omegaLimitSet_of_isBounded hbdd
   obtain ⟨p₀, hp₀⟩ := nonempty_omegaLimitSet_of_isBounded hbdd
   have himg : T '' omegaLimitSet x = omegaLimitSet x :=
-    image_omegaLimitSet hF hT.continuousOn hC hx hxC hbdd
+    image_omegaLimitSet hT.continuousOn hC hx hxC hbdd
   -- `W = C ∩ ⋂_{p ∈ Ω} B̄(p, diam Ω)` contains `Ω`
   set W := C ∩ ⋂ p ∈ omegaLimitSet x, closedBall p (diam (omegaLimitSet x))
   have hΩW : omegaLimitSet x ⊆ W := fun q hq =>

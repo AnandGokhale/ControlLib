@@ -66,7 +66,7 @@ open Set Filter Topology Metric
 
 namespace ContinuousSystem
 
-variable {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
 
 /-! ## Lyapunov's exponential stability theorem -/
 
@@ -74,11 +74,11 @@ variable {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace
 that stays in its region `D`: `‖x(t) - x_eq‖ ≤ K ‖x(t₀) - x_eq‖ e^{-γ(t - t₀)}` with
 `K = (k₂/k₁)^{1/a}` and `γ = c/a`, where `c` is the decay rate of `V` along trajectories
 (`IsExponentialLyapunovFunctionOn.exists_comp_le_mul_exp`). -/
-private lemma IsExponentialLyapunovFunctionOn.exists_estimate {s : ContinuousSystem E Unit Y}
+private lemma IsExponentialLyapunovFunctionOn.exists_estimate {s : ContinuousSystem E Unit}
     {V : ℝ → E → ℝ} {x_eq : E} {C D : Set E} {a : ℝ}
     (hV : s.IsExponentialLyapunovFunctionOn V x_eq C D a) :
     ∃ K > 0, ∃ γ > 0, ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-      s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → (∀ τ ∈ Icc t₀ t₁, x τ ∈ D) →
+      s.IsTrajectoryOn x (Icc t₀ t₁) → (∀ τ ∈ Icc t₀ t₁, x τ ∈ D) →
         ∀ t ∈ Icc t₀ t₁, ‖x t - x_eq‖ ≤ K * ‖x t₀ - x_eq‖ * Real.exp (-γ * (t - t₀)) := by
   obtain ⟨k₁, hk₁, k₂, hk₂, _, _, hb⟩ := hV.bounds
   obtain ⟨c, hc, h_decay⟩ := hV.exists_comp_le_mul_exp
@@ -136,9 +136,9 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), the exponential stability theo
     and $K = (k_2/k_1)^{1/a}$.  The trajectory stays in $C$, by invariance, and at the first time
     it reached the sphere of radius $r$ the estimate would put it strictly inside. -/)]
 theorem IsExponentialLyapunovFunctionOn.locallyExponentiallyStableOn
-    {s : ContinuousSystem E Unit Y} {V : ℝ → E → ℝ} {x_eq : E} {C D : Set E} {a : ℝ}
+    {s : ContinuousSystem E Unit} {V : ℝ → E → ℝ} {x_eq : E} {C D : Set E} {a : ℝ}
     (hV : s.IsExponentialLyapunovFunctionOn V x_eq C D a)
-    (hC : s.IsForwardInvariant (fun _ => ()) C) :
+    (hC : s.IsForwardInvariant C) :
     s.LocallyExponentiallyStableOn C x_eq := by
   obtain ⟨K, hK, γ, hγ, h_est⟩ := hV.exists_estimate
   obtain ⟨r, hr, hrD⟩ := (nhdsWithin_hasBasis nhds_basis_closedBall C).mem_iff.mp hV.nhds
@@ -193,7 +193,7 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), the exponential stability theo
   (proof := /-- The case $C = E$ of
     \cref{thm:continuousSystem-isExponentialLyapunovFunction-locallyExponentiallyStableOn}, where
     invariance is trivial. -/)]
-theorem IsExponentialLyapunovFunction.locallyExponentiallyStable {s : ContinuousSystem E Unit Y}
+theorem IsExponentialLyapunovFunction.locallyExponentiallyStable {s : ContinuousSystem E Unit}
     {V : ℝ → E → ℝ} {x_eq : E} {D : Set E} {a : ℝ}
     (hV : s.IsExponentialLyapunovFunction V x_eq D a) :
     s.LocallyExponentiallyStable x_eq :=
@@ -224,12 +224,12 @@ the linearization of the other. -/
     $\dot V \le -k_3\|x - x_{\mathrm{eq}}\|^2 + cL\|x - x_{\mathrm{eq}}\|^3$, which is at most
     $-\tfrac{k_3}{2}\|x - x_{\mathrm{eq}}\|^2$ when
     $\|x - x_{\mathrm{eq}}\| < \rho = \min\{r, k_3/(2(cL + 1))\}$; the sandwich is unchanged. -/)]
-theorem IsExponentialLyapunovFunction.of_norm_sub_le_sq {Y' : Type*} {s : ContinuousSystem E Unit Y}
-    {s' : ContinuousSystem E Unit Y'} {V : ℝ → E → ℝ} {x_eq : E} {D : Set E}
+theorem IsExponentialLyapunovFunction.of_norm_sub_le_sq {s s' : ContinuousSystem E Unit}
+    {V : ℝ → E → ℝ} {x_eq : E} {D : Set E}
     (hV : s.IsExponentialLyapunovFunction V x_eq D 2) {c L r : ℝ} (hc : 0 ≤ c) (hL : 0 ≤ L)
     (hr : 0 < r) (h_grad : ∀ t : ℝ, 0 ≤ t → ∀ x ∈ D, ‖fderiv ℝ (V t) x‖ ≤ c * ‖x - x_eq‖)
     (h_close : ∀ t : ℝ, 0 ≤ t → ∀ x ∈ D, ‖x - x_eq‖ < r →
-      ‖s'.F t x () - s.F t x ()‖ ≤ L * ‖x - x_eq‖ ^ 2) :
+      ‖s'.vectorField t x - s.vectorField t x‖ ≤ L * ‖x - x_eq‖ ^ 2) :
     ∃ ρ > 0, s'.IsExponentialLyapunovFunction V x_eq (D ∩ ball x_eq ρ) 2 := by
   obtain ⟨k₁, hk₁, k₂, hk₂, k₃, hk₃, h_bounds⟩ := hV.bounds
   have hρ : 0 < min r (k₃ / (2 * (c * L + 1))) := lt_min hr (by positivity)
@@ -241,8 +241,8 @@ theorem IsExponentialLyapunovFunction.of_norm_sub_le_sq {Y' : Type*} {s : Contin
   refine ⟨h_low, h_up, ?_⟩
   rw [Real.rpow_two] at h_lie ⊢
   have hx_ρ := mem_ball_iff_norm.mp hx.2
-  calc s'.lieDerivative V t x ()
-      ≤ s.lieDerivative V t x () + ‖fderiv ℝ (V t) x‖ * ‖s'.F t x () - s.F t x ()‖ :=
+  calc s'.lieDerivative V t x
+      ≤ s.lieDerivative V t x + ‖fderiv ℝ (V t) x‖ * ‖s'.vectorField t x - s.vectorField t x‖ :=
         lieDerivative_le_add_norm_fderiv_mul (hV.differentiableAt t ht x hx.1)
     _ ≤ -(k₃ * ‖x - x_eq‖ ^ 2) + (c * ‖x - x_eq‖) * (L * ‖x - x_eq‖ ^ 2) :=
         add_le_add h_lie (mul_le_mul (h_grad t ht x hx.1)
@@ -280,9 +280,9 @@ for `C = E`. -/
     \cref{thm:continuousSystem-isExponentialLyapunovFunction-locallyExponentiallyStableOn} holds
     on all of it. -/)]
 theorem IsExponentialLyapunovFunctionOn.globallyExponentiallyStableOn
-    {s : ContinuousSystem E Unit Y} {V : ℝ → E → ℝ} {x_eq : E} {C : Set E} {a : ℝ}
+    {s : ContinuousSystem E Unit} {V : ℝ → E → ℝ} {x_eq : E} {C : Set E} {a : ℝ}
     (hV : s.IsExponentialLyapunovFunctionOn V x_eq C C a)
-    (hC : s.IsForwardInvariant (fun _ => ()) C) :
+    (hC : s.IsForwardInvariant C) :
     s.GloballyExponentiallyStableOn C x_eq := by
   obtain ⟨K, hK, γ, hγ, h_est⟩ := hV.exists_estimate
   exact ⟨K, hK, γ, hγ, fun t₀ ht₀ t₁ x hx hx₀ => h_est t₀ ht₀ t₁ x hx (hC t₀ t₁ x hx hx₀)⟩
@@ -303,7 +303,7 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), the exponential stability theo
   (proof := /-- The case $C = E$ of
     \cref{thm:continuousSystem-isExponentialLyapunovFunction-globallyExponentiallyStableOn},
     where invariance is trivial. -/)]
-theorem IsExponentialLyapunovFunction.globallyExponentiallyStable {s : ContinuousSystem E Unit Y}
+theorem IsExponentialLyapunovFunction.globallyExponentiallyStable {s : ContinuousSystem E Unit}
     {V : ℝ → E → ℝ} {x_eq : E} {a : ℝ} (hV : s.IsExponentialLyapunovFunction V x_eq univ a) :
     s.GloballyExponentiallyStable x_eq :=
   hV.globallyExponentiallyStableOn fun _ _ _ _ _ _ _ => mem_univ _
@@ -334,16 +334,16 @@ reaches the sphere.  Here `V` is locally Lipschitz and differentiable on
     $\tau$, $V$ can only fall while above $\eta$
     (\cref{lem:continuousSystem-isTrajectoryOn-le-max-of-lieDerivative-nonpos}), so
     $V(\tau, x(\tau)) \le \max\{V(t_0, x(t_0)), \eta\} < d$. -/)]
-lemma IsTrajectoryOn.trapped_in_ball {s : ContinuousSystem E Unit Y} {V : ℝ → E → ℝ}
+lemma IsTrajectoryOn.trapped_in_ball {s : ContinuousSystem E Unit} {V : ℝ → E → ℝ}
     {x_c : E} {ρ d η t₀ t₁ : ℝ} {x : ℝ → E}
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁))
+    (hx : s.IsTrajectoryOn x (Icc t₀ t₁))
     (hV_lip : LocallyLipschitzOn (Icc t₀ t₁ ×ˢ closedBall x_c ρ) (Function.uncurry V))
     (hV : ∀ τ ∈ Icc t₀ t₁, ∀ y ∈ closedBall x_c ρ, DifferentiableAt ℝ (Function.uncurry V) (τ, y))
     (h_start : ‖x t₀ - x_c‖ < ρ)
     (h_level : max (V t₀ (x t₀)) η < d)
     (h_sphere : ∀ τ ∈ Icc t₀ t₁, ‖x τ - x_c‖ = ρ → d ≤ V τ (x τ))
     (h_dec : ∀ τ ∈ Ioo t₀ t₁, ‖x τ - x_c‖ ≤ ρ → η < V τ (x τ) →
-      s.lieDerivative V τ (x τ) () ≤ 0) :
+      s.lieDerivative V τ (x τ) ≤ 0) :
     ∀ t ∈ Icc t₀ t₁, ‖x t - x_c‖ < ρ := by
   intro t ht
   by_contra h_out
@@ -383,15 +383,15 @@ omit [FiniteDimensional ℝ E] in
 containing the closed `r`-ball about `x_eq`, and `V ≥ m` on the `r`-sphere within `C`.  A
 trajectory segment from the closed `r`-ball within `C` with `V(t₀, x(t₀)) < m`, along which `V`
 does not increase while it stays in `A ⊇ closedBall x_eq r ∩ C`, never reaches the sphere. -/
-private lemma norm_sub_lt_of_antitoneOn {s : ContinuousSystem E Unit Y} {V : ℝ → E → ℝ}
+private lemma norm_sub_lt_of_antitoneOn {s : ContinuousSystem E Unit} {V : ℝ → E → ℝ}
     {x_eq : E} {r m : ℝ} {A C U : Set E}
     (hrU : closedBall x_eq r ⊆ U)
-    (hC : s.IsForwardInvariantWithin (fun _ => ()) U C)
+    (hC : s.IsForwardInvariantWithin U C)
     (hrA : closedBall x_eq r ∩ C ⊆ A)
     {t₀ t₁ : ℝ} {x : ℝ → E}
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁))
+    (hx : s.IsTrajectoryOn x (Icc t₀ t₁))
     (hx₀ : x t₀ ∈ closedBall x_eq r ∩ C)
-    (h_dec : ∀ τ, s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ τ) → MapsTo x (Icc t₀ τ) A →
+    (h_dec : ∀ τ, s.IsTrajectoryOn x (Icc t₀ τ) → MapsTo x (Icc t₀ τ) A →
       AntitoneOn (fun t => V t (x t)) (Icc t₀ τ))
     (h_sphere : ∀ t ∈ Icc t₀ t₁, ∀ y ∈ sphere x_eq r ∩ C, m ≤ V t y)
     (h_level : V t₀ (x t₀) < m) :
@@ -459,19 +459,19 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), the proof of the uniform stabi
       m \le W_1(x(\tau)) \le V(\tau, x(\tau)) \le V(t_0, x(t_0)) \le W_2(x(t_0)) < m,
     \]
     a contradiction. -/)]
-theorem uniformlyStableOn_of_antitone {s : ContinuousSystem E Unit Y} {V : ℝ → E → ℝ}
+theorem uniformlyStableOn_of_antitone {s : ContinuousSystem E Unit} {V : ℝ → E → ℝ}
     {W₁ W₂ : E → ℝ} {x_eq : E} {C D : Set E}
     (hD : D ∈ 𝓝[C] x_eq)
     {U : Set E}
     (hU : U ∈ 𝓝 x_eq)
-    (hC : s.IsForwardInvariantWithin (fun _ => ()) U C)
+    (hC : s.IsForwardInvariantWithin U C)
     (hC_closed : closure C ∩ U ⊆ C)
     (hW₁ : IsPositiveDefiniteOn W₁ x_eq D)
     (hW₂ : IsPositiveDefiniteOn W₂ x_eq D)
     (hV_lb : ∀ t : ℝ, 0 ≤ t → ∀ y ∈ D, W₁ y ≤ V t y)
     (hV_ub : ∀ t : ℝ, 0 ≤ t → ∀ y ∈ D, V t y ≤ W₂ y)
     (h_dec : ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-      s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → x t₀ ∈ C → (∀ t ∈ Icc t₀ t₁, x t ∈ D) →
+      s.IsTrajectoryOn x (Icc t₀ t₁) → x t₀ ∈ C → (∀ t ∈ Icc t₀ t₁, x t ∈ D) →
         AntitoneOn (fun t => V t (x t)) (Icc t₀ t₁)) :
     s.UniformlyStableOn C x_eq := by
   obtain ⟨R, hR, hRD⟩ := (nhdsWithin_hasBasis nhds_basis_closedBall C).mem_iff.mp hD
@@ -532,9 +532,9 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), the uniform stability theorem,
   (proof := /-- $V$ does not increase along trajectories that stay in $D$
     (\cref{lem:continuousSystem-isLyapunovFunction-antitoneOn-comp}); apply
     \cref{thm:continuousSystem-uniformlyStableOn-of-antitone}. -/)]
-theorem IsUniformLyapunovFunctionOn.uniformlyStableOn {s : ContinuousSystem E Unit Y}
+theorem IsUniformLyapunovFunctionOn.uniformlyStableOn {s : ContinuousSystem E Unit}
     {V : ℝ → E → ℝ} {x_eq : E} {C D : Set E} (hV : s.IsUniformLyapunovFunctionOn V x_eq C D)
-    (hC : s.IsForwardInvariant (fun _ => ()) C) (hC_closed : IsClosed C) :
+    (hC : s.IsForwardInvariant C) (hC_closed : IsClosed C) :
     s.UniformlyStableOn C x_eq := by
   obtain ⟨W₁, hW₁, hV_lb⟩ := hV.lower
   obtain ⟨W₂, hW₂, hV_ub⟩ := hV.upper
@@ -561,7 +561,7 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), the uniform stability theorem.
   (proof := /-- The case $C = E$ of
     \cref{thm:continuousSystem-isUniformLyapunovFunction-uniformlyStableOn}, where $E$ is closed
     and invariance is trivial. -/)]
-theorem IsUniformLyapunovFunction.uniformlyStable {s : ContinuousSystem E Unit Y}
+theorem IsUniformLyapunovFunction.uniformlyStable {s : ContinuousSystem E Unit}
     {V : ℝ → E → ℝ} {x_eq : E} {D : Set E} (hV : s.IsUniformLyapunovFunction V x_eq D) :
     s.UniformlyStable x_eq :=
   hV.uniformlyStableOn (fun _ _ _ _ _ _ _ => mem_univ _) isClosed_univ
@@ -604,10 +604,10 @@ convergence argument is that of the Barbashin–Krasovskii theorem. -/
     trajectory that stayed at distance at least $\delta$ on $[t_0, t_0 + T]$, $T > M/\gamma$,
     would end with $0 \le V \le M - \gamma T < 0$; so it comes within $\delta$ by time $t_0 + T$
     and stays in the $\eta$-ball from then on. -/)]
-theorem uniformlyAsymptoticallyStableOn_of_sub_le_integral {s : ContinuousSystem E Unit Y}
+theorem uniformlyAsymptoticallyStableOn_of_sub_le_integral {s : ContinuousSystem E Unit}
     {V : ℝ → E → ℝ} {W₁ W₂ W₃ : E → ℝ} {x_eq : E} {C D : Set E}
     (hD : D ∈ 𝓝[C] x_eq)
-    (hC : s.IsForwardInvariant (fun _ => ()) C)
+    (hC : s.IsForwardInvariant C)
     (hC_closed : IsClosed C)
     (hW₁ : IsPositiveDefiniteOn W₁ x_eq D)
     (hW₂ : IsPositiveDefiniteOn W₂ x_eq D)
@@ -615,7 +615,7 @@ theorem uniformlyAsymptoticallyStableOn_of_sub_le_integral {s : ContinuousSystem
     (hV_lb : ∀ t : ℝ, 0 ≤ t → ∀ y ∈ D, W₁ y ≤ V t y)
     (hV_ub : ∀ t : ℝ, 0 ≤ t → ∀ y ∈ D, V t y ≤ W₂ y)
     (h_dec : ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E), t₀ ≤ t₁ →
-      s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → x t₀ ∈ C → (∀ t ∈ Icc t₀ t₁, x t ∈ D) →
+      s.IsTrajectoryOn x (Icc t₀ t₁) → x t₀ ∈ C → (∀ t ∈ Icc t₀ t₁, x t ∈ D) →
         V t₁ (x t₁) - V t₀ (x t₀) ≤ -∫ t in t₀..t₁, W₃ (x t)) :
     s.UniformlyAsymptoticallyStableOn C x_eq := by
   -- Step 1. `W₃ ≥ 0`, so `V` does not increase along these trajectories: uniform stability.
@@ -696,13 +696,13 @@ function `V` and `W₃` continuous on `D`, then along a trajectory segment that 
     \] -/)
   (proof := /-- $t \mapsto -W_3(x(t))$ is continuous on $[t_0, t_1]$, hence integrable; apply
     \cref{lem:continuousSystem-isTrajectoryOn-sub-le-integral-of-lieDerivative-le}. -/)]
-theorem IsLyapunovFunctionOn.sub_le_neg_integral {s : ContinuousSystem E Unit Y}
+theorem IsLyapunovFunctionOn.sub_le_neg_integral {s : ContinuousSystem E Unit}
     {V : ℝ → E → ℝ} {x_eq : E} {C D : Set E} {W₃ : E → ℝ}
     (hV : s.IsLyapunovFunctionOn V x_eq C D)
     (hW₃ : ContinuousOn W₃ D)
-    (h_lie : ∀ t : ℝ, 0 ≤ t → ∀ y ∈ D, s.lieDerivative V t y () ≤ -W₃ y)
+    (h_lie : ∀ t : ℝ, 0 ≤ t → ∀ y ∈ D, s.lieDerivative V t y ≤ -W₃ y)
     {t₀ t₁ : ℝ} {x : ℝ → E} (ht₀ : 0 ≤ t₀) (ht : t₀ ≤ t₁)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁)) (h_in : ∀ τ ∈ Icc t₀ t₁, x τ ∈ D) :
+    (hx : s.IsTrajectoryOn x (Icc t₀ t₁)) (h_in : ∀ τ ∈ Icc t₀ t₁, x τ ∈ D) :
     V t₁ (x t₁) - V t₀ (x t₀) ≤ -∫ t in t₀..t₁, W₃ (x t) := by
   rw [← intervalIntegral.integral_neg]
   exact hx.sub_le_integral_of_lieDerivative_le ht hV.locallyLipschitzOn
@@ -733,9 +733,9 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), the uniform asymptotic stabili
     (\cref{lem:continuousSystem-isLyapunovFunction-sub-le-neg-integral}); apply
     \cref{thm:continuousSystem-uniformlyAsymptoticallyStableOn-of-sub-le-integral}. -/)]
 theorem IsStrictUniformLyapunovFunctionOn.uniformlyAsymptoticallyStableOn
-    {s : ContinuousSystem E Unit Y} {V : ℝ → E → ℝ} {x_eq : E} {C D : Set E}
+    {s : ContinuousSystem E Unit} {V : ℝ → E → ℝ} {x_eq : E} {C D : Set E}
     (hV : s.IsStrictUniformLyapunovFunctionOn V x_eq C D)
-    (hC : s.IsForwardInvariant (fun _ => ()) C) (hC_closed : IsClosed C) :
+    (hC : s.IsForwardInvariant C) (hC_closed : IsClosed C) :
     s.UniformlyAsymptoticallyStableOn C x_eq := by
   obtain ⟨W₁, hW₁, hV_lb⟩ := hV.lower
   obtain ⟨W₂, hW₂, hV_ub⟩ := hV.upper
@@ -769,7 +769,7 @@ the whole space and `W₁` is radially unbounded. -/
     \cref{thm:continuousSystem-isStrictUniformLyapunovFunction-uniformlyAsymptoticallyStableOn},
     where $E$ is closed and invariance is trivial. -/)]
 theorem IsStrictUniformLyapunovFunction.uniformlyAsymptoticallyStable
-    {s : ContinuousSystem E Unit Y} {V : ℝ → E → ℝ} {x_eq : E} {D : Set E}
+    {s : ContinuousSystem E Unit} {V : ℝ → E → ℝ} {x_eq : E} {D : Set E}
     (hV : s.IsStrictUniformLyapunovFunction V x_eq D) :
     s.UniformlyAsymptoticallyStable x_eq :=
   hV.uniformlyAsymptoticallyStableOn (fun _ _ _ _ _ _ _ => mem_univ _) isClosed_univ
@@ -788,8 +788,9 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), the Barbashin–Krasovskii the
 `C = E`. -/
 @[blueprint "thm:continuousSystem-globallyUniformlyAsymptoticallyStableOn-of-lyapunov"
   (title := "Lyapunov's global asymptotic stability theorem, relative to a set")
-  (statement := /-- Let the state equation be $\dot x = f(x)$ with $f$ continuous, on
-    $\mathbb{R}^n$, and let $C \subseteq \mathbb{R}^n$ be forward invariant
+  (statement := /-- Consider the system $\dot x = f(x)$
+    (\cref{def:continuousSystem-autonomousTI}) with $f$ continuous, on $\mathbb{R}^n$, and let
+    $C \subseteq \mathbb{R}^n$ be forward invariant
     (\cref{def:continuousSystem-isForwardInvariant}).  Let
     $V : \mathbb{R}^n \to \mathbb{R}$ be $C^1$, positive definite about $x_{\mathrm{eq}}$ on $C$
     (\cref{def:isPositiveDefiniteOn}), with compact sets $\{x \in C : V(x) \le c\}$ and
@@ -818,13 +819,12 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), the Barbashin–Krasovskii the
     $V \ge 0$ on $C$ it enters the $\delta(\eta)$-ball by time $t_0 + M/\gamma + 1$; from then
     on it stays in the $\eta$-ball. -/)]
 theorem globallyUniformlyAsymptoticallyStableOn_of_lyapunov
-    {s : ContinuousSystem E Unit Y} {f : E → E} (hF : ∀ t x, s.F t x () = f x)
-    (hf : Continuous f) {V : E → ℝ} {x_eq : E} {C : Set E} (hV_c1 : ContDiff ℝ 1 V)
+    {f : E → E} (hf : Continuous f) {V : E → ℝ} {x_eq : E} {C : Set E} (hV_c1 : ContDiff ℝ 1 V)
     (hV_pos : IsPositiveDefiniteOn V x_eq C)
     (hV_sub : ∀ c, IsCompact {x | x ∈ C ∧ V x ≤ c})
     (hV_neg : ∀ x ∈ C, x ≠ x_eq → fderiv ℝ V x (f x) < 0)
-    (hC : s.IsForwardInvariant (fun _ => ()) C) :
-    s.GloballyUniformlyAsymptoticallyStableOn C x_eq := by
+    (hC : (autonomousTI f).IsForwardInvariant C) :
+    (autonomousTI f).GloballyUniformlyAsymptoticallyStableOn C x_eq := by
   have hV : Differentiable ℝ V := hV_c1.differentiable one_ne_zero
   have hV_lip : LocallyLipschitzOn univ V := hV_c1.locallyLipschitz.locallyLipschitzOn
   have hV_cont : Continuous V := hV.continuous
@@ -833,7 +833,7 @@ theorem globallyUniformlyAsymptoticallyStableOn_of_lyapunov
   -- Step 1. `V` does not increase along trajectories starting in `C`.  Away from `x_eq`,
   -- `∇V · f < 0`; where `x(τ) = x_eq`, `σ ↦ V(x(σ))` is least at `τ` (as `V ≥ 0` on `C`), so its
   -- derivative there vanishes.
-  have h_dec : ∀ {a b : ℝ} {x : ℝ → E}, s.IsTrajectoryOn (fun _ => ()) x (Icc a b) → x a ∈ C →
+  have h_dec : ∀ {a b : ℝ} {x : ℝ → E}, (autonomousTI f).IsTrajectoryOn x (Icc a b) → x a ∈ C →
       ∀ t ∈ Icc a b, V (x t) ≤ V (x a) := fun {a b x} hx hxa t ht => by
     have h_inC := hC a b x hx hxa
     refine hx.antitoneOn_of_fderiv_nonpos hV_lip (fun _ _ => mem_univ _)
@@ -847,11 +847,11 @@ theorem globallyUniformlyAsymptoticallyStableOn_of_lyapunov
           exact hV_pos.nonneg (h_inC σ hσ)
       exact (h_min.hasDerivAt_eq_zero ((hV (x τ)).hasFDerivAt.comp_hasDerivAt τ
         (hτ (by rwa [interior_Icc])))).le
-    · rw [vectorField_apply, hF]
+    · rw [vectorField_autonomousTI]
       exact (hV_neg _ (h_inC τ (Ioo_subset_Icc_self hmem)) h_ne).le
   -- Step 2. Trapping: a trajectory that starts in `C` below every value `V` takes on `C` outside
   -- the `ε`-ball never leaves it.
-  have h_trap : ∀ {ε a b : ℝ} {x : ℝ → E}, s.IsTrajectoryOn (fun _ => ()) x (Icc a b) →
+  have h_trap : ∀ {ε a b : ℝ} {x : ℝ → E}, (autonomousTI f).IsTrajectoryOn x (Icc a b) →
       x a ∈ C → (∀ z ∈ C, ε ≤ ‖z - x_eq‖ → V (x a) < V z) → ∀ t ∈ Icc a b, ‖x t - x_eq‖ < ε :=
     fun hx hxa h_lt t ht => not_le.mp fun h_out =>
       absurd (h_dec hx hxa t ht) (h_lt _ (hC _ _ _ hx hxa t ht) h_out).not_ge
@@ -889,7 +889,7 @@ theorem globallyUniformlyAsymptoticallyStableOn_of_lyapunov
     exact hρ_pos.trans_le (le_csSup (hS_bdd ε) hρ)
   -- Starting in `C` within `δ(ε)` traps the trajectory in the `ε`-ball, from any initial time.
   have h_trap_δ : ∀ ε > 0, ∀ {a b : ℝ} {x : ℝ → E},
-      s.IsTrajectoryOn (fun _ => ()) x (Icc a b) → x a ∈ C → ‖x a - x_eq‖ < δ ε →
+      (autonomousTI f).IsTrajectoryOn x (Icc a b) → x a ∈ C → ‖x a - x_eq‖ < δ ε →
         ∀ t ∈ Icc a b, ‖x t - x_eq‖ < ε := fun ε hε {a b x} hx hxa h_init => by
     obtain ⟨ρ, -, hρ⟩ := hS_pos ε hε
     obtain ⟨ρ', hρ', h_lt⟩ := exists_lt_of_lt_csSup ⟨ρ, hρ⟩ h_init
@@ -942,7 +942,7 @@ theorem globallyUniformlyAsymptoticallyStableOn_of_lyapunov
       (fun _ _ => mem_univ _) (.of_forall fun τ _ => hV _) intervalIntegrable_const
       (.of_forall fun τ hτ => by
         have hτ' : τ ∈ Icc t₀ (t₀ + (M / γ + 1)) := Ioo_subset_Icc_self hτ
-        rw [vectorField_apply, hF]
+        rw [vectorField_autonomousTI]
         linarith [show γ ≤ -fderiv ℝ V (x τ) (f (x τ)) from h_rate _
           ⟨⟨h_inC τ hτ', (h_dec hx_T hx₀ τ hτ').trans (hM_ball _ h_init.le)⟩, h_never τ hτ'⟩])
     have h_eq : ∫ _ in t₀..t₀ + (M / γ + 1), -γ = -(M + γ) := by
@@ -964,8 +964,9 @@ In `E`, compact sublevel sets is radial unboundedness of the continuous `V`.  No
 Reference: Khalil, *Nonlinear Systems* (3rd ed.), the Barbashin–Krasovskii theorem. -/
 @[blueprint "thm:continuousSystem-globallyUniformlyAsymptoticallyStable-of-lyapunov"
   (title := "Lyapunov's global asymptotic stability theorem")
-  (statement := /-- Let the state equation be $\dot x = f(x)$ with $f$ continuous, on
-    $\mathbb{R}^n$.  Let $V : \mathbb{R}^n \to \mathbb{R}$ be $C^1$, positive definite about
+  (statement := /-- Consider the system $\dot x = f(x)$
+    (\cref{def:continuousSystem-autonomousTI}) with $f$ continuous, on $\mathbb{R}^n$.
+    Let $V : \mathbb{R}^n \to \mathbb{R}$ be $C^1$, positive definite about
     $x_{\mathrm{eq}}$ on all of $\mathbb{R}^n$ (\cref{def:isPositiveDefiniteOn}), with compact
     sublevel sets $\{V \le c\}$ (equivalently, radially unbounded) and
     $\nabla V(x) \cdot f(x) < 0$ for $x \ne x_{\mathrm{eq}}$.  Then $x_{\mathrm{eq}}$ is
@@ -978,12 +979,11 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), the Barbashin–Krasovskii the
     \cref{thm:continuousSystem-globallyUniformlyAsymptoticallyStableOn-of-lyapunov}, where
     invariance is trivial. -/)]
 theorem globallyUniformlyAsymptoticallyStable_of_lyapunov
-    {s : ContinuousSystem E Unit Y} {f : E → E} (hF : ∀ t x, s.F t x () = f x)
-    (hf : Continuous f) {V : E → ℝ} {x_eq : E} (hV_c1 : ContDiff ℝ 1 V)
+    {f : E → E} (hf : Continuous f) {V : E → ℝ} {x_eq : E} (hV_c1 : ContDiff ℝ 1 V)
     (hV_pos : IsPositiveDefiniteOn V x_eq univ) (hV_sub : ∀ c, IsCompact {x | V x ≤ c})
     (hV_neg : ∀ x, x ≠ x_eq → fderiv ℝ V x (f x) < 0) :
-    s.GloballyUniformlyAsymptoticallyStable x_eq :=
-  globallyUniformlyAsymptoticallyStableOn_of_lyapunov hF hf hV_c1 hV_pos
+    (autonomousTI f).GloballyUniformlyAsymptoticallyStable x_eq :=
+  globallyUniformlyAsymptoticallyStableOn_of_lyapunov hf hV_c1 hV_pos
     (fun c => by simpa using hV_sub c) (fun x _ hx => hV_neg x hx) fun _ _ _ _ _ _ _ => mem_univ _
 
 /-! ## Asymptotic stability from pointwise strict decrease
@@ -1000,20 +1000,19 @@ omit [FiniteDimensional ℝ E] in
 /-- **Decrease from every initial time**, for a time-invariant system `ẋ = f(x)`: if `V` does not
 increase along the trajectory segments in `A` that start at time `0`, it does not increase along
 those that start at any time. -/
-private lemma antitoneOn_of_antitoneOn_Icc_zero {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x)
+private lemma antitoneOn_of_antitoneOn_Icc_zero {f : E → E}
     {A : Set E}
     {V : E → ℝ}
-    (h_dec : ∀ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn (fun _ => ()) x (Icc 0 t₁) →
+    (h_dec : ∀ (t₁ : ℝ) (x : ℝ → E), (autonomousTI f).IsTrajectoryOn x (Icc 0 t₁) →
       MapsTo x (Icc 0 t₁) A → AntitoneOn (fun t => V (x t)) (Icc 0 t₁))
     {t₀ t₁ : ℝ} {x : ℝ → E}
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁))
+    (hx : (autonomousTI f).IsTrajectoryOn x (Icc t₀ t₁))
     (hxA : MapsTo x (Icc t₀ t₁) A) :
     AntitoneOn (fun t => V (x t)) (Icc t₀ t₁) := by
   intro a ha b hb hab
   -- the shifted trajectory `x (· + t₀)` starts at time `0`
-  have hx' : s.IsTrajectoryOn (fun _ => ()) (fun t => x (t + t₀)) (Icc 0 (t₁ - t₀)) :=
-    hx.comp_add_of_mapsTo (F_eq_of_timeInvariant hF) t₀ fun t ht =>
+  have hx' : (autonomousTI f).IsTrajectoryOn (fun t => x (t + t₀)) (Icc 0 (t₁ - t₀)) :=
+    hx.comp_add_of_mapsTo (fun _ _ => by funext y v; simp only [autonomousTI_F]) t₀ fun t ht =>
       ⟨by linarith [ht.1], by linarith [ht.2]⟩
   simpa using h_dec (t₁ - t₀) _ hx' (fun t ht => hxA ⟨by linarith [ht.1], by linarith [ht.2]⟩)
     (a := a - t₀) ⟨by linarith [ha.1], by linarith [ha.2]⟩
@@ -1065,37 +1064,36 @@ the compact sublevel sets do its work. -/
     $x(t_k + \cdot)$ on $[0, h]$ gives $V(x(t_k + h)) \to V(x_z(h)) < V(z)$, contradicting
     $V(x(t_k + h)) \ge V(z)$. -/)]
 theorem globallyAsymptoticallyStableOn_of_antitone_of_exists_lt
-    {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x)
+    {f : E → E}
     {D C : Set E}
     (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f)
     (hCD : C ⊆ D)
-    (hC : s.IsForwardInvariantWithin (fun _ => ()) D C)
+    (hC : (autonomousTI f).IsForwardInvariantWithin D C)
     {V : E → ℝ}
     {x_eq : E}
     (hx_eq : x_eq ∈ C)
     (hV : IsPositiveDefiniteOn V x_eq C)
     (hV_proper : HasCompactSublevelsOn V C)
-    (h_dec : ∀ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn (fun _ => ()) x (Icc 0 t₁) →
+    (h_dec : ∀ (t₁ : ℝ) (x : ℝ → E), (autonomousTI f).IsTrajectoryOn x (Icc 0 t₁) →
       MapsTo x (Icc 0 t₁) C → AntitoneOn (fun t => V (x t)) (Icc 0 t₁))
     (h_lt : ∀ y ∈ C, y ≠ x_eq → ∃ h > 0, ∀ x : ℝ → E,
-      s.IsTrajectoryOn (fun _ => ()) x (Icc 0 h) → x 0 = y → MapsTo x (Icc 0 h) C →
+      (autonomousTI f).IsTrajectoryOn x (Icc 0 h) → x 0 = y → MapsTo x (Icc 0 h) C →
         V (x h) < V y) :
-    s.GloballyAsymptoticallyStableOn C x_eq := by
+    (autonomousTI f).GloballyAsymptoticallyStableOn C x_eq := by
   -- The sublevel sets `K b = {x ∈ C | V x ≤ b}` are compact and forward invariant: a segment from
   -- `K b` in `D` stays in `C`, where `V` does not increase; closed in the open `D`, `K b` traps.
   set K : ℝ → Set E := fun b => {x ∈ C | V x ≤ b}
   have hKD : ∀ b, K b ⊆ D := fun b y hy => hCD hy.1
-  have hK_inv : ∀ b, s.IsForwardInvariant (fun _ => ()) (K b) := fun b => by
+  have hK_inv : ∀ b, (autonomousTI f).IsForwardInvariant (K b) := fun b => by
     refine IsForwardInvariantWithin.isForwardInvariant hD (hV_proper b).isClosed (hKD b) ?_
     intro a t₁ x hx hxa hxD t ht
     have hxC : MapsTo x (Icc a t₁) C := fun τ hτ => hC a t₁ x hx hxa.1 hxD τ hτ
-    exact ⟨hxC ht, (antitoneOn_of_antitoneOn_Icc_zero hF h_dec hx hxC
+    exact ⟨hxC ht, (antitoneOn_of_antitoneOn_Icc_zero h_dec hx hxC
       ⟨le_rfl, ht.1.trans ht.2⟩ ht ht.1).trans hxa.2⟩
   -- so solutions from `K b` exist for all forward time
-  have hK_complete : ∀ b t₀, s.IsForwardCompleteOn (fun _ => ()) t₀ (K b) := fun b t₀ =>
-    isForwardCompleteOn_of_mapsTo_isCompact hF hD hf (hV_proper b) (hKD b) subset_rfl
+  have hK_complete : ∀ b t₀, (autonomousTI f).IsForwardCompleteOn t₀ (K b) := fun b t₀ =>
+    isForwardCompleteOn_of_mapsTo_isCompact hD hf (hV_proper b) (hKD b) subset_rfl
       fun t₁ x hx hx₀ _ t ht => hK_inv b t₀ t₁ x hx hx₀ t ht
   refine ⟨fun ε hε t₀ _ => ?_, fun t₀ _ => ⟨fun t₁ x ht₁ hx hx₀ =>
     hK_complete (V (x t₀)) t₀ t₁ x ht₁ hx ⟨hx₀, le_rfl⟩, fun x hx hx₀ => ?_⟩⟩
@@ -1113,7 +1111,7 @@ theorem globallyAsymptoticallyStableOn_of_antitone_of_exists_lt
   have hxK : ∀ t ∈ Ici t₀, x t ∈ K b :=
     hx.mapsTo_of_isForwardInvariant (hK_inv b) ⟨hx₀, le_rfl⟩
   have hVx : AntitoneOn (fun t => V (x t)) (Ici t₀) := fun t ht t' ht' htt' =>
-    antitoneOn_of_antitoneOn_Icc_zero hF h_dec (hx.mono Icc_subset_Ici_self)
+    antitoneOn_of_antitoneOn_Icc_zero h_dec (hx.mono Icc_subset_Ici_self)
       (fun τ hτ => (hxK τ hτ.1).1) ⟨ht, htt'⟩
       ⟨ht.trans htt', le_rfl⟩ htt'
   -- Suppose not: at times `τ n → ∞` the trajectory is outside a neighbourhood `U` of `x_eq`,
@@ -1135,17 +1133,17 @@ theorem globallyAsymptoticallyStableOn_of_antitone_of_exists_lt
     exact hVx ht (ht.trans hn) hn
   -- The solution `y` from `z` exists and stays in `K b`; `V` drops along it by time `h`.
   obtain ⟨h, hh, h_lt_z⟩ := h_lt z hzK.1 hz_ne
-  obtain ⟨T, hT, h_ex⟩ := exists_existenceTime_of_isCompact hF hD hf (hV_proper b) (hKD b)
+  obtain ⟨T, hT, h_ex⟩ := exists_existenceTime_of_isCompact hD hf (hV_proper b) (hKD b)
   obtain ⟨y₀, hy₀, hy₀z⟩ := h_ex z hzK
   obtain ⟨y, hy, hyy₀⟩ := hK_complete b 0 T y₀ hT.le hy₀ (hy₀z ▸ hzK)
   have hy0 : y 0 = z := by rw [hyy₀ ⟨le_rfl, hT.le⟩, hy₀z]
-  have hyh : s.IsTrajectoryOn (fun _ => ()) y (Icc 0 h) := hy.mono Icc_subset_Ici_self
+  have hyh : (autonomousTI f).IsTrajectoryOn y (Icc 0 h) := hy.mono Icc_subset_Ici_self
   have hyK : MapsTo y (Icc 0 h) (K b) := fun t ht => hK_inv b 0 h y hyh (hy0 ▸ hzK) t ht
   -- Continuous dependence: the shifted trajectories `x (τ (φ n) + ·)` on `[0, h]` start at
   -- `x (τ (φ n)) → z = y 0`, so `x (τ (φ n) + h) → y h`.
-  have h_unif := tendstoUniformlyOn_of_tendsto_initial hF (hV_proper b) (hf.mono (hKD b))
+  have h_unif := tendstoUniformlyOn_of_tendsto_initial (hV_proper b) (hf.mono (hKD b))
     (x := fun n t => x (t + τ (φ n))) (y := y)
-    (fun n => hx.comp_add_of_mapsTo (F_eq_of_timeInvariant hF) (τ (φ n))
+    (fun n => hx.comp_add_of_mapsTo (fun _ _ => by funext y v; simp only [autonomousTI_F]) (τ (φ n))
       fun t ht => (hτU (φ n)).2.trans (by linarith [ht.1]))
     (fun n t ht => hxK _ ((hτU (φ n)).2.trans (by linarith [ht.1]))) hyh hyK
     (by simp only [zero_add, hy0]; exact hz)
@@ -1198,30 +1196,29 @@ asymptotically stable relative to `C`.  No derivative of `V` is involved. -/
     in place of $C$ gives forward completeness and convergence from $K$, which contains the
     points of $C$ near $x_{\mathrm{eq}}$ by continuity of $V$. -/)]
 theorem locallyAsymptoticallyStableOn_of_antitone_of_exists_lt
-    {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x)
+    {f : E → E}
     {D C S : Set E}
     (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f)
     (hCD : C ⊆ D)
     (hC_closed : closure C ∩ D ⊆ C)
-    (hC : s.IsForwardInvariantWithin (fun _ => ()) D C)
+    (hC : (autonomousTI f).IsForwardInvariantWithin D C)
     {V : E → ℝ}
     {x_eq : E}
     (hx_eq : x_eq ∈ C)
     (hS : S ∈ 𝓝[C] x_eq)
     (hV : IsPositiveDefiniteOn V x_eq S)
-    (h_dec : ∀ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn (fun _ => ()) x (Icc 0 t₁) →
+    (h_dec : ∀ (t₁ : ℝ) (x : ℝ → E), (autonomousTI f).IsTrajectoryOn x (Icc 0 t₁) →
       MapsTo x (Icc 0 t₁) (C ∩ S) → AntitoneOn (fun t => V (x t)) (Icc 0 t₁))
     (h_lt : ∀ y ∈ C ∩ S, y ≠ x_eq → ∃ h > 0, ∀ x : ℝ → E,
-      s.IsTrajectoryOn (fun _ => ()) x (Icc 0 h) → x 0 = y → MapsTo x (Icc 0 h) (C ∩ S) →
+      (autonomousTI f).IsTrajectoryOn x (Icc 0 h) → x 0 = y → MapsTo x (Icc 0 h) (C ∩ S) →
         V (x h) < V y) :
-    s.LocallyAsymptoticallyStableOn C x_eq := by
+    (autonomousTI f).LocallyAsymptoticallyStableOn C x_eq := by
   -- Stability: the core argument with `W₁ = W₂ = V` on `C ∩ S` and `U = D`.
   refine ⟨(uniformlyStableOn_of_antitone (V := fun _ => V) (inter_mem self_mem_nhdsWithin hS)
     (hD.mem_nhds (hCD hx_eq)) hC hC_closed (hV.mono inter_subset_right)
     (hV.mono inter_subset_right) (fun _ _ _ _ => le_rfl) (fun _ _ _ _ => le_rfl)
-    fun _ _ _ _ hx _ h_in => antitoneOn_of_antitoneOn_Icc_zero hF h_dec hx h_in).stableOn,
+    fun _ _ _ _ hx _ h_in => antitoneOn_of_antitoneOn_Icc_zero h_dec hx h_in).stableOn,
     fun t₀ ht₀ => ?_⟩
   -- Convergence.  A radius `r` whose closed ball lies in `D`, and within `C` in `S`.
   obtain ⟨R, hR, hRS⟩ := (nhdsWithin_hasBasis nhds_basis_closedBall C).mem_iff.mp hS
@@ -1243,14 +1240,14 @@ theorem locallyAsymptoticallyStableOn_of_antitone_of_exists_lt
   have hKCS : K ⊆ C ∩ S := fun y hy => hrS hy.1
   -- `K` is forward invariant relative to `D`: a segment from `K` stays in `C`, and while it is
   -- in the closed `r`-ball `V` does not increase, so it never reaches the sphere.
-  have hK_inv : s.IsForwardInvariantWithin (fun _ => ()) D K := by
+  have hK_inv : (autonomousTI f).IsForwardInvariantWithin D K := by
     intro t₀ t₁ x hx hx₀ hxD
     have hxC : ∀ t ∈ Icc t₀ t₁, x t ∈ C := hC t₀ t₁ x hx hx₀.1.2 hxD
     have h_inside := norm_sub_lt_of_antitoneOn (V := fun _ => V) hrD hC hrS hx hx₀.1
-      (fun _ hxτ hxA => antitoneOn_of_antitoneOn_Icc_zero hF h_dec hxτ hxA) (fun _ _ => hV_m)
+      (fun _ hxτ hxA => antitoneOn_of_antitoneOn_Icc_zero h_dec hxτ hxA) (fun _ _ => hV_m)
       (hx₀.2.trans_lt (half_lt_self hm))
     intro t ht
-    have h_anti := antitoneOn_of_antitoneOn_Icc_zero hF h_dec
+    have h_anti := antitoneOn_of_antitoneOn_Icc_zero h_dec
       (hx.mono (Icc_subset_Icc_right ht.2)) fun u hu =>
       hrS ⟨mem_closedBall_iff_norm.2 (h_inside u ⟨hu.1, hu.2.trans ht.2⟩).le,
         hxC u ⟨hu.1, hu.2.trans ht.2⟩⟩
@@ -1268,7 +1265,7 @@ theorem locallyAsymptoticallyStableOn_of_antitone_of_exists_lt
       (fun b => hB.of_isClosed_subset (h_closed b) (sep_subset _ _)) (sep_subset _ _)
       (h_closed _)
   -- The global theorem on `K`.
-  obtain ⟨-, h_K⟩ := globallyAsymptoticallyStableOn_of_antitone_of_exists_lt (C := K) hF hD hf
+  obtain ⟨-, h_K⟩ := globallyAsymptoticallyStableOn_of_antitone_of_exists_lt (C := K) hD hf
     (fun y hy => hrD hy.1.1) hK_inv
     ⟨⟨mem_closedBall_self hr.le, hx_eq⟩, hV.2.1.trans_le (half_pos hm).le⟩
     (hV.mono fun y hy => (hKCS hy).2) hK_proper
@@ -1290,9 +1287,10 @@ theorem locallyAsymptoticallyStableOn_of_antitone_of_exists_lt
 
 /-! ## Lyapunov's criteria for time-invariant systems
 
-The upper Dini derivative along the flow, `D⁺[s] V`, is the decrease test for a continuous `V`;
-for a `C¹` function it is the Lie derivative `DV(x) f(x)`.  The Dini criteria are therefore the
-general ones, and the `C¹` criteria, relative to `C` and on the whole space, follow from them.
+The upper Dini derivative along the flow, `D⁺[autonomousTI f] V`, is the decrease test for a
+continuous `V`; for a `C¹` function it is the Lie derivative `DV(x) f(x)`.  The Dini criteria are
+therefore the general ones, and the `C¹` criteria, relative to `C` and on the whole space, follow
+from them.
 No hypothesis `f(x_eq) = 0` is needed: positive definiteness and decrease of `V` already keep
 the solution from `x_eq` there (`diniDerivAlong_eq_zero_of_diniDerivAlong_neg`). -/
 
@@ -1300,9 +1298,9 @@ omit [FiniteDimensional ℝ E] in
 /-- **The Dini derivative along the flow vanishes at the equilibrium.**  For `ẋ = f(x)` with `f`
 locally Lipschitz on an open set `D`, let `C ⊆ D` be forward invariant relative to `D` and
 `x_eq ∈ C`.  If `V` is positive definite on a neighbourhood of `x_eq` within `C` and
-`D⁺[s] V < 0` at the points of `C` near `x_eq` other than `x_eq`, then the solution from `x_eq`
-stays at `x_eq` for small times, and `D⁺[s] V x_eq = 0`.  No hypothesis `f(x_eq) = 0` is
-needed. -/
+`D⁺[autonomousTI f] V < 0` at the points of `C` near `x_eq` other than `x_eq`, then the solution
+from `x_eq` stays at `x_eq` for small times, and `D⁺[autonomousTI f] V x_eq = 0`.  No hypothesis
+`f(x_eq) = 0` is needed. -/
 @[blueprint "lem:continuousSystem-diniDerivAlong-eq-zero-of-diniDerivAlong-neg"
   (title := "The Dini derivative along the flow vanishes at the equilibrium")
   (latexEnv := "lemma")
@@ -1328,26 +1326,26 @@ needed. -/
     $D^{+}_{F} V(x_{\mathrm{eq}}) = D^{+}(V \circ x)(0) = 0$
     (\cref{ctds:sec:lyap-stab-criteria:dini-along-trajectory}). -/)]
 theorem diniDerivAlong_eq_zero_of_diniDerivAlong_neg
-    {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x)
+    {f : E → E}
     {D C : Set E}
     (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f)
     (hCD : C ⊆ D)
-    (hC : s.IsForwardInvariantWithin (fun _ => ()) D C)
+    (hC : (autonomousTI f).IsForwardInvariantWithin D C)
     {V : E → ℝ}
     {x_eq : E}
     (hx_eq : x_eq ∈ C)
     (hV_pos : ∃ S ∈ 𝓝[C] x_eq, IsPositiveDefiniteOn V x_eq S)
-    (hV_neg : ∀ᶠ x in 𝓝[C] x_eq, x ≠ x_eq → D⁺[s] V x < 0) :
-    D⁺[s] V x_eq = 0 := by
+    (hV_neg : ∀ᶠ x in 𝓝[C] x_eq, x ≠ x_eq → D⁺[autonomousTI f] V x < 0) :
+    D⁺[autonomousTI f] V x_eq = 0 := by
   obtain ⟨S, hS, hV⟩ := hV_pos
-  -- a ball about `x_eq` within which, on `C`, `V` is positive definite and `D⁺[s] V < 0` off `x_eq`
+  -- a ball about `x_eq` within which, on `C`, `V` is positive definite and
+  -- `D⁺[autonomousTI f] V < 0` off `x_eq`
   obtain ⟨ε, hε, hεN⟩ := Metric.mem_nhdsWithin_iff.mp (inter_mem hS hV_neg)
   -- a trajectory `z` from `x_eq` on some `[0, T₁]`, in `D` up to time `T₂`
-  obtain ⟨T₁, hT₁, hex⟩ := exists_existenceTime_of_isCompact hF hD hf isCompact_singleton
+  obtain ⟨T₁, hT₁, hex⟩ := exists_existenceTime_of_isCompact hD hf isCompact_singleton
     (singleton_subset_iff.2 (hCD hx_eq))
-  obtain ⟨T₂, hT₂, hTD⟩ := exists_time_mapsTo_of_isCompact hF hD hf.continuousOn
+  obtain ⟨T₂, hT₂, hTD⟩ := exists_time_mapsTo_of_isCompact hD hf.continuousOn
     isCompact_singleton (singleton_subset_iff.2 (hCD hx_eq))
   obtain ⟨z, hz, hz₀⟩ := hex x_eq rfl
   -- and within `ε` of `x_eq` for times below `δ`
@@ -1383,7 +1381,7 @@ theorem diniDerivAlong_eq_zero_of_diniDerivAlong_neg
       intro t ht
       have h_sub : Icc t h₀ ⊆ Icc 0 T :=
         Icc_subset_Icc (hZ.1.1.trans ht.1.le) hh₀.2
-      refine (hzT.mono h_sub).antitoneOn_of_diniDerivAlong_nonpos hF hD hf
+      refine (hzT.mono h_sub).antitoneOn_of_diniDerivAlong_nonpos hD hf
         (S := (ball x_eq ε ∩ C) \ {x_eq}) (fun y hy => hCD hy.1.2)
         (hV.1.mono fun y hy => (hεN hy.1).1) (fun y hy => ((hεN hy.1).2 hy.2).le)
         (fun u hu => ⟨hz_ball (h_sub hu), fun h_eq => (not_le.2 (ht.1.trans_le hu.1))
@@ -1399,17 +1397,17 @@ theorem diniDerivAlong_eq_zero_of_diniDerivAlong_neg
       rw [← hV.2.1, ← mem_singleton_iff.mp hZ.2]
       exact ge_of_tendsto h_lim (eventually_of_mem (Ioc_mem_nhdsGT h_lt) h_le)
     exact (hV.2.2 _ (hεN (hz_ball hh₀)).1 hne).not_ge h_zero
-  -- so `V ∘ z` is constant near `0⁺`, and `D⁺[s] V x_eq = D⁺ (V ∘ z) 0 = 0`
-  rw [← hz₀, ← hzT.diniDerivRight_eq_diniDerivAlong hF hD hf ⟨le_rfl, hT⟩ (hz₀ ▸ hCD hx_eq)]
+  -- so `V ∘ z` is constant near `0⁺`, and `D⁺[autonomousTI f] V x_eq = D⁺ (V ∘ z) 0 = 0`
+  rw [← hz₀, ← hzT.diniDerivRight_eq_diniDerivAlong hD hf ⟨le_rfl, hT⟩ (hz₀ ▸ hCD hx_eq)]
   refine (diniDerivRight_congr ?_).trans (diniDerivRight_const (V (z 0)) 0)
   filter_upwards [Ioc_mem_nhdsGT hT] with h hh
   rw [zero_add, hz_eq h (Ioc_subset_Icc_self hh), hz₀]
 
 /-- **Lyapunov criteria via the upper Dini derivative: stability.**  Let `f` be locally Lipschitz
 on an open set `D` and `C ⊆ D` closed and forward invariant relative to `D`, with `x_eq ∈ C`.
-If `V` is positive definite on a neighbourhood of `x_eq` within `C` and `D⁺[s] V ≤ 0` near `x_eq`
-within `C`, then `x_eq` is stable relative to `C`.  Continuity of `V` near `x_eq` is part of
-positive definiteness.
+If `V` is positive definite on a neighbourhood of `x_eq` within `C` and
+`D⁺[autonomousTI f] V ≤ 0` near `x_eq` within `C`, then `x_eq` is stable relative to `C`.
+Continuity of `V` near `x_eq` is part of positive definiteness.
 
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 2.13. -/
 @[blueprint "ctds:cor:Lyapunov-Dini:stable"
@@ -1432,60 +1430,58 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
     $U = D$, gives uniform stability relative to $C$, hence stability
     (\cref{lem:continuousSystem-uniformlyStable-stableOn}). -/)]
 theorem stableOn_of_diniDerivAlong_nonpos
-    {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x)
+    {f : E → E}
     {D C : Set E}
     (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f)
     (hCD : C ⊆ D)
     (hC_closed : closure C ∩ D ⊆ C)
-    (hC : s.IsForwardInvariantWithin (fun _ => ()) D C)
+    (hC : (autonomousTI f).IsForwardInvariantWithin D C)
     {V : E → ℝ}
     {x_eq : E}
     (hx_eq : x_eq ∈ C)
     (hV_pos : ∃ S ∈ 𝓝[C] x_eq, IsPositiveDefiniteOn V x_eq S)
-    (hV_dec : ∀ᶠ x in 𝓝[C] x_eq, D⁺[s] V x ≤ 0) :
-    s.StableOn C x_eq := by
+    (hV_dec : ∀ᶠ x in 𝓝[C] x_eq, D⁺[autonomousTI f] V x ≤ 0) :
+    (autonomousTI f).StableOn C x_eq := by
   obtain ⟨S, hS, hV⟩ := hV_pos
   -- `N ⊆ S ∩ C`: a neighbourhood of `x_eq` within `C` on which both hypotheses hold
-  set N := S ∩ C ∩ {x | D⁺[s] V x ≤ 0}
+  set N := S ∩ C ∩ {x | D⁺[autonomousTI f] V x ≤ 0}
   have hN : N ∈ 𝓝[C] x_eq := inter_mem (inter_mem hS self_mem_nhdsWithin) hV_dec
   have hVN : IsPositiveDefiniteOn V x_eq N := hV.mono (inter_subset_left.trans inter_subset_left)
   -- `V` does not increase along trajectory segments in `N`
   refine (uniformlyStableOn_of_antitone (V := fun _ => V) hN (hD.mem_nhds (hCD hx_eq)) hC
     hC_closed hVN hVN (fun _ _ _ _ => le_rfl) (fun _ _ _ _ => le_rfl)
     fun t₀ _ t₁ x hx _ hxN => ?_).stableOn
-  exact hx.antitoneOn_of_diniDerivAlong_nonpos hF hD hf (S := N) (fun y hy => hCD hy.1.2) hVN.1
+  exact hx.antitoneOn_of_diniDerivAlong_nonpos hD hf (S := N) (fun y hy => hCD hy.1.2) hVN.1
     (fun y hy => hy.2) hxN
 
 omit [FiniteDimensional ℝ E] in
-/-- **`D⁺[s] V ≤ 0` wherever it is negative away from `x_eq`**: under the hypotheses of
-`diniDerivAlong_eq_zero_of_diniDerivAlong_neg`, `D⁺[s] V` vanishes at `x_eq`, so it is
+/-- **`D⁺[autonomousTI f] V ≤ 0` wherever it is negative away from `x_eq`**: under the hypotheses of
+`diniDerivAlong_eq_zero_of_diniDerivAlong_neg`, `D⁺[autonomousTI f] V` vanishes at `x_eq`, so it is
 nonpositive on every set `N` on which it is negative at the points other than `x_eq`. -/
 private lemma diniDerivAlong_nonpos_of_diniDerivAlong_neg
-    {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x)
+    {f : E → E}
     {D C : Set E}
     (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f)
     (hCD : C ⊆ D)
-    (hC : s.IsForwardInvariantWithin (fun _ => ()) D C)
+    (hC : (autonomousTI f).IsForwardInvariantWithin D C)
     {V : E → ℝ}
     {x_eq : E}
     (hx_eq : x_eq ∈ C)
     (hV_pos : ∃ S ∈ 𝓝[C] x_eq, IsPositiveDefiniteOn V x_eq S)
-    (hV_neg : ∀ᶠ x in 𝓝[C] x_eq, x ≠ x_eq → D⁺[s] V x < 0)
+    (hV_neg : ∀ᶠ x in 𝓝[C] x_eq, x ≠ x_eq → D⁺[autonomousTI f] V x < 0)
     {N : Set E}
-    (hN : ∀ y ∈ N, y ≠ x_eq → D⁺[s] V y < 0) :
-    ∀ y ∈ N, D⁺[s] V y ≤ 0 := by
+    (hN : ∀ y ∈ N, y ≠ x_eq → D⁺[autonomousTI f] V y < 0) :
+    ∀ y ∈ N, D⁺[autonomousTI f] V y ≤ 0 := by
   intro y hy
   rcases eq_or_ne y x_eq with rfl | hne
-  · exact (diniDerivAlong_eq_zero_of_diniDerivAlong_neg hF hD hf hCD hC hx_eq hV_pos hV_neg).le
+  · exact (diniDerivAlong_eq_zero_of_diniDerivAlong_neg hD hf hCD hC hx_eq hV_pos hV_neg).le
   · exact (hN y hy hne).le
 
 /-- **Lyapunov criteria via the upper Dini derivative: local asymptotic stability.**  As in
-`stableOn_of_diniDerivAlong_nonpos`, with `D⁺[s] V < 0` near `x_eq` within `C`, away from `x_eq`:
-then `x_eq` is locally asymptotically stable relative to `C`.
+`stableOn_of_diniDerivAlong_nonpos`, with `D⁺[autonomousTI f] V < 0` near `x_eq` within `C`, away
+from `x_eq`: then `x_eq` is locally asymptotically stable relative to `C`.
 
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 2.13. -/
 @[blueprint "ctds:cor:Lyapunov-Dini:las"
@@ -1509,42 +1505,42 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
     (\cref{lem:continuousSystem-exists-lt-of-diniDerivAlong-neg}).  Apply
     \cref{thm:continuousSystem-locallyAsymptoticallyStableOn-of-antitone-of-exists-lt}. -/)]
 theorem locallyAsymptoticallyStableOn_of_diniDerivAlong_neg
-    {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x)
+    {f : E → E}
     {D C : Set E}
     (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f)
     (hCD : C ⊆ D)
     (hC_closed : closure C ∩ D ⊆ C)
-    (hC : s.IsForwardInvariantWithin (fun _ => ()) D C)
+    (hC : (autonomousTI f).IsForwardInvariantWithin D C)
     {V : E → ℝ}
     {x_eq : E}
     (hx_eq : x_eq ∈ C)
     (hV_pos : ∃ S ∈ 𝓝[C] x_eq, IsPositiveDefiniteOn V x_eq S)
-    (hV_neg : ∀ᶠ x in 𝓝[C] x_eq, x ≠ x_eq → D⁺[s] V x < 0) :
-    s.LocallyAsymptoticallyStableOn C x_eq := by
+    (hV_neg : ∀ᶠ x in 𝓝[C] x_eq, x ≠ x_eq → D⁺[autonomousTI f] V x < 0) :
+    (autonomousTI f).LocallyAsymptoticallyStableOn C x_eq := by
   obtain ⟨S, hS, hV⟩ := hV_pos
   -- `N ⊆ S`: a neighbourhood of `x_eq` within `C` on which both hypotheses hold
-  set N := S ∩ {x | x ≠ x_eq → D⁺[s] V x < 0}
+  set N := S ∩ {x | x ≠ x_eq → D⁺[autonomousTI f] V x < 0}
   have hN : N ∈ 𝓝[C] x_eq := inter_mem hS hV_neg
   have hVN : IsPositiveDefiniteOn V x_eq N := hV.mono inter_subset_left
-  -- `D⁺[s] V ≤ 0` on `N`: it vanishes at `x_eq` and is negative elsewhere
-  have h_nonpos : ∀ y ∈ N, D⁺[s] V y ≤ 0 := diniDerivAlong_nonpos_of_diniDerivAlong_neg hF hD hf
-    hCD hC hx_eq ⟨S, hS, hV⟩ hV_neg fun y hy => hy.2
-  refine locallyAsymptoticallyStableOn_of_antitone_of_exists_lt hF hD hf hCD hC_closed hC hx_eq
-    hN hVN (fun t₁ x hx hxN => hx.antitoneOn_of_diniDerivAlong_nonpos hF hD hf (S := C ∩ N)
+  -- `D⁺[autonomousTI f] V ≤ 0` on `N`: it vanishes at `x_eq` and is negative elsewhere
+  have h_nonpos : ∀ y ∈ N, D⁺[autonomousTI f] V y ≤ 0 :=
+    diniDerivAlong_nonpos_of_diniDerivAlong_neg hD hf hCD hC hx_eq ⟨S, hS, hV⟩ hV_neg
+      fun y hy => hy.2
+  refine locallyAsymptoticallyStableOn_of_antitone_of_exists_lt hD hf hCD hC_closed hC hx_eq
+    hN hVN (fun t₁ x hx hxN => hx.antitoneOn_of_diniDerivAlong_nonpos hD hf (S := C ∩ N)
       (fun y hy => hCD hy.1) (hVN.1.mono inter_subset_right) (fun y hy => h_nonpos y hy.2) hxN)
     fun y hy hne => ?_
   -- `V` drops strictly from every other point of `C ∩ N`
-  obtain ⟨h, hh, h_lt⟩ := exists_lt_of_diniDerivAlong_neg hF hD hf (hCD hy.1) (hy.2.2 hne)
+  obtain ⟨h, hh, h_lt⟩ := exists_lt_of_diniDerivAlong_neg hD hf (hCD hy.1) (hy.2.2 hne)
   exact ⟨h, hh, fun x hx hx₀ _ => h_lt x hx hx₀⟩
 
 omit [FiniteDimensional ℝ E] in
 /-- **Lyapunov criteria via the upper Dini derivative: global asymptotic stability.**  Let `f` be
 locally Lipschitz on an open set `D` and `C ⊆ D` forward invariant relative to `D`, with
 `x_eq ∈ C`.  If `V` is positive definite on `C`, has compact sublevel sets within `C`, and
-`D⁺[s] V < 0` on `C` away from `x_eq`, then `x_eq` is globally asymptotically stable relative
-to `C`.  `C` need not be closed relative to `D`.
+`D⁺[autonomousTI f] V < 0` on `C` away from `x_eq`, then `x_eq` is globally asymptotically stable
+relative to `C`.  `C` need not be closed relative to `D`.
 
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 2.13. -/
 @[blueprint "ctds:cor:Lyapunov-Dini:gas"
@@ -1568,37 +1564,36 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
     (\cref{lem:continuousSystem-exists-lt-of-diniDerivAlong-neg}).  Apply
     \cref{thm:continuousSystem-globallyAsymptoticallyStableOn-of-antitone-of-exists-lt}. -/)]
 theorem globallyAsymptoticallyStableOn_of_diniDerivAlong_neg
-    {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x)
+    {f : E → E}
     {D C : Set E}
     (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f)
     (hCD : C ⊆ D)
-    (hC : s.IsForwardInvariantWithin (fun _ => ()) D C)
+    (hC : (autonomousTI f).IsForwardInvariantWithin D C)
     {V : E → ℝ}
     {x_eq : E}
     (hx_eq : x_eq ∈ C)
     (hV_pos : IsPositiveDefiniteOn V x_eq C)
     (hV_proper : HasCompactSublevelsOn V C)
-    (hV_neg : ∀ x ∈ C, x ≠ x_eq → D⁺[s] V x < 0) :
-    s.GloballyAsymptoticallyStableOn C x_eq := by
-  -- `D⁺[s] V ≤ 0` on `C`: it vanishes at `x_eq` and is negative elsewhere
-  have h_nonpos : ∀ y ∈ C, D⁺[s] V y ≤ 0 := diniDerivAlong_nonpos_of_diniDerivAlong_neg hF hD hf
-    hCD hC hx_eq ⟨C, self_mem_nhdsWithin, hV_pos⟩ (eventually_nhdsWithin_of_forall hV_neg) hV_neg
-  refine globallyAsymptoticallyStableOn_of_antitone_of_exists_lt hF hD hf hCD hC hx_eq hV_pos
-    hV_proper (fun t₁ x hx hxC => hx.antitoneOn_of_diniDerivAlong_nonpos hF hD hf hCD hV_pos.1
+    (hV_neg : ∀ x ∈ C, x ≠ x_eq → D⁺[autonomousTI f] V x < 0) :
+    (autonomousTI f).GloballyAsymptoticallyStableOn C x_eq := by
+  -- `D⁺[autonomousTI f] V ≤ 0` on `C`: it vanishes at `x_eq` and is negative elsewhere
+  have h_nonpos : ∀ y ∈ C, D⁺[autonomousTI f] V y ≤ 0 :=
+    diniDerivAlong_nonpos_of_diniDerivAlong_neg hD hf hCD hC hx_eq
+      ⟨C, self_mem_nhdsWithin, hV_pos⟩ (eventually_nhdsWithin_of_forall hV_neg) hV_neg
+  refine globallyAsymptoticallyStableOn_of_antitone_of_exists_lt hD hf hCD hC hx_eq hV_pos
+    hV_proper (fun t₁ x hx hxC => hx.antitoneOn_of_diniDerivAlong_nonpos hD hf hCD hV_pos.1
       h_nonpos hxC)
     fun y hy hne => ?_
   -- `V` drops strictly from every other point of `C`
-  obtain ⟨h, hh, h_lt⟩ := exists_lt_of_diniDerivAlong_neg hF hD hf (hCD hy) (hV_neg y hy hne)
+  obtain ⟨h, hh, h_lt⟩ := exists_lt_of_diniDerivAlong_neg hD hf (hCD hy) (hV_neg y hy hne)
   exact ⟨h, hh, fun x hx hx₀ _ => h_lt x hx hx₀⟩
 
 omit [FiniteDimensional ℝ E] in
 /-- **The Dini derivative along the flow is the Lie derivative** of a `V` that is `C¹` on the
-open set `D`: `D⁺[s] V x = DV(x) f(x)` at every `x ∈ D`. -/
+open set `D`: `D⁺[autonomousTI f] V x = DV(x) f(x)` at every `x ∈ D`. -/
 private lemma diniDerivAlong_eq_fderiv_of_contDiffOn
-    {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x)
+    {f : E → E}
     {D : Set E}
     (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f)
@@ -1606,8 +1601,8 @@ private lemma diniDerivAlong_eq_fderiv_of_contDiffOn
     (hV : ContDiffOn ℝ 1 V D)
     {x : E}
     (hx : x ∈ D) :
-    D⁺[s] V x = ((fderiv ℝ V x (f x) : ℝ) : EReal) :=
-  diniDerivAlong_eq_fderiv hF hD hf hx
+    D⁺[autonomousTI f] V x = ((fderiv ℝ V x (f x) : ℝ) : EReal) :=
+  diniDerivAlong_eq_fderiv hD hf hx
     ((hV.differentiableOn one_ne_zero).differentiableAt (hD.mem_nhds hx))
 
 /-- **Lyapunov criteria relative to an invariant state space: stability.**  Let `f` be locally
@@ -1637,25 +1632,24 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
     (\cref{ctds:sec:lyap-stab-criteria:dini-along-lie}); apply
     \cref{ctds:cor:Lyapunov-Dini:stable}. -/)]
 theorem stableOn_of_lyapunov
-    {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x)
+    {f : E → E}
     {D C : Set E}
     (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f)
     (hCD : C ⊆ D)
     (hC_closed : closure C ∩ D ⊆ C)
-    (hC : s.IsForwardInvariantWithin (fun _ => ()) D C)
+    (hC : (autonomousTI f).IsForwardInvariantWithin D C)
     {V : E → ℝ}
     {x_eq : E}
     (hx_eq : x_eq ∈ C)
     (hV : ContDiffOn ℝ 1 V D)
     (hV_pos : ∃ S ∈ 𝓝[C] x_eq, IsPositiveDefiniteOn V x_eq S)
     (hV_dec : ∀ᶠ x in 𝓝[C] x_eq, fderiv ℝ V x (f x) ≤ 0) :
-    s.StableOn C x_eq := by
+    (autonomousTI f).StableOn C x_eq := by
   -- On `C ⊆ D` the Dini derivative along the flow is the Lie derivative `DV(x) f(x)`.
-  refine stableOn_of_diniDerivAlong_nonpos hF hD hf hCD hC_closed hC hx_eq hV_pos ?_
+  refine stableOn_of_diniDerivAlong_nonpos hD hf hCD hC_closed hC hx_eq hV_pos ?_
   filter_upwards [hV_dec, self_mem_nhdsWithin] with x hx hxC
-  rw [diniDerivAlong_eq_fderiv_of_contDiffOn hF hD hf hV (hCD hxC)]
+  rw [diniDerivAlong_eq_fderiv_of_contDiffOn hD hf hV (hCD hxC)]
   exact_mod_cast hx
 
 /-- **Lyapunov criteria relative to an invariant state space: local asymptotic stability.**  As
@@ -1682,26 +1676,25 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
     (\cref{ctds:sec:lyap-stab-criteria:dini-along-lie}); apply
     \cref{ctds:cor:Lyapunov-Dini:las}. -/)]
 theorem locallyAsymptoticallyStableOn_of_lyapunov
-    {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x)
+    {f : E → E}
     {D C : Set E}
     (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f)
     (hCD : C ⊆ D)
     (hC_closed : closure C ∩ D ⊆ C)
-    (hC : s.IsForwardInvariantWithin (fun _ => ()) D C)
+    (hC : (autonomousTI f).IsForwardInvariantWithin D C)
     {V : E → ℝ}
     {x_eq : E}
     (hx_eq : x_eq ∈ C)
     (hV : ContDiffOn ℝ 1 V D)
     (hV_pos : ∃ S ∈ 𝓝[C] x_eq, IsPositiveDefiniteOn V x_eq S)
     (hV_neg : ∀ᶠ x in 𝓝[C] x_eq, x ≠ x_eq → fderiv ℝ V x (f x) < 0) :
-    s.LocallyAsymptoticallyStableOn C x_eq := by
+    (autonomousTI f).LocallyAsymptoticallyStableOn C x_eq := by
   -- On `C ⊆ D` the Dini derivative along the flow is the Lie derivative `DV(x) f(x)`.
-  refine locallyAsymptoticallyStableOn_of_diniDerivAlong_neg hF hD hf hCD hC_closed hC hx_eq
+  refine locallyAsymptoticallyStableOn_of_diniDerivAlong_neg hD hf hCD hC_closed hC hx_eq
     hV_pos ?_
   filter_upwards [hV_neg, self_mem_nhdsWithin] with x hx hxC hne
-  rw [diniDerivAlong_eq_fderiv_of_contDiffOn hF hD hf hV (hCD hxC)]
+  rw [diniDerivAlong_eq_fderiv_of_contDiffOn hD hf hV (hCD hxC)]
   exact_mod_cast hx hne
 
 omit [FiniteDimensional ℝ E] in
@@ -1734,13 +1727,12 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
     (\cref{ctds:sec:lyap-stab-criteria:dini-along-lie}); apply
     \cref{ctds:cor:Lyapunov-Dini:gas}. -/)]
 theorem globallyAsymptoticallyStableOn_of_lyapunov
-    {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x)
+    {f : E → E}
     {D C : Set E}
     (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f)
     (hCD : C ⊆ D)
-    (hC : s.IsForwardInvariantWithin (fun _ => ()) D C)
+    (hC : (autonomousTI f).IsForwardInvariantWithin D C)
     {V : E → ℝ}
     {x_eq : E}
     (hx_eq : x_eq ∈ C)
@@ -1748,11 +1740,11 @@ theorem globallyAsymptoticallyStableOn_of_lyapunov
     (hV_pos : IsPositiveDefiniteOn V x_eq C)
     (hV_neg : ∀ x ∈ C, x ≠ x_eq → fderiv ℝ V x (f x) < 0)
     (hV_proper : HasCompactSublevelsOn V C) :
-    s.GloballyAsymptoticallyStableOn C x_eq := by
+    (autonomousTI f).GloballyAsymptoticallyStableOn C x_eq := by
   -- On `C ⊆ D` the Dini derivative along the flow is the Lie derivative `DV(x) f(x)`.
-  refine globallyAsymptoticallyStableOn_of_diniDerivAlong_neg hF hD hf hCD hC hx_eq hV_pos
+  refine globallyAsymptoticallyStableOn_of_diniDerivAlong_neg hD hf hCD hC hx_eq hV_pos
     hV_proper fun x hxC hne => ?_
-  rw [diniDerivAlong_eq_fderiv_of_contDiffOn hF hD hf hV (hCD hxC)]
+  rw [diniDerivAlong_eq_fderiv_of_contDiffOn hD hf hV (hCD hxC)]
   exact_mod_cast hV_neg x hxC hne
 
 /-- **Lyapunov Stability Criteria: stability.**  For `ẋ = f(x)`, a `C¹` weak Lyapunov function
@@ -1782,14 +1774,13 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 2.
     $W_1 = W_2 = V$ on $S$, gives uniform stability, hence stability
     (\cref{lem:continuousSystem-uniformlyStable-stable}). -/)]
 theorem stable_of_lyapunov
-    {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x)
+    {f : E → E}
     {V : E → ℝ}
     {x_eq : E}
     (hV : ContDiff ℝ 1 V)
     (hV_pos : ∃ S ∈ 𝓝 x_eq, IsPositiveDefiniteOn V x_eq S)
     (hV_dec : ∀ᶠ x in 𝓝 x_eq, fderiv ℝ V x (f x) ≤ 0) :
-    s.Stable x_eq := by
+    (autonomousTI f).Stable x_eq := by
   obtain ⟨S, hS, hV_posS⟩ := hV_pos
   -- `N`: a neighbourhood of `x_eq` on which (L1) and (L2) hold
   set N := S ∩ {x | fderiv ℝ V x (f x) ≤ 0}
@@ -1802,7 +1793,7 @@ theorem stable_of_lyapunov
     (fun _ _ _ _ => le_rfl) fun t₀ _ t₁ x hx _ hxN => ?_)
   exact hx.antitoneOn_of_fderiv_nonpos hV.locallyLipschitz.locallyLipschitzOn
     (fun t _ => mem_univ (x t)) (.of_forall fun t _ => hV.differentiable one_ne_zero (x t))
-    (.of_forall fun t ht => by simpa [hF] using (hxN t (Ioo_subset_Icc_self ht)).2)
+    (.of_forall fun t ht => by simpa using (hxN t (Ioo_subset_Icc_self ht)).2)
 
 /-- **Lyapunov Stability Criteria: local asymptotic stability.**  For `ẋ = f(x)` with `f` locally
 Lipschitz, a `C¹` local Lyapunov function `V` — positive definite on a neighbourhood of `x_eq`,
@@ -1828,17 +1819,16 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 2.
     Theorem~2.7. -/)
   (proof := /-- \cref{ctds:cor:Lyapunov-invariant-set:las} with $C = D = E$. -/)]
 theorem locallyAsymptoticallyStable_of_lyapunov
-    {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x)
+    {f : E → E}
     (hf : LocallyLipschitz f)
     {V : E → ℝ}
     {x_eq : E}
     (hV : ContDiff ℝ 1 V)
     (hV_pos : ∃ S ∈ 𝓝 x_eq, IsPositiveDefiniteOn V x_eq S)
     (hV_neg : ∀ᶠ x in 𝓝 x_eq, x ≠ x_eq → fderiv ℝ V x (f x) < 0) :
-    s.LocallyAsymptoticallyStable x_eq := by
+    (autonomousTI f).LocallyAsymptoticallyStable x_eq := by
   -- `C = D = E` in the relative criterion.
-  exact locallyAsymptoticallyStableOn_of_lyapunov hF isOpen_univ hf.locallyLipschitzOn
+  exact locallyAsymptoticallyStableOn_of_lyapunov isOpen_univ hf.locallyLipschitzOn
     (subset_univ _) (subset_univ _) (fun _ _ _ _ _ _ t _ => mem_univ t) (mem_univ x_eq)
     hV.contDiffOn (by simpa only [nhdsWithin_univ] using hV_pos)
     (by simpa only [nhdsWithin_univ] using hV_neg)
@@ -1868,8 +1858,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 2.
     Theorem~2.7. -/)
   (proof := /-- \cref{ctds:cor:Lyapunov-invariant-set:gas} with $C = D = E$. -/)]
 theorem globallyAsymptoticallyStable_of_lyapunov
-    {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x)
+    {f : E → E}
     (hf : LocallyLipschitz f)
     {V : E → ℝ}
     {x_eq : E}
@@ -1877,9 +1866,9 @@ theorem globallyAsymptoticallyStable_of_lyapunov
     (hV_pos : IsPositiveDefiniteOn V x_eq univ)
     (hV_neg : ∀ x, x ≠ x_eq → fderiv ℝ V x (f x) < 0)
     (hV_proper : HasCompactSublevelsOn V univ) :
-    s.GloballyAsymptoticallyStable x_eq := by
+    (autonomousTI f).GloballyAsymptoticallyStable x_eq := by
   -- `C = D = E` in the relative criterion.
-  exact globallyAsymptoticallyStableOn_of_lyapunov hF isOpen_univ hf.locallyLipschitzOn
+  exact globallyAsymptoticallyStableOn_of_lyapunov isOpen_univ hf.locallyLipschitzOn
     (subset_univ _) (fun _ _ _ _ _ _ t _ => mem_univ t) (mem_univ x_eq) hV.contDiffOn hV_pos
     (fun x _ hx => hV_neg x hx) hV_proper
 
@@ -1913,13 +1902,12 @@ equation (2.6). -/
     with values in $C$ has $V(x(1)) \le e^{-c} V(y) < V(y)$, as $V(y) > 0$.  Apply
     \cref{thm:continuousSystem-globallyAsymptoticallyStableOn-of-antitone-of-exists-lt}. -/)]
 theorem globallyAsymptoticallyStableOn_of_exponential_decrease_of_locallyLipschitzOn
-    {s : ContinuousSystem E Unit Y} {f : E → E}
-    (hF : ∀ t x, s.F t x () = f x)
+    {f : E → E}
     {D C : Set E}
     (hD : IsOpen D)
     (hf : LocallyLipschitzOn D f)
     (hCD : C ⊆ D)
-    (hC : s.IsForwardInvariantWithin (fun _ => ()) D C)
+    (hC : (autonomousTI f).IsForwardInvariantWithin D C)
     {V : E → ℝ}
     {x_eq : E}
     (hx_eq : x_eq ∈ C)
@@ -1927,11 +1915,11 @@ theorem globallyAsymptoticallyStableOn_of_exponential_decrease_of_locallyLipschi
     (hV_proper : HasCompactSublevelsOn V C)
     {c : ℝ}
     (hc : 0 < c)
-    (hV_exp : ∀ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn (fun _ => ()) x (Icc 0 t₁) →
+    (hV_exp : ∀ (t₁ : ℝ) (x : ℝ → E), (autonomousTI f).IsTrajectoryOn x (Icc 0 t₁) →
       MapsTo x (Icc 0 t₁) C →
         ∀ t ∈ Icc 0 t₁, ∀ σ ∈ Icc 0 t, V (x t) ≤ Real.exp (-c * (t - σ)) * V (x σ)) :
-    s.GloballyAsymptoticallyStableOn C x_eq := by
-  refine globallyAsymptoticallyStableOn_of_antitone_of_exists_lt hF hD hf hCD hC hx_eq hV_pos
+    (autonomousTI f).GloballyAsymptoticallyStableOn C x_eq := by
+  refine globallyAsymptoticallyStableOn_of_antitone_of_exists_lt hD hf hCD hC hx_eq hV_pos
     hV_proper ?_ ?_
   · -- `V ≥ 0` on `C` and `e^{-c(t - σ)} ≤ 1`: `V` does not increase along segments in `C`
     intro t₁ x hx hxC σ hσ t ht hσt
@@ -1982,10 +1970,10 @@ stable relative to `C`.  No vector field, Lipschitz or continuity hypothesis is 
     $\{x \in C : V(x) \le b\}$ of the stability part, inside the $\varepsilon$-ball; so
     $x(t) \to x_{\mathrm{eq}}$. -/)]
 theorem globallyAsymptoticallyStableOn_of_exponential_decrease_of_isForwardCompleteOn
-    {s : ContinuousSystem E Unit Y}
+    {s : ContinuousSystem E Unit}
     {C : Set E}
-    (hC : s.IsForwardInvariant (fun _ => ()) C)
-    (hcomplete : ∀ t₀, 0 ≤ t₀ → s.IsForwardCompleteOn (fun _ => ()) t₀ C)
+    (hC : s.IsForwardInvariant C)
+    (hcomplete : ∀ t₀, 0 ≤ t₀ → s.IsForwardCompleteOn t₀ C)
     {V : E → ℝ}
     {x_eq : E}
     (hx_eq : x_eq ∈ C)
@@ -1994,12 +1982,12 @@ theorem globallyAsymptoticallyStableOn_of_exponential_decrease_of_isForwardCompl
     {c : ℝ}
     (hc : 0 < c)
     (hV_exp : ∀ (t₀ t₁ : ℝ) (x : ℝ → E), 0 ≤ t₀ →
-      s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → MapsTo x (Icc t₀ t₁) C →
+      s.IsTrajectoryOn x (Icc t₀ t₁) → MapsTo x (Icc t₀ t₁) C →
         ∀ t ∈ Icc t₀ t₁, ∀ σ ∈ Icc t₀ t, V (x t) ≤ Real.exp (-c * (t - σ)) * V (x σ)) :
     s.GloballyAsymptoticallyStableOn C x_eq := by
   -- Along a trajectory segment from `C` at `t₀ ≥ 0`, the trajectory stays in `C` and `V` decays.
   have h_decay : ∀ t₀, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-      s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → x t₀ ∈ C →
+      s.IsTrajectoryOn x (Icc t₀ t₁) → x t₀ ∈ C →
         ∀ t ∈ Icc t₀ t₁, x t ∈ C ∧ V (x t) ≤ Real.exp (-c * (t - t₀)) * V (x t₀) :=
     fun t₀ ht₀ t₁ x hx hx₀ t ht => ⟨hC t₀ t₁ x hx hx₀ t ht,
       hV_exp t₀ t₁ x ht₀ hx (fun τ hτ => hC t₀ t₁ x hx hx₀ τ hτ) t ht t₀ ⟨le_rfl, ht.1⟩⟩

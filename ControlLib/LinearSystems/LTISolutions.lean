@@ -28,9 +28,9 @@ for piecewise-continuous inputs, the output response, change of basis and the in
 similarity, and sampled-data systems with a zero-order hold.
 
 The results about solutions are stated for an LTI system `sys : ContinuousLTI`, whose solutions on
-`[t₀, ∞)` are its trajectories (`ContinuousLTI.IsTrajectoryOn`). For a piecewise-continuous input
-these are the continuous functions that satisfy the state equation wherever the input is continuous
-(`ContinuousLTI.isTrajectoryOn_of_hasDerivWithinAt`,
+`[t₀, ∞)` under an input `u` are the trajectories of `sys.forcedBy u`. For a piecewise-continuous
+input these are the continuous functions that satisfy the state equation wherever the input is
+continuous (`ContinuousLTI.isTrajectoryOn_of_hasDerivWithinAt`,
 `ContinuousLTI.IsTrajectoryOn.hasDerivWithinAt`).
 -/
 
@@ -715,7 +715,7 @@ piecewise-continuous `u` and `T ≥ 0` it is the state at time `T` of the trajec
     \]
     the integral being oriented ($\int_0^T = -\int_T^0$ for $T < 0$). For $u$ piecewise
     continuous on $[0, \infty)$ (\cref{def:isPiecewiseContinuous}) and $T \ge 0$ it is the value
-    at $T$ of the unique trajectory (\cref{def:continuousLTV-isTrajectoryOn}) of
+    at $T$ of the unique trajectory (\cref{def:continuousLTV-forcedBy}) of
     $\dot x = Ax + Bu$ with $x(0) = x_0$ (\cref{thm:isTrajectoryOn-finalState},
     \cref{thm:eq-finalState-of-isTrajectoryOn}).
 
@@ -836,7 +836,7 @@ converse is `ContinuousLTI.IsTrajectoryOn.hasDerivWithinAt`. -/
     \]
     (a right derivative at $t = t_0$) at every $t \ge t_0$ at which the restriction of $u$ to
     $[t_0, \infty)$ is continuous. Then $x$ is a trajectory
-    (\cref{def:continuousLTV-isTrajectoryOn}) of the LTI system (\cref{def:continuousLTI}) on
+    (\cref{def:continuousLTV-forcedBy}) of the LTI system (\cref{def:continuousLTI}) on
     $[t_0, \infty)$ under $u$. -/)
   (proof := /-- The discontinuities of $u$ are countably many
     (\cref{lem:isPiecewiseContinuous-countable-discontinuities}) and $Ax + Bu$ is integrable on
@@ -847,11 +847,16 @@ theorem ContinuousLTI.isTrajectoryOn_of_hasDerivWithinAt {Y : Type*} [Fintype Y]
     (hu : IsPiecewiseContinuous t₀ u) (hx : ContinuousOn x (Set.Ici t₀))
     (hd : ∀ t, t₀ ≤ t → ContinuousWithinAt u (Set.Ici t₀) t →
       HasDerivWithinAt x (sys.A *ᵥ x t + sys.B *ᵥ u t) (Set.Ici t₀) t) :
-    sys.IsTrajectoryOn u x (Set.Ici t₀) := by
+    (sys.forcedBy u).IsTrajectoryOn x (Set.Ici t₀) := by
+  have h_field : ∀ t, (sys.forcedBy u).vectorField t (x t) = sys.A *ᵥ x t + sys.B *ᵥ u t :=
+    fun t => by simp only [ContinuousLTV.vectorField_apply, ContinuousLTI.toLTV_A,
+      ContinuousLTI.toLTV_B, Matrix.toCLM_apply]
   refine ContinuousSystem.isTrajectoryOn_of_hasDerivWithinAt_off_countable
-    hu.countable_discontinuities hx (fun t ht => hd t ht.1 ?_) fun a b hab hI => ?_
-  · exact by_contra fun h => ht.2 ⟨ht.1, h⟩
-  · have ha := hI (Set.left_mem_Icc.2 hab)
+    hu.countable_discontinuities hx (fun t ht => ?_) fun a b hab hI => ?_
+  · rw [h_field]
+    exact hd t ht.1 (by_contra fun h => ht.2 ⟨ht.1, h⟩)
+  · simp only [h_field]
+    have ha := hI (Set.left_mem_Icc.2 hab)
     have hb := hI (Set.right_mem_Icc.2 hab)
     have hAx := (hx.mono (Set.ordConnected_Ici.uIcc_subset ha hb)).intervalIntegrable (μ := volume)
     exact (intervalIntegrable_mulVec continuous_const hAx).add
@@ -865,7 +870,7 @@ continuous on the interval `I`, then `x` is a trajectory of an LTI system on `I`
   (title := "Trajectories of an LTI system for a continuous input")
   (latexEnv := "lemma")
   (statement := /-- Let $u$ be continuous on an interval $I$. Then $x$ is a trajectory
-    (\cref{def:continuousLTV-isTrajectoryOn}) of an LTI system (\cref{def:continuousLTI}) on $I$
+    (\cref{def:continuousLTV-forcedBy}) of an LTI system (\cref{def:continuousLTI}) on $I$
     under $u$ if and only if it is differentiable within $I$ with $\dot x(t) = Ax(t) + Bu(t)$ for
     every $t \in I$. -/)
   (proof := /-- \cref{thm:continuousLTV-isTrajectoryOn-iff-isIntegralCurveOn} with constant $A$
@@ -873,9 +878,12 @@ continuous on the interval `I`, then `x` is a trajectory of an LTI system on `I`
 theorem ContinuousLTI.isTrajectoryOn_iff_hasDerivWithinAt {Y : Type*} [Fintype Y] [DecidableEq ι]
     [DecidableEq κ] {sys : ContinuousLTI κ ι Y ℝ} {u : ℝ → ι → ℝ} {x : ℝ → κ → ℝ} {I : Set ℝ}
     (hu : ContinuousOn u I) (hI : I.OrdConnected) :
-    sys.IsTrajectoryOn u x I ↔ ∀ t ∈ I, HasDerivWithinAt x (sys.A *ᵥ x t + sys.B *ᵥ u t) I t :=
-  ContinuousLTV.isTrajectoryOn_iff_isIntegralCurveOn continuousOn_const
-    (sys.B.toCLM.continuous.comp_continuousOn hu) hI
+    (sys.forcedBy u).IsTrajectoryOn x I ↔
+      ∀ t ∈ I, HasDerivWithinAt x (sys.A *ᵥ x t + sys.B *ᵥ u t) I t := by
+  rw [ContinuousLTV.isTrajectoryOn_iff_isIntegralCurveOn (s := sys.toLTV) continuousOn_const
+    (sys.B.toCLM.continuous.comp_continuousOn hu) hI]
+  simp only [IsIntegralCurveOn, ContinuousLTV.vectorField_apply, ContinuousLTI.toLTV_A,
+    ContinuousLTI.toLTV_B, Matrix.toCLM_apply]
 
 /-- Helper (no book label, l07:thm:forced): `τ ↦ M(τ)u(τ)`, `M` continuous and `u` piecewise
 continuous, is interval integrable on every interval in `[t₀, ∞)`. -/
@@ -1627,7 +1635,7 @@ lemma sampledB_mulVec (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin 
 `[a, b)` and `x` is a trajectory of `sys` on `[t₀, ∞)` with `t₀ ≤ a < b`. -/
 theorem sampled_step {Y : Type*} [Fintype Y] {sys : ContinuousLTI (Fin n) (Fin m) Y ℝ} {t₀ a b : ℝ}
     (ha0 : t₀ ≤ a) (hab : a < b) {u : ℝ → Fin m → ℝ} {x : ℝ → Fin n → ℝ}
-    (hx : sys.IsTrajectoryOn u x (Set.Ici t₀)) (hhold : ∀ s, a ≤ s → s < b → u s = u a) :
+    (hx : (sys.forcedBy u).IsTrajectoryOn x (Set.Ici t₀)) (hhold : ∀ s, a ≤ s → s < b → u s = u a) :
     x b = NormedSpace.exp ((b - a) • sys.A) *ᵥ x a + sampledB sys.A sys.B (b - a) *ᵥ u a := by
   calc x b
     _ = NormedSpace.exp ((b - a) • sys.A) *ᵥ x a +
@@ -2876,7 +2884,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \[
     x(t) = e^{At}x_0 + \int_0^t e^{A(t-\tau)}Bu(\tau)\,d\tau
     \]
-    (\cref{def:finalState}) is a trajectory (\cref{def:continuousLTV-isTrajectoryOn}) of the
+    (\cref{def:finalState}) is a trajectory (\cref{def:continuousLTV-forcedBy}) of the
     system on $[0, \infty)$. In particular $x$ is continuous on $[0, \infty)$ and
     $\dot x(t) = Ax(t) + Bu(t)$ at every $t \ge 0$ at which $u$ is continuous
     (\cref{lem:continuousLTI-isTrajectoryOn-hasDerivWithinAt}).
@@ -2896,7 +2904,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 theorem isTrajectoryOn_finalState {Y : Type*} [Fintype Y] [DecidableEq ι]
     (sys : ContinuousLTI (Fin n) ι Y ℝ) (x₀ : Fin n → ℝ) {u : ℝ → ι → ℝ}
     (hu : IsPiecewiseContinuous 0 u) :
-    sys.IsTrajectoryOn u (fun t => finalState sys.A sys.B t x₀ u) (Set.Ici 0) := by
+    (sys.forcedBy u).IsTrajectoryOn (fun t => finalState sys.A sys.B t x₀ u) (Set.Ici 0) := by
   simpa [finalState] using
     sys.isTrajectoryOn Set.ordConnected_Ici hu.locallyIntegrableOn Set.self_mem_Ici x₀
 
@@ -2933,7 +2941,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 (1st ed.), Theorem 7.3. -/
 @[blueprint "thm:eq-finalState-of-isTrajectoryOn"
   (title := "Variation of constants: uniqueness")
-  (statement := /-- If $x$ is a trajectory (\cref{def:continuousLTV-isTrajectoryOn}) of an LTI
+  (statement := /-- If $x$ is a trajectory (\cref{def:continuousLTV-forcedBy}) of an LTI
     system (\cref{def:continuousLTI}) on $[0, \infty)$ under $u$ with $x(0) = x_0$, then
     \[
     x(t) = e^{At}x_0 + \int_0^t e^{A(t-\tau)}Bu(\tau)\,d\tau \qquad \text{for all } t \ge 0
@@ -2948,7 +2956,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     the formula (\cref{lem:forcedResponse-timeInvariant}); take the time $0$. -/)]
 theorem eq_finalState_of_isTrajectoryOn {Y : Type*} [Fintype Y] [DecidableEq ι]
     {sys : ContinuousLTI (Fin n) ι Y ℝ} {x₀ : Fin n → ℝ} {u : ℝ → ι → ℝ} {x : ℝ → Fin n → ℝ}
-    (hx : sys.IsTrajectoryOn u x (Set.Ici 0)) (hx₀ : x 0 = x₀) :
+    (hx : (sys.forcedBy u).IsTrajectoryOn x (Set.Ici 0)) (hx₀ : x 0 = x₀) :
     ∀ t, 0 ≤ t → x t = finalState sys.A sys.B t x₀ u := by
   intro t ht
   have h := ContinuousLTV.eq_forcedResponse_of_isTrajectoryOn _ Set.ordConnected_Ici
@@ -2965,7 +2973,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 (1st ed.), Theorem 7.4. -/
 @[blueprint "thm:continuousLTI-outputMap-eq-of-isTrajectoryOn"
   (title := "Output response of a continuous-time LTI system")
-  (statement := /-- Let $x$ be a trajectory (\cref{def:continuousLTV-isTrajectoryOn}) of an LTI
+  (statement := /-- Let $x$ be a trajectory (\cref{def:continuousLTV-forcedBy}) of an LTI
     system (\cref{def:continuousLTI}) under $u$ on an interval $I$, and let $t_0, t \in I$.  Then
     the output $y(t) = Cx(t) + Du(t)$ is
     \[
@@ -2983,7 +2991,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     (\cref{lem:continuousLTV-isTrajectoryOn-intervalIntegrable-input}). -/)]
 theorem ContinuousLTI.outputMap_eq_of_isTrajectoryOn {Y : Type*} [Fintype Y] [DecidableEq ι]
     [DecidableEq κ] {sys : ContinuousLTI κ ι Y ℝ} {u : ℝ → ι → ℝ} {x : ℝ → κ → ℝ} {I : Set ℝ}
-    (hI : I.OrdConnected) (hx : sys.IsTrajectoryOn u x I) {t₀ t : ℝ} (ht₀ : t₀ ∈ I) (ht : t ∈ I) :
+    (hI : I.OrdConnected) (hx : (sys.forcedBy u).IsTrajectoryOn x I) {t₀ t : ℝ} (ht₀ : t₀ ∈ I)
+    (ht : t ∈ I) :
     sys.outputMap u t (x t) = sys.C *ᵥ (NormedSpace.exp ((t - t₀) • sys.A) *ᵥ x t₀) +
       (∫ τ in t₀..t, sys.C *ᵥ (NormedSpace.exp ((t - τ) • sys.A) *ᵥ (sys.B *ᵥ u τ))) +
         sys.D *ᵥ u t := by
@@ -3447,9 +3456,9 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 @[blueprint "thm:continuousLTI-isTrajectory-sampled"
   (title := "Sampled-data system: the state")
   (statement := /-- Let $T > 0$, let $u$ be generated by a zero-order hold with sampling period $T$
-    (\cref{def:isZOH}), and let $x$ be a trajectory (\cref{def:continuousLTV-isTrajectoryOn}) of an
+    (\cref{def:isZOH}), and let $x$ be a trajectory (\cref{def:continuousLTV-forcedBy}) of an
     LTI system (\cref{def:continuousLTI}) under $u$ on $[0, \infty)$. Then the sequence
-    $k \mapsto x(kT)$ is a trajectory (\cref{def:discreteLTV-isTrajectory}), under the input
+    $k \mapsto x(kT)$ is a trajectory (\cref{def:discreteLTV-forcedBy}), under the input
     $k \mapsto u(kT)$, of the sampled-data system (\cref{def:continuousLTI-sampled}), that is,
     \[
     x\bigl((k+1)T\bigr) = A_d\,x(kT) + B_d\,u(kT), \qquad k = 0, 1, 2, \dots
@@ -3469,8 +3478,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $x\bigl((k+1)T\bigr) = A_d\,x(kT) + B_d\,u(kT)$. -/)]
 theorem ContinuousLTI.isTrajectory_sampled {Y : Type*} [Fintype Y]
     {sys : ContinuousLTI (Fin n) (Fin m) Y ℝ} {T : ℝ} (hT : 0 < T) {u : ℝ → Fin m → ℝ}
-    (hu : IsZOH T u) {x : ℝ → Fin n → ℝ} (hx : sys.IsTrajectoryOn u x (Set.Ici 0)) :
-    (sys.sampled T).IsTrajectory (fun k : ℕ => u (k * T)) fun k : ℕ => x (k * T) := by
+    (hu : IsZOH T u) {x : ℝ → Fin n → ℝ} (hx : (sys.forcedBy u).IsTrajectoryOn x (Set.Ici 0)) :
+    ((sys.sampled T).forcedBy fun k : ℕ => u (k * T)).IsTrajectory fun k : ℕ => x (k * T) := by
   intro k
   have h_lt : (k : ℝ) * T < (k + 1) * T := by nlinarith
   have h := sampled_step (by positivity) h_lt hx (hu k)

@@ -34,8 +34,8 @@ time this is the fixed-point flow `ẋ = T(x) - x`; in discrete time the average
 
 ## Continuous time
 
-* `ContinuousSystem.fixedPointFlow T` — the fixed-point flow `ẋ = T(x) - x` of a map `T`, an
-  input-free time-invariant system.
+* `ContinuousSystem.fixedPointFlow T` — the fixed-point flow `ẋ = T(x) - x` of a map `T`, a
+  time-invariant system with no controls.
 * `ContinuousSystem.isFixedPt_iff_fixedPointFlow_vectorField_eq_zero` — its equilibria are the
   fixed points of `T`.
 * `RegularPairing.oneSidedLipschitz_fixedPointFlow_le` — its vector field `F = T - id` has
@@ -79,7 +79,8 @@ trajectory `x` on `[0, ∞)`:
 * `norm_one_sub_smul_add_smul_sq` — the convex-combination identity
   `‖(1 - α) u + α v‖² = (1 - α) ‖u‖² + α ‖v‖² - α (1 - α) ‖u - v‖²` in a real inner product space.
 * `DiscreteSystem.averagedIteration T α` — the averaged (Krasnosel'skii–Mann) iteration
-  `x⁺ = (1 - α) x + α T(x)` with relaxation parameter `α`, an input-free time-invariant system.
+  `x⁺ = (1 - α) x + α T(x)` with relaxation parameter `α`, a time-invariant system with no
+  controls.
 
 ### Convergence of the averaged iteration of a nonexpansive map
 
@@ -153,16 +154,49 @@ section FixedPointFlow
 
 variable {E : Type*} [NormedAddCommGroup E]
 
-/-- **The fixed-point flow** of a map `T : E → E`: the input-free time-invariant system
+/-- **The fixed-point flow** of a map `T : E → E`: the time-invariant system with no controls
 `ẋ = T(x) - x`, whose vector field is the fixed-point vector field `T - id`. -/
 @[blueprint "def:continuousSystem-fixedPointFlow"
   (title := "Fixed-point flow")
   (statement := /-- The \emph{fixed-point flow} of a map $T : E \to E$ is the time-invariant
-    continuous-time system without input (\cref{def:continuousSystem-timeInvariant})
+    continuous-time system with no controls (\cref{def:continuousSystem-autonomousTI})
     \[ \dot x = T(x) - x, \]
     whose vector field is the \emph{fixed-point vector field} $T - \mathrm{id}$. -/)]
-def fixedPointFlow (T : E → E) : ContinuousSystem E Unit Unit :=
-  timeInvariant (fun x _ => T x - x) (fun _ _ => ())
+def fixedPointFlow (T : E → E) : ContinuousSystem E Unit :=
+  autonomousTI fun x => T x - x
+
+/-- The fixed-point flow of `T` is the time-invariant system with no controls `ẋ = T(x) - x`. -/
+@[blueprint "lem:continuousSystem-fixedPointFlow-eq-autonomousTI"
+  (title := "The fixed-point flow as a time-invariant system")
+  (latexEnv := "lemma")
+  (statement := /-- The fixed-point flow of $T : E \to E$
+    (\cref{def:continuousSystem-fixedPointFlow}) is the system $\dot x = f(x)$
+    (\cref{def:continuousSystem-autonomousTI}) with $f(x) = T(x) - x$. -/)]
+lemma fixedPointFlow_eq_autonomousTI (T : E → E) :
+    fixedPointFlow T = autonomousTI fun x => T x - x :=
+  rfl
+
+/-- The right-hand side of the fixed-point flow of `T` is `T(x) - x`, at every time. -/
+@[simp, blueprint "lem:continuousSystem-fixedPointFlow-F"
+  (title := "Right-hand side of the fixed-point flow")
+  (latexEnv := "lemma")
+  (statement := /-- The right-hand side $F$ of the fixed-point flow of $T : E \to E$
+    (\cref{def:continuousSystem-fixedPointFlow}) is $F(t, x) = T(x) - x$ for all $t$ and
+    $x$. -/)]
+lemma fixedPointFlow_F (T : E → E) (t : ℝ) (x : E) (v : Unit) :
+    (fixedPointFlow T).F t x v = T x - x := by
+  rw [fixedPointFlow_eq_autonomousTI, autonomousTI_F]
+
+/-- The vector field of the fixed-point flow of `T` is `T - id`, at every time. -/
+@[simp, blueprint "lem:continuousSystem-fixedPointFlow-vectorField"
+  (title := "Vector field of the fixed-point flow")
+  (latexEnv := "lemma")
+  (statement := /-- At every time, the vector field (\cref{def:continuousSystem-vectorField}) of
+    the fixed-point flow of $T : E \to E$ (\cref{def:continuousSystem-fixedPointFlow}) is
+    $x \mapsto T(x) - x$. -/)]
+lemma fixedPointFlow_vectorField (T : E → E) (t : ℝ) :
+    (fixedPointFlow T).vectorField t = fun x => T x - x := by
+  rw [fixedPointFlow_eq_autonomousTI, vectorField_autonomousTI]
 
 /-- **Fixed points are equilibria**: `T x = x` iff the vector field of the fixed-point flow
 vanishes at `x`.
@@ -178,10 +212,9 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
     Exercise~E5.15~(i). -/)
   (proof := /-- $F(x) = T(x) - x$ vanishes exactly when $T(x) = x$. -/)]
-theorem isFixedPt_iff_fixedPointFlow_vectorField_eq_zero {T : E → E} {u : ℝ → Unit} {t : ℝ}
-    {x : E} :
-    IsFixedPt T x ↔ (fixedPointFlow T).vectorField u t x = 0 := by
-  exact sub_eq_zero.symm
+theorem isFixedPt_iff_fixedPointFlow_vectorField_eq_zero {T : E → E} {t : ℝ} {x : E} :
+    IsFixedPt T x ↔ (fixedPointFlow T).vectorField t x = 0 := by
+  rw [IsFixedPt, vectorField_apply, fixedPointFlow_F, sub_eq_zero]
 
 end FixedPointFlow
 
@@ -190,7 +223,7 @@ end ContinuousSystem
 section OneSidedLipschitz
 
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] {C : Set E} {T : E → E}
-  {u : ℝ → Unit} {t : ℝ}
+  {t : ℝ}
 
 /-- **The fixed-point flow of a Lipschitz map**: the vector field `F = T - id` of the
 fixed-point flow has `osL(F) ≤ -(1 - Lip(T))` on `C`, for every regular pairing.
@@ -213,7 +246,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
     $\operatorname{osL}(T) \le \operatorname{Lip}(T)$ (\cref{ctds:eq:osLip:product}), which gives
     the bound; on a smaller set $\operatorname{osL}(F) = -\infty$. -/)]
 theorem RegularPairing.oneSidedLipschitz_fixedPointFlow_le (p : RegularPairing E) :
-    p.oneSidedLipschitz C ((ContinuousSystem.fixedPointFlow T).vectorField u t) ≤
+    p.oneSidedLipschitz C ((ContinuousSystem.fixedPointFlow T).vectorField t) ≤
       -(1 - ((Lip T on C : ℝ≥0∞) : EReal)) := by
   rcases C.subsingleton_or_nontrivial with hC | hC
   · -- fewer than two points: `osL(F) = -∞`
@@ -225,9 +258,9 @@ theorem RegularPairing.oneSidedLipschitz_fixedPointFlow_le (p : RegularPairing E
   have hK : ((Lip T on C : ℝ≥0∞) : EReal) = ((K : ℝ) : EReal) := by
     rw [← ENNReal.coe_toNNReal hL]; rfl
   -- `F = T + (-1) id`: the translation property, then `osL(T) ≤ Lip(T)`
-  have hF : (ContinuousSystem.fixedPointFlow T).vectorField u t =
+  have hF : (ContinuousSystem.fixedPointFlow T).vectorField t =
       fun x => T x + (-1 : ℝ) • x := by
-    ext x; simp [ContinuousSystem.fixedPointFlow, sub_eq_add_neg]
+    ext x; simp [sub_eq_add_neg]
   rw [hF, p.oneSidedLipschitz_add_smul_id, hK]
   calc p.oneSidedLipschitz C T + ((-1 : ℝ) : EReal)
       ≤ ((K : ℝ) : EReal) + ((-1 : ℝ) : EReal) :=
@@ -306,9 +339,9 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     satisfies $\operatorname{osL}(F) \le -(1 - \operatorname{Lip}(T)) \le 0$ on $C$
     (\cref{ctds:ex:discrete-to-continuous-contraction:ii}, for the pairing of the norm), since
     $\operatorname{Lip}(T) \le 1$ on $C$. -/)]
-theorem isInfinitesimallyContractingOn_fixedPointFlow {C : Set E} {u : ℝ → Unit}
+theorem isInfinitesimallyContractingOn_fixedPointFlow {C : Set E}
     (hT : LipschitzOnWith 1 T C) :
-    (fixedPointFlow T).IsInfinitesimallyContractingOn u C 0 := by
+    (fixedPointFlow T).IsInfinitesimallyContractingOn C 0 := by
   refine .of_forall fun t => ?_
   -- `Lip(T) = K ≤ 1` on `C`
   obtain ⟨K, hK, hK1⟩ : ∃ K : NNReal, Lip T on C = K ∧ K ≤ 1 := by
@@ -327,10 +360,27 @@ omit [CompleteSpace E] in
 private lemma oneSidedLipschitz_sub_id_nonpos (hT : LipschitzWith 1 T) :
     osL (fun x => T x - x) on univ ≤ 0 := by
   -- the fixed-point flow is infinitesimally nonexpansive: read off the bound at one time
-  obtain ⟨t, ht⟩ := (isInfinitesimallyContractingOn_fixedPointFlow (u := fun _ => ())
-    (C := univ) hT.lipschitzOnWith).exists
-  have ht' : osL (fun x => T x - x) on univ ≤ ((-0 : ℝ) : EReal) := ht
-  simpa using ht'
+  obtain ⟨t, ht⟩ := (isInfinitesimallyContractingOn_fixedPointFlow (C := univ)
+    hT.lipschitzOnWith).exists
+  rw [fixedPointFlow_vectorField] at ht
+  simpa using ht
+
+/-- Trajectories of the fixed-point flow of a continuous `T` are classical solutions of
+`ẋ = T(x) - x`. -/
+private lemma IsTrajectoryOn.hasDerivWithinAt_fixedPointFlow {x : ℝ → E} {I : Set ℝ}
+    (hx : (fixedPointFlow T).IsTrajectoryOn x I)
+    (hT : Continuous fun y => T y - y)
+    (hI : I.OrdConnected) :
+    ∀ t ∈ I, HasDerivWithinAt x (T (x t) - x t) I t := by
+  intro t ht
+  have hF : Continuous (uncurry (fixedPointFlow T).vectorField) := by
+    have h : uncurry (fixedPointFlow T).vectorField = fun q : ℝ × E => T q.2 - q.2 := by
+      ext ⟨t, y⟩
+      simp
+    rw [h]
+    exact Continuous.comp (g := fun y => T y - y) hT continuous_snd
+  have h := (isTrajectoryOn_iff_isIntegralCurveOn_of_continuous hF hI).1 hx t ht
+  rwa [vectorField_apply, fixedPointFlow_F] at h
 
 /-- **The distance to the fixed points is a weak Lyapunov function**: for a nonexpansive `T`
 with a fixed point, the distance `infDist x (fixedPoints T)` to the fixed-point set is a weak
@@ -359,13 +409,13 @@ theorem isWeakLyapunovFunctionOn_fixedPointFlow_infDist
       (fixedPoints T) univ := by
   obtain ⟨p, hp⟩ := hE
   -- the distance to the equilibrium set `{z | T z - z = 0} = E_T`, with `C = E`
-  have h := isWeakLyapunovFunctionOn_infDist_of_oneSidedLipschitz_nonpos (s := fixedPointFlow T)
-    (F := fun x => T x - x) (fun _ _ => rfl) (hT.continuous.sub continuous_id).continuousOn
+  have h := isWeakLyapunovFunctionOn_infDist_of_oneSidedLipschitz_nonpos
+    (F := fun x => T x - x) (hT.continuous.sub continuous_id).continuousOn
     (oneSidedLipschitz_sub_id_nonpos hT) (mem_univ p) (sub_eq_zero.2 hp)
   have hset : {z ∈ univ | T z - z = 0} = fixedPoints T := by
     ext z
     simp [sub_eq_zero, IsFixedPt]
-  rwa [hset] at h
+  rwa [hset, ← fixedPointFlow_eq_autonomousTI T] at h
 
 /-- **The residual is a weak Lyapunov function**: for a nonexpansive `T`, the residual
 `‖T x - x‖` is a weak Lyapunov function for `fixedPoints T` for the fixed-point flow.
@@ -392,8 +442,9 @@ theorem isWeakLyapunovFunctionOn_fixedPointFlow_norm_apply_sub
   · ext z
     simp [sub_eq_zero, IsFixedPt]
   · -- the speed `‖F(x)‖` of the fixed-point flow, with `F = T - id`, does not increase
+    rw [fixedPointFlow_eq_autonomousTI] at hx
     exact IsTrajectoryOn.antitoneOn_norm_apply_of_oneSidedLipschitz_nonpos
-      (F := fun x => T x - x) (fun _ _ => rfl) (hT.continuous.sub continuous_id).continuousOn
+      (F := fun x => T x - x) (hT.continuous.sub continuous_id).continuousOn
       (oneSidedLipschitz_sub_id_nonpos hT) hx hxC
 
 end Nonexpansive
@@ -410,10 +461,12 @@ variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [CompleteS
 private lemma IsTrajectoryOn.antitoneOn_norm_sub_of_mem_fixedPoints {x : ℝ → E} {p : E}
     (hT : LipschitzWith 1 T)
     (hp : p ∈ fixedPoints T)
-    (hx : (fixedPointFlow T).IsTrajectoryOn (fun _ => ()) x (Ici 0)) :
-    AntitoneOn (fun t => ‖x t - p‖) (Ici 0) := fun _ ha b hb hab =>
-  IsTrajectoryOn.antitoneOn_norm_sub_of_oneSidedLipschitz_nonpos (F := fun x => T x - x)
-    (t₁ := b) (fun _ _ => rfl) (oneSidedLipschitz_sub_id_nonpos hT) (mem_univ p)
+    (hx : (fixedPointFlow T).IsTrajectoryOn x (Ici 0)) :
+    AntitoneOn (fun t => ‖x t - p‖) (Ici 0) := by
+  intro _ ha b hb hab
+  rw [fixedPointFlow_eq_autonomousTI] at hx
+  exact IsTrajectoryOn.antitoneOn_norm_sub_of_oneSidedLipschitz_nonpos (F := fun x => T x - x)
+    (t₁ := b) (oneSidedLipschitz_sub_id_nonpos hT) (mem_univ p)
     (sub_eq_zero.2 hp) (hx.mono Icc_subset_Ici_self) (mapsTo_univ _ _) ⟨ha, hab⟩ ⟨hb, le_rfl⟩ hab
 
 /-- Along a trajectory of the fixed-point flow of a nonexpansive `T` on `[0, ∞)` that does not
@@ -421,7 +474,7 @@ start at a fixed point, `∫ₐᵇ ‖T(x(u)) - x(u)‖² du > 0` for `0 ≤ a <
 time, the trajectory never reaches a fixed point. -/
 private lemma IsTrajectoryOn.integral_norm_apply_sub_sq_pos {x : ℝ → E} {a b : ℝ}
     (hT : LipschitzWith 1 T)
-    (hx : (fixedPointFlow T).IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (fixedPointFlow T).IsTrajectoryOn x (Ici 0))
     (hx₀ : x 0 ∉ fixedPoints T)
     (ha : 0 ≤ a)
     (hab : a < b) :
@@ -433,8 +486,7 @@ private lemma IsTrajectoryOn.integral_norm_apply_sub_sq_pos {x : ℝ → E} {a b
       |>.intervalIntegrable_of_Icc hab.le) (fun r hr => pow_pos (norm_pos_iff.2 fun hxr => ?_) 2)
     hab
   -- if `x(r)` is a fixed point, then `x` agrees on `[0, r]` with the constant trajectory at it
-  have hcurve := (isTrajectoryOn_iff_isIntegralCurveOn_of_continuous (s := fixedPointFlow T)
-    (u := fun _ => ()) (by exact hTc.comp continuous_snd) ordConnected_Ici).1 hx
+  have hcurve := hx.hasDerivWithinAt_fixedPointFlow hTc ordConnected_Ici
   have heq : EqOn x (fun _ => x r) (Icc 0 r) :=
     ODE_solution_unique_of_mem_Icc_left (v := fun _ y => T y - y) (s := fun _ => univ)
       (fun _ _ => (hT.sub LipschitzWith.id).lipschitzOnWith) (hxc.mono Icc_subset_Ici_self)
@@ -472,14 +524,13 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), equation (
 theorem IsTrajectoryOn.norm_sub_sq_add_integral_le {p : E} {s t : ℝ}
     (hT : LipschitzWith 1 T)
     (hp : p ∈ fixedPoints T)
-    (hx : (fixedPointFlow T).IsTrajectoryOn (fun _ => ()) x (Icc s t))
+    (hx : (fixedPointFlow T).IsTrajectoryOn x (Icc s t))
     (hst : s ≤ t) :
     ‖x t - p‖ ^ 2 + ∫ u in s..t, ‖T (x u) - x u‖ ^ 2 ≤ ‖x s - p‖ ^ 2 := by
   -- `x` is a classical solution on `[s, t]`, as the field `T - id` is continuous
   have hTc : Continuous fun y => T y - y := hT.continuous.sub continuous_id
   have hxc : ContinuousOn x (Icc s t) := hx.continuousOn ordConnected_Icc
-  have hcurve := (isTrajectoryOn_iff_isIntegralCurveOn_of_continuous (s := fixedPointFlow T)
-    (u := fun _ => ()) (by exact hTc.comp continuous_snd) ordConnected_Icc).1 hx
+  have hcurve := hx.hasDerivWithinAt_fixedPointFlow hTc ordConnected_Icc
   have hint : ∀ g : E → ℝ, Continuous g →
       IntervalIntegrable (fun u => g (x u)) MeasureTheory.volume s t :=
     fun g hg => (hg.comp_continuousOn hxc).intervalIntegrable_of_Icc hst
@@ -532,7 +583,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), proof of T
 theorem IsTrajectoryOn.infDist_sq_add_integral_le {s t : ℝ}
     (hT : LipschitzWith 1 T)
     (hE : (fixedPoints T).Nonempty)
-    (hx : (fixedPointFlow T).IsTrajectoryOn (fun _ => ()) x (Icc s t))
+    (hx : (fixedPointFlow T).IsTrajectoryOn x (Icc s t))
     (hst : s ≤ t) :
     infDist (x t) (fixedPoints T) ^ 2 + ∫ u in s..t, ‖T (x u) - x u‖ ^ 2 ≤
       infDist (x s) (fixedPoints T) ^ 2 := by
@@ -575,7 +626,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
 theorem IsTrajectoryOn.strictAntiOn_norm_sub_of_mem_fixedPoints {p : E}
     (hT : LipschitzWith 1 T)
     (hp : p ∈ fixedPoints T)
-    (hx : (fixedPointFlow T).IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (fixedPointFlow T).IsTrajectoryOn x (Ici 0))
     (hx₀ : x 0 ∉ fixedPoints T) :
     StrictAntiOn (fun t => ‖x t - p‖) (Ici 0) := by
   intro a ha b hb hab
@@ -613,7 +664,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
 theorem IsTrajectoryOn.norm_apply_sub_le_two_mul_infDist_div_sqrt {t : ℝ}
     (hT : LipschitzWith 1 T)
     (hE : (fixedPoints T).Nonempty)
-    (hx : (fixedPointFlow T).IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (fixedPointFlow T).IsTrajectoryOn x (Ici 0))
     (ht : 0 ≤ t) :
     ‖T (x t) - x t‖ ≤ 2 * infDist (x 0) (fixedPoints T) / √(1 + 4 * t) := by
   have hx₀t := hx.mono (Icc_subset_Ici_self : Icc 0 t ⊆ Ici 0)
@@ -665,7 +716,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
 theorem IsTrajectoryOn.tendsto_norm_apply_sub
     (hT : LipschitzWith 1 T)
     (hE : (fixedPoints T).Nonempty)
-    (hx : (fixedPointFlow T).IsTrajectoryOn (fun _ => ()) x (Ici 0)) :
+    (hx : (fixedPointFlow T).IsTrajectoryOn x (Ici 0)) :
     Tendsto (fun t => ‖T (x t) - x t‖) atTop (𝓝 0) := by
   -- squeeze between `0` and `2 V_{E_T}(x(0)) / √(1 + 4t) → 0`
   have hlim : Tendsto (fun t : ℝ => 2 * infDist (x 0) (fixedPoints T) / √(1 + 4 * t)) atTop
@@ -700,7 +751,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
 theorem IsTrajectoryOn.strictAntiOn_infDist_fixedPoints
     (hT : LipschitzWith 1 T)
     (hE : (fixedPoints T).Nonempty)
-    (hx : (fixedPointFlow T).IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (fixedPointFlow T).IsTrajectoryOn x (Ici 0))
     (hx₀ : x 0 ∉ fixedPoints T) :
     StrictAntiOn (fun t => infDist (x t) (fixedPoints T)) (Ici 0) := by
   intro a ha b hb hab
@@ -744,7 +795,7 @@ theorem IsTrajectoryOn.infDist_fixedPoints_le_exp {K : Set E} {σ t : ℝ}
     (hT : LipschitzWith 1 T)
     (hσ : 0 ≤ σ)
     (hbound : ∀ y ∈ K, σ * infDist y (fixedPoints T) ≤ ‖T y - y‖)
-    (hx : (fixedPointFlow T).IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (fixedPointFlow T).IsTrajectoryOn x (Ici 0))
     (hxK : MapsTo x (Ici 0) K)
     (ht : 0 ≤ t) :
     infDist (x t) (fixedPoints T) ≤ Real.exp (-σ ^ 2 * t / 2) * infDist (x 0) (fixedPoints T) := by
@@ -809,7 +860,7 @@ theorem IsTrajectoryOn.norm_sub_le_two_mul_exp {K : Set E} {σ t : ℝ} {xinf : 
     (hE : (fixedPoints T).Nonempty)
     (hσ : 0 ≤ σ)
     (hbound : ∀ y ∈ K, σ * infDist y (fixedPoints T) ≤ ‖T y - y‖)
-    (hx : (fixedPointFlow T).IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (fixedPointFlow T).IsTrajectoryOn x (Ici 0))
     (hxK : MapsTo x (Ici 0) K)
     (hlim : Tendsto x atTop (𝓝 xinf))
     (ht : 0 ≤ t) :
@@ -857,7 +908,7 @@ theorem IsTrajectoryOn.norm_apply_sub_le_two_mul_exp {K : Set E} {σ t : ℝ}
     (hE : (fixedPoints T).Nonempty)
     (hσ : 0 ≤ σ)
     (hbound : ∀ y ∈ K, σ * infDist y (fixedPoints T) ≤ ‖T y - y‖)
-    (hx : (fixedPointFlow T).IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (fixedPointFlow T).IsTrajectoryOn x (Ici 0))
     (hxK : MapsTo x (Ici 0) K)
     (ht : 0 ≤ t) :
     ‖T (x t) - x t‖ ≤ 2 * Real.exp (-σ ^ 2 * t / 2) * infDist (x 0) (fixedPoints T) := by
@@ -904,7 +955,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
 theorem IsTrajectoryOn.exists_mem_fixedPoints_tendsto
     (hT : LipschitzWith 1 T)
     (hE : (fixedPoints T).Nonempty)
-    (hx : (fixedPointFlow T).IsTrajectoryOn (fun _ => ()) x (Ici 0)) :
+    (hx : (fixedPointFlow T).IsTrajectoryOn x (Ici 0)) :
     ∃ xinf ∈ fixedPoints T, Tendsto x atTop (𝓝 xinf) := by
   obtain ⟨p, hp⟩ := hE
   -- `x` is bounded, as `‖x(t) - p‖` does not increase, so it has an ω-limit point `q`
@@ -947,7 +998,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     $0 \le V_{E_T}(x(t)) \le \|x(t) - x^{\infty}\| \to 0$. -/)]
 theorem IsTrajectoryOn.tendsto_infDist_fixedPoints
     (hT : LipschitzWith 1 T)
-    (hx : (fixedPointFlow T).IsTrajectoryOn (fun _ => ()) x (Ici 0)) :
+    (hx : (fixedPointFlow T).IsTrajectoryOn x (Ici 0)) :
     Tendsto (fun t => infDist (x t) (fixedPoints T)) atTop (𝓝 0) := by
   rcases (fixedPoints T).eq_empty_or_nonempty with hE | hE
   · simp [hE]
@@ -1003,23 +1054,60 @@ section AveragedIteration
 
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
 
-/-- **The averaged iteration** of a map `T : E → E` with relaxation parameter `α`: the input-free
-time-invariant system `x⁺ = (1 - α) x + α T(x)`, whose next-state map is the averaged map
-`T_α = (1 - α) id + α T`.
+/-- **The averaged iteration** of a map `T : E → E` with relaxation parameter `α`: the
+time-invariant system with no controls `x⁺ = (1 - α) x + α T(x)`, whose next-state map is the
+averaged map `T_α = (1 - α) id + α T`.
 
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), equation (6.40). -/
 @[blueprint "ctds:eq:averaged-weak-iteration"
   (title := "Averaged iteration")
   (statement := /-- Let $T : E \to E$ and $\alpha \in \mathbb{R}$, the \emph{relaxation
     parameter}.  The \emph{averaged map} is $T_\alpha = (1 - \alpha)\,\mathrm{id} + \alpha T$, and
-    the \emph{averaged iteration} is the time-invariant discrete-time system without input
-    (\cref{def:discreteSystem-timeInvariant})
+    the \emph{averaged iteration} is the time-invariant discrete-time system with no
+    controls (\cref{def:discreteSystem-autonomousTI})
     \[ x(k+1) = T_\alpha\bigl(x(k)\bigr) = (1 - \alpha)\, x(k) + \alpha\, T\bigl(x(k)\bigr). \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
     equation~(6.40). -/)]
-def averagedIteration (T : E → E) (α : ℝ) : DiscreteSystem E Unit Unit :=
-  timeInvariant (fun x _ => (1 - α) • x + α • T x) (fun _ _ => ())
+def averagedIteration (T : E → E) (α : ℝ) : DiscreteSystem E Unit :=
+  autonomousTI fun x => (1 - α) • x + α • T x
+
+/-- The averaged iteration of `T` is the time-invariant system with no controls
+`x⁺ = (1 - α) x + α T(x)`. -/
+@[blueprint "lem:discreteSystem-averagedIteration-eq-autonomousTI"
+  (title := "The averaged iteration as a time-invariant system")
+  (latexEnv := "lemma")
+  (statement := /-- The averaged iteration of $T : E \to E$ with relaxation parameter $\alpha$
+    (\cref{ctds:eq:averaged-weak-iteration}) is the system $x^{+} = f(x)$
+    (\cref{def:discreteSystem-autonomousTI}) with $f(x) = (1 - \alpha) x + \alpha T(x)$. -/)]
+lemma averagedIteration_eq_autonomousTI (T : E → E) (α : ℝ) :
+    averagedIteration T α = autonomousTI fun x => (1 - α) • x + α • T x :=
+  rfl
+
+/-- The right-hand side of the averaged iteration of `T` is `(1 - α) x + α T(x)`, at every
+time. -/
+@[simp, blueprint "lem:discreteSystem-averagedIteration-F"
+  (title := "Right-hand side of the averaged iteration")
+  (latexEnv := "lemma")
+  (statement := /-- The right-hand side $F$ of the averaged iteration of $T : E \to E$ with
+    relaxation parameter $\alpha$ (\cref{ctds:eq:averaged-weak-iteration}) is
+    $F(k, x) = (1 - \alpha) x + \alpha T(x)$ for all $k$ and $x$. -/)]
+lemma averagedIteration_F (T : E → E) (α : ℝ) (k : ℕ) (x : E) (v : Unit) :
+    (averagedIteration T α).F k x v = (1 - α) • x + α • T x := by
+  rw [averagedIteration_eq_autonomousTI, autonomousTI_F]
+
+/-- The next-state map of the averaged iteration of `T` is the averaged map `(1 - α) id + α T`, at
+every time. -/
+@[simp, blueprint "lem:discreteSystem-averagedIteration-vectorField"
+  (title := "Next-state map of the averaged iteration")
+  (latexEnv := "lemma")
+  (statement := /-- At every time, the next-state map (\cref{def:discreteSystem-vectorField}) of
+    the averaged iteration of $T : E \to E$ with relaxation parameter $\alpha$
+    (\cref{ctds:eq:averaged-weak-iteration}) is the averaged map
+    $x \mapsto (1 - \alpha) x + \alpha T(x)$. -/)]
+lemma averagedIteration_vectorField (T : E → E) (α : ℝ) (k : ℕ) :
+    (averagedIteration T α).vectorField k = fun x => (1 - α) • x + α • T x := by
+  rw [averagedIteration_eq_autonomousTI, vectorField_autonomousTI]
 
 end AveragedIteration
 
@@ -1029,19 +1117,25 @@ variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] {T : E → E} {�
   {x : ℕ → E}
 
 /-- The averaged map moves a point by `α` times the residual: `T_α(y) - y = α (T(y) - y)`. -/
-private lemma averagedIteration_vectorField_sub (u : ℕ → Unit) (k : ℕ) (y : E) :
-    (averagedIteration T α).vectorField u k y - y = α • (T y - y) := by
-  simp only [averagedIteration, vectorField_apply, timeInvariant_F]
+private lemma averagedIteration_vectorField_sub (k : ℕ) (y : E) :
+    (averagedIteration T α).vectorField k y - y = α • (T y - y) := by
+  simp only [vectorField_apply, averagedIteration_F]
   module
+
+/-- The averaged iteration is the time-invariant system of its own next-state map (read at time
+`0`). -/
+private lemma averagedIteration_eq_autonomousTI_vectorField (T : E → E) (α : ℝ) :
+    averagedIteration T α = autonomousTI ((averagedIteration T α).vectorField 0) := by
+  rw [averagedIteration_vectorField, averagedIteration_eq_autonomousTI]
 
 /-- For `α = 0` the averaged iteration is `x⁺ = x`: every function of the state is constant, hence
 nonincreasing, along a trajectory segment. -/
 private lemma antitoneOn_of_averagedIteration_zero {V : E → ℝ} {k₀ k₁ : ℕ}
-    (hx : (averagedIteration T 0).IsTrajectoryOn (fun _ => ()) x (Ico k₀ k₁)) :
+    (hx : (averagedIteration T 0).IsTrajectoryOn x (Ico k₀ k₁)) :
     AntitoneOn (fun k => V (x k)) (Icc k₀ k₁) := by
   refine antitoneOn_of_add_one_le ordConnected_Icc fun k _ hk hk' => ?_
   rw [hx k ⟨hk.1, hk'.2⟩]
-  simp [averagedIteration]
+  simp
 
 /-- **The averaged iteration of a nonexpansive map is nonexpansive**: if `T` is nonexpansive on
 `C` and `0 ≤ α ≤ 1`, the averaged iteration `x⁺ = (1 - α) x + α T(x)` is contracting with factor
@@ -1065,16 +1159,15 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
       \le \|x - y\|. \]
     So the next-state map has Lipschitz constant at most $1$ on $C$
     (\cref{lem:lipschitzConstant-le-iff}). -/)]
-theorem isContractingOn_averagedIteration {C : Set E} {u : ℕ → Unit}
+theorem isContractingOn_averagedIteration {C : Set E}
     (hT : LipschitzOnWith 1 T C)
     (hα₀ : 0 ≤ α)
     (hα₁ : α ≤ 1) :
-    (averagedIteration T α).IsContractingOn u C 1 := by
+    (averagedIteration T α).IsContractingOn C 1 := by
   refine fun k => lipschitzConstant_le_iff.2 (LipschitzOnWith.of_dist_le_mul fun y hy z hz => ?_)
   -- `‖T_α(y) - T_α(z)‖ ≤ (1 - α) ‖y - z‖ + α ‖T(y) - T(z)‖ ≤ ‖y - z‖`
   have hTyz : ‖T y - T z‖ ≤ ‖y - z‖ := by simpa using hT.norm_sub_le hy hz
-  simp only [averagedIteration, vectorField_apply, timeInvariant_F, dist_eq_norm, NNReal.coe_one,
-    one_mul]
+  simp only [vectorField_apply, averagedIteration_F, dist_eq_norm, NNReal.coe_one, one_mul]
   calc ‖(1 - α) • y + α • T y - ((1 - α) • z + α • T z)‖
       = ‖(1 - α) • (y - z) + α • (T y - T z)‖ := by congr 1; module
     _ ≤ (1 - α) * ‖y - z‖ + α * ‖T y - T z‖ := by
@@ -1098,9 +1191,9 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     Theorem~6.18~(i). -/)
   (proof := /-- $T_\alpha(x) - x = \alpha \bigl(T(x) - x\bigr)$, which vanishes exactly when
     $T(x) = x$, since $\alpha \neq 0$. -/)]
-theorem fixedPoints_averagedIteration_vectorField {u : ℕ → Unit} {k : ℕ}
+theorem fixedPoints_averagedIteration_vectorField {k : ℕ}
     (hα : α ≠ 0) :
-    fixedPoints ((averagedIteration T α).vectorField u k) = fixedPoints T := by
+    fixedPoints ((averagedIteration T α).vectorField k) = fixedPoints T := by
   -- `T_α(y) - y = α (T(y) - y)` vanishes exactly when `T(y) = y`
   ext y
   rw [mem_fixedPoints, mem_fixedPoints, IsFixedPt, IsFixedPt, ← sub_eq_zero,
@@ -1124,7 +1217,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     take norms, with $\alpha \ge 0$. -/)]
 theorem IsTrajectory.norm_succ_sub_eq
     (hα₀ : 0 ≤ α)
-    (hx : (averagedIteration T α).IsTrajectory (fun _ => ()) x)
+    (hx : (averagedIteration T α).IsTrajectory x)
     (k : ℕ) :
     ‖x (k + 1) - x k‖ = α * ‖T (x k) - x k‖ := by
   rw [hx k, averagedIteration_vectorField_sub, norm_smul, Real.norm_of_nonneg hα₀]
@@ -1153,15 +1246,17 @@ theorem IsTrajectory.antitone_norm_sub_of_mem_fixedPoints {p : E}
     (hp : p ∈ fixedPoints T)
     (hα₀ : 0 ≤ α)
     (hα₁ : α ≤ 1)
-    (hx : (averagedIteration T α).IsTrajectory (fun _ => ()) x) :
+    (hx : (averagedIteration T α).IsTrajectory x) :
     Antitone (fun k => ‖x k - p‖) := by
   intro a b hab
   -- the averaged map `T_α` is nonexpansive and fixes `p`: the error to `p` does not increase on
   -- `[a, b]`
+  have hx' := hx.isTrajectoryOn (Ico a b)
+  rw [averagedIteration_eq_autonomousTI_vectorField] at hx'
   refine IsTrajectoryOn.antitoneOn_norm_sub_of_lipschitzOnWith
-    (T := (averagedIteration T α).vectorField (fun _ => ()) 0) (C := univ) (fun _ _ => rfl)
+    (T := (averagedIteration T α).vectorField 0) (C := univ)
     (lipschitzConstant_le_iff.1 (isContractingOn_averagedIteration hT.lipschitzOnWith hα₀ hα₁ 0))
-    (mem_univ p) ?_ (hx.isTrajectoryOn _) (mapsTo_univ _ _) ⟨le_rfl, hab⟩ ⟨hab, le_rfl⟩ hab
+    (mem_univ p) ?_ hx' (mapsTo_univ _ _) ⟨le_rfl, hab⟩ ⟨hab, le_rfl⟩ hab
   rw [IsFixedPt, ← sub_eq_zero, averagedIteration_vectorField_sub, hp.eq, sub_self, smul_zero]
 
 /-- **The distance to the fixed points is a weak Lyapunov function**: for a nonexpansive `T`
@@ -1200,16 +1295,16 @@ theorem isWeakLyapunovFunctionOn_averagedIteration_infDist
   have hpos : ∀ β : ℝ, 0 < β → β ≤ 1 → (averagedIteration T β).IsWeakLyapunovFunctionOn
       (fun x => infDist x (fixedPoints T)) (fixedPoints T) univ := by
     intro β hβ₀ hβ₁
-    have hfix : {z ∈ univ | IsFixedPt ((averagedIteration T β).vectorField (fun _ => ()) 0) z} =
+    have hfix : {z ∈ univ | IsFixedPt ((averagedIteration T β).vectorField 0) z} =
         fixedPoints T := by
       rw [sep_univ]
       exact fixedPoints_averagedIteration_vectorField hβ₀.ne'
-    have h := isWeakLyapunovFunctionOn_infDist_of_lipschitzOnWith (s := averagedIteration T β)
-      (T := (averagedIteration T β).vectorField (fun _ => ()) 0) (C := univ) (fun _ _ => rfl)
+    have h := isWeakLyapunovFunctionOn_infDist_of_lipschitzOnWith
+      (T := (averagedIteration T β).vectorField 0) (C := univ)
       (lipschitzConstant_le_iff.1 (isContractingOn_averagedIteration hT.lipschitzOnWith hβ₀.le
         hβ₁ 0)) (mem_univ p)
       (show p ∈ fixedPoints _ by rw [fixedPoints_averagedIteration_vectorField hβ₀.ne']; exact hp)
-    rwa [hfix] at h
+    rwa [hfix, ← averagedIteration_eq_autonomousTI_vectorField] at h
   rcases hα₀.eq_or_lt with rfl | hα
   · -- `α = 0`: trajectory segments are constant; the rest is as for `α = 1`
     have h1 := hpos 1 one_pos le_rfl
@@ -1251,8 +1346,9 @@ theorem isWeakLyapunovFunctionOn_averagedIteration_norm_apply_sub
     exact antitoneOn_of_averagedIteration_zero (V := fun y => ‖T y - y‖) hx
   -- the residual `‖T_α(x) - x‖ = α ‖T(x) - x‖` of the nonexpansive averaged map does not increase
   intro a ha b hb hab
+  rw [averagedIteration_eq_autonomousTI_vectorField] at hx
   have h := IsTrajectoryOn.antitoneOn_norm_apply_sub_of_lipschitzOnWith
-    (T := (averagedIteration T α).vectorField (fun _ => ()) 0) (C := univ) (fun _ _ => rfl)
+    (T := (averagedIteration T α).vectorField 0) (C := univ)
     (lipschitzConstant_le_iff.1 (isContractingOn_averagedIteration hT.lipschitzOnWith hα₀ hα₁ 0))
     hx (mapsTo_univ _ _) ha hb hab
   simp only [averagedIteration_vectorField_sub, norm_smul, Real.norm_of_nonneg hα₀] at h
@@ -1295,13 +1391,13 @@ theorem IsTrajectory.norm_sub_sq_add_mul_sq_le {p : E}
     (hT : LipschitzWith 1 T)
     (hp : p ∈ fixedPoints T)
     (hα₀ : 0 ≤ α)
-    (hx : (averagedIteration T α).IsTrajectory (fun _ => ()) x)
+    (hx : (averagedIteration T α).IsTrajectory x)
     (k : ℕ) :
     ‖x (k + 1) - p‖ ^ 2 + α * (1 - α) * ‖T (x k) - x k‖ ^ 2 ≤ ‖x k - p‖ ^ 2 := by
   -- `x(k+1) - p = (1 - α)(x(k) - p) + α (T(x(k)) - p)` and the convex-combination identity
   have h := norm_one_sub_smul_add_smul_sq (x k - p) (T (x k) - p) α
   rw [show (1 - α) • (x k - p) + α • (T (x k) - p) = x (k + 1) - p by
-      rw [hx k]; simp only [averagedIteration, vectorField_apply, timeInvariant_F]; module,
+      rw [hx k]; simp only [vectorField_apply, averagedIteration_F]; module,
     sub_sub_sub_cancel_right, norm_sub_rev (x k) (T (x k))] at h
   calc ‖x (k + 1) - p‖ ^ 2 + α * (1 - α) * ‖T (x k) - x k‖ ^ 2
       = (1 - α) * ‖x k - p‖ ^ 2 + α * ‖T (x k) - T p‖ ^ 2 := by rw [h, hp.eq]; ring
@@ -1339,7 +1435,7 @@ theorem IsTrajectory.infDist_sq_add_mul_sq_le
     (hT : LipschitzWith 1 T)
     (hE : (fixedPoints T).Nonempty)
     (hα₀ : 0 ≤ α)
-    (hx : (averagedIteration T α).IsTrajectory (fun _ => ()) x)
+    (hx : (averagedIteration T α).IsTrajectory x)
     (k : ℕ) :
     infDist (x (k + 1)) (fixedPoints T) ^ 2 + α * (1 - α) * ‖T (x k) - x k‖ ^ 2 ≤
       infDist (x k) (fixedPoints T) ^ 2 := by
@@ -1389,7 +1485,7 @@ theorem IsTrajectory.norm_apply_sub_le_two_mul_infDist_div_sqrt
     (hE : (fixedPoints T).Nonempty)
     (hα₀ : 0 ≤ α)
     (hα₁ : α ≤ 1)
-    (hx : (averagedIteration T α).IsTrajectory (fun _ => ()) x)
+    (hx : (averagedIteration T α).IsTrajectory x)
     (k : ℕ) :
     ‖T (x k) - x k‖ ≤ 2 * infDist (x 0) (fixedPoints T) / √(1 + 4 * k * α * (1 - α)) := by
   have hc : 0 ≤ α * (1 - α) := mul_nonneg hα₀ (sub_nonneg.2 hα₁)
@@ -1460,7 +1556,7 @@ theorem IsTrajectory.tendsto_norm_apply_sub
     (hE : (fixedPoints T).Nonempty)
     (hα₀ : 0 < α)
     (hα₁ : α < 1)
-    (hx : (averagedIteration T α).IsTrajectory (fun _ => ()) x) :
+    (hx : (averagedIteration T α).IsTrajectory x) :
     Tendsto (fun k => ‖T (x k) - x k‖) atTop (𝓝 0) := by
   -- squeeze between `0` and `2 V_{E_T}(x(0)) / √(1 + 4kα(1 - α)) → 0`
   have hlim : Tendsto (fun k : ℕ => 2 * infDist (x 0) (fixedPoints T) /
@@ -1510,7 +1606,7 @@ theorem IsTrajectory.infDist_fixedPoints_le_pow {K : Set E} {σ : ℝ}
     (hα₁ : α ≤ 1)
     (hσ : 0 ≤ σ)
     (hbound : ∀ y ∈ K, σ * infDist y (fixedPoints T) ≤ ‖T y - y‖)
-    (hx : (averagedIteration T α).IsTrajectory (fun _ => ()) x)
+    (hx : (averagedIteration T α).IsTrajectory x)
     (hxK : ∀ k, x k ∈ K)
     (k : ℕ) :
     infDist (x k) (fixedPoints T) ≤
@@ -1570,7 +1666,7 @@ theorem IsTrajectory.norm_sub_le_two_mul_pow {K : Set E} {σ : ℝ} {xinf : E}
     (hα₁ : α ≤ 1)
     (hσ : 0 ≤ σ)
     (hbound : ∀ y ∈ K, σ * infDist y (fixedPoints T) ≤ ‖T y - y‖)
-    (hx : (averagedIteration T α).IsTrajectory (fun _ => ()) x)
+    (hx : (averagedIteration T α).IsTrajectory x)
     (hxK : ∀ k, x k ∈ K)
     (hlim : Tendsto x atTop (𝓝 xinf))
     (k : ℕ) :
@@ -1620,7 +1716,7 @@ theorem IsTrajectory.norm_apply_sub_le_two_mul_pow {K : Set E} {σ : ℝ}
     (hα₁ : α ≤ 1)
     (hσ : 0 ≤ σ)
     (hbound : ∀ y ∈ K, σ * infDist y (fixedPoints T) ≤ ‖T y - y‖)
-    (hx : (averagedIteration T α).IsTrajectory (fun _ => ()) x)
+    (hx : (averagedIteration T α).IsTrajectory x)
     (hxK : ∀ k, x k ∈ K)
     (k : ℕ) :
     ‖T (x k) - x k‖ ≤ 2 * √(1 - α * (1 - α) * σ ^ 2) ^ k * infDist (x 0) (fixedPoints T) := by
@@ -1666,7 +1762,7 @@ theorem IsTrajectory.exists_mem_fixedPoints_tendsto
     (hE : (fixedPoints T).Nonempty)
     (hα₀ : 0 < α)
     (hα₁ : α < 1)
-    (hx : (averagedIteration T α).IsTrajectory (fun _ => ()) x) :
+    (hx : (averagedIteration T α).IsTrajectory x) :
     ∃ xinf ∈ fixedPoints T, Tendsto x atTop (𝓝 xinf) := by
   -- Opial's lemma: the distance to each fixed point converges, being nonincreasing and
   -- nonnegative, and every ω-limit point `q` is a fixed point, as `V_T` is continuous and
@@ -1703,7 +1799,7 @@ theorem IsTrajectory.tendsto_infDist_fixedPoints
     (hT : LipschitzWith 1 T)
     (hα₀ : 0 < α)
     (hα₁ : α < 1)
-    (hx : (averagedIteration T α).IsTrajectory (fun _ => ()) x) :
+    (hx : (averagedIteration T α).IsTrajectory x) :
     Tendsto (fun k => infDist (x k) (fixedPoints T)) atTop (𝓝 0) := by
   rcases (fixedPoints T).eq_empty_or_nonempty with hE | hE
   · simp [hE]
@@ -1979,14 +2075,13 @@ private lemma IsTrajectoryOn.eq_add_exp_smul_of_sub_eq {T : X → X} {K : NNReal
     (hcl : IsClosed C)
     (hT : LipschitzWith K T)
     (hTr : ∀ y, T y - y = r • (proj[C] y - y))
-    (hx : (fixedPointFlow T).IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (fixedPointFlow T).IsTrajectoryOn x (Ici 0))
     (ht : 0 ≤ t) :
     x t = proj[C] (x 0) + Real.exp (-r * t) • (x 0 - proj[C] (x 0)) := by
   set p := proj[C] (x 0)
   -- `x` is a classical solution of `ẋ = T(x) - x`
-  have hF : Continuous (uncurry ((fixedPointFlow T).vectorField fun _ => ())) :=
-    (hT.continuous.sub continuous_id).comp continuous_snd
-  have hcurve := (isTrajectoryOn_iff_isIntegralCurveOn_of_continuous hF ordConnected_Ici).1 hx
+  have hcurve := hx.hasDerivWithinAt_fixedPointFlow (hT.continuous.sub continuous_id)
+    ordConnected_Ici
   -- so is `c(s) = p + e^{-rs} (x(0) - p)`: `proj_C(c(s)) = p`, so
   -- `ċ(s) = -r e^{-rs} (x(0) - p) = r (proj_C(c(s)) - c(s))`
   have hc (s : ℝ) : HasDerivAt (fun s => p + Real.exp (-r * s) • (x 0 - p))
@@ -2033,7 +2128,7 @@ theorem IsTrajectoryOn.eq_add_exp_smul_prox
     (hne : C.Nonempty)
     (hconv : Convex ℝ C)
     (hcl : IsClosed C)
-    (hx : (fixedPointFlow proj[C]).IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (fixedPointFlow proj[C]).IsTrajectoryOn x (Ici 0))
     (ht : 0 ≤ t) :
     x t = proj[C] (x 0) + Real.exp (-t) • (x 0 - proj[C] (x 0)) := by
   simpa using IsTrajectoryOn.eq_add_exp_smul_of_sub_eq hne hconv hcl
@@ -2064,8 +2159,7 @@ theorem IsTrajectoryOn.eq_add_exp_smul_reflection
     (hne : C.Nonempty)
     (hconv : Convex ℝ C)
     (hcl : IsClosed C)
-    (hx : (fixedPointFlow fun y => (2 : ℝ) • proj[C] y - y).IsTrajectoryOn (fun _ => ()) x
-      (Ici 0))
+    (hx : (fixedPointFlow fun y => (2 : ℝ) • proj[C] y - y).IsTrajectoryOn x (Ici 0))
     (ht : 0 ≤ t) :
     x t = proj[C] (x 0) + Real.exp (-2 * t) • (x 0 - proj[C] (x 0)) := by
   exact IsTrajectoryOn.eq_add_exp_smul_of_sub_eq hne hconv hcl
@@ -2096,7 +2190,7 @@ theorem IsTrajectoryOn.infDist_eq_exp_mul_prox
     (hne : C.Nonempty)
     (hconv : Convex ℝ C)
     (hcl : IsClosed C)
-    (hx : (fixedPointFlow proj[C]).IsTrajectoryOn (fun _ => ()) x (Ici 0))
+    (hx : (fixedPointFlow proj[C]).IsTrajectoryOn x (Ici 0))
     (ht : 0 ≤ t) :
     infDist (x t) C = Real.exp (-t) * infDist (x 0) C := by
   rw [hx.eq_add_exp_smul_prox hne hconv hcl ht,
@@ -2126,8 +2220,7 @@ theorem IsTrajectoryOn.infDist_eq_exp_mul_reflection
     (hne : C.Nonempty)
     (hconv : Convex ℝ C)
     (hcl : IsClosed C)
-    (hx : (fixedPointFlow fun y => (2 : ℝ) • proj[C] y - y).IsTrajectoryOn (fun _ => ()) x
-      (Ici 0))
+    (hx : (fixedPointFlow fun y => (2 : ℝ) • proj[C] y - y).IsTrajectoryOn x (Ici 0))
     (ht : 0 ≤ t) :
     infDist (x t) C = Real.exp (-2 * t) * infDist (x 0) C := by
   rw [hx.eq_add_exp_smul_reflection hne hconv hcl ht,
@@ -2271,7 +2364,7 @@ theorem ContinuousSystem.IsTrajectoryOn.infDist_fixedPoints_eq_exp_rotation
     {x : ℝ → EuclideanSpace ℝ (Fin 2)} {t : ℝ}
     (hθ : θ ∈ Ioo 0 (2 * π))
     (hx : (fixedPointFlow (toEuclideanLin !![cos θ, -sin θ; sin θ, cos θ])).IsTrajectoryOn
-      (fun _ => ()) x (Ici 0))
+      x (Ici 0))
     (ht : 0 ≤ t) :
     infDist (x t) (fixedPoints (toEuclideanLin !![cos θ, -sin θ; sin θ, cos θ])) =
       Real.exp (-(2 * sin (θ / 2)) ^ 2 * t / 2) *
@@ -2280,9 +2373,8 @@ theorem ContinuousSystem.IsTrajectoryOn.infDist_fixedPoints_eq_exp_rotation
     dist_zero_right]
   set R := toEuclideanLin !![cos θ, -sin θ; sin θ, cos θ]
   -- `x` is a classical solution of `ẋ = R_θ x - x`
-  have hF : Continuous (uncurry ((fixedPointFlow R).vectorField fun _ => ())) :=
-    (lipschitzWith_rotation.continuous.sub continuous_id).comp continuous_snd
-  have hcurve := (isTrajectoryOn_iff_isIntegralCurveOn_of_continuous hF ordConnected_Ici).1 hx
+  have hcurve := hx.hasDerivWithinAt_fixedPointFlow
+    ((lipschitzWith_rotation (θ := θ)).continuous.sub continuous_id) ordConnected_Ici
   have hxc : ContinuousOn x (Icc 0 t) := (hx.continuousOn ordConnected_Ici).mono Icc_subset_Ici_self
   -- `e^{2(1 - cos θ) s} ‖x(s)‖²` is constant, as `d/ds ‖x(s)‖² = 2⟪x(s), R_θ x(s) - x(s)⟫`
   -- `= -2(1 - cos θ) ‖x(s)‖²`
@@ -2293,9 +2385,7 @@ theorem ContinuousSystem.IsTrajectoryOn.infDist_fixedPoints_eq_exp_rotation
     (fun s hs => by
       refine (((hasDerivAt_id s).const_mul (2 * (1 - cos θ))).exp.hasDerivWithinAt.mul
         ((hcurve s hs.1).mono (Ici_subset_Ici.2 hs.1)).norm_sq).congr_deriv ?_
-      simp only [fixedPointFlow, ContinuousSystem.vectorField_apply,
-        ContinuousSystem.timeInvariant_F, inner_sub_right, inner_rotation_apply,
-        real_inner_self_eq_norm_sq, R, id]
+      simp only [inner_sub_right, inner_rotation_apply, real_inner_self_eq_norm_sq, R, id]
       ring) t ⟨ht, le_rfl⟩
   simp only [mul_zero, exp_zero, one_mul] at hconst
   -- square both sides: `σ² = 2(1 - cos θ)` and `(e^{-σ²t/2})² e^{σ²t} = 1`
@@ -2331,8 +2421,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
 theorem DiscreteSystem.IsTrajectory.infDist_fixedPoints_eq_pow_rotation
     {x : ℕ → EuclideanSpace ℝ (Fin 2)} {α : ℝ}
     (hθ : θ ∈ Ioo 0 (2 * π))
-    (hx : (averagedIteration (toEuclideanLin !![cos θ, -sin θ; sin θ, cos θ]) α).IsTrajectory
-      (fun _ => ()) x)
+    (hx : (averagedIteration (toEuclideanLin !![cos θ, -sin θ; sin θ, cos θ]) α).IsTrajectory x)
     (k : ℕ) :
     infDist (x k) (fixedPoints (toEuclideanLin !![cos θ, -sin θ; sin θ, cos θ])) =
       √(1 - α * (1 - α) * (2 * sin (θ / 2)) ^ 2) ^ k *
@@ -2345,8 +2434,7 @@ theorem DiscreteSystem.IsTrajectory.infDist_fixedPoints_eq_pow_rotation
     -- `‖(1 - α) y + α R_θ y‖² = (1 - α (1 - α) σ²) ‖y‖²`, by the convex-combination identity
     have hstep : ‖x (k + 1)‖ ^ 2 = (1 - α * (1 - α) * (2 * sin (θ / 2)) ^ 2) * ‖x k‖ ^ 2 := by
       rw [hx k]
-      simp only [averagedIteration, DiscreteSystem.vectorField_apply,
-        DiscreteSystem.timeInvariant_F]
+      simp only [DiscreteSystem.vectorField_apply, DiscreteSystem.averagedIteration_F]
       rw [norm_one_sub_smul_add_smul_sq, norm_rotation_apply, norm_sub_rev,
         norm_rotation_apply_sub_sq, two_mul_sin_half_sq]
       ring

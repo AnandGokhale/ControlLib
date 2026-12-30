@@ -756,7 +756,7 @@ private theorem lieDeriv_quadForm_linear (A P : Matrix (Fin n) (Fin n) ℝ) (hP 
 
 /-- Helper: `t ↦ e^{At}x₀` is a trajectory of `ẋ = Ax` on `[0, ∞)`. -/
 lemma isTrajectoryOn_expm_mulVec (sys : ContinuousLTI (Fin n) U Y ℝ) (x₀ : Fin n → ℝ) :
-    sys.IsTrajectoryOn 0
+    (sys.forcedBy 0).IsTrajectoryOn
       (fun t => NormedSpace.exp ((t : ℝ) • sys.A) *ᵥ x₀) (Set.Ici 0) :=
   (ContinuousLTI.isTrajectoryOn_iff_hasDerivWithinAt (u := 0) continuousOn_const
     Set.ordConnected_Ici).2 fun t _ => by simpa using
@@ -764,7 +764,7 @@ lemma isTrajectoryOn_expm_mulVec (sys : ContinuousLTI (Fin n) U Y ℝ) (x₀ : F
 
 /-- A trajectory of `ẋ = Ax` on `[0, ∞)` has derivative `Ax(t)` at every `t ≥ 0`. -/
 private lemma hasDerivWithinAt_of_isTrajectoryOn_zero {sys : ContinuousLTI (Fin n) U Y ℝ}
-    {x : ℝ → Fin n → ℝ} (hx : sys.IsTrajectoryOn 0 x (Set.Ici 0)) {t : ℝ}
+    {x : ℝ → Fin n → ℝ} (hx : (sys.forcedBy 0).IsTrajectoryOn x (Set.Ici 0)) {t : ℝ}
     (ht : 0 ≤ t) : HasDerivWithinAt x (sys.A *ᵥ x t) (Set.Ici 0) t := by
   simpa using (ContinuousLTI.isTrajectoryOn_iff_hasDerivWithinAt (u := 0) continuousOn_const
     Set.ordConnected_Ici).1 hx t ht
@@ -806,7 +806,7 @@ private theorem lpNorm_two_le_exp_of_lyapunov_eq (sys : ContinuousLTI (Fin n) U 
     (hP : P.PosDef) (hPQ : sys.Aᵀ * P + P * sys.A = -Q) (lamP : Fin n → ℝ)
     (hlamP : P.charpoly = ∏ i, (X - C (lamP i))) {c : ℝ} (hc : 0 ≤ c)
     (hQ : ∀ y : Fin n → ℝ, c * lpNorm ℝ 2 y ^ 2 ≤ y ⬝ᵥ (Q *ᵥ y)) {x : ℝ → Fin n → ℝ}
-    (hx : sys.IsTrajectoryOn 0 x (Set.Ici 0)) {t : ℝ} (ht : 0 ≤ t) :
+    (hx : (sys.forcedBy 0).IsTrajectoryOn x (Set.Ici 0)) {t : ℝ} (ht : 0 ≤ t) :
     lpNorm ℝ 2 (x t) ≤ √((⨆ i, lamP i) / (⨅ i, lamP i)) *
       Real.exp (-(c / (2 * ⨆ i, lamP i)) * t) * lpNorm ℝ 2 (x 0) := by
   rcases Nat.eq_zero_or_pos n with rfl | hn
@@ -815,9 +815,11 @@ private theorem lpNorm_two_le_exp_of_lyapunov_eq (sys : ContinuousLTI (Fin n) U 
   have hPs : Pᵀ = P := transpose_eq_of_posSemidef hP.posSemidef
   have hmin := ciInf_pos_of_forall_pos hn lamP ((definite_eigenvalue_test P hPs lamP hlamP).1.1 hP)
   have hmax : 0 < ⨆ i, lamP i := hmin.trans_le (ciInf_le_ciSup_fin hn lamP)
+  have hs : sys.forcedBy 0 = ContinuousSystem.autonomousTI fun y => sys.A *ᵥ y :=
+    ContinuousSystem.eq_autonomousTI_iff.2 fun t x => by simp
+  rw [hs] at hx
   simpa only [sub_zero] using
     lpNorm_two_le_of_lyapunov_decay (f := fun y => sys.A *ᵥ y) (V := fun y => y ⬝ᵥ (P *ᵥ y))
-      (s := sys.zeroInput) (fun t x => by simp)
       isOpen_univ (contDiff_quadForm P).contDiffOn hmin hmax hc
       (fun y _ => quadForm_bounds_of_charpoly_eq_prod P hPs lamP hlamP y)
       (fun y _ => by
@@ -1062,7 +1064,7 @@ trajectory of `ẋ = Ax` with `x(0)ᵀPx(0) < 0` satisfies `‖x(t)‖₂ → �
 private theorem tendsto_lpNorm_two_atTop_of_lyapunov_eq {sys : ContinuousLTI (Fin n) U Y ℝ}
     {P Q : Matrix (Fin n) (Fin n) ℝ}
     (hP : Pᵀ = P) (hQ : Q.PosDef) (hPQ : sys.Aᵀ * P + P * sys.A = -Q) {x : ℝ → Fin n → ℝ}
-    (hx : sys.IsTrajectoryOn 0 x (Set.Ici 0))
+    (hx : (sys.forcedBy 0).IsTrajectoryOn x (Set.Ici 0))
     (hV0 : x 0 ⬝ᵥ (P *ᵥ x 0) < 0) : Tendsto (fun t => lpNorm ℝ 2 (x t)) atTop atTop := by
   have hn : 0 < n := by
     rcases Nat.eq_zero_or_pos n with rfl | h
@@ -1226,7 +1228,7 @@ lemma dotProduct_lyap_mulVec (A P : Matrix (Fin n) (Fin n) ℝ) (hP : Pᵀ = P) 
 `Au = -bv` and `Av = bu`. -/
 lemma isTrajectoryOn_eigen_rotation (sys : ContinuousLTI (Fin n) U Y ℝ) (b : ℝ) (u v : Fin n → ℝ)
     (hu : sys.A *ᵥ u = -(b • v)) (hv : sys.A *ᵥ v = b • u) :
-    sys.IsTrajectoryOn 0
+    (sys.forcedBy 0).IsTrajectoryOn
       (fun t => Real.cos (b * t) • u - Real.sin (b * t) • v) (Set.Ici 0) := by
   refine (ContinuousLTI.isTrajectoryOn_iff_hasDerivWithinAt (u := 0) continuousOn_const
     ordConnected_Ici).2 fun t _ => HasDerivAt.hasDerivWithinAt ?_
@@ -1242,7 +1244,7 @@ lemma isTrajectoryOn_eigen_rotation (sys : ContinuousLTI (Fin n) U Y ℝ) (b : �
 /-- Every trajectory of `ẋ = Ax` on `[0, ∞)` tends to `0` when `A` is Hurwitz. -/
 private lemma tendsto_zero_of_isTrajectoryOn_of_isHurwitz {sys : ContinuousLTI (Fin n) U Y ℝ}
     (hA : IsHurwitz sys.A) {x : ℝ → Fin n → ℝ}
-    (hx : sys.IsTrajectoryOn 0 x (Set.Ici 0)) :
+    (hx : (sys.forcedBy 0).IsTrajectoryOn x (Set.Ici 0)) :
     Tendsto x atTop (𝓝 0) := by
   have h : Tendsto (fun t : ℝ => NormedSpace.exp (t • sys.A) *ᵥ x 0) atTop (𝓝 0) := by
     simpa [Function.comp_def] using ((continuous_id.matrix_mulVec continuous_const).tendsto
@@ -1269,7 +1271,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \]
     Then the origin of $\dot x = Ax$ (\cref{def:continuousLTI-toContinuousSystem}) is asymptotically
     stable (\cref{def:continuousSystem-locallyAsymptoticallyStable}) if and only if every solution
-    $x$ of $\dot x = Ax$ on $[0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}) with
+    $x$ of $\dot x = Ax$ on $[0, \infty)$ (\cref{def:continuousLTV-forcedBy}) with
     $Qx(t) = 0$ for all $t \ge 0$ is $x(t) = 0$ for all $t \ge 0$.
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
@@ -1295,8 +1297,8 @@ theorem locallyAsymptoticallyStable_linear_iff_lasalle (sys : ContinuousLTI (Fin
     (P Q : Matrix (Fin n) (Fin n) ℝ)
     (hP : P.PosDef) (hQ : Q.PosSemidef)
     (hPQ : sys.Aᵀ * P + P * sys.A = -Q) :
-    sys.zeroInput.LocallyAsymptoticallyStable 0 ↔
-      ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 x (Set.Ici 0) →
+    (sys.forcedBy 0).LocallyAsymptoticallyStable 0 ↔
+      ∀ x : ℝ → Fin n → ℝ, (sys.forcedBy 0).IsTrajectoryOn x (Set.Ici 0) →
         (∀ t, 0 ≤ t → Q *ᵥ x t = 0) → ∀ t, 0 ≤ t → x t = 0 := by
   have hPs := transpose_eq_of_posSemidef hP.posSemidef
   have hPpos : ∀ y : Fin n → ℝ, y ≠ 0 → 0 < y ⬝ᵥ (P *ᵥ y) := fun y hy => by
@@ -1453,7 +1455,7 @@ lemma lpNorm_two_expm_mulVec_le (A : Matrix (Fin n) (Fin n) ℝ) (g : ℝ → �
 /-- Helper (no book label, l10:pro:exponential): asymptotic stability of
 `ẋ = Ax` gives `‖e^{At}‖₂ → 0`. -/
 lemma tendsto_opNorm_two_expm_of_locallyAsymptoticallyStable (sys : ContinuousLTI (Fin n) U Y ℝ)
-    (h : sys.zeroInput.LocallyAsymptoticallyStable 0) :
+    (h : (sys.forcedBy 0).LocallyAsymptoticallyStable 0) :
     Tendsto (fun t => (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • sys.A))) atTop (𝓝 0) := by
   have hA : IsHurwitz sys.A := (ContinuousLTI.locallyAsymptoticallyStable_iff_isHurwitz _).1 h
   simpa only [Function.comp_def, opNorm_zero] using
@@ -1478,7 +1480,7 @@ private lemma norm_mulVec_le_of_abs_apply_le {B : Matrix (Fin n) (Fin n) ℝ} {C
 some constant `M` and all `t ≥ 0`. In that case `‖x(t)‖₂ ≤ M‖x₀‖₂` for every `x₀`, by
 `lpNorm_two_expm_mulVec_le`. -/
 private theorem stable_linear_iff_opNorm_two_expm_bounded (sys : ContinuousLTI (Fin n) U Y ℝ) :
-    sys.zeroInput.Stable 0 ↔
+    (sys.forcedBy 0).Stable 0 ↔
       ∃ M : ℝ, ∀ t, 0 ≤ t → (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • sys.A)) ≤ M := by
   rw [stable_iff_boundedStateTransition _ (locallyIntegrableOn_const _)]
   simp only [ContinuousLTI.stateTransition_toLTV, toCLM_apply]
@@ -1495,7 +1497,7 @@ omit [Fintype Y] [DecidableEq U] in
 /-- Helper (no book label, l10:thm:dtmain): the origin of `x(t+1) = Ax(t)` is stable iff the
 entries of the powers `Aᵗ` are bounded. -/
 lemma DiscreteLTI.stable_linear_iff_pow_bounded (sys : DiscreteLTI (Fin n) U Y ℝ) :
-    sys.zeroInput.Stable 0 ↔
+    (sys.forcedBy 0).Stable 0 ↔
       ∃ B : ℝ, ∀ t : ℕ, ∀ i j, |(sys.A ^ t) i j| ≤ B := by
   have hΦ : ∀ t t₀ : ℕ, discStateTransitionMatrix sys.toLTV.A t t₀ =
       sys.A ^ (t - t₀) := discStateTransitionMatrix_const sys.A
@@ -1539,7 +1541,7 @@ omit [Fintype Y] [DecidableEq U] in
 stable iff `‖Aᵗ‖₂ → 0`. -/
 lemma DiscreteLTI.locallyAsymptoticallyStable_linear_iff_tendsto_opNorm_two_pow
     (sys : DiscreteLTI (Fin n) U Y ℝ) :
-    sys.zeroInput.LocallyAsymptoticallyStable 0 ↔
+    (sys.forcedBy 0).LocallyAsymptoticallyStable 0 ↔
       Tendsto (fun t : ℕ => (lpNorm ℝ 2).opNorm (sys.A ^ t)) atTop (𝓝 0) := by
   rw [DiscreteLTI.locallyAsymptoticallyStable_iff_isSchur]
   refine ⟨fun hA => ?_, fun h => (isSchur_iff_forall_mem_spectrum sys.A).2
@@ -1574,7 +1576,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     spectral condition each generalized eigenvector has bounded orbit $A^t v$, and these span
     $\mathbb{C}^n$. -/)]
 theorem DiscreteLTI.stable_linear_iff_norm_le_one_semisimple (sys : DiscreteLTI (Fin n) U Y ℝ) :
-    sys.zeroInput.Stable 0 ↔
+    (sys.forcedBy 0).Stable 0 ↔
       (∀ lam ∈ spectrum ℂ (complexify sys.A), ‖lam‖ ≤ 1) ∧
       ∀ lam ∈ spectrum ℂ (complexify sys.A), ‖lam‖ = 1 → IsSemisimpleEigenvalue (complexify sys.A)
         lam :=
@@ -1611,7 +1613,7 @@ is `tendsto_opNorm_two_expm_of_locallyAsymptoticallyStable`. -/
 theorem locallyAsymptoticallyStable_linear_of_tendsto_opNorm_two_expm
     (sys : ContinuousLTI (Fin n) U Y ℝ)
     (h : Tendsto (fun t => (lpNorm ℝ 2).opNorm (NormedSpace.exp ((t : ℝ) • sys.A))) atTop (𝓝 0)) :
-    sys.zeroInput.LocallyAsymptoticallyStable 0 :=
+    (sys.forcedBy 0).LocallyAsymptoticallyStable 0 :=
   (ContinuousLTI.locallyAsymptoticallyStable_iff_isHurwitz _).2
     (isHurwitz_of_tendsto_opNorm_two_expm sys.A h)
 
@@ -1639,10 +1641,10 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     linear system extends to $[t_0, \infty)$. -/)]
 theorem globallyAsymptoticallyStable_linear_of_locallyAsymptoticallyStable
     (sys : ContinuousLTI (Fin n) U Y ℝ)
-    (h : sys.zeroInput.LocallyAsymptoticallyStable 0) :
-    sys.zeroInput.GloballyAsymptoticallyStable 0 := by
+    (h : (sys.forcedBy 0).LocallyAsymptoticallyStable 0) :
+    (sys.forcedBy 0).GloballyAsymptoticallyStable 0 := by
   have hGES :
-      sys.zeroInput.GloballyExponentiallyStable 0 :=
+      (sys.forcedBy 0).GloballyExponentiallyStable 0 :=
     (locallyExponentiallyStable_iff_globallyExponentiallyStable _ (locallyIntegrableOn_const _)).1
       ((ContinuousLTI.locallyExponentiallyStable_iff_isHurwitz _).2
         ((ContinuousLTI.locallyAsymptoticallyStable_iff_isHurwitz _).1 h))
@@ -1676,10 +1678,13 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 theorem stable_linear_of_lyapunov_posSemidef (sys : ContinuousLTI (Fin n) U Y ℝ)
     (P Q : Matrix (Fin n) (Fin n) ℝ)
     (hP : P.PosDef) (hPQ : sys.Aᵀ * P + P * sys.A = -Q) (hQ : Q.PosSemidef) :
-    sys.zeroInput.Stable 0 := by
+    (sys.forcedBy 0).Stable 0 := by
   have hPs : Pᵀ = P := transpose_eq_of_posSemidef hP.posSemidef
+  have hs : sys.forcedBy 0 = ContinuousSystem.autonomousTI fun y => sys.A *ᵥ y :=
+    ContinuousSystem.eq_autonomousTI_iff.2 fun t x => by simp
+  rw [hs]
   refine stable_of_lieDeriv_nonpos (f := fun y => sys.A *ᵥ y) (V := fun y => y ⬝ᵥ (P *ᵥ y))
-    (fun t x => by simp) isOpen_univ (Set.mem_univ _)
+    isOpen_univ (Set.mem_univ _)
     (Matrix.toCLM sys.A).lipschitzWith.locallyLipschitz.locallyLipschitzOn
     (contDiff_quadForm P).contDiffOn (by simp) (fun y _ hy => ?_) fun y _ => ?_
   · simpa using (posDef_iff_dotProduct_mulVec.1 hP).2 hy
@@ -1700,7 +1705,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $\lambda_1, \dots, \lambda_n$ be the eigenvalues of $P$ listed with repetition,
     $\chi_P(s) = \prod_i (s - \lambda_i)$, and put $\lambda_{\max}(P) = \max_i \lambda_i$ and
     $\lambda_{\min}(P) = \min_i \lambda_i$. Then every solution $x$ of $\dot x = Ax$ on
-    $[0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}) satisfies
+    $[0, \infty)$ (\cref{def:continuousLTV-forcedBy}) satisfies
     \[
     \lVert x(t)\rVert_2 \le \sqrt{\frac{\lambda_{\max}(P)}{\lambda_{\min}(P)}}\;
     \lVert x(0)\rVert_2 \qquad \text{for all } t \ge 0 .
@@ -1719,7 +1724,7 @@ theorem lpNorm_two_le_of_lyapunov_posSemidef (sys : ContinuousLTI (Fin n) U Y �
     (P Q : Matrix (Fin n) (Fin n) ℝ)
     (hP : P.PosDef) (hPQ : sys.Aᵀ * P + P * sys.A = -Q) (lamP : Fin n → ℝ)
     (hlamP : P.charpoly = ∏ i, (Polynomial.X - Polynomial.C (lamP i))) (hQ : Q.PosSemidef) :
-    ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 x (Set.Ici 0) →
+    ∀ x : ℝ → Fin n → ℝ, (sys.forcedBy 0).IsTrajectoryOn x (Set.Ici 0) →
       ∀ t, 0 ≤ t → lpNorm ℝ 2 (x t) ≤
         √((⨆ i, lamP i) / (⨅ i, lamP i)) * lpNorm ℝ 2 (x 0) := fun x hx t ht => by
   simpa using lpNorm_two_le_exp_of_lyapunov_eq sys P Q hP hPQ lamP hlamP le_rfl
@@ -1744,7 +1749,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     listed with repetition, $\chi_P(s) = \prod_i (s - \lambda_i)$ and
     $\chi_Q(s) = \prod_i (s - \nu_i)$, and put $\lambda_{\max}(P) = \max_i \lambda_i$,
     $\lambda_{\min}(P) = \min_i \lambda_i$ and $\lambda_{\min}(Q) = \min_i \nu_i$. Then every
-    solution $x$ of $\dot x = Ax$ on $[0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn})
+    solution $x$ of $\dot x = Ax$ on $[0, \infty)$ (\cref{def:continuousLTV-forcedBy})
     satisfies
     \[
     \lVert x(t)\rVert_2 \le \sqrt{\frac{\lambda_{\max}(P)}{\lambda_{\min}(P)}}\;
@@ -1768,7 +1773,7 @@ theorem lpNorm_two_le_exp_of_lyapunov_posDef (sys : ContinuousLTI (Fin n) U Y �
     (hP : P.PosDef) (hPQ : sys.Aᵀ * P + P * sys.A = -Q) (lamP lamQ : Fin n → ℝ)
     (hlamP : P.charpoly = ∏ i, (Polynomial.X - Polynomial.C (lamP i)))
     (hlamQ : Q.charpoly = ∏ i, (Polynomial.X - Polynomial.C (lamQ i))) (hQ : Q.PosDef) :
-    ∀ x : ℝ → Fin n → ℝ, sys.IsTrajectoryOn 0 x (Set.Ici 0) →
+    ∀ x : ℝ → Fin n → ℝ, (sys.forcedBy 0).IsTrajectoryOn x (Set.Ici 0) →
       ∀ t, 0 ≤ t → lpNorm ℝ 2 (x t) ≤
         √((⨆ i, lamP i) / (⨅ i, lamP i)) *
           Real.exp (-((⨅ i, lamQ i) / (2 * ⨆ i, lamP i)) * t) * lpNorm ℝ 2 (x 0) := fun _ hx _ ht =>
@@ -1873,7 +1878,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $e^{At}w = e^{\lambda t}(w + t(A - \lambda I)w)$ is unbounded. An unbounded complex trajectory
     has an unbounded real or imaginary part, contradicting the bound on $e^{At}$. -/)]
 theorem stable_linear_iff_re_nonpos_semisimple (sys : ContinuousLTI (Fin n) U Y ℝ) :
-    sys.zeroInput.Stable 0 ↔
+    (sys.forcedBy 0).Stable 0 ↔
       (∀ lam ∈ spectrum ℂ (complexify sys.A), lam.re ≤ 0) ∧
       ∀ lam ∈ spectrum ℂ (complexify sys.A), lam.re = 0 → IsSemisimpleEigenvalue (complexify sys.A)
         lam :=
@@ -1904,7 +1909,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (proof := /-- Negate both sides of
     \cref{thm:stable-linear-iff-re-nonpos-semisimple}. -/)]
 theorem not_stable_linear_iff_re_pos_or_defective (sys : ContinuousLTI (Fin n) U Y ℝ) :
-    ¬ sys.zeroInput.Stable 0 ↔
+    ¬ (sys.forcedBy 0).Stable 0 ↔
       (∃ lam ∈ spectrum ℂ (complexify sys.A), 0 < lam.re) ∨
       ∃ lam ∈ spectrum ℂ (complexify sys.A), lam.re = 0 ∧
         ¬ IsSemisimpleEigenvalue (complexify sys.A) lam := by
@@ -2193,7 +2198,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     of $P$ (an eigenvalue of $P$ viewed as a complex matrix, \cref{def:matrix-complexify}). Then
     for every $\delta > 0$ there is $x_0 \in \mathbb{R}^n$ with $\lVert x_0\rVert_2 < \delta$ such
     that every solution $x$ of $\dot x = Ax$ on $[0, \infty)$
-    (\cref{def:continuousLTV-isTrajectoryOn}) with $x(0) = x_0$ satisfies
+    (\cref{def:continuousLTV-forcedBy}) with $x(0) = x_0$ satisfies
     \[
     \lVert x(t)\rVert_2 \to \infty \qquad (t \to \infty) .
     \]
@@ -2214,7 +2219,7 @@ theorem exists_near_zero_tendsto_atTop_of_lyapunov_eq (sys : ContinuousLTI (Fin 
     (hP : Pᵀ = P) (hQ : Q.PosDef) (hPQ : sys.Aᵀ * P + P * sys.A = -Q) (μ : ℝ) (hμ : μ < 0)
     (hμP : (μ : ℂ) ∈ spectrum ℂ (complexify P)) (δ : ℝ) (hδ : 0 < δ) :
     ∃ x₀ : Fin n → ℝ, lpNorm ℝ 2 x₀ < δ ∧
-      ∀ x, sys.IsTrajectoryOn 0 x (Set.Ici 0) → x 0 = x₀ →
+      ∀ x, (sys.forcedBy 0).IsTrajectoryOn x (Set.Ici 0) → x 0 = x₀ →
         Tendsto (fun t => lpNorm ℝ 2 (x t)) atTop atTop := by
   obtain ⟨v, hv0, hv⟩ := exists_eigvec_of_ofReal_mem_spectrum P μ hμP
   have hvv : 0 < v ⬝ᵥ v :=
@@ -2262,7 +2267,7 @@ theorem not_stable_of_lyapunov_eq_of_neg_eigenvalue (sys : ContinuousLTI (Fin n)
     (P Q : Matrix (Fin n) (Fin n) ℝ)
     (hP : Pᵀ = P) (hQ : Q.PosDef) (hPQ : sys.Aᵀ * P + P * sys.A = -Q) (μ : ℝ) (hμ : μ < 0)
     (hμP : (μ : ℂ) ∈ spectrum ℂ (complexify P)) :
-    ¬ sys.zeroInput.Stable 0 := by
+    ¬ (sys.forcedBy 0).Stable 0 := by
   intro hst
   obtain ⟨M, hM⟩ := (stable_linear_iff_opNorm_two_expm_bounded sys).1 hst
   obtain ⟨x₀, -, hesc⟩ := exists_near_zero_tendsto_atTop_of_lyapunov_eq sys P Q hP hQ hPQ μ hμ hμP
@@ -2525,12 +2530,12 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $\lambda_{\min}(P)\lVert x\rVert_2^2 \le V(x) \le \lambda_{\max}(P)\lVert x\rVert_2^2$,
     \cref{thm:locallyExponentiallyStable-of-quadratic-bounds} on $B_\eta$ gives exponential
     stability. -/)]
-theorem locallyExponentiallyStable_of_isHurwitz_jacX {Y : Type*}
-    {s : ContinuousSystem (Fin n → ℝ) Unit Y} {D : Set (Fin n → ℝ)} {f : (Fin n → ℝ) → Fin n → ℝ}
-    (hF : ∀ t x, s.F t x () = f x) (A : Matrix (Fin n) (Fin n) ℝ) (hD : IsOpen D)
+theorem locallyExponentiallyStable_of_isHurwitz_jacX
+    {D : Set (Fin n → ℝ)} {f : (Fin n → ℝ) → Fin n → ℝ}
+    (A : Matrix (Fin n) (Fin n) ℝ) (hD : IsOpen D)
     (h0 : (0 : Fin n → ℝ) ∈ D) (hf : ContDiffOn ℝ 1 f D) (hf0 : f 0 = 0)
     (hA : A = jacX (fun x (_ : Fin 0 → ℝ) => f x) 0 0) (hHur : IsHurwitz A) :
-    s.LocallyExponentiallyStable 0 := by
+    (ContinuousSystem.autonomousTI f).LocallyExponentiallyStable 0 := by
   rcases Nat.eq_zero_or_pos n with rfl | hn
   · exact ⟨1, one_pos, 1, one_pos, 1, one_pos, fun t₀ _ t₁ x _ _ _ t _ => by
       rw [Subsingleton.elim (x t) 0, sub_zero, norm_zero]; positivity⟩
@@ -2541,7 +2546,7 @@ theorem locallyExponentiallyStable_of_isHurwitz_jacX {Y : Type*}
   have hmin := ciInf_pos_of_forall_pos hn lamP ((definite_eigenvalue_test P hPs lamP hlam).1.1 hP)
   obtain ⟨B, hB, h0B, hbounds, hdecay⟩ := exists_isOpen_quadForm_bounds_of_lyapunov_jacX A hD h0
     hf hf0 hA P hP ((add_comm _ _).trans hPA) lamP hlam
-  exact locallyExponentiallyStable_of_quadratic_bounds hF hB h0B (contDiff_quadForm P).contDiffOn
+  exact locallyExponentiallyStable_of_quadratic_bounds hB h0B (contDiff_quadForm P).contDiffOn
     hmin (hmin.trans_le (ciInf_le_ciSup_fin hn lamP)) one_half_pos hbounds hdecay
 
 -- The explicit exponential bound of the indirect method
@@ -2575,14 +2580,15 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \cref{thm:exists-nhds-lpNorm-two-le-of-quadratic-bounds} applies with
     $c_1 = \lambda_{\min}(P)$, $c_2 = \lambda_{\max}(P)$, $c_3 = \tfrac12$, giving the rate
     $c_3/(2c_2) = 1/(4\lambda_{\max}(P))$. -/)]
-theorem exists_nhds_lpNorm_two_le_of_lyapunov_jacX {Y : Type*}
-    {s : ContinuousSystem (Fin n → ℝ) Unit Y} {D : Set (Fin n → ℝ)} {f : (Fin n → ℝ) → Fin n → ℝ}
-    (hF : ∀ t x, s.F t x () = f x) (A : Matrix (Fin n) (Fin n) ℝ) (hD : IsOpen D)
+theorem exists_nhds_lpNorm_two_le_of_lyapunov_jacX
+    {D : Set (Fin n → ℝ)} {f : (Fin n → ℝ) → Fin n → ℝ}
+    (A : Matrix (Fin n) (Fin n) ℝ) (hD : IsOpen D)
     (h0 : (0 : Fin n → ℝ) ∈ D) (hf : ContDiffOn ℝ 1 f D) (hf0 : f 0 = 0)
     (hA : A = jacX (fun x (_ : Fin 0 → ℝ) => f x) 0 0)
     (P : Matrix (Fin n) (Fin n) ℝ) (lamP : Fin n → ℝ) (hP : P.PosDef)
     (hPA : Aᵀ * P + P * A = -1) (hlam : P.charpoly = ∏ i, (X - C (lamP i))) :
-    ∃ U ∈ 𝓝 (0 : Fin n → ℝ), ∀ x, s.IsTrajectoryOn (fun _ => ()) x (Set.Ici 0) → x 0 ∈ U →
+    ∃ U ∈ 𝓝 (0 : Fin n → ℝ), ∀ x,
+      (ContinuousSystem.autonomousTI f).IsTrajectoryOn x (Set.Ici 0) → x 0 ∈ U →
       ∀ t, 0 ≤ t → lpNorm ℝ 2 (x t) ≤ √((⨆ i, lamP i) / (⨅ i, lamP i)) *
         Real.exp (-(t / (4 * ⨆ i, lamP i))) * lpNorm ℝ 2 (x 0) := by
   rcases Nat.eq_zero_or_pos n with rfl | hn
@@ -2596,7 +2602,7 @@ theorem exists_nhds_lpNorm_two_le_of_lyapunov_jacX {Y : Type*}
     exists_isOpen_quadForm_bounds_of_lyapunov_jacX A hD h0 hf hf0 hA P hP hPA lamP hlam
   have hrate : ∀ t : ℝ, -(1 / 2 / (2 * ⨆ i, lamP i)) * t = -(t / (4 * ⨆ i, lamP i)) :=
     fun t => by field_simp; ring
-  simpa only [hrate] using exists_nhds_lpNorm_two_le_of_quadratic_bounds hF hB h0B
+  simpa only [hrate] using exists_nhds_lpNorm_two_le_of_quadratic_bounds hB h0B
     (contDiff_quadForm P).contDiffOn hmin hmax one_half_pos hbounds hdecay
 
 end PartsC

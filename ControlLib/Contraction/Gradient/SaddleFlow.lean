@@ -25,8 +25,7 @@ For a saddle function `L : X → Λ → ℝ` on real inner product spaces, conve
 `y`, the saddle-point gradient dynamics descend in `x` and ascend in `y`:
 `ẋ = -∇ₓL(x, y)`, `ẏ = ∇_y L(x, y)`.  The state is `z = (x, y) ∈ WithLp 2 (X × Λ)`, the product
 with the Euclidean (`ℓ₂`) combination of the two norms, and the vector field is `saddleField L`.
-Each result takes a time-invariant `ContinuousSystem` whose vector field is `saddleField L`
-(hypothesis `hF`).
+The flow is the system `ContinuousSystem.autonomousTI (saddleField L)`.
 
 * `saddleField` — the saddle vector field;
 * `SaddleFlow.saddleField_eq_zero_iff` — its zeros are the saddle points of a convex–concave `L`;
@@ -74,7 +73,7 @@ noncomputable def saddleField (L : X → Λ → ℝ) (z : WithLp 2 (X × Λ)) : 
 
 namespace SaddleFlow
 
-variable {Y : Type*} {s : ContinuousSystem (WithLp 2 (X × Λ)) Unit Y} {L : X → Λ → ℝ}
+variable {L : X → Λ → ℝ}
 
 /-- **The equilibria of the saddle-point flow are the saddle points**: for `L` convex in `x` at
 `y⋆` and concave in `y` at `x⋆`, differentiable in each variable there, `(x⋆, y⋆)` is a zero of
@@ -234,12 +233,11 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
     It is the case $\nu_x = \nu_y = 0$ of the computation in
     \cref{ctds:thm:saddle-contractivity:contracting}. -/)]
 theorem isInfinitesimallyContractingOn_of_convexOn
-    (hF : ∀ t z, s.F t z () = saddleField L z)
     (hL : Differentiable ℝ fun z : WithLp 2 (X × Λ) => L z.fst z.snd)
     (hconv : ∀ y, ConvexOn ℝ univ fun x => L x y)
     (hconc : ∀ x, ConcaveOn ℝ univ (L x)) :
-    s.IsInfinitesimallyContractingOn (fun _ => ()) univ 0 :=
-  ContinuousSystem.isInfinitesimallyContractingOn_of_oneSidedLipschitz_le hF
+    (ContinuousSystem.autonomousTI (saddleField L)).IsInfinitesimallyContractingOn univ 0 :=
+  ContinuousSystem.isInfinitesimallyContractingOn_of_oneSidedLipschitz_le
     (by simpa using oneSidedLipschitz_saddleField_nonpos hL hconv hconc)
 
 /-- **Without a saddle point every trajectory is unbounded**: for `L` continuously
@@ -265,26 +263,26 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
     (\cref{ctds:thm:dichotomy:C1}) applies. -/)]
 theorem not_isBounded_image [FiniteDimensional ℝ X] [FiniteDimensional ℝ Λ]
     {z : ℝ → WithLp 2 (X × Λ)} {t₀ : ℝ}
-    (hF : ∀ t z, s.F t z () = saddleField L z)
     (hL : ContDiff ℝ 1 fun z : WithLp 2 (X × Λ) => L z.fst z.snd)
     (hconv : ∀ y, ConvexOn ℝ univ fun x => L x y)
     (hconc : ∀ x, ConcaveOn ℝ univ (L x))
     (hsaddle : ∀ x y, ¬ IsSaddlePointOn univ univ L x y)
-    (hz : s.IsTrajectoryOn (fun _ => ()) z (Ici t₀)) :
+    (hz : (ContinuousSystem.autonomousTI (saddleField L)).IsTrajectoryOn z (Ici t₀)) :
     ¬ Bornology.IsBounded (z '' Ici t₀) := by
   have hd := hL.differentiable one_ne_zero
   have hosL := oneSidedLipschitz_saddleField_nonpos hd hconv hconc
-  have hosL' : ∀ t, oneSidedLipschitz univ (s.vectorField (fun _ => ()) t) ≤
+  have hosL' : ∀ t, oneSidedLipschitz univ
+      ((ContinuousSystem.autonomousTI (saddleField L)).vectorField t) ≤
       ((0 : ℝ) : EReal) := fun t => by
-    rw [ContinuousSystem.vectorField_eq_of_timeInvariant hF]
+    rw [ContinuousSystem.vectorField_autonomousTI]
     exact_mod_cast hosL
   -- the continuous, nonexpansive field makes solutions from time `0` forward complete
-  have hcomplete : s.IsForwardCompleteOn (fun _ => ()) 0 univ :=
+  have hcomplete : (ContinuousSystem.autonomousTI (saddleField L)).IsForwardCompleteOn 0 univ :=
     ContinuousSystem.isForwardCompleteOn_univ_of_oneSidedLipschitz_le (b := fun _ => 0)
-      (ContinuousSystem.continuous_uncurry_vectorField_of_timeInvariant hF
+      (ContinuousSystem.continuous_uncurry_vectorField_of_autonomousTI
         (continuous_saddleField hL)).continuousOn continuousOn_const (fun t _ => hosL' t) le_rfl
   -- the equilibria are the saddle points: there are none
-  refine ContinuousSystem.IsTrajectoryOn.not_isBounded_image_of_equilibria_eq_empty hF isOpen_univ
+  refine ContinuousSystem.IsTrajectoryOn.not_isBounded_image_of_equilibria_eq_empty isOpen_univ
     (continuous_saddleField hL).continuousOn subset_rfl hosL isClosed_univ convex_univ
     (fun _ _ _ _ _ _ _ => mem_univ _) hcomplete
     (eq_empty_of_forall_notMem fun w ⟨_, hw⟩ => hsaddle w.fst w.snd ?_) hz (mem_univ _)
@@ -308,14 +306,13 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
     the flow is nonexpansive (\cref{ctds:cor:saddle-nonexpansive-hierarchy:nonexpansive}), so
     \cref{ctds:thm:dichotomy:C2} applies. -/)]
 theorem isBounded_image {z : ℝ → WithLp 2 (X × Λ)} {t₀ : ℝ} {xstar : X} {ystar : Λ}
-    (hF : ∀ t z, s.F t z () = saddleField L z)
     (hL : Differentiable ℝ fun z : WithLp 2 (X × Λ) => L z.fst z.snd)
     (hconv : ∀ y, ConvexOn ℝ univ fun x => L x y)
     (hconc : ∀ x, ConcaveOn ℝ univ (L x))
     (hsaddle : IsSaddlePointOn univ univ L xstar ystar)
-    (hz : s.IsTrajectoryOn (fun _ => ()) z (Ici t₀)) :
+    (hz : (ContinuousSystem.autonomousTI (saddleField L)).IsTrajectoryOn z (Ici t₀)) :
     Bornology.IsBounded (z '' Ici t₀) :=
-  hz.isBounded_image_of_equilibria_nonempty hF (oneSidedLipschitz_saddleField_nonpos hL hconv hconc)
+  hz.isBounded_image_of_equilibria_nonempty (oneSidedLipschitz_saddleField_nonpos hL hconv hconc)
     (fun _ _ _ _ _ _ _ => mem_univ _)
     ⟨_, mem_univ _, saddleField_eq_zero_of_isSaddlePointOn (z := WithLp.toLp 2 (xstar, ystar))
       hsaddle⟩ (mem_univ _)
@@ -338,13 +335,12 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
     (\cref{ctds:cor:saddle-nonexpansive-hierarchy:nonexpansive}), and
     \cref{ctds:thm:monotonicity:iii:stable} applies. -/)]
 theorem stable {xstar : X} {ystar : Λ}
-    (hF : ∀ t z, s.F t z () = saddleField L z)
     (hL : Differentiable ℝ fun z : WithLp 2 (X × Λ) => L z.fst z.snd)
     (hconv : ∀ y, ConvexOn ℝ univ fun x => L x y)
     (hconc : ∀ x, ConcaveOn ℝ univ (L x))
     (hsaddle : IsSaddlePointOn univ univ L xstar ystar) :
-    s.Stable (WithLp.toLp 2 (xstar, ystar)) :=
-  ContinuousSystem.stableOn_of_oneSidedLipschitz_nonpos hF
+    (ContinuousSystem.autonomousTI (saddleField L)).Stable (WithLp.toLp 2 (xstar, ystar)) :=
+  ContinuousSystem.stableOn_of_oneSidedLipschitz_nonpos
     (oneSidedLipschitz_saddleField_nonpos hL hconv hconc) (fun _ _ _ _ _ _ _ => mem_univ _)
     (mem_univ _) (saddleField_eq_zero_of_isSaddlePointOn hsaddle)
 
@@ -364,14 +360,13 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
     (\cref{ctds:cor:saddle-nonexpansive-hierarchy:nonexpansive}), and
     \cref{ctds:thm:monotonicity:i} applies. -/)]
 theorem antitoneOn_norm_sub {z w : ℝ → WithLp 2 (X × Λ)} {t₀ t₁ : ℝ}
-    (hF : ∀ t z, s.F t z () = saddleField L z)
     (hL : Differentiable ℝ fun z : WithLp 2 (X × Λ) => L z.fst z.snd)
     (hconv : ∀ y, ConvexOn ℝ univ fun x => L x y)
     (hconc : ∀ x, ConcaveOn ℝ univ (L x))
-    (hz : s.IsTrajectoryOn (fun _ => ()) z (Icc t₀ t₁))
-    (hw : s.IsTrajectoryOn (fun _ => ()) w (Icc t₀ t₁)) :
+    (hz : (ContinuousSystem.autonomousTI (saddleField L)).IsTrajectoryOn z (Icc t₀ t₁))
+    (hw : (ContinuousSystem.autonomousTI (saddleField L)).IsTrajectoryOn w (Icc t₀ t₁)) :
     AntitoneOn (fun t => ‖z t - w t‖) (Icc t₀ t₁) :=
-  (isInfinitesimallyContractingOn_of_convexOn hF hL hconv hconc).antitoneOn_norm_sub hz hw
+  (isInfinitesimallyContractingOn_of_convexOn hL hconv hconc).antitoneOn_norm_sub hz hw
     (mapsTo_univ _ _) (mapsTo_univ _ _)
 
 /-- **The speed of a convex–concave saddle flow is nonincreasing**: `t ↦ ‖F_S(z(t))‖` is
@@ -392,13 +387,12 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
     (\cref{ctds:cor:saddle-nonexpansive-hierarchy:nonexpansive}), and
     \cref{ctds:thm:monotonicity:ii} applies. -/)]
 theorem antitoneOn_norm_saddleField {z : ℝ → WithLp 2 (X × Λ)} {t₀ t₁ : ℝ}
-    (hF : ∀ t z, s.F t z () = saddleField L z)
     (hL : ContDiff ℝ 1 fun z : WithLp 2 (X × Λ) => L z.fst z.snd)
     (hconv : ∀ y, ConvexOn ℝ univ fun x => L x y)
     (hconc : ∀ x, ConcaveOn ℝ univ (L x))
-    (hz : s.IsTrajectoryOn (fun _ => ()) z (Icc t₀ t₁)) :
+    (hz : (ContinuousSystem.autonomousTI (saddleField L)).IsTrajectoryOn z (Icc t₀ t₁)) :
     AntitoneOn (fun t => ‖saddleField L (z t)‖) (Icc t₀ t₁) :=
-  hz.antitoneOn_norm_apply_of_oneSidedLipschitz_nonpos hF (continuous_saddleField hL).continuousOn
+  hz.antitoneOn_norm_apply_of_oneSidedLipschitz_nonpos (continuous_saddleField hL).continuousOn
     (oneSidedLipschitz_saddleField_nonpos (hL.differentiable one_ne_zero) hconv hconc)
     (mapsTo_univ _ _)
 
@@ -539,7 +533,6 @@ equation (8.14). -/
     $D^{+} r = 0 = -G(0)$. -/)]
 theorem diniDerivRight_norm_sub_le {g : ℝ → ℝ} {z : ℝ → WithLp 2 (X × Λ)}
     {zstar : WithLp 2 (X × Λ)}
-    (hF : ∀ t z, s.F t z () = saddleField L z)
     (hL : ContDiff ℝ 2 fun z : WithLp 2 (X × Λ) => L z.fst z.snd)
     (hsaddle : IsSaddlePointOn univ univ L zstar.fst zstar.snd)
     (hg : LocallyIntegrableOn g (Ici 0))
@@ -547,19 +540,19 @@ theorem diniDerivRight_norm_sub_le {g : ℝ → ℝ} {z : ℝ → WithLp 2 (X ×
       g ‖z - zstar‖ * ‖v‖ ^ 2 ≤ ⟪fderiv ℝ (∇ fun x => L x z.snd) z.fst v, v⟫)
     (hcurv_y : ∀ (z : WithLp 2 (X × Λ)) (w : Λ),
       g ‖z - zstar‖ * ‖w‖ ^ 2 ≤ -⟪fderiv ℝ (∇ (L z.fst)) z.snd w, w⟫)
-    (hz : s.IsTrajectoryOn (fun _ => ()) z (Ici 0)) :
+    (hz : (ContinuousSystem.autonomousTI (saddleField L)).IsTrajectoryOn z (Ici 0)) :
     ∀ t ∈ Ici (0 : ℝ),
       D⁺ (fun τ => ‖z τ - zstar‖) t ≤ ((-∫ r in (0 : ℝ)..‖z t - zstar‖, g r : ℝ) : EReal) := by
   -- `z` is a classical solution, so `z - z⋆` has right derivative `F_S(z(t))` at `t`
   have hcurve := (ContinuousSystem.isTrajectoryOn_iff_isIntegralCurveOn ordConnected_Ici
     (by
-      simp only [ContinuousSystem.vectorField_apply, hF]
+      simp only [ContinuousSystem.vectorField_autonomousTI]
       exact (continuous_saddleField (hL.of_le (by norm_num))).comp_continuousOn
         (hz.continuousOn ordConnected_Ici))).1 hz
   intro t ht
   have hzd : HasDerivWithinAt (fun r => z r - zstar) (saddleField L (z t)) (Ioi t) t := by
     have h : HasDerivWithinAt z (saddleField L (z t)) (Ici 0) t := by
-      simpa [hF] using hcurve t ht
+      simpa only [ContinuousSystem.vectorField_autonomousTI] using hcurve t ht
     exact (h.mono (Ioi_subset_Ici_self.trans (Ici_subset_Ici.2 ht))).sub_const zstar
   rcases eq_or_ne (z t) zstar with h | h
   · -- at the equilibrium the right derivative is `F_S(z⋆) = 0`, so `‖z - z⋆‖ = o(h)`
@@ -621,7 +614,6 @@ equation (8.15). -/
     the bound. -/)]
 theorem norm_sub_le_linearExponentialDecay {z : ℝ → WithLp 2 (X × Λ)}
     {zstar : WithLp 2 (X × Λ)} {c δ : ℝ}
-    (hF : ∀ t z, s.F t z () = saddleField L z)
     (hL : ContDiff ℝ 2 fun z : WithLp 2 (X × Λ) => L z.fst z.snd)
     (hconv : ∀ y, ConvexOn ℝ univ fun x => L x y)
     (hconc : ∀ x, ConcaveOn ℝ univ (L x))
@@ -632,13 +624,13 @@ theorem norm_sub_le_linearExponentialDecay {z : ℝ → WithLp 2 (X × Λ)}
       c * ‖v‖ ^ 2 ≤ ⟪fderiv ℝ (∇ fun x => L x z.snd) z.fst v, v⟫)
     (hcurv_y : ∀ z ∈ closedBall zstar δ, ∀ w : Λ,
       c * ‖w‖ ^ 2 ≤ -⟪fderiv ℝ (∇ (L z.fst)) z.snd w, w⟫)
-    (hz : s.IsTrajectoryOn (fun _ => ()) z (Ici 0)) :
+    (hz : (ContinuousSystem.autonomousTI (saddleField L)).IsTrajectoryOn z (Ici 0)) :
     ∀ t ∈ Ici (0 : ℝ), ‖z t - zstar‖ ≤ linearExponentialDecay t ‖z 0 - zstar‖ δ c := by
   -- convexity–concavity: the saddle curvature is nonnegative everywhere
   have hpsd := inner_fderiv_saddleField_nonpos hL hconv hconc
   -- `g = c` on `[0, δ]` and `0` beyond is a saddle curvature bound, with `G(r) = c sat_δ(r)`
   set g : ℝ → ℝ := (Iic δ).indicator fun _ => c
-  have hD := diniDerivRight_norm_sub_le (g := g) hF hL hsaddle
+  have hD := diniDerivRight_norm_sub_le (g := g) hL hsaddle
     (((locallyIntegrable_const c).indicator measurableSet_Iic).locallyIntegrableOn _)
     (fun w v => by
       by_cases hδw : ‖w - zstar‖ ≤ δ
@@ -735,7 +727,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
     \cref{ctds:thm:radial-modulus:i:gas} applies. -/)]
 theorem globallyAsymptoticallyStable [FiniteDimensional ℝ X] [FiniteDimensional ℝ Λ]
     {g : ℝ → ℝ} {zstar : WithLp 2 (X × Λ)}
-    (hF : ∀ t z, s.F t z () = saddleField L z)
     (hL : ContDiff ℝ 2 fun z : WithLp 2 (X × Λ) => L z.fst z.snd)
     (hsaddle : IsSaddlePointOn univ univ L zstar.fst zstar.snd)
     (hg : LocallyIntegrableOn g (Ici 0))
@@ -744,9 +735,9 @@ theorem globallyAsymptoticallyStable [FiniteDimensional ℝ X] [FiniteDimensiona
     (hcurv_y : ∀ (z : WithLp 2 (X × Λ)) (w : Λ),
       g ‖z - zstar‖ * ‖w‖ ^ 2 ≤ -⟪fderiv ℝ (∇ (L z.fst)) z.snd w, w⟫)
     (hG : ∀ r, 0 < r → 0 < ∫ s in (0 : ℝ)..r, g s) :
-    s.GloballyAsymptoticallyStable zstar := by
+    (ContinuousSystem.autonomousTI (saddleField L)).GloballyAsymptoticallyStable zstar := by
   -- `G(r) = ∫₀ʳ g` is a radial modulus of the saddle field at `z⋆`
-  refine ContinuousSystem.globallyAsymptoticallyStable_of_isRadialModulus hF
+  refine ContinuousSystem.globallyAsymptoticallyStable_of_isRadialModulus
     (continuous_saddleField (hL.of_le (by norm_num))) (p := RegularPairing.ofNorm _)
     (G := fun r => ∫ s in (0 : ℝ)..r, g s)
     ⟨fun r hr => ?_, intervalIntegral.integral_same, hG, fun w _ => ?_⟩
@@ -798,12 +789,12 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 8.
     one-sided Lipschitz bound, at every time
     (\cref{lem:continuousSystem-isInfinitesimallyContractingOn-of-oneSidedLipschitz-le}). -/)]
 theorem isInfinitesimallyContractingOn_of_strongConvexOn {νₓ νy : ℝ}
-    (hF : ∀ t z, s.F t z () = saddleField L z)
     (hL : Differentiable ℝ fun z : WithLp 2 (X × Λ) => L z.fst z.snd)
     (hconv : ∀ y, StrongConvexOn univ νₓ fun x => L x y)
     (hconc : ∀ x, StrongConcaveOn univ νy (L x)) :
-    s.IsInfinitesimallyContractingOn (fun _ => ()) univ (min νₓ νy) :=
-  ContinuousSystem.isInfinitesimallyContractingOn_of_oneSidedLipschitz_le hF
+    (ContinuousSystem.autonomousTI (saddleField L)).IsInfinitesimallyContractingOn univ
+      (min νₓ νy) :=
+  ContinuousSystem.isInfinitesimallyContractingOn_of_oneSidedLipschitz_le
     (oneSidedLipschitz_saddleField_le hL hconv hconc)
 
 /-- **A strongly convex–strongly concave saddle function has a unique saddle point**, for `L`
@@ -863,13 +854,13 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 8.
     exponential estimate with constant $1$, as in \cref{ctds:thm:main-contractivity-result:ii}.
     -/)]
 theorem globallyExponentiallyStableWithRate {νₓ νy : ℝ} {zstar : WithLp 2 (X × Λ)}
-    (hF : ∀ t z, s.F t z () = saddleField L z)
     (hL : Differentiable ℝ fun z : WithLp 2 (X × Λ) => L z.fst z.snd)
     (hconv : ∀ y, StrongConvexOn univ νₓ fun x => L x y)
     (hconc : ∀ x, StrongConcaveOn univ νy (L x))
     (hsaddle : IsSaddlePointOn univ univ L zstar.fst zstar.snd) :
-    s.GloballyExponentiallyStableWithRate zstar (min νₓ νy) := by
-  have hs := isInfinitesimallyContractingOn_of_strongConvexOn hF hL hconv hconc
+    (ContinuousSystem.autonomousTI (saddleField L)).GloballyExponentiallyStableWithRate zstar
+      (min νₓ νy) := by
+  have hs := isInfinitesimallyContractingOn_of_strongConvexOn hL hconv hconc
   refine ⟨1, one_pos, fun t₀ _ t₁ z hz _ t ht => ?_⟩
   rw [one_mul, mul_comm]
   rcases ht.1.eq_or_lt with rfl | ht'
@@ -877,7 +868,7 @@ theorem globallyExponentiallyStableWithRate {νₓ νy : ℝ} {zstar : WithLp 2 
   -- the contraction bound for `z` and the constant solution at the equilibrium `z⋆`
   exact hs.isContractingOn t₀ t ht' z (fun _ => zstar) (hz.mono (Icc_subset_Icc_right ht.2))
     (ContinuousSystem.isTrajectoryOn_const fun r => by
-      rw [ContinuousSystem.vectorField_eq_of_timeInvariant hF,
+      rw [ContinuousSystem.vectorField_autonomousTI,
         saddleField_eq_zero_of_isSaddlePointOn hsaddle])
     (fun _ _ => mem_univ _) (fun _ _ => mem_univ _) t (right_mem_Icc.2 ht'.le)
 

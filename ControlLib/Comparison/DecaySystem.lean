@@ -29,7 +29,7 @@ solution of the scalar equation `ẏ = -α(y)`.
 
 ## Main results
 
-* `ClassK.decaySystem` — the system `ẏ = -α(y)`, as a `ContinuousSystem ℝ Unit Unit`.
+* `ClassK.decaySystem` — the system `ẏ = -α(y)`, as a `ContinuousSystem ℝ Unit`.
 * `ClassK.exists_classKL_trajectory_decaySystem` — for `α` at most linear near the origin, the
   decay system has a class `KL` solution operator: `t ↦ σ(y₀, t - t₀)` is its trajectory from
   `y₀ ∈ [0, a)`.
@@ -648,10 +648,10 @@ Lyapunov theory.  Only states in `[0, a)`, where `α` is class `K`, are meaningf
     \[
       \dot y = -\alpha(y),
     \]
-    as a continuous-time system (\cref{def:continuousSystem}) with no input.  Its meaningful
+    as a continuous-time system (\cref{def:continuousSystem}) with no controls.  Its meaningful
     states are $y \in [0, a)$. -/)]
-def ClassK.decaySystem (α : ClassK a b) : ContinuousSystem ℝ Unit Unit :=
-  ContinuousSystem.autonomous (fun _ y => -α.toFun y) (fun _ _ => ())
+def ClassK.decaySystem (α : ClassK a b) : ContinuousSystem ℝ Unit :=
+  ContinuousSystem.autonomousTI fun y => -α.toFun y
 
 /-- **The decay system has a class `KL` solution operator.**  If `α` is at
 most linear near the origin — so that the origin is not reached in finite time — there is a
@@ -692,7 +692,7 @@ theorem ClassK.exists_classKL_trajectory_decaySystem (α : ClassK a b) (base : �
     (hLip : ∀ x ∈ Set.Ioc 0 base, α.toFun x ≤ L * x) :
     ∃ σ : ClassKL a, (∀ y₀ ∈ Set.Ico 0 a, σ.toFun y₀ 0 = y₀) ∧
       ∀ y₀ ∈ Set.Ico 0 a, ∀ t₀ : ℝ,
-        α.decaySystem.IsTrajectoryOn (fun _ => ()) (fun t => σ.toFun y₀ (t - t₀)) (Set.Ici t₀) := by
+        α.decaySystem.IsTrajectoryOn (fun t => σ.toFun y₀ (t - t₀)) (Set.Ici t₀) := by
   obtain ⟨σ, -, hσ_init, hσ_deriv⟩ := α.exists_classKL_decaySolution base hbase L hL_pos hLip
   refine ⟨σ, hσ_init, fun r hr t₀ => ?_⟩
   -- `s ↦ σ(r, s)` is continuous at `0` from the right, and stays in `[0, a)`.
@@ -705,7 +705,7 @@ theorem ClassK.exists_classKL_trajectory_decaySystem (α : ClassK a b) (base : �
       hs.le).trans_eq (hσ_init r hr)).trans_lt hr.2⟩
   -- The curve is a classical solution on `[t₀, ∞)`.
   have h_curve : IsIntegralCurveOn (fun t => σ.toFun r (t - t₀))
-      (α.decaySystem.vectorField fun _ => ()) (Set.Ici t₀) := by
+      α.decaySystem.vectorField (Set.Ici t₀) := by
     intro t ht
     -- The derivative of `s ↦ σ(r, s)` within `[0, ∞)`, at `s = t - t₀`.
     have h_sec : HasDerivWithinAt (fun s => σ.toFun r s) (-α.toFun (σ.toFun r (t - t₀)))
@@ -730,7 +730,7 @@ theorem ClassK.exists_classKL_trajectory_decaySystem (α : ClassK a b) (base : �
         ((hasDerivWithinAt_id t _).sub_const t₀)
         fun x (hx : x ∈ Set.Ici t₀) => Set.mem_Ici.mpr (sub_nonneg.mpr hx)
     rw [mul_one] at h_traj
-    exact h_traj
+    simpa only [ClassK.decaySystem, ContinuousSystem.vectorField_autonomousTI] using h_traj
   -- Its values stay in `[0, a)`, where `α` is continuous, so the field along it is continuous.
   have h_maps : ∀ t ∈ Set.Ici t₀, σ.toFun r (t - t₀) ∈ Set.Ico 0 a := fun t ht => by
     rcases (sub_nonneg.mpr (Set.mem_Ici.mp ht)).eq_or_lt with h | h
@@ -738,6 +738,7 @@ theorem ClassK.exists_classKL_trajectory_decaySystem (α : ClassK a b) (base : �
     · exact h_mem _ h
   refine ContinuousSystem.isTrajectoryOn_of_isIntegralCurveOn h_curve
     fun c d hcd hJ => ContinuousOn.intervalIntegrable_of_Icc hcd ?_
+  simp only [ClassK.decaySystem, ContinuousSystem.vectorField_autonomousTI]
   exact ((α.continuous.comp (fun t ht => (h_curve t ht).continuousWithinAt) h_maps).neg).mono hJ
 
 /-! ## Comparison bound from `v̇ ≤ -α(v)` -/

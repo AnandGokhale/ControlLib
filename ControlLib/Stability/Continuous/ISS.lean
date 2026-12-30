@@ -28,9 +28,9 @@ Theory*, Lecture Notes in Mathematics 1932, Springer (2008).
   monotone `ρ`:
   `‖x(t) - x_c‖ ≤ β(‖x(t₀) - x_c‖, t - t₀) + α₁⁻¹(α₂(ρ(M)))`.
 * `inputToStateStable_of_isISSLyapunov` — the ISS-Lyapunov theorem itself, with `ρ` of class `K∞`.
-* `inputToStateStable_of_globallyExponentiallyStable` — Khalil's lemma: a system whose
-  unforced part is globally exponentially stable, and whose field is Lipschitz in the input, is
-  input-to-state stable.
+* `inputToStateStable_of_globallyExponentiallyStable` — Khalil's lemma: a system that is
+  globally exponentially stable with the input held at `u_eq`, and whose field is Lipschitz in the
+  input, is input-to-state stable.
 * `InputToStateStable.globallyUniformlyAsymptoticallyStable` — with the input held at `u_eq`,
   an input-to-state stable system is globally uniformly asymptotically stable.
 * `ExponentiallyIncrementallyInputToStateStableWith` — incremental input-to-state stability
@@ -39,11 +39,11 @@ Theory*, Lecture Notes in Mathematics 1932, Springer (2008).
 
 ## The argument
 
-Fix an input `u` and a time `t`, and freeze `u` into the system: `ẋ = F(τ, x, u(τ))` is an
-unforced time-varying system.  Clamping `u` to `[t₀, t]` keeps the decrease condition
-`V̇ ≤ -W₃(x)` for `‖x - x_c‖ ≥ ρ(M)` at every time.  The global ultimate boundedness theorem then
-applies with `μ = ρ(M)`, and its class `KL` function `β` depends neither on the system nor on `μ`,
-so the same `β` serves every input.
+Fix an input `u` and a time `t`, and apply `u` to the system (`ContinuousSystem.forcedBy`):
+`ẋ = F(τ, x, u(τ))` is a time-varying system with no controls.  Clamping `u` to `[t₀, t]` keeps
+the decrease condition `V̇ ≤ -W₃(x)` for `‖x - x_c‖ ≥ ρ(M)` at every time.  The global ultimate
+boundedness theorem then applies with `μ = ρ(M)`, and its class `KL` function `β` depends neither
+on the system nor on `μ`, so the same `β` serves every input.
 
 ## Differences from Khalil
 
@@ -73,7 +73,7 @@ open Set Filter Topology Metric
 
 namespace ContinuousSystem
 
-variable {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+variable {E U : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
   [NormedAddCommGroup U]
 
 /-- The system is **input-to-state stable** about `(x_eq, u_eq)`: there are a global class `KL`
@@ -110,9 +110,9 @@ stability; Sontag (2008), for the class `K∞` gain. -/
     piecewise continuous inputs (no right-continuity convention needed) and under measurable
     inputs.
     \item Solutions are not required to exist for all time. \end{itemize} -/)]
-def InputToStateStable (s : ContinuousSystem E U Y) (x_eq : E) (u_eq : U) : Prop :=
+def InputToStateStable (s : ContinuousSystem E U) (x_eq : E) (u_eq : U) : Prop :=
   ∃ β : ClassKLGlobal, ∃ γ : ClassKInfty, ∀ t₀ : ℝ, 0 ≤ t₀ →
-    ∀ (t₁ : ℝ) (u : ℝ → U) (x : ℝ → E), s.IsTrajectoryOn u x (Icc t₀ t₁) →
+    ∀ (t₁ : ℝ) (u : ℝ → U) (x : ℝ → E), (s.forcedBy u).IsTrajectoryOn x (Icc t₀ t₁) →
       ∀ t ∈ Icc t₀ t₁, ∀ M : ℝ, (∀ τ ∈ Icc t₀ t, ‖u τ - u_eq‖ ≤ M) →
         ‖x t - x_eq‖ ≤ β.toFun ‖x t₀ - x_eq‖ (t - t₀) + γ.toFun M
 
@@ -127,7 +127,7 @@ stability. -/
     (\cref{def:continuousSystem-inputToStateStable}), then $x_{\mathrm{eq}}$ is a globally
     uniformly asymptotically stable equilibrium of the system with the input held at
     $u_{\mathrm{eq}}$, $\dot x = F(t, x, u_{\mathrm{eq}})$
-    (\cref{def:continuousSystem-constInput},
+    (\cref{def:continuousSystem-forcedBy},
     \cref{def:continuousSystem-globallyUniformlyAsymptoticallyStable}).
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), the section on input-to-state
@@ -136,15 +136,14 @@ stability. -/
     $\|x(t) - x_{\mathrm{eq}}\| \le \beta(\|x(t_0) - x_{\mathrm{eq}}\|, t - t_0)$, a global
     class $\mathcal{KL}$ bound;
     \cref{lem:continuousSystem-globallyUniformlyAsymptoticallyStable-iff-classKL} concludes. -/)]
-theorem InputToStateStable.globallyUniformlyAsymptoticallyStable {s : ContinuousSystem E U Y}
+theorem InputToStateStable.globallyUniformlyAsymptoticallyStable {s : ContinuousSystem E U}
     {x_eq : E} {u_eq : U} (h : s.InputToStateStable x_eq u_eq) :
-    (s.constInput u_eq).GloballyUniformlyAsymptoticallyStable x_eq := by
+    (s.forcedBy fun _ => u_eq).GloballyUniformlyAsymptoticallyStable x_eq := by
   obtain ⟨β, γ, hβ⟩ := h
   -- With `u ≡ u_eq` and `M = 0`, `γ(M) = 0` and the estimate is a global class `KL` bound.
   refine (globallyUniformlyAsymptoticallyStable_iff_classKL _ _).mpr
     ⟨β, fun t₀ ht₀ t₁ x hx t ht => ?_⟩
-  have h := hβ t₀ ht₀ t₁ (fun _ => u_eq) x ((constInput_isTrajectoryOn_iff s u_eq).1 hx) t ht 0
-    fun _ _ => by simp
+  have h := hβ t₀ ht₀ t₁ (fun _ => u_eq) x hx t ht 0 fun _ _ => by simp
   rwa [γ.map_zero, add_zero] at h
 
 /-- An **ISS-Lyapunov function** about `(x_c, u_eq)`: `V` is differentiable and locally
@@ -169,7 +168,7 @@ theorem; Sontag (2008). -/
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), the hypotheses of the
     ISS-Lyapunov theorem; Sontag (2008). -/)]
-structure IsISSLyapunovFunction (s : ContinuousSystem E U Y) (V : ℝ → E → ℝ) (x_c : E) (u_eq : U)
+structure IsISSLyapunovFunction (s : ContinuousSystem E U) (V : ℝ → E → ℝ) (x_c : E) (u_eq : U)
     (α₁ α₂ : ClassKInfty) (W₃ : E → ℝ) (ρ : ℝ → ℝ) : Prop where
   /-- `V` is differentiable. -/
   differentiableAt : ∀ t : ℝ, 0 ≤ t → ∀ y : E, DifferentiableAt ℝ (Function.uncurry V) (t, y)
@@ -181,13 +180,11 @@ structure IsISSLyapunovFunction (s : ContinuousSystem E U Y) (V : ℝ → E → 
     α₁.toFun ‖y - x_c‖ ≤ V t y ∧ V t y ≤ α₂.toFun ‖y - x_c‖
   /-- `V̇ ≤ -W₃` wherever the state is large compared with the input. -/
   decrease : ∀ t : ℝ, 0 ≤ t → ∀ (y : E) (w : U), ρ ‖w - u_eq‖ ≤ ‖y - x_c‖ →
-    s.lieDerivative V t y w ≤ -W₃ y
+    (s.forcedBy fun _ => w).lieDerivative V t y ≤ -W₃ y
 
 section ISSLyapunov
 
-universe u
-
-variable {U' Y' : Type u} [NormedAddCommGroup U'] [FiniteDimensional ℝ E]
+variable [FiniteDimensional ℝ E]
 
 /-- **The input-to-state estimate of an ISS-Lyapunov function.**  Let `V` be an ISS-Lyapunov
 function, with `W₃` positive definite and `ρ` nonnegative and monotone.  Then
@@ -215,44 +212,45 @@ proof. -/
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), the ISS-Lyapunov theorem,
     with $u_{\mathrm{eq}} = 0$ and $\rho$ class $\mathcal{K}$; only its monotonicity is used. -/)
-  (proof := /-- Fix the input and $t$.  Freeze the input, clamped to $[t_0, t]$, into the
-    system: $\dot x = F(\tau, x, u(\tau))$ is an unforced system with the same trajectories on
-    $[t_0, t]$, and since $\|u(\tau) - u_{\mathrm{eq}}\| \le M$ and $\rho$ is nondecreasing,
-    $\dot V \le -W_3$ wherever $\|x - x_c\| \ge \rho(M)$.  Apply
+  (proof := /-- Fix the input and $t$.  Apply the input, clamped to $[t_0, t]$, to the
+    system (\cref{def:continuousSystem-forcedBy}): the result is a system with no controls, with
+    the same trajectories on $[t_0, t]$, and since $\|u(\tau) - u_{\mathrm{eq}}\| \le M$ and
+    $\rho$ is nondecreasing, $\dot V \le -W_3$ wherever $\|x - x_c\| \ge \rho(M)$.  Apply
     \cref{thm:continuousSystem-exists-classKLGlobal-ultimateBound-of-lyapunov} with
     $\mu = \rho(M)$; its $\beta$ does not depend on the system or on $\mu$, so it is the same for
     every input.  Finally $\max\{a, b\} \le a + b$ for $a, b \ge 0$. -/)]
-theorem norm_le_of_isISSLyapunov [Nontrivial E] {s : ContinuousSystem E U' Y'}
-    {V : ℝ → E → ℝ} {x_c : E} {u_eq : U'} (α₁ α₂ : ClassKInfty) {W₃ : E → ℝ} {ρ : ℝ → ℝ}
+theorem norm_le_of_isISSLyapunov [Nontrivial E] {s : ContinuousSystem E U}
+    {V : ℝ → E → ℝ} {x_c : E} {u_eq : U} (α₁ α₂ : ClassKInfty) {W₃ : E → ℝ} {ρ : ℝ → ℝ}
     (hV : s.IsISSLyapunovFunction V x_c u_eq α₁ α₂ W₃ ρ)
     (hW₃ : IsPositiveDefiniteOn W₃ x_c univ)
     (hρ_mono : MonotoneOn ρ (Ici 0)) (hρ_nonneg : ∀ r, 0 ≤ r → 0 ≤ ρ r) :
     ∃ β : ClassKLGlobal, ∀ t₀ : ℝ, 0 ≤ t₀ →
-      ∀ (t₁ : ℝ) (u : ℝ → U') (x : ℝ → E), s.IsTrajectoryOn u x (Icc t₀ t₁) →
+      ∀ (t₁ : ℝ) (u : ℝ → U) (x : ℝ → E), (s.forcedBy u).IsTrajectoryOn x (Icc t₀ t₁) →
         ∀ t ∈ Icc t₀ t₁, ∀ M : ℝ, (∀ τ ∈ Icc t₀ t, ‖u τ - u_eq‖ ≤ M) →
           ‖x t - x_c‖ ≤ β.toFun ‖x t₀ - x_c‖ (t - t₀) + α₁.invFun (α₂.toFun (ρ M)) := by
   -- `β` is chosen once, before the input.
-  obtain ⟨β, hβ⟩ := exists_classKLGlobal_ultimateBound_of_lyapunov.{u} α₁ α₂ hW₃
+  obtain ⟨β, hβ⟩ := exists_classKLGlobal_ultimateBound_of_lyapunov α₁ α₂ hW₃
   refine ⟨β, fun t₀ ht₀ t₁ u x hx t ht M hM => ?_⟩
   have hM_nonneg : 0 ≤ M := (norm_nonneg _).trans (hM t₀ ⟨le_rfl, ht.1⟩)
-  -- Step 1. Freeze the input, clamped to `[t₀, t]`, into an unforced system.
+  -- Step 1. Apply the input, clamped to `[t₀, t]`, to get a system with no controls.
   let clamp : ℝ → ℝ := fun τ => max t₀ (min τ t)
   have h_clamp_mem : ∀ τ, clamp τ ∈ Icc t₀ t := fun τ =>
     ⟨le_max_left _ _, max_le ht.1 (min_le_right _ _)⟩
   have h_clamp_eq : ∀ τ ∈ Icc t₀ t, clamp τ = τ := fun τ hτ => by
     simp only [clamp, min_eq_left hτ.2, max_eq_right hτ.1]
-  let s' : ContinuousSystem E Unit Y' :=
-    autonomous (fun τ y => s.F τ y (u (clamp τ))) (fun τ y => s.h τ y (u (clamp τ)))
-  -- On `[t₀, t]` the frozen system has the same field along `x`, hence the same trajectories ...
-  have hx' : s'.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t) :=
+  let s' : ContinuousSystem E Unit := s.forcedBy fun τ => u (clamp τ)
+  -- On `[t₀, t]` this system has the same field along `x`, hence the same trajectories ...
+  have hx' : s'.IsTrajectoryOn x (Icc t₀ t) :=
     (hx.mono (Icc_subset_Icc_right ht.2)).congr_vectorField fun τ hτ => by
       simp [s', h_clamp_eq τ hτ]
   -- ... and `V̇ ≤ -W₃` outside the ball of radius `ρ(M)`, as `ρ(‖u - u_eq‖) ≤ ρ(M)` at every
   -- time.
   have hlie' : ∀ τ : ℝ, 0 ≤ τ → ∀ y : E, ρ M ≤ ‖y - x_c‖ →
-      s'.lieDerivative V τ y () ≤ -W₃ y := fun τ hτ y hy =>
-    hV.decrease τ hτ y (u (clamp τ)) ((hρ_mono (norm_nonneg _) hM_nonneg
+      s'.lieDerivative V τ y ≤ -W₃ y := fun τ hτ y hy => by
+    have h := hV.decrease τ hτ y (u (clamp τ)) ((hρ_mono (norm_nonneg _) hM_nonneg
       (hM _ (h_clamp_mem τ))).trans hy)
+    -- the derivative of `V` at time `τ` only sees the value of the input at `τ`
+    simpa only [s', lieDerivative_def, _root_.lieDerivative, forcedBy_vectorField] using h
   -- Step 2. The global ultimate bound with `μ = ρ(M)`, and `max ≤ sum`.
   have h := hβ ⟨hV.differentiableAt, hV.locallyLipschitzOn, hV.sandwich, hlie'⟩
     (hρ_nonneg M hM_nonneg) t₀ ht₀ t x hx' t ⟨ht.1, le_rfl⟩
@@ -278,8 +276,8 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), the ISS-Lyapunov theorem. -/
   (proof := /-- \cref{thm:continuousSystem-norm-le-of-isISSLyapunov}, with
     $\alpha_1^{-1} \circ \alpha_2 \circ \rho$ class $\mathcal{K}_{\infty}$
     (\cref{lem:classKInfty-symm}, \cref{lem:classKInfty-comp}). -/)]
-theorem inputToStateStable_of_isISSLyapunov [Nontrivial E] {s : ContinuousSystem E U' Y'}
-    {V : ℝ → E → ℝ} {x_c : E} {u_eq : U'} (α₁ α₂ ρ : ClassKInfty) {W₃ : E → ℝ}
+theorem inputToStateStable_of_isISSLyapunov [Nontrivial E] {s : ContinuousSystem E U}
+    {V : ℝ → E → ℝ} {x_c : E} {u_eq : U} (α₁ α₂ ρ : ClassKInfty) {W₃ : E → ℝ}
     (hV : s.IsISSLyapunovFunction V x_c u_eq α₁ α₂ W₃ ρ.toFun)
     (hW₃ : IsPositiveDefiniteOn W₃ x_c univ) :
     s.InputToStateStable x_c u_eq := by
@@ -287,16 +285,17 @@ theorem inputToStateStable_of_isISSLyapunov [Nontrivial E] {s : ContinuousSystem
     fun r hr => ρ.maps_to hr
   exact ⟨β, α₁.symm.comp (α₂.comp ρ), hβ⟩
 
-/-- **Global exponential stability of the unforced system gives input-to-state stability.**
+/-- **Global exponential stability under a constant input gives input-to-state stability.**
 Let the field with the input held at `u_eq`, `f(t, x, u_eq)`, be continuously differentiable and
 globally Lipschitz in `x`, uniformly in `t`, and let the input enter Lipschitz:
 `‖f(t, x, u) - f(t, x, u_eq)‖ ≤ L ‖u - u_eq‖`.  If `x_c` is a globally exponentially stable
 equilibrium of `ẋ = f(t, x, u_eq)`, the system is input-to-state stable about `(x_c, u_eq)`.
 
 The converse Lyapunov function `V` of `ẋ = f(t, x, u_eq)` is an ISS-Lyapunov
-function: along the forced system `V̇ ≤ -c₃‖x - x_c‖² + c₄ L ‖x - x_c‖ ‖u - u_eq‖`, which is at
-most `-(c₃/2)‖x - x_c‖²` once `‖x - x_c‖ ≥ (2 c₄ L / c₃) ‖u - u_eq‖`; then apply the
-ISS-Lyapunov theorem.
+function: along the system under the input `u`,
+`V̇ ≤ -c₃‖x - x_c‖² + c₄ L ‖x - x_c‖ ‖u - u_eq‖`, which is at most
+`-(c₃/2)‖x - x_c‖²` once `‖x - x_c‖ ≥ (2 c₄ L / c₃) ‖u - u_eq‖`; then apply the ISS-Lyapunov
+theorem.
 
 Reference: Khalil, *Nonlinear Systems* (3rd ed.), the lemma deriving input-to-state stability
 from exponential stability of the unforced system.  Differences: the input is measured
@@ -304,7 +303,7 @@ from a general `u_eq` (Khalil's is `0`); Khalil asks `f` to be `C¹` and globall
 `(x, u)`; only the regularity of `f(t, x, u_eq)` and the Lipschitz dependence on the input are
 used. -/
 @[blueprint "lem:continuousSystem-inputToStateStable-of-globallyExponentiallyStable"
-  (title := "Exponential stability of the unforced system gives input-to-state stability")
+  (title := "Exponential stability under a constant input gives input-to-state stability")
   (latexEnv := "lemma")
   (statement := /-- Let the state space be $\mathbb{R}^n$, $n \ge 1$, let $x_c$ be an equilibrium
     of the system with the input held at $u_{\mathrm{eq}}$, $f(t, x_c, u_{\mathrm{eq}}) = 0$, with
@@ -313,7 +312,7 @@ used. -/
     $\|f(t, x, u) - f(t, x, u_{\mathrm{eq}})\| \le L\|u - u_{\mathrm{eq}}\|$.  If $x_c$ is
     globally exponentially stable for $\dot x = f(t, x, u_{\mathrm{eq}})$
     (\cref{def:continuousSystem-globallyExponentiallyStable},
-    \cref{def:continuousSystem-constInput}), the system is input-to-state stable about
+    \cref{def:continuousSystem-forcedBy}), the system is input-to-state stable about
     $(x_c, u_{\mathrm{eq}})$ (\cref{def:continuousSystem-inputToStateStable}).
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), the lemma deriving input-to-state
@@ -335,18 +334,22 @@ used. -/
     $\alpha_i(r) = c_i r^2$ and $\rho(r) = \tfrac{2c_4L}{c_3}r$. -/)]
 theorem inputToStateStable_of_globallyExponentiallyStable {H : Type*} [NormedAddCommGroup H]
     [InnerProductSpace ℝ H] [FiniteDimensional ℝ H] [Nontrivial H]
-    {s : ContinuousSystem H U' Y'} {x_c : H} {u_eq : U'} (h_eq : ∀ t : ℝ, s.F t x_c u_eq = 0)
+    {s : ContinuousSystem H U} {x_c : H} {u_eq : U} (h_eq : ∀ t : ℝ, s.F t x_c u_eq = 0)
     (hf : ContDiff ℝ 1 (fun p : ℝ × H => s.F p.1 p.2 u_eq))
     (h_lip : ∃ L : NNReal, ∀ t : ℝ, LipschitzWith L (fun x => s.F t x u_eq))
-    (h_input : ∃ L : ℝ, ∀ (t : ℝ) (x : H) (w : U'),
+    (h_input : ∃ L : ℝ, ∀ (t : ℝ) (x : H) (w : U),
       ‖s.F t x w - s.F t x u_eq‖ ≤ L * ‖w - u_eq‖)
-    (h_ges : (s.constInput u_eq).GloballyExponentiallyStable x_c) :
+    (h_ges : (s.forcedBy fun _ => u_eq).GloballyExponentiallyStable x_c) :
     s.InputToStateStable x_c u_eq := by
   obtain ⟨Lu, hLu⟩ := h_input
   -- Step 1. The converse Lyapunov function of `ẋ = f(t, x, u_eq)`.
+  have h_field : (s.forcedBy fun _ => u_eq).vectorField = fun t x => s.F t x u_eq := by
+    funext t x
+    rw [forcedBy_vectorField]
   obtain ⟨V, ⟨-, hV_diff, hV_lip, -, c₁, hc₁, c₂, hc₂, c₃, hc₃, hV_bd⟩, c₄, hc₄, h_grad⟩ :=
     ContinuousSystem.exists_quadraticLyapunov_of_globallyExponentiallyStable
-      (s := s.constInput u_eq) h_eq hf h_lip h_ges
+      (s := s.forcedBy fun _ => u_eq) (x_eq := x_c) (by rw [h_field]; exact h_eq)
+      (by rw [h_field]; exact hf) (by rw [h_field]; exact h_lip) h_ges
   -- Step 2. The ISS-Lyapunov data: `αᵢ(r) = cᵢ r²`, `ρ(r) = k r`, `W₃ = (c₃/2)‖x - x_c‖²`.
   set k := 2 * c₄ * (|Lu| + 1) / c₃
   have hk : 0 < k := by positivity
@@ -360,15 +363,17 @@ theorem inputToStateStable_of_globallyExponentiallyStable {H : Type*} [NormedAdd
     ⟨fun t ht y => hV_diff t ht y (mem_univ y), hV_lip,
       fun t ht y => ⟨(hV_bd t ht y (mem_univ y)).1, (hV_bd t ht y (mem_univ y)).2.1⟩,
       fun t ht y w hw => ?_⟩ hW₃
-  -- Step 3. Along the forced system, `V̇` is `V̇` of `ẋ = f(t, x, u_eq)` plus `∂V/∂x · e`, with
+  -- Step 3. Under the input value `w`, `V̇` is `V̇` of `ẋ = f(t, x, u_eq)` plus `∂V/∂x · e`, with
   -- `e = f(t, y, w) - f(t, y, u_eq)`; the gain `ρ` makes the second term at most half the first.
   obtain ⟨-, -, h_lie⟩ := hV_bd t ht y (mem_univ y)
   rw [Real.rpow_two] at h_lie
   have hw' : k * ‖w - u_eq‖ ≤ ‖y - x_c‖ := by simpa [ρ] using hw
-  calc _root_.lieDerivative V (fun t y => s.F t y w) t y
-      ≤ (s.constInput u_eq).lieDerivative V t y () +
-          ‖fderiv ℝ (V t) y‖ * ‖s.F t y w - s.F t y u_eq‖ :=
-        lieDerivative_le_add_norm_fderiv_mul (hV_diff t ht y (mem_univ y))
+  calc (s.forcedBy fun _ => w).lieDerivative V t y
+      ≤ (s.forcedBy fun _ => u_eq).lieDerivative V t y +
+          ‖fderiv ℝ (V t) y‖ * ‖s.F t y w - s.F t y u_eq‖ := by
+        have h := lieDerivative_le_add_norm_fderiv_mul (v := (s.forcedBy fun _ => u_eq).vectorField)
+          (w := (s.forcedBy fun _ => w).vectorField) (hV_diff t ht y (mem_univ y))
+        simpa only [lieDerivative_def, forcedBy_vectorField] using h
     _ ≤ -(c₃ * ‖y - x_c‖ ^ 2) + (c₄ * ‖y - x_c‖) * ((|Lu| + 1) * ‖w - u_eq‖) :=
         add_le_add h_lie (mul_le_mul (h_grad t ht y)
           ((hLu t y w).trans (by gcongr; linarith [le_abs_self Lu])) (norm_nonneg _)
@@ -412,11 +417,12 @@ bound `κ e^{-c s} r`, of class `KL` when `κ > 0` and `c > 0`, and the linear g
     \item As in \cref{def:continuousSystem-inputToStateStable}, the estimate is asked from
     every initial time $t_0 \ge 0$, and trajectories are quantified on segments, so solutions
     are not required to exist for all time. \end{itemize} -/)]
-def ExponentiallyIncrementallyInputToStateStableWith (s : ContinuousSystem E U Y) (𝒰 : Set U)
+def ExponentiallyIncrementallyInputToStateStableWith (s : ContinuousSystem E U) (𝒰 : Set U)
     (κ c g : ℝ) : Prop :=
   ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (ux uy : ℝ → U) (x y : ℝ → E),
     (∀ τ ∈ Icc t₀ t₁, ux τ ∈ 𝒰) → (∀ τ ∈ Icc t₀ t₁, uy τ ∈ 𝒰) →
-    s.IsTrajectoryOn ux x (Icc t₀ t₁) → s.IsTrajectoryOn uy y (Icc t₀ t₁) →
+    (s.forcedBy ux).IsTrajectoryOn x (Icc t₀ t₁) →
+    (s.forcedBy uy).IsTrajectoryOn y (Icc t₀ t₁) →
       ∀ t ∈ Icc t₀ t₁, ∀ M : ℝ, (∀ τ ∈ Icc t₀ t, ‖ux τ - uy τ‖ ≤ M) →
         ‖x t - y t‖ ≤ κ * Real.exp (-c * (t - t₀)) * ‖x t₀ - y t₀‖ + g * M
 

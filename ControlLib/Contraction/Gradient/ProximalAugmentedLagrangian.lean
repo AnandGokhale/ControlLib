@@ -1382,11 +1382,12 @@ solution `z` of the proximal augmented Lagrangian dynamics on `[0, t]` satisfies
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 8.30 (ii). -/
 @[blueprint "ctds:thm:pal-contractivity:ii:estimate"
   (title := "Exponential convergence of the proximal augmented Lagrangian dynamics")
-  (statement := /-- Under the hypotheses of \cref{ctds:thm:pal-contractivity:i}, consider a
-    system on $X \times \Lambda$ whose vector field is $\mathsf{F}_{\mathrm{pal},\gamma}$
-    (\cref{ctds:eq:pal-dynamics}) at every time, and let $z^\star = (x^\star, \lambda^\star)$ be
-    the KKT pair (\cref{ctds:thm:pal-contractivity:ii}).  Then every trajectory $z$ on $[0, t]$,
-    $t \ge 0$ (\cref{def:continuousSystem-isTrajectoryOn}), satisfies
+  (statement := /-- Under the hypotheses of \cref{ctds:thm:pal-contractivity:i}, consider the
+    system $\dot z = \mathsf{F}_{\mathrm{pal},\gamma}(z)$ on $X \times \Lambda$
+    (\cref{def:continuousSystem-autonomousTI}, \cref{ctds:eq:pal-dynamics}), and let
+    $z^\star = (x^\star, \lambda^\star)$ be the KKT pair (\cref{ctds:thm:pal-contractivity:ii}).
+    Then every trajectory $z$ on $[0, t]$, $t \ge 0$
+    (\cref{def:continuousSystem-isTrajectoryOn}), satisfies
     \[ \|z(t) - z^\star\|_{P_\gamma} \le e^{-c_{\mathrm{pal},\gamma} t}
       \|z(0) - z^\star\|_{P_\gamma}. \]
 
@@ -1399,9 +1400,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 8.
     (\cref{ctds:thm:main-contractivity-result:i:vectorNorm}), applied to $z$ and the constant
     trajectory on $[0, t]$, gives the estimate. -/)]
 theorem ContinuousSystem.IsTrajectoryOn.weightedInner_sub_le_of_proximalAugmentedLagrangian
-    {Y : Type*} {s : ContinuousSystem (WithLp 2 (X × Λ)) Unit Y} {z : ℝ → WithLp 2 (X × Λ)}
-    {t : ℝ} {xstar : X} {lamstar : Λ}
-    (hF : ∀ t z, s.F t z () = proximalAugmentedLagrangianField γ τ E R A z)
+    {z : ℝ → WithLp 2 (X × Λ)} {t : ℝ} {xstar : X} {lamstar : Λ}
     (hR : IsClosedConvexProper R)
     (hE : Differentiable ℝ E)
     (hE' : Differentiable ℝ (∇ E))
@@ -1417,7 +1416,8 @@ theorem ContinuousSystem.IsTrajectoryOn.weightedInner_sub_le_of_proximalAugmente
       (√(ν * a_min / γ) / 2))
     (hkkt : ∇ E xstar + adjoint A lamstar = 0)
     (hlamstar : lamstar ∈ subdifferential R (A xstar))
-    (hz : s.IsTrajectoryOn (fun _ => ()) z (Icc 0 t))
+    (hz : (ContinuousSystem.autonomousTI
+      (proximalAugmentedLagrangianField γ τ E R A)).IsTrajectoryOn z (Icc 0 t))
     (ht : 0 ≤ t) :
     VectorNorm.weightedInner (isStrictlyPositive_saddleWeight_augmented hγ hτ hν hνℓ ha_min hA hc)
         (z t - WithLp.toLp 2 (xstar, lamstar)) ≤
@@ -1429,12 +1429,13 @@ theorem ContinuousSystem.IsTrajectoryOn.weightedInner_sub_le_of_proximalAugmente
   · rw [mul_zero, Real.exp_zero, one_mul]
   -- the contraction bound for `z` and the constant trajectory at the KKT pair
   have hcontr := ContinuousSystem.IsContractingOn.of_vectorNorm_oneSidedLipschitz_le
-    (s := s) (u := fun _ => ()) (C := univ) (.of_forall fun t => by
-      rw [ContinuousSystem.vectorField_eq_of_timeInvariant hF]
+    (s := ContinuousSystem.autonomousTI (proximalAugmentedLagrangianField γ τ E R A)) (C := univ)
+    (.of_forall fun t => by
+      rw [ContinuousSystem.vectorField_autonomousTI]
       exact oneSidedLipschitz_proximalAugmentedLagrangianField_le hR hE hE' hν hνℓ hB_min hB_max
         ha_min hA hγ hτ hc)
   have h := hcontr 0 t ht z _ hz (ContinuousSystem.isTrajectoryOn_const fun t => by
-      rw [ContinuousSystem.vectorField_eq_of_timeInvariant hF,
+      rw [ContinuousSystem.vectorField_autonomousTI,
         (proximalAugmentedLagrangianField_eq_zero_iff hR hγ hτ xstar lamstar).2 ⟨hkkt, hlamstar⟩])
     (fun _ _ => mem_univ _) (fun _ _ => mem_univ _) t ⟨ht.le, le_rfl⟩
   rwa [sub_zero] at h
@@ -1450,12 +1451,11 @@ variable {ι : Type*} [Fintype ι] {E : X → ℝ} {A : X →L[ℝ] EuclideanSpa
 
 /-- Along a trajectory of the dynamics for `Ax ≤ b` on `[t₀, t₁]`, each dual variable decays at
 most exponentially: `λᵢ(t) ≥ e^{-γ(t - t₀)/τ} λᵢ(t₀)`. -/
-private lemma exp_mul_le_dual_of_isTrajectoryOn {Y : Type*}
-    {s : ContinuousSystem (WithLp 2 (X × EuclideanSpace ℝ ι)) Unit Y}
-    {z : ℝ → WithLp 2 (X × EuclideanSpace ℝ ι)} {t₀ t₁ : ℝ}
-    (hF : ∀ t z, s.F t z () = proximalAugmentedLagrangianField γ τ E
-      (Set.convexIndicator {y : EuclideanSpace ℝ ι | ∀ j, y j ≤ b j}) A z)
-    (hγ : 0 < γ) (hτ : 0 < τ) (hz : s.IsTrajectoryOn (fun _ => ()) z (Icc t₀ t₁)) (i : ι) :
+private lemma exp_mul_le_dual_of_isTrajectoryOn
+    {z : ℝ → WithLp 2 (X × EuclideanSpace ℝ ι)} {t₀ t₁ : ℝ} (hγ : 0 < γ) (hτ : 0 < τ)
+    (hz : (ContinuousSystem.autonomousTI (proximalAugmentedLagrangianField γ τ E
+      (Set.convexIndicator {y : EuclideanSpace ℝ ι | ∀ j, y j ≤ b j}) A)).IsTrajectoryOn z
+        (Icc t₀ t₁)) (i : ι) :
     ∀ t ∈ Icc t₀ t₁, Real.exp (-(γ / τ) * (t - t₀)) * (z t₀).snd i ≤ (z t).snd i := by
   -- `V(z) = -λᵢ` is linear, with `V̇ = -τ⁻¹ (relu(A x + γλ - b)ᵢ - γ λᵢ) ≤ -(γ/τ) V`
   set L : WithLp 2 (X × EuclideanSpace ℝ ι) →L[ℝ] ℝ :=
@@ -1464,7 +1464,8 @@ private lemma exp_mul_le_dual_of_isTrajectoryOn {Y : Type*}
   have h := hz.le_mul_exp_of_lieDerivative_le (V := fun _ => L) (S := univ) (c := γ / τ)
     (L ∘L snd ℝ ℝ _).lipschitzWith.locallyLipschitz.locallyLipschitzOn (fun _ _ => mem_univ _)
     (.of_forall fun t _ => (L ∘L snd ℝ ℝ _).differentiableAt) (.of_forall fun t _ => by
-      rw [ContinuousSystem.lieDerivative_eq_fderiv _ _ L.differentiableAt, L.fderiv, hF, hL, hL]
+      rw [ContinuousSystem.lieDerivative_eq_fderiv _ L.differentiableAt, L.fderiv,
+        ContinuousSystem.vectorField_autonomousTI, hL, hL]
       have hFz := proximalAugmentedLagrangianField_convexIndicator_le (E := E) (τ := τ)
         (A := A) hγ b (z t).fst (z t).snd
       rw [show WithLp.toLp 2 ((z t).fst, (z t).snd) = z t from rfl] at hFz
@@ -1487,9 +1488,10 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Propositio
   (latexEnv := "lemma")
   (statement := /-- Let $X$ be a finite-dimensional real inner product space,
     $E : X \to \mathbb{R}$, $A : X \to \mathbb{R}^m$ linear, $b \in \mathbb{R}^m$, $D_b = \{y : y
-    \le b\}$ and $\gamma, \tau > 0$.  Consider a system on $X \times \mathbb{R}^m$ whose vector
-    field is $\mathsf{F}_{\mathrm{pal},\gamma}$ for $R = \iota_{D_b}$
-    (\cref{ctds:eq:pal-dynamics}, \cref{ctds:eq:pal-inequality}) at every time.  Then every
+    \le b\}$ and $\gamma, \tau > 0$.  Consider the system
+    $\dot z = \mathsf{F}_{\mathrm{pal},\gamma}(z)$ on $X \times \mathbb{R}^m$
+    (\cref{def:continuousSystem-autonomousTI}) for $R = \iota_{D_b}$
+    (\cref{ctds:eq:pal-dynamics}, \cref{ctds:eq:pal-inequality}).  Then every
     trajectory $z = (x, \lambda)$ on $[0, t_1]$ (\cref{def:continuousSystem-isTrajectoryOn})
     satisfies
     \[ \lambda_i(t) \ge e^{-\gamma t / \tau} \lambda_i(0) \qquad \text{for each } i \text{ and }
@@ -1507,16 +1509,15 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Propositio
     $-\lambda_i(t) \le -e^{-\gamma t / \tau} \lambda_i(0)$.  The same argument on any segment
     $[t_0, t_1]$ gives $\lambda_i(t) \ge e^{-\gamma (t - t_0) / \tau} \lambda_i(t_0)$. -/)]
 theorem ContinuousSystem.IsTrajectoryOn.exp_mul_le_dual_of_proximalAugmentedLagrangian
-    {Y : Type*} {s : ContinuousSystem (WithLp 2 (X × EuclideanSpace ℝ ι)) Unit Y}
     {z : ℝ → WithLp 2 (X × EuclideanSpace ℝ ι)} {t₁ : ℝ}
-    (hF : ∀ t z, s.F t z () = proximalAugmentedLagrangianField γ τ E
-      (Set.convexIndicator {y : EuclideanSpace ℝ ι | ∀ j, y j ≤ b j}) A z)
     (hγ : 0 < γ)
     (hτ : 0 < τ)
-    (hz : s.IsTrajectoryOn (fun _ => ()) z (Icc 0 t₁)) :
+    (hz : (ContinuousSystem.autonomousTI (proximalAugmentedLagrangianField γ τ E
+      (Set.convexIndicator {y : EuclideanSpace ℝ ι | ∀ j, y j ≤ b j}) A)).IsTrajectoryOn z
+        (Icc 0 t₁)) :
     ∀ t ∈ Icc 0 t₁, ∀ i, Real.exp (-γ * t / τ) * (z 0).snd i ≤ (z t).snd i := by
   intro t ht i
-  have h := exp_mul_le_dual_of_isTrajectoryOn hF hγ hτ hz i t ht
+  have h := exp_mul_le_dual_of_isTrajectoryOn hγ hτ hz i t ht
   rwa [sub_zero, show -(γ / τ) * t = -γ * t / τ by ring] at h
 
 /-- **The nonnegative dual orthant is forward invariant** for the dynamics for `Ax ≤ b`.
@@ -1535,14 +1536,13 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Propositio
     \cref{ctds:prop:pal-inequality:i} on $[t_0, t_1]$ gives
     $\lambda_i(t) \ge e^{-\gamma (t - t_0) / \tau} \lambda_i(t_0) \ge 0$. -/)]
 theorem isForwardInvariant_dual_nonneg_of_proximalAugmentedLagrangian
-    {Y : Type*} {s : ContinuousSystem (WithLp 2 (X × EuclideanSpace ℝ ι)) Unit Y}
-    (hF : ∀ t z, s.F t z () = proximalAugmentedLagrangianField γ τ E
-      (Set.convexIndicator {y : EuclideanSpace ℝ ι | ∀ j, y j ≤ b j}) A z)
     (hγ : 0 < γ)
     (hτ : 0 < τ) :
-    s.IsForwardInvariant (fun _ => ()) {z | ∀ i, 0 ≤ z.snd i} :=
+    (ContinuousSystem.autonomousTI (proximalAugmentedLagrangianField γ τ E
+      (Set.convexIndicator {y : EuclideanSpace ℝ ι | ∀ j, y j ≤ b j}) A)).IsForwardInvariant
+        {z | ∀ i, 0 ≤ z.snd i} :=
   fun _ _ _ hz hz₀ t ht i => (mul_nonneg (Real.exp_pos _).le (hz₀ i)).trans
-    (exp_mul_le_dual_of_isTrajectoryOn hF hγ hτ hz i t ht)
+    (exp_mul_le_dual_of_isTrajectoryOn hγ hτ hz i t ht)
 
 omit [Fintype ι] in
 /-- The indicator of `D_b = {y | y ≤ b}` is closed, convex and proper. -/
