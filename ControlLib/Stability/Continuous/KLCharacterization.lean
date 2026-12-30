@@ -73,7 +73,7 @@ open MeasureTheory intervalIntegral Set Filter Topology
 
 namespace ContinuousSystem
 
-variable {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
 
 /-! ## Comparison-function estimates -/
 
@@ -96,9 +96,9 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), the class `K` estimate of unif
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), the class $\mathcal{K}$ estimate of
     uniform stability. -/)]
-def HasUniformClassKBound (s : ContinuousSystem E Unit Y) (x_eq : E) {a b : ℝ} (α : ClassK a b) :
+def HasUniformClassKBound (s : ContinuousSystem E Unit) (x_eq : E) {a b : ℝ} (α : ClassK a b) :
     Prop :=
-  ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) →
+  ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn x (Icc t₀ t₁) →
     ‖x t₀ - x_eq‖ < a → ∀ t ∈ Icc t₀ t₁, ‖x t - x_eq‖ ≤ α.toFun ‖x t₀ - x_eq‖
 
 /-- The same estimate with a class `K∞` bound, for every initial state: a class `K∞` function
@@ -116,28 +116,28 @@ asymptotic stability. -/
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), the class $\mathcal{KL}$ estimate of
     uniform asymptotic stability. -/)]
-def HasUniformClassKInftyBound (s : ContinuousSystem E Unit Y) (x_eq : E) (α : ClassKInfty) :
+def HasUniformClassKInftyBound (s : ContinuousSystem E Unit) (x_eq : E) (α : ClassKInfty) :
     Prop :=
-  ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) →
+  ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn x (Icc t₀ t₁) →
     ∀ t ∈ Icc t₀ t₁, ‖x t - x_eq‖ ≤ α.toFun ‖x t₀ - x_eq‖
 
 /-! ## T̄ — optimal uniform convergence time -/
 
-private def validTSet (sys : ContinuousSystem E Unit Y) (x_eq : E) (η r : ℝ) : Set ℝ :=
+private def validTSet (sys : ContinuousSystem E Unit) (x_eq : E) (η r : ℝ) : Set ℝ :=
   {T | 0 ≤ T ∧ ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-    sys.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → ‖x t₀ - x_eq‖ < r →
+    sys.IsTrajectoryOn x (Icc t₀ t₁) → ‖x t₀ - x_eq‖ < r →
       ∀ t ∈ Icc (t₀ + T) t₁, ‖x t - x_eq‖ < η}
 
 /-- `Tbar_fn sys x_eq η r` is the infimum of valid convergence times from the `r`-ball to the
     `η`-ball: the smallest `T` that works for all trajectories simultaneously. -/
-private noncomputable def Tbar_fn (sys : ContinuousSystem E Unit Y) (x_eq : E) (η r : ℝ) : ℝ :=
+private noncomputable def Tbar_fn (sys : ContinuousSystem E Unit) (x_eq : E) (η r : ℝ) : ℝ :=
   sInf (validTSet sys x_eq η r)
 
-private lemma validTSet_bddBelow (sys : ContinuousSystem E Unit Y) (x_eq : E) (η r : ℝ) :
+private lemma validTSet_bddBelow (sys : ContinuousSystem E Unit) (x_eq : E) (η r : ℝ) :
     BddBelow (validTSet sys x_eq η r) :=
   ⟨0, fun _ hT => hT.1⟩
 
-private lemma validTSet_nonempty {sys : ContinuousSystem E Unit Y} {x_eq : E} {c : ℝ}
+private lemma validTSet_nonempty {sys : ContinuousSystem E Unit} {x_eq : E} {c : ℝ}
     (hconv : sys.HasUniformConvergenceTime x_eq c)
     {η : ℝ} (hη : 0 < η) {r : ℝ} (hr : r ∈ Set.Ioc 0 c) :
     (validTSet sys x_eq η r).Nonempty := by
@@ -145,13 +145,13 @@ private lemma validTSet_nonempty {sys : ContinuousSystem E Unit Y} {x_eq : E} {c
   exact ⟨T, hT_pos.le, fun t₀ ht₀ t₁ x hx h_init t ht =>
     hT_prop t₀ ht₀ t₁ x hx trivial (h_init.trans_le hr.2) t ht⟩
 
-private lemma Tbar_nonneg_of {sys : ContinuousSystem E Unit Y} {x_eq : E} {c : ℝ}
+private lemma Tbar_nonneg_of {sys : ContinuousSystem E Unit} {x_eq : E} {c : ℝ}
     (hconv : sys.HasUniformConvergenceTime x_eq c)
     {η : ℝ} (hη : 0 < η) {r : ℝ} (hr : r ∈ Set.Ioc 0 c) :
     0 ≤ Tbar_fn sys x_eq η r :=
   le_csInf (validTSet_nonempty hconv hη hr) (fun _ hT => hT.1)
 
-private lemma Tbar_antitone {sys : ContinuousSystem E Unit Y} {x_eq : E} {c : ℝ}
+private lemma Tbar_antitone {sys : ContinuousSystem E Unit} {x_eq : E} {c : ℝ}
     (hconv : sys.HasUniformConvergenceTime x_eq c)
     {r : ℝ} (hr : r ∈ Set.Ioc 0 c) :
     AntitoneOn (fun η => Tbar_fn sys x_eq η r) (Set.Ioi 0) := by
@@ -160,7 +160,7 @@ private lemma Tbar_antitone {sys : ContinuousSystem E Unit Y} {x_eq : E} {c : �
     fun T ⟨hT_nn, hT_prop⟩ => ⟨hT_nn, fun t₀ ht₀ t₁ x hx h_init t ht =>
       (hT_prop t₀ ht₀ t₁ x hx h_init t ht).trans_le h_le⟩
 
-private lemma Tbar_intervalIntegrable {sys : ContinuousSystem E Unit Y} {x_eq : E} {c : ℝ}
+private lemma Tbar_intervalIntegrable {sys : ContinuousSystem E Unit} {x_eq : E} {c : ℝ}
     (hconv : sys.HasUniformConvergenceTime x_eq c)
     {r : ℝ} (hr : r ∈ Set.Ioc 0 c) {a b : ℝ} (hab : a ≤ b) (ha : 0 < a) :
     IntervalIntegrable (fun s => Tbar_fn sys x_eq s r) MeasureTheory.volume a b := by
@@ -168,7 +168,7 @@ private lemma Tbar_intervalIntegrable {sys : ContinuousSystem E Unit Y} {x_eq : 
   exact (Tbar_antitone hconv hr).mono fun s hs => by
     rw [Set.uIcc_of_le hab] at hs; exact Set.mem_Ioi.mpr (ha.trans_le hs.1)
 
-private lemma Tbar_intervalIntegrable_of_pos {sys : ContinuousSystem E Unit Y} {x_eq : E}
+private lemma Tbar_intervalIntegrable_of_pos {sys : ContinuousSystem E Unit} {x_eq : E}
     {c : ℝ} (hconv : sys.HasUniformConvergenceTime x_eq c)
     {r : ℝ} (hr : r ∈ Set.Ioc 0 c) (a b : ℝ) (ha : 0 < a) (hb : 0 < b) :
     IntervalIntegrable (fun s => Tbar_fn sys x_eq s r) MeasureTheory.volume a b := by
@@ -176,7 +176,7 @@ private lemma Tbar_intervalIntegrable_of_pos {sys : ContinuousSystem E Unit Y} {
   · exact Tbar_intervalIntegrable hconv hr hab ha
   · exact (Tbar_intervalIntegrable hconv hr hab hb).symm
 
-private lemma Tbar_zero_of_classK_bound {sys : ContinuousSystem E Unit Y} {x_eq : E} {c : ℝ}
+private lemma Tbar_zero_of_classK_bound {sys : ContinuousSystem E Unit} {x_eq : E} {c : ℝ}
     (hconv : sys.HasUniformConvergenceTime x_eq c)
     {a_α b_α : ℝ} (α : ClassK a_α b_α)
     (hα_bound : sys.HasUniformClassKBound x_eq α)
@@ -194,7 +194,7 @@ private lemma Tbar_zero_of_classK_bound {sys : ContinuousSystem E Unit Y} {x_eq 
   have h_strict := (α.strict_mono_iff ⟨norm_nonneg _, h_init.trans hr_lt_aα⟩ hr_Ico).mpr h_init
   exact (h_stab.trans_lt h_strict).trans_le h_le
 
-private lemma Tbar_mono_r {sys : ContinuousSystem E Unit Y} {x_eq : E} {c : ℝ}
+private lemma Tbar_mono_r {sys : ContinuousSystem E Unit} {x_eq : E} {c : ℝ}
     (hconv : sys.HasUniformConvergenceTime x_eq c)
     {r₁ r₂ : ℝ} (hr₂ : r₂ ∈ Set.Ioc 0 c) (h_le : r₁ ≤ r₂) {η : ℝ} (hη : 0 < η) :
     Tbar_fn sys x_eq η r₁ ≤ Tbar_fn sys x_eq η r₂ :=
@@ -204,10 +204,10 @@ private lemma Tbar_mono_r {sys : ContinuousSystem E Unit Y} {x_eq : E} {c : ℝ}
 
 /-- Unpacking the infimum: if `s > T̄(η, r)` then a trajectory starting within `r` has already
     reached the `η`-ball by elapsed time `s`. -/
-private lemma norm_le_of_Tbar_lt {sys : ContinuousSystem E Unit Y} {x_eq : E} {η r s t₀ t₁ t : ℝ}
+private lemma norm_le_of_Tbar_lt {sys : ContinuousSystem E Unit} {x_eq : E} {η r s t₀ t₁ t : ℝ}
     {x : ℝ → E} (hne : (validTSet sys x_eq η r).Nonempty)
     (hlt : Tbar_fn sys x_eq η r < s) (ht₀ : 0 ≤ t₀)
-    (hx : sys.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁)) (h_init : ‖x t₀ - x_eq‖ < r)
+    (hx : sys.IsTrajectoryOn x (Icc t₀ t₁)) (h_init : ‖x t₀ - x_eq‖ < r)
     (ht : t ∈ Icc (t₀ + s) t₁) :
     ‖x t - x_eq‖ ≤ η := by
   obtain ⟨_T, ⟨_, hT_prop⟩, hT_lt⟩ := exists_lt_of_csInf_lt hne hlt
@@ -217,10 +217,10 @@ private lemma norm_le_of_Tbar_lt {sys : ContinuousSystem E Unit Y} {x_eq : E} {�
 
 /-- `W_fn sys x_eq r η = (2/η) ∫_{η/2}^{η} [T̄(s,r) + r/η] ds`
     (Sontag 1998). Strictly decreasing in `η`, strictly increasing in `r`. -/
-private noncomputable def W_fn (sys : ContinuousSystem E Unit Y) (x_eq : E) (r η : ℝ) : ℝ :=
+private noncomputable def W_fn (sys : ContinuousSystem E Unit) (x_eq : E) (r η : ℝ) : ℝ :=
   (2 / η) * ∫ s in (η / 2)..η, (Tbar_fn sys x_eq s r + r / η)
 
-private lemma W_ge_Tbar {sys : ContinuousSystem E Unit Y} {x_eq : E} {c : ℝ}
+private lemma W_ge_Tbar {sys : ContinuousSystem E Unit} {x_eq : E} {c : ℝ}
     (hconv : sys.HasUniformConvergenceTime x_eq c)
     {r : ℝ} (hr : r ∈ Set.Ioc 0 c) {η : ℝ} (hη : 0 < η) :
     Tbar_fn sys x_eq η r + r / η ≤ W_fn sys x_eq r η := by
@@ -248,7 +248,7 @@ private lemma W_ge_Tbar {sys : ContinuousSystem E Unit Y} {x_eq : E} {c : ℝ}
 
 /-- Splitting the constant out of the average: the `r/η` term integrates to `r/2`, so
     `W = (2/η)∫T̄ + r/η`. Every property of `W` is read off this form. -/
-private lemma W_fn_eq {sys : ContinuousSystem E Unit Y} {x_eq : E} {c : ℝ}
+private lemma W_fn_eq {sys : ContinuousSystem E Unit} {x_eq : E} {c : ℝ}
     (hconv : sys.HasUniformConvergenceTime x_eq c)
     {r : ℝ} (hr : r ∈ Set.Ioc 0 c) {η : ℝ} (hη : 0 < η) :
     W_fn sys x_eq r η = (2 / η) * (∫ s in (η / 2)..η, Tbar_fn sys x_eq s r) + r / η := by
@@ -260,7 +260,7 @@ private lemma W_fn_eq {sys : ContinuousSystem E Unit Y} {x_eq : E} {c : ℝ}
   have h_const : (η - η / 2) * (r / η) = r / 2 := by field_simp; ring
   rw [h_const]; field_simp [hη.ne']
 
-private lemma W_fn_continuousOn {sys : ContinuousSystem E Unit Y} {x_eq : E} {c : ℝ}
+private lemma W_fn_continuousOn {sys : ContinuousSystem E Unit} {x_eq : E} {c : ℝ}
     (hconv : sys.HasUniformConvergenceTime x_eq c)
     {r : ℝ} (hr : r ∈ Set.Ioc 0 c) : ContinuousOn (W_fn sys x_eq r) (Set.Ioi 0) := by
   have h_int_cont : ContinuousOn (fun η => ∫ s in (η / 2)..η, Tbar_fn sys x_eq s r) (Set.Ioi 0) :=
@@ -274,7 +274,7 @@ private lemma W_fn_continuousOn {sys : ContinuousSystem E Unit Y} {x_eq : E} {c 
         (continuousAt_const.div continuousAt_id (Set.mem_Ioi.mp hη).ne').continuousWithinAt
   exact h_rhs_cont.congr (fun η hη => W_fn_eq hconv hr hη)
 
-private lemma W_fn_strictAntiOn {sys : ContinuousSystem E Unit Y} {x_eq : E} {c : ℝ}
+private lemma W_fn_strictAntiOn {sys : ContinuousSystem E Unit} {x_eq : E} {c : ℝ}
     (hconv : sys.HasUniformConvergenceTime x_eq c)
     {r : ℝ} (hr : r ∈ Set.Ioc 0 c) : StrictAntiOn (W_fn sys x_eq r) (Set.Ioi 0) := by
   -- The average of an antitone function is antitone; the `r/η` term is what makes it strict.
@@ -296,7 +296,7 @@ private lemma W_fn_strictAntiOn {sys : ContinuousSystem E Unit Y} {x_eq : E} {c 
   rw [W_fn_eq hconv hr hη₁, W_fn_eq hconv hr hη₂]
   linarith [h_avg_anti hη₁ hη₂ h_lt.le, h_r_div_strict hη₁ hη₂ h_lt]
 
-private lemma W_fn_tendsto_nhdsGT {sys : ContinuousSystem E Unit Y} {x_eq : E} {c : ℝ}
+private lemma W_fn_tendsto_nhdsGT {sys : ContinuousSystem E Unit} {x_eq : E} {c : ℝ}
     (hconv : sys.HasUniformConvergenceTime x_eq c)
     {r : ℝ} (hr : r ∈ Set.Ioc 0 c) :
     Filter.Tendsto (W_fn sys x_eq r) (𝓝[>] 0) Filter.atTop := by
@@ -308,7 +308,7 @@ private lemma W_fn_tendsto_nhdsGT {sys : ContinuousSystem E Unit Y} {x_eq : E} {
     simpa [div_eq_mul_inv] using Filter.Tendsto.const_mul_atTop hr.1 tendsto_inv_nhdsGT_zero
   exact tendsto_atTop_mono' (𝓝[>] 0) h_lower_bound h_r_div
 
-private lemma W_fn_tendsto_atTop {sys : ContinuousSystem E Unit Y} {x_eq : E} {c : ℝ}
+private lemma W_fn_tendsto_atTop {sys : ContinuousSystem E Unit} {x_eq : E} {c : ℝ}
     (hconv : sys.HasUniformConvergenceTime x_eq c)
     {a_α b_α : ℝ} (α : ClassK a_α b_α)
     (hα_bound : sys.HasUniformClassKBound x_eq α)
@@ -342,7 +342,7 @@ private lemma W_fn_tendsto_atTop {sys : ContinuousSystem E Unit Y} {x_eq : E} {c
   filter_upwards [Filter.eventually_gt_atTop (0 : ℝ)] with η hη
   exact (W_fn_eq hconv hr_c hη).symm
 
-private lemma W_fn_mono_r {sys : ContinuousSystem E Unit Y} {x_eq : E} {c : ℝ}
+private lemma W_fn_mono_r {sys : ContinuousSystem E Unit} {x_eq : E} {c : ℝ}
     (hconv : sys.HasUniformConvergenceTime x_eq c)
     {r₁ r₂ : ℝ} (hr₁ : r₁ ∈ Set.Ioc 0 c) (hr₂ : r₂ ∈ Set.Ioc 0 c) (h_le : r₁ ≤ r₂)
     {η : ℝ} (hη : 0 < η) :
@@ -359,7 +359,7 @@ private lemma W_fn_mono_r {sys : ContinuousSystem E Unit Y} {x_eq : E} {c : ℝ}
 
 /-- The four facts about `W_fn sys x_eq r` that `Analysis/MonotoneFunctions` needs in order to
     invert it: continuous, strictly antitone, blowing up at `0⁺` and vanishing at `+∞`. -/
-private lemma W_fn_invertible {sys : ContinuousSystem E Unit Y} {x_eq : E} {c : ℝ}
+private lemma W_fn_invertible {sys : ContinuousSystem E Unit} {x_eq : E} {c : ℝ}
     (hconv : sys.HasUniformConvergenceTime x_eq c)
     {a_α b_α : ℝ} (α : ClassK a_α b_α)
     (hα_bound : sys.HasUniformClassKBound x_eq α)
@@ -372,7 +372,7 @@ private lemma W_fn_invertible {sys : ContinuousSystem E Unit Y} {x_eq : E} {c : 
   ⟨W_fn_continuousOn hconv hr_c, W_fn_strictAntiOn hconv hr_c,
     W_fn_tendsto_atTop hconv α hα_bound ha_le_c ha_lt_aα hr, W_fn_tendsto_nhdsGT hconv hr_c⟩
 
-private lemma invFunOn_mono_r {sys : ContinuousSystem E Unit Y} {x_eq : E} {c : ℝ}
+private lemma invFunOn_mono_r {sys : ContinuousSystem E Unit} {x_eq : E} {c : ℝ}
     (hconv : sys.HasUniformConvergenceTime x_eq c)
     {a_α b_α : ℝ} (α : ClassK a_α b_α)
     (hα_bound : sys.HasUniformClassKBound x_eq α)
@@ -395,13 +395,13 @@ private lemma invFunOn_mono_r {sys : ContinuousSystem E Unit Y} {x_eq : E} {c : 
 
 /-- The inverse of `W` bounds the decay: a trajectory starting strictly inside the `r`-ball is
     within `invFunOn (W_fn sys x_eq r) (Ioi 0) (t - t₀)` of `x_eq` at every later time. -/
-private lemma U_decay_bound {sys : ContinuousSystem E Unit Y} {x_eq : E} {c : ℝ}
+private lemma U_decay_bound {sys : ContinuousSystem E Unit} {x_eq : E} {c : ℝ}
     (hconv : sys.HasUniformConvergenceTime x_eq c)
     {a_α b_α : ℝ} (α : ClassK a_α b_α)
     (hα_bound : sys.HasUniformClassKBound x_eq α)
     {a : ℝ} (ha_le_c : a ≤ c) (ha_lt_aα : a < a_α)
     {r : ℝ} (hr : r ∈ Set.Ioc 0 a)
-    {t₀ t₁ : ℝ} (ht₀ : 0 ≤ t₀) {x : ℝ → E} (hx : sys.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁))
+    {t₀ t₁ : ℝ} (ht₀ : 0 ≤ t₀) {x : ℝ → E} (hx : sys.IsTrajectoryOn x (Icc t₀ t₁))
     (h_init : ‖x t₀ - x_eq‖ < r) {t : ℝ} (ht : t ∈ Ioc t₀ t₁) :
     ‖x t - x_eq‖ ≤ Function.invFunOn (W_fn sys x_eq r) (Set.Ioi 0) (t - t₀) := by
   obtain ⟨hc, hanti, hz, htop⟩ := W_fn_invertible hconv α hα_bound ha_le_c ha_lt_aα hr
@@ -466,13 +466,13 @@ private lemma U_decay_bound {sys : ContinuousSystem E Unit Y} {x_eq : E} {c : �
     $U = \mathrm{invFunOn}\,W(r,\cdot)\,(0,\infty)$, singular class $\mathcal{L}$.  Finally
     $W(r, U(s)) = s$ and $W \ge \bar{T} + r/\eta$ give $\bar{T}(U(s), r) < s$, so $s$ is itself
     a valid convergence time to the $U(s)$-ball, which is the claimed bound. -/)]
-theorem exists_classLSingular_decayBound {sys : ContinuousSystem E Unit Y} {x_eq : E} {c : ℝ}
+theorem exists_classLSingular_decayBound {sys : ContinuousSystem E Unit} {x_eq : E} {c : ℝ}
     (hconv : sys.HasUniformConvergenceTime x_eq c)
     {a_α b_α : ℝ} (α : ClassK a_α b_α)
     (hα_bound : sys.HasUniformClassKBound x_eq α)
     {a : ℝ} (ha : 0 < a) (ha_le_c : a ≤ c) (ha_lt_aα : a < a_α) :
     ∃ U : ClassLSingular,
-      ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E), sys.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) →
+      ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E), sys.IsTrajectoryOn x (Icc t₀ t₁) →
         ‖x t₀ - x_eq‖ < a → ∀ t ∈ Ioc t₀ t₁, ‖x t - x_eq‖ ≤ U.toFun (t - t₀) := by
   obtain ⟨hc, hanti, hz, htop⟩ :=
     W_fn_invertible hconv α hα_bound ha_le_c ha_lt_aα (⟨ha, le_rfl⟩ : a ∈ Set.Ioc 0 a)
@@ -500,7 +500,7 @@ private noncomputable def mk_ClassK_from_KInfty (α : ClassKInfty) {b : ℝ} (hb
 
 This is the only place the global and local bound notions differ, so it is stated once here
 rather than rebuilt inside each global lemma. -/
-private lemma HasUniformClassKInftyBound.toClassK {sys : ContinuousSystem E Unit Y} {x_eq : E}
+private lemma HasUniformClassKInftyBound.toClassK {sys : ContinuousSystem E Unit} {x_eq : E}
     {α : ClassKInfty} (h : sys.HasUniformClassKInftyBound x_eq α) {b : ℝ} (hb : 0 < b) :
     sys.HasUniformClassKBound x_eq (mk_ClassK_from_KInfty α hb) :=
   fun t₀ ht₀ t₁ x hx _ t ht => h t₀ ht₀ t₁ x hx t ht
@@ -547,7 +547,7 @@ private lemma HasUniformClassKInftyBound.toClassK {sys : ContinuousSystem E Unit
     namely the inverse of $W(r, \cdot)$.  Conditions (1)--(3) and (5) are then that lemma's
     conclusions, and (4) holds because $W$ is monotone in $r$ — a larger ball has larger optimal
     convergence times — so inverting reverses nothing. -/)]
-theorem exists_decayBound_family {sys : ContinuousSystem E Unit Y} {x_eq : E} (α : ClassKInfty)
+theorem exists_decayBound_family {sys : ContinuousSystem E Unit} {x_eq : E} (α : ClassKInfty)
     (hGUC : ∀ c > 0, sys.HasUniformConvergenceTime x_eq c)
     (h_bound : sys.HasUniformClassKInftyBound x_eq α) :
     ∃ U : ℝ → ℝ → ℝ,
@@ -556,7 +556,7 @@ theorem exists_decayBound_family {sys : ContinuousSystem E Unit Y} {x_eq : E} (�
       (∀ r > 0, Filter.Tendsto (U r) Filter.atTop (nhds 0)) ∧
       (∀ s > 0, MonotoneOn (fun r => U (r + 1) s) (Set.Ici 0)) ∧
       (∀ r > 0, ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-        sys.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → ‖x t₀ - x_eq‖ < r →
+        sys.IsTrajectoryOn x (Icc t₀ t₁) → ‖x t₀ - x_eq‖ < r →
           ∀ t ∈ Ioc t₀ t₁, ‖x t - x_eq‖ ≤ U r (t - t₀)) := by
   -- At radius `r` the global hypotheses restrict to the local ones, with `c = r` and the class
   -- `K∞` bound read as a class `K` bound on `[0, r+1)`.
@@ -594,39 +594,39 @@ theorem exists_decayBound_family {sys : ContinuousSystem E Unit Y} {x_eq : E} (�
 /-- Stability of `x_eq` uniformly over a set `T` of initial times: one `δ(ε)` for every `t₀ ∈ T`.
 `T = [0, ∞)` is uniform stability and `T = {t₀}` is stability at `t₀`; the class `K`
 characterizations of both are this one. -/
-private def StableOnTimes (s : ContinuousSystem E Unit Y) (x_eq : E) (T : Set ℝ) : Prop :=
+private def StableOnTimes (s : ContinuousSystem E Unit) (x_eq : E) (T : Set ℝ) : Prop :=
   ∀ ε > 0, ∃ δ > 0, ∀ t₀ ∈ T, ∀ (t₁ : ℝ) (x : ℝ → E),
-    s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → ‖x t₀ - x_eq‖ < δ →
+    s.IsTrajectoryOn x (Icc t₀ t₁) → ‖x t₀ - x_eq‖ < δ →
       ∀ t ∈ Icc t₀ t₁, ‖x t - x_eq‖ < ε
 
 /-- The deviations from `x_eq` reachable, from an initial time in `T`, by a trajectory that
 started within `r` of `x_eq`.  A set of reals: its supremum, as a function of `r`, is what the
 class `K` bound majorizes. -/
-private def reachableDeviations (s : ContinuousSystem E Unit Y) (x_eq : E) (T : Set ℝ) (r : ℝ) :
+private def reachableDeviations (s : ContinuousSystem E Unit) (x_eq : E) (T : Set ℝ) (r : ℝ) :
     Set ℝ :=
-  {d | ∃ t₀ ∈ T, ∃ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) ∧
+  {d | ∃ t₀ ∈ T, ∃ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn x (Icc t₀ t₁) ∧
     ‖x t₀ - x_eq‖ ≤ r ∧ ∃ t ∈ Icc t₀ t₁, d = ‖x t - x_eq‖}
 
 /-- The worst deviation from `x_eq` reachable from the `r`-ball, from an initial time in `T`. -/
-private noncomputable def worstDeviation (s : ContinuousSystem E Unit Y) (x_eq : E) (T : Set ℝ)
+private noncomputable def worstDeviation (s : ContinuousSystem E Unit) (x_eq : E) (T : Set ℝ)
     (r : ℝ) : ℝ :=
   sSup (reachableDeviations s x_eq T r)
 
 section WorstDeviation
 
-variable {s : ContinuousSystem E Unit Y} {x_eq : E} {T : Set ℝ}
+variable {s : ContinuousSystem E Unit} {x_eq : E} {T : Set ℝ}
 
 private lemma worstDeviation_nonneg (r : ℝ) : 0 ≤ worstDeviation s x_eq T r :=
   Real.sSup_nonneg fun _ ⟨_, _, _, _, _, _, _, _, hd⟩ => hd ▸ norm_nonneg _
 
 private lemma le_worstDeviation {r : ℝ} (hbdd : BddAbove (reachableDeviations s x_eq T r))
-    {t₀ t₁ t : ℝ} {x : ℝ → E} (ht₀ : t₀ ∈ T) (hx : s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁))
+    {t₀ t₁ t : ℝ} {x : ℝ → E} (ht₀ : t₀ ∈ T) (hx : s.IsTrajectoryOn x (Icc t₀ t₁))
     (h_init : ‖x t₀ - x_eq‖ ≤ r) (ht : t ∈ Icc t₀ t₁) :
     ‖x t - x_eq‖ ≤ worstDeviation s x_eq T r :=
   le_csSup hbdd ⟨t₀, ht₀, t₁, x, hx, h_init, t, ht, rfl⟩
 
 private lemma worstDeviation_le {r ε : ℝ} (hε : 0 ≤ ε)
-    (h_bound : ∀ t₀ ∈ T, ∀ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) →
+    (h_bound : ∀ t₀ ∈ T, ∀ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn x (Icc t₀ t₁) →
       ‖x t₀ - x_eq‖ ≤ r → ∀ t ∈ Icc t₀ t₁, ‖x t - x_eq‖ ≤ ε) :
     worstDeviation s x_eq T r ≤ ε :=
   Real.sSup_le (fun _ ⟨t₀, ht₀, t₁, x, hx, h_init, t, ht, hd⟩ =>
@@ -673,7 +673,7 @@ majorant of the worst deviation, which vanishes and is continuous at `0` by stab
 monotone. -/
 private lemma exists_classK_of_stableOn (h : StableOnTimes s x_eq T) :
     ∃ (a b : ℝ) (α : ClassK a b), ∀ t₀ ∈ T, ∀ (t₁ : ℝ) (x : ℝ → E),
-      s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → ‖x t₀ - x_eq‖ < a →
+      s.IsTrajectoryOn x (Icc t₀ t₁) → ‖x t₀ - x_eq‖ < a →
         ∀ t ∈ Icc t₀ t₁, ‖x t - x_eq‖ ≤ α.toFun ‖x t₀ - x_eq‖ := by
   -- Fix the tolerance `1` and take the radius `δ₀` stability supplies for it.  Working on
   -- `a := δ₀ / 2` rather than `δ₀` gives the strict `a < δ₀` that bounds `ω` by `1` on `[0, a]`.
@@ -699,7 +699,7 @@ private lemma exists_classK_of_stableOn (h : StableOnTimes s x_eq T) :
 /-- **A class `K` bound gives stability**, uniformly over `T`: `α` is continuous at `0` with
 `α(0) = 0`, so some radius `δ` has `α(δ) < ε`. -/
 private lemma stableOn_of_classK {a b : ℝ} (α : ClassK a b)
-    (hα : ∀ t₀ ∈ T, ∀ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) →
+    (hα : ∀ t₀ ∈ T, ∀ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn x (Icc t₀ t₁) →
       ‖x t₀ - x_eq‖ < a → ∀ t ∈ Icc t₀ t₁, ‖x t - x_eq‖ ≤ α.toFun ‖x t₀ - x_eq‖) :
     StableOnTimes s x_eq T := by
   intro ε hε
@@ -749,7 +749,7 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), the comparison-function charac
     strictly increasing majorant (\cref{lem:exists-strictMono-upper-bound}) is the class
     $\mathcal{K}$ bound.  Backward: $\alpha$ is continuous at $0$ with $\alpha(0) = 0$, so a
     small radius $\delta$ has $\alpha(\delta) < \varepsilon$. -/)]
-theorem uniformlyStable_iff_classK (s : ContinuousSystem E Unit Y) (x_eq : E) :
+theorem uniformlyStable_iff_classK (s : ContinuousSystem E Unit) (x_eq : E) :
     s.UniformlyStable x_eq ↔ ∃ (a b : ℝ) (α : ClassK a b), s.HasUniformClassKBound x_eq α :=
   ⟨fun h => exists_classK_of_stableOn (T := Ici 0) fun ε hε => by
       obtain ⟨δ, hδ, h_bound⟩ := h ε hε
@@ -773,9 +773,9 @@ time `t₀ ≥ 0`, the trajectories starting then have a class `K` bound.  The b
     (\cref{lem:continuousSystem-uniformlyStable-iff-classK}). -/)
   (proof := /-- The argument of \cref{lem:continuousSystem-uniformlyStable-iff-classK} with the
     initial time fixed. -/)]
-theorem stable_iff_classK (s : ContinuousSystem E Unit Y) (x_eq : E) :
+theorem stable_iff_classK (s : ContinuousSystem E Unit) (x_eq : E) :
     s.Stable x_eq ↔ ∀ t₀ : ℝ, 0 ≤ t₀ → ∃ (a b : ℝ) (α : ClassK a b), ∀ (t₁ : ℝ) (x : ℝ → E),
-      s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → ‖x t₀ - x_eq‖ < a →
+      s.IsTrajectoryOn x (Icc t₀ t₁) → ‖x t₀ - x_eq‖ < a →
         ∀ t ∈ Icc t₀ t₁, ‖x t - x_eq‖ ≤ α.toFun ‖x t₀ - x_eq‖ := by
   constructor
   · intro h t₀ ht₀
@@ -791,7 +791,7 @@ theorem stable_iff_classK (s : ContinuousSystem E Unit Y) (x_eq : E) :
 
 /-- Global uniform stability gives a uniform class `K∞` bound: `δ(ε) → ∞` makes the worst
 deviation finite from every radius, which is what makes its majorant class `K∞`. -/
-private lemma exists_classKInfty_of_globallyUniformlyStable {s : ContinuousSystem E Unit Y}
+private lemma exists_classKInfty_of_globallyUniformlyStable {s : ContinuousSystem E Unit}
     {x_eq : E} (h : s.GloballyUniformlyStable x_eq) :
     ∃ α : ClassKInfty, s.HasUniformClassKInftyBound x_eq α := by
   obtain ⟨δ, hδ_pos, hδ_top, hδ_stab⟩ := h
@@ -818,10 +818,10 @@ private lemma exists_classKInfty_of_globallyUniformlyStable {s : ContinuousSyste
 /-- A single function of elapsed time, tending to `0`, that bounds every trajectory from the
 `c`-ball gives a uniform convergence time from it: past the time it drops below `η`, so does
 every deviation. -/
-private lemma hasUniformConvergenceTime_of_tendsto {s : ContinuousSystem E Unit Y} {x_eq : E}
+private lemma hasUniformConvergenceTime_of_tendsto {s : ContinuousSystem E Unit} {x_eq : E}
     {c : ℝ} {g : ℝ → ℝ} (hg : Tendsto g atTop (𝓝 0))
     (h_bound : ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-      s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → ‖x t₀ - x_eq‖ < c →
+      s.IsTrajectoryOn x (Icc t₀ t₁) → ‖x t₀ - x_eq‖ < c →
         ∀ t ∈ Icc t₀ t₁, ‖x t - x_eq‖ ≤ g (t - t₀)) :
     s.HasUniformConvergenceTime x_eq c := by
   intro η hη
@@ -847,9 +847,9 @@ radius `a` itself is out of reach in general, since `β(ρ, ·)` need not decay 
   (proof := /-- For $c < 0$ no trajectory starts in the ball.  Otherwise every deviation is at
     most $\beta(c, t - t_0)$, by monotonicity of $\beta$ in its first argument, and
     $\beta(c, \cdot) \to 0$. -/)]
-lemma hasUniformConvergenceTime_of_classKL {s : ContinuousSystem E Unit Y} {x_eq : E} {a c : ℝ}
+lemma hasUniformConvergenceTime_of_classKL {s : ContinuousSystem E Unit} {x_eq : E} {a c : ℝ}
     (β : ClassKL a) (hc : c < a)
-    (hβ : ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) →
+    (hβ : ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn x (Icc t₀ t₁) →
       ‖x t₀ - x_eq‖ < a → ∀ t ∈ Icc t₀ t₁, ‖x t - x_eq‖ ≤ β.toFun ‖x t₀ - x_eq‖ (t - t₀)) :
     s.HasUniformConvergenceTime x_eq c := by
   rcases lt_or_ge c 0 with hc₀ | hc₀
@@ -898,9 +898,9 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), the comparison-function charac
     is continuous at $0$, which gives uniform stability, and
     \cref{lem:continuousSystem-hasUniformConvergenceTime-of-classKL} gives the convergence
     time. -/)]
-theorem uniformlyAsymptoticallyStable_iff_classKL (s : ContinuousSystem E Unit Y) (x_eq : E) :
+theorem uniformlyAsymptoticallyStable_iff_classKL (s : ContinuousSystem E Unit) (x_eq : E) :
     s.UniformlyAsymptoticallyStable x_eq ↔ ∃ (a : ℝ) (β : ClassKL a),
-      ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) →
+      ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn x (Icc t₀ t₁) →
         ‖x t₀ - x_eq‖ < a → ∀ t ∈ Icc t₀ t₁, ‖x t - x_eq‖ ≤ β.toFun ‖x t₀ - x_eq‖ (t - t₀) := by
   constructor
   · rintro ⟨hUS, c, hc_pos, hconv⟩
@@ -973,10 +973,10 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), the comparison-function charac
     (\cref{lem:classKLGlobal-exists-le-radiallyUnbounded}); then $\alpha = \beta(\cdot, 0)$ is
     class $\mathcal{K}_\infty$ and $\delta = \alpha^{-1}$ gives global uniform stability; from the
     $r$-ball every deviation is at most $\beta(r, \cdot) \to 0$. -/)]
-theorem globallyUniformlyAsymptoticallyStable_iff_classKL (s : ContinuousSystem E Unit Y)
+theorem globallyUniformlyAsymptoticallyStable_iff_classKL (s : ContinuousSystem E Unit)
     (x_eq : E) :
     s.GloballyUniformlyAsymptoticallyStable x_eq ↔ ∃ β : ClassKLGlobal,
-      ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) →
+      ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn x (Icc t₀ t₁) →
         ∀ t ∈ Icc t₀ t₁, ‖x t - x_eq‖ ≤ β.toFun ‖x t₀ - x_eq‖ (t - t₀) := by
   constructor
   · rintro ⟨hGUS, hGUC⟩
@@ -996,7 +996,7 @@ theorem globallyUniformlyAsymptoticallyStable_iff_classKL (s : ContinuousSystem 
     -- A radially unbounded majorant `β ≥ β₀`, so that `β(·, 0)` can be inverted.
     obtain ⟨β, hβ_le, hβ_unbdd⟩ := β₀.exists_le_radiallyUnbounded
     have hβ_bound : ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-        s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) →
+        s.IsTrajectoryOn x (Icc t₀ t₁) →
           ∀ t ∈ Icc t₀ t₁, ‖x t - x_eq‖ ≤ β.toFun ‖x t₀ - x_eq‖ (t - t₀) :=
       fun t₀ ht₀ t₁ x hx t ht => (hβ₀_bound t₀ ht₀ t₁ x hx t ht).trans
         (hβ_le _ (norm_nonneg _) _)
@@ -1034,23 +1034,23 @@ not extend to one. -/
 
 /-- A bound on every trajectory segment holds on every solution over `[t₀, ∞)`, restricted to
 `[t₀, t]`. -/
-private lemma ray_of_segment {s : ContinuousSystem E Unit Y} {P : ℝ → E → Prop}
+private lemma ray_of_segment {s : ContinuousSystem E Unit} {P : ℝ → E → Prop}
     {Q : ℝ → ℝ → E → E → Prop}
-    (h : ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) →
+    (h : ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn x (Icc t₀ t₁) →
       P t₀ (x t₀) → ∀ t ∈ Icc t₀ t₁, Q t₀ t (x t₀) (x t)) :
-    ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ x : ℝ → E, s.IsTrajectoryOn (fun _ => ()) x (Ici t₀) →
+    ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ x : ℝ → E, s.IsTrajectoryOn x (Ici t₀) →
       P t₀ (x t₀) → ∀ t : ℝ, t₀ ≤ t → Q t₀ t (x t₀) (x t) :=
   fun t₀ ht₀ x hx hP t ht =>
     h t₀ ht₀ t x (hx.mono Icc_subset_Ici_self) hP t ⟨ht, le_rfl⟩
 
 /-- If segments starting where `P` holds extend to solutions over `[t₀, ∞)`, a bound on every
 such solution holds on every such segment: extend the segment and restrict back. -/
-private lemma segment_of_ray {s : ContinuousSystem E Unit Y} {P : ℝ → E → Prop}
+private lemma segment_of_ray {s : ContinuousSystem E Unit} {P : ℝ → E → Prop}
     {Q : ℝ → ℝ → E → E → Prop}
-    (hfc : ∀ t₀ : ℝ, 0 ≤ t₀ → s.IsForwardCompleteOn (fun _ => ()) t₀ {x₀ | P t₀ x₀})
-    (h : ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ x : ℝ → E, s.IsTrajectoryOn (fun _ => ()) x (Ici t₀) →
+    (hfc : ∀ t₀ : ℝ, 0 ≤ t₀ → s.IsForwardCompleteOn t₀ {x₀ | P t₀ x₀})
+    (h : ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ x : ℝ → E, s.IsTrajectoryOn x (Ici t₀) →
       P t₀ (x t₀) → ∀ t : ℝ, t₀ ≤ t → Q t₀ t (x t₀) (x t)) :
-    ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) →
+    ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E), s.IsTrajectoryOn x (Icc t₀ t₁) →
       P t₀ (x t₀) → ∀ t ∈ Icc t₀ t₁, Q t₀ t (x t₀) (x t) := by
   intro t₀ ht₀ t₁ x hx hP t ht
   have h_le : t₀ ≤ t₁ := ht.1.trans ht.2
@@ -1060,19 +1060,19 @@ private lemma segment_of_ray {s : ContinuousSystem E Unit Y} {P : ℝ → E → 
   rwa [hy₀, hyx ht] at h_y
 
 /-- Completeness from the ball of radius `c` gives completeness from every smaller ball. -/
-private lemma isForwardCompleteOn_of_le {s : ContinuousSystem E Unit Y} {x_eq : E} {c a : ℝ}
-    (hfc : ∀ t₀ : ℝ, 0 ≤ t₀ → s.IsForwardCompleteOn (fun _ => ()) t₀ (Metric.ball x_eq c))
+private lemma isForwardCompleteOn_of_le {s : ContinuousSystem E Unit} {x_eq : E} {c a : ℝ}
+    (hfc : ∀ t₀ : ℝ, 0 ≤ t₀ → s.IsForwardCompleteOn t₀ (Metric.ball x_eq c))
     (ha : a ≤ c) (t₀ : ℝ) (ht₀ : 0 ≤ t₀) :
-    s.IsForwardCompleteOn (fun _ => ()) t₀ {x₀ | ‖x₀ - x_eq‖ < a} :=
+    s.IsForwardCompleteOn t₀ {x₀ | ‖x₀ - x_eq‖ < a} :=
   fun t₁ x h_le hx hx₀ =>
     hfc t₀ ht₀ t₁ x h_le hx (mem_ball_iff_norm.mpr (lt_of_lt_of_le hx₀ ha))
 
 /-- **A uniformly stable equilibrium has a class `K` bound on every solution over `[t₀, ∞)`.**
 No completeness is needed: such a solution restricts to every segment. -/
-theorem UniformlyStable.exists_classK_Ici {s : ContinuousSystem E Unit Y} {x_eq : E}
+theorem UniformlyStable.exists_classK_Ici {s : ContinuousSystem E Unit} {x_eq : E}
     (h : s.UniformlyStable x_eq) :
     ∃ (a b : ℝ) (α : ClassK a b), ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ x : ℝ → E,
-      s.IsTrajectoryOn (fun _ => ()) x (Ici t₀) → ‖x t₀ - x_eq‖ < a →
+      s.IsTrajectoryOn x (Ici t₀) → ‖x t₀ - x_eq‖ < a →
         ∀ t : ℝ, t₀ ≤ t → ‖x t - x_eq‖ ≤ α.toFun ‖x t₀ - x_eq‖ := by
   obtain ⟨a, b, α, hα⟩ := (uniformlyStable_iff_classK s x_eq).mp h
   exact ⟨a, b, α, ray_of_segment (P := fun _ x₀ => ‖x₀ - x_eq‖ < a)
@@ -1080,10 +1080,10 @@ theorem UniformlyStable.exists_classK_Ici {s : ContinuousSystem E Unit Y} {x_eq 
 
 /-- **A uniformly asymptotically stable equilibrium has a class `KL` bound on every solution
 over `[t₀, ∞)`.**  No completeness is needed: such a solution restricts to every segment. -/
-theorem UniformlyAsymptoticallyStable.exists_classKL_Ici {s : ContinuousSystem E Unit Y}
+theorem UniformlyAsymptoticallyStable.exists_classKL_Ici {s : ContinuousSystem E Unit}
     {x_eq : E} (h : s.UniformlyAsymptoticallyStable x_eq) :
     ∃ (a : ℝ) (β : ClassKL a), ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ x : ℝ → E,
-      s.IsTrajectoryOn (fun _ => ()) x (Ici t₀) → ‖x t₀ - x_eq‖ < a →
+      s.IsTrajectoryOn x (Ici t₀) → ‖x t₀ - x_eq‖ < a →
         ∀ t : ℝ, t₀ ≤ t → ‖x t - x_eq‖ ≤ β.toFun ‖x t₀ - x_eq‖ (t - t₀) := by
   obtain ⟨a, β, hβ⟩ := (uniformlyAsymptoticallyStable_iff_classKL s x_eq).mp h
   exact ⟨a, β, ray_of_segment (P := fun _ x₀ => ‖x₀ - x_eq‖ < a)
@@ -1093,10 +1093,10 @@ theorem UniformlyAsymptoticallyStable.exists_classKL_Ici {s : ContinuousSystem E
 every solution over `[t₀, ∞)`.**  No completeness is needed: such a solution restricts to every
 segment. -/
 theorem GloballyUniformlyAsymptoticallyStable.exists_classKL_Ici
-    {s : ContinuousSystem E Unit Y} {x_eq : E}
+    {s : ContinuousSystem E Unit} {x_eq : E}
     (h : s.GloballyUniformlyAsymptoticallyStable x_eq) :
     ∃ β : ClassKLGlobal,
-      ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ x : ℝ → E, s.IsTrajectoryOn (fun _ => ()) x (Ici t₀) →
+      ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ x : ℝ → E, s.IsTrajectoryOn x (Ici t₀) →
         ∀ t : ℝ, t₀ ≤ t → ‖x t - x_eq‖ ≤ β.toFun ‖x t₀ - x_eq‖ (t - t₀) := by
   obtain ⟨β, hβ⟩ := (globallyUniformlyAsymptoticallyStable_iff_classKL s x_eq).mp h
   exact ⟨β, fun t₀ ht₀ x hx => ray_of_segment (P := fun _ _ => True)
@@ -1122,12 +1122,12 @@ since otherwise the bound says nothing about solutions that escape in finite tim
     $[t_0, t]$.  Converse: shrink the radius to $a' = \min(c, a/2)$, restricting $\alpha$
     (\cref{lem:classK-restrict}); a segment starting within $a'$ extends by completeness to a
     solution on $[t_0, \infty)$, which the bound covers. -/)]
-theorem uniformlyStable_iff_classK_of_isForwardCompleteOn {s : ContinuousSystem E Unit Y}
+theorem uniformlyStable_iff_classK_of_isForwardCompleteOn {s : ContinuousSystem E Unit}
     {x_eq : E}
     (hfc : ∃ c > 0, ∀ t₀ : ℝ, 0 ≤ t₀ →
-      s.IsForwardCompleteOn (fun _ => ()) t₀ (Metric.ball x_eq c)) :
+      s.IsForwardCompleteOn t₀ (Metric.ball x_eq c)) :
     s.UniformlyStable x_eq ↔ ∃ (a b : ℝ) (α : ClassK a b), ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ x : ℝ → E,
-      s.IsTrajectoryOn (fun _ => ()) x (Ici t₀) → ‖x t₀ - x_eq‖ < a →
+      s.IsTrajectoryOn x (Ici t₀) → ‖x t₀ - x_eq‖ < a →
         ∀ t : ℝ, t₀ ≤ t → ‖x t - x_eq‖ ≤ α.toFun ‖x t₀ - x_eq‖ := by
   refine ⟨UniformlyStable.exists_classK_Ici, ?_⟩
   rintro ⟨a, b, α, hα⟩
@@ -1160,11 +1160,11 @@ forward direction needs no completeness (`UniformlyAsymptoticallyStable.exists_c
     \cref{lem:continuousSystem-uniformlyStable-iff-classK-of-isForwardCompleteOn}, shrinking the
     radius to $\min(c, a)$ (\cref{lem:classKL-restrict}). -/)]
 theorem uniformlyAsymptoticallyStable_iff_classKL_of_isForwardCompleteOn
-    {s : ContinuousSystem E Unit Y} {x_eq : E}
+    {s : ContinuousSystem E Unit} {x_eq : E}
     (hfc : ∃ c > 0, ∀ t₀ : ℝ, 0 ≤ t₀ →
-      s.IsForwardCompleteOn (fun _ => ()) t₀ (Metric.ball x_eq c)) :
+      s.IsForwardCompleteOn t₀ (Metric.ball x_eq c)) :
     s.UniformlyAsymptoticallyStable x_eq ↔ ∃ (a : ℝ) (β : ClassKL a), ∀ t₀ : ℝ, 0 ≤ t₀ →
-      ∀ x : ℝ → E, s.IsTrajectoryOn (fun _ => ()) x (Ici t₀) → ‖x t₀ - x_eq‖ < a →
+      ∀ x : ℝ → E, s.IsTrajectoryOn x (Ici t₀) → ‖x t₀ - x_eq‖ < a →
         ∀ t : ℝ, t₀ ≤ t → ‖x t - x_eq‖ ≤ β.toFun ‖x t₀ - x_eq‖ (t - t₀) := by
   refine ⟨UniformlyAsymptoticallyStable.exists_classKL_Ici, ?_⟩
   rintro ⟨a, β, hβ⟩
@@ -1195,9 +1195,9 @@ completeness (`GloballyUniformlyAsymptoticallyStable.exists_classKL_Ici`). -/
     with the bound moved between segments and solutions on $[t_0, \infty)$ as in
     \cref{lem:continuousSystem-uniformlyStable-iff-classK-of-isForwardCompleteOn}. -/)]
 theorem globallyUniformlyAsymptoticallyStable_iff_classKL_of_isForwardComplete
-    {s : ContinuousSystem E Unit Y} {x_eq : E} (hfc : s.IsForwardComplete (fun _ => ())) :
+    {s : ContinuousSystem E Unit} {x_eq : E} (hfc : s.IsForwardComplete) :
     s.GloballyUniformlyAsymptoticallyStable x_eq ↔ ∃ β : ClassKLGlobal,
-      ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ x : ℝ → E, s.IsTrajectoryOn (fun _ => ()) x (Ici t₀) →
+      ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ x : ℝ → E, s.IsTrajectoryOn x (Ici t₀) →
         ∀ t : ℝ, t₀ ≤ t → ‖x t - x_eq‖ ≤ β.toFun ‖x t₀ - x_eq‖ (t - t₀) := by
   refine ⟨GloballyUniformlyAsymptoticallyStable.exists_classKL_Ici,
     fun ⟨β, hβ⟩ => (globallyUniformlyAsymptoticallyStable_iff_classKL s x_eq).mpr ⟨β, ?_⟩⟩
@@ -1210,7 +1210,7 @@ theorem globallyUniformlyAsymptoticallyStable_iff_classKL_of_isForwardComplete
 
 section Boundedness
 
-variable {s : ContinuousSystem E Unit Y} {x_c : E} {b : ℝ}
+variable {s : ContinuousSystem E Unit} {x_c : E} {b : ℝ}
 
 /-- **Uniform boundedness from a class `KL` estimate with an ultimate bound.**  If the
 trajectories from the `c`-ball obey `‖x(t) - x_c‖ ≤ max (β(‖x(t₀) - x_c‖, t - t₀)) b`, they are
@@ -1227,7 +1227,7 @@ uniformly bounded around `x_c`. -/
     its second. -/)]
 theorem uniformlyBounded_of_classKL_bound {c : ℝ} (β : ClassKL c)
     (h : ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-      s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → ‖x t₀ - x_c‖ < c →
+      s.IsTrajectoryOn x (Icc t₀ t₁) → ‖x t₀ - x_c‖ < c →
         ∀ t ∈ Icc t₀ t₁, ‖x t - x_c‖ ≤ max (β.toFun ‖x t₀ - x_c‖ (t - t₀)) b) :
     s.UniformlyBounded x_c := by
   refine ⟨c, β.ha, fun a ha hac => ⟨max (β.toFun a 0) b, ?_, ?_⟩⟩
@@ -1259,9 +1259,9 @@ bounded around `x_c` with ultimate bound `b`. -/
   (proof := /-- $\beta(a, s) \to 0$, so $\beta(a, s) \le b$ for $s \ge T(a)$.  Restrict a
     trajectory on $[t_0, \infty)$ to $[t_0, t]$ and apply the estimate. -/)]
 theorem uniformlyUltimatelyBounded_of_classKL_bound {c : ℝ} (β : ClassKL c) (hb : 0 < b)
-    (h_complete : ∀ t₀ : ℝ, 0 ≤ t₀ → s.IsForwardCompleteOn (fun _ => ()) t₀ (Metric.ball x_c c))
+    (h_complete : ∀ t₀ : ℝ, 0 ≤ t₀ → s.IsForwardCompleteOn t₀ (Metric.ball x_c c))
     (h : ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-      s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → ‖x t₀ - x_c‖ < c →
+      s.IsTrajectoryOn x (Icc t₀ t₁) → ‖x t₀ - x_c‖ < c →
         ∀ t ∈ Icc t₀ t₁, ‖x t - x_c‖ ≤ max (β.toFun ‖x t₀ - x_c‖ (t - t₀)) b) :
     s.UniformlyUltimatelyBounded x_c b := by
   refine ⟨c, β.ha, fun t₀ ht₀ => by rw [inter_univ]; exact h_complete t₀ ht₀,
@@ -1292,7 +1292,7 @@ globally uniformly bounded around `x_c`. -/
   (proof := /-- Starting within $a$, the bound is $\max\{\beta(a, 0), b\}$. -/)]
 theorem globallyUniformlyBounded_of_classKL_bound (β : ClassKLGlobal)
     (h : ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-      s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) →
+      s.IsTrajectoryOn x (Icc t₀ t₁) →
         ∀ t ∈ Icc t₀ t₁, ‖x t - x_c‖ ≤ max (β.toFun ‖x t₀ - x_c‖ (t - t₀)) b) :
     s.GloballyUniformlyBounded x_c := by
   refine fun a ha => ⟨max (β.toFun a 0) b, ?_, ?_⟩
@@ -1322,9 +1322,9 @@ uniformly ultimately bounded around `x_c` with ultimate bound `b`. -/
   (proof := /-- $\beta(a, s) \to 0$, so $\beta(a, s) \le b$ for $s \ge T(a)$; apply the estimate
     on $[t_0, t]$. -/)]
 theorem globallyUniformlyUltimatelyBounded_of_classKL_bound (β : ClassKLGlobal) (hb : 0 < b)
-    (h_complete : ∀ t₀ : ℝ, 0 ≤ t₀ → s.IsForwardCompleteOn (fun _ => ()) t₀ univ)
+    (h_complete : ∀ t₀ : ℝ, 0 ≤ t₀ → s.IsForwardCompleteOn t₀ univ)
     (h : ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-      s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) →
+      s.IsTrajectoryOn x (Icc t₀ t₁) →
         ∀ t ∈ Icc t₀ t₁, ‖x t - x_c‖ ≤ max (β.toFun ‖x t₀ - x_c‖ (t - t₀)) b) :
     s.GloballyUniformlyUltimatelyBounded x_c b := by
   refine ⟨h_complete, fun a ha => ?_⟩

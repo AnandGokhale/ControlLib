@@ -25,11 +25,11 @@ The blocks `Eᵢ` are real normed spaces; the norm of `Eᵢ` is the local norm `
 composite norm on `Π i, Eᵢ` is
 `VectorNorm.composite (fun i => VectorNorm.induced (LinearEquiv.refl ℝ (E i))) hagg` for a monotonic
 aggregating norm.  The field has one component per block, `F : ∀ i, ℝ → (Π j, E j) → E i`
-(`ℕ` in discrete time), and the network is a `ContinuousSystem (Π i, E i) Unit Y` (a
-`DiscreteSystem`) with `hs : ∀ t x, s.F t x () = fun i => F i t x`.  The state `x` with its block
-`xᵢ` replaced by `z` is `Function.update x i z`, so `Fᵢ(t, xᵢ, y₋ᵢ)` is
-`F i t (Function.update y i (x i))`.  The standing assumptions are hypotheses of the theorems that
-use them:
+(`ℕ` in discrete time), and the network is the system
+`ContinuousSystem.autonomousTV fun t x i => F i t x` (`DiscreteSystem.autonomousTV` in discrete
+time).  The state `x` with its block `xᵢ` replaced by `z` is `Function.update x i z`, so
+`Fᵢ(t, xᵢ, y₋ᵢ)` is `F i t (Function.update y i (x i))`.  The standing assumptions are hypotheses
+of the theorems that use them:
 
 * contractivity at each node, `osL (fun z => F i t (Function.update x i z)) ≤ -cᵢ` for all `t`,
   `x` (in discrete time: `LipschitzWith (γ i) fun z => F i k (Function.update x i z)`);
@@ -271,7 +271,7 @@ theorem isHurwitz_gainMatrix_fin_two_of_lt {c : Fin 2 → ℝ}
     (mul_lt_mul'' h₀ h₁ (ℓ 0 1).coe_nonneg (ℓ 1 0).coe_nonneg)
 
 variable [Fintype ι] {E : ι → Type*} [∀ i, NormedAddCommGroup (E i)] [∀ i, NormedSpace ℝ (E i)]
-  [∀ i, FiniteDimensional ℝ (E i)] {Y : Type*}
+  [∀ i, FiniteDimensional ℝ (E i)]
 
 /-- **Network Contraction Theorem**: let the components `Fᵢ` of a network be continuous in the
 state, one-sided Lipschitz in their own state with `osL ≤ -cᵢ`, uniformly in the others and in
@@ -349,9 +349,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 7.
     finite-dimensional space, the one-sided Lipschitz constant is the same for every compatible
     regular pairing (\cref{thm:regularPairing-oneSidedLipschitz-eq-ofNorm-oneSidedLipschitz}), so
     $\operatorname{osL}_\eta(\mathsf{F}(t, \cdot)) \le \alpha(\Gamma) + \varepsilon$. -/)]
-theorem network_contraction {s : ContinuousSystem (Π i, E i) Unit Y}
-    {F : ∀ i, ℝ → (Π j, E j) → E i}
-    (hs : ∀ t x, s.F t x () = fun i => F i t x)
+theorem network_contraction {F : ∀ i, ℝ → (Π j, E j) → E i}
     (hF : ∀ i t, Continuous (F i t))
     {c : ι → ℝ}
     {ℓ : ι → ι → ℝ≥0}
@@ -363,7 +361,7 @@ theorem network_contraction {s : ContinuousSystem (Π i, E i) Unit Y}
     ∃ (η : ι → ℝ) (hη : (diagonal η).PosDef), ∀ t,
       (VectorNorm.composite (fun i => VectorNorm.induced (LinearEquiv.refl ℝ (E i)))
           (VectorNorm.isMonotone_weightedEuclidean_diagonal hη)).oneSidedLipschitz univ
-          (s.vectorField (fun _ => ()) t) ≤
+          ((ContinuousSystem.autonomousTV fun t (x : Π i, E i) i => F i t x).vectorField t) ≤
         (((gainMatrix c ℓ).spectralAbscissa + ε : ℝ) : EReal) := by
   set Γ := gainMatrix c ℓ
   -- Weights: `η = w ⊘ v`, from positive right and left eigenvectors of `Γ + δ 𝟙 𝟙ᵀ` for its
@@ -383,7 +381,8 @@ theorem network_contraction {s : ContinuousSystem (Π i, E i) Unit Y}
   set p := RegularPairing.weightedEuclideanComposite (fun i => RegularPairing.ofNorm (E i)) hη
   -- Pairing independence: the field is continuous, so its one-sided Lipschitz constant may be
   -- measured with `p`
-  rw [show s.vectorField (fun _ => ()) t = fun x i => F i t x from funext (hs t)]
+  rw [show (ContinuousSystem.autonomousTV fun t (x : Π i, E i) i => F i t x).vectorField t =
+    fun x i => F i t x by rw [ContinuousSystem.vectorField_autonomousTV]]
   have hcont : Continuous fun x : WithVectorNorm N =>
       WithVectorNorm.equiv N (fun i => F i t x.vec) :=
     (WithVectorNorm.continuousLinearEquiv N).continuous.comp ((continuous_pi fun i => hF i t).comp
@@ -485,10 +484,8 @@ subsystems. -/
 theorem network_contraction_prod {X : Type u} {Z : Type v} [NormedAddCommGroup X]
     [NormedSpace ℝ X] [FiniteDimensional ℝ X] [NormedAddCommGroup Z] [NormedSpace ℝ Z]
     [FiniteDimensional ℝ Z]
-    {s : ContinuousSystem (X × Z) Unit Y}
     {F₁ : ℝ → X → Z → X}
     {F₂ : ℝ → X → Z → Z}
-    (hs : ∀ t p, s.F t p () = (F₁ t p.1 p.2, F₂ t p.1 p.2))
     (hF₁ : ∀ t, Continuous (Function.uncurry (F₁ t)))
     (hF₂ : ∀ t, Continuous (Function.uncurry (F₂ t)))
     {c : Fin 2 → ℝ}
@@ -500,7 +497,8 @@ theorem network_contraction_prod {X : Type u} {Z : Type v} [NormedAddCommGroup X
     {ε : ℝ}
     (hε : 0 < ε) :
     ∃ N : VectorNorm ℝ (X × Z), ∀ t,
-      N.oneSidedLipschitz univ (s.vectorField (fun _ => ()) t) ≤
+      N.oneSidedLipschitz univ ((ContinuousSystem.autonomousTV fun t (p : X × Z) =>
+          (F₁ t p.1 p.2, F₂ t p.1 p.2)).vectorField t) ≤
         (((gainMatrix c ℓ).spectralAbscissa + ε : ℝ) : EReal) := by
   -- the blocks `E₁ = X` and `E₂ = Z`, lifted to the universe of `X × Z` (`u`, `v` are the
   -- universes of `X` and `Z`)
@@ -560,9 +558,7 @@ theorem network_contraction_prod {X : Type u} {Z : Type v} [NormedAddCommGroup X
         _ = ∑ j ∈ Finset.univ.erase 1, ℓ 1 j * ‖x j - y j‖ := by
           rw [show Finset.univ.erase (1 : Fin 2) = {0} by decide, Finset.sum_singleton]
           rfl
-  obtain ⟨η, hη, h⟩ := network_contraction
-    (s := (⟨fun t y _ i => G i t y, fun _ _ _ => ()⟩ : ContinuousSystem (Π i, B i) Unit Unit))
-    (fun _ _ => rfl) hG hc hℓ hε
+  obtain ⟨η, hη, h⟩ := network_contraction (E := B) (F := G) hG hc hℓ hε
   set M := VectorNorm.composite (fun i => VectorNorm.induced (LinearEquiv.refl ℝ (B i)))
     (VectorNorm.isMonotone_weightedEuclidean_diagonal hη)
   -- pull the composite norm back along `X × Z ≃ Π i, B i`, `(x, z) ↦ (x, z)`
@@ -580,9 +576,10 @@ theorem network_contraction_prod {X : Type u} {Z : Type v} [NormedAddCommGroup X
   -- `e` conjugates the two fields
   congr 1
   funext y
-  change WithVectorNorm.of M (e (s.F t (e.symm y.vec) ())) =
+  rw [ContinuousSystem.vectorField_autonomousTV, ContinuousSystem.vectorField_autonomousTV]
+  change WithVectorNorm.of M (e (F₁ t (e.symm y.vec).1 (e.symm y.vec).2,
+      F₂ t (e.symm y.vec).1 (e.symm y.vec).2)) =
     WithVectorNorm.of M fun i => G i t y.vec
-  rw [hs]
   congr 1
   funext i
   fin_cases i <;> rfl
@@ -605,9 +602,9 @@ theorem _root_.VectorNorm.oneSidedLipschitz_le_of_subsingleton {V : Type*} [AddC
   oneSidedLipschitz_le_of_forall fun _ _ _ _ hxy =>
     (hxy ((WithVectorNorm.equiv N).symm.injective (Subsingleton.elim _ _))).elim
 
-/-- **Contraction from the aggregate Metzler majorant of the Jacobian**: for a system on
-`ℝⁿ = ℝ^{n₁} × ⋯ × ℝ^{n_r}` with local norms `‖·‖ᵢ` and a monotonic aggregating norm, if at every
-`(t, x)` the vector field has Jacobian `DF(t, x)` with `μ_agg(⌈DF(t, x)⌉) ≤ -c`, then
+/-- **Contraction from the aggregate Metzler majorant of the Jacobian**: for a system with no
+controls on `ℝⁿ = ℝ^{n₁} × ⋯ × ℝ^{n_r}` with local norms `‖·‖ᵢ` and a monotonic aggregating norm,
+if at every `(t, x)` the vector field has Jacobian `DF(t, x)` with `μ_agg(⌈DF(t, x)⌉) ≤ -c`, then
 `osL(F(t, ·)) ≤ -c` in the composite norm at every `t`.
 
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remarks 7.4(ii). -/
@@ -640,18 +637,17 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remarks 7.
     $\mu_{\mathrm{comp}}(D\mathsf{F}(t, x)) \le
     \mu_{\mathrm{agg}}(\lceil D\mathsf{F}(t, x) \rceil) \le -c$. -/)]
 theorem oneSidedLipschitz_le_of_logNorm_aggregateMetzlerMajorant_le {m : ι → Type*}
-    [∀ i, Fintype (m i)] [∀ i, DecidableEq (m i)] {U : Type*}
-    {s : ContinuousSystem ((Σ i, m i) → ℝ) U Y}
-    {u : ℝ → U}
+    [∀ i, Fintype (m i)] [∀ i, DecidableEq (m i)]
+    {s : ContinuousSystem ((Σ i, m i) → ℝ) Unit}
     (N : ∀ i, VectorNorm ℝ (m i → ℝ))
     {Nagg : VectorNorm ℝ (ι → ℝ)}
     (hagg : Nagg.IsMonotone)
     {J : ℝ → ((Σ i, m i) → ℝ) → Matrix (Σ i, m i) (Σ i, m i) ℝ}
-    (hJ : ∀ t x, HasJacobianAt (s.vectorField u t) (J t x) x)
+    (hJ : ∀ t x, HasJacobianAt (s.vectorField t) (J t x) x)
     {c : ℝ}
     (hμ : ∀ t x, Nagg.logNorm (aggregateMetzlerMajorant N (J t x)) ≤ -c)
     (t : ℝ) :
-    (VectorNorm.stackedComposite N hagg).oneSidedLipschitz univ (s.vectorField u t) ≤
+    (VectorNorm.stackedComposite N hagg).oneSidedLipschitz univ (s.vectorField t) ≤
       ((-c : ℝ) : EReal) := by
   rcases isEmpty_or_nonempty (Σ i, m i) with _ | _
   · -- `ℝ⁰` is a point
@@ -701,9 +697,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
     \emph{Conclusion.}  Apply \cref{ctds:thm:contractivity-interconnected} with
     $\varepsilon = -c_0 - \alpha(\Gamma) > 0$: the weights it gives satisfy
     $\operatorname{osL}_\eta(\mathsf{F}(t, \cdot)) \le \alpha(\Gamma) + \varepsilon = -c_0$. -/)]
-theorem network_contraction_of_acyclic {s : ContinuousSystem (Π i, E i) Unit Y}
-    {F : ∀ i, ℝ → (Π j, E j) → E i}
-    (hs : ∀ t x, s.F t x () = fun i => F i t x)
+theorem network_contraction_of_acyclic {F : ∀ i, ℝ → (Π j, E j) → E i}
     (hF : ∀ i t, Continuous (F i t))
     {c : ι → ℝ}
     {ℓ : ι → ι → ℝ≥0}
@@ -716,7 +710,8 @@ theorem network_contraction_of_acyclic {s : ContinuousSystem (Π i, E i) Unit Y}
     ∃ (η : ι → ℝ) (hη : (diagonal η).PosDef), ∀ t,
       (VectorNorm.composite (fun i => VectorNorm.induced (LinearEquiv.refl ℝ (E i)))
           (VectorNorm.isMonotone_weightedEuclidean_diagonal hη)).oneSidedLipschitz univ
-          (s.vectorField (fun _ => ()) t) ≤ ((-c₀ : ℝ) : EReal) := by
+          ((ContinuousSystem.autonomousTV fun t (x : Π i, E i) i => F i t x).vectorField t) ≤
+        ((-c₀ : ℝ) : EReal) := by
   rcases isEmpty_or_nonempty ι with _ | _
   · -- no subsystems: the state space is a point
     exact ⟨0, posDef_diagonal_iff.2 isEmptyElim, fun _ =>
@@ -754,7 +749,7 @@ theorem network_contraction_of_acyclic {s : ContinuousSystem (Π i, E i) Unit Y}
     simp only [toSquareBlock_def, gainMatrix, of_apply, ↓reduceIte]
     linarith [hc₀ k.1]
   -- the Network Contraction Theorem with `ε = -c₀ - α(Γ) > 0`
-  obtain ⟨η, hη, h⟩ := network_contraction hs hF hc hℓ (sub_pos.2 hα)
+  obtain ⟨η, hη, h⟩ := network_contraction hF hc hℓ (sub_pos.2 hα)
   exact ⟨η, hη, fun t => (h t).trans_eq (congrArg _ (add_sub_cancel _ _))⟩
 
 end Network
@@ -808,7 +803,6 @@ theorem isNonnegative_discreteGainMatrix (γ : ι → ℝ≥0) (ℓ : ι → ι 
     split_ifs <;> exact NNReal.coe_nonneg _
 
 variable [Fintype ι] {E : ι → Type*} [∀ i, NormedAddCommGroup (E i)] [∀ i, NormedSpace ℝ (E i)]
-  {Y : Type*}
 
 /-- **Discrete-time Network Contraction Theorem**: let the components `Fᵢ` of a discrete-time
 network be `γᵢ`-Lipschitz in their own state, uniformly in the others and in `k`, and depend on
@@ -868,9 +862,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 7.
     $\|\mathsf{F}(k, x) - \mathsf{F}(k, y)\|_{\mathrm{comp}} \le
     \|\Gamma_{\mathrm{d}}\|_{\mathrm{agg}} \|x - y\|_{\mathrm{comp}} \le
     q \|x - y\|_{\mathrm{comp}}$. -/)]
-theorem discrete_network_contraction {s : DiscreteSystem (Π i, E i) Unit Y}
-    {F : ∀ i, ℕ → (Π j, E j) → E i}
-    (hs : ∀ k x, s.F k x () = fun i => F i k x)
+theorem discrete_network_contraction {F : ∀ i, ℕ → (Π j, E j) → E i}
     {γ : ι → ℝ≥0}
     {ℓ : ι → ι → ℝ≥0}
     (hγ : ∀ i k x, LipschitzWith (γ i) fun z => F i k (Function.update x i z))
@@ -880,7 +872,8 @@ theorem discrete_network_contraction {s : DiscreteSystem (Π i, E i) Unit Y}
     (hq : (discreteGainMatrix γ ℓ).realSpectralRadius < q) :
     ∃ (Nagg : VectorNorm ℝ (ι → ℝ)) (hagg : Nagg.IsMonotone), ∀ k x y,
       VectorNorm.composite (fun i => VectorNorm.induced (LinearEquiv.refl ℝ (E i))) hagg
-          (s.F k x () - s.F k y ()) ≤
+          ((DiscreteSystem.autonomousTV fun k (x : Π i, E i) i => F i k x).vectorField k x -
+            (DiscreteSystem.autonomousTV fun k (x : Π i, E i) i => F i k x).vectorField k y) ≤
         q * VectorNorm.composite (fun i => VectorNorm.induced (LinearEquiv.refl ℝ (E i))) hagg
           (x - y) := by
   set Γd := discreteGainMatrix γ ℓ
@@ -929,7 +922,7 @@ theorem discrete_network_contraction {s : DiscreteSystem (Π i, E i) Unit Y}
   -- the domination lemma with the matrix `Γ_d`
   set Ncomp := VectorNorm.composite (fun i => VectorNorm.induced (LinearEquiv.refl ℝ (E i)))
     (VectorNorm.isMonotone_weighted_lpNorm_diagonal 2 hη)
-  rw [hs, hs]
+  simp only [DiscreteSystem.vectorField_autonomousTV]
   calc Ncomp ((fun i => F i k x) - fun i => F i k y)
       ≤ Nagg.opNorm Γd * Ncomp (x - y) := VectorNorm.composite_le_opNorm_mul_composite _ _ hblock
     _ ≤ q * Ncomp (x - y) := by gcongr

@@ -18,7 +18,7 @@ For `ẋ = A(t) x` on a normed space, the log norm bounds the growth of every so
 
 * `ContinuousLTV.diniDerivRight_norm_le` — along a trajectory of `ẋ = A(t) x + B(t) u(t)`,
   `D⁺‖x(t)‖ ≤ μ(A(t)) ‖x(t)‖ + ‖B(t) u(t)‖` at every time; `deriv_log_norm_le_logNorm`, its
-  unforced form `d/dt log ‖x(t)‖ ≤ μ(A(t))`.
+  zero-input form `d/dt log ‖x(t)‖ ≤ μ(A(t))`.
 
 * `ContinuousLTV.norm_stateTransition_le`, `ContinuousLTV.le_norm_stateTransition` — Coppel's
   inequalities, `exp (-∫_{t₀}^t μ(-A(τ)) dτ) ≤ ‖Φ(t, t₀)‖ ≤ exp (∫_{t₀}^t μ(A(τ)) dτ)` for
@@ -125,7 +125,8 @@ theorem le_norm_stateTransition [Nontrivial E] (s : ContinuousLTV E U Y) {t₀ t
   set s' : ContinuousLTV E U Y := { s with A := fun r => -s.A (t + t₀ - r) }
   have hA' : IntervalIntegrable s'.A volume t₀ t := by
     simpa [s'] using! (hA.symm.comp_sub_left (t + t₀)).neg
-  have hy : s'.IsTrajectoryOn 0 (fun r => s.stateTransition (t + t₀ - r) t₀ x₀) (Icc t₀ t) :=
+  have hy : (s'.forcedBy 0).IsTrajectoryOn
+      (fun r => s.stateTransition (t + t₀ - r) t₀ x₀) (Icc t₀ t) :=
     (ContinuousSystem.isTrajectoryOn_Icc_iff_isIntegralSolution ht).2 <| by
       simpa [s', IsIntegralSolution] using
         (hx.isIntegralSolution (uIcc_comm t₀ t ▸ subset_rfl : uIcc t t₀ ⊆ uIcc t₀ t)).reflect
@@ -239,7 +240,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 3.14
 @[blueprint "ctds:lemma:continuous-time-bounds:i"
   (title := "Dini derivative of the norm along a linear system")
   (statement := /-- Let $x$ be a trajectory of $\dot x = A(t) x + B(t) u(t)$ on $[t_0, \infty)$
-    (\cref{def:continuousLTV-isTrajectoryOn}).  Then, at every $t \ge t_0$ at which $A$ and
+    (\cref{def:continuousLTV-forcedBy}).  Then, at every $t \ge t_0$ at which $A$ and
     $t \mapsto B(t)\,u(t)$ are continuous within $[t_0, \infty)$, the upper right Dini
     derivative (\cref{def:diniDerivRight}) of $\|x\|$ satisfies
     \[ D^{+}\|x(t)\| \le \mu(A(t))\, \|x(t)\| + \|B(t)\,u(t)\|, \]
@@ -255,7 +256,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 3.14
     and the $\limsup$ as $h \to 0^+$ of the right-hand side is
     $\mu(A(t)) \|x(t)\| + \|B(t)\,u(t)\|$ by the definition of the log norm. -/)]
 theorem diniDerivRight_norm_le (s : ContinuousLTV E U Y) {u : ℝ → U} {x : ℝ → E} {t₀ : ℝ}
-    (hx : s.IsTrajectoryOn u x (Ici t₀))
+    (hx : (s.forcedBy u).IsTrajectoryOn x (Ici t₀))
     {t : ℝ} (ht : t₀ ≤ t)
     (hA : ContinuousWithinAt s.A (Ici t₀) t)
     (hBu : ContinuousWithinAt (fun τ => s.B τ (u τ)) (Ici t₀) t) :
@@ -263,7 +264,7 @@ theorem diniDerivRight_norm_le (s : ContinuousLTV E U Y) {u : ℝ → U} {x : �
   set v := s.A t (x t) + s.B t (u t)
   -- the trajectory has right derivative `v = A(t) x(t) + B(t) u(t)` at `t`
   have hv : HasDerivWithinAt x v (Ici t) t :=
-    (hx.hasDerivWithinAt ordConnected_Ici ht hA hBu).mono (Ici_subset_Ici.2 ht)
+    (IsTrajectoryOn.hasDerivWithinAt hx ordConnected_Ici ht hA hBu).mono (Ici_subset_Ici.2 ht)
   -- `(‖I + h A(t)‖ - ‖I‖) / h → μ(A(t))` as `h → 0⁺`: the definition of the log norm
   have hμ : Tendsto (fun h : ℝ => h⁻¹ * (‖(1 : E →L[ℝ] E) + h • s.A t‖ - ‖(1 : E →L[ℝ] E)‖))
       (nhdsWithin 0 (Ioi 0)) (nhds (μ (s.A t))) := by
@@ -308,7 +309,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Section 3.
 @[blueprint "ctds:lemma:continuous-time-bounds:log-derivative"
   (title := "Growth rate of the logarithm of the norm")
   (statement := /-- Let $x$ be a trajectory of $\dot x = A(t) x$ on $[t_0, \infty)$
-    (\cref{def:continuousLTV-isTrajectoryOn}).  At every $t \ge t_0$ at which $A$ is continuous,
+    (\cref{def:continuousLTV-forcedBy}).  At every $t \ge t_0$ at which $A$ is continuous,
     $x(t) \neq 0$ and $\tau \mapsto \|x(\tau)\|$ is differentiable,
     \[ \frac{d}{dt} \log \|x(t)\| \le \mu(A(t)). \]
 
@@ -319,7 +320,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Section 3.
     zero input; divide by $\|x(t)\| > 0$, since
     $\frac{d}{dt} \log \|x(t)\| = \frac{1}{\|x(t)\|} \frac{d}{dt} \|x(t)\|$. -/)]
 theorem deriv_log_norm_le_logNorm (s : ContinuousLTV E U Y) {x : ℝ → E} {t₀ : ℝ}
-    (hx : s.IsTrajectoryOn 0 x (Ici t₀))
+    (hx : (s.forcedBy 0).IsTrajectoryOn x (Ici t₀))
     {t : ℝ} (ht : t₀ ≤ t)
     (hA : ContinuousWithinAt s.A (Ici t₀) t)
     (hxt : x t ≠ 0)
@@ -343,7 +344,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 3.14
   (statement := /-- Let $A$ be constant with $\mu(A) < 0$ (\cref{def:logNorm}), let
     $\|B(t)\,u(t)\|$ be bounded above as $t \to +\infty$, and let
     $x$ be a trajectory of $\dot x = A x + B(t) u(t)$ on $[t_0, \infty)$
-    (\cref{def:continuousLTV-isTrajectoryOn}).  Then
+    (\cref{def:continuousLTV-forcedBy}).  Then
     \[ \limsup_{t \to +\infty} \|x(t)\| \le -\frac{1}{\mu(A)}
       \limsup_{t \to +\infty} \|B(t)\,u(t)\|. \]
 
@@ -362,7 +363,7 @@ theorem limsup_norm_trajectory_le_of_const (s : ContinuousLTV E U Y) {A : E →L
     {u : ℝ → U}
     (hBu_bdd : IsBoundedUnder (· ≤ ·) atTop fun τ => ‖s.B τ (u τ)‖)
     {x : ℝ → E} {t₀ : ℝ}
-    (hx : s.IsTrajectoryOn u x (Ici t₀)) :
+    (hx : (s.forcedBy u).IsTrajectoryOn x (Ici t₀)) :
     limsup (fun t => ‖x t‖) atTop ≤ limsup (fun t => ‖s.B t (u t)‖) atTop / (-μ A) := by
   have hA_int : LocallyIntegrableOn s.A (Ici t₀) := funext hA ▸ locallyIntegrableOn_const A
   have hrate : 0 < -μ A := neg_pos.2 hμ
@@ -409,7 +410,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 3.12
   (title := "One-step bound for a discrete-time linear system")
   (statement := /-- Given a norm $N$ on $\mathbb{K}^n$ (\cref{def:vectorNorm}) and a trajectory
     $x$ of the discrete-time LTI system $x(k+1) = A x(k) + B u(k)$ (\cref{def:discreteLTI},
-    \cref{def:discreteLTV-isTrajectory}), for all $k \in \mathbb{N}$,
+    \cref{def:discreteLTV-forcedBy}), for all $k \in \mathbb{N}$,
     \[ N(x(k+1)) \le \|A\|\, N(x(k)) + N(B u(k)), \]
     where $\|A\|$ is the norm induced by $N$ (\cref{def:vectorNorm-opNorm}).
 
@@ -418,10 +419,10 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 3.12
     inequality, and $N(A x(k)) \le \|A\| N(x(k))$ by the definition of the induced norm. -/)]
 theorem norm_trajectory_succ_le (sys : DiscreteLTI X U Y 𝕜) (N : VectorNorm 𝕜 (X → 𝕜))
     {u : ℕ → U → 𝕜} {x : ℕ → X → 𝕜}
-    (hx : sys.IsTrajectory u x)
+    (hx : (sys.forcedBy u).IsTrajectory x)
     (k : ℕ) :
     N (x (k + 1)) ≤ N.opNorm sys.A * N (x k) + N (sys.B *ᵥ u k) := by
-  rw [hx k]
+  rw [hx k, DiscreteLTV.vectorField_apply, toLTV_A, toLTV_B]
   calc N (sys.A *ᵥ x k + sys.B *ᵥ u k) ≤ N (sys.A *ᵥ x k) + N (sys.B *ᵥ u k) :=
         map_add_le_add N _ _
     _ ≤ N.opNorm sys.A * N (x k) + N (sys.B *ᵥ u k) := by
@@ -436,7 +437,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 3.12
   (title := "Trajectory bound for a discrete-time linear system")
   (statement := /-- Given a norm $N$ on $\mathbb{K}^n$ (\cref{def:vectorNorm}) and a trajectory
     $x$ of the discrete-time LTI system $x(k+1) = A x(k) + B u(k)$ (\cref{def:discreteLTI},
-    \cref{def:discreteLTV-isTrajectory}), for all $k \in \mathbb{N}$,
+    \cref{def:discreteLTV-forcedBy}), for all $k \in \mathbb{N}$,
     \[ N(x(k)) \le \|A\|^k N(x(0)) + \sum_{s=0}^{k-1} \|A\|^{k-s-1} N(B u(s)), \]
     where $\|A\|$ is the norm induced by $N$ (\cref{def:vectorNorm-opNorm}).
 
@@ -447,7 +448,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 3.12
     + N(B u(k)) = \|A\|^{k+1} N(x(0)) + \sum_{s=0}^{k} \|A\|^{k-s} N(B u(s))$. -/)]
 theorem norm_trajectory_le (sys : DiscreteLTI X U Y 𝕜) (N : VectorNorm 𝕜 (X → 𝕜))
     {u : ℕ → U → 𝕜} {x : ℕ → X → 𝕜}
-    (hx : sys.IsTrajectory u x)
+    (hx : (sys.forcedBy u).IsTrajectory x)
     (k : ℕ) :
     N (x k) ≤ N.opNorm sys.A ^ k * N (x 0) +
       ∑ s ∈ Finset.range k, N.opNorm sys.A ^ (k - s - 1) * N (sys.B *ᵥ u s) := by
@@ -467,7 +468,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 3.12
   (title := "Uniform bound for a contracting discrete-time linear system")
   (statement := /-- Given a norm $N$ on $\mathbb{K}^n$ (\cref{def:vectorNorm}) with induced norm
     $\|A\| < 1$ (\cref{def:vectorNorm-opNorm}), a trajectory $x$ of the discrete-time LTI system
-    $x(k+1) = A x(k) + B u(k)$ (\cref{def:discreteLTI}, \cref{def:discreteLTV-isTrajectory}),
+    $x(k+1) = A x(k) + B u(k)$ (\cref{def:discreteLTI}, \cref{def:discreteLTV-forcedBy}),
     and $\beta$ with $N(B u(k)) \le \beta$ for all $k$, for all $k \in \mathbb{N}$,
     \[ N(x(k)) \le \|A\|^k N(x(0)) + \frac{\beta}{1 - \|A\|}. \]
 
@@ -480,7 +481,7 @@ theorem norm_trajectory_le_of_norm_input_le (sys : DiscreteLTI X U Y 𝕜)
     (hA : N.opNorm sys.A < 1)
     {u : ℕ → U → 𝕜} {x : ℕ → X → 𝕜} {β : ℝ}
     (hβ : ∀ k, N (sys.B *ᵥ u k) ≤ β)
-    (hx : sys.IsTrajectory u x)
+    (hx : (sys.forcedBy u).IsTrajectory x)
     (k : ℕ) :
     N (x k) ≤ N.opNorm sys.A ^ k * N (x 0) + β / (1 - N.opNorm sys.A) :=
   discrete_gronwall_sup (p := fun k => N (x k)) (θ := N.opNorm sys.A)
@@ -495,7 +496,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 3.12
   (statement := /-- Given a norm $N$ on $\mathbb{K}^n$ (\cref{def:vectorNorm}) with induced norm
     $\|A\| < 1$ (\cref{def:vectorNorm-opNorm}), and a trajectory $x$ of the discrete-time LTI
     system $x(k+1) = A x(k) + B u(k)$ (\cref{def:discreteLTI},
-    \cref{def:discreteLTV-isTrajectory}) with $k \mapsto N(B u(k))$ bounded above,
+    \cref{def:discreteLTV-forcedBy}) with $k \mapsto N(B u(k))$ bounded above,
     \[ \limsup_{k \to +\infty} N(x(k)) \le \frac{1}{1 - \|A\|}
       \limsup_{k \to +\infty} N(B u(k)). \]
 
@@ -507,7 +508,7 @@ theorem limsup_norm_trajectory_le (sys : DiscreteLTI X U Y 𝕜) (N : VectorNorm
     (hA : N.opNorm sys.A < 1)
     {u : ℕ → U → 𝕜} {x : ℕ → X → 𝕜}
     (hBu_bdd : IsBoundedUnder (· ≤ ·) atTop fun k => N (sys.B *ᵥ u k))
-    (hx : sys.IsTrajectory u x) :
+    (hx : (sys.forcedBy u).IsTrajectory x) :
     limsup (fun k => N (x k)) atTop ≤
       limsup (fun k => N (sys.B *ᵥ u k)) atTop / (1 - N.opNorm sys.A) :=
   discrete_gronwall_limsup (fun _ => apply_nonneg N _) (fun _ => apply_nonneg N _) hBu_bdd

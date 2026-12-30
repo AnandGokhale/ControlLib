@@ -67,8 +67,8 @@ open scoped LogNorm
 
 namespace ContinuousSystem
 
-variable {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
-  {s : ContinuousSystem E Unit Y} {F : E → E} {U C : Set E}
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
+  {F : E → E} {U C : Set E}
 
 /-- **Midpoint equilibria**: for the time-invariant system `ẋ = F(x)` on a finite-dimensional
 space, with `F` continuous on an open set `U ⊇ C`, `C` closed, convex and forward invariant, and
@@ -99,14 +99,13 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     $d \le \|x^\star - z^\star\| + \|z^\star - y^\star\| \le d$ holds with equality, so both
     distances equal $d/2$. -/)]
 theorem exists_midpoint_equilibrium_of_oneSidedLipschitz_nonpos {xstar ystar : E}
-    (hF : ∀ t x, s.F t x () = F x)
     (hU : IsOpen U)
     (hFU : ContinuousOn F U)
     (hCU : C ⊆ U)
     (hosL : osL F on C ≤ 0)
     (hC : IsClosed C)
     (hC_conv : Convex ℝ C)
-    (hC_inv : s.IsForwardInvariant (fun _ => ()) C)
+    (hC_inv : (autonomousTI F).IsForwardInvariant C)
     (hxstar : xstar ∈ C)
     (hFxstar : F xstar = 0)
     (hystar : ystar ∈ C)
@@ -122,17 +121,17 @@ theorem exists_midpoint_equilibrium_of_oneSidedLipschitz_nonpos {xstar ystar : E
     · rw [mem_closedBall, dist_midpoint_right, Real.norm_two, dist_eq_norm, div_eq_inv_mul]
   -- `M` is forward invariant: along trajectories in `C` the distances to the equilibria do not
   -- increase
-  have hM_inv : s.IsForwardInvariant (fun _ => ()) M := by
+  have hM_inv : (autonomousTI F).IsForwardInvariant M := by
     rintro t₀ t₁ x hx ⟨⟨hx₀C, hx₀x⟩, hx₀y⟩ t ht
     have hxC : MapsTo x (Icc t₀ t₁) C := hC_inv t₀ t₁ x hx hx₀C
     have hle {zstar : E} (hz : zstar ∈ C) (hFz : F zstar = 0)
         (h₀ : x t₀ ∈ closedBall zstar (d / 2)) : x t ∈ closedBall zstar (d / 2) := by
       rw [mem_closedBall, dist_eq_norm] at h₀ ⊢
-      exact (IsTrajectoryOn.antitoneOn_norm_sub_of_oneSidedLipschitz_nonpos hF hosL hz hFz hx hxC
+      exact (IsTrajectoryOn.antitoneOn_norm_sub_of_oneSidedLipschitz_nonpos hosL hz hFz hx hxC
         (left_mem_Icc.2 (ht.1.trans ht.2)) ht ht.1).trans h₀
     exact ⟨⟨hxC ht, hle hxstar hFxstar hx₀x⟩, hle hystar hFystar hx₀y⟩
   -- Halpern–Bergman: an equilibrium `z⋆ ∈ M`
-  obtain ⟨zstar, ⟨⟨hzC, hzx⟩, hzy⟩, hFz⟩ := halpern_bergman hF hU hFU
+  obtain ⟨zstar, ⟨⟨hzC, hzx⟩, hzy⟩, hFz⟩ := halpern_bergman hU hFU
     (inter_subset_left.trans (inter_subset_left.trans hCU)) hM
     ((hC_conv.inter (convex_closedBall _ _)).inter (convex_closedBall _ _))
     (((isCompact_closedBall _ _).inter_left hC).inter_right isClosed_closedBall) hM_inv
@@ -167,14 +166,13 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     \cref{lem:isComplete-exists-geodesic-of-exists-midpoint}: repeated midpoints at the dyadic
     parameters, extended to $[0, 1]$ by continuity. -/)]
 theorem exists_equilibrium_geodesic_of_oneSidedLipschitz_nonpos {xstar ystar : E}
-    (hF : ∀ t x, s.F t x () = F x)
     (hU : IsOpen U)
     (hFU : ContinuousOn F U)
     (hCU : C ⊆ U)
     (hosL : osL F on C ≤ 0)
     (hC : IsClosed C)
     (hC_conv : Convex ℝ C)
-    (hC_inv : s.IsForwardInvariant (fun _ => ()) C)
+    (hC_inv : (autonomousTI F).IsForwardInvariant C)
     (hxstar : xstar ∈ C)
     (hFxstar : F xstar = 0)
     (hystar : ystar ∈ C)
@@ -185,7 +183,7 @@ theorem exists_equilibrium_geodesic_of_oneSidedLipschitz_nonpos {xstar ystar : E
   have hE : IsComplete {z ∈ C | F z = 0} :=
     ((hFU.mono hCU).preimage_isClosed_of_isClosed hC isClosed_singleton).isComplete
   obtain ⟨γ, hγ⟩ := hE.exists_geodesic_of_exists_midpoint (fun x ⟨hx, hFx⟩ y ⟨hy, hFy⟩ => by
-    simpa only [dist_eq_norm] using exists_midpoint_equilibrium_of_oneSidedLipschitz_nonpos hF hU
+    simpa only [dist_eq_norm] using exists_midpoint_equilibrium_of_oneSidedLipschitz_nonpos hU
       hFU hCU hosL hC hC_conv hC_inv hx hFx hy hFy) ⟨hxstar, hFxstar⟩ ⟨hystar, hFystar⟩
   refine ⟨γ.map continuous_subtype_val, fun t => (γ t).2, fun t₁ t₂ => ?_⟩
   have h := hγ t₁ t₂
@@ -210,18 +208,17 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
   (proof := /-- Any two equilibria are joined by a path in $E_F$, by
     \cref{ctds:thm:equilibrium-geometry:geodesic}. -/)]
 theorem isPathConnected_equilibria_of_oneSidedLipschitz_nonpos
-    (hF : ∀ t x, s.F t x () = F x)
     (hU : IsOpen U)
     (hFU : ContinuousOn F U)
     (hCU : C ⊆ U)
     (hosL : osL F on C ≤ 0)
     (hC : IsClosed C)
     (hC_conv : Convex ℝ C)
-    (hC_inv : s.IsForwardInvariant (fun _ => ()) C)
+    (hC_inv : (autonomousTI F).IsForwardInvariant C)
     (hE : {z ∈ C | F z = 0}.Nonempty) :
     IsPathConnected {z ∈ C | F z = 0} := by
   refine isPathConnected_iff.2 ⟨hE, fun x ⟨hx, hFx⟩ y ⟨hy, hFy⟩ => ?_⟩
-  obtain ⟨γ, hγ, -⟩ := exists_equilibrium_geodesic_of_oneSidedLipschitz_nonpos hF hU hFU hCU hosL
+  obtain ⟨γ, hγ, -⟩ := exists_equilibrium_geodesic_of_oneSidedLipschitz_nonpos hU hFU hCU hosL
     hC hC_conv hC_inv hx hFx hy hFy
   exact ⟨γ, hγ⟩
 
@@ -253,18 +250,17 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     Euclidean norm, this is the parallelogram identity applied to $p(\lambda) - x^\star$ and
     $p(\lambda) - y^\star$).  So the segment from $x^\star$ to $y^\star$ lies in $E_F$. -/)]
 theorem convex_equilibria_of_oneSidedLipschitz_nonpos [StrictConvexSpace ℝ E]
-    (hF : ∀ t x, s.F t x () = F x)
     (hU : IsOpen U)
     (hFU : ContinuousOn F U)
     (hCU : C ⊆ U)
     (hosL : osL F on C ≤ 0)
     (hC : IsClosed C)
     (hC_conv : Convex ℝ C)
-    (hC_inv : s.IsForwardInvariant (fun _ => ()) C) :
+    (hC_inv : (autonomousTI F).IsForwardInvariant C) :
     Convex ℝ {z ∈ C | F z = 0} := by
   -- the geodesic between two equilibria is the segment between them
   intro xstar ⟨hxstar, hFxstar⟩ ystar ⟨hystar, hFystar⟩ a b ha hb hab
-  obtain ⟨γ, hγ, hγd⟩ := exists_equilibrium_geodesic_of_oneSidedLipschitz_nonpos hF hU hFU hCU
+  obtain ⟨γ, hγ, hγd⟩ := exists_equilibrium_geodesic_of_oneSidedLipschitz_nonpos hU hFU hCU
     hosL hC hC_conv hC_inv hxstar hFxstar hystar hFystar
   set t : unitInterval := ⟨b, hb, hab ▸ le_add_of_nonneg_left ha⟩
   have hγt : γ t = AffineMap.lineMap xstar ystar b := by

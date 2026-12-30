@@ -47,7 +47,6 @@ the `ctds:` rows. The other rows are foundations and carry no book reference.
 | — | definition | `Semicontraction.simplex` | `def:semicontraction-simplex` | `ControlLib/Contraction/Semicontraction/Defs.lean:45` | — |
 | Lemma 11.21(i) | definition | `Semicontraction.essSpecRadius` | `ctds:lemma:disagreement-seminorms:symmetric:ess-spec-radius` | `ControlLib/Contraction/Semicontraction/Defs.lean:64` | — |
 | Lemma 11.21(i) | definition | `Semicontraction.essSpecAbscissa` | `ctds:lemma:disagreement-seminorms:symmetric:ess-spec-abscissa` | `ControlLib/Contraction/Semicontraction/Defs.lean:77` | — |
-| — | definition | `Semicontraction.ode` | `def:semicontraction-ode` | `ControlLib/Contraction/Semicontraction/Defs.lean:85` | — |
 | — | definition | `Semicontraction.IsOrthSplit` | `def:semicontraction-isOrthSplit` | `ControlLib/Contraction/Semicontraction/Defs.lean:96` | — |
 | — | definition | `Semicontraction.perp` | `def:semicontraction-perp` | `ControlLib/Contraction/Semicontraction/Defs.lean:105` | — |
 | — | definition | `Semicontraction.IsPerpProj` | `def:semicontraction-isPerpProj` | `ControlLib/Contraction/Semicontraction/Defs.lean:117` | — |
@@ -239,7 +238,7 @@ the `ctds:` rows. The other rows are foundations and carry no book reference.
 | the sentence after equation (11.37) | theorem | `Semicontraction.overlapRate_pos_iff` | `ctds:eq:overlap-rate:pos-iff` | `ControlLib/Contraction/Semicontraction/LaplacianFlows.lean:82` | proved |
 | Proposition 11.20(i) | theorem | `Semicontraction.logSeminorm_dist_neg_laplacian` | `ctds:prop:Laplacian-averaging-Markov:rate:dist` | `ControlLib/Contraction/Semicontraction/LaplacianFlows.lean:156` | proved |
 | Proposition 11.20(i) | theorem | `Semicontraction.logSeminorm_proj_neg_transpose_laplacian` | `ctds:prop:Laplacian-averaging-Markov:rate:proj` | `ControlLib/Contraction/Semicontraction/LaplacianFlows.lean:292` | proved |
-| — | theorem | `Semicontraction.isTrajectoryOn_sub_of_ode_neg_mulVec` | `lem:semicontraction-isTrajectoryOn-sub-of-ode-neg-mulVec` | `ControlLib/Contraction/Semicontraction/LaplacianFlows.lean:314` | proved |
+| — | theorem | `Semicontraction.isTrajectoryOn_sub_of_autonomousTI_neg_mulVec` | `lem:semicontraction-isTrajectoryOn-sub-of-autonomousTI-neg-mulVec` | `ControlLib/Contraction/Semicontraction/LaplacianFlows.lean:314` | proved |
 | Proposition 11.20(ii) | theorem | `Semicontraction.laplacian_dist_estimate` | `ctds:prop:Laplacian-averaging-Markov:estimates:dist` | `ControlLib/Contraction/Semicontraction/LaplacianFlows.lean:354` | proved |
 | Proposition 11.20(ii) | theorem | `Semicontraction.laplacian_dTV_estimate` | `ctds:prop:Laplacian-averaging-Markov:estimates:tv` | `ControlLib/Contraction/Semicontraction/LaplacianFlows.lean:401` | proved |
 | — | theorem | `Semicontraction.sum_mul_sq_le` | `lem:semicontraction-sum-mul-sq-le` | `ControlLib/Contraction/Semicontraction/LaplacianFlows.lean:477` | proved |
@@ -426,8 +425,9 @@ section "Comparing the ℓᵖ norms" of `WeightedNorm.lean`.
 Not moved:
 
 - `dotProduct_eq_sum_node` (Diffusive) stays: it is about `node`, defined in `Semicontraction/Defs.lean`.
-- `ode f` (`Defs.lean`) stays: it is `ContinuousSystem.autonomous f (fun _ _ ↦ ())`, a candidate
-  for `Systems/Continuous.lean` only.  `node X i` is `Function.curry X i`, kept as the book's
+- The system `ẋ = f(t, x)` with no controls is `ContinuousSystem.autonomousTV f`, and
+  `ẋ = f(x)` is `ContinuousSystem.autonomousTI f` (`Systems/Continuous.lean`); the chapter has no
+  constructor of its own.  `node X i` is `Function.curry X i`, kept as the book's
   notation for the state of node `i`.
 - The private one-way copies of `ofReal_mem_spectrum_complexify_iff` in
   `MatrixAlgebra/PerronFrobenius.lean` and `Norms/NormDesign/NormalForms.lean` are replaced by the

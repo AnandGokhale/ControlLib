@@ -39,7 +39,7 @@ attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebr
 state `z` at time `t` over `[t, T]`, the infimum of
 `∫_t^T (xᵀQx + uᵀRu) ds + x(T)ᵀQ_f x(T)` over all piecewise-continuous inputs `u`
 (`IsPiecewiseContinuous t u`) and all trajectories `x` of `ẋ = Ax + Bu` on `[t, ∞)` with `x(t) = z`
-(`ContinuousLTI.IsTrajectoryOn`); only `[t, T]` enters the cost. The infimum is the real `sInf`,
+(`ContinuousSystem.IsTrajectoryOn`); only `[t, T]` enters the cost. The infimum is the real `sInf`,
 which is `0` for an empty or unbounded-below set; for `t ≤ T` and the book's weights
 `Q, Q_f ≥ 0`, `R > 0` the set is nonempty and bounded below by `0`. The optimal cost of the
 finite-horizon problem from `x(0) = x₀` is `J⋆ = lqrValueCT sys Q Qf R T 0 x₀`.
@@ -58,7 +58,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \]
     the infimum over all inputs $u : \mathbb{R} \to \mathbb{R}^m$ that are piecewise continuous
     on $[t, \infty)$ (\cref{def:isPiecewiseContinuous}) and all trajectories
-    (\cref{def:continuousLTV-isTrajectoryOn}) $x : \mathbb{R} \to \mathbb{R}^n$ of
+    (\cref{def:continuousLTV-forcedBy}) $x : \mathbb{R} \to \mathbb{R}^n$ of
     $\dot x = Ax + Bu$ (\cref{def:continuousLTI-toContinuousSystem}) on $[t, \infty)$ with
     $x(t) = z$; only the values on $[t, T]$ enter the cost.
     The infimum is the real infimum of the set of these costs, taken to be $0$ when that set is
@@ -74,7 +74,7 @@ noncomputable def lqrValueCT (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ)
     (Q Qf : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (T t : ℝ) (z : Fin n → ℝ) :
     ℝ :=
   sInf {c | ∃ (x : ℝ → Fin n → ℝ) (u : ℝ → Fin m → ℝ), IsPiecewiseContinuous t u ∧
-    sys.IsTrajectoryOn u x (Set.Ici t) ∧ x t = z ∧
+    (sys.forcedBy u).IsTrajectoryOn x (Set.Ici t) ∧ x t = z ∧
     c = (∫ s in t..T, (x s ⬝ᵥ (Q *ᵥ x s) + u s ⬝ᵥ (R *ᵥ u s))) + x T ⬝ᵥ (Qf *ᵥ x T)}
 
 /-- `ihlqrCostCT Q R x u`: the continuous-time infinite-horizon LQR cost
@@ -99,7 +99,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \]
     For $Q = Q^{\mathsf{T}} \ge 0$, $R = R^{\mathsf{T}} > 0$, $u$ piecewise continuous on
     $[0, \infty)$ (\cref{def:isPiecewiseContinuous}) and $x$ a trajectory of $\dot x = Ax + Bu$ on
-    $[0, \infty)$ (\cref{def:continuousLTV-isTrajectoryOn}), the integrand is nonnegative, so
+    $[0, \infty)$ (\cref{def:continuousLTV-forcedBy}), the integrand is nonnegative, so
     \[
     J(x, u) = \int_0^\infty\bigl(x(t)^{\mathsf{T}} Qx(t) + u(t)^{\mathsf{T}} Ru(t)\bigr)dt
     \]
@@ -122,7 +122,7 @@ noncomputable def ihlqrCostCT (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin 
 /-- `ihlqrValueCT sys Q R z`: the value function `V(z)` of the continuous-time infinite-horizon
 LQR problem, the infimum in `EReal` of the cost `J(x, u)` (`ihlqrCostCT`) over all inputs `u`
 piecewise continuous on `[0, ∞)` (`IsPiecewiseContinuous`) and all trajectories `x` of
-`ẋ = Ax + Bu` on `[0, ∞)` (`ContinuousLTI.IsTrajectoryOn`) with `x(0) = z`. It is `⊤` when no
+`ẋ = Ax + Bu` on `[0, ∞)` (`ContinuousSystem.IsTrajectoryOn`) with `x(0) = z`. It is `⊤` when no
 input has finite cost.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
@@ -139,7 +139,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     the infimum of the infinite-horizon cost (\cref{def:ihlqrCostCT}) over all inputs
     $u : \mathbb{R} \to \mathbb{R}^m$ piecewise continuous on $[0, \infty)$
     (\cref{def:isPiecewiseContinuous}) and all trajectories
-    (\cref{def:continuousLTV-isTrajectoryOn}) $x : \mathbb{R} \to \mathbb{R}^n$ of
+    (\cref{def:continuousLTV-forcedBy}) $x : \mathbb{R} \to \mathbb{R}^n$ of
     $\dot x = Ax + Bu$ (\cref{def:continuousLTI-toContinuousSystem}) on $[0, \infty)$ with
     $x(0) = z$; that is,
     $V(z) = \inf_uJ(u)$ subject to $x(0) = z$. $V(z) = \infty$ when no input has finite cost.
@@ -150,7 +150,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 noncomputable def ihlqrValueCT (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ)
     (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (z : Fin n → ℝ) : EReal :=
   sInf {c | ∃ (x : ℝ → Fin n → ℝ) (u : ℝ → Fin m → ℝ), IsPiecewiseContinuous 0 u ∧
-    sys.IsTrajectoryOn u x (Set.Ici 0) ∧ x 0 = z ∧
+    (sys.forcedBy u).IsTrajectoryOn x (Set.Ici 0) ∧ x 0 = z ∧
       c = ihlqrCostCT Q R x u}
 
 /-- `IsRiccatiDESolution A B Q R t₁ T P`: `P` solves the Riccati differential equation
@@ -355,10 +355,10 @@ lemma lyap_transpose_eq {F P W : Matrix (Fin n) (Fin n) ℝ} (hF : IsHurwitz F) 
 /-- Helper (no book label, l22:pro:finitecost): a trajectory of `u = Kx` is `e^{(A+BK)t}x(0)`. -/
 lemma eq_expm_of_isTrajectoryOn_feedback {sys : ContinuousLTI (Fin n) (Fin m) Y ℝ}
     {K : Matrix (Fin m) (Fin n) ℝ} {x : ℝ → Fin n → ℝ}
-    (hx : sys.IsTrajectoryOn (fun t => K *ᵥ x t) x (Ici 0)) :
+    (hx : (sys.forcedBy fun t => K *ᵥ x t).IsTrajectoryOn x (Ici 0)) :
     ∀ t, 0 ≤ t → x t = NormedSpace.exp ((t : ℝ) • (sys.A + sys.B * K)) *ᵥ x 0 := by
   intro t ht
-  have hx_cl : (sys.stateFeedback K).IsTrajectoryOn 0 x (Ici 0) :=
+  have hx_cl : ((sys.stateFeedback K).forcedBy 0).IsTrajectoryOn x (Ici 0) :=
     ContinuousSystem.IsTrajectoryOn.congr_vectorField hx fun τ _ => by
       simp [ContinuousSystem.vectorField, Matrix.add_mulVec, Matrix.mulVec_mulVec]
   simpa using ContinuousLTI.eq_exp_of_isTrajectoryOn _ ordConnected_Ici hx_cl self_mem_Ici ht
@@ -366,8 +366,8 @@ lemma eq_expm_of_isTrajectoryOn_feedback {sys : ContinuousLTI (Fin n) (Fin m) Y 
 /-- Helper (no book label, l22:pro:finitecost): `e^{Ft}x₀` is a trajectory of `u = Kx`. -/
 lemma isTrajectoryOn_expm_feedback (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ)
     (K : Matrix (Fin m) (Fin n) ℝ) (z : Fin n → ℝ) :
-    sys.IsTrajectoryOn
-      (fun t => K *ᵥ (NormedSpace.exp ((t : ℝ) • (sys.A + sys.B * K)) *ᵥ z))
+    (sys.forcedBy fun t =>
+      K *ᵥ (NormedSpace.exp ((t : ℝ) • (sys.A + sys.B * K)) *ᵥ z)).IsTrajectoryOn
       (fun t => NormedSpace.exp ((t : ℝ) • (sys.A + sys.B * K)) *ᵥ z) (Ici 0) := by
   have hx : Continuous fun t : ℝ => NormedSpace.exp (t • (sys.A + sys.B * K)) *ᵥ z :=
     (continuous_expm _).matrix_mulVec continuous_const
@@ -447,7 +447,7 @@ lemma riccati_square_integral (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ)
       HasDerivAt P (-(Q + sys.Aᵀ * P t + P t * sys.A - P t * sys.B * R⁻¹ * sys.Bᵀ * P t)) t)
     (hsym : ∀ t ∈ Icc t₁ T, (P t)ᵀ = P t) (x : ℝ → Fin n → ℝ) (u : ℝ → Fin m → ℝ)
     (hu : IsPiecewiseContinuous t₁ u)
-    (hx : sys.IsTrajectoryOn u x (Ici t₁)) :
+    (hx : (sys.forcedBy u).IsTrajectoryOn x (Ici t₁)) :
     (∫ t in t₁..T, (x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t))) =
       x t₁ ⬝ᵥ (P t₁ *ᵥ x t₁) - x T ⬝ᵥ (P T *ᵥ x T) + ∫ t in t₁..T,
         (u t + (R⁻¹ * sys.Bᵀ * P t) *ᵥ x t) ⬝ᵥ (R *ᵥ (u t + (R⁻¹ * sys.Bᵀ * P t) *ᵥ x t)) := by
@@ -489,8 +489,8 @@ lemma riccati_square_integral (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ)
     (fun t ht => by
       have htI : t ∈ Icc t₁ T := Ioo_subset_Icc_self ht.1
       have hxd : HasDerivAt x (sys.A *ᵥ x t + sys.B *ᵥ u t) t :=
-        (hx.hasDerivWithinAt ordConnected_Ici htI.1 (hS t htI ht.2)).hasDerivAt
-          (Ici_mem_nhds ht.1.1)
+        (ContinuousLTI.IsTrajectoryOn.hasDerivWithinAt hx ordConnected_Ici htI.1
+          (hS t htI ht.2)).hasDerivAt (Ici_mem_nhds ht.1.1)
       have hPx := (hasDerivWithinAt_mulVec (s := univ) (hPd t ht.1).hasDerivWithinAt
         hxd.hasDerivWithinAt).hasDerivAt Filter.univ_mem
       have := hasDerivAt_dotProduct_fun hxd hPx
@@ -734,7 +734,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $t \in [t_1, T]$ and $P(T) = Q_f$. Let $z \in \mathbb{R}^n$, let
     $u : \mathbb{R} \to \mathbb{R}^m$ be piecewise continuous on $[t_1, \infty)$
     (\cref{def:isPiecewiseContinuous}), and let $x : \mathbb{R} \to \mathbb{R}^n$ be a trajectory
-    (\cref{def:continuousLTV-isTrajectoryOn}) of $\dot x = Ax + Bu$
+    (\cref{def:continuousLTV-forcedBy}) of $\dot x = Ax + Bu$
     (\cref{def:continuousLTI-toContinuousSystem}) on $[t_1, \infty)$ with $x(t_1) = z$. Then
     \[
     \begin{aligned}
@@ -775,7 +775,7 @@ theorem riccatiDE_completion_of_squares (sys : ContinuousLTI (Fin n) (Fin m) Y �
     (P : ℝ → Matrix (Fin n) (Fin n) ℝ) (_hP : IsRiccatiDESolution sys.A sys.B Q R t₁ T P)
     (_hsym : ∀ t ∈ Set.Icc t₁ T, (P t)ᵀ = P t) (_hPT : P T = Qf)
     (z : Fin n → ℝ) (x : ℝ → Fin n → ℝ) (u : ℝ → Fin m → ℝ) (_hu : IsPiecewiseContinuous t₁ u)
-    (_hx : sys.IsTrajectoryOn u x (Ici t₁)) (_hx₀ : x t₁ = z) :
+    (_hx : (sys.forcedBy u).IsTrajectoryOn x (Ici t₁)) (_hx₀ : x t₁ = z) :
     (∫ t in t₁..T, (x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t))) + x T ⬝ᵥ (Qf *ᵥ x T) =
       z ⬝ᵥ (P t₁ *ᵥ z) + ∫ t in t₁..T,
         (u t + (R⁻¹ * sys.Bᵀ * P t) *ᵥ x t) ⬝ᵥ (R *ᵥ (u t + (R⁻¹ * sys.Bᵀ * P t) *ᵥ x t)) := by
@@ -818,7 +818,7 @@ lemma exists_feedback_trajectory (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ)
     (R : Matrix (Fin m) (Fin m) ℝ) {t₁ T : ℝ} (hT : t₁ ≤ T) {P : ℝ → Matrix (Fin n) (Fin n) ℝ}
     (hP : ContinuousOn P (Icc t₁ T)) (t : ℝ) (z : Fin n → ℝ) :
     ∃ (x : ℝ → Fin n → ℝ) (u : ℝ → Fin m → ℝ), Continuous u ∧
-      sys.IsTrajectoryOn u x (Ici t) ∧
+      (sys.forcedBy u).IsTrajectoryOn x (Ici t) ∧
       x t = z ∧ ∀ r ∈ Icc t₁ T, u r = -(R⁻¹ * sys.Bᵀ * P r) *ᵥ x r := by
   have hPe := continuous_clampExt hT hP
   set M : ℝ → Matrix (Fin m) (Fin n) ℝ := fun r => R⁻¹ * sys.Bᵀ * P (max t₁ (min r T)) with hM
@@ -874,18 +874,18 @@ lemma lqrValueCT_eq_of_riccatiDE (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ)
     (z : Fin n → ℝ) :
     lqrValueCT sys Q Qf R T t z = z ⬝ᵥ (P t *ᵥ z) ∧
     (∀ (x : ℝ → Fin n → ℝ) (u : ℝ → Fin m → ℝ), IsPiecewiseContinuous t u →
-      sys.IsTrajectoryOn u x (Ici t) → x t = z →
+      (sys.forcedBy u).IsTrajectoryOn x (Ici t) → x t = z →
       (∫ s in t..T, (x s ⬝ᵥ (Q *ᵥ x s) + u s ⬝ᵥ (R *ᵥ u s))) + x T ⬝ᵥ (Qf *ᵥ x T) =
         z ⬝ᵥ (P t *ᵥ z) + ∫ s in t..T,
           (u s + (R⁻¹ * sys.Bᵀ * P s) *ᵥ x s) ⬝ᵥ (R *ᵥ (u s + (R⁻¹ * sys.Bᵀ * P s) *ᵥ x s))) ∧
     ∃ (x : ℝ → Fin n → ℝ) (u : ℝ → Fin m → ℝ), Continuous u ∧
-      sys.IsTrajectoryOn u x (Ici t) ∧
+      (sys.forcedBy u).IsTrajectoryOn x (Ici t) ∧
       x t = z ∧ (∀ r ∈ Icc t₁ T, u r = -(R⁻¹ * sys.Bᵀ * P r) *ᵥ x r) ∧
       (∫ s in t..T, (x s ⬝ᵥ (Q *ᵥ x s) + u s ⬝ᵥ (R *ᵥ u s))) + x T ⬝ᵥ (Qf *ᵥ x T) =
         z ⬝ᵥ (P t *ᵥ z) := by
   have hPt := hP.mono_left ht.1
   have hsq : ∀ (x : ℝ → Fin n → ℝ) (u : ℝ → Fin m → ℝ), IsPiecewiseContinuous t u →
-      sys.IsTrajectoryOn u x (Ici t) → x t = z →
+      (sys.forcedBy u).IsTrajectoryOn x (Ici t) → x t = z →
       (∫ s in t..T, (x s ⬝ᵥ (Q *ᵥ x s) + u s ⬝ᵥ (R *ᵥ u s))) + x T ⬝ᵥ (Qf *ᵥ x T) =
         z ⬝ᵥ (P t *ᵥ z) + ∫ s in t..T,
           (u s + (R⁻¹ * sys.Bᵀ * P s) *ᵥ x s) ⬝ᵥ (R *ᵥ (u s + (R⁻¹ * sys.Bᵀ * P s) *ᵥ x s)) :=
@@ -921,7 +921,7 @@ lemma riccatiDE_optimal_eq_feedback (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ)
     (hsym : ∀ t ∈ Icc t₁ T, (P t)ᵀ = P t) (hPT : P T = Qf) {t : ℝ} (ht : t ∈ Icc t₁ T)
     (htT : t < T) {z : Fin n → ℝ} {x : ℝ → Fin n → ℝ} {u : ℝ → Fin m → ℝ}
     (hu : IsPiecewiseContinuous t u)
-    (hx : sys.IsTrajectoryOn u x (Ici t)) (hx0 : x t = z)
+    (hx : (sys.forcedBy u).IsTrajectoryOn x (Ici t)) (hx0 : x t = z)
     (hcost : (∫ s in t..T, (x s ⬝ᵥ (Q *ᵥ x s) + u s ⬝ᵥ (R *ᵥ u s))) + x T ⬝ᵥ (Qf *ᵥ x T) =
       z ⬝ᵥ (P t *ᵥ z)) :
     ∃ S : Finset ℝ, ∀ r ∈ Icc t T, r ∉ S → u r = -(R⁻¹ * sys.Bᵀ * P r) *ᵥ x r := by
@@ -953,7 +953,7 @@ lemma riccatiDE_optimal_eq_feedback (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ)
   exact eq_neg_of_add_eq_zero_left hv0
 
 /-- Helper (no book label, l22:thm:finite): existence on `[0, L]` for a locally Lipschitz
-autonomous field when every solution on `[0, a]`, `a ≤ L`, from `x₀` ends in a fixed compact
+time-invariant field when every solution on `[0, a]`, `a ≤ L`, from `x₀` ends in a fixed compact
 set (stepping with the uniform local existence time and gluing). -/
 lemma exists_solution_Icc_of_bound {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
     [ProperSpace E] {f : E → E} (hf : LocallyLipschitzOn univ f) {K : Set E} (hK : IsCompact K)
@@ -1030,8 +1030,8 @@ lemma riccatiDE_quad_bounds (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n)
   · rw [← hopt]
     exact add_nonneg (intervalIntegral.integral_nonneg ha fun s _ => ihlqr_stage_nonneg hQ hR _ _)
       (quad_nonneg hQf _)
-  · have hsol : (⟨A, B, 0, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin 0) ℝ).IsTrajectoryOn
-        (fun _ => (0 : Fin m → ℝ))
+  · have hsol : ((⟨A, B, 0, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin 0) ℝ).forcedBy
+        fun _ => (0 : Fin m → ℝ)).IsTrajectoryOn
         (fun r => NormedSpace.exp ((r : ℝ) • A) *ᵥ z) (Ici 0) := by
       simpa using isTrajectoryOn_expm_feedback
         (⟨A, B, 0, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin 0) ℝ) 0 z
@@ -1163,12 +1163,12 @@ private theorem lqrValueCT_riccatiDE (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ)
         ∀ t ∈ Set.Icc 0 T, P' t = P t) ∧
       (∀ t ∈ Set.Icc 0 T, (P t).PosSemidef) ∧
       (∃ (x : ℝ → Fin n → ℝ) (u : ℝ → Fin m → ℝ), IsPiecewiseContinuous 0 u ∧
-        sys.IsTrajectoryOn u x (Ici 0) ∧ x 0 = x₀ ∧
+        (sys.forcedBy u).IsTrajectoryOn x (Ici 0) ∧ x 0 = x₀ ∧
         (∀ t ∈ Set.Icc 0 T, u t = -(R⁻¹ * sys.Bᵀ * P t) *ᵥ x t) ∧
         (∫ t in (0 : ℝ)..T, (x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t))) + x T ⬝ᵥ (Qf *ᵥ x T) =
           lqrValueCT sys Q Qf R T 0 x₀) ∧
       (∀ (x : ℝ → Fin n → ℝ) (u : ℝ → Fin m → ℝ), IsPiecewiseContinuous 0 u →
-        sys.IsTrajectoryOn u x (Ici 0) → x 0 = x₀ →
+        (sys.forcedBy u).IsTrajectoryOn x (Ici 0) → x 0 = x₀ →
         (∫ t in (0 : ℝ)..T, (x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t))) + x T ⬝ᵥ (Qf *ᵥ x T) =
           lqrValueCT sys Q Qf R T 0 x₀ →
         ∃ S : Finset ℝ, ∀ t ∈ Set.Icc 0 T, t ∉ S → u t = -(R⁻¹ * sys.Bᵀ * P t) *ᵥ x t) ∧
@@ -1211,7 +1211,7 @@ private theorem ihlqrCT_problem_spec (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ)
       ⨆ T : Set.Ici (0 : ℝ),
         (((∫ t in (0 : ℝ)..T, (x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t))) : ℝ) : EReal)) ∧
     (∀ (x : ℝ → Fin n → ℝ) (u : ℝ → Fin m → ℝ), IsPiecewiseContinuous 0 u →
-      sys.IsTrajectoryOn u x (Ici 0) →
+      (sys.forcedBy u).IsTrajectoryOn x (Ici 0) →
       (MeasureTheory.IntegrableOn (fun t => x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t)) (Set.Ici 0) →
         ihlqrCostCT Q R x u =
           (((∫ t in Set.Ici (0 : ℝ), (x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t))) : ℝ) : EReal)) ∧
@@ -1219,7 +1219,7 @@ private theorem ihlqrCT_problem_spec (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ)
           (Set.Ici 0) → ihlqrCostCT Q R x u = ⊤)) ∧
     (∀ z, ihlqrValueCT sys Q R z =
       sInf {c | ∃ (x : ℝ → Fin n → ℝ) (u : ℝ → Fin m → ℝ), IsPiecewiseContinuous 0 u ∧
-        sys.IsTrajectoryOn u x (Ici 0) ∧ x 0 = z ∧
+        (sys.forcedBy u).IsTrajectoryOn x (Ici 0) ∧ x 0 = z ∧
           c = ihlqrCostCT Q R x u}) ∧
     ∀ P : Matrix (Fin n) (Fin n) ℝ,
       IsCARESolution sys.A sys.B Q R P ↔ Pᵀ = P ∧ sys.Aᵀ * P + P * sys.A - P * sys.B * R⁻¹ * sys.Bᵀ
@@ -1242,7 +1242,7 @@ private theorem ihlqrCostCT_stateFeedback (sys : ContinuousLTI (Fin n) (Fin
     (_hPK : (sys.A + sys.B * K)ᵀ * PK + PK * (sys.A + sys.B * K) = -(Q + Kᵀ * R * K)) :
     PK.PosSemidef ∧
     ∀ (x₀ : Fin n → ℝ) (x : ℝ → Fin n → ℝ),
-      sys.IsTrajectoryOn (fun t => K *ᵥ x t) x (Ici 0) →
+      (sys.forcedBy fun t => K *ᵥ x t).IsTrajectoryOn x (Ici 0) →
       x 0 = x₀ → ihlqrCostCT Q R x (fun t => K *ᵥ x t) = ((x₀ ⬝ᵥ (PK *ᵥ x₀) : ℝ) : EReal) := by
   have hW := feedbackWeight_posSemidef _hQ _hR K
   have hWs := transpose_eq_of_posSemidef hW
@@ -1334,7 +1334,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     let $K = -R^{-1}B^{\mathsf{T}} P$. Let $T > 0$ and $z \in \mathbb{R}^n$, let
     $u : \mathbb{R} \to \mathbb{R}^m$ be piecewise continuous on $[0, \infty)$
     (\cref{def:isPiecewiseContinuous}), and let $x : \mathbb{R} \to \mathbb{R}^n$ be a trajectory
-    (\cref{def:continuousLTV-isTrajectoryOn}) of $\dot x = Ax + Bu$
+    (\cref{def:continuousLTV-forcedBy}) of $\dot x = Ax + Bu$
     (\cref{def:continuousLTI-toContinuousSystem}) on $[0, \infty)$ with $x(0) = z$. Then
     \[
     \begin{aligned}
@@ -1364,7 +1364,7 @@ theorem care_completion_of_squares (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ)
     let K := -(R⁻¹ * sys.Bᵀ * P)
     ∀ (T : ℝ), 0 < T → ∀ (z : Fin n → ℝ) (x : ℝ → Fin n → ℝ) (u : ℝ → Fin m → ℝ),
       IsPiecewiseContinuous 0 u →
-      sys.IsTrajectoryOn u x (Ici 0) → x 0 = z →
+      (sys.forcedBy u).IsTrajectoryOn x (Ici 0) → x 0 = z →
       ∫ t in (0 : ℝ)..T, (x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t)) =
         z ⬝ᵥ (P *ᵥ z) - x T ⬝ᵥ (P *ᵥ x T) +
           ∫ t in (0 : ℝ)..T, (u t - K *ᵥ x t) ⬝ᵥ (R *ᵥ (u t - K *ᵥ x t)) := by
@@ -1418,10 +1418,10 @@ lemma riccati_family_facts {sys : ContinuousLTI (Fin n) (Fin m) Y ℝ}
     (∀ t ∈ Icc 0 T, (Pf T t)ᵀ = Pf T t) ∧
     (∀ z, lqrValueCT sys Q 0 R T 0 z = z ⬝ᵥ (Pf T 0 *ᵥ z)) ∧
     (∀ (z : Fin n → ℝ) (x : ℝ → Fin n → ℝ) (u : ℝ → Fin m → ℝ), IsPiecewiseContinuous 0 u →
-      sys.IsTrajectoryOn u x (Ici 0) → x 0 = z →
+      (sys.forcedBy u).IsTrajectoryOn x (Ici 0) → x 0 = z →
       z ⬝ᵥ (Pf T 0 *ᵥ z) ≤ ∫ t in (0 : ℝ)..T, (x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t))) ∧
     ∀ z : Fin n → ℝ, ∃ (x : ℝ → Fin n → ℝ) (u : ℝ → Fin m → ℝ), Continuous u ∧
-      sys.IsTrajectoryOn u x (Ici 0) ∧ x 0 = z ∧
+      (sys.forcedBy u).IsTrajectoryOn x (Ici 0) ∧ x 0 = z ∧
       ∫ t in (0 : ℝ)..T, (x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t)) = z ⬝ᵥ (Pf T 0 *ᵥ z) := by
   obtain ⟨hP, hPT⟩ := hPf T hT
   have hQs := transpose_eq_of_posSemidef hQ
@@ -1608,16 +1608,16 @@ lemma care_limit_value {sys : ContinuousLTI (Fin n) (Fin m) Y ℝ}
     {P : Matrix (Fin n) (Fin n) ℝ} (hpsd : P.PosSemidef) (hcare : IsCARESolution sys.A sys.B Q R P)
     (hq : ∀ z, Tendsto (fun T => z ⬝ᵥ (Pf T 0 *ᵥ z)) atTop (𝓝 (z ⬝ᵥ (P *ᵥ z)))) :
     (∀ (z : Fin n → ℝ) (x : ℝ → Fin n → ℝ) (u : ℝ → Fin m → ℝ), IsPiecewiseContinuous 0 u →
-      sys.IsTrajectoryOn u x (Ici 0) → x 0 = z →
+      (sys.forcedBy u).IsTrajectoryOn x (Ici 0) → x 0 = z →
       ((z ⬝ᵥ (P *ᵥ z) : ℝ) : EReal) ≤ ihlqrCostCT Q R x u) ∧
     (∀ (z : Fin n → ℝ) (x : ℝ → Fin n → ℝ),
-      sys.IsTrajectoryOn (fun t => -(R⁻¹ * sys.Bᵀ * P) *ᵥ x t) x
+      (sys.forcedBy fun t => -(R⁻¹ * sys.Bᵀ * P) *ᵥ x t).IsTrajectoryOn x
         (Ici 0) → x 0 = z →
       ihlqrCostCT Q R x (fun t => -(R⁻¹ * sys.Bᵀ * P) *ᵥ x t) = ((z ⬝ᵥ (P *ᵥ z) : ℝ) : EReal)) ∧
     ∀ z, ihlqrValueCT sys Q R z = ((z ⬝ᵥ (P *ᵥ z) : ℝ) : EReal) := by
   have hlow : ∀ (z : Fin n → ℝ) (x : ℝ → Fin n → ℝ) (u : ℝ → Fin m → ℝ),
       IsPiecewiseContinuous 0 u →
-      sys.IsTrajectoryOn u x (Ici 0) → x 0 = z →
+      (sys.forcedBy u).IsTrajectoryOn x (Ici 0) → x 0 = z →
       ((z ⬝ᵥ (P *ᵥ z) : ℝ) : EReal) ≤ ihlqrCostCT Q R x u := by
     intro z x u hu hx hx0
     refine le_of_tendsto ((continuous_coe_real_ereal.tendsto _).comp (hq z)) ?_
@@ -1626,7 +1626,7 @@ lemma care_limit_value {sys : ContinuousLTI (Fin n) (Fin m) Y ℝ}
       ((riccati_family_facts hQ hR hPf hT).2.2.1 z x u hu hx hx0)).trans
       (integral_le_ihlqrCostCT x u hT.le)
   have hfb : ∀ (z : Fin n → ℝ) (x : ℝ → Fin n → ℝ),
-      sys.IsTrajectoryOn (fun t => -(R⁻¹ * sys.Bᵀ * P) *ᵥ x t) x
+      (sys.forcedBy fun t => -(R⁻¹ * sys.Bᵀ * P) *ᵥ x t).IsTrajectoryOn x
         (Ici 0) → x 0 = z →
       ihlqrCostCT Q R x (fun t => -(R⁻¹ * sys.Bᵀ * P) *ᵥ x t) = ((z ⬝ᵥ (P *ᵥ z) : ℝ) : EReal) := by
     intro z x hx hx0
@@ -1663,7 +1663,7 @@ lemma care_limit_optimal_unique {sys : ContinuousLTI (Fin n) (Fin m) Y ℝ}
     {P : Matrix (Fin n) (Fin n) ℝ} (hcare : IsCARESolution sys.A sys.B Q R P)
     (hq : ∀ z, Tendsto (fun T => z ⬝ᵥ (Pf T 0 *ᵥ z)) atTop (𝓝 (z ⬝ᵥ (P *ᵥ z))))
     {z : Fin n → ℝ} {x : ℝ → Fin n → ℝ} {u : ℝ → Fin m → ℝ} (hu : IsPiecewiseContinuous 0 u)
-    (hx : sys.IsTrajectoryOn u x (Ici 0)) (hx0 : x 0 = z)
+    (hx : (sys.forcedBy u).IsTrajectoryOn x (Ici 0)) (hx0 : x 0 = z)
     (hopt : ihlqrCostCT Q R x u = ((z ⬝ᵥ (P *ᵥ z) : ℝ) : EReal)) (T' : ℝ) :
     ∃ S : Finset ℝ, ∀ t ∈ Set.Icc 0 T', t ∉ S → u t = -(R⁻¹ * sys.Bᵀ * P) *ᵥ x t := by
   obtain ⟨T, hT⟩ := exists_gt (max T' 0)
@@ -1755,12 +1755,12 @@ private theorem riccatiDE_tendsto_care (sys : ContinuousLTI (Fin n) (Fin m) Y �
       (∀ z, ihlqrValueCT sys Q R z = ((z ⬝ᵥ (P *ᵥ z) : ℝ) : EReal)) ∧
       ∀ z : Fin n → ℝ,
         (∀ x : ℝ → Fin n → ℝ,
-          sys.IsTrajectoryOn (fun t => -(R⁻¹ * sys.Bᵀ * P) *ᵥ x t) x
+          (sys.forcedBy fun t => -(R⁻¹ * sys.Bᵀ * P) *ᵥ x t).IsTrajectoryOn x
             (Ici 0) → x 0 = z →
           ihlqrCostCT Q R x (fun t => -(R⁻¹ * sys.Bᵀ * P) *ᵥ x t) = ihlqrValueCT sys Q R z)
             ∧
         ∀ (x : ℝ → Fin n → ℝ) (u : ℝ → Fin m → ℝ), IsPiecewiseContinuous 0 u →
-          sys.IsTrajectoryOn u x (Ici 0) → x 0 = z →
+          (sys.forcedBy u).IsTrajectoryOn x (Ici 0) → x 0 = z →
           ihlqrCostCT Q R x u = ihlqrValueCT sys Q R z →
           ∀ T', ∃ S : Finset ℝ, ∀ t ∈ Set.Icc 0 T', t ∉ S → u t = -(R⁻¹ * sys.Bᵀ * P) *ᵥ x t := by
   intro PiT
@@ -1959,8 +1959,8 @@ private theorem ihlqrCT_stabilizing_solution {p : ℕ} (A : Matrix (Fin n) (Fin 
   -- the feedback trajectory of a gain
   have hloop : ∀ (G : Matrix (Fin m) (Fin n) ℝ) (z : Fin n → ℝ),
       IsPiecewiseContinuous 0 (fun t => G *ᵥ (NormedSpace.exp ((t : ℝ) • (A + B * G)) *ᵥ z)) ∧
-      (⟨A, B, 0, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin 0) ℝ).IsTrajectoryOn
-        (fun t => G *ᵥ (NormedSpace.exp ((t : ℝ) • (A + B * G)) *ᵥ z))
+      ((⟨A, B, 0, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin 0) ℝ).forcedBy
+        fun t => G *ᵥ (NormedSpace.exp ((t : ℝ) • (A + B * G)) *ᵥ z)).IsTrajectoryOn
         (fun t => NormedSpace.exp ((t : ℝ) • (A + B * G)) *ᵥ z) (Ici 0) ∧
       NormedSpace.exp ((0 : ℝ) • (A + B * G)) *ᵥ z = z := fun G z =>
     ⟨isPiecewiseContinuous_of_continuous
@@ -2008,7 +2008,8 @@ private theorem ihlqrCT_stabilizing_solution {p : ℕ} (A : Matrix (Fin n) (Fin 
       (care_lyap_feedback _hR hP')).2 z _ hsol hx0
     have h := sInf_le (show ihlqrCostCT Q R _ _ ∈ {c | ∃ (x : ℝ → Fin n → ℝ)
       (u : ℝ → Fin m → ℝ), IsPiecewiseContinuous 0 u ∧
-        (⟨A, B, 0, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin 0) ℝ).IsTrajectoryOn u x (Ici 0) ∧
+        ((⟨A, B, 0, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin 0) ℝ).forcedBy u).IsTrajectoryOn x
+          (Ici 0) ∧
         x 0 = z ∧
         c = ihlqrCostCT Q R x u} from ⟨_, _, hpc, hsol, hx0, rfl⟩)
     rw [← ihlqrValueCT, hV, hcost, EReal.coe_le_coe_iff] at h
@@ -2037,7 +2038,8 @@ private theorem ihlqrCT_stabilizing_solution {p : ℕ} (A : Matrix (Fin n) (Fin 
         hCt t ht0]
     have h := sInf_le (show ihlqrCostCT Q R _ _ ∈ {c | ∃ (x : ℝ → Fin n → ℝ)
       (u : ℝ → Fin m → ℝ), IsPiecewiseContinuous 0 u ∧
-        (⟨A, B, 0, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin 0) ℝ).IsTrajectoryOn u x (Ici 0) ∧
+        ((⟨A, B, 0, 0⟩ : ContinuousLTI (Fin n) (Fin m) (Fin 0) ℝ).forcedBy u).IsTrajectoryOn x
+          (Ici 0) ∧
         x 0 = z ∧
         c = ihlqrCostCT Q R x u} from ⟨_, _, hpc, hsol, hx0, rfl⟩)
     rw [← ihlqrValueCT, hV] at h
@@ -2556,8 +2558,8 @@ proved from it.
 Conventions: the standing hypotheses are `Q, Q_f ≥ 0` and `R > 0` (`PosSemidef`, `PosDef`, which
 include symmetry) and `T > 0`; inputs are piecewise continuous from the initial time
 (`IsPiecewiseContinuous`) and trajectories are those of `ẋ = Ax + Bu` on `[t₀, ∞)`
-(`ContinuousLTI.IsTrajectoryOn`), of which only `[t₀, T]` enters the cost; the least cost-to-go is
-`lqrValueCT`. -/
+(`ContinuousSystem.IsTrajectoryOn`), of which only `[t₀, T]` enters the cost; the least cost-to-go
+is `lqrValueCT`. -/
 
 /-! ### The Euler step of the Riccati recursion (Proposition 22.1) -/
 
@@ -2715,7 +2717,7 @@ theorem lqrValueCT_eq_of_isRiccatiDESolution (sys : ContinuousLTI (Fin n) (Fin m
 -- The Riccati feedback u = -R⁻¹BᵀPx has a closed-loop trajectory
 /-- Let `P` solve the Riccati differential equation on `[0, T]` (`IsRiccatiDESolution`) with
 `P(T) = Q_f`. From every initial state `x₀` there are a piecewise-continuous input `u` and a
-trajectory `x` of `ẋ = Ax + Bu` on `[0, ∞)` (`ContinuousLTI.IsTrajectoryOn`) with `x(0) = x₀` and
+trajectory `x` of `ẋ = Ax + Bu` on `[0, ∞)` (`ContinuousSystem.IsTrajectoryOn`) with `x(0) = x₀` and
 `u(t) = K(t)x(t)`, `K(t) = -R⁻¹BᵀP(t)`, for every `t ∈ [0, T]`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
@@ -2730,7 +2732,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $[0, T]$ (\cref{def:isRiccatiDESolution}) with $P(T) = Q_f$. Then for every
     $x_0 \in \mathbb{R}^n$ there are an input $u : \mathbb{R} \to \mathbb{R}^m$, piecewise
     continuous on $[0, \infty)$ (\cref{def:isPiecewiseContinuous}), and a trajectory
-    (\cref{def:continuousLTV-isTrajectoryOn}) $x : \mathbb{R} \to \mathbb{R}^n$ of
+    (\cref{def:continuousLTV-forcedBy}) $x : \mathbb{R} \to \mathbb{R}^n$ of
     $\dot x = Ax + Bu$ (\cref{def:continuousLTI-toContinuousSystem}) on $[0, \infty)$ with
     $x(0) = x_0$ and
     \[
@@ -2754,7 +2756,7 @@ theorem exists_isTrajectoryOn_riccati_feedback (sys : ContinuousLTI (Fin n) (Fin
     (hP : IsRiccatiDESolution sys.A sys.B Q R 0 T P) (hPT : P T = Qf) (x₀ : Fin n → ℝ) :
     ∃ u ∈ {v : ℝ → Fin m → ℝ | IsPiecewiseContinuous 0 v},
       ∃ x ∈ {y : ℝ → Fin n → ℝ | y 0 = x₀},
-        sys.IsTrajectoryOn u x (Set.Ici 0) ∧
+        (sys.forcedBy u).IsTrajectoryOn x (Set.Ici 0) ∧
           ∀ t ∈ Set.Icc 0 T, u t = -(R⁻¹ * sys.Bᵀ * P t) *ᵥ x t := by
   obtain ⟨P₀, -, -, huniq, -, ⟨x, u, hu, hx, hx₀, hfb, -⟩, -⟩ :=
     lqrValueCT_riccatiDE sys Q Qf R hQ hQf hR T hT x₀
@@ -2778,7 +2780,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $[0, T]$ (\cref{def:isRiccatiDESolution}) with $P(T) = Q_f$. Let $x_0 \in \mathbb{R}^n$,
     let $u : \mathbb{R} \to \mathbb{R}^m$ be piecewise continuous on $[0, \infty)$
     (\cref{def:isPiecewiseContinuous}) and let $x : \mathbb{R} \to \mathbb{R}^n$ be a trajectory
-    (\cref{def:continuousLTV-isTrajectoryOn}) of $\dot x = Ax + Bu$
+    (\cref{def:continuousLTV-forcedBy}) of $\dot x = Ax + Bu$
     (\cref{def:continuousLTI-toContinuousSystem}) on $[0, \infty)$ with $x(0) = x_0$ and
     $u(t) = -R^{-1}B^{\mathsf{T}} P(t)x(t)$ for every $t \in [0, T]$. Then
     \[
@@ -2803,7 +2805,7 @@ theorem cost_eq_lqrValueCT_of_riccati_feedback (sys : ContinuousLTI (Fin n) (Fin
     (T : ℝ) (hT : 0 < T) (P : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (hP : IsRiccatiDESolution sys.A sys.B Q R 0 T P) (hPT : P T = Qf) (x₀ : Fin n → ℝ)
     (x : ℝ → Fin n → ℝ) (u : ℝ → Fin m → ℝ) (hu : IsPiecewiseContinuous 0 u)
-    (hx : sys.IsTrajectoryOn u x (Set.Ici 0)) (hx₀ : x 0 = x₀)
+    (hx : (sys.forcedBy u).IsTrajectoryOn x (Set.Ici 0)) (hx₀ : x 0 = x₀)
     (hfb : ∀ t ∈ Set.Icc 0 T, u t = -(R⁻¹ * sys.Bᵀ * P t) *ᵥ x t) :
     (∫ t in (0 : ℝ)..T, (x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t))) + x T ⬝ᵥ (Qf *ᵥ x T) =
       lqrValueCT sys Q Qf R T 0 x₀ := by
@@ -2841,7 +2843,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $[0, T]$ (\cref{def:isRiccatiDESolution}) with $P(T) = Q_f$. Let $x_0 \in \mathbb{R}^n$,
     let $u : \mathbb{R} \to \mathbb{R}^m$ be piecewise continuous on $[0, \infty)$
     (\cref{def:isPiecewiseContinuous}) and let $x : \mathbb{R} \to \mathbb{R}^n$ be a trajectory
-    (\cref{def:continuousLTV-isTrajectoryOn}) of $\dot x = Ax + Bu$
+    (\cref{def:continuousLTV-forcedBy}) of $\dot x = Ax + Bu$
     (\cref{def:continuousLTI-toContinuousSystem}) on $[0, \infty)$ with $x(0) = x_0$ and
     \[
     \int_0^T\bigl(x^{\mathsf{T}} Qx + u^{\mathsf{T}} Ru\bigr)dt + x(T)^{\mathsf{T}} Q_fx(T) =
@@ -2871,7 +2873,7 @@ theorem eq_riccati_feedback_of_cost_eq_lqrValueCT (sys : ContinuousLTI (Fin n) (
     (T : ℝ) (hT : 0 < T) (P : ℝ → Matrix (Fin n) (Fin n) ℝ)
     (hP : IsRiccatiDESolution sys.A sys.B Q R 0 T P) (hPT : P T = Qf) (x₀ : Fin n → ℝ)
     (x : ℝ → Fin n → ℝ) (u : ℝ → Fin m → ℝ) (hu : IsPiecewiseContinuous 0 u)
-    (hx : sys.IsTrajectoryOn u x (Set.Ici 0)) (hx₀ : x 0 = x₀)
+    (hx : (sys.forcedBy u).IsTrajectoryOn x (Set.Ici 0)) (hx₀ : x 0 = x₀)
     (hopt : (∫ t in (0 : ℝ)..T, (x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t))) +
       x T ⬝ᵥ (Qf *ᵥ x T) = lqrValueCT sys Q Qf R T 0 x₀) :
     ∃ S : Finset ℝ, ∀ t ∈ Set.Icc 0 T, t ∉ S → u t = -(R⁻¹ * sys.Bᵀ * P t) *ᵥ x t := by
@@ -2919,7 +2921,7 @@ wrapped by `finitecost_stabilizable`) and Lemma 22.2 (`care_completion_of_square
 Conventions: the standing hypotheses are `Q ≥ 0` and `R > 0` (`PosSemidef`, `PosDef`, which
 include symmetry); the cost `J` and the value `V` take values in `EReal` (`⊤` = infinite cost);
 inputs are piecewise continuous on `[0, ∞)` (`IsPiecewiseContinuous 0 u`) and trajectories are
-those of `ẋ = Ax + Bu` on `[0, ∞)` (`ContinuousLTI.IsTrajectoryOn`). -/
+those of `ẋ = Ax + Bu` on `[0, ∞)` (`ContinuousSystem.IsTrajectoryOn`). -/
 
 /-! ### The continuous-time infinite-horizon LQR cost (Definition 22.1) -/
 
@@ -2937,7 +2939,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $Q = Q^{\mathsf{T}} \ge 0$ in $\mathbb{R}^{n\times n}$ and $R = R^{\mathsf{T}} > 0$ in
     $\mathbb{R}^{m\times m}$. Let $u : \mathbb{R} \to \mathbb{R}^m$ be piecewise continuous on
     $[0, \infty)$ (\cref{def:isPiecewiseContinuous}) and let $x : \mathbb{R} \to \mathbb{R}^n$
-    be a trajectory (\cref{def:continuousLTV-isTrajectoryOn}) of $\dot x = Ax + Bu$
+    be a trajectory (\cref{def:continuousLTV-forcedBy}) of $\dot x = Ax + Bu$
     (\cref{def:continuousLTI-toContinuousSystem}) on $[0, \infty)$. If the
     function $t \mapsto x(t)^{\mathsf{T}} Qx(t) + u(t)^{\mathsf{T}} Ru(t)$ is integrable on
     $[0, \infty)$, then the infinite-horizon cost (\cref{def:ihlqrCostCT}) is its integral:
@@ -2959,7 +2961,7 @@ theorem ihlqrCostCT_eq_integral (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ)
     (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ)
     (hQ : Q.PosSemidef) (hR : R.PosDef) (x : ℝ → Fin n → ℝ) (u : ℝ → Fin m → ℝ)
     (hu : IsPiecewiseContinuous 0 u)
-    (hx : sys.IsTrajectoryOn u x (Set.Ici 0))
+    (hx : (sys.forcedBy u).IsTrajectoryOn x (Set.Ici 0))
     (hi : IntegrableOn (fun t => x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t)) (Set.Ici 0)) :
     ihlqrCostCT Q R x u =
       (((∫ t in Set.Ici (0 : ℝ), (x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t))) : ℝ) : EReal) :=
@@ -2979,7 +2981,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $Q = Q^{\mathsf{T}} \ge 0$ in $\mathbb{R}^{n\times n}$ and $R = R^{\mathsf{T}} > 0$ in
     $\mathbb{R}^{m\times m}$. Let $u : \mathbb{R} \to \mathbb{R}^m$ be piecewise continuous on
     $[0, \infty)$ (\cref{def:isPiecewiseContinuous}) and let $x : \mathbb{R} \to \mathbb{R}^n$
-    be a trajectory (\cref{def:continuousLTV-isTrajectoryOn}) of $\dot x = Ax + Bu$
+    be a trajectory (\cref{def:continuousLTV-forcedBy}) of $\dot x = Ax + Bu$
     (\cref{def:continuousLTI-toContinuousSystem}) on $[0, \infty)$. If the
     function $t \mapsto x(t)^{\mathsf{T}} Qx(t) + u(t)^{\mathsf{T}} Ru(t)$ is not integrable on
     $[0, \infty)$, then the infinite-horizon cost (\cref{def:ihlqrCostCT}) is infinite:
@@ -3000,7 +3002,7 @@ theorem ihlqrCostCT_eq_top_of_not_integrableOn (sys : ContinuousLTI (Fin n) (Fin
     (Q : Matrix (Fin n) (Fin n) ℝ) (R : Matrix (Fin m) (Fin m) ℝ)
     (hQ : Q.PosSemidef) (hR : R.PosDef) (x : ℝ → Fin n → ℝ) (u : ℝ → Fin m → ℝ)
     (hu : IsPiecewiseContinuous 0 u)
-    (hx : sys.IsTrajectoryOn u x (Set.Ici 0))
+    (hx : (sys.forcedBy u).IsTrajectoryOn x (Set.Ici 0))
     (hi : ¬ IntegrableOn (fun t => x t ⬝ᵥ (Q *ᵥ x t) + u t ⬝ᵥ (R *ᵥ u t)) (Set.Ici 0)) :
     ihlqrCostCT Q R x u = ⊤ :=
   ((ihlqrCT_problem_spec sys Q R hQ hR).2.1 x u hu hx).2 hi
@@ -3069,7 +3071,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     (A + BK)^{\mathsf{T}} P_K + P_K(A + BK) = -\bigl(Q + K^{\mathsf{T}} RK\bigr) .
     \]
     Let $x_0 \in \mathbb{R}^n$ and let $x : \mathbb{R} \to \mathbb{R}^n$ be a trajectory
-    (\cref{def:continuousLTV-isTrajectoryOn}) of $\dot x = Ax + Bu$
+    (\cref{def:continuousLTV-forcedBy}) of $\dot x = Ax + Bu$
     (\cref{def:continuousLTI-toContinuousSystem}) on $[0, \infty)$ for the input $u(t) = Kx(t)$,
     with $x(0) = x_0$. Then the infinite-horizon cost (\cref{def:ihlqrCostCT}) of $u = Kx$ is
     \[
@@ -3097,7 +3099,7 @@ theorem ihlqrCostCT_stateFeedback_eq (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ)
     (hPK : (sys.A + sys.B * K)ᵀ * PK + PK * (sys.A + sys.B * K) = -(Q + Kᵀ * R * K))
     (x₀ : Fin n → ℝ)
     (x : ℝ → Fin n → ℝ)
-    (hx : sys.IsTrajectoryOn (fun t => K *ᵥ x t) x (Set.Ici 0))
+    (hx : (sys.forcedBy fun t => K *ᵥ x t).IsTrajectoryOn x (Set.Ici 0))
     (hx0 : x 0 = x₀) :
     ihlqrCostCT Q R x (fun t => K *ᵥ x t) = ((x₀ ⬝ᵥ (PK *ᵥ x₀) : ℝ) : EReal) :=
   (ihlqrCostCT_stateFeedback sys Q R hQ hR K hK PK hPK).2 x₀ x hx hx0
@@ -3511,8 +3513,8 @@ theorem ihlqrValueCT_eq_of_tendsto_riccatiDE_family (sys : ContinuousLTI (Fin n)
 Riccati differential equation on `[0, T]` (`IsRiccatiDESolution`) with `P(T; T) = 0`, let
 `Π(T) = P(0; T) → P` as `T → ∞`, and `K = -R⁻¹BᵀP`. Then the constant state feedback `u = Kx` is
 optimal from every `z`: along every trajectory `x` of `ẋ = Ax + Bu` with input `u = Kx`
-(`ContinuousLTI.IsTrajectoryOn`) from `x(0) = z`, its cost `J` (`ihlqrCostCT`) is the value `V(z)`
-(`ihlqrValueCT`).
+(`ContinuousSystem.IsTrajectoryOn`) from `x(0) = z`, its cost `J` (`ihlqrCostCT`) is the value
+`V(z)` (`ihlqrValueCT`).
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
 (1st ed.), Theorem 22.2. -/
@@ -3525,7 +3527,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     (\cref{def:isRiccatiDESolution}) with $P(T;T) = 0$, let $\Pi(T) = P(0;T) \to P$ as
     $T \to \infty$ (\cref{thm:exists-tendsto-riccatiDE-family}), and let
     $K = -R^{-1}B^{\mathsf{T}} P$. Let $z \in \mathbb{R}^n$ and let $x$ be a trajectory
-    (\cref{def:continuousLTV-isTrajectoryOn}) of $\dot x = Ax + Bu$
+    (\cref{def:continuousLTV-forcedBy}) of $\dot x = Ax + Bu$
     (\cref{def:continuousLTI-toContinuousSystem}) on $[0, \infty)$ with input $u = Kx$ and
     $x(0) = z$. Then the input $u = Kx$ is optimal: its infinite-horizon cost
     (\cref{def:ihlqrCostCT}) is the value (\cref{def:ihlqrValueCT}),
@@ -3550,7 +3552,7 @@ theorem ihlqrCostCT_feedback_eq_ihlqrValueCT (sys : ContinuousLTI (Fin n) (Fin m
     (hPf : ∀ T, 0 < T → IsRiccatiDESolution sys.A sys.B Q R 0 T (Pf T) ∧ Pf T T = 0)
     (P : Matrix (Fin n) (Fin n) ℝ) (hP : Tendsto (fun T => Pf T 0) atTop (𝓝 P))
     (z : Fin n → ℝ) (x : ℝ → Fin n → ℝ)
-    (hx : sys.IsTrajectoryOn (fun t => -(R⁻¹ * sys.Bᵀ * P) *ᵥ x t) x
+    (hx : (sys.forcedBy fun t => -(R⁻¹ * sys.Bᵀ * P) *ᵥ x t).IsTrajectoryOn x
       (Set.Ici 0)) (hx0 : x 0 = z) :
     ihlqrCostCT Q R x (fun t => -(R⁻¹ * sys.Bᵀ * P) *ᵥ x t) = ihlqrValueCT sys Q R z := by
   have hc := riccatiDE_tendsto_care sys Q R hQ hR hAB Pf hPf
@@ -3563,7 +3565,7 @@ theorem ihlqrCostCT_feedback_eq_ihlqrValueCT (sys : ContinuousLTI (Fin n) (Fin m
 /-- Let `(A, B)` be stabilizable (`IsStabilizable`); for `T > 0` let `P(·; T)` (`Pf T`) solve the
 Riccati differential equation on `[0, T]` (`IsRiccatiDESolution`) with `P(T; T) = 0`, let
 `Π(T) = P(0; T) → P` as `T → ∞`, and `K = -R⁻¹BᵀP`. If a piecewise continuous input `u`
-(`IsPiecewiseContinuous`) with trajectory `x` from `x(0) = z` (`ContinuousLTI.IsTrajectoryOn`) is
+(`IsPiecewiseContinuous`) with trajectory `x` from `x(0) = z` (`ContinuousSystem.IsTrajectoryOn`) is
 optimal, its cost `J` (`ihlqrCostCT`) being the value `V(z)` (`ihlqrValueCT`), then on every
 `[0, T']` it agrees with `Kx` outside a finite set.
 
@@ -3579,7 +3581,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $T \to \infty$ (\cref{thm:exists-tendsto-riccatiDE-family}), and let
     $K = -R^{-1}B^{\mathsf{T}} P$. Let $z \in \mathbb{R}^n$, let $u$ be piecewise continuous on
     $[0, \infty)$ (\cref{def:isPiecewiseContinuous}), and let $x$ be a trajectory
-    (\cref{def:continuousLTV-isTrajectoryOn}) of $\dot x = Ax + Bu$
+    (\cref{def:continuousLTV-forcedBy}) of $\dot x = Ax + Bu$
     (\cref{def:continuousLTI-toContinuousSystem}) on $[0, \infty)$ with $x(0) = z$. If $u$ is
     optimal, $J(u) = V(z)$ (\cref{def:ihlqrCostCT}, \cref{def:ihlqrValueCT}), then for every
     $T' \in \mathbb{R}$ there is a finite set $S \subset \mathbb{R}$ with
@@ -3613,7 +3615,7 @@ theorem eq_feedback_of_ihlqrCostCT_eq_ihlqrValueCT (sys : ContinuousLTI (Fin n) 
     (hPf : ∀ T, 0 < T → IsRiccatiDESolution sys.A sys.B Q R 0 T (Pf T) ∧ Pf T T = 0)
     (P : Matrix (Fin n) (Fin n) ℝ) (hP : Tendsto (fun T => Pf T 0) atTop (𝓝 P))
     (z : Fin n → ℝ) (x : ℝ → Fin n → ℝ) (u : ℝ → Fin m → ℝ) (hu : IsPiecewiseContinuous 0 u)
-    (hx : sys.IsTrajectoryOn u x (Set.Ici 0)) (hx0 : x 0 = z)
+    (hx : (sys.forcedBy u).IsTrajectoryOn x (Set.Ici 0)) (hx0 : x 0 = z)
     (hJ : ihlqrCostCT Q R x u = ihlqrValueCT sys Q R z) (T' : ℝ) :
     ∃ S : Finset ℝ, ∀ t ∈ Set.Icc 0 T', t ∉ S → u t = -(R⁻¹ * sys.Bᵀ * P) *ᵥ x t := by
   have hc := riccatiDE_tendsto_care sys Q R hQ hR hAB Pf hPf

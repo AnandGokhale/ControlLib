@@ -2506,8 +2506,8 @@ theorem globallyExponentiallyStable_of_tendsto_riccati (sys : DiscreteLTI (Fin n
     (hAB : IsStabilizableDT sys.A sys.B) (hAC : IsDetectableDT sys.A sys.C)
     (P : Matrix (Fin n) (Fin n) ℝ)
     (hP : Tendsto (fun N => (riccatiStep sys.A sys.B Q R)^[N] 0) atTop (𝓝 P)) :
-    (sys.stateFeedback
-    (lqrGain sys.A sys.B R P)).zeroInput.GloballyExponentiallyStable 0 :=
+    ((sys.stateFeedback
+      (lqrGain sys.A sys.B R P)).forcedBy 0).GloballyExponentiallyStable 0 :=
   (DiscreteLTV.locallyExponentiallyStable_iff_globallyExponentiallyStable _).1
     ((sys.stateFeedback _).locallyExponentiallyStable_iff_isSchur.2
       (ihlqr_stabilizing_solution sys.A sys.B Q R sys.C hR hQC hAB hAC P hP).1.2)

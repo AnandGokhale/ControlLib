@@ -20,6 +20,16 @@ the workflow: statements are approved in an issue before they are proved, and PR
 
 - State results on objects: a property of solutions is about a `ContinuousSystem` and its
   `stateTransitionMap`, never a raw `f` with a curve `φ`.
+- Name a time-invariant system by its constructor: `autonomousTI f` for `ẋ = f(x)`,
+  `controlledTI f` for `ẋ = f(x, u)`. Never take an arbitrary system with a hypothesis tying its
+  field to a function (`hF : ∀ t x, s.F t x () = f x`).
+- A general time-varying system with no controls is a variable, `s : ContinuousSystem E Unit`, and
+  its field is `s.vectorField t x`, never `s.F t x ()`. Use `autonomousTV` only when the system is a
+  specific formula, as in `autonomousTV fun t x => s.vectorField t x + G t x`.
+- Trajectory-level properties take no input signal. Apply the signal first:
+  `(s.forcedBy u).IsTrajectoryOn x I`.
+- A system has no output. Only a statement that uses the readout takes a
+  `ContinuousSystemWithOutput`.
 - Work in a normed space `E`; add finite dimension or an inner product only where needed. Assume
   regularity only on the region the result is about; the global case is `univ`.
 - Use names a control theorist would recognize. No new notation.

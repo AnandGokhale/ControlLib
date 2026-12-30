@@ -455,17 +455,17 @@ example (hL : ∀ x lam, L x lam = 2⁻¹ * (x.ofLp ⬝ᵥ Q *ᵥ x.ofLp) + lam.
 -- The primal-dual dynamics `λ̇ = ∇_λ L`, `ε ẋ = -∇_x L` are globally exponentially stable for
 -- `0 < ε < ε⋆_pd = λ_min(A Q⁻¹ Aᵀ) λ_min(Q)² / (‖A‖₂² (λ_max(A Q⁻¹ Aᵀ) + λ_min(A Q⁻¹ Aᵀ)))`.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 7.14.
-example [Nonempty m] {Y : Type*}
-    {s : ContinuousSystem (EuclideanSpace ℝ m × EuclideanSpace ℝ n) Unit Y} {ε : ℝ}
+example [Nonempty m] {ε : ℝ}
     (hL : ∀ x lam, L x lam = 2⁻¹ * (x.ofLp ⬝ᵥ Q *ᵥ x.ofLp) + lam.ofLp ⬝ᵥ (A *ᵥ x.ofLp - b))
     (hQ : Q.PosDef)
     (hA : A.rank = Fintype.card m)
-    (hs : ∀ t p, s.F t p () = (∇ (L p.2) p.1, ε⁻¹ • -∇ (fun x => L x p.1) p.2))
     (hε : 0 < ε)
     (hεstar : ε * ‖A‖ ^ 2 * (lambdaMax (A * Q⁻¹ * Aᵀ) + lambdaMin (A * Q⁻¹ * Aᵀ)) <
       lambdaMin (A * Q⁻¹ * Aᵀ) * lambdaMin Q ^ 2) :
-    s.GloballyExponentiallyStable (WithLp.toLp 2 (-((A * Q⁻¹ * Aᵀ)⁻¹ *ᵥ b)),
-      WithLp.toLp 2 (-(Q⁻¹ * Aᵀ) *ᵥ (-((A * Q⁻¹ * Aᵀ)⁻¹ *ᵥ b)))) := by
+    (ContinuousSystem.autonomousTI fun p : EuclideanSpace ℝ m × EuclideanSpace ℝ n =>
+      (∇ (L p.2) p.1, ε⁻¹ • -∇ (fun x => L x p.1) p.2)).GloballyExponentiallyStable
+        (WithLp.toLp 2 (-((A * Q⁻¹ * Aᵀ)⁻¹ *ᵥ b)),
+          WithLp.toLp 2 (-(Q⁻¹ * Aᵀ) *ᵥ (-((A * Q⁻¹ * Aᵀ)⁻¹ *ᵥ b)))) := by
   have hM := posDef_mul_inv_mul_transpose hQ hA
   have hMmin := lambdaMin_pos hM
   have hMmax := lambdaMax_nonneg hM.posSemidef
@@ -480,11 +480,11 @@ example [Nonempty m] {Y : Type*}
   have hcM : ((lambdaMin (A * Q⁻¹ * Aᵀ)).toNNReal : ℝ) = lambdaMin (A * Q⁻¹ * Aᵀ) :=
     Real.coe_toNNReal _ hMmin.le
   -- Corollary 7.13 with `x⋆(λ) = -Q⁻¹ Aᵀ λ` and the constants of Example 7.14
-  refine TwoTimescale.PrimalDual.globallyExponentiallyStable
+  refine TwoTimescale.PrimalDual.globallyExponentiallyStable (L := L)
     (xstar := fun lam => WithLp.toLp 2 (-(Q⁻¹ * Aᵀ) *ᵥ lam.ofLp))
     (lamstar := WithLp.toLp 2 (-((A * Q⁻¹ * Aᵀ)⁻¹ *ᵥ b)))
     (c_g := (lambdaMin Q).toNNReal) (c_fred := (lambdaMin (A * Q⁻¹ * Aᵀ)).toNNReal)
-    (ℓ_fz := ‖A‖₊) (ℓ_gx := ‖A‖₊) (ℓ_fred := (lambdaMax (A * Q⁻¹ * Aᵀ)).toNNReal) hs hε ?_
+    (ℓ_fz := ‖A‖₊) (ℓ_gx := ‖A‖₊) (ℓ_fred := (lambdaMax (A * Q⁻¹ * Aᵀ)).toNNReal) hε ?_
     -- (i): `c_g = λ_min(Q)`
     (fun lam => by rw [hcQ]; exact oneSidedLipschitz_neg_gradient_fst_le hL hQ lam)
     (Real.toNNReal_pos.2 hQmin)

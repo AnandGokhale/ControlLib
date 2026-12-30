@@ -3068,7 +3068,7 @@ estimates for a function satisfying $m\, D^{+} m \le a\, m^2 + b\, m$ almost eve
 
 \inputleannode{ctds:lemma:promotion:iv:sup:half-line}
 
-For an autonomous, locally Lipschitz right-hand side, a function satisfying the differential
+For a time-invariant, locally Lipschitz right-hand side, a function satisfying the differential
 inequality stays below the solution of the differential equation that starts above it.
 
 \inputleannode{ctds:ex:comparison-lemma:ii}
@@ -3180,41 +3180,71 @@ For a constant coefficient the Peano--Baker series sums to the exponential.
 \chapter{Systems}
 
 The most general systems the library considers are $\dot x = F(t, x, u)$ in continuous time and
-$x^{+} = F(k, x, u)$ in discrete time, each with an output $y = h(t, x, u)$. As for the linear
-systems of the Linear systems chapter, there is one object per time domain: the data has the same
-shape, but a continuous trajectory is an integral curve and a discrete one is a recursion.
+$x^{+} = F(k, x, u)$ in discrete time. A system is its dynamics only; a \emph{system with
+outputs} adds a readout $y = h(t, x, u)$, and every notion defined for systems applies to a system
+with outputs through its underlying system. As for the linear systems of the Linear systems
+chapter, there is one object per time domain: the data has the same shape, but a continuous
+trajectory is an integral curve and a discrete one is a recursion.
 
-Special cases are constructors on the general object, each with a predicate recognising it:
-\emph{time invariance} drops $t$, and \emph{autonomy} drops $u$. Autonomy is used here in the
-control-theory sense, \emph{without input}; much of the dynamical-systems literature uses the word
-for time invariance instead.
+Special cases are constructors on the general object: a time-invariant system with controls,
+$\dot x = f(x, u)$; a system with no controls, $\dot x = f(t, x)$; and a time-invariant system
+with no controls, $\dot x = f(x)$. A system with no controls is one whose input set has a single
+element, and the word \emph{autonomous} is used for it, in the control-theory sense; much of the
+dynamical-systems literature uses that word for time invariance instead. Applying an input signal
+$u$ to a system gives the system with no controls $\dot x = F(t, x, u(t))$, and trajectories,
+invariance, completeness and contraction are defined for systems with no controls.
 
 \section{Continuous time}
 
 \inputleannode{def:continuousSystem}
 
-\inputleannode{def:continuousSystem-timeInvariant}
+\inputleannode{def:continuousSystemWithOutput}
+
+\inputleannode{def:continuousSystem-controlledTI}
 
 \inputleannode{def:continuousSystem-isTimeInvariant}
 
-\inputleannode{lem:continuousSystem-isTimeInvariant-timeInvariant}
+\inputleannode{lem:continuousSystem-isTimeInvariant-controlledTI}
+
+\inputleannode{lem:continuousSystem-isTimeInvariant-autonomousTI}
 
 \inputleannode{lem:continuousSystem-isTimeInvariant-exists-eq}
 
-\inputleannode{def:continuousSystem-autonomous}
+\inputleannode{def:continuousSystem-autonomousTV}
 
-\inputleannode{def:continuousSystem-isAutonomous}
+\inputleannode{def:continuousSystem-autonomousTI}
 
-\inputleannode{lem:continuousSystem-isAutonomous-autonomous}
+\inputleannode{def:continuousSystem-forcedBy}
 
-\inputleannode{lem:continuousSystem-isAutonomous-exists}
+\inputleannode{lem:continuousSystem-eq-controlledTI-iff}
 
-Under an input signal $u$, the state equation is a time-dependent vector field on the state space
-and the output equation a time-dependent map.
+\inputleannode{lem:continuousSystem-eq-autonomousTV-iff}
+
+\inputleannode{lem:continuousSystem-eq-autonomousTI-iff}
+
+\inputleannode{lem:continuousSystem-forcedBy-eq-autonomousTI-iff}
+
+\inputleannode{lem:continuousSystem-autonomousTI-eq-autonomousTV}
+
+\inputleannode{lem:continuousSystem-controlledTI-forcedBy}
+
+\inputleannode{lem:continuousSystem-forcedBy-unit}
+
+The state equation of a system with no controls is a time-dependent vector field on the state
+space; under an input signal $u$, the output equation of a system with outputs is a
+time-dependent map.
 
 \inputleannode{def:continuousSystem-vectorField}
 
-\inputleannode{def:continuousSystem-outputMap}
+\inputleannode{def:continuousSystemWithOutput-outputMap}
+
+\inputleannode{def:continuousSystemWithOutput-controlledTI}
+
+\inputleannode{def:continuousSystemWithOutput-isTimeInvariant}
+
+\inputleannode{lem:continuousSystemWithOutput-isTimeInvariant-controlledTI}
+
+\inputleannode{lem:continuousSystemWithOutput-isTimeInvariant-exists-eq}
 
 \subsection{Trajectories}
 
@@ -3264,9 +3294,9 @@ equations, so the integral-form tools there apply to it with no continuity assum
 
 \inputleannode{lem:continuousSystem-isTrajectoryOn-comp-add-of-mapsTo}
 
-\inputleannode{lem:continuousSystem-isTrajectoryOn-comp-mul-of-vectorField-eq}
+\inputleannode{lem:continuousSystem-isTrajectoryOn-forcedBy-comp-add}
 
-\inputleannode{lem:continuousSystem-F-eq-of-timeInvariant}
+\inputleannode{lem:continuousSystem-isTrajectoryOn-comp-mul-of-vectorField-eq}
 
 \inputleannode{lem:continuousSystem-isTrajectoryOn-comp-add-of-vectorField-eq}
 
@@ -3305,8 +3335,8 @@ continuous, so a trajectory along which the field is continuous everywhere is cl
 \subsection{Functions along trajectories}
 
 The derivative of a function along the system is the rate at which it changes along trajectories.
-It takes the input value as an argument: stability uses the input-free system, input-to-state
-notions a general input.
+It is defined for a system with no controls: stability uses it directly, input-to-state notions
+apply it to the system forced by an input.
 
 \inputleannode{def:continuousSystem-lieDerivative}
 
@@ -3359,9 +3389,9 @@ taken. Theorems that need either property assume it.
 
 \inputleannode{thm:continuousSystem-hasUniqueSolutionsOn-of-locallyLipschitzOn}
 
-\inputleannode{lem:continuousSystem-hasUniqueSolutionsOn-of-locallyLipschitzOn-timeInvariant}
+\inputleannode{lem:continuousSystem-hasUniqueSolutionsOn-of-locallyLipschitzOn-autonomousTI}
 
-\inputleannode{lem:continuousSystem-continuous-uncurry-vectorField-of-timeInvariant}
+\inputleannode{lem:continuousSystem-continuous-uncurry-vectorField-of-autonomousTI}
 
 \inputleannode{lem:continuousSystem-isTrajectoryOn-eqOn-const-of-eq-equilibrium}
 
@@ -3506,18 +3536,6 @@ origin of a positive monotone system is nondecreasing and bounds the others from
 
 \inputleannode{ctds:lemma:mon+pos:vi}
 
-\inputleannode{def:continuousSystem-constInput}
-
-\inputleannode{lem:continuousSystem-isAutonomous-constInput}
-
-\inputleannode{lem:continuousSystem-constInput-isTrajectoryOn-iff}
-
-\inputleannode{def:continuousSystem-zeroInput}
-
-\inputleannode{lem:continuousSystem-isAutonomous-zeroInput}
-
-\inputleannode{lem:continuousSystem-zeroInput-isTrajectoryOn-iff}
-
 \inputleannode{def:continuousSystem-cascade}
 
 \inputleannode{lem:continuousSystem-cascade-isTrajectoryOn-iff}
@@ -3526,25 +3544,49 @@ origin of a positive monotone system is nondecreasing and bounds the others from
 
 \inputleannode{def:discreteSystem}
 
-\inputleannode{def:discreteSystem-timeInvariant}
+\inputleannode{def:discreteSystemWithOutput}
+
+\inputleannode{def:discreteSystem-controlledTI}
 
 \inputleannode{def:discreteSystem-isTimeInvariant}
 
-\inputleannode{lem:discreteSystem-isTimeInvariant-timeInvariant}
+\inputleannode{lem:discreteSystem-isTimeInvariant-controlledTI}
+
+\inputleannode{lem:discreteSystem-isTimeInvariant-autonomousTI}
 
 \inputleannode{lem:discreteSystem-isTimeInvariant-exists-eq}
 
-\inputleannode{def:discreteSystem-autonomous}
+\inputleannode{def:discreteSystem-autonomousTV}
 
-\inputleannode{def:discreteSystem-isAutonomous}
+\inputleannode{def:discreteSystem-autonomousTI}
 
-\inputleannode{lem:discreteSystem-isAutonomous-autonomous}
+\inputleannode{def:discreteSystem-forcedBy}
 
-\inputleannode{lem:discreteSystem-isAutonomous-exists}
+\inputleannode{lem:discreteSystem-eq-controlledTI-iff}
+
+\inputleannode{lem:discreteSystem-eq-autonomousTV-iff}
+
+\inputleannode{lem:discreteSystem-eq-autonomousTI-iff}
+
+\inputleannode{lem:discreteSystem-forcedBy-eq-autonomousTI-iff}
+
+\inputleannode{lem:discreteSystem-autonomousTI-eq-autonomousTV}
+
+\inputleannode{lem:discreteSystem-controlledTI-forcedBy}
+
+\inputleannode{lem:discreteSystem-forcedBy-unit}
 
 \inputleannode{def:discreteSystem-vectorField}
 
-\inputleannode{def:discreteSystem-outputMap}
+\inputleannode{def:discreteSystemWithOutput-outputMap}
+
+\inputleannode{def:discreteSystemWithOutput-controlledTI}
+
+\inputleannode{def:discreteSystemWithOutput-isTimeInvariant}
+
+\inputleannode{lem:discreteSystemWithOutput-isTimeInvariant-controlledTI}
+
+\inputleannode{lem:discreteSystemWithOutput-isTimeInvariant-exists-eq}
 
 \inputleannode{def:discreteSystem-isTrajectoryOn}
 
@@ -3579,13 +3621,7 @@ the initial state is the transition map, the discrete-time counterpart of the fl
 
 \inputleannode{lem:discreteSystem-isTrajectoryOn-mapsTo-of-mapsTo-vectorField}
 
-\inputleannode{lem:discreteSystem-vectorField-eq-of-timeInvariant}
-
 \inputleannode{lem:discreteSystem-isTrajectoryOn-eq-iterate}
-
-\inputleannode{def:discreteSystem-zeroInput}
-
-\inputleannode{lem:discreteSystem-zeroInput-isTrajectoryOn-iff}
 
 \chapter{Comparison functions}
 
@@ -3852,9 +3888,9 @@ of a multiple of the absolute value; both are saturations in disguise.
 
 \chapter{Stability of continuous-time systems}
 
-Stability notions for an equilibrium of an autonomous continuous-time system $\dot x = f(t, x)$
-(\cref{def:continuousSystem}); a system with input is first unforced
-(\cref{def:continuousSystem-zeroInput}). Each notion is defined once, for time-varying systems,
+Stability notions for an equilibrium of a continuous-time system with no controls,
+$\dot x = f(t, x)$ (\cref{def:continuousSystem-autonomousTV}); a system with controls is first
+forced by the zero input (\cref{def:continuousSystem-forcedBy}). Each notion is defined once, for time-varying systems,
 with the initial time $t_0 \ge 0$ explicit; a time-invariant system is a special case, and that
 its notions may be read with $t_0 = 0$ is a theorem rather than a second definition.
 
@@ -4056,7 +4092,7 @@ A time-invariant $V(x)$ gives a certificate $(t, x) \mapsto V(x)$.
 
 \inputleannode{lem:continuousSystem-isStrictUniformLyapunovFunction-of-timeInvariant-of-contDiffAt}
 
-\inputleannode{lem:continuousSystem-isStrictUniformLyapunovFunction-of-timeInvariant-of-neg}
+\inputleannode{lem:continuousSystem-isStrictUniformLyapunovFunction-of-autonomousTI-of-neg}
 
 \inputleannode{lem:continuousSystem-isExponentialLyapunovFunction-of-timeInvariant}
 
@@ -4372,8 +4408,8 @@ The results above rest on four facts about closed curves, stated in the complex 
 
 \chapter{Stability of discrete-time systems}
 
-The notions of the previous chapter for an autonomous discrete-time system $x^{+} = f(k, x)$
-(\cref{def:discreteSystem}), under the same names.  Discrete time is simpler in one respect:
+The notions of the previous chapter for a discrete-time system with no controls,
+$x^{+} = f(k, x)$ (\cref{def:discreteSystem-autonomousTV}), under the same names.  Discrete time is simpler in one respect:
 trajectories always exist and are unique (\cref{lem:discreteSystem-exists-isTrajectoryOn},
 \cref{lem:discreteSystem-isTrajectoryOn-eq}), so every notion quantifies over trajectories on
 $[k_0, \infty)$ and no forward completeness is needed anywhere.  Exponential estimates are
@@ -4524,22 +4560,18 @@ chapter, by definition.
 
 \inputleannode{def:continuousLTV-toContinuousSystem}
 
-\inputleannode{def:continuousLTV-vectorField}
+\inputleannode{lem:continuousLTV-vectorField-apply}
 
 \inputleannode{lem:continuousLTV-vectorField-zero-input}
 
 \inputleannode{lem:continuousLTV-vectorField-apply-zero}
 
 \inputleannode{def:continuousLTV-outputMap}
-\inputleannode{def:continuousLTV-zeroInput}
+\inputleannode{def:continuousLTV-forcedBy}
 \inputleannode{def:continuousLTV-stateMatrix}
 \inputleannode{def:continuousLTV-inputMatrix}
 \inputleannode{def:continuousLTV-outputMatrix}
 \inputleannode{def:continuousLTV-feedthroughMatrix}
-
-\inputleannode{def:continuousLTV-isTrajectoryOn}
-
-\inputleannode{def:continuousLTV-isTrajectory}
 
 \inputleannode{lem:continuousLTV-isTrajectoryOn-add}
 
@@ -4577,9 +4609,9 @@ chapter, by definition.
 \inputleannode{lem:continuousLTI-isTimeInvariant-toLTV}
 
 \inputleannode{def:continuousLTI-toContinuousSystem}
-\inputleannode{def:continuousLTI-zeroInput}
+\inputleannode{def:continuousLTI-forcedBy}
 
-\inputleannode{lem:continuousLTI-toContinuousSystem-eq-timeInvariant}
+\inputleannode{lem:continuousLTI-toContinuousSystem-eq-controlledTI}
 
 \inputleannode{lem:continuousLTI-isTrajectoryOn-hasDerivWithinAt}
 
@@ -4609,18 +4641,14 @@ chapter, by definition.
 
 \inputleannode{def:discreteLTV-toDiscreteSystem}
 
-\inputleannode{def:discreteLTV-vectorField}
+\inputleannode{lem:discreteLTV-vectorField-apply}
 
 \inputleannode{lem:discreteLTV-vectorField-zero-input}
 
 \inputleannode{lem:discreteLTV-vectorField-apply-zero}
 
 \inputleannode{def:discreteLTV-outputMap}
-\inputleannode{def:discreteLTV-zeroInput}
-
-\inputleannode{def:discreteLTV-isTrajectoryOn}
-
-\inputleannode{def:discreteLTV-isTrajectory}
+\inputleannode{def:discreteLTV-forcedBy}
 
 \inputleannode{def:discreteLTV-isTimeInvariant}
 
@@ -4637,9 +4665,9 @@ chapter, by definition.
 \inputleannode{lem:discreteLTV-isTimeInvariant-exists-eq}
 
 \inputleannode{def:discreteLTI-toDiscreteSystem}
-\inputleannode{def:discreteLTI-zeroInput}
+\inputleannode{def:discreteLTI-forcedBy}
 
-\inputleannode{lem:discreteLTI-toDiscreteSystem-eq-timeInvariant}
+\inputleannode{lem:discreteLTI-toDiscreteSystem-eq-controlledTI}
 
 \inputleannode{def:discreteLTI-stateFeedback}
 
@@ -4660,17 +4688,31 @@ Chapter 5).
 
 \inputleannode{def:continuousSystem-linearization}
 
+\inputleannode{def:continuousSystemWithOutput-linearization}
+
+\inputleannode{lem:continuousSystemWithOutput-toContinuousSystem-linearization}
+
 \inputleannode{def:continuousSystem-deviation}
+
+\inputleannode{def:continuousSystemWithOutput-deviation}
 
 \inputleannode{def:discreteSystem-linearization}
 
-\inputleannode{lem:continuousSystem-isTimeInvariant-linearization}
+\inputleannode{def:discreteSystemWithOutput-linearization}
 
-\inputleannode{lem:discreteSystem-isTimeInvariant-linearization}
+\inputleannode{lem:discreteSystemWithOutput-toDiscreteSystem-linearization}
+
+\inputleannode{lem:continuousSystemWithOutput-isTimeInvariant-linearization}
+
+\inputleannode{lem:continuousSystemWithOutput-isTimeInvariant-linearization-controlledTI}
+
+\inputleannode{lem:discreteSystemWithOutput-isTimeInvariant-linearization}
+
+\inputleannode{lem:discreteSystemWithOutput-isTimeInvariant-linearization-controlledTI}
 
 \inputleannode{thm:continuousSystem-isTrajectory-const-iff-ae}
 
-\inputleannode{thm:continuousSystem-isTrajectory-timeInvariant-const-iff}
+\inputleannode{thm:continuousSystem-isTrajectory-controlledTI-const-iff}
 
 \inputleannode{thm:continuousSystem-isTrajectoryOn-deviation}
 
@@ -4686,11 +4728,11 @@ Chapter 5).
 
 \inputleannode{thm:continuousSystem-isLittleO-deviation-F-sub-linearization}
 
-\inputleannode{thm:continuousSystem-isLittleO-deviation-h-sub-linearization}
+\inputleannode{thm:continuousSystemWithOutput-isLittleO-deviation-h-sub-linearization}
 
-\inputleannode{thm:discreteSystem-linearization-A-apply}
+\inputleannode{thm:discreteSystemWithOutput-linearization-A-apply}
 
-\inputleannode{thm:discreteSystem-linearization-B-apply}
+\inputleannode{thm:discreteSystemWithOutput-linearization-B-apply}
 
 \inputleannode{def:iteratedDerivVector}
 
@@ -4925,7 +4967,7 @@ interpolation formula $f(A) = p(A)$, and the spectral mapping theorem.
 \section{Solutions of continuous-time LTI systems}
 
 Zero-input and forced responses, modes, phase portraits, change of basis and sampled-data
-systems, for trajectories of the general system (\cref{def:continuousLTV-isTrajectoryOn}) (Pappas, Chapter 7).
+systems, for trajectories of the general system (\cref{def:continuousSystem-isTrajectoryOn}) (Pappas, Chapter 7).
 
 \subsection{The state transition matrix as a matrix exponential}
 
@@ -5143,7 +5185,7 @@ integrand; the proof factors the two apart rather than differentiating $\Phi$ in
 argument.
 
 The variation-of-constants formula is a \emph{trajectory} of the system object of
-\cref{def:continuousLTV}, in the sense of \cref{def:continuousLTV-isTrajectoryOn}, which the
+\cref{def:continuousLTV}, in the sense of \cref{def:continuousSystem-isTrajectoryOn}, which the
 stability theory quantifies over.
 
 \inputleannode{def:forcedResponse}
@@ -5227,7 +5269,7 @@ genuinely requires $\tau \le s \le t$ instead of holding in any order.
 
 \subsection{The discrete responses as trajectories}
 
-The variation-of-constants formula and its unforced part, named, and read on the system object
+The variation-of-constants formula and its zero-input part, named, and read on the system object
 (\cref{def:discreteLTV}): they are exactly the trajectories of the system from a given initial
 state, which is the form in which the solution theory reaches the stability theory.
 
@@ -5461,7 +5503,7 @@ Systems with $A(t+T) = A(t)$: the monodromy matrix, the matrix logarithm, Floque
 
 \inputleannode{thm:hasDerivAt-floquet-inv-mulVec}
 
-\section{Lyapunov stability of autonomous systems}
+\section{Lyapunov stability of time-invariant systems with no controls}
 
 Stability notions for $\dot x = f(x)$ with $f$ locally Lipschitz on an open domain $D$,
 Lyapunov's theorems and LaSalle's invariance principle (Pappas, Chapter 9).
@@ -5530,7 +5572,7 @@ Forward invariant sets (\cref{def:continuousSystem-isForwardInvariantWithin}), r
 
 \section{Stability of linear time-invariant systems}
 
-Stability of $\dot x = Ax$ and $x(t+1) = Ax(t)$, the Lyapunov equation, LaSalle's principle for linear systems and Lyapunov's indirect method (Pappas, Chapter 10). Hurwitz and Schur matrices are those of \cref{def:stability-isHurwitz} and \cref{def:stability-isSchur}; the stability notions are those of the previous section, applied to the unforced system (\cref{def:continuousSystem-zeroInput}). What linearity adds is that each notion becomes a condition on the state transition matrix, and for constant $A$ a condition on its eigenvalues.
+Stability of $\dot x = Ax$ and $x(t+1) = Ax(t)$, the Lyapunov equation, LaSalle's principle for linear systems and Lyapunov's indirect method (Pappas, Chapter 10). Hurwitz and Schur matrices are those of \cref{def:stability-isHurwitz} and \cref{def:stability-isSchur}; the stability notions are those of the previous section, applied to the system forced by the zero input (\cref{def:continuousSystem-forcedBy}). What linearity adds is that each notion becomes a condition on the state transition matrix, and for constant $A$ a condition on its eigenvalues.
 
 \subsection{Asymptotic stability and the Hurwitz condition}
 
@@ -5797,7 +5839,7 @@ For $T$-periodic $A$, stability is uniform and asymptotic stability is uniform e
 \subsection{Discrete-time stability as a condition on the state transition matrix}
 
 For $x(t+1) = A(t)x(t)$ the conditions are again equivalent to the stability notions of the
-unforced system, now those of \cref{def:discreteSystem-stable} and the definitions after it.  The
+system forced by the zero input, now those of \cref{def:discreteSystem-stable} and the definitions after it.  The
 state transition matrix is a finite product, so no regularity of $A$ is needed, and trajectories
 always exist, so no forward completeness enters.
 
@@ -8705,6 +8747,12 @@ infinitesimally nonexpansive when $T$ is nonexpansive.  For a nonexpansive map w
 the residual $\|T(x) - x\|$ is at most twice the distance to the fixed-point set.
 
 \inputleannode{def:continuousSystem-fixedPointFlow}
+
+\inputleannode{lem:continuousSystem-fixedPointFlow-eq-autonomousTI}
+
+\inputleannode{lem:continuousSystem-fixedPointFlow-F}
+
+\inputleannode{lem:continuousSystem-fixedPointFlow-vectorField}
 \inputleannode{ctds:ex:discrete-to-continuous-contraction:i}
 \inputleannode{ctds:ex:discrete-to-continuous-contraction:ii}
 \inputleannode{ctds:thm:fixed-point-flow:iii:residual-le}
@@ -8737,6 +8785,12 @@ linear error bound.
 
 \inputleannode{ctds:eq:convex-combination-identity}
 \inputleannode{ctds:eq:averaged-weak-iteration}
+
+\inputleannode{lem:discreteSystem-averagedIteration-eq-autonomousTI}
+
+\inputleannode{lem:discreteSystem-averagedIteration-F}
+
+\inputleannode{lem:discreteSystem-averagedIteration-vectorField}
 \inputleannode{ctds:thm:averaged-iteration:i}
 \inputleannode{ctds:thm:averaged-iteration:i:fixed-points}
 \inputleannode{ctds:thm:averaged-iteration:ii:step-size}
@@ -10100,8 +10154,6 @@ Seminorms, induced seminorms and log seminorms, semicontraction and partial cont
 
 \inputleannode{ctds:lemma:disagreement-seminorms:symmetric:ess-spec-abscissa}
 
-\inputleannode{def:semicontraction-ode}
-
 \inputleannode{def:semicontraction-isOrthSplit}
 
 \inputleannode{def:semicontraction-perp}
@@ -10496,7 +10548,7 @@ Seminorms, induced seminorms and log seminorms, semicontraction and partial cont
 
 \inputleannode{ctds:prop:Laplacian-averaging-Markov:rate:proj}
 
-\inputleannode{lem:semicontraction-isTrajectoryOn-sub-of-ode-neg-mulVec}
+\inputleannode{lem:semicontraction-isTrajectoryOn-sub-of-autonomousTI-neg-mulVec}
 
 \inputleannode{ctds:prop:Laplacian-averaging-Markov:estimates:dist}
 

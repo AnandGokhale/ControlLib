@@ -33,8 +33,8 @@ open Set
 
 namespace ContinuousSystem
 
-variable {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-  {s : ContinuousSystem E Unit Y} {F : E → E} {U : Set E} {x : ℝ → E} {I : Set ℝ}
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+  {F : E → E} {U : Set E} {x : ℝ → E} {I : Set ℝ}
 
 /-- Taylor coefficients at `0` of the solution of `ẋ = F(x)`, `x(0) = x₀`, where `p` is the power
 series of `F` at `x₀`: `c₀ = x₀` and `(n + 1) c_{n+1} = ∑ p_k(c_{b₁}, …, c_{b_k})`, the sum over
@@ -243,11 +243,12 @@ theorem _root_.AnalyticAt.exists_isIntegralCurveAt_analyticAt {x₀ : E}
 with values in `U` is real analytic at every time of `I`. -/
 @[blueprint "thm:continuousSystem-isTrajectoryOn-analyticOnNhd"
   (title := "Solutions of real-analytic ODEs are real analytic")
-  (statement := /-- Consider the time-invariant system $\dot x = F(x)$ on a Banach space $E$,
-    with $F$ real analytic at every point of a set $U \subseteq E$.  Let $I \subseteq \mathbb{R}$
-    be open and let $x$ be a trajectory on $I$ (\cref{def:continuousSystem-isTrajectoryOn}) with
-    $x(t) \in U$ for $t \in I$.  Then $x$ is real analytic at every $t \in I$: near each such
-    $t$ it is the sum of a convergent power series in $\tau - t$. -/)
+  (statement := /-- Consider the time-invariant system $\dot x = F(x)$
+    (\cref{def:continuousSystem-autonomousTI}) on a Banach space $E$, with $F$ real
+    analytic at every point of a set $U \subseteq E$.  Let $I \subseteq \mathbb{R}$ be open and let
+    $x$ be a trajectory on $I$ (\cref{def:continuousSystem-isTrajectoryOn}) with $x(t) \in U$ for
+    $t \in I$.  Then $x$ is real analytic at every $t \in I$: near each such $t$ it is
+    the sum of a convergent power series in $\tau - t$. -/)
   (proof := /-- Fix $t_0 \in I$ and let $x_0 = x(t_0)$.  A segment $[t_0 - \varepsilon,
     t_0 + \varepsilon] \subseteq I$ is one on which $x$ is a trajectory, so $x$ is continuous
     there.  $F$ is analytic, hence continuously differentiable, near $x_0$, so it is Lipschitz on
@@ -260,10 +261,9 @@ with values in `U` is real analytic at every time of `I`. -/
     $\dot y = F(y)$ near $t_0$ with values in $V$, where $F$ is Lipschitz, so they agree near
     $t_0$ (Picard--Lindel\"of uniqueness).  So $x$ is analytic at $t_0$. -/)]
 theorem IsTrajectoryOn.analyticOnNhd
-    (hF : ∀ t x, s.F t x () = F x)
     (hFU : AnalyticOnNhd ℝ F U)
     (hI : IsOpen I)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x I)
+    (hx : (autonomousTI F).IsTrajectoryOn x I)
     (hxU : MapsTo x I U) :
     AnalyticOnNhd ℝ x I := by
   intro t₀ ht₀
@@ -285,16 +285,17 @@ theorem IsTrajectoryOn.analyticOnNhd
     Metric.mem_nhds_iff.1 (Filter.inter_mem (hxt.preimage_mem_nhds hV) (hI.mem_nhds ht₀))
   have hJ := (hball δ hδ).trans hδV
   have hxJ := hx.mono (hJ.trans inter_subset_right)
-  have hFxJ : ContinuousOn (fun τ => s.vectorField (fun _ => ()) τ (x τ))
+  have hFxJ : ContinuousOn (fun τ => (autonomousTI F).vectorField τ (x τ))
       (Icc (t₀ - δ / 2) (t₀ + δ / 2)) := by
-    simp only [vectorField_apply, hF]
+    simp only [vectorField_autonomousTI]
     exact hK.continuousOn.comp (hxJ.continuousOn ordConnected_Icc) fun t ht => (hJ ht).1
   have hxF := (hxJ.isIntegralCurveOn ordConnected_Icc hFxJ).isIntegralCurveAt (hseg δ hδ)
   -- uniqueness: `x = z` near `t₀`
   have hxz : x =ᶠ[nhds t₀] z :=
     ODE_solution_unique_of_eventually (v := fun _ => F) (s := fun _ => V)
     (Filter.Eventually.of_forall fun _ => hK)
-    ((hxF.and (hxt.preimage_mem_nhds hV)).mono fun t ht => ⟨by simpa [hF] using ht.1, ht.2⟩)
+    ((hxF.and (hxt.preimage_mem_nhds hV)).mono fun t ht =>
+      ⟨by simpa only [vectorField_autonomousTI] using ht.1, ht.2⟩)
     (hzF.and (hza.continuousAt.preimage_mem_nhds (hz₀ ▸ hV))) hz₀.symm
   exact hza.congr hxz.symm
 

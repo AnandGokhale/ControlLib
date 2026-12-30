@@ -34,26 +34,31 @@ open scoped ContinuousSystem Matrix
 -- equilibrium on it: the convexity of `C` in the Halpern–Bergman theorem (`halpern_bergman`)
 -- cannot be dropped.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remarks 2.5(i).
-example {s : ContinuousSystem (EuclideanSpace ℝ (Fin 2)) Unit Unit}
-    (hF : ∀ t x, s.F t x () = !₂[-x 1, x 0]) :
-    s.IsForwardInvariant (fun _ => ()) (sphere 0 1) ∧
+example :
+    (ContinuousSystem.autonomousTI
+      fun x : EuclideanSpace ℝ (Fin 2) => !₂[-x 1, x 0]).IsForwardInvariant (sphere 0 1) ∧
       ∀ x ∈ sphere (0 : EuclideanSpace ℝ (Fin 2)) 1, !₂[-x 1, x 0] ≠ 0 := by
   refine ⟨fun t₀ t₁ x hx hx₀ t ht => ?_, fun x hx h => ?_⟩
   · -- `‖x‖²` has derivative `2⟪x, (-x₂, x₁)⟫ = 0` along the rotation, so neither it nor its
     -- negative increases along `x`: it stays equal to `‖x(t₀)‖² = 1`
     have hV := contDiff_norm_sq ℝ (E := EuclideanSpace ℝ (Fin 2)) (n := 1)
-    have hV_rot : ∀ τ y, fderiv ℝ (fun z : EuclideanSpace ℝ (Fin 2) => ‖z‖ ^ 2) y
-        (s.vectorField (fun _ => ()) τ y) = 0 := by
-      intro τ y
-      rw [ContinuousSystem.vectorField_apply, hF, (hasStrictFDerivAt_norm_sq y).hasFDerivAt.fderiv]
+    have hV_rot : ∀ y, fderiv ℝ (fun z : EuclideanSpace ℝ (Fin 2) => ‖z‖ ^ 2) y
+        !₂[-y 1, y 0] = 0 := by
+      intro y
+      rw [(hasStrictFDerivAt_norm_sq y).hasFDerivAt.fderiv]
       simp [PiLp.inner_apply, Fin.sum_univ_two]
       ring
     have h_le := hx.antitoneOn_of_fderiv_nonpos hV.locallyLipschitz.locallyLipschitzOn
       (fun τ _ => mem_univ (x τ)) (.of_forall fun τ _ => hV.differentiable one_ne_zero (x τ))
-      (.of_forall fun τ _ => (hV_rot τ (x τ)).le) ⟨le_rfl, ht.1.trans ht.2⟩ ht ht.1
+      (.of_forall fun τ _ => by
+        rw [ContinuousSystem.vectorField_autonomousTI]
+        exact (hV_rot (x τ)).le)
+      ⟨le_rfl, ht.1.trans ht.2⟩ ht ht.1
     have h_ge := hx.antitoneOn_of_fderiv_nonpos hV.neg.locallyLipschitz.locallyLipschitzOn
       (fun τ _ => mem_univ (x τ)) (.of_forall fun τ _ => hV.neg.differentiable one_ne_zero (x τ))
-      (.of_forall fun τ _ => by rw [fderiv_fun_neg, neg_apply, hV_rot, neg_zero])
+      (.of_forall fun τ _ => by
+        rw [fderiv_fun_neg, neg_apply, ContinuousSystem.vectorField_autonomousTI]
+        exact (neg_eq_zero.2 (hV_rot (x τ))).le)
       ⟨le_rfl, ht.1.trans ht.2⟩ ht ht.1
     rw [mem_sphere_zero_iff_norm] at hx₀ ⊢
     rw [← hx₀, ← pow_left_inj₀ (norm_nonneg _) (norm_nonneg _) two_ne_zero]
@@ -73,11 +78,12 @@ The scalar system `ẋ = -x/(1 + x²)` has the proper Lyapunov function `V(x) = 
 `|x|`, so it is not globally exponentially stable. -/
 
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remarks 2.8(iii).
-example {s : ContinuousSystem ℝ Unit Unit} (hF : ∀ t x, s.F t x () = -x / (1 + x ^ 2)) :
-    s.GloballyAsymptoticallyStable 0 := by
+example :
+    (ContinuousSystem.autonomousTI fun x : ℝ =>
+      -x / (1 + x ^ 2)).GloballyAsymptoticallyStable 0 := by
   -- `V(x) = x²/2` is a proper global Lyapunov function: `V̇ = -x²/(1 + x²) < 0` off the origin
   have hV : ContDiff ℝ 1 fun x : ℝ => x ^ 2 / 2 := by fun_prop
-  refine ContinuousSystem.globallyAsymptoticallyStable_of_lyapunov hF ?_ hV
+  refine ContinuousSystem.globallyAsymptoticallyStable_of_lyapunov ?_ hV
     ⟨hV.continuous.continuousOn, by simp, fun x _ hx => by positivity⟩ (fun x hx => ?_) ?_
   · exact (show ContDiff ℝ 1 fun x : ℝ => -x / (1 + x ^ 2) from
       contDiff_id.neg.div (by fun_prop) fun x => by positivity).locallyLipschitz
@@ -90,15 +96,16 @@ example {s : ContinuousSystem ℝ Unit Unit} (hF : ∀ t x, s.F t x () = -x / (1
     simp [Real.norm_eq_abs, sq_abs]
 
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remarks 2.8(iii).
-example {s : ContinuousSystem ℝ Unit Unit} (hF : ∀ t x, s.F t x () = -x / (1 + x ^ 2)) :
-    s.LocallyExponentiallyStable 0 := by
+example :
+    (ContinuousSystem.autonomousTI fun x : ℝ =>
+      -x / (1 + x ^ 2)).LocallyExponentiallyStable 0 := by
   -- on `|x| < 1`, `d|x|/dt ≤ -|x|/2`; squared, `V(x) = x²` decreases at rate
   -- `V̇ = -2x²/(1 + x²) ≤ -x²`: an exponential Lyapunov function with exponent `2`
   refine ContinuousSystem.IsExponentialLyapunovFunction.locallyExponentiallyStable
     (V := fun _ x => x ^ 2) (D := ball 0 1) (a := 2)
     (.of_timeInvariant_of_contDiffAt (by simpa using ball_mem_nhds (0 : ℝ) one_pos)
       (fun x _ => by fun_prop) two_pos ⟨1, one_pos, 1, one_pos, 1, one_pos, fun t _ x hx => ?_⟩)
-  rw [Real.rpow_two, sub_zero, Real.norm_eq_abs, sq_abs, hF, fderiv_eq_smul_deriv,
+  rw [Real.rpow_two, sub_zero, Real.norm_eq_abs, sq_abs, fderiv_eq_smul_deriv,
     (hasDerivAt_pow 2 x).deriv, smul_eq_mul]
   rw [mem_ball_zero_iff, Real.norm_eq_abs] at hx
   refine ⟨(one_mul _).le, (one_mul _).ge, ?_⟩
@@ -111,19 +118,20 @@ example {s : ContinuousSystem ℝ Unit Unit} (hF : ∀ t x, s.F t x () = -x / (1
 -- `|x(t)| ≤ k|x(0)|e^{-λt}` allows for large `|x(0)|`.  Departure: the proof compares with
 -- `|x(0)|/2` instead of `|x(0)|/√2`, to avoid square roots.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remarks 2.8(iii).
-example {s : ContinuousSystem ℝ Unit Unit} (hF : ∀ t x, s.F t x () = -x / (1 + x ^ 2)) :
-    ¬ s.GloballyExponentiallyStable 0 := by
+example :
+    ¬ (ContinuousSystem.autonomousTI fun x : ℝ =>
+      -x / (1 + x ^ 2)).GloballyExponentiallyStable 0 := by
   rintro ⟨k, hk, γ, hγ, hest⟩
   -- `|x|` does not increase along trajectories: `d(x²)/dt = -2x²/(1 + x²) ≤ 0`
-  have hdec : ∀ (t₁ : ℝ) (x : ℝ → ℝ), s.IsTrajectoryOn (fun _ => ()) x (Icc 0 t₁) →
+  have hdec : ∀ (t₁ : ℝ) (x : ℝ → ℝ),
+      (ContinuousSystem.autonomousTI fun z : ℝ => -z / (1 + z ^ 2)).IsTrajectoryOn x (Icc 0 t₁) →
       ∀ t ∈ Icc 0 t₁, x t ^ 2 ≤ x 0 ^ 2 := by
     intro t₁ x hx t ht
     refine hx.antitoneOn_of_fderiv_nonpos (V := fun z => z ^ 2)
       (show ContDiff ℝ 1 fun z : ℝ => z ^ 2 by fun_prop).locallyLipschitz.locallyLipschitzOn
       (fun τ _ => mem_univ (x τ)) (.of_forall fun τ _ => by fun_prop)
       (.of_forall fun τ _ => ?_) ⟨le_rfl, ht.1.trans ht.2⟩ ht ht.1
-    rw [ContinuousSystem.vectorField_apply, hF, fderiv_eq_smul_deriv, (hasDerivAt_pow 2 _).deriv,
-      smul_eq_mul]
+    rw [fderiv_eq_smul_deriv, (hasDerivAt_pow 2 _).deriv, smul_eq_mul]
     calc _ = -(2 * x τ ^ 2 / (1 + x τ ^ 2)) := by simp; ring
       _ ≤ 0 := neg_nonpos.2 (by positivity)
   -- a large initial state `x₀ > 0` with `k e^{-γ x₀²/4} < 1/2`
@@ -135,10 +143,12 @@ example {s : ContinuousSystem ℝ Unit Unit} (hF : ∀ t x, s.F t x () = -x / (1
     ((hlim.eventually (gt_mem_nhds (by norm_num : (0 : ℝ) < 1 / 2))).and
       (eventually_gt_atTop 0)).exists
   -- the trajectory from `x₀` stays in `[-x₀, x₀]`, so it exists for all forward time
-  obtain ⟨y, hy, hy₀⟩ : ∃ y : ℝ → ℝ, s.IsTrajectoryOn (fun _ => ()) y (Ici 0) ∧ y 0 = x₀ := by
+  obtain ⟨y, hy, hy₀⟩ : ∃ y : ℝ → ℝ,
+      (ContinuousSystem.autonomousTI fun z : ℝ => -z / (1 + z ^ 2)).IsTrajectoryOn y (Ici 0) ∧
+        y 0 = x₀ := by
     have hf : ContDiff ℝ 1 fun x : ℝ => -x / (1 + x ^ 2) :=
       contDiff_id.neg.div (by fun_prop) fun x => by positivity
-    exact (ContinuousSystem.isForwardCompleteOn_of_mapsTo_isCompact hF
+    exact (ContinuousSystem.isForwardCompleteOn_of_mapsTo_isCompact
       isOpen_univ hf.locallyLipschitz.locallyLipschitzOn (isCompact_closedBall 0 x₀)
       (subset_univ _) (singleton_subset_iff.2 (by simp [abs_of_pos hx₀]))
       (fun t₁ x hx hx0 _ t ht => by
@@ -152,7 +162,7 @@ example {s : ContinuousSystem ℝ Unit Unit} (hF : ∀ t x, s.F t x () = -x / (1
     (show ContDiff ℝ 1 fun z : ℝ => -z ^ 2 by fun_prop).locallyLipschitz.locallyLipschitzOn
     (fun τ _ => mem_univ _) (.of_forall fun τ _ => by fun_prop) intervalIntegrable_const
     (h := fun _ => 2) (.of_forall fun τ _ => by
-      rw [ContinuousSystem.vectorField_apply, hF, fderiv_eq_smul_deriv, smul_eq_mul]
+      rw [fderiv_eq_smul_deriv, smul_eq_mul]
       calc _ = 2 * (y τ ^ 2 / (1 + y τ ^ 2)) := by simp; ring
         _ ≤ 2 := mul_le_of_le_one_right zero_le_two ((div_le_one (by positivity)).2 (by linarith)))
   simp only [intervalIntegral.integral_const, smul_eq_mul, hy₀] at hlow
@@ -181,24 +191,22 @@ forward complete. -/
 -- instead; it keeps solutions from near `x⋆` in a compact ball, where they exist for all
 -- forward time.  (The quadratic decay step is private in `Linearization.lean`.)
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 2.9.
-example {n : ℕ} {s : ContinuousSystem (EuclideanSpace ℝ (Fin n)) Unit Unit}
-    {f : EuclideanSpace ℝ (Fin n) → EuclideanSpace ℝ (Fin n)}
-    (hF : ∀ t x, s.F t x () = f x)
+example {n : ℕ} {f : EuclideanSpace ℝ (Fin n) → EuclideanSpace ℝ (Fin n)}
     (hf : ContDiff ℝ 1 f)
     {xstar : EuclideanSpace ℝ (Fin n)}
     (heq : f xstar = 0)
     (A : Matrix (Fin n) (Fin n) ℝ)
     (hJac : fderiv ℝ f xstar = Matrix.toEuclideanCLM (n := Fin n) (𝕜 := ℝ) A)
     (hA : LinearSystems.IsHurwitz A) :
-    s.LocallyAsymptoticallyStable xstar := by
+    (ContinuousSystem.autonomousTI f).LocallyAsymptoticallyStable xstar := by
   -- `x⋆` is locally exponentially stable: `‖x(t) - x⋆‖ ≤ k ‖x(t₀) - x⋆‖ e^{-γ(t - t₀)}` from the
   -- ball of radius `c`
-  have hles := hurwitz_linearization_locally_exponentially_stable hF A hf heq hJac hA
+  have hles := hurwitz_linearization_locally_exponentially_stable A hf heq hJac hA
   obtain ⟨c, hc, k, hk, γ, hγ, hest⟩ := id hles
   refine ⟨hles.uniformlyStable.stable, fun t₀ ht₀ => ⟨c, hc, ?_, fun x hx _ hx₀ => ?_⟩⟩
   · -- the estimate keeps solutions from the ball of radius `c` in the compact ball of radius
     -- `(k + 1) c`, so they exist for all forward time
-    refine ContinuousSystem.isForwardCompleteOn_of_mapsTo_isCompact hF isOpen_univ
+    refine ContinuousSystem.isForwardCompleteOn_of_mapsTo_isCompact isOpen_univ
       hf.locallyLipschitz.locallyLipschitzOn (isCompact_closedBall xstar ((k + 1) * c))
       (subset_univ _) (fun y hy => ?_) fun t₁ x hx hx₀ _ t ht => ?_
     · exact (mem_ball.1 hy.1).le.trans (by nlinarith)
@@ -229,11 +237,9 @@ asymptotically stable relative to the positive half-line
 `Ioi 0` holds trivially). -/
 
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 2.12.
-example {r κ : ℝ} {s : ContinuousSystem ℝ Unit Unit}
-    (hF : ∀ t x, s.F t x () = r * x * (1 - x / κ)) :
-    s.IsForwardInvariant (fun _ => ()) (Ioi 0) := by
-  have hfield : s.vectorField (fun _ => ()) = fun _ y => r * y * (1 - y / κ) :=
-    funext fun t => funext (hF t)
+example {r κ : ℝ} :
+    (ContinuousSystem.autonomousTI fun x : ℝ =>
+      r * x * (1 - x / κ)).IsForwardInvariant (Ioi 0) := by
   intro t₀ t₁ x hx hx₀ t ht
   rw [mem_Ioi] at hx₀ ⊢
   by_contra! hxt
@@ -256,8 +262,10 @@ example {r κ : ℝ} {s : ContinuousSystem ℝ Unit Unit}
   · -- on `(t₀, τ]`, `x` solves `ẋ = r x (1 - x/κ)` from the left
     have hu₁ : u ∈ Icc t₀ t₁ := hτt₁ (Ioc_subset_Icc_self hu)
     have hcurve := (ContinuousSystem.isTrajectoryOn_iff_isIntegralCurveOn_of_continuous
-      (by rw [hfield]; fun_prop) ordConnected_Icc).1 hx u hu₁
-    simpa only [hfield] using hcurve.mono_of_mem_nhdsWithin
+      (ContinuousSystem.continuous_uncurry_vectorField_of_autonomousTI (by fun_prop))
+      ordConnected_Icc).1 hx u hu₁
+    rw [ContinuousSystem.vectorField_autonomousTI] at hcurve
+    exact hcurve.mono_of_mem_nhdsWithin
       (mem_of_superset (Icc_mem_nhdsLE hu.1) (Icc_subset_Icc_right hu₁.2))
 
 -- The logarithmic-linear function `V_κ(x) = x - κ - κ log(x/κ)` is `C¹` on the positive
@@ -327,9 +335,9 @@ example {r κ : ℝ} (hr : 0 < r) (hκ : 0 < κ) {V : ℝ → ℝ}
     ring
 
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 2.12.
-example {r κ : ℝ} (hr : 0 < r) (hκ : 0 < κ) {s : ContinuousSystem ℝ Unit Unit}
-    (hF : ∀ t x, s.F t x () = r * x * (1 - x / κ)) :
-    s.GloballyAsymptoticallyStableOn (Ioi 0) κ := by
+example {r κ : ℝ} (hr : 0 < r) (hκ : 0 < κ) :
+    (ContinuousSystem.autonomousTI fun x : ℝ =>
+      r * x * (1 - x / κ)).GloballyAsymptoticallyStableOn (Ioi 0) κ := by
   -- the logarithmic-linear function `V_κ(x) = x - κ - κ log(x/κ)` is `C¹`, positive definite
   -- about `κ` and proper on `(0, ∞)`, with Lie derivative `-(r/κ)(x - κ)²`
   obtain ⟨hC1, hpos, hproper, hLie⟩ :
@@ -395,7 +403,7 @@ example {r κ : ℝ} (hr : 0 < r) (hκ : 0 < κ) {s : ContinuousSystem ℝ Unit 
       ring
   -- the Lyapunov criteria relative to `C = D = (0, ∞)`, which is trivially forward invariant
   -- relative to itself
-  refine ContinuousSystem.globallyAsymptoticallyStableOn_of_lyapunov hF isOpen_Ioi
+  refine ContinuousSystem.globallyAsymptoticallyStableOn_of_lyapunov isOpen_Ioi
     (by fun_prop : ContDiff ℝ 1 fun x => r * x * (1 - x / κ)).locallyLipschitz.locallyLipschitzOn
     subset_rfl (fun _ _ _ _ _ hxD => hxD) hκ hC1 hpos (fun x hx hne => ?_) hproper
   rw [hLie x hx, neg_mul]
@@ -403,28 +411,30 @@ example {r κ : ℝ} (hr : 0 < r) (hκ : 0 < κ) {s : ContinuousSystem ℝ Unit 
 
 /-! ## A norm as a nonsmooth Lyapunov function
 
-For `ẋ = -x` the flow is `φ_h x = e^{-h} x`, so for any norm `D⁺[s] ‖·‖ = -‖·‖`.  The norm is
-positive definite and proper, and no norm is differentiable at the origin, so the origin is
-globally asymptotically stable by the Dini criterion
+For `ẋ = -x` the flow is `φ_h x = e^{-h} x`, so the upper Dini derivative of any norm `‖·‖` along
+the flow is `-‖·‖`.  The norm is positive definite and proper, and no norm is differentiable at
+the origin, so the origin is globally asymptotically stable by the Dini criterion
 (`globallyAsymptoticallyStableOn_of_diniDerivAlong_neg`) and not directly by the `C¹` one. -/
 
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 2.15.
 example {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
-    {s : ContinuousSystem E Unit Unit} (hF : ∀ t x, s.F t x () = -x) (x : E) :
-    D⁺[s] (fun y => ‖y‖) x = ((-‖x‖ : ℝ) : EReal) := by
-  have hfield : ∀ t, s.vectorField (fun _ => ()) t = fun y => -y := fun t => funext (hF t)
+    (x : E) :
+    D⁺[ContinuousSystem.autonomousTI fun y : E => -y] (fun y => ‖y‖) x =
+      ((-‖x‖ : ℝ) : EReal) := by
   -- the flow is `φ_h x = e^{-h} x`: `h ↦ e^{-h} x` is a trajectory, and solutions are unique
-  have hflow : ∀ h ≥ 0, φ[s]_h x = Real.exp (-h) • x := by
+  have hflow : ∀ h ≥ 0,
+      φ[ContinuousSystem.autonomousTI fun y : E => -y]_h x = Real.exp (-h) • x := by
     intro h hh
-    have hu : s.HasUniqueSolutions (fun _ => ()) :=
-      ContinuousSystem.hasUniqueSolutions_of_lipschitz (K := 1) fun t => by
-        rw [hfield]
+    have hu : (ContinuousSystem.autonomousTI fun y : E => -y).HasUniqueSolutions :=
+      ContinuousSystem.hasUniqueSolutions_of_lipschitz (K := 1) fun _ => by
+        rw [ContinuousSystem.vectorField_autonomousTI]
         exact LipschitzWith.id.neg
-    have hγ : s.IsTrajectoryOn (fun _ => ()) (fun t => Real.exp (-t) • x) (Icc 0 h) := by
+    have hγ : (ContinuousSystem.autonomousTI fun y : E => -y).IsTrajectoryOn
+        (fun t => Real.exp (-t) • x) (Icc 0 h) := by
       refine (ContinuousSystem.isTrajectoryOn_iff_isIntegralCurveOn_of_continuous
-        (by simp only [Function.uncurry_def, hfield]; fun_prop) ordConnected_Icc).2
-        fun t _ => ?_
-      simpa [hF] using
+        (ContinuousSystem.continuous_uncurry_vectorField_of_autonomousTI (by fun_prop))
+        ordConnected_Icc).2 fun t _ => ?_
+      simpa using
         (((Real.hasDerivAt_exp (-t)).comp t (hasDerivAt_neg t)).smul_const x).hasDerivWithinAt
     simpa using (ContinuousSystem.eq_stateTransitionMap hu hγ h ⟨hh, le_rfl⟩).symm
   -- so `h ↦ ‖φ_h x‖ = e^{-h} ‖x‖` on `[0, ∞)`, with right derivative `-‖x‖` at `0`
@@ -435,24 +445,26 @@ example {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensiona
   simp [hflow h hh, norm_smul, Real.abs_exp]
 
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 2.15.
-example {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
-    {s : ContinuousSystem E Unit Unit} (hF : ∀ t x, s.F t x () = -x) :
-    s.GloballyAsymptoticallyStable 0 := by
-  have hfield : ∀ t, s.vectorField (fun _ => ()) t = fun y => -y := fun t => funext (hF t)
-  -- `D⁺[s] ‖·‖ = -‖·‖`, by the flow `φ_h x = e^{-h} x` (the previous example)
-  have hdini : ∀ x, D⁺[s] (fun y => ‖y‖) x = ((-‖x‖ : ℝ) : EReal) := by
+example {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E] :
+    (ContinuousSystem.autonomousTI fun y : E => -y).GloballyAsymptoticallyStable 0 := by
+  -- the Dini derivative of `‖·‖` along the flow `φ_h x = e^{-h} x` is `-‖·‖` (the previous
+  -- example)
+  have hdini : ∀ x, D⁺[ContinuousSystem.autonomousTI fun y : E => -y] (fun y => ‖y‖) x =
+      ((-‖x‖ : ℝ) : EReal) := by
     intro x
-    have hflow : ∀ h ≥ 0, φ[s]_h x = Real.exp (-h) • x := by
+    have hflow : ∀ h ≥ 0,
+        φ[ContinuousSystem.autonomousTI fun y : E => -y]_h x = Real.exp (-h) • x := by
       intro h hh
-      have hu : s.HasUniqueSolutions (fun _ => ()) :=
-        ContinuousSystem.hasUniqueSolutions_of_lipschitz (K := 1) fun t => by
-          rw [hfield]
+      have hu : (ContinuousSystem.autonomousTI fun y : E => -y).HasUniqueSolutions :=
+        ContinuousSystem.hasUniqueSolutions_of_lipschitz (K := 1) fun _ => by
+          rw [ContinuousSystem.vectorField_autonomousTI]
           exact LipschitzWith.id.neg
-      have hγ : s.IsTrajectoryOn (fun _ => ()) (fun t => Real.exp (-t) • x) (Icc 0 h) := by
+      have hγ : (ContinuousSystem.autonomousTI fun y : E => -y).IsTrajectoryOn
+          (fun t => Real.exp (-t) • x) (Icc 0 h) := by
         refine (ContinuousSystem.isTrajectoryOn_iff_isIntegralCurveOn_of_continuous
-          (by simp only [Function.uncurry_def, hfield]; fun_prop) ordConnected_Icc).2
-          fun t _ => ?_
-        simpa [hF] using
+          (ContinuousSystem.continuous_uncurry_vectorField_of_autonomousTI (by fun_prop))
+          ordConnected_Icc).2 fun t _ => ?_
+        simpa using
           (((Real.hasDerivAt_exp (-t)).comp t (hasDerivAt_neg t)).smul_const x).hasDerivWithinAt
       simpa using (ContinuousSystem.eq_stateTransitionMap hu hγ h ⟨hh, le_rfl⟩).symm
     refine diniDerivRight_of_hasDerivWithinAt ?_
@@ -460,9 +472,10 @@ example {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensiona
       simpa using ((Real.hasDerivAt_exp (-0)).comp 0 (hasDerivAt_neg 0)).mul_const ‖x‖
     refine hderiv.hasDerivWithinAt.congr_of_mem (fun h hh => ?_) (mem_Ici.2 le_rfl)
     simp [hflow h hh, norm_smul, Real.abs_exp]
-  -- the norm is positive definite and proper, and `D⁺[s] ‖·‖ < 0` away from `0`: the Dini
-  -- criterion with `C = D = E`
-  refine ContinuousSystem.globallyAsymptoticallyStableOn_of_diniDerivAlong_neg hF isOpen_univ
+  -- the norm is positive definite and proper, and its Dini derivative along the flow is negative
+  -- away from `0`: the Dini criterion with `C = D = E`
+  refine ContinuousSystem.globallyAsymptoticallyStableOn_of_diniDerivAlong_neg
+    (f := fun y : E => -y) isOpen_univ
     LipschitzWith.id.neg.locallyLipschitz.locallyLipschitzOn (subset_univ _)
     (fun _ _ x _ _ _ t _ => mem_univ (x t)) (mem_univ 0)
     ⟨continuous_norm.continuousOn, norm_zero, fun x _ hx => norm_pos_iff.2 hx⟩
@@ -480,31 +493,30 @@ exactly when moreover `b ≥ 0`. -/
 
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Section 2.7, the note
 -- after Lemma 2.24.
-example {n : Type*} [Fintype n] [DecidableEq n] {s : ContinuousSystem (n → ℝ) Unit Unit}
-    {f : (n → ℝ) → n → ℝ} (hF : ∀ t x, s.F t x () = f x) (hf : ContDiff ℝ 1 f)
-    (hfc : s.IsForwardCompleteOn (fun _ => ()) 0 univ)
-    (hmono : ∀ t ≥ 0, Monotone (fun x => φ[s]_t x)) (h0 : f 0 = 0) :
-    s.IsForwardInvariant (fun _ => ()) (Ici 0) := by
+example {n : Type*} [Fintype n] [DecidableEq n]
+    {f : (n → ℝ) → n → ℝ} (hf : ContDiff ℝ 1 f)
+    (hfc : (ContinuousSystem.autonomousTI f).IsForwardCompleteOn 0 univ)
+    (hmono : ∀ t ≥ 0, Monotone (fun x => φ[ContinuousSystem.autonomousTI f]_t x)) (h0 : f 0 = 0) :
+    (ContinuousSystem.autonomousTI f).IsForwardInvariant (Ici 0) := by
   -- the orthant criterion for monotone systems at `a = 0`: `f(0) = 0 ≥ 0`
-  exact (ContinuousSystem.isForwardInvariant_Ici_iff_of_monotone hF hf hfc hmono 0).2 h0.ge
+  exact (ContinuousSystem.isForwardInvariant_Ici_iff_of_monotone hf hfc hmono 0).2 h0.ge
 
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Section 2.7, the note
 -- after Lemma 2.24.
-example {n : Type*} [Fintype n] [DecidableEq n] {s : ContinuousSystem (n → ℝ) Unit Unit}
-    (M : Matrix n n ℝ) (b : n → ℝ) (hF : ∀ t x, s.F t x () = M *ᵥ x + b) :
-    (∀ t ≥ 0, Monotone (fun x => φ[s]_t x)) ↔ M.IsMetzler := by
+example {n : Type*} [Fintype n] [DecidableEq n] (M : Matrix n n ℝ) (b : n → ℝ) :
+    (∀ t ≥ 0, Monotone
+      (fun x => φ[ContinuousSystem.autonomousTI fun y : n → ℝ => M *ᵥ y + b]_t x)) ↔
+      M.IsMetzler := by
   -- the field `x ↦ Mx + b` is globally Lipschitz, so the system is forward complete
-  have hfield : ∀ t, s.vectorField (fun _ => ()) t = fun x => M *ᵥ x + b :=
-    fun t => funext (hF t)
-  have hfc : s.IsForwardComplete (fun _ => ()) :=
+  have hfc : (ContinuousSystem.autonomousTI fun y : n → ℝ => M *ᵥ y + b).IsForwardComplete :=
     ContinuousSystem.isForwardComplete_of_lipschitz (K := ‖M.toCLM‖₊)
-      (by simp only [Function.uncurry_def, hfield]; fun_prop)
-      (fun t => by
-        rw [hfield]
-        exact (M.toCLM.lipschitzWith.add (LipschitzWith.const b)).weaken (by simp))
+      (ContinuousSystem.continuous_uncurry_vectorField_of_autonomousTI (by fun_prop))
+      fun _ => by
+        rw [ContinuousSystem.vectorField_autonomousTI]
+        exact (M.toCLM.lipschitzWith.add (LipschitzWith.const b)).weaken (by simp)
   -- Kamke–Müller on `X = ℝⁿ`, where the Jacobian is `M` everywhere: the flow is monotone iff
   -- `M` is Metzler
-  have hkm := ContinuousSystem.kamke_muller hF (I := fun _ => univ)
+  have hkm := ContinuousSystem.kamke_muller (f := fun y => M *ᵥ y + b) (I := fun _ => univ)
     (fun _ => ordConnected_univ) (fun _ => by simp) (J := fun _ => M)
     (fun x _ => (M.toCLM.hasFDerivAt.add_const b).congr_fderiv rfl) continuousOn_const
     (by rw [pi_univ]; exact fun t₀ t₁ x _ _ t _ => mem_univ (x t)) (by rw [pi_univ]; exact hfc 0)
@@ -512,11 +524,11 @@ example {n : Type*} [Fintype n] [DecidableEq n] {s : ContinuousSystem (n → ℝ
 
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Section 2.7, the note
 -- after Lemma 2.24.
-example {n : Type*} [Fintype n] [DecidableEq n] {s : ContinuousSystem (n → ℝ) Unit Unit}
-    (M : Matrix n n ℝ) (b : n → ℝ) (hF : ∀ t x, s.F t x () = M *ᵥ x + b) :
-    s.IsForwardInvariant (fun _ => ()) (Ici 0) ↔ M.IsMetzler ∧ 0 ≤ b := by
+example {n : Type*} [Fintype n] [DecidableEq n] (M : Matrix n n ℝ) (b : n → ℝ) :
+    (ContinuousSystem.autonomousTI fun x : n → ℝ => M *ᵥ x + b).IsForwardInvariant (Ici 0) ↔
+      M.IsMetzler ∧ 0 ≤ b := by
   -- Nagumo's criterion for the orthant: `(Mx + b)ᵢ ≥ 0` wherever `x ≥ 0` and `xᵢ = 0`
-  rw [ContinuousSystem.isForwardInvariant_Ici_iff hF
+  rw [ContinuousSystem.isForwardInvariant_Ici_iff (f := fun x => M *ᵥ x + b)
     (M.toCLM.lipschitzWith.add (LipschitzWith.const b)).locallyLipschitz 0]
   refine ⟨fun h => ?_, fun ⟨hM, hb⟩ x hx i hi => ?_⟩
   · -- at `x = 0` the condition reads `bᵢ ≥ 0`

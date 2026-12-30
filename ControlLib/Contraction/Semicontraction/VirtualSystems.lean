@@ -44,8 +44,8 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 11.2
   (statement := /-- Let $\|\cdot\|$ be a norm on $\mathbb{R}^n$ with log norm $\mu$, let
     $A : \mathbb{R}^n \to \mathbb{R}^{n \times n}$, $x^* \in \mathbb{R}^n$ and
     $C \subseteq \mathbb{R}^n$, and assume $\mu(A(z)) \le -c$ for all $z \in C$. Then every
-    trajectory $x$ of $\dot{x} = A(x)(x - x^*)$ (\cref{def:semicontraction-ode}) on $[0, T]$ with
-    $x(t) \in C$ for all $t \in [0, T]$ satisfies
+    trajectory $x$ of $\dot{x} = A(x)(x - x^*)$ (\cref{def:continuousSystem-autonomousTI}) on
+    $[0, T]$ with $x(t) \in C$ for all $t \in [0, T]$ satisfies
     \[ \|x(t) - x^*\| \le e^{-c t} \|x(0) - x^*\| \qquad \text{for } 0 \le t \le T. \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2), Lemma~11.26. -/)
@@ -58,7 +58,7 @@ theorem pseudocontraction
     {A : (ι → ℝ) → Matrix ι ι ℝ} {C : Set (ι → ℝ)} {xs : ι → ℝ} {c : ℝ}
     (hC : ∀ z ∈ C, N.logNorm (A z) ≤ -c)
     {x : ℝ → ι → ℝ} {T : ℝ}
-    (hx : (ode fun _ z ↦ A z *ᵥ (z - xs)).IsTrajectoryOn (fun _ ↦ ()) x (Icc 0 T))
+    (hx : (ContinuousSystem.autonomousTI fun z ↦ A z *ᵥ (z - xs)).IsTrajectoryOn x (Icc 0 T))
     (hxC : ∀ t ∈ Icc 0 T, x t ∈ C) :
     ∀ t ∈ Icc 0 T, N (x t - xs) ≤ Real.exp (-c * t) * N (x 0 - xs) := by
   intro t ht
@@ -72,7 +72,9 @@ theorem pseudocontraction
   have hderiv : ∀ᵐ r, r ∈ Ioo 0 T → HasDerivAt (fun r ↦ e (x r - xs))
       (N.toContinuousLinearMap (A (x r)) (e (x r - xs))) r := by
     filter_upwards [hx.ae_hasDerivAt] with r hr hmem
-    exact e.hasFDerivAt.comp_hasDerivAt r ((hr (by rwa [interior_Icc])).sub_const xs)
+    have hxr : HasDerivAt x (A (x r) *ᵥ (x r - xs)) r := by
+      simpa only [ContinuousSystem.vectorField_autonomousTI] using hr (by rwa [interior_Icc])
+    exact e.hasFDerivAt.comp_hasDerivAt r (hxr.sub_const xs)
   -- Lumer's inequality with `μ(A(x(r))) ≤ -c`
   have hpair : ∀ᵐ r, r ∈ Ioo 0 T →
       (RegularPairing.ofNorm (WithVectorNorm N)) (N.toContinuousLinearMap (A (x r)) (e (x r - xs)))
@@ -224,9 +226,10 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 11.2
     $F(\cdot, u)$ have Jacobian $J_F(x, u)$ and $h : \mathbb{R}^n \to \mathbb{R}^m$ have Jacobian
     $J_h(x)$, let $K \in \mathbb{R}^{n \times m}$, and assume
     $\mu(J_F(x, u) + K J_h(x)) \le -c$ for all $u \in \mathcal{U}$ and $x \in \mathbb{R}^n$.
-    Let $u(t) \in \mathcal{U}$ for all $t$, let $x$ be a trajectory of $\dot{x} = F(x, u(t))$ and
-    $y$ a trajectory of $\dot{y} = F(y, u(t)) + K (h(y) - h(x(t)))$ on $[0, T]$
-    (\cref{def:semicontraction-ode}). Then
+    Let $u(t) \in \mathcal{U}$ for all $t$, let $x$ be a trajectory of $\dot{x} = F(x, u(t))$
+    (\cref{def:continuousSystem-forcedBy}) and $y$ a trajectory of
+    $\dot{y} = F(y, u(t)) + K (h(y) - h(x(t)))$ (\cref{def:continuousSystem-autonomousTV}) on
+    $[0, T]$. Then
     \[ \|y(t) - x(t)\| \le e^{-c t} \|y(0) - x(0)\| \qquad \text{for } 0 \le t \le T. \]
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2), Lemma~11.27. -/)
@@ -244,9 +247,9 @@ theorem observer_design
     (hcond : ∀ u ∈ 𝒰, ∀ x, N.logNorm (JF x u + K * Jh x) ≤ -c)
     {u : ℝ → U} {x y : ℝ → ι → ℝ} {T : ℝ}
     (hu : ∀ t, u t ∈ 𝒰)
-    (hx : (ode fun t z ↦ F z (u t)).IsTrajectoryOn (fun _ ↦ ()) x (Icc 0 T))
-    (hy : (ode fun t z ↦ F z (u t) + K *ᵥ (h z - h (x t))).IsTrajectoryOn (fun _ ↦ ()) y
-      (Icc 0 T)) :
+    (hx : ((ContinuousSystem.controlledTI F).forcedBy u).IsTrajectoryOn x (Icc 0 T))
+    (hy : (ContinuousSystem.autonomousTV fun t z ↦
+      F z (u t) + K *ᵥ (h z - h (x t))).IsTrajectoryOn y (Icc 0 T)) :
     ∀ t ∈ Icc 0 T, N (y t - x t) ≤ Real.exp (-c * t) * N (y 0 - x 0) := by
   intro t ht
   rcases isEmpty_or_nonempty ι with hι | hι
@@ -255,21 +258,23 @@ theorem observer_design
   · obtain rfl : t = 0 := le_antisymm ht.2 ht.1
     simp
   -- `x` is also a trajectory of the observer, whose correction vanishes along `x`
-  let S := ode fun t z ↦ F z (u t) + K *ᵥ (h z - h (x t))
-  have hxS : S.IsTrajectoryOn (fun _ ↦ ()) x (Icc 0 T) :=
+  let S := ContinuousSystem.autonomousTV fun t z ↦ F z (u t) + K *ᵥ (h z - h (x t))
+  have hxS : S.IsTrajectoryOn x (Icc 0 T) :=
     hx.congr_vectorField fun τ _ ↦ by
-      simp [S, ContinuousSystem.vectorField]
+      simp only [S, ContinuousSystem.forcedBy_vectorField, ContinuousSystem.controlledTI_F,
+        ContinuousSystem.vectorField_autonomousTV, sub_self, mulVec_zero, add_zero]
   -- the observer has Jacobian `J_F + K J_h`
-  have hJac : ∀ τ z, HasJacobianAt (S.vectorField (fun _ ↦ ()) τ) (JF z (u τ) + K * Jh z) z := by
+  have hJac : ∀ τ z, HasJacobianAt (S.vectorField τ) (JF z (u τ) + K * Jh z) z := by
     intro τ z
     have hK : HasFDerivAt (fun z ↦ K *ᵥ (h z - h (x τ)))
         ((LinearMap.toContinuousLinearMap K.mulVecLin).comp
           (LinearMap.toContinuousLinearMap (Jh z).mulVecLin)) z :=
       (LinearMap.toContinuousLinearMap K.mulVecLin).hasFDerivAt.comp z ((hh z).sub_const _)
+    simp only [S, ContinuousSystem.vectorField_autonomousTV]
     refine ((hF (u τ) z).add hK).congr_fderiv ?_
     ext v : 1
     simp [add_mulVec, mulVec_mulVec]
-  have hc := ContinuousSystem.IsContractingOn.of_logNorm (s := S) (u := fun _ ↦ ())
+  have hc := ContinuousSystem.IsContractingOn.of_logNorm (s := S)
     (J := fun τ z ↦ JF z (u τ) + K * Jh z) N isOpen_univ convex_univ
     (.of_forall fun τ z _ ↦ hJac τ z) (.of_forall fun τ z _ ↦ hcond _ (hu τ) z)
   simpa using hc 0 T hT y x hy hxS (fun _ _ ↦ mem_univ _) (fun _ _ ↦ mem_univ _) t ht
@@ -286,7 +291,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 11
     $F(t, \cdot)$ have Jacobian $J_F(t, x)$ and $g$ have Jacobian $J_g(x)$, and assume
     $\mu(J_F(t, x) - n J_g(x)) \le -c$ for all $t, x$. Then every trajectory of the $n$ coupled
     systems $\dot{x}_i = F(t, x_i) + \sum_{j=1}^n (g(x_j) - g(x_i))$ on $[0, T]$
-    (\cref{def:semicontraction-ode}) satisfies, for all $i, j$,
+    (\cref{def:continuousSystem-autonomousTV}) satisfies, for all $i, j$,
     \[ \|x_i(t) - x_j(t)\| \le e^{-c t} \|x_i(0) - x_j(0)\| \qquad
       \text{for } 0 \le t \le T. \]
 
@@ -303,8 +308,8 @@ theorem sync_allToAll
     (hg : ∀ x, HasJacobianAt g (Jg x) x)
     (hcond : ∀ t x, N.logNorm (JF t x - (Fintype.card ι : ℝ) • Jg x) ≤ -c)
     {X : ℝ → ι → κ → ℝ} {T : ℝ}
-    (hX : (ode fun t (Z : ι → κ → ℝ) i ↦ F t (Z i) + ∑ j, (g (Z j) - g (Z i))).IsTrajectoryOn
-      (fun _ ↦ ()) X (Icc 0 T))
+    (hX : (ContinuousSystem.autonomousTV fun t (Z : ι → κ → ℝ) i ↦
+      F t (Z i) + ∑ j, (g (Z j) - g (Z i))).IsTrajectoryOn X (Icc 0 T))
     (i j : ι) :
     ∀ t ∈ Icc 0 T, N (X t i - X t j) ≤ Real.exp (-c * t) * N (X 0 i - X 0 j) := by
   intro t ht
@@ -314,33 +319,36 @@ theorem sync_allToAll
   · obtain rfl : t = 0 := le_antisymm ht.2 ht.1
     simp
   -- each agent follows the virtual system `ż = F(t, z) - n g(z) + Σₖ g(xₖ(t))`
-  let S := ode fun τ z ↦ F τ z - (Fintype.card ι : ℝ) • g z + ∑ k, g (X τ k)
+  let S := ContinuousSystem.autonomousTV fun τ z ↦
+    F τ z - (Fintype.card ι : ℝ) • g z + ∑ k, g (X τ k)
   have hfield : ∀ τ (Z : ι → κ → ℝ) l, F τ (Z l) + ∑ k, (g (Z k) - g (Z l)) =
       F τ (Z l) - (Fintype.card ι : ℝ) • g (Z l) + ∑ k, g (Z k) := by
     intro τ Z l
     rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_univ, Nat.cast_smul_eq_nsmul]
     abel
-  have hcomp : ∀ l, S.IsTrajectoryOn (fun _ ↦ ()) (fun τ ↦ X τ l) (Icc 0 T) := by
+  have hcomp : ∀ l, S.IsTrajectoryOn (fun τ ↦ X τ l) (Icc 0 T) := by
     intro l a b hab hI
     obtain ⟨hint, heq⟩ := hX a b hab hI
     let P : (ι → κ → ℝ) →L[ℝ] κ → ℝ := ContinuousLinearMap.proj l
-    have hfun : (fun τ ↦ S.vectorField (fun _ ↦ ()) τ (X τ l)) = fun τ ↦
-        P ((ode fun τ (Z : ι → κ → ℝ) l ↦ F τ (Z l) + ∑ k, (g (Z k) - g (Z l))).vectorField
-          (fun _ ↦ ()) τ (X τ)) := by
+    have hfun : (fun τ ↦ S.vectorField τ (X τ l)) = fun τ ↦
+        P ((ContinuousSystem.autonomousTV fun τ (Z : ι → κ → ℝ) l ↦
+          F τ (Z l) + ∑ k, (g (Z k) - g (Z l))).vectorField τ (X τ)) := by
       funext τ
+      simp only [S, ContinuousSystem.vectorField_autonomousTV]
       exact (hfield τ (X τ) l).symm
     rw [hfun]
     refine ⟨⟨P.integrable_comp hint.1, P.integrable_comp hint.2⟩, ?_⟩
     rw [P.intervalIntegral_comp_comm hint, ← heq]
     rfl
   -- the virtual system has Jacobian `J_F - n J_g`
-  have hJac : ∀ τ z, HasJacobianAt (S.vectorField (fun _ ↦ ()) τ)
+  have hJac : ∀ τ z, HasJacobianAt (S.vectorField τ)
       (JF τ z - (Fintype.card ι : ℝ) • Jg z) z := by
     intro τ z
+    simp only [S, ContinuousSystem.vectorField_autonomousTV]
     refine (((hF τ z).sub ((hg z).const_smul (Fintype.card ι : ℝ))).add_const _).congr_fderiv ?_
     ext v : 1
     simp [sub_mulVec, smul_mulVec]
-  have hc := ContinuousSystem.IsContractingOn.of_logNorm (s := S) (u := fun _ ↦ ())
+  have hc := ContinuousSystem.IsContractingOn.of_logNorm (s := S)
     (J := fun τ z ↦ JF τ z - (Fintype.card ι : ℝ) • Jg z) N isOpen_univ convex_univ
     (.of_forall fun τ z _ ↦ hJac τ z) (.of_forall fun τ z _ ↦ hcond τ z)
   simpa using hc 0 T hT _ _ (hcomp i) (hcomp j) (fun _ _ ↦ mem_univ _) (fun _ _ ↦ mem_univ _) t ht

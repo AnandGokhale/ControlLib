@@ -181,7 +181,7 @@ Reference: Hespanha, *Linear Systems Theory* (2nd ed.), Theorem 5.2. -/
   (statement := /-- Let $I$ be an interval on which $A$ and $t \mapsto B(t)\,u(t)$ are locally
     integrable, and let $t_0 \in I$.  Then the forced response (\cref{def:forcedResponse}) from any
     state $x_0$ at time $t_0$ is a trajectory of $\dot x = A(t)x + B(t)u(t)$ on $I$
-    (\cref{def:continuousLTV-isTrajectoryOn}).
+    (\cref{def:continuousLTV-forcedBy}).
 
     Reference: Hespanha, \emph{Linear Systems Theory} (2nd ed.), Theorem 5.2. -/)
   (proof := /-- By the semigroup property (\cref{thm:continuousLTV-stateTransition-comp}),
@@ -196,7 +196,7 @@ Reference: Hespanha, *Linear Systems Theory* (2nd ed.), Theorem 5.2. -/
 theorem isTrajectoryOn_forcedResponse (s : ContinuousLTV E U Y) {I : Set ℝ} (hI : I.OrdConnected)
     (hA : LocallyIntegrableOn s.A I) {u : ℝ → U}
     (hBu : LocallyIntegrableOn (fun t => s.B t (u t)) I) {t₀ : ℝ} (ht₀ : t₀ ∈ I) (x₀ : E) :
-    s.IsTrajectoryOn u (s.forcedResponse u t₀ x₀) I := by
+    (s.forcedBy u).IsTrajectoryOn (s.forcedResponse u t₀ x₀) I := by
   set g : ℝ → E := fun t => s.B t (u t)
   set w : ℝ → E := fun t => x₀ + ∫ τ in t₀..t, s.stateTransition t₀ τ (g τ)
   have hΦg : ∀ z ∈ I, IntervalIntegrable (fun τ => s.stateTransition t₀ τ (g τ)) volume t₀ z :=
@@ -230,8 +230,9 @@ theorem isTrajectoryOn_forcedResponse (s : ContinuousLTV E U Y) {I : Set ℝ} (h
     (absolutelyContinuousOnInterval_of_sub_eq_integral hw_int hw_sub)).congr
       fun t ht => (hx t (hsub ht)).symm
   have hf : IntervalIntegrable
-      (fun τ => s.vectorField u τ (s.forcedResponse u t₀ x₀ τ)) volume a b :=
-    ((hA.intervalIntegrable hI ha hb).clm_apply_continuousOn hx_ac.continuousOn).add
+      (fun τ => (s.forcedBy u).vectorField τ (s.forcedResponse u t₀ x₀ τ)) volume a b := by
+    simp only [vectorField_apply]
+    exact ((hA.intervalIntegrable hI ha hb).clm_apply_continuousOn hx_ac.continuousOn).add
       (hBu.intervalIntegrable hI ha hb)
   -- the product rule, at almost every time
   refine ⟨hf, (hx_ac.integral_eq_sub_of_ae_hasDerivAt hab hf ?_).symm⟩
@@ -250,14 +251,15 @@ of the interval.  Nothing is asked of `B` and `u`. -/
 @[blueprint "thm:continuousLTV-isTrajectoryOn-eqOn"
   (title := "Uniqueness of the trajectories of a linear system")
   (statement := /-- Let $A$ be locally integrable on an interval $I$, and let $x$ and $y$ be
-    trajectories of $\dot x = A(t)x + B(t)u(t)$ on $I$ (\cref{def:continuousLTV-isTrajectoryOn})
+    trajectories of $\dot x = A(t)x + B(t)u(t)$ on $I$ (\cref{def:continuousLTV-forcedBy})
     with $x(t_0) = y(t_0)$ for some $t_0 \in I$.  Then $x = y$ on $I$. -/)
   (proof := /-- The field along $x$ and $y$ differs by at most $\|A(t)\|\,\|x(t) - y(t)\|$, and
     $\|A\|$ is integrable between $t_0$ and $t$: apply uniqueness of integral solutions in both
     directions of time, through \cref{lem:continuousSystem-isTrajectoryOn-isIntegralSolution}. -/)]
 theorem IsTrajectoryOn.eqOn {s : ContinuousLTV E U Y} {I : Set ℝ} (hI : I.OrdConnected)
-    (hA : LocallyIntegrableOn s.A I) {u : ℝ → U} {x y : ℝ → E} (hx : s.IsTrajectoryOn u x I)
-    (hy : s.IsTrajectoryOn u y I) {t₀ : ℝ} (ht₀ : t₀ ∈ I) (h : x t₀ = y t₀) : EqOn x y I :=
+    (hA : LocallyIntegrableOn s.A I) {u : ℝ → U} {x y : ℝ → E}
+    (hx : (s.forcedBy u).IsTrajectoryOn x I) (hy : (s.forcedBy u).IsTrajectoryOn y I) {t₀ : ℝ}
+    (ht₀ : t₀ ∈ I) (h : x t₀ = y t₀) : EqOn x y I :=
   fun t ht => (hx.isIntegralSolution (hI.uIcc_subset ht₀ ht)).eqOn_of_norm_sub_le
     (hA.intervalIntegrable hI ht₀ ht).norm (h ▸ hy.isIntegralSolution (hI.uIcc_subset ht₀ ht))
     (fun r _ => by simpa [← map_sub] using (s.A r).le_opNorm (x r - y r)) right_mem_uIcc
@@ -269,14 +271,14 @@ is locally integrable and there is a trajectory. -/
   (latexEnv := "lemma")
   (statement := /-- Let $A$ be locally integrable on an interval $I$ and let
     $\dot x = A(t)x + B(t)u(t)$ have a trajectory on $I$
-    (\cref{def:continuousLTV-isTrajectoryOn}).  Then $t \mapsto B(t)\,u(t)$ is integrable between
+    (\cref{def:continuousLTV-forcedBy}).  Then $t \mapsto B(t)\,u(t)$ is integrable between
     any two times of $I$. -/)
   (proof := /-- It is the difference of the field along $x$, integrable by definition, and $A x$,
     integrable because $x$ is continuous
     (\cref{lem:intervalIntegrable-clm-apply-continuousOn}). -/)]
 lemma IsTrajectoryOn.intervalIntegrable_input {s : ContinuousLTV E U Y} {I : Set ℝ}
     (hI : I.OrdConnected) (hA : LocallyIntegrableOn s.A I) {u : ℝ → U} {x : ℝ → E}
-    (hx : s.IsTrajectoryOn u x I) {a b : ℝ} (ha : a ∈ I) (hb : b ∈ I) :
+    (hx : (s.forcedBy u).IsTrajectoryOn x I) {a b : ℝ} (ha : a ∈ I) (hb : b ∈ I) :
     IntervalIntegrable (fun t => s.B t (u t)) volume a b := by
   have hJ := hI.uIcc_subset ha hb
   simpa using (hx.isIntegralSolution hJ b right_mem_uIcc).1.sub
@@ -289,7 +291,7 @@ Reference: Hespanha, *Linear Systems Theory* (2nd ed.), Theorem 5.2. -/
 @[blueprint "thm:eq-forcedResponse-of-isTrajectoryOn"
   (title := "Trajectories are forced responses")
   (statement := /-- Let $A$ be locally integrable on an interval $I$, let $x$ be a trajectory of
-    $\dot x = A(t)x + B(t)u(t)$ on $I$ (\cref{def:continuousLTV-isTrajectoryOn}) and $t_0 \in I$.
+    $\dot x = A(t)x + B(t)u(t)$ on $I$ (\cref{def:continuousLTV-forcedBy}) and $t_0 \in I$.
     Then $x$ is the forced response (\cref{def:forcedResponse}) from $x(t_0)$ at time $t_0$, on all
     of $I$.
 
@@ -300,7 +302,7 @@ Reference: Hespanha, *Linear Systems Theory* (2nd ed.), Theorem 5.2. -/
     (\cref{thm:continuousLTV-isTrajectoryOn-eqOn}). -/)]
 theorem eq_forcedResponse_of_isTrajectoryOn (s : ContinuousLTV E U Y) {I : Set ℝ}
     (hI : I.OrdConnected) (hA : LocallyIntegrableOn s.A I) {u : ℝ → U} {x : ℝ → E}
-    (hx : s.IsTrajectoryOn u x I) {t₀ t : ℝ} (ht₀ : t₀ ∈ I) (ht : t ∈ I) :
+    (hx : (s.forcedBy u).IsTrajectoryOn x I) {t₀ t : ℝ} (ht₀ : t₀ ∈ I) (ht : t ∈ I) :
     x t = s.forcedResponse u t₀ (x t₀) t := by
   have hJ := hI.uIcc_subset ht₀ ht
   have hBu := IsTrajectoryOn.intervalIntegrable_input hI hA hx ht₀ ht
@@ -318,24 +320,24 @@ Reference: Hespanha, *Linear Systems Theory* (2nd ed.), Theorem 5.1. -/
   (title := "The homogeneous response is a trajectory")
   (statement := /-- Let $A$ be locally integrable on an interval $I$ and $t_0 \in I$.  Then the
     homogeneous response $t \mapsto \Phi(t, t_0)\,x_0$ from any state $x_0$ is a trajectory on $I$
-    (\cref{def:continuousLTV-isTrajectoryOn}) under zero input.
+    (\cref{def:continuousLTV-forcedBy}) under zero input.
 
     Reference: Hespanha, \emph{Linear Systems Theory} (2nd ed.), Theorem 5.1. -/)
   (proof := /-- \cref{thm:isTrajectoryOn-forcedResponse} with $u = 0$. -/)]
 theorem isTrajectoryOn_homogeneousResponse (s : ContinuousLTV E U Y) {I : Set ℝ}
     (hI : I.OrdConnected) (hA : LocallyIntegrableOn s.A I) {t₀ : ℝ} (ht₀ : t₀ ∈ I) (x₀ : E) :
-    s.IsTrajectoryOn 0 (fun t => s.stateTransition t t₀ x₀) I := by
+    (s.forcedBy 0).IsTrajectoryOn (fun t => s.stateTransition t t₀ x₀) I := by
   simpa only [← forcedResponse_zero] using s.isTrajectoryOn_forcedResponse hI hA (u := 0)
     (by simpa using locallyIntegrableOn_const 0) ht₀ x₀
 
-/-- **Every trajectory of the unforced system is the homogeneous response** `Φ(t, t₀) x(t₀)` from
-its value at any one time, before and after that time.
+/-- **Every trajectory under zero input is the homogeneous response** `Φ(t, t₀) x(t₀)` from its
+value at any one time, before and after that time.
 
 Reference: Hespanha, *Linear Systems Theory* (2nd ed.), Theorem 5.1. -/
 @[blueprint "thm:eq-homogeneousResponse-of-isTrajectoryOn"
-  (title := "Trajectories of the unforced system are homogeneous responses")
+  (title := "Trajectories under zero input are homogeneous responses")
   (statement := /-- Let $A$ be locally integrable on an interval $I$ and let $x$ be a trajectory on
-    $I$ under zero input (\cref{def:continuousLTV-isTrajectoryOn}).  Then
+    $I$ under zero input (\cref{def:continuousLTV-forcedBy}).  Then
     $x(t) = \Phi(t, t_0)\,x(t_0)$ for all $t_0, t \in I$
     (\cref{def:continuousLTV-stateTransition}).
 
@@ -343,7 +345,7 @@ Reference: Hespanha, *Linear Systems Theory* (2nd ed.), Theorem 5.1. -/
   (proof := /-- \cref{thm:eq-forcedResponse-of-isTrajectoryOn} with $u = 0$. -/)]
 theorem eq_homogeneousResponse_of_isTrajectoryOn (s : ContinuousLTV E U Y) {I : Set ℝ}
     (hI : I.OrdConnected) (hA : LocallyIntegrableOn s.A I) {x : ℝ → E}
-    (hx : s.IsTrajectoryOn 0 x I) {t₀ t : ℝ} (ht₀ : t₀ ∈ I) (ht : t ∈ I) :
+    (hx : (s.forcedBy 0).IsTrajectoryOn x I) {t₀ t : ℝ} (ht₀ : t₀ ∈ I) (ht : t ∈ I) :
     x t = s.stateTransition t t₀ (x t₀) := by
   rw [s.eq_forcedResponse_of_isTrajectoryOn hI hA hx ht₀ ht, forcedResponse_zero]
 
@@ -354,7 +356,7 @@ theorem eq_homogeneousResponse_of_isTrajectoryOn (s : ContinuousLTV E U Y) {I : 
 @[blueprint "thm:continuousLTV-isForwardCompleteOn"
   (title := "Linear systems are forward complete")
   (statement := /-- If $A$ and $t \mapsto B(t)\,u(t)$ are locally integrable on $[t_0, \infty)$, the
-    system of \cref{def:continuousLTV-toContinuousSystem} is forward complete under $u$ from every
+    LTV system forced by $u$ (\cref{def:continuousLTV-forcedBy}) is forward complete from every
     set of states at time $t_0$ (\cref{def:continuousSystem-isForwardCompleteOn}). -/)
   (proof := /-- A trajectory on $[t_0, t_1]$ is the forced response from its initial state
     (\cref{thm:eq-forcedResponse-of-isTrajectoryOn}), which is a trajectory on $[t_0, \infty)$
@@ -362,7 +364,7 @@ theorem eq_homogeneousResponse_of_isTrajectoryOn (s : ContinuousLTV E U Y) {I : 
 theorem isForwardCompleteOn (s : ContinuousLTV E U Y) {u : ℝ → U} {t₀ : ℝ}
     (hA : LocallyIntegrableOn s.A (Ici t₀))
     (hBu : LocallyIntegrableOn (fun t => s.B t (u t)) (Ici t₀)) (S : Set E) :
-    s.toContinuousSystem.IsForwardCompleteOn u t₀ S := fun _ x h_le hx _ =>
+    (s.forcedBy u).IsForwardCompleteOn t₀ S := fun _ x h_le hx _ =>
   ⟨s.forcedResponse u t₀ (x t₀),
     s.isTrajectoryOn_forcedResponse ordConnected_Ici hA hBu self_mem_Ici (x t₀),
     fun _ ht => (s.eq_forcedResponse_of_isTrajectoryOn ordConnected_Icc
@@ -371,26 +373,26 @@ theorem isForwardCompleteOn (s : ContinuousLTV E U Y) {u : ℝ → U} {t₀ : �
 /-- **A linear system has unique solutions** under every input, for `A` locally integrable. -/
 @[blueprint "thm:continuousLTV-hasUniqueSolutions"
   (title := "Linear systems have unique solutions")
-  (statement := /-- If $A$ is locally integrable, the system of
-    \cref{def:continuousLTV-toContinuousSystem} has unique solutions
-    (\cref{def:continuousSystem-hasUniqueSolutions}) under every input. -/)
+  (statement := /-- If $A$ is locally integrable, the LTV system forced by any input
+    (\cref{def:continuousLTV-forcedBy}) has unique solutions
+    (\cref{def:continuousSystem-hasUniqueSolutions}). -/)
   (proof := /-- \cref{thm:continuousLTV-isTrajectoryOn-eqOn} on the segment $[t_0, t_1]$. -/)]
 theorem hasUniqueSolutions (s : ContinuousLTV E U Y) (hA : LocallyIntegrable s.A) (u : ℝ → U) :
-    s.toContinuousSystem.HasUniqueSolutions u := fun _ _ _ _ hx hy _ _ h₀ _ ht =>
+    (s.forcedBy u).HasUniqueSolutions := fun _ _ _ _ hx hy _ _ h₀ _ ht =>
   IsTrajectoryOn.eqOn ordConnected_Icc (hA.locallyIntegrableOn _) hx hy
     (left_mem_Icc.2 (ht.1.trans ht.2)) h₀ ht
 
 /-- **The state transition map of a linear system is its state transition operator**: under zero
-input, the general state transition map `φ(t; t₀, x₀)` of `s`
-(`ContinuousSystem.stateTransitionMap`) is `Φ(t, t₀) x₀`, for `t ≥ t₀`.
+input, the general state transition map `φ(t; t₀, x₀)` (`ContinuousSystem.stateTransitionMap` of
+`s.forcedBy 0`) is `Φ(t, t₀) x₀`, for `t ≥ t₀`.
 
 The general theory of continuous-time systems therefore applies to linear systems with no
 translation layer. -/
 @[blueprint "thm:continuousLTV-stateTransitionMap-zero"
   (title := "The state transition map of a linear system")
-  (statement := /-- If $A$ is locally integrable, then under zero input the state transition map
-    (\cref{def:continuousSystem-stateTransitionMap}) of the system of
-    \cref{def:continuousLTV-toContinuousSystem} is
+  (statement := /-- If $A$ is locally integrable, then the state transition map
+    (\cref{def:continuousSystem-stateTransitionMap}) of the LTV system forced by the zero input
+    (\cref{def:continuousLTV-forcedBy}) is
     \[
       \varphi(t; t_0, x_0) = \Phi(t, t_0)\,x_0, \qquad t \ge t_0,
     \]
@@ -401,7 +403,7 @@ translation layer. -/
     map (\cref{lem:continuousSystem-eq-stateTransitionMap}). -/)]
 theorem stateTransitionMap_zero (s : ContinuousLTV E U Y) (hA : LocallyIntegrable s.A)
     {t₀ t : ℝ} (ht : t₀ ≤ t) (x₀ : E) :
-    s.toContinuousSystem.stateTransitionMap 0 t t₀ x₀ = s.stateTransition t t₀ x₀ := by
+    (s.forcedBy 0).stateTransitionMap t t₀ x₀ = s.stateTransition t t₀ x₀ := by
   have h := ContinuousSystem.eq_stateTransitionMap (s.hasUniqueSolutions hA 0)
     (s.isTrajectoryOn_homogeneousResponse ordConnected_Icc (hA.locallyIntegrableOn _)
       (left_mem_Icc.2 ht) x₀) t ⟨ht, le_rfl⟩

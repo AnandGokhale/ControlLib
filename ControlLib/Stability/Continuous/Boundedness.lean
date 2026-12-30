@@ -71,9 +71,7 @@ open Set Filter Topology Metric
 
 namespace ContinuousSystem
 
-universe u
-
-variable {Y : Type u} {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
   [FiniteDimensional ℝ E]
 
 /-- An **ultimate bound Lyapunov function**: `V` is locally Lipschitz and differentiable on the
@@ -98,7 +96,7 @@ boundedness theorem. -/
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), the hypotheses of the ultimate
     boundedness theorem. -/)]
-structure IsUltimateBoundLyapunovFunction (s : ContinuousSystem E Unit Y) (V : ℝ → E → ℝ)
+structure IsUltimateBoundLyapunovFunction (s : ContinuousSystem E Unit) (V : ℝ → E → ℝ)
     (x_c : E) {r b₁ b₂ : ℝ} (α₁ : ClassK r b₁) (α₂ : ClassK r b₂) (W₃ : E → ℝ) (μ : ℝ) :
     Prop where
   /-- `V` is differentiable on the ball. -/
@@ -112,7 +110,7 @@ structure IsUltimateBoundLyapunovFunction (s : ContinuousSystem E Unit Y) (V : �
     α₁.toFun ‖y - x_c‖ ≤ V t y ∧ V t y ≤ α₂.toFun ‖y - x_c‖
   /-- `V̇ ≤ -W₃` outside the `μ`-ball. -/
   decrease : ∀ t : ℝ, 0 ≤ t → ∀ y : E, μ ≤ ‖y - x_c‖ → ‖y - x_c‖ < r →
-    s.lieDerivative V t y () ≤ -W₃ y
+    s.lieDerivative V t y ≤ -W₃ y
 
 /-- A **global ultimate bound Lyapunov function**: the conditions of
 `IsUltimateBoundLyapunovFunction` on all of `E`, with `α₁, α₂` of class `K∞`.
@@ -127,7 +125,7 @@ global case. -/
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), the ultimate boundedness
     theorem, global case. -/)]
-structure IsGlobalUltimateBoundLyapunovFunction (s : ContinuousSystem E Unit Y) (V : ℝ → E → ℝ)
+structure IsGlobalUltimateBoundLyapunovFunction (s : ContinuousSystem E Unit) (V : ℝ → E → ℝ)
     (x_c : E) (α₁ α₂ : ClassKInfty) (W₃ : E → ℝ) (μ : ℝ) : Prop where
   /-- `V` is differentiable. -/
   differentiableAt : ∀ t : ℝ, 0 ≤ t → ∀ y : E, DifferentiableAt ℝ (Function.uncurry V) (t, y)
@@ -138,7 +136,7 @@ structure IsGlobalUltimateBoundLyapunovFunction (s : ContinuousSystem E Unit Y) 
   sandwich : ∀ t : ℝ, 0 ≤ t → ∀ y : E,
     α₁.toFun ‖y - x_c‖ ≤ V t y ∧ V t y ≤ α₂.toFun ‖y - x_c‖
   /-- `V̇ ≤ -W₃` outside the `μ`-ball. -/
-  decrease : ∀ t : ℝ, 0 ≤ t → ∀ y : E, μ ≤ ‖y - x_c‖ → s.lieDerivative V t y () ≤ -W₃ y
+  decrease : ∀ t : ℝ, 0 ≤ t → ∀ y : E, μ ≤ ‖y - x_c‖ → s.lieDerivative V t y ≤ -W₃ y
 
 omit [CompleteSpace E] [FiniteDimensional ℝ E] in
 /-- A global ultimate bound Lyapunov function is an ultimate bound Lyapunov function on every
@@ -152,7 +150,7 @@ ball, for the restrictions of `α₁, α₂` to `[0, R)`. -/
     (\cref{def:continuousSystem-isUltimateBoundLyapunovFunction}) on the $R$-ball, with the
     restrictions of $\alpha_1, \alpha_2$ to $[0, R)$. -/)]
 protected theorem IsGlobalUltimateBoundLyapunovFunction.restrict
-    {s : ContinuousSystem E Unit Y} {V : ℝ → E → ℝ} {x_c : E} {α₁ α₂ : ClassKInfty} {W₃ : E → ℝ}
+    {s : ContinuousSystem E Unit} {V : ℝ → E → ℝ} {x_c : E} {α₁ α₂ : ClassKInfty} {W₃ : E → ℝ}
     {μ : ℝ} (hV : s.IsGlobalUltimateBoundLyapunovFunction V x_c α₁ α₂ W₃ μ) {R : ℝ} (hR : 0 < R) :
     s.IsUltimateBoundLyapunovFunction V x_c (α₁.toClassK hR) (α₂.toClassK hR) W₃ μ where
   differentiableAt := fun t ht y _ => hV.differentiableAt t ht y
@@ -216,10 +214,10 @@ theorem exists_classKL_ultimateBound_of_lyapunov [Nontrivial E] {x_c : E} {r b�
     (hW₃ : IsPositiveDefiniteOn W₃ x_c (closedBall x_c r))
     (hc_pos : 0 < c) (hcr : c < r) (hc : α₂.toFun c < b₁) :
     ∃ β : ClassKL c, (∀ ρ ∈ Ico 0 c, ∀ θ : ℝ, 0 ≤ θ → β.toFun ρ θ ≤ α₁.invFun (α₂.toFun ρ)) ∧
-      ∀ {Y : Type u} {s : ContinuousSystem E Unit Y} {V : ℝ → E → ℝ} {μ : ℝ},
+      ∀ {s : ContinuousSystem E Unit} {V : ℝ → E → ℝ} {μ : ℝ},
         s.IsUltimateBoundLyapunovFunction V x_c α₁ α₂ W₃ μ → 0 ≤ μ → μ < c →
         ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-          s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → ‖x t₀ - x_c‖ < c →
+          s.IsTrajectoryOn x (Icc t₀ t₁) → ‖x t₀ - x_c‖ < c →
             ∀ t ∈ Icc t₀ t₁,
               ‖x t - x_c‖ ≤ max (β.toFun ‖x t₀ - x_c‖ (t - t₀)) (α₁.invFun (α₂.toFun μ)) := by
   -- Step 1. The level `d = α₂(c) < b₁`, and `α₃ ≤ W₃` on the ball.
@@ -243,7 +241,7 @@ theorem exists_classKL_ultimateBound_of_lyapunov [Nontrivial E] {x_c : E} {r b�
     rw [hβ_eq]
     exact (α₁.inv_mono_iff ⟨hσ_mem.1, hσ_mem.2.trans hc⟩ ⟨hy.1, hy.2.trans hc⟩).mpr
       ((σ.anti_s_mono hy (mem_Ici.mpr le_rfl) (mem_Ici.mpr hθ) hθ).trans (hσ_zero _ hy))
-  refine ⟨β, hβ_le, fun {Y s V μ} ⟨hV, hV_lip, hV_bd, hlie⟩ hμ hμc t₀ ht₀ t₁ x hx h_init t ht => ?_⟩
+  refine ⟨β, hβ_le, fun {s V μ} ⟨hV, hV_lip, hV_bd, hlie⟩ hμ hμc t₀ ht₀ t₁ x hx h_init t ht => ?_⟩
   -- The ultimate level `η = α₂(μ) < d`.
   have hμ_mem : μ ∈ Ico 0 r := ⟨hμ, hμc.trans hcr⟩
   set η := α₂.toFun μ
@@ -254,12 +252,12 @@ theorem exists_classKL_ultimateBound_of_lyapunov [Nontrivial E] {x_c : E} {r b�
       (α₂.strict_mono_iff hμ_mem ⟨norm_nonneg _, hy⟩).mp (hηV.trans_le (hV_bd τ hτ y hy).2)
   -- ... where `V̇ ≤ -W₃(y) ≤ 0` ...
   have h_nonpos : ∀ τ : ℝ, 0 ≤ τ → ∀ y : E, ‖y - x_c‖ < r → η < V τ y →
-      s.lieDerivative V τ y () ≤ 0 := fun τ hτ y hy hηV => by
+      s.lieDerivative V τ y ≤ 0 := fun τ hτ y hy hηV => by
     linarith [hlie τ hτ y (h_far τ hτ y hy hηV).le hy,
       hW₃.nonneg (mem_closedBall_iff_norm.mpr hy.le)]
   -- ... and `V̇ ≤ -W₃(y) ≤ -α₃(‖y - x_c‖) ≤ -α₃(α₂⁻¹(V)) = -α(V)`.
   have h_decay : ∀ τ : ℝ, 0 ≤ τ → ∀ y : E, ‖y - x_c‖ < r → η < V τ y →
-      s.lieDerivative V τ y () ≤ -α.toFun (V τ y) := fun τ hτ y hy hηV => by
+      s.lieDerivative V τ y ≤ -α.toFun (V τ y) := fun τ hτ y hy hηV => by
     have hy_mem : ‖y - x_c‖ ∈ Ico 0 r := ⟨norm_nonneg _, hy⟩
     have hV_up := (hV_bd τ hτ y hy).2
     -- `α(V) = α₃(α₂⁻¹(V)) ≤ α₃(‖y - x_c‖)`.
@@ -346,7 +344,7 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), the ultimate boundedness theor
   (proof := /-- The estimate of
     \cref{thm:continuousSystem-exists-classKL-ultimateBound-of-lyapunov}, and
     \cref{lem:continuousSystem-uniformlyBounded-of-classKL-bound}. -/)]
-theorem uniformlyBounded_of_lyapunov [Nontrivial E] {s : ContinuousSystem E Unit Y}
+theorem uniformlyBounded_of_lyapunov [Nontrivial E] {s : ContinuousSystem E Unit}
     {V : ℝ → E → ℝ} {x_c : E} {r b₁ b₂ μ c : ℝ} (α₁ : ClassK r b₁) (α₂ : ClassK r b₂)
     {W₃ : E → ℝ} (hV : s.IsUltimateBoundLyapunovFunction V x_c α₁ α₂ W₃ μ)
     (hW₃ : IsPositiveDefiniteOn W₃ x_c (closedBall x_c r))
@@ -378,12 +376,12 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), the ultimate boundedness theor
     \cref{thm:continuousSystem-exists-classKL-ultimateBound-of-lyapunov}, and
     \cref{lem:continuousSystem-uniformlyUltimatelyBounded-of-classKL-bound}
     with $b = \alpha_1^{-1}(\alpha_2(\mu)) > 0$. -/)]
-theorem uniformlyUltimatelyBounded_of_lyapunov [Nontrivial E] {s : ContinuousSystem E Unit Y}
+theorem uniformlyUltimatelyBounded_of_lyapunov [Nontrivial E] {s : ContinuousSystem E Unit}
     {V : ℝ → E → ℝ} {x_c : E} {r b₁ b₂ μ c : ℝ} (α₁ : ClassK r b₁) (α₂ : ClassK r b₂)
     {W₃ : E → ℝ} (hV : s.IsUltimateBoundLyapunovFunction V x_c α₁ α₂ W₃ μ)
     (hW₃ : IsPositiveDefiniteOn W₃ x_c (closedBall x_c r))
     (hμ : 0 < μ) (hμc : μ < c) (hcr : c < r) (hc : α₂.toFun c < b₁)
-    (h_complete : ∀ t₀ : ℝ, 0 ≤ t₀ → s.IsForwardCompleteOn (fun _ => ()) t₀ (ball x_c c)) :
+    (h_complete : ∀ t₀ : ℝ, 0 ≤ t₀ → s.IsForwardCompleteOn t₀ (ball x_c c)) :
     s.UniformlyUltimatelyBounded x_c (α₁.invFun (α₂.toFun μ)) := by
   have hμ_mem : μ ∈ Ico 0 r := ⟨hμ.le, hμc.trans hcr⟩
   obtain ⟨β, -, hβ⟩ := exists_classKL_ultimateBound_of_lyapunov α₁ α₂ hW₃ (hμ.trans hμc) hcr hc
@@ -445,20 +443,20 @@ global case. -/
 theorem exists_classKLGlobal_ultimateBound_of_lyapunov [Nontrivial E] {x_c : E}
     (α₁ α₂ : ClassKInfty) {W₃ : E → ℝ} (hW₃ : IsPositiveDefiniteOn W₃ x_c univ) :
     ∃ β : ClassKLGlobal,
-      ∀ {Y : Type u} {s : ContinuousSystem E Unit Y} {V : ℝ → E → ℝ} {μ : ℝ},
+      ∀ {s : ContinuousSystem E Unit} {V : ℝ → E → ℝ} {μ : ℝ},
         s.IsGlobalUltimateBoundLyapunovFunction V x_c α₁ α₂ W₃ μ → 0 ≤ μ →
         ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-          s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) →
+          s.IsTrajectoryOn x (Icc t₀ t₁) →
             ∀ t ∈ Icc t₀ t₁,
               ‖x t - x_c‖ ≤ max (β.toFun ‖x t₀ - x_c‖ (t - t₀)) (α₁.invFun (α₂.toFun μ)) := by
   -- Step 1. The local theorem from the ball of radius `k + 1`, for each `k : ℕ`, read through the
   -- class `K∞` functions.
   have h_local : ∀ k : ℕ, ∃ β : ClassKL (k + 1),
       (∀ ρ ∈ Ico 0 ((k : ℝ) + 1), ∀ θ : ℝ, 0 ≤ θ → β.toFun ρ θ ≤ α₁.invFun (α₂.toFun ρ)) ∧
-      ∀ {Y : Type u} {s : ContinuousSystem E Unit Y} {V : ℝ → E → ℝ} {μ : ℝ},
+      ∀ {s : ContinuousSystem E Unit} {V : ℝ → E → ℝ} {μ : ℝ},
         s.IsGlobalUltimateBoundLyapunovFunction V x_c α₁ α₂ W₃ μ → 0 ≤ μ → μ < k + 1 →
         ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-          s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → ‖x t₀ - x_c‖ < k + 1 →
+          s.IsTrajectoryOn x (Icc t₀ t₁) → ‖x t₀ - x_c‖ < k + 1 →
             ∀ t ∈ Icc t₀ t₁,
               ‖x t - x_c‖ ≤ max (β.toFun ‖x t₀ - x_c‖ (t - t₀)) (α₁.invFun (α₂.toFun μ)) := by
     intro k
@@ -482,7 +480,7 @@ theorem exists_classKLGlobal_ultimateBound_of_lyapunov [Nontrivial E] {x_c : E}
       α₁.toClassK_invFun hR_pos
         ⟨α₂.maps_to hρ.1, (α₂.strict_mono.monotoneOn hρ.1 hc_pos.le hρ.2).trans_lt h_α₂c⟩
     refine ⟨β, fun ρ hρ θ hθ => ?_,
-      fun {Y s V μ} hV hμ hμc t₀ ht₀ t₁ x hx h_init t ht => ?_⟩
+      fun {s V μ} hV hμ hμc t₀ ht₀ t₁ x hx h_init t ht => ?_⟩
     · have h : β.toFun ρ θ ≤ (α₁.toClassK hR_pos).invFun (α₂.toFun ρ) := hβ_le ρ hρ θ hθ
       rwa [h_inv ρ (Ico_subset_Icc_self hρ)] at h
     · have h : ‖x t - x_c‖ ≤ max (β.toFun ‖x t₀ - x_c‖ (t - t₀))
@@ -518,7 +516,7 @@ theorem exists_classKLGlobal_ultimateBound_of_lyapunov [Nontrivial E] {x_c : E}
   let α : ClassKInfty := α₁.symm.comp α₂
   obtain ⟨B, hB_zero, hB_pos⟩ :=
     ClassKLGlobal.exists_ge_min_of_decay α U hU_pos hU_anti hU_tendsto hU_mono
-  refine ⟨B, fun {Y s V μ} hV hμ t₀ ht₀ t₁ x hx t ht => ?_⟩
+  refine ⟨B, fun {s V μ} hV hμ t₀ ht₀ t₁ x hx t ht => ?_⟩
   set r₀ := ‖x t₀ - x_c‖
   set b := α₁.invFun (α₂.toFun μ)
   rcases le_or_gt ‖x t - x_c‖ b with h_in | h_out
@@ -568,7 +566,7 @@ global case. -/
   (proof := /-- The estimate of
     \cref{thm:continuousSystem-exists-classKLGlobal-ultimateBound-of-lyapunov}, and
     \cref{lem:continuousSystem-globallyUniformlyBounded-of-classKL-bound}. -/)]
-theorem globallyUniformlyBounded_of_lyapunov [Nontrivial E] {s : ContinuousSystem E Unit Y}
+theorem globallyUniformlyBounded_of_lyapunov [Nontrivial E] {s : ContinuousSystem E Unit}
     {V : ℝ → E → ℝ} {x_c : E} {μ : ℝ} (α₁ α₂ : ClassKInfty) {W₃ : E → ℝ}
     (hV : s.IsGlobalUltimateBoundLyapunovFunction V x_c α₁ α₂ W₃ μ)
     (hW₃ : IsPositiveDefiniteOn W₃ x_c univ)
@@ -598,11 +596,11 @@ global case. -/
     \cref{lem:continuousSystem-globallyUniformlyUltimatelyBounded-of-classKL-bound}
     with $b = \alpha_1^{-1}(\alpha_2(\mu)) > 0$. -/)]
 theorem globallyUniformlyUltimatelyBounded_of_lyapunov [Nontrivial E]
-    {s : ContinuousSystem E Unit Y} {V : ℝ → E → ℝ} {x_c : E} {μ : ℝ}
+    {s : ContinuousSystem E Unit} {V : ℝ → E → ℝ} {x_c : E} {μ : ℝ}
     (α₁ α₂ : ClassKInfty) {W₃ : E → ℝ}
     (hV : s.IsGlobalUltimateBoundLyapunovFunction V x_c α₁ α₂ W₃ μ)
     (hW₃ : IsPositiveDefiniteOn W₃ x_c univ)
-    (hμ : 0 < μ) (h_complete : ∀ t₀ : ℝ, 0 ≤ t₀ → s.IsForwardCompleteOn (fun _ => ()) t₀ univ) :
+    (hμ : 0 < μ) (h_complete : ∀ t₀ : ℝ, 0 ≤ t₀ → s.IsForwardCompleteOn t₀ univ) :
     s.GloballyUniformlyUltimatelyBounded x_c (α₁.invFun (α₂.toFun μ)) := by
   obtain ⟨β, hβ⟩ := exists_classKLGlobal_ultimateBound_of_lyapunov α₁ α₂ hW₃
   -- The ultimate bound `α₁⁻¹(α₂(μ))` is positive.

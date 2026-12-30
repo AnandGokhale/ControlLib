@@ -209,65 +209,65 @@ private lemma oneSidedLipschitz_neg_sign_mul_sqrt_abs_le :
 example : osL (fun x : ℝ => -Real.sign x * √|x|) ≤ 0 := by
   exact oneSidedLipschitz_neg_sign_mul_sqrt_abs_le
 
--- A system with the field `-sign(x) √|x|` is forward complete.
+-- The system `ẋ = -sign(x) √|x|` is forward complete.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 4.10(iv).
-example {U Y : Type*} {s : ContinuousSystem ℝ U Y} {u : ℝ → U}
-    (hs : ∀ t x, s.vectorField u t x = -Real.sign x * √|x|) :
-    s.IsForwardComplete u := by
+example :
+    (ContinuousSystem.autonomousTI fun x : ℝ => -Real.sign x * √|x|).IsForwardComplete := by
   set f : ℝ → ℝ := fun x => -Real.sign x * √|x|
   have hosL : osL f ≤ ((0 : ℝ) : EReal) := by
     rw [EReal.coe_zero]
     exact oneSidedLipschitz_neg_sign_mul_sqrt_abs_le
+  have hcont : ContinuousOn (Function.uncurry (ContinuousSystem.autonomousTI f).vectorField)
+      (Ici 0 ×ˢ univ) := by
+    simp only [Function.uncurry_def, ContinuousSystem.vectorField_autonomousTI]
+    exact (continuous_neg_sign_mul_sqrt_abs.comp continuous_snd).continuousOn
   intro t₀ t₁ x _ hx _
-  -- the autonomous system `ẋ = f(x)` has a trajectory on `[0, ∞)` from `x(t₀)`: `f` is
-  -- continuous with `osL f ≤ 0`
-  let s₀ : ContinuousSystem ℝ Unit Unit :=
-    ContinuousSystem.timeInvariant (fun x _ => f x) (fun _ _ => ())
+  -- the system has a trajectory on `[0, ∞)` from `x(t₀)`: `f` is continuous with `osL f ≤ 0`
   obtain ⟨y, hy, hy₀⟩ := ContinuousSystem.exists_isTrajectoryOn_Ici_of_oneSidedLipschitz_le
-    (s := s₀) (u := fun _ => ()) (continuous_neg_sign_mul_sqrt_abs.comp continuous_snd).continuousOn
-    (b := 0) continuousOn_const (fun _ _ => hosL) le_rfl (x t₀)
-  -- shifted to start at `t₀`, it is a trajectory of `s` on `[t₀, ∞)`
-  have hz : s.IsTrajectoryOn u (fun t => y (t + -t₀)) (Ici t₀) :=
-    (hy.comp_add_of_mapsTo (fun _ _ => rfl) (-t₀) fun t ht => by
-      simpa [sub_nonneg] using ht).congr_vectorField fun τ _ => (hs τ _).symm
+    hcont (b := 0) continuousOn_const
+    (fun _ _ => by rw [ContinuousSystem.vectorField_autonomousTI]; exact hosL) le_rfl (x t₀)
+  -- shifted to start at `t₀`, it is a trajectory on `[t₀, ∞)`
+  have hz : (ContinuousSystem.autonomousTI f).IsTrajectoryOn (fun t => y (t + -t₀)) (Ici t₀) :=
+    hy.comp_add_of_mapsTo (ContinuousSystem.isTimeInvariant_autonomousTI f) (-t₀) fun t ht => by
+      simpa [sub_nonneg] using ht
   -- by forward uniqueness (`osL ≤ 0`) it extends `x`
   refine ⟨_, hz, ContinuousSystem.IsTrajectoryOn.eqOn_of_oneSidedLipschitz_le
     (p := RegularPairing.ofNorm ℝ) (b := 0) continuousOn_const (fun r _ => ?_)
     (hz.mono Icc_subset_Ici_self) hx (by simp [hy₀])⟩
-  rw [RegularPairing.ofNorm_oneSidedLipschitz, show s.vectorField u r = f from funext (hs r)]
+  rw [RegularPairing.ofNorm_oneSidedLipschitz, ContinuousSystem.vectorField_autonomousTI]
   exact hosL
 
--- A system with the field `-sign(x) √|x|` has unique solutions forward in time.
+-- The system `ẋ = -sign(x) √|x|` has unique solutions forward in time.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 4.10(iv).
-example {U Y : Type*} {s : ContinuousSystem ℝ U Y} {u : ℝ → U}
-    (hs : ∀ t x, s.vectorField u t x = -Real.sign x * √|x|) :
-    s.HasUniqueSolutions u := by
+example :
+    (ContinuousSystem.autonomousTI fun x : ℝ => -Real.sign x * √|x|).HasUniqueSolutions := by
   -- `osL ≤ 0`: the system is infinitesimally nonexpansive
   refine ContinuousSystem.IsInfinitesimallyContractingOn.hasUniqueSolutions (c := 0)
     (Filter.Eventually.of_forall fun t => ?_)
-  rw [show s.vectorField u t = fun x : ℝ => -Real.sign x * √|x| from funext (hs t), neg_zero,
-    EReal.coe_zero]
+  rw [neg_zero, EReal.coe_zero, ContinuousSystem.vectorField_autonomousTI]
   exact oneSidedLipschitz_neg_sign_mul_sqrt_abs_le
 
--- The solutions from `1` and from `-1` at time `0` reach `0` at time `2` and stay there: two
--- distinct trajectories merge in finite time, so solutions are not unique backward in time.
+-- The solutions of `ẋ = -sign(x) √|x|` from `1` and from `-1` at time `0` reach `0` at time `2` and
+-- stay there: two distinct trajectories merge in finite time, so solutions are not unique backward
+-- in time.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 4.10(iv).
-example {U Y : Type*} {s : ContinuousSystem ℝ U Y} {u : ℝ → U}
-    (hs : ∀ t x, s.vectorField u t x = -Real.sign x * √|x|) :
-    s.IsTrajectoryOn u (fun t => if t ≤ 2 then (1 - t / 2) ^ 2 else 0) (Ici 0) ∧
-      s.IsTrajectoryOn u (fun t => if t ≤ 2 then -(1 - t / 2) ^ 2 else 0) (Ici 0) := by
+example :
+    (ContinuousSystem.autonomousTI fun x : ℝ => -Real.sign x * √|x|).IsTrajectoryOn
+        (fun t => if t ≤ 2 then (1 - t / 2) ^ 2 else 0) (Ici 0) ∧
+      (ContinuousSystem.autonomousTI fun x : ℝ => -Real.sign x * √|x|).IsTrajectoryOn
+        (fun t => if t ≤ 2 then -(1 - t / 2) ^ 2 else 0) (Ici 0) := by
   set f : ℝ → ℝ := fun x => -Real.sign x * √|x|
   -- a map `X` with `X'(t) = f(X(t))` at every `t` is a trajectory: integrate the derivative
   have htraj (X : ℝ → ℝ) (hX : ∀ t, HasDerivAt X (f (X t)) t) :
-      s.IsTrajectoryOn u X (Ici 0) := by
-    have hg : Continuous fun τ => s.vectorField u τ (X τ) := by
-      simp only [hs]
+      (ContinuousSystem.autonomousTI f).IsTrajectoryOn X (Ici 0) := by
+    have hg : Continuous fun τ => (ContinuousSystem.autonomousTI f).vectorField τ (X τ) := by
+      simp only [ContinuousSystem.vectorField_autonomousTI]
       exact continuous_neg_sign_mul_sqrt_abs.comp
         (continuous_iff_continuousAt.2 fun t => (hX t).continuousAt)
     intro a b _ _
     refine ⟨hg.intervalIntegrable a b, ?_⟩
     rw [intervalIntegral.integral_eq_sub_of_hasDerivAt (fun t _ => ?_) (hg.intervalIntegrable a b)]
-    rw [hs]
+    rw [ContinuousSystem.vectorField_autonomousTI]
     exact hX t
   -- the solution from `1`: `(1 - t/2)²` has derivative `-(1 - t/2) = f((1 - t/2)²)` for `t ≤ 2`
   set X : ℝ → ℝ := fun t => if t ≤ 2 then (1 - t / 2) ^ 2 else 0
@@ -355,32 +355,38 @@ example {a b : ℝ} (hb : 0 ≤ b) (p : RegularPairing ℝ) :
     p.oneSidedLipschitz univ (fun x => -a * x - b * x ^ 3) = ((-a : ℝ) : EReal) := by
   exact RegularPairing.oneSidedLipschitz_neg_mul_sub_mul_cube hb p
 
--- `a = b = 0`: the zero vector field is infinitesimally nonexpansive but not strictly
--- infinitesimally contracting.
+-- `a = b = 0`: the system `ẋ = 0` is infinitesimally nonexpansive but not strictly infinitesimally
+-- contracting.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 4.18.
-example {Y : Type*} {s : ContinuousSystem ℝ Unit Y}
-    (hF : ∀ t x, s.F t x () = 0) :
-    s.IsInfinitesimallyContractingOn (fun _ => ()) univ 0 ∧
-      ¬ s.IsStrictlyInfinitesimallyContractingOn (fun _ => ()) univ := by
-  refine ⟨ContinuousSystem.IsInfinitesimallyContractingOn.of_affine 0 (fun _ => 0)
-    (fun t x => by simp [hF]) ((logNorm_le_norm 0).trans (by simp)),
-    fun ⟨_, h⟩ => ?_⟩
+example :
+    (ContinuousSystem.autonomousTI fun _ : ℝ => (0 : ℝ)).IsInfinitesimallyContractingOn univ 0 ∧
+      ¬ (ContinuousSystem.autonomousTI fun _ : ℝ =>
+        (0 : ℝ)).IsStrictlyInfinitesimallyContractingOn univ := by
+  refine ⟨?_, fun ⟨_, h⟩ => ?_⟩
+  · -- the affine system `ẋ = 0 x + 0`
+    have h := ContinuousSystem.IsInfinitesimallyContractingOn.of_affine (c := 0)
+      (0 : ℝ →L[ℝ] ℝ) (fun _ => 0) ((logNorm_le_norm 0).trans (by simp))
+    simp only [_root_.zero_apply, add_zero] at h
+    -- its field does not depend on time
+    have hs : ContinuousSystem.autonomousTI (fun _ : ℝ => (0 : ℝ)) =
+        ContinuousSystem.autonomousTV fun _ _ => 0 :=
+      ContinuousSystem.eq_autonomousTV_iff.2 fun t x => by rw [ContinuousSystem.autonomousTI_F]
+    rw [hs]
+    exact h
   -- the pairing `⟦0 - 0; 1 - 0⟧` is `0`, not negative
   have := h 0 1 (mem_univ _) 0 (mem_univ _) one_ne_zero
   rw [RegularPairing.normPairing_eq_inner] at this
-  simp [hF] at this
+  simp at this
 
--- `q = 1`, `b = 0`: the identity map is nonexpansive but not strictly contracting.
+-- `q = 1`, `b = 0`: the system `x(k + 1) = x(k)` is nonexpansive but not strictly contracting.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 4.18.
-example {Y : Type*} {s : DiscreteSystem ℝ Unit Y}
-    (hF : ∀ k x, s.F k x () = x) :
-    s.IsContractingOn (fun _ => ()) univ 1 ∧ ¬ s.IsStrictlyContractingOn (fun _ => ()) univ := by
-  have hv (k : ℕ) : s.vectorField (fun _ => ()) k = id := funext (hF k)
-  refine ⟨fun k => ?_, fun h => ?_⟩
-  · rw [hv, _root_.lipschitzConstant_le_iff]
-    exact LipschitzWith.id.lipschitzOnWith
-  · -- `dist 1 0 < dist 1 0` is false
-    simpa [hF] using h 0 1 (mem_univ _) 0 (mem_univ _) one_ne_zero
+example :
+    (DiscreteSystem.autonomousTI fun x : ℝ => x).IsContractingOn univ 1 ∧
+      ¬ (DiscreteSystem.autonomousTI fun x : ℝ => x).IsStrictlyContractingOn univ := by
+  refine ⟨DiscreteSystem.isContractingOn_of_lipschitzOnWith LipschitzWith.id.lipschitzOnWith,
+    fun h => ?_⟩
+  -- `dist 1 0 < dist 1 0` is false
+  simpa using h 0 1 (mem_univ _) 0 (mem_univ _) one_ne_zero
 
 /-- For `b > 0` and distinct `x, y`, `(-b x³ + b y³)(x - y) < 0`. -/
 private lemma neg_mul_cube_pairing_neg {b : ℝ} (hb : 0 < b) {x y : ℝ} (hxy : x ≠ y) :
@@ -402,12 +408,14 @@ example {b : ℝ} (hb : 0 < b) {x y : ℝ} (hxy : x ≠ y) :
 -- `a = 0`, `b > 0`: `ẋ = -b x³` is strictly but not strongly infinitesimally contracting; its
 -- one-sided Lipschitz constant is `0`.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 4.18.
-example {b : ℝ} (hb : 0 < b) {Y : Type*} {s : ContinuousSystem ℝ Unit Y}
-    (hF : ∀ t x, s.F t x () = -b * x ^ 3) :
-    s.IsStrictlyInfinitesimallyContractingOn (fun _ => ()) univ ∧
-      ∀ c > 0, ¬ s.IsInfinitesimallyContractingOn (fun _ => ()) univ c := by
-  have hv (t : ℝ) : s.vectorField (fun _ => ()) t = fun x => -0 * x - b * x ^ 3 :=
-    funext fun x => by simp [hF]
+example {b : ℝ} (hb : 0 < b) :
+    (ContinuousSystem.autonomousTI fun x : ℝ =>
+        -b * x ^ 3).IsStrictlyInfinitesimallyContractingOn univ ∧
+      ∀ c > 0, ¬ (ContinuousSystem.autonomousTI fun x : ℝ =>
+        -b * x ^ 3).IsInfinitesimallyContractingOn univ c := by
+  have hv (t : ℝ) : (ContinuousSystem.autonomousTI fun x : ℝ => -b * x ^ 3).vectorField t =
+      fun x => -0 * x - b * x ^ 3 :=
+    funext fun x => by simp
   refine ⟨⟨fun x hx => DifferentiableAt.norm ℝ differentiableAt_id hx,
     fun t x _ y _ hxy => ?_⟩, fun c hc h => ?_⟩
   · -- strict: `(-b x³ + b y³)(x - y) < 0`
@@ -479,11 +487,10 @@ theorem lipschitzConstant_mul_div_one_add_mul_abs (q : ℝ≥0) {b : ℝ} (hb : 
 -- `q = 1`, `b > 0`: `x(k + 1) = x(k) / (1 + b |x(k)|)` is strictly but not strongly contracting;
 -- `g'(0) = 1`, so its Lipschitz constant is `1`.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 4.18.
-example {b : ℝ} (hb : 0 < b) {Y : Type*} {s : DiscreteSystem ℝ Unit Y}
-    (hF : ∀ k x, s.F k x () = x / (1 + b * |x|)) :
-    s.IsStrictlyContractingOn (fun _ => ()) univ ∧
-      ∀ ρ : ℝ≥0, ρ < 1 → ¬ s.IsContractingOn (fun _ => ()) univ ρ := by
-  have hv (k : ℕ) : s.vectorField (fun _ => ()) k = fun x => x / (1 + b * |x|) := funext (hF k)
+example {b : ℝ} (hb : 0 < b) :
+    (DiscreteSystem.autonomousTI fun x : ℝ => x / (1 + b * |x|)).IsStrictlyContractingOn univ ∧
+      ∀ ρ : ℝ≥0, ρ < 1 →
+        ¬ (DiscreteSystem.autonomousTI fun x : ℝ => x / (1 + b * |x|)).IsContractingOn univ ρ := by
   refine ⟨fun k x _ y _ hxy => ?_, fun ρ hρ h => ?_⟩
   · -- strict: for `y < x`, `0 ≤ g(x) - g(y) < x - y`; clear the denominators, by the signs of
     -- `x` and `y`
@@ -511,7 +518,7 @@ example {b : ℝ} (hb : 0 < b) {Y : Type*} {s : DiscreteSystem ℝ Unit Y}
         constructor <;> nlinarith [mul_pos hb (pow_pos h0x 2),
           mul_pos hb (mul_pos h0x (neg_pos.2 hy0)),
           mul_pos (mul_pos (mul_pos hb hb) (mul_pos h0x (neg_pos.2 hy0))) (sub_pos.2 hyx)]
-    rw [hv, Real.dist_eq, Real.dist_eq]
+    rw [DiscreteSystem.vectorField_autonomousTI, Real.dist_eq, Real.dist_eq]
     rcases hxy.lt_or_gt with h | h
     · rw [abs_sub_comm, abs_sub_comm x, abs_of_nonneg (key y x h).1, abs_of_pos (sub_pos.2 h)]
       exact (key y x h).2
@@ -519,30 +526,28 @@ example {b : ℝ} (hb : 0 < b) {Y : Type*} {s : DiscreteSystem ℝ Unit Y}
       exact (key x y h).2
   · -- not strong: `Lip(g) = g'(0) = 1` is not `≤ ρ < 1`
     have h0 := h 0
-    rw [hv, show (fun x : ℝ => x / (1 + b * |x|)) = fun x => ((1 : ℝ≥0) : ℝ) * x / (1 + b * |x|)
+    rw [DiscreteSystem.vectorField_autonomousTI,
+      show (fun x : ℝ => x / (1 + b * |x|)) = fun x => ((1 : ℝ≥0) : ℝ) * x / (1 + b * |x|)
       by simp, lipschitzConstant_mul_div_one_add_mul_abs 1 hb.le, ENNReal.coe_le_coe] at h0
     exact not_le.2 hρ h0
 
 -- `ẋ = -a x - b x³` is infinitesimally contracting with rate `a`: strongly when `a > 0`.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 4.18.
-example {a b : ℝ} (hb : 0 ≤ b) {Y : Type*} {s : ContinuousSystem ℝ Unit Y}
-    (hF : ∀ t x, s.F t x () = -a * x - b * x ^ 3) :
-    s.IsInfinitesimallyContractingOn (fun _ => ()) univ a := by
+example {a b : ℝ} (hb : 0 ≤ b) :
+    (ContinuousSystem.autonomousTI fun x : ℝ =>
+      -a * x - b * x ^ 3).IsInfinitesimallyContractingOn univ a := by
   -- `osL f = -a` (the computation above)
   refine Filter.Eventually.of_forall fun t => ?_
-  rw [show s.vectorField (fun _ => ()) t = fun x => -a * x - b * x ^ 3 from funext (hF t),
-    ← RegularPairing.ofNorm_oneSidedLipschitz,
+  rw [ContinuousSystem.vectorField_autonomousTI, ← RegularPairing.ofNorm_oneSidedLipschitz,
     RegularPairing.oneSidedLipschitz_neg_mul_sub_mul_cube hb]
 
 -- `x(k + 1) = q x(k) / (1 + b |x(k)|)` is contracting with factor `q`: strongly when `q < 1`.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 4.18.
-example {q : ℝ≥0} {b : ℝ} (hb : 0 ≤ b) {Y : Type*} {s : DiscreteSystem ℝ Unit Y}
-    (hF : ∀ k x, s.F k x () = q * x / (1 + b * |x|)) :
-    s.IsContractingOn (fun _ => ()) univ q := by
+example {q : ℝ≥0} {b : ℝ} (hb : 0 ≤ b) :
+    (DiscreteSystem.autonomousTI fun x : ℝ => q * x / (1 + b * |x|)).IsContractingOn univ q := by
   -- every next-state map is `g`, with `Lip(g) = q`
   intro k
-  rw [show s.vectorField (fun _ => ()) k = fun x => q * x / (1 + b * |x|) from funext (hF k),
-    lipschitzConstant_mul_div_one_add_mul_abs q hb]
+  rw [DiscreteSystem.vectorField_autonomousTI, lipschitzConstant_mul_div_one_add_mul_abs q hb]
 
 -- `g(x) = q x / (1 + b |x|)` is differentiable everywhere, the origin included, with
 -- `g'(x) = q / (1 + b |x|)²`.
@@ -563,13 +568,12 @@ example (q : ℝ≥0) {b : ℝ} (hb : 0 ≤ b) :
 -- (`lipschitzConstant_affine`): it is nonexpansive when `‖T‖ ≤ 1` and strongly contracting with
 -- factor `ρ` when `‖T‖ ≤ ρ < 1`.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 4.19.
-example {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] {s : DiscreteSystem E U Y}
-    {u : ℕ → U} (T : E →L[ℝ] E) (e : ℕ → E)
-    (hF : ∀ k x, s.vectorField u k x = T x + e k)
+example {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (T : E →L[ℝ] E) (e : ℕ → E)
     {ρ : ℝ≥0} (hT : ‖T‖ ≤ ρ) :
-    s.IsContractingOn u univ ρ := by
+    (DiscreteSystem.autonomousTV fun k x => T x + e k).IsContractingOn univ ρ := by
   intro k
-  rw [show s.vectorField u k = fun x => T x + e k from funext (hF k), lipschitzConstant_affine,
+  rw [DiscreteSystem.vectorField_autonomousTV, lipschitzConstant_affine,
     ENNReal.ofReal_le_iff_le_toReal ENNReal.coe_ne_top, ENNReal.coe_toReal]
   exact hT
 
@@ -849,16 +853,16 @@ example (a κ : ℝ) {b : ℝ} (hb : 0 ≤ b)
 -- `a = b = 0`: the rotation (the zero field when `κ = 0`) is infinitesimally nonexpansive but not
 -- strictly infinitesimally contracting.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 4.20.
-example (κ : ℝ) {Y : Type*}
-    {s : ContinuousSystem (WithVectorNorm (lpNorm ℝ 2 : VectorNorm ℝ (Fin 2 → ℝ))) Unit Y}
+example (κ : ℝ)
+    {s : ContinuousSystem (WithVectorNorm (lpNorm ℝ 2 : VectorNorm ℝ (Fin 2 → ℝ))) Unit}
     (hF : ∀ t z, (s.F t z ()).vec = ![-κ * z.vec 1, κ * z.vec 0]) :
-    s.IsInfinitesimallyContractingOn (fun _ => ()) univ 0 ∧
-      ¬ s.IsStrictlyInfinitesimallyContractingOn (fun _ => ()) univ := by
+    s.IsInfinitesimallyContractingOn univ 0 ∧
+      ¬ s.IsStrictlyInfinitesimallyContractingOn univ := by
   constructor
   · -- `(F z - F z̄) ⬝ (z - z̄) = 0`: the rotation is skew-symmetric
     rw [← image_withVectorNorm_of_univ,
       ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm
-        (f := fun z _ => ![-κ * z 1, κ * z 0]) fun t z _ => hF t z]
+        (f := fun _ z => ![-κ * z 1, κ * z 0]) hF]
     refine Eventually.of_forall fun _ => ?_
     rw [← weightedEuclidean_one, oneSidedLipschitz_weightedEuclidean_le_iff]
     intro z _ zbar _
@@ -919,12 +923,12 @@ example (κ : ℝ) {b : ℝ} (hb : 0 < b) {z zbar : Fin 2 → ℝ} (hz : z ≠ z
 
 -- `a = 0`, `b > 0`: the flow is strictly but not strongly infinitesimally contracting.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 4.20.
-example (κ : ℝ) {b : ℝ} (hb : 0 < b) {Y : Type*}
-    {s : ContinuousSystem (WithVectorNorm (lpNorm ℝ 2 : VectorNorm ℝ (Fin 2 → ℝ))) Unit Y}
+example (κ : ℝ) {b : ℝ} (hb : 0 < b)
+    {s : ContinuousSystem (WithVectorNorm (lpNorm ℝ 2 : VectorNorm ℝ (Fin 2 → ℝ))) Unit}
     (hF : ∀ t z, (s.F t z ()).vec =
       ![-b * Real.tanh (z.vec 0) - κ * z.vec 1, κ * z.vec 0 - b * Real.tanh (z.vec 1)]) :
-    s.IsStrictlyInfinitesimallyContractingOn (fun _ => ()) univ ∧
-      ∀ c > 0, ¬ s.IsInfinitesimallyContractingOn (fun _ => ()) univ c := by
+    s.IsStrictlyInfinitesimallyContractingOn univ ∧
+      ∀ c > 0, ¬ s.IsInfinitesimallyContractingOn univ c := by
   constructor
   · -- strict: the Euclidean norm is differentiable away from `0`, and the pairing is
     -- `(z - z̄)ᵀ (F(z) - F(z̄)) < 0`
@@ -941,8 +945,8 @@ example (κ : ℝ) {b : ℝ} (hb : 0 < b) {Y : Type*}
     intro c hc h
     rw [← image_withVectorNorm_of_univ,
       ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm
-        (f := fun z _ => ![-b * Real.tanh (z 0) - κ * z 1, κ * z 0 - b * Real.tanh (z 1)])
-        fun t z _ => hF t z] at h
+        (f := fun _ z => ![-b * Real.tanh (z 0) - κ * z 1, κ * z 0 - b * Real.tanh (z 1)])
+        hF] at h
     obtain ⟨t, ht⟩ := h.exists
     rw [← weightedEuclidean_one, oneSidedLipschitz_weightedEuclidean_le_iff] at ht
     have hT : 0 < b / c := div_pos hb hc
@@ -953,18 +957,18 @@ example (κ : ℝ) {b : ℝ} (hb : 0 < b) {Y : Type*}
 
 -- The flow is infinitesimally contracting with rate `a`: strongly when `a > 0`.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 4.20.
-example (κ : ℝ) {a b : ℝ} (hb : 0 ≤ b) {Y : Type*}
-    {s : ContinuousSystem (WithVectorNorm (lpNorm ℝ 2 : VectorNorm ℝ (Fin 2 → ℝ))) Unit Y}
+example (κ : ℝ) {a b : ℝ} (hb : 0 ≤ b)
+    {s : ContinuousSystem (WithVectorNorm (lpNorm ℝ 2 : VectorNorm ℝ (Fin 2 → ℝ))) Unit}
     (hF : ∀ t z, (s.F t z ()).vec =
       ![-a * z.vec 0 - b * Real.tanh (z.vec 0) - κ * z.vec 1,
         κ * z.vec 0 - a * z.vec 1 - b * Real.tanh (z.vec 1)]) :
-    s.IsInfinitesimallyContractingOn (fun _ => ()) univ a := by
+    s.IsInfinitesimallyContractingOn univ a := by
   -- `(F z - F z̄) ⬝ (z - z̄) = -a ‖z - z̄‖² - b ∑ (zᵢ - z̄ᵢ)(tanh zᵢ - tanh z̄ᵢ) ≤ -a ‖z - z̄‖²`,
   -- as `tanh` is increasing
   rw [← image_withVectorNorm_of_univ,
     ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm
-      (f := fun z _ => ![-a * z 0 - b * Real.tanh (z 0) - κ * z 1,
-        κ * z 0 - a * z 1 - b * Real.tanh (z 1)]) fun t z _ => hF t z]
+      (f := fun _ z => ![-a * z 0 - b * Real.tanh (z 0) - κ * z 1,
+        κ * z 0 - a * z 1 - b * Real.tanh (z 1)]) hF]
   refine Eventually.of_forall fun _ => ?_
   rw [← weightedEuclidean_one, oneSidedLipschitz_weightedEuclidean_le_iff]
   intro z _ zbar _
@@ -1246,14 +1250,16 @@ example {a b : ℝ} (ha : 0 < a)
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 4.22.
 example {a b : ℝ} (ha : 0 < a) (hb : 0 < b) (hab : a * b < 1)
     {η : Fin 2 → ℝ} (hη : ∀ i, 0 < η i) (hη_eq : η = ![√a, √b])
-    {Y : Type*} {s : ContinuousSystem (WithVectorNorm (weightedLinfty hη)) (Fin 2 → ℝ) Y}
+    {s : ContinuousSystem (WithVectorNorm (weightedLinfty hη)) (Fin 2 → ℝ)}
     (hF : ∀ t x v, (s.F t x v).vec = twoNeuronHopfield a b Real.tanh x.vec v)
     (u : ℝ → Fin 2 → ℝ) :
-    0 < 1 - √(a * b) ∧ s.IsInfinitesimallyContractingOn u univ (1 - √(a * b)) := by
+    0 < 1 - √(a * b) ∧ (s.forcedBy u).IsInfinitesimallyContractingOn univ (1 - √(a * b)) := by
   subst hη_eq
   refine ⟨sub_pos.2 ((Real.sqrt_lt' one_pos).2 (by simpa using hab)), ?_⟩
   rw [← image_withVectorNorm_of_univ,
-    ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm hF]
+    ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm (s := s.forcedBy u)
+      (f := fun t x => twoNeuronHopfield a b Real.tanh x (u t)) fun t x => by
+        rw [ContinuousSystem.forcedBy_F]; exact hF t x (u t)]
   -- at every time, the constant at `η = (√a, √b)` is `-1 + √(a b)`
   refine Eventually.of_forall fun t => ?_
   rw [← RegularPairing.ofNorm_oneSidedLipschitzVec,
@@ -1266,11 +1272,11 @@ example {a b : ℝ} (ha : 0 < a) (hb : 0 < b) (hab : a * b < 1)
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 4.22.
 example {a b : ℝ} (ha : 0 < a) (hb : 0 < b) (hab : a * b = 1)
     {η : Fin 2 → ℝ} (hη : ∀ i, 0 < η i) (hη_eq : η = ![√a, √b])
-    {Y : Type*} {s : ContinuousSystem (WithVectorNorm (weightedLinfty hη)) (Fin 2 → ℝ) Y}
+    {s : ContinuousSystem (WithVectorNorm (weightedLinfty hη)) (Fin 2 → ℝ)}
     (hF : ∀ t x v, (s.F t x v).vec = twoNeuronHopfield a b Real.tanh x.vec v)
     (u : ℝ → Fin 2 → ℝ) :
-    s.IsInfinitesimallyContractingOn u univ 0 ∧
-      ∀ c > 0, ¬ s.IsInfinitesimallyContractingOn u univ c := by
+    (s.forcedBy u).IsInfinitesimallyContractingOn univ 0 ∧
+      ∀ c > 0, ¬ (s.forcedBy u).IsInfinitesimallyContractingOn univ c := by
   subst hη_eq
   -- at every time, the constant at `η = (√a, √b)` is `-1 + √(a b) = 0`
   have hosL (t : ℝ) : (weightedLinfty hη).oneSidedLipschitz univ
@@ -1279,7 +1285,9 @@ example {a b : ℝ} (ha : 0 < a) (hb : 0 < b) (hab : a * b = 1)
       RegularPairing.oneSidedLipschitzVec_twoNeuronHopfield_tanh ha hb hη]
     simp [max_hopfield_terms_at_sqrt_weight ha hb, hab]
   simp only [← image_withVectorNorm_of_univ,
-    ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm hF, hosL]
+    ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm (s := s.forcedBy u)
+      (f := fun t x => twoNeuronHopfield a b Real.tanh x (u t)) fun t x => by
+        rw [ContinuousSystem.forcedBy_F]; exact hF t x (u t), hosL]
   refine ⟨.of_forall fun t => by simp, fun c hc h => ?_⟩
   obtain ⟨t, ht⟩ := h.exists
   linarith [EReal.coe_nonneg.1 ht]
@@ -1308,13 +1316,15 @@ private lemma logNorm_le_oneSidedLipschitz_twoNeuronHopfield_tanh (a b : ℝ)
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 4.22.
 example {a b : ℝ} (ha : 0 < a) (hb : 0 < b) (hab : a * b = 1)
     (N : VectorNorm ℝ (Fin 2 → ℝ))
-    {Y : Type*} {s : ContinuousSystem (WithVectorNorm N) (Fin 2 → ℝ) Y}
+    {s : ContinuousSystem (WithVectorNorm N) (Fin 2 → ℝ)}
     (hF : ∀ t x v, (s.F t x v).vec = twoNeuronHopfield a b Real.tanh x.vec v)
     (u : ℝ → Fin 2 → ℝ) :
-    ∀ c > 0, ¬ s.IsInfinitesimallyContractingOn u univ c := by
+    ∀ c > 0, ¬ (s.forcedBy u).IsInfinitesimallyContractingOn univ c := by
   intro c hc h
   rw [← image_withVectorNorm_of_univ,
-    ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm hF] at h
+    ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm (s := s.forcedBy u)
+      (f := fun t x => twoNeuronHopfield a b Real.tanh x (u t)) fun t x => by
+        rw [ContinuousSystem.forcedBy_F]; exact hF t x (u t)] at h
   obtain ⟨t, ht⟩ := h.exists
   -- the constant is at least the log norm of the Jacobian at `0`, `-I₂ + A`, which is at least
   -- `-1 + √(a b) = 0`
@@ -1328,13 +1338,15 @@ example {a b : ℝ} (ha : 0 < a) (hb : 0 < b) (hab : a * b = 1)
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 4.22.
 example {a b : ℝ} (ha : 0 < a) (hb : 0 < b) (hab : 1 < a * b)
     (N : VectorNorm ℝ (Fin 2 → ℝ))
-    {Y : Type*} {s : ContinuousSystem (WithVectorNorm N) (Fin 2 → ℝ) Y}
+    {s : ContinuousSystem (WithVectorNorm N) (Fin 2 → ℝ)}
     (hF : ∀ t x v, (s.F t x v).vec = twoNeuronHopfield a b Real.tanh x.vec v)
     (u : ℝ → Fin 2 → ℝ) :
-    ¬ s.IsInfinitesimallyContractingOn u univ 0 := by
+    ¬ (s.forcedBy u).IsInfinitesimallyContractingOn univ 0 := by
   intro h
   rw [← image_withVectorNorm_of_univ,
-    ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm hF] at h
+    ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm (s := s.forcedBy u)
+      (f := fun t x => twoNeuronHopfield a b Real.tanh x (u t)) fun t x => by
+        rw [ContinuousSystem.forcedBy_F]; exact hF t x (u t)] at h
   obtain ⟨t, ht⟩ := h.exists
   -- the constant is at least the log norm of the Jacobian at `0`, `-I₂ + A`, which is at least
   -- `-1 + √(a b) > 0`
@@ -1432,11 +1444,11 @@ zero.
 
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 4.24(i). -/
 theorem isForwardInvariant_biochemical {k₀ k₁ k₂ yₘₐₓ : ℝ} (hk₀ : 0 ≤ k₀) (hk₁ : 0 ≤ k₁)
-    (hk₂ : 0 ≤ k₂) (hyₘₐₓ : 0 ≤ yₘₐₓ) {U Y : Type*} {s : ContinuousSystem (Fin 2 → ℝ) U Y}
-    {u : ℝ → U} {w : ℝ → ℝ} (hw : ∀ t, 0 ≤ w t)
-    (hF : ∀ t z, s.F t z (u t) = ![-k₀ * z 0 + k₁ * z 1 - k₂ * (yₘₐₓ - z 1) * z 0 + w t,
-      -k₁ * z 1 + k₂ * (yₘₐₓ - z 1) * z 0]) :
-    s.IsForwardInvariant u (univ.pi ![Ici 0, Icc 0 yₘₐₓ]) := by
+    (hk₂ : 0 ≤ k₂) (hyₘₐₓ : 0 ≤ yₘₐₓ) {w : ℝ → ℝ} (hw : ∀ t, 0 ≤ w t) :
+    (ContinuousSystem.autonomousTV fun t (z : Fin 2 → ℝ) =>
+      ![-k₀ * z 0 + k₁ * z 1 - k₂ * (yₘₐₓ - z 1) * z 0 + w t,
+        -k₁ * z 1 + k₂ * (yₘₐₓ - z 1) * z 0]).IsForwardInvariant
+      (univ.pi ![Ici 0, Icc 0 yₘₐₓ]) := by
   intro t₀ t₁ x hx hx₀ t ht
   -- the penalty `W(z) = (min z₀ 0)² + (min z₁ 0)² + (min (yₘₐₓ - z₁) 0)²` vanishes exactly on `V`;
   -- `r ↦ (min r 0)²` has derivative `2 min r 0`, also at `0`, where it is `O(r²)`
@@ -1554,8 +1566,8 @@ theorem isForwardInvariant_biochemical {k₀ k₁ k₂ yₘₐₓ : ℝ} (hk₀ 
       · nlinarith [min_le_left (yₘₐₓ - x t 1) 0, min_le_right (yₘₐₓ - x t 1) 0]
   · -- the rate bound, at the point `x(τ)` of norm at most `B`
     have hτ' := Ioo_subset_Icc_self hτ
-    rw [ContinuousSystem.lieDerivative_eq_fderiv _ _ (hW (x τ)).differentiableAt,
-      (hW (x τ)).fderiv, hF, neg_neg]
+    rw [ContinuousSystem.lieDerivative_eq_fderiv _ (hW (x τ)).differentiableAt,
+      (hW (x τ)).fderiv, ContinuousSystem.vectorField_autonomousTV, neg_neg]
     convert hrate (x τ) (by simpa using (norm_le_pi_norm (x τ) 0).trans (hB τ hτ'))
       (by simpa using (norm_le_pi_norm (x τ) 1).trans (hB τ hτ')) (w τ) (hw τ) using 1
     simp
@@ -1566,20 +1578,16 @@ forward complete: they stay in `V`, where `ẋ ≤ k₁ yₘₐₓ + w(t)`.
 
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 4.24(i). -/
 theorem isForwardCompleteOn_biochemical {k₀ k₁ k₂ yₘₐₓ : ℝ} (hk₀ : 0 ≤ k₀) (hk₁ : 0 ≤ k₁)
-    (hk₂ : 0 ≤ k₂) (hyₘₐₓ : 0 ≤ yₘₐₓ) {U Y : Type*} {s : ContinuousSystem (Fin 2 → ℝ) U Y}
-    {u : ℝ → U} {w : ℝ → ℝ} (hw : ∀ t, 0 ≤ w t) (hwc : Continuous w)
-    (hF : ∀ t z, s.F t z (u t) = ![-k₀ * z 0 + k₁ * z 1 - k₂ * (yₘₐₓ - z 1) * z 0 + w t,
-      -k₁ * z 1 + k₂ * (yₘₐₓ - z 1) * z 0])
+    (hk₂ : 0 ≤ k₂) (hyₘₐₓ : 0 ≤ yₘₐₓ) {w : ℝ → ℝ} (hw : ∀ t, 0 ≤ w t) (hwc : Continuous w)
     (t₀ : ℝ) :
-    s.IsForwardCompleteOn u t₀ (univ.pi ![Ici 0, Icc 0 yₘₐₓ]) := by
-  have hinv := isForwardInvariant_biochemical hk₀ hk₁ hk₂ hyₘₐₓ hw hF
+    (ContinuousSystem.autonomousTV fun t (z : Fin 2 → ℝ) =>
+      ![-k₀ * z 0 + k₁ * z 1 - k₂ * (yₘₐₓ - z 1) * z 0 + w t,
+        -k₁ * z 1 + k₂ * (yₘₐₓ - z 1) * z 0]).IsForwardCompleteOn t₀
+      (univ.pi ![Ici 0, Icc 0 yₘₐₓ]) := by
+  have hinv := isForwardInvariant_biochemical hk₀ hk₁ hk₂ hyₘₐₓ hw
   refine ContinuousSystem.isForwardCompleteOn_of_forall_mapsTo_isCompact ?_ fun x₀ hx₀ T => ?_
   · -- the field `(t, z) ↦ f(z) + (w(t), 0)` is continuous
-    have hv : Function.uncurry (s.vectorField u) = fun p : ℝ × (Fin 2 → ℝ) =>
-        ![-k₀ * p.2 0 + k₁ * p.2 1 - k₂ * (yₘₐₓ - p.2 1) * p.2 0 + w p.1,
-          -k₁ * p.2 1 + k₂ * (yₘₐₓ - p.2 1) * p.2 0] :=
-      funext fun p => hF p.1 p.2
-    rw [hv]
+    simp only [Function.uncurry_def, ContinuousSystem.vectorField_autonomousTV]
     fun_prop
   -- on `[t₀, T]`, with `w ≤ M` there, `x` stays in `V` and `ẋ ≤ k₁ yₘₐₓ + M`
   obtain ⟨M, hM⟩ := isCompact_Icc.exists_bound_of_continuousOn hwc.continuousOn (s := Icc t₀ T)
@@ -1603,7 +1611,7 @@ theorem isForwardCompleteOn_biochemical {k₀ k₁ k₂ yₘₐₓ : ℝ} (hk₀
     have hwM : w τ ≤ M :=
       (le_abs_self _).trans (by simpa using hM τ ⟨hτ.1.le, hτ.2.le.trans hTt⟩)
     rw [(hasFDerivAt_apply (𝕜 := ℝ) (F' := fun _ : Fin 2 => ℝ) 0 (x τ)).fderiv]
-    simp only [ContinuousLinearMap.proj_apply, ContinuousSystem.vectorField_apply, hF,
+    simp only [ContinuousLinearMap.proj_apply, ContinuousSystem.vectorField_autonomousTV,
       Matrix.cons_val_zero]
     nlinarith [mul_nonneg hk₀ hz0, mul_nonneg hk₁ (sub_nonneg.2 hz1.2),
       mul_nonneg (mul_nonneg hk₂ (sub_nonneg.2 hz1.2)) hz0]
@@ -1618,41 +1626,67 @@ theorem isForwardCompleteOn_biochemical {k₀ k₁ k₂ yₘₐₓ : ℝ} (hk₀
 -- For a constant input `ū ≥ 0` the system is monotone on `V`.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 4.24(i).
 example {k₀ k₁ k₂ yₘₐₓ ū : ℝ} (hk₀ : 0 < k₀) (hk₁ : 0 < k₁) (hk₂ : 0 < k₂) (hyₘₐₓ : 0 < yₘₐₓ)
-    (hū : 0 ≤ ū) {Y : Type*} {s : ContinuousSystem (Fin 2 → ℝ) Unit Y}
-    (hF : ∀ t z, s.F t z () = ![-k₀ * z 0 + k₁ * z 1 - k₂ * (yₘₐₓ - z 1) * z 0 + ū,
-      -k₁ * z 1 + k₂ * (yₘₐₓ - z 1) * z 0]) :
-    ∀ t ≥ 0, MonotoneOn (fun z => φ[s]_t z) (univ.pi ![Ici 0, Icc 0 yₘₐₓ]) := by
+    (hū : 0 ≤ ū) :
+    ∀ t ≥ 0, MonotoneOn
+      (fun z => φ[(ContinuousSystem.autonomousTI fun z : Fin 2 → ℝ =>
+        ![-k₀ * z 0 + k₁ * z 1 - k₂ * (yₘₐₓ - z 1) * z 0 + ū,
+          -k₁ * z 1 + k₂ * (yₘₐₓ - z 1) * z 0])]_t z)
+      (univ.pi ![Ici 0, Icc 0 yₘₐₓ]) := by
   -- the Kamke–Müller theorem on the rectangle `V`, where the Jacobian is Metzler; `V` is forward
   -- invariant and solutions from it are forward complete
-  refine ((ContinuousSystem.kamke_muller hF
+  set f : (Fin 2 → ℝ) → Fin 2 → ℝ := fun z =>
+    ![-k₀ * z 0 + k₁ * z 1 - k₂ * (yₘₐₓ - z 1) * z 0 + ū, -k₁ * z 1 + k₂ * (yₘₐₓ - z 1) * z 0]
+  -- the system is the one with the time-dependent input `w(t)` at `w = ū`
+  have hs : ContinuousSystem.autonomousTI f = ContinuousSystem.autonomousTV fun _ => f :=
+    ContinuousSystem.eq_autonomousTV_iff.2 fun t z => by rw [ContinuousSystem.autonomousTI_F]
+  have hinv : (ContinuousSystem.autonomousTI f).IsForwardInvariant
+      (univ.pi ![Ici 0, Icc 0 yₘₐₓ]) := by
+    rw [hs]
+    exact isForwardInvariant_biochemical hk₀.le hk₁.le hk₂.le hyₘₐₓ.le (w := fun _ => ū)
+      fun _ => hū
+  have hfc : (ContinuousSystem.autonomousTI f).IsForwardCompleteOn 0
+      (univ.pi ![Ici 0, Icc 0 yₘₐₓ]) := by
+    rw [hs]
+    exact isForwardCompleteOn_biochemical hk₀.le hk₁.le hk₂.le hyₘₐₓ.le (w := fun _ => ū)
+      (fun _ => hū) continuous_const 0
+  refine ((ContinuousSystem.kamke_muller
     (fun i => by fin_cases i <;> simp [ordConnected_Ici, ordConnected_Icc])
     (fun i => by fin_cases i <;> simp [hyₘₐₓ])
-    (fun z _ => hasJacobianAt_biochemical k₀ k₁ k₂ yₘₐₓ ū z) (by fun_prop)
-    (isForwardInvariant_biochemical hk₀.le hk₁.le hk₂.le hyₘₐₓ.le (fun _ => hū) fun t z => hF t z)
-    (isForwardCompleteOn_biochemical hk₀.le hk₁.le hk₂.le hyₘₐₓ.le (fun _ => hū) continuous_const
-      (fun t z => hF t z) 0)).out 3 1).1 fun z hz => isMetzler_jacobian_biochemical k₀ hk₁ hk₂ hz
+    (fun z _ => hasJacobianAt_biochemical k₀ k₁ k₂ yₘₐₓ ū z) (by fun_prop) hinv hfc).out 3 1).1
+    fun z hz => isMetzler_jacobian_biochemical k₀ hk₁ hk₂ hz
 
 -- `V` is forward invariant for every nonnegative input: on `x = 0`, `ẋ = k₁ y + u(t) ≥ 0`; on
 -- `y = 0`, `ẏ = k₂ yₘₐₓ x ≥ 0`; on `y = yₘₐₓ`, `ẏ = -k₁ yₘₐₓ ≤ 0`.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 4.24(i).
 example {k₀ k₁ k₂ yₘₐₓ : ℝ} (hk₀ : 0 < k₀) (hk₁ : 0 < k₁) (hk₂ : 0 < k₂) (hyₘₐₓ : 0 < yₘₐₓ)
-    {Y : Type*} {s : ContinuousSystem (Fin 2 → ℝ) ℝ Y}
-    (hF : ∀ t z v, s.F t z v = ![-k₀ * z 0 + k₁ * z 1 - k₂ * (yₘₐₓ - z 1) * z 0 + v,
-      -k₁ * z 1 + k₂ * (yₘₐₓ - z 1) * z 0])
     {u : ℝ → ℝ} (hu : ∀ t, 0 ≤ u t) :
-    s.IsForwardInvariant u (univ.pi ![Ici 0, Icc 0 yₘₐₓ]) := by
-  exact isForwardInvariant_biochemical hk₀.le hk₁.le hk₂.le hyₘₐₓ.le hu fun t z => hF t z (u t)
+    ((ContinuousSystem.controlledTI fun (z : Fin 2 → ℝ) (v : ℝ) =>
+      ![-k₀ * z 0 + k₁ * z 1 - k₂ * (yₘₐₓ - z 1) * z 0 + v,
+        -k₁ * z 1 + k₂ * (yₘₐₓ - z 1) * z 0]).forcedBy u).IsForwardInvariant
+      (univ.pi ![Ici 0, Icc 0 yₘₐₓ]) := by
+  -- under the input `u` the system is `ẋ = f(x, u(t))`
+  have hs (f : (Fin 2 → ℝ) → ℝ → Fin 2 → ℝ) : (ContinuousSystem.controlledTI f).forcedBy u =
+      ContinuousSystem.autonomousTV fun t z => f z (u t) :=
+    ContinuousSystem.eq_autonomousTV_iff.2 fun t z => by
+      rw [ContinuousSystem.forcedBy_F, ContinuousSystem.controlledTI_F]
+  rw [hs]
+  exact isForwardInvariant_biochemical hk₀.le hk₁.le hk₂.le hyₘₐₓ.le hu
 
 -- Solutions in `V` are forward complete, since `ẋ ≤ k₁ yₘₐₓ + u(t)` there.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 4.24(i).
 example {k₀ k₁ k₂ yₘₐₓ : ℝ} (hk₀ : 0 < k₀) (hk₁ : 0 < k₁) (hk₂ : 0 < k₂) (hyₘₐₓ : 0 < yₘₐₓ)
-    {Y : Type*} {s : ContinuousSystem (Fin 2 → ℝ) ℝ Y}
-    (hF : ∀ t z v, s.F t z v = ![-k₀ * z 0 + k₁ * z 1 - k₂ * (yₘₐₓ - z 1) * z 0 + v,
-      -k₁ * z 1 + k₂ * (yₘₐₓ - z 1) * z 0])
     {u : ℝ → ℝ} (hu : ∀ t, 0 ≤ u t) (hu_cont : Continuous u) (t₀ : ℝ) :
-    s.IsForwardCompleteOn u t₀ (univ.pi ![Ici 0, Icc 0 yₘₐₓ]) := by
-  exact isForwardCompleteOn_biochemical hk₀.le hk₁.le hk₂.le hyₘₐₓ.le hu hu_cont
-    (fun t z => hF t z (u t)) t₀
+    ((ContinuousSystem.controlledTI fun (z : Fin 2 → ℝ) (v : ℝ) =>
+      ![-k₀ * z 0 + k₁ * z 1 - k₂ * (yₘₐₓ - z 1) * z 0 + v,
+        -k₁ * z 1 + k₂ * (yₘₐₓ - z 1) * z 0]).forcedBy u).IsForwardCompleteOn t₀
+      (univ.pi ![Ici 0, Icc 0 yₘₐₓ]) := by
+  -- under the input `u` the system is `ẋ = f(x, u(t))`
+  have hs (f : (Fin 2 → ℝ) → ℝ → Fin 2 → ℝ) : (ContinuousSystem.controlledTI f).forcedBy u =
+      ContinuousSystem.autonomousTV fun t z => f z (u t) :=
+    ContinuousSystem.eq_autonomousTV_iff.2 fun t z => by
+      rw [ContinuousSystem.forcedBy_F, ContinuousSystem.controlledTI_F]
+  rw [hs]
+  exact isForwardCompleteOn_biochemical hk₀.le hk₁.le hk₂.le hyₘₐₓ.le hu hu_cont t₀
 
 /-- **The exact weighted ℓ¹ one-sided Lipschitz constant of the biochemical network** on the
 rectangle `V = [0, ∞) × [0, yₘₐₓ]`: for `q ≥ 1`, in the norm `‖·‖_{1,[(1, q)]}` and for every
@@ -1736,17 +1770,17 @@ example {k₀ k₁ k₂ yₘₐₓ : ℝ} (hk₀ : 0 < k₀) (hk₁ : 0 < k₁) 
 -- input: the input cancels from increments.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 4.24(ii).
 example {k₀ k₁ k₂ yₘₐₓ : ℝ} (hk₀ : 0 < k₀) (hk₁ : 0 < k₁) (hk₂ : 0 < k₂) (hyₘₐₓ : 0 < yₘₐₓ)
-    {Y : Type*}
-    {s : ContinuousSystem (WithVectorNorm (lpNorm ℝ 1 : VectorNorm ℝ (Fin 2 → ℝ))) ℝ Y}
+    {s : ContinuousSystem (WithVectorNorm (lpNorm ℝ 1 : VectorNorm ℝ (Fin 2 → ℝ))) ℝ}
     (hF : ∀ t z v, (s.F t z v).vec =
       ![-k₀ * z.vec 0 + k₁ * z.vec 1 - k₂ * (yₘₐₓ - z.vec 1) * z.vec 0 + v,
         -k₁ * z.vec 1 + k₂ * (yₘₐₓ - z.vec 1) * z.vec 0])
     (u : ℝ → ℝ) :
-    s.IsInfinitesimallyContractingOn u
+    (s.forcedBy u).IsInfinitesimallyContractingOn
       (WithVectorNorm.of (lpNorm ℝ 1) '' univ.pi ![Ici 0, Icc 0 yₘₐₓ]) 0 := by
-  rw [ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm
-    (f := fun z v => ![-k₀ * z 0 + k₁ * z 1 - k₂ * (yₘₐₓ - z 1) * z 0 + v,
-    -k₁ * z 1 + k₂ * (yₘₐₓ - z 1) * z 0]) hF]
+  rw [ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm (s := s.forcedBy u)
+    (f := fun t z => ![-k₀ * z 0 + k₁ * z 1 - k₂ * (yₘₐₓ - z 1) * z 0 + u t,
+    -k₁ * z 1 + k₂ * (yₘₐₓ - z 1) * z 0]) fun t z => by
+      rw [ContinuousSystem.forcedBy_F]; exact hF t z (u t)]
   -- at every time, the ℓ₁ constant is the weighted one with `q = 1`, `max {-k₀, 0} = 0`
   refine Eventually.of_forall fun t => ?_
   rw [← RegularPairing.ofNorm_oneSidedLipschitzVec, ← weightedL1_one,
@@ -1801,22 +1835,23 @@ theorem isInfinitesimallyContractingOn_biochemical {k₀ k₁ k₂ yₘₐₓ : 
     {q : ℝ} (hq : 1 < q) (hq' : q < 1 + k₀ / (k₂ * yₘₐₓ))
     {η : Fin 2 → ℝ} (hη : ∀ i, 0 < η i) (hη_eq : η = ![1, q])
     {c : ℝ} (hc : c = min (k₀ - k₂ * yₘₐₓ * (q - 1)) (k₁ * (1 - 1 / q)))
-    {Y : Type*} {s : ContinuousSystem (WithVectorNorm (weightedL1 hη)) ℝ Y}
+    {s : ContinuousSystem (WithVectorNorm (weightedL1 hη)) ℝ}
     (hF : ∀ t z v, (s.F t z v).vec =
       ![-k₀ * z.vec 0 + k₁ * z.vec 1 - k₂ * (yₘₐₓ - z.vec 1) * z.vec 0 + v,
         -k₁ * z.vec 1 + k₂ * (yₘₐₓ - z.vec 1) * z.vec 0])
     (u : ℝ → ℝ) :
     0 < c ∧
-      s.IsInfinitesimallyContractingOn u
+      (s.forcedBy u).IsInfinitesimallyContractingOn
         (WithVectorNorm.of (weightedL1 hη) '' univ.pi ![Ici 0, Icc 0 yₘₐₓ]) c := by
   refine ⟨hc ▸ lt_min ?_ (mul_pos hk₁ (sub_pos.2 ((div_lt_one (zero_lt_one.trans hq)).2 hq))),
     ?_⟩
   · have := (lt_div_iff₀ (mul_pos hk₂ hyₘₐₓ)).1 (by linarith : q - 1 < k₀ / (k₂ * yₘₐₓ))
     linarith
   -- at every time, the constant is `max {-k₀ + k₂ yₘₐₓ (q - 1), -k₁ (1 - 1/q)} = -c_q`
-  rw [ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm
-    (f := fun z v => ![-k₀ * z 0 + k₁ * z 1 - k₂ * (yₘₐₓ - z 1) * z 0 + v,
-    -k₁ * z 1 + k₂ * (yₘₐₓ - z 1) * z 0]) hF]
+  rw [ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm (s := s.forcedBy u)
+    (f := fun t z => ![-k₀ * z 0 + k₁ * z 1 - k₂ * (yₘₐₓ - z 1) * z 0 + u t,
+    -k₁ * z 1 + k₂ * (yₘₐₓ - z 1) * z 0]) fun t z => by
+      rw [ContinuousSystem.forcedBy_F]; exact hF t z (u t)]
   refine Eventually.of_forall fun t => ?_
   rw [← RegularPairing.ofNorm_oneSidedLipschitzVec,
     RegularPairing.oneSidedLipschitzVec_weightedL1_biochemical hk₁ hk₂ hyₘₐₓ hq.le hη hη_eq _ (u t),
@@ -1832,13 +1867,13 @@ example {k₀ k₁ k₂ yₘₐₓ : ℝ} (hk₁ : 0 < k₁) (hk₂ : 0 < k₂) 
     {q : ℝ} (hq : 1 < q) (hq' : q < 1 + k₀ / (k₂ * yₘₐₓ))
     {η : Fin 2 → ℝ} (hη : ∀ i, 0 < η i) (hη_eq : η = ![1, q])
     {c : ℝ} (hc : c = min (k₀ - k₂ * yₘₐₓ * (q - 1)) (k₁ * (1 - 1 / q)))
-    {Y : Type*} {s : ContinuousSystem (WithVectorNorm (weightedL1 hη)) ℝ Y}
+    {s : ContinuousSystem (WithVectorNorm (weightedL1 hη)) ℝ}
     (hF : ∀ t z v, (s.F t z v).vec =
       ![-k₀ * z.vec 0 + k₁ * z.vec 1 - k₂ * (yₘₐₓ - z.vec 1) * z.vec 0 + v,
         -k₁ * z.vec 1 + k₂ * (yₘₐₓ - z.vec 1) * z.vec 0])
     (u : ℝ → ℝ) :
     0 < c ∧
-      s.IsInfinitesimallyContractingOn u
+      (s.forcedBy u).IsInfinitesimallyContractingOn
         (WithVectorNorm.of (weightedL1 hη) '' univ.pi ![Ici 0, Icc 0 yₘₐₓ]) c := by
   exact isInfinitesimallyContractingOn_biochemical hk₁ hk₂ hyₘₐₓ hq hq' hη hη_eq hc hF u
 
@@ -1982,14 +2017,16 @@ example {a b : ℝ} (ha : 0 < a) (hb : 0 < b) (u : Fin 2 → ℝ) :
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 4.30.
 example {a b : ℝ} (ha : 0 < a) (hb : 0 < b) (hab : a * b < 1)
     {η : Fin 2 → ℝ} (hη : ∀ i, 0 < η i) (hη_eq : η = ![√a, √b])
-    {Y : Type*} {s : ContinuousSystem (WithVectorNorm (weightedLinfty hη)) (Fin 2 → ℝ) Y}
+    {s : ContinuousSystem (WithVectorNorm (weightedLinfty hη)) (Fin 2 → ℝ)}
     (hF : ∀ t x v, (s.F t x v).vec = twoNeuronHopfield a b (fun r => max r 0) x.vec v)
     (u : ℝ → Fin 2 → ℝ) :
-    0 < 1 - √(a * b) ∧ s.IsInfinitesimallyContractingOn u univ (1 - √(a * b)) := by
+    0 < 1 - √(a * b) ∧ (s.forcedBy u).IsInfinitesimallyContractingOn univ (1 - √(a * b)) := by
   subst hη_eq
   refine ⟨sub_pos.2 ((Real.sqrt_lt' one_pos).2 (by simpa using hab)), ?_⟩
   rw [← image_withVectorNorm_of_univ,
-    ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm hF]
+    ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm (s := s.forcedBy u)
+      (f := fun t x => twoNeuronHopfield a b (fun r => max r 0) x (u t)) fun t x => by
+        rw [ContinuousSystem.forcedBy_F]; exact hF t x (u t)]
   -- at every time, the constant at `η = (√a, √b)` is `-1 + √(a b)`
   refine Filter.Eventually.of_forall fun t => ?_
   rw [← RegularPairing.ofNorm_oneSidedLipschitzVec,
@@ -2001,13 +2038,15 @@ example {a b : ℝ} (ha : 0 < a) (hb : 0 < b) (hab : a * b < 1)
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 4.30.
 example {a b : ℝ} (ha : 0 < a) (hb : 0 < b) (hab : a * b = 1)
     {η : Fin 2 → ℝ} (hη : ∀ i, 0 < η i) (hη_eq : η = ![√a, √b])
-    {Y : Type*} {s : ContinuousSystem (WithVectorNorm (weightedLinfty hη)) (Fin 2 → ℝ) Y}
+    {s : ContinuousSystem (WithVectorNorm (weightedLinfty hη)) (Fin 2 → ℝ)}
     (hF : ∀ t x v, (s.F t x v).vec = twoNeuronHopfield a b (fun r => max r 0) x.vec v)
     (u : ℝ → Fin 2 → ℝ) :
-    s.IsInfinitesimallyContractingOn u univ 0 := by
+    (s.forcedBy u).IsInfinitesimallyContractingOn univ 0 := by
   subst hη_eq
   rw [← image_withVectorNorm_of_univ,
-    ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm hF]
+    ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm (s := s.forcedBy u)
+      (f := fun t x => twoNeuronHopfield a b (fun r => max r 0) x (u t)) fun t x => by
+        rw [ContinuousSystem.forcedBy_F]; exact hF t x (u t)]
   -- at every time, the constant at `η = (√a, √b)` is `-1 + √(a b) = 0`
   refine Filter.Eventually.of_forall fun t => ?_
   rw [← RegularPairing.ofNorm_oneSidedLipschitzVec,
@@ -2041,13 +2080,15 @@ example {a b : ℝ} (ha : 0 < a) (hb : 0 < b) (hab : a * b = 1) (u : Fin 2 → �
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 4.30.
 example {a b : ℝ} (ha : 0 < a) (hb : 0 < b) (hab : 1 < a * b)
     (N : VectorNorm ℝ (Fin 2 → ℝ))
-    {Y : Type*} {s : ContinuousSystem (WithVectorNorm N) (Fin 2 → ℝ) Y}
+    {s : ContinuousSystem (WithVectorNorm N) (Fin 2 → ℝ)}
     (hF : ∀ t x v, (s.F t x v).vec = twoNeuronHopfield a b (fun r => max r 0) x.vec v)
     (u : ℝ → Fin 2 → ℝ) :
-    ¬ s.IsInfinitesimallyContractingOn u univ 0 := by
+    ¬ (s.forcedBy u).IsInfinitesimallyContractingOn univ 0 := by
   intro h
   rw [← image_withVectorNorm_of_univ,
-    ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm hF] at h
+    ContinuousSystem.isInfinitesimallyContractingOn_iff_vectorNorm (s := s.forcedBy u)
+      (f := fun t x => twoNeuronHopfield a b (fun r => max r 0) x (u t)) fun t x => by
+        rw [ContinuousSystem.forcedBy_F]; exact hF t x (u t)] at h
   obtain ⟨t, ht⟩ := h.exists
   -- the constant is at least the log norm of `-I₂ + A`, the Jacobian on the positive orthant,
   -- which is at least `-1 + √(a b) > 0`

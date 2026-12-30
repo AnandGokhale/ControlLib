@@ -227,7 +227,7 @@ visible gap rather than an unstated assumption that this library is continuous-t
 | Unstable eigenvalue ⟹ instability (`C¹` field) | `unstable_of_exists_complex_eigenvalue_re_pos` | `Stability/Continuous/Linearization.lean` | ✅ done |
 | Chetaev's instability theorem (exponential form) | `unstable_of_exponential_chetaev` | `Stability/Continuous/Chetaev.lean` | ✅ done (closes issue #8) |
 | Chetaev's instability theorem (boundary form) | — | — | planned — see `Stability/plan.md` |
-| Hespanha Def. 8.1 for `ẋ = A(t)x` ⟺ the `ContinuousSystem` stability predicates of the unforced system | `stable_iff_boundedHomogeneousResponse`, `locallyAsymptoticallyStable_iff_decayingHomogeneousResponse`, `locallyExponentiallyStable_iff_decayingStateTransition`, `unstable_iff_unboundedHomogeneousResponse` | `LinearSystems/Stability/Continuous/LyapunovLTV.lean` | ✅ done |
+| Hespanha Def. 8.1 for `ẋ = A(t)x` ⟺ the `ContinuousSystem` stability predicates of the system forced by the zero input | `stable_iff_boundedHomogeneousResponse`, `locallyAsymptoticallyStable_iff_decayingHomogeneousResponse`, `locallyExponentiallyStable_iff_decayingStateTransition`, `unstable_iff_unboundedHomogeneousResponse` | `LinearSystems/Stability/Continuous/LyapunovLTV.lean` | ✅ done |
 
 Rule 2 keeps this list short by construction: a theorem whose hypothesis is about `A` and whose
 conclusion is about `f` is a bridge, and these six are all of them.
@@ -235,8 +235,8 @@ conclusion is about `f` is a bridge, and these six are all of them.
 The last row is a bridge of a different kind from the five above it: those transfer a spectral
 condition on `A` to a nonlinear conclusion, whereas this one says that the *definition* of
 stability used in `LinearSystems/` — Hespanha's Definition 8.1, stated on `Φ(t, t₀)` — is the
-definition already in `Stability/Continuous/Defs.lean`, applied to the unforced system
-`s.zeroInput`, not a second one.  That is why `LinearSystems/Stability/` needs
+definition already in `Stability/Continuous/Defs.lean`, applied to the system forced by the zero input,
+`s.forcedBy 0`, not a second one.  That is why `LinearSystems/Stability/` needs
 no stability predicate of its own.
 
 Two further connections between `Φ` and the nonlinear state transition map `φ`:
@@ -245,7 +245,7 @@ Two further connections between `Φ` and the nonlinear state transition map `φ`
   `φ(t; t₀, x₀) = Φ(t, t₀) x₀` for `t ≥ t₀` under zero input, from
   `ContinuousLTV.hasUniqueSolutions`.
 - **`Φ` is the derivative of the flow** — not planned as a public result. Differentiability
-  of solutions in the initial state (autonomous form, applied to the time-augmented system) is
+  of solutions in the initial state (time-invariant form, applied to the time-augmented system) is
   proved privately in `Stability/Continuous/Converse.lean`, its only user.  Contraction and
   Coppel's inequality will go through Dini derivatives and one-sided Lipschitz bounds (work in
   progress on the `convex-analysis` branch), which need no derivative of the flow.
@@ -350,7 +350,7 @@ nonlinear side, since by Rule 2 a definition mentioning a vector field `f` is no
 | `LinearSystems/DefsLyapunov.lean`, `Lyapunov.lean` | split: matrix half → `MatrixAlgebra/QuadraticForm.lean`, remainder-absorption half → `Stability/LyapunovIndirect/Lyapunov.lean` |
 | `LinearSystems/DefsDynamics.lean` | `Stability/LyapunovIndirect/DefsDynamics.lean` |
 | `Stability/Linearization.lean`, `Chetaev.lean`, `LinearizationInstability.lean`, `NonlinearInstability.lean` | `Stability/LyapunovIndirect/` |
-| `Stability/DefsForward.lean`, `Forward.lean` | dropped — the `Forward*` predicates were folded into the ordinary autonomous ones |
+| `Stability/DefsForward.lean`, `Forward.lean` | dropped — the `Forward*` predicates were folded into the ordinary ones for systems with no controls |
 | `Analysis/Linearization.lean` | `Analysis/FrechetDerivative.lean` |
 
 `LinearSystems/Defs.lean` — the time-agnostic system object — was *not* created: nothing yet

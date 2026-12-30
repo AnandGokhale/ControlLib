@@ -14,8 +14,8 @@ public import Architect
 /-!
 # `Stability.Discrete.LyapunovTheorems` — Lyapunov's direct method in discrete time
 
-Lyapunov's theorems for a time-invariant input-free discrete-time system, a
-`DiscreteSystem E Unit Y` with `s.F k x () = f x`, writing `ΔV(x) = V(f x) - V x`:
+Lyapunov's theorems for the time-invariant discrete-time system with no controls `x⁺ = f(x)`,
+`DiscreteSystem.autonomousTI f`, writing `ΔV(x) = V(f x) - V x`:
 
 * `uniformlyStable_of_lyapunov` — `V` positive definite and `ΔV ≤ 0` near `x_eq`;
 * `locallyAsymptoticallyStable_of_lyapunov` — `V` positive definite and `ΔV < 0` near `x_eq`;
@@ -67,18 +67,17 @@ open Filter Topology Metric Set
 
 namespace DiscreteSystem
 
-variable {E Y : Type*} [NormedAddCommGroup E]
+variable {E : Type*} [NormedAddCommGroup E]
 
 /-! ## From iterates to trajectories -/
 
 omit [NormedAddCommGroup E] in
-/-- A trajectory of a time-invariant system from `k₀` is the iterate sequence of its initial
+/-- A trajectory of the system `x⁺ = f(x)` from `k₀` is the iterate sequence of its initial
 state. -/
-private lemma eq_iterate_sub {s : DiscreteSystem E Unit Y} {f : E → E}
-    (hF : ∀ k x, s.F k x () = f x) {x : ℕ → E} {k₀ : ℕ}
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici k₀)) {k : ℕ} (hk : k₀ ≤ k) :
+private lemma eq_iterate_sub {f : E → E} {x : ℕ → E} {k₀ : ℕ}
+    (hx : (autonomousTI f).IsTrajectoryOn x (Ici k₀)) {k : ℕ} (hk : k₀ ≤ k) :
     x k = f^[k - k₀] (x k₀) := by
-  have h := hx.eq_iterate (f := f) (fun k y => hF k y) (k - k₀)
+  have h := hx.eq_iterate (k - k₀)
   rwa [Nat.add_sub_cancel' hk] at h
 
 /-- Convergence of the iterates from `x(k₀)` is convergence of the trajectory. -/
@@ -390,7 +389,7 @@ private lemma iterate_attractive [ProperSpace E] {f : E → E} {C : Set E} {x_eq
 
 /-! ## Lyapunov's theorems for a time-invariant system -/
 
-variable {s : DiscreteSystem E Unit Y} {f : E → E} {x_eq : E} {V : E → ℝ}
+variable {f : E → E} {x_eq : E} {V : E → ℝ}
 
 /-- **Lyapunov's stability theorem relative to a set (discrete time).**  For `x⁺ = f(x)` in a
 proper space, let `C` be closed and forward invariant (`f` maps `C` into `C`), `x_eq` a fixed
@@ -432,7 +431,6 @@ Reference: Jungers and van de Wouw (2026), Theorem 2, row 1. -/
     the annulus.  Nothing depends on $k_0$, since a trajectory from $k_0$ is the iterate
     sequence of $x(k_0)$ (\cref{lem:discreteSystem-isTrajectoryOn-eq-iterate}). -/)]
 theorem uniformlyStableOn_of_lyapunov [ProperSpace E]
-    (hF : ∀ k x, s.F k x () = f x)
     {C D : Set E}
     (hC : MapsTo f C C)
     (hC_closed : IsClosed C)
@@ -441,11 +439,11 @@ theorem uniformlyStableOn_of_lyapunov [ProperSpace E]
     (hf_cont : ContinuousWithinAt f C x_eq)
     (hV : IsPositiveDefiniteOn V x_eq D)
     (hΔV : ∀ x ∈ D, x ≠ x_eq → V (f x) - V x ≤ 0) :
-    s.UniformlyStableOn C x_eq := by
+    (autonomousTI f).UniformlyStableOn C x_eq := by
   intro ε hε
   obtain ⟨δ, hδ, h⟩ := iterate_stable hC hC_closed hD hf_eq hf_cont hV hΔV ε hε
   exact ⟨δ, hδ, fun k₀ x hx hx₀C hx₀ k hk => by
-    rw [eq_iterate_sub hF hx hk]; exact h _ hx₀C hx₀.le _⟩
+    rw [eq_iterate_sub hx hk]; exact h _ hx₀C hx₀.le _⟩
 
 /-- **Lyapunov's stability theorem (discrete time).**  For `x⁺ = f(x)`, let `D` be a
 neighbourhood of the fixed point `x_eq` in a proper space, with `f` continuous at `x_eq`.  If `V`
@@ -474,11 +472,11 @@ Reference: Jungers and van de Wouw (2026), Theorem 2, row 1. -/
 
     Reference: Jungers and van de Wouw (2026), Theorem 2, row 1. -/)
   (proof := /-- The case $C = E$ of \cref{thm:discreteSystem-uniformlyStableOn-of-lyapunov}. -/)]
-theorem uniformlyStable_of_lyapunov [ProperSpace E] (hF : ∀ k x, s.F k x () = f x)
+theorem uniformlyStable_of_lyapunov [ProperSpace E]
     {D : Set E} (hD : D ∈ 𝓝 x_eq) (hf_eq : f x_eq = x_eq) (hf_cont : ContinuousAt f x_eq)
     (hV : IsPositiveDefiniteOn V x_eq D) (hΔV : ∀ x ∈ D, x ≠ x_eq → V (f x) - V x ≤ 0) :
-    s.UniformlyStable x_eq :=
-  uniformlyStableOn_of_lyapunov hF (mapsTo_univ f univ) isClosed_univ
+    (autonomousTI f).UniformlyStable x_eq :=
+  uniformlyStableOn_of_lyapunov (mapsTo_univ f univ) isClosed_univ
     (by rwa [nhdsWithin_univ]) hf_eq hf_cont.continuousWithinAt hV hΔV
 
 /-- **Lyapunov's theorem for local asymptotic stability relative to a set (discrete time).**
@@ -514,7 +512,6 @@ Reference: Jungers and van de Wouw (2026), Theorem 2, row 2. -/
     $V(f(y)) = L$ too.  Then $\Delta V(y) = 0$, so $y = x_{\mathrm{eq}}$.  A sequence in a
     compact set whose only cluster point is $x_{\mathrm{eq}}$ converges to it. -/)]
 theorem locallyAsymptoticallyStableOn_of_lyapunov [ProperSpace E]
-    (hF : ∀ k x, s.F k x () = f x)
     {C D : Set E}
     (hC : MapsTo f C C)
     (hC_closed : IsClosed C)
@@ -523,17 +520,17 @@ theorem locallyAsymptoticallyStableOn_of_lyapunov [ProperSpace E]
     (hf_cont : ContinuousOn f D)
     (hV : IsPositiveDefiniteOn V x_eq D)
     (hΔV : ∀ x ∈ D, x ≠ x_eq → V (f x) - V x < 0) :
-    s.LocallyAsymptoticallyStableOn C x_eq := by
+    (autonomousTI f).LocallyAsymptoticallyStableOn C x_eq := by
   -- `f` is continuous at `x_eq` within `C`; if `x_eq ∉ C`, it is not in the closure of `C`
   have hf_at : ContinuousWithinAt f C x_eq := by
     by_cases h : x_eq ∈ C
     · exact (hf_cont x_eq (mem_of_mem_nhdsWithin h hD)).mono_of_mem_nhdsWithin hD
     · exact continuousWithinAt_of_notMem_closure (by rwa [hC_closed.closure_eq])
   obtain ⟨δ, hδ, h⟩ := iterate_attractive hC hC_closed hD hf_eq hf_cont hf_at hV hΔV
-  exact ⟨(uniformlyStableOn_of_lyapunov hF hC hC_closed hD hf_eq hf_at hV
+  exact ⟨(uniformlyStableOn_of_lyapunov hC hC_closed hD hf_eq hf_at hV
       fun x hx hne => (hΔV x hx hne).le).stableOn,
     fun _ => ⟨δ, hδ, fun x hx hx₀C hx₀ =>
-      tendsto_of_iterate (fun _ hk => eq_iterate_sub hF hx hk) (h _ hx₀C hx₀.le)⟩⟩
+      tendsto_of_iterate (fun _ hk => eq_iterate_sub hx hk) (h _ hx₀C hx₀.le)⟩⟩
 
 /-- **Lyapunov's theorem for local asymptotic stability (discrete time).**  For `x⁺ = f(x)`, let
 `D` be a neighbourhood of the fixed point `x_eq` in a proper space, with `f` continuous on `D`.
@@ -569,11 +566,11 @@ Reference: Jungers and van de Wouw (2026), Theorem 2, row 2. -/
     Reference: Jungers and van de Wouw (2026), Theorem 2, row 2. -/)
   (proof := /-- The case $C = E$ of
     \cref{thm:discreteSystem-locallyAsymptoticallyStableOn-of-lyapunov}. -/)]
-theorem locallyAsymptoticallyStable_of_lyapunov [ProperSpace E] (hF : ∀ k x, s.F k x () = f x)
+theorem locallyAsymptoticallyStable_of_lyapunov [ProperSpace E]
     {D : Set E} (hD : D ∈ 𝓝 x_eq) (hf_eq : f x_eq = x_eq) (hf_cont : ContinuousOn f D)
     (hV : IsPositiveDefiniteOn V x_eq D) (hΔV : ∀ x ∈ D, x ≠ x_eq → V (f x) - V x < 0) :
-    s.LocallyAsymptoticallyStable x_eq :=
-  locallyAsymptoticallyStableOn_of_lyapunov hF (mapsTo_univ f univ) isClosed_univ
+    (autonomousTI f).LocallyAsymptoticallyStable x_eq :=
+  locallyAsymptoticallyStableOn_of_lyapunov (mapsTo_univ f univ) isClosed_univ
     (by rwa [nhdsWithin_univ]) hf_eq hf_cont hV hΔV
 
 /-- **Lyapunov's theorem for global asymptotic stability relative to a set (discrete time).**
@@ -609,7 +606,6 @@ Reference: Jungers and van de Wouw (2026), Theorem 2, row 3. -/
     $\{x \in C \mid V(x) \le V(x(k_0))\}$, and the $\omega$-limit argument of
     \cref{thm:discreteSystem-locallyAsymptoticallyStableOn-of-lyapunov} applies there. -/)]
 theorem globallyAsymptoticallyStableOn_of_lyapunov [ProperSpace E]
-    (hF : ∀ k x, s.F k x () = f x)
     {C : Set E}
     (hC : MapsTo f C C)
     (hx_eq : x_eq ∈ C)
@@ -618,7 +614,7 @@ theorem globallyAsymptoticallyStableOn_of_lyapunov [ProperSpace E]
     (hV : IsPositiveDefiniteOn V x_eq C)
     (hV_sub : ∀ c, IsCompact {x | x ∈ C ∧ V x ≤ c})
     (hΔV : ∀ x ∈ C, x ≠ x_eq → V (f x) - V x < 0) :
-    s.GloballyAsymptoticallyStableOn C x_eq := by
+    (autonomousTI f).GloballyAsymptoticallyStableOn C x_eq := by
   -- `V` does not increase on `C`: at `x_eq` it is fixed, elsewhere it strictly decreases
   have h_dec : ∀ x ∈ C, V (f x) ≤ V x := fun x hx => by
     rcases eq_or_ne x x_eq with rfl | hne
@@ -627,7 +623,7 @@ theorem globallyAsymptoticallyStableOn_of_lyapunov [ProperSpace E]
   -- Step 1. Uniform stability relative to the closed sublevel set `{x ∈ C | V x ≤ 1}`.
   have hK : MapsTo f {x | x ∈ C ∧ V x ≤ 1} {x | x ∈ C ∧ V x ≤ 1} := fun x hx =>
     ⟨hC hx.1, (h_dec x hx.1).trans hx.2⟩
-  have h_stable := uniformlyStableOn_of_lyapunov hF (D := C) hK (hV_sub 1).isClosed
+  have h_stable := uniformlyStableOn_of_lyapunov (D := C) hK (hV_sub 1).isClosed
     (nhdsWithin_mono x_eq (sep_subset C _) self_mem_nhdsWithin) hf_eq
     ((hf_cont x_eq hx_eq).mono fun x hx => hx.1) hV fun x hx hne => (hΔV x hx hne).le
   -- Step 2. Near `x_eq`, every point of `C` has `V < 1`, by continuity of `V` at `x_eq`.
@@ -647,7 +643,7 @@ theorem globallyAsymptoticallyStableOn_of_lyapunov [ProperSpace E]
     | succ k ih =>
       rw [Function.iterate_succ_apply']
       exact ⟨hC ih.1, (h_dec _ ih.1).trans ih.2⟩
-  exact tendsto_of_iterate (fun _ hk => eq_iterate_sub hF hx hk)
+  exact tendsto_of_iterate (fun _ hk => eq_iterate_sub hx hk)
     (tendsto_of_lyapunov_strict_decrease (hV_sub (V (x k₀))) (hf_cont.mono fun y hy => hy.1)
       (hV.1.mono fun y hy => hy.1) (fun y hy => h_dec y hy.1)
       (fun y hy hne => by linarith [hΔV y hy.1 hne]) hV_traj)
@@ -684,11 +680,11 @@ Reference: Jungers and van de Wouw (2026), Theorem 2, row 3. -/
     Reference: Jungers and van de Wouw (2026), Theorem 2, row 3. -/)
   (proof := /-- The case $C = E$ of
     \cref{thm:discreteSystem-globallyAsymptoticallyStableOn-of-lyapunov}. -/)]
-theorem globallyAsymptoticallyStable_of_lyapunov [ProperSpace E] (hF : ∀ k x, s.F k x () = f x)
+theorem globallyAsymptoticallyStable_of_lyapunov [ProperSpace E]
     (hf_eq : f x_eq = x_eq) (hf_cont : Continuous f) (hV : IsPositiveDefiniteOn V x_eq univ)
     (hV_sub : ∀ c, IsCompact {x | V x ≤ c}) (hΔV : ∀ x, x ≠ x_eq → V (f x) - V x < 0) :
-    s.GloballyAsymptoticallyStable x_eq :=
-  globallyAsymptoticallyStableOn_of_lyapunov hF (mapsTo_univ f univ) (mem_univ x_eq) hf_eq
+    (autonomousTI f).GloballyAsymptoticallyStable x_eq :=
+  globallyAsymptoticallyStableOn_of_lyapunov (mapsTo_univ f univ) (mem_univ x_eq) hf_eq
     hf_cont.continuousOn hV (fun c => by simpa using hV_sub c) fun x _ => hΔV x
 
 /-- **Lyapunov's theorem for local exponential stability relative to a set (discrete time).**
@@ -725,7 +721,6 @@ Reference: Jungers and van de Wouw (2026), Theorem 2, row 4. -/
     $\rho = (1 - c_3)^{1/p}$ then follows as in
     \cref{thm:discreteSystem-globallyExponentiallyStableOn-of-lyapunov}. -/)]
 theorem locallyExponentiallyStableOn_of_lyapunov
-    (hF : ∀ k x, s.F k x () = f x)
     {C D : Set E}
     {c₁ c₂ c₃ p : ℝ}
     (hC : MapsTo f C C)
@@ -740,11 +735,11 @@ theorem locallyExponentiallyStableOn_of_lyapunov
     (hV_lower : ∀ x ∈ D, c₁ * ‖x - x_eq‖ ^ p ≤ V x)
     (hV_upper : ∀ x ∈ D, V x ≤ c₂ * ‖x - x_eq‖ ^ p)
     (hΔV : ∀ x ∈ D, V (f x) - V x ≤ -c₃ * V x) :
-    s.LocallyExponentiallyStableOn C x_eq := by
+    (autonomousTI f).LocallyExponentiallyStableOn C x_eq := by
   obtain ⟨δ, hδ, C₀, hC₀, ρ, hρ, hρ_lt, h⟩ := iterate_locallyExponentiallyStable hC hD hf_eq
     hf_cont hc₁ hc₁₂ hp hc₃ hc₃_lt hV_lower hV_upper hΔV
   exact ⟨δ, hδ, C₀, hC₀, ρ, hρ.le, hρ_lt, fun k₀ x hx hx₀C hx₀ k hk => by
-    rw [eq_iterate_sub hF hx hk]
+    rw [eq_iterate_sub hx hk]
     exact (h _ hx₀C hx₀.le _).trans_eq (by ring)⟩
 
 /-- **Lyapunov's theorem for local exponential stability (discrete time).**  For `x⁺ = f(x)`,
@@ -775,15 +770,15 @@ Reference: Jungers and van de Wouw (2026), Theorem 2, row 4. -/
     Reference: Jungers and van de Wouw (2026), Theorem 2, row 4. -/)
   (proof := /-- The case $C = E$ of
     \cref{thm:discreteSystem-locallyExponentiallyStableOn-of-lyapunov}. -/)]
-theorem locallyExponentiallyStable_of_lyapunov (hF : ∀ k x, s.F k x () = f x)
+theorem locallyExponentiallyStable_of_lyapunov
     {D : Set E} {c₁ c₂ c₃ p : ℝ} (hD : D ∈ 𝓝 x_eq) (hf_eq : f x_eq = x_eq)
     (hf_cont : ContinuousAt f x_eq) (hc₁ : 0 < c₁) (hc₁₂ : c₁ ≤ c₂) (hp : 0 < p)
     (hc₃ : 0 < c₃) (hc₃_lt : c₃ < 1)
     (hV_lower : ∀ x ∈ D, c₁ * ‖x - x_eq‖ ^ p ≤ V x)
     (hV_upper : ∀ x ∈ D, V x ≤ c₂ * ‖x - x_eq‖ ^ p)
     (hΔV : ∀ x ∈ D, V (f x) - V x ≤ -c₃ * V x) :
-    s.LocallyExponentiallyStable x_eq :=
-  locallyExponentiallyStableOn_of_lyapunov hF (mapsTo_univ f univ) (by rwa [nhdsWithin_univ])
+    (autonomousTI f).LocallyExponentiallyStable x_eq :=
+  locallyExponentiallyStableOn_of_lyapunov (mapsTo_univ f univ) (by rwa [nhdsWithin_univ])
     hf_eq hf_cont.continuousWithinAt hc₁ hc₁₂ hp hc₃ hc₃_lt hV_lower hV_upper hΔV
 
 /-- **Lyapunov's theorem for global exponential stability relative to a set (discrete time).**
@@ -819,7 +814,6 @@ Reference: Jungers and van de Wouw (2026), Theorem 2, row 4, on the whole space.
     \]
     and taking $p$-th roots gives the geometric bound. -/)]
 theorem globallyExponentiallyStableOn_of_lyapunov
-    (hF : ∀ k x, s.F k x () = f x)
     {C : Set E}
     {c₁ c₂ c₃ p : ℝ}
     (hC : MapsTo f C C)
@@ -831,11 +825,11 @@ theorem globallyExponentiallyStableOn_of_lyapunov
     (hV_lower : ∀ x ∈ C, c₁ * ‖x - x_eq‖ ^ p ≤ V x)
     (hV_upper : ∀ x ∈ C, V x ≤ c₂ * ‖x - x_eq‖ ^ p)
     (hΔV : ∀ x ∈ C, V (f x) - V x ≤ -c₃ * V x) :
-    s.GloballyExponentiallyStableOn C x_eq := by
+    (autonomousTI f).GloballyExponentiallyStableOn C x_eq := by
   obtain ⟨C₀, hC₀, ρ, hρ, hρ_lt, h⟩ := iterate_globallyExponentiallyStable hC hc₁ hc₁₂ hp hc₃
     hc₃_lt hV_lower hV_upper hΔV
   exact ⟨C₀, hC₀, ρ, hρ.le, hρ_lt, fun k₀ x hx hx₀C k hk => by
-    rw [eq_iterate_sub hF hx hk]
+    rw [eq_iterate_sub hx hk]
     exact (h _ hx₀C _).trans_eq (by ring)⟩
 
 /-- **Lyapunov's theorem for global exponential stability (discrete time).**  For `x⁺ = f(x)`,
@@ -862,13 +856,13 @@ Reference: Jungers and van de Wouw (2026), Theorem 2, row 4, on the whole space.
     for $p \ge 1$; $p > 0$ suffices. -/)
   (proof := /-- The case $C = E$ of
     \cref{thm:discreteSystem-globallyExponentiallyStableOn-of-lyapunov}. -/)]
-theorem globallyExponentiallyStable_of_lyapunov (hF : ∀ k x, s.F k x () = f x)
+theorem globallyExponentiallyStable_of_lyapunov
     {c₁ c₂ c₃ p : ℝ} (hc₁ : 0 < c₁) (hc₁₂ : c₁ ≤ c₂) (hp : 0 < p) (hc₃ : 0 < c₃)
     (hc₃_lt : c₃ < 1)
     (hV_lower : ∀ x, c₁ * ‖x - x_eq‖ ^ p ≤ V x) (hV_upper : ∀ x, V x ≤ c₂ * ‖x - x_eq‖ ^ p)
     (hΔV : ∀ x, V (f x) - V x ≤ -c₃ * V x) :
-    s.GloballyExponentiallyStable x_eq :=
-  globallyExponentiallyStableOn_of_lyapunov hF (mapsTo_univ f univ) hc₁ hc₁₂ hp hc₃ hc₃_lt
+    (autonomousTI f).GloballyExponentiallyStable x_eq :=
+  globallyExponentiallyStableOn_of_lyapunov (mapsTo_univ f univ) hc₁ hc₁₂ hp hc₃ hc₃_lt
     (fun x _ => hV_lower x) (fun x _ => hV_upper x) fun x _ => hΔV x
 
 /-! ## Weak Lyapunov functions for a set -/
@@ -896,7 +890,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Section 6.
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
     Section~6.1. -/)]
-structure IsWeakLyapunovFunctionOn (s : DiscreteSystem E Unit Y) (V : E → ℝ) (S C : Set E) :
+structure IsWeakLyapunovFunctionOn (s : DiscreteSystem E Unit) (V : E → ℝ) (S C : Set E) :
     Prop where
   /-- `V` is continuous on `C`. -/
   continuousOn : ContinuousOn V C
@@ -905,7 +899,7 @@ structure IsWeakLyapunovFunctionOn (s : DiscreteSystem E Unit Y) (V : E → ℝ)
   /-- `V` vanishes exactly on `S`. -/
   zero_set : {x ∈ C | V x = 0} = S
   /-- `V` does not increase along trajectory segments in `C`. -/
-  antitoneOn : ∀ (k₀ k₁ : ℕ) (x : ℕ → E), s.IsTrajectoryOn (fun _ => ()) x (Ico k₀ k₁) →
+  antitoneOn : ∀ (k₀ k₁ : ℕ) (x : ℕ → E), s.IsTrajectoryOn x (Ico k₀ k₁) →
     MapsTo x (Icc k₀ k₁) C → AntitoneOn (fun k => V (x k)) (Icc k₀ k₁)
 
 end DiscreteSystem

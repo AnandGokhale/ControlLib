@@ -32,7 +32,7 @@ local notation "ℝ²" => EuclideanSpace ℝ (Fin 2)
 
 namespace ContinuousSystem
 
-variable {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
 
 /-- `φ` is a **periodic trajectory** of `s` with minimal period `T`: it repeats after time `T` and
 takes no value twice before that. An equilibrium is not a periodic trajectory.
@@ -45,11 +45,11 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), Section 2.4. -/
     when $\varphi(t + T) = \varphi(t)$ for all $t$ and $\varphi$ is injective on $[0, T)$.
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), Section~2.4. -/)]
 structure IsPeriodicTrajectory
-    (s : ContinuousSystem E Unit Y)
+    (s : ContinuousSystem E Unit)
     (φ : ℝ → E)
     (T : ℝ) : Prop where
   /-- `φ` solves the system for all time. -/
-  isTrajectory : s.IsTrajectory (fun _ => ()) φ
+  isTrajectory : s.IsTrajectory φ
   /-- The period is positive. -/
   period_pos : 0 < T
   /-- `φ` repeats after time `T`. -/
@@ -67,7 +67,7 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), Section 2.4. -/
     (\cref{def:continuousSystem-isPeriodicTrajectory}).
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), Section~2.4. -/)]
 def IsPeriodicOrbit
-    (s : ContinuousSystem E Unit Y)
+    (s : ContinuousSystem E Unit)
     (Γ : Set E) : Prop :=
   ∃ φ T, s.IsPeriodicTrajectory φ T ∧ range φ = Γ
 

@@ -14,20 +14,22 @@ public import Architect
 /-!
 # `LinearSystems.Continuous` — continuous-time linear systems
 
-Linear systems are a special case of the general continuous-time system `ContinuousSystem` of
-`Systems.Continuous`: the system whose state equation is `ẋ = A(t) x + B(t) u` and whose output
-equation is `y = C(t) x + D(t) u`.  Two objects carry the coefficient data:
+Linear systems are a special case of the general continuous-time system with outputs,
+`ContinuousSystemWithOutput` of `Systems.Continuous`: the system whose state equation is
+`ẋ = A(t) x + B(t) u` and whose output equation is `y = C(t) x + D(t) u`.  Two objects carry the
+coefficient data:
 
 * `ContinuousLTV E U Y` — time-varying operator coefficients `A(t)`, `B(t)`, `C(t)`, `D(t)`;
 * `ContinuousLTI X U Y 𝕜` — constant matrix coefficients `A`, `B`, `C`, `D`.
 
 Each is the data of a constructor rather than a separate notion of system:
 `ContinuousLTV.toContinuousSystem` builds the general system, and `ContinuousLTI.toLTV` builds the
-time-varying one with constant coefficients.  The semantics — `vectorField`, `outputMap`,
-`IsTrajectoryOn` — are *defined through* `toContinuousSystem`, so every result about general
-systems applies to linear ones unchanged.  The two routes from an LTI
-system to the general object agree definitionally with `ContinuousSystem.timeInvariant`
-(`ContinuousLTI.toContinuousSystem_eq_timeInvariant`).
+time-varying one with constant coefficients.  An input signal `u` is applied with `s.forcedBy u`,
+the system with no controls `ẋ = A(t) x + B(t) u(t)`; it is *defined through*
+`toContinuousSystem`, so every result about general systems applies to linear ones unchanged: the
+field, the trajectories and the stability of a linear system under `u` are those of
+`s.forcedBy u`.  The two routes from an LTI system to the general object agree definitionally with
+`ContinuousSystemWithOutput.controlledTI` (`ContinuousLTI.toContinuousSystem_eq_controlledTI`).
 
 Interconnections are operations on these objects, so that a result about a closed loop is the
 general result at another system: `stateFeedback K` closes the loop `u = K x + v`, and `observer L`
@@ -74,7 +76,7 @@ The structure is only the data; the system it describes is `toContinuousSystem`.
       C : \mathbb{R} \to (E \to_L Y), \quad
       D : \mathbb{R} \to (U \to_L Y),
     \]
-    describing the continuous-time system (\cref{def:continuousSystem})
+    describing the continuous-time system with outputs (\cref{def:continuousSystemWithOutput})
     $\dot x = A(t)x + B(t)u$, $y = C(t)x + D(t)u$
     (\cref{def:continuousLTV-toContinuousSystem}). -/)]
 structure ContinuousLTV (E U Y : Type*) [NormedAddCommGroup E] [NormedSpace ℝ E]
@@ -106,9 +108,10 @@ section Semantics
 /-- The general system an LTV system describes: `ẋ = A(t) x + B(t) u`, `y = C(t) x + D(t) u`. -/
 @[blueprint "def:continuousLTV-toContinuousSystem"
   (title := "The system of an LTV system")
-  (statement := /-- The continuous-time system (\cref{def:continuousSystem}) on $E$, $U$, $Y$
-    with $F(t, x, u) = A(t)x + B(t)u$ and $h(t, x, u) = C(t)x + D(t)u$. -/)]
-def toContinuousSystem (s : ContinuousLTV E U Y) : ContinuousSystem E U Y where
+  (statement := /-- The continuous-time system with outputs
+    (\cref{def:continuousSystemWithOutput}) on $E$, $U$, $Y$ with $F(t, x, u) = A(t)x + B(t)u$ and
+    $h(t, x, u) = C(t)x + D(t)u$. -/)]
+def toContinuousSystem (s : ContinuousLTV E U Y) : ContinuousSystemWithOutput E U Y where
   F t x v := s.A t x + s.B t v
   h t x v := s.C t x + s.D t v
 
@@ -118,61 +121,72 @@ def toContinuousSystem (s : ContinuousLTV E U Y) : ContinuousSystem E U Y where
 @[simp] lemma toContinuousSystem_h (s : ContinuousLTV E U Y) (t : ℝ) (x : E) (v : U) :
     s.toContinuousSystem.h t x v = s.C t x + s.D t v := rfl
 
-/-- The right-hand side of the state equation, `(t, z) ↦ A(t) z + B(t) u(t)`: the vector field
-of `toContinuousSystem` under the input `u`. -/
-@[blueprint "def:continuousLTV-vectorField"
-  (title := "State equation of an LTV system")
-  (statement := /-- The right-hand side of the state equation,
-    $(t, z) \mapsto A(t)\,z + B(t)\,u(t)$: the vector field
-    (\cref{def:continuousSystem-vectorField}) of \cref{def:continuousLTV-toContinuousSystem}. -/)]
-abbrev vectorField (s : ContinuousLTV E U Y) (u : ℝ → U) : ℝ → E → E :=
-  s.toContinuousSystem.vectorField u
+/-- The LTV system under the input signal `u`: the system with no controls
+`ẋ = A(t) x + B(t) u(t)` (`ContinuousSystem.forcedBy`).  Its trajectories are those of the LTV
+system under `u`.  Stability of an LTV system is stability of `s.forcedBy 0`, the system
+`ẋ = A(t) x`. -/
+@[blueprint "def:continuousLTV-forcedBy"
+  (title := "The LTV system forced by an input signal")
+  (statement := /-- For an LTV system and an input signal $u : \mathbb{R} \to U$, the system with
+    no controls $\dot x = A(t)x + B(t)u(t)$: the system of
+    \cref{def:continuousLTV-toContinuousSystem} forced by $u$
+    (\cref{def:continuousSystem-forcedBy}).  A map $x$ is a trajectory of the LTV system under $u$
+    on a set $I \subseteq \mathbb{R}$ when it is a trajectory
+    (\cref{def:continuousSystem-isTrajectoryOn}) of this system:
+    \[
+      x(b) - x(a) = \int_a^b \bigl(A(\tau)\,x(\tau) + B(\tau)\,u(\tau)\bigr)\,d\tau,
+      \qquad \text{for every segment } [a, b] \subseteq I,
+    \]
+    the integrand being integrable on $[a, b]$.  Stability of an LTV system means stability of the
+    system forced by the zero input, $\dot x = A(t)x$. -/)]
+abbrev forcedBy (s : ContinuousLTV E U Y) (u : ℝ → U) : ContinuousSystem E Unit :=
+  s.toContinuousSystem.forcedBy u
 
 /-- The output equation, `(t, z) ↦ C(t) z + D(t) u(t)`: the output map of `toContinuousSystem`
 under the input `u`. -/
 @[blueprint "def:continuousLTV-outputMap"
   (title := "Output equation of an LTV system")
   (statement := /-- The output equation, $(t, z) \mapsto C(t)\,z + D(t)\,u(t)$: the output map
-    (\cref{def:continuousSystem-outputMap}) of \cref{def:continuousLTV-toContinuousSystem}. -/)]
+    (\cref{def:continuousSystemWithOutput-outputMap}) of
+    \cref{def:continuousLTV-toContinuousSystem}. -/)]
 abbrev outputMap (s : ContinuousLTV E U Y) (u : ℝ → U) : ℝ → E → Y :=
   s.toContinuousSystem.outputMap u
 
-@[simp] lemma vectorField_apply (s : ContinuousLTV E U Y) (u : ℝ → U) (t : ℝ) (z : E) :
-    s.vectorField u t z = s.A t z + s.B t (u t) := rfl
+/-- The right-hand side of the state equation under the input `u` is `A(t) z + B(t) u(t)`.  Not a
+simp lemma: simp proves it from the lemmas about `ContinuousSystem`. -/
+@[blueprint "lem:continuousLTV-vectorField-apply"
+  (title := "State equation of an LTV system")
+  (latexEnv := "lemma")
+  (statement := /-- The vector field (\cref{def:continuousSystem-vectorField}) of the LTV system
+    forced by $u$ (\cref{def:continuousLTV-forcedBy}) is
+    $(t, z) \mapsto A(t)\,z + B(t)\,u(t)$. -/)]
+lemma vectorField_apply (s : ContinuousLTV E U Y) (u : ℝ → U) (t : ℝ) (z : E) :
+    (s.forcedBy u).vectorField t z = s.A t z + s.B t (u t) := by
+  rw [ContinuousSystem.forcedBy_vectorField, toContinuousSystem_F]
 
 @[simp] lemma outputMap_apply (s : ContinuousLTV E U Y) (u : ℝ → U) (t : ℝ) (z : E) :
     s.outputMap u t z = s.C t z + s.D t (u t) := rfl
 
-/-- The *unforced* system `ẋ = A(t) x`, `y = C(t) x`: the input held at `0`
-(`ContinuousSystem.zeroInput`).  Stability of a linear system is stability of this system. -/
-@[blueprint "def:continuousLTV-zeroInput"
-  (title := "The unforced system of an LTV system")
-  (statement := /-- The system $\dot x = A(t)x$, $y = C(t)x$: the unforced system
-    (\cref{def:continuousSystem-zeroInput}) of \cref{def:continuousLTV-toContinuousSystem}.
-    Stability of an LTV system means stability of this system. -/)]
-abbrev zeroInput (s : ContinuousLTV E U Y) : ContinuousSystem E Unit Y :=
-  s.toContinuousSystem.zeroInput
-
 /-- With the input switched off the state equation is `ẋ = A(t) x`: the input term vanishes. -/
 @[simp, blueprint "lem:continuousLTV-vectorField-zero-input"
-  (title := "The unforced state equation of an LTV system")
+  (title := "The state equation of an LTV system under zero input")
   (latexEnv := "lemma")
-  (statement := /-- At zero input the state equation (\cref{def:continuousLTV-vectorField})
+  (statement := /-- At zero input the state equation (\cref{lem:continuousLTV-vectorField-apply})
     reduces to $(t, z) \mapsto A(t)\,z$. -/)]
 lemma vectorField_zero_input (s : ContinuousLTV E U Y) :
-    s.vectorField (0 : ℝ → U) = fun t z => s.A t z := by
+    (s.forcedBy (0 : ℝ → U)).vectorField = fun t z => s.A t z := by
   funext t z; simp
 
 /-- At the origin the state equation contributes only the input term. In particular the origin
-is an equilibrium of the unforced system: `s.vectorField 0 t 0 = 0`. -/
+is an equilibrium of the system forced by the zero input: `(s.forcedBy 0).vectorField t 0 = 0`. -/
 @[blueprint "lem:continuousLTV-vectorField-apply-zero"
   (title := "The state equation of an LTV system at the origin")
   (latexEnv := "lemma")
-  (statement := /-- At $z = 0$ the state equation (\cref{def:continuousLTV-vectorField})
+  (statement := /-- At $z = 0$ the state equation (\cref{lem:continuousLTV-vectorField-apply})
     contributes only the input term, $A(t)\,0 + B(t)u(t) = B(t)u(t)$.  With the input switched
     off the origin is therefore an equilibrium of the system. -/)]
 lemma vectorField_apply_zero (s : ContinuousLTV E U Y) (u : ℝ → U) (t : ℝ) :
-    s.vectorField u t 0 = s.B t (u t) := by
+    (s.forcedBy u).vectorField t 0 = s.B t (u t) := by
   simp
 
 /-- A time-invariant LTV system describes a time-invariant system. -/
@@ -180,7 +194,7 @@ lemma vectorField_apply_zero (s : ContinuousLTV E U Y) (u : ℝ → U) (t : ℝ)
   (title := "Time-invariant LTV systems are time-invariant systems")
   (latexEnv := "lemma")
   (statement := /-- If an LTV system is time-invariant (\cref{def:continuousLTV-isTimeInvariant}),
-    so is the system it describes (\cref{def:continuousSystem-isTimeInvariant}). -/)]
+    so is the system it describes (\cref{def:continuousSystemWithOutput-isTimeInvariant}). -/)]
 lemma IsTimeInvariant.toContinuousSystem {s : ContinuousLTV E U Y} (hs : s.IsTimeInvariant) :
     s.toContinuousSystem.IsTimeInvariant := fun t t' => by
   obtain ⟨hA, hB, hC, hD⟩ := hs t t'
@@ -190,52 +204,34 @@ lemma IsTimeInvariant.toContinuousSystem {s : ContinuousLTV E U Y} (hs : s.IsTim
 
 end Semantics
 
+/-! ### Trajectories
+
+`x` is a trajectory of `s` under the input `u` on the set `I` when
+`(s.forcedBy u).IsTrajectoryOn x I` (`ContinuousSystem.IsTrajectoryOn`, the Carathéodory notion):
+`x(b) - x(a) = ∫ τ in a..b, A(τ) x(τ) + B(τ) u(τ)` on every segment `[a, b] ⊆ I`.  With continuous
+coefficients and input these are exactly the classical solutions
+(`ContinuousLTV.isTrajectoryOn_iff_isIntegralCurveOn`). -/
+
 section Trajectory
 
 variable [CompleteSpace E]
-
-/-- `x` is a trajectory of `s` under the input `u` on the set `I`: a trajectory
-(`ContinuousSystem.IsTrajectoryOn`, the Carathéodory notion) of the system `s` describes,
-`x(b) - x(a) = ∫ τ in a..b, A(τ) x(τ) + B(τ) u(τ)` on every segment `[a, b] ⊆ I`.  With
-continuous coefficients and input these are exactly the classical solutions
-(`isTrajectoryOn_iff_isIntegralCurveOn`). -/
-@[blueprint "def:continuousLTV-isTrajectoryOn"
-  (title := "Trajectory of an LTV system")
-  (statement := /-- A map $x$ is a \emph{trajectory} of $s$ under the input $u$ on a set
-    $I \subseteq \mathbb{R}$ when it is a trajectory (\cref{def:continuousSystem-isTrajectoryOn})
-    of \cref{def:continuousLTV-toContinuousSystem}:
-    \[
-      x(b) - x(a) = \int_a^b \bigl(A(\tau)\,x(\tau) + B(\tau)\,u(\tau)\bigr)\,d\tau,
-      \qquad \text{for every segment } [a, b] \subseteq I,
-    \]
-    the integrand being integrable on $[a, b]$. -/)]
-abbrev IsTrajectoryOn (s : ContinuousLTV E U Y) (u : ℝ → U) (x : ℝ → E) (I : Set ℝ) : Prop :=
-  s.toContinuousSystem.IsTrajectoryOn u x I
-
-/-- `x` is a trajectory of `s` under the input `u` for all time. -/
-@[blueprint "def:continuousLTV-isTrajectory"
-  (title := "Trajectory for all time of an LTV system")
-  (statement := /-- A trajectory (\cref{def:continuousSystem-isTrajectory}) for all time of
-    \cref{def:continuousLTV-toContinuousSystem}. -/)]
-abbrev IsTrajectory (s : ContinuousLTV E U Y) (u : ℝ → U) (x : ℝ → E) : Prop :=
-  s.toContinuousSystem.IsTrajectory u x
 
 /-- **Superposition**: the sum of a trajectory under `u` and a trajectory under `v` is a trajectory
 under `u + v`.  Nothing is asked of the coefficients or the inputs. -/
 @[blueprint "lem:continuousLTV-isTrajectoryOn-add"
   (title := "Superposition of trajectories of an LTV system")
   (latexEnv := "lemma")
-  (statement := /-- If $x$ is a trajectory (\cref{def:continuousLTV-isTrajectoryOn}) of an LTV
+  (statement := /-- If $x$ is a trajectory (\cref{def:continuousLTV-forcedBy}) of an LTV
     system on $I$ under the input $u$ and $y$ one under the input $v$, then $x + y$ is a
     trajectory on $I$ under $u + v$. -/)
   (proof := /-- The state equation is linear in $(x, u)$, and so is the integral. -/)]
 lemma IsTrajectoryOn.add {s : ContinuousLTV E U Y} {u v : ℝ → U} {x y : ℝ → E} {I : Set ℝ}
-    (hx : s.IsTrajectoryOn u x I) (hy : s.IsTrajectoryOn v y I) :
-    s.IsTrajectoryOn (u + v) (x + y) I := fun a b hab hI => by
+    (hx : (s.forcedBy u).IsTrajectoryOn x I) (hy : (s.forcedBy v).IsTrajectoryOn y I) :
+    (s.forcedBy (u + v)).IsTrajectoryOn (x + y) I := fun a b hab hI => by
   obtain ⟨hx_int, hx_eq⟩ := hx a b hab hI
   obtain ⟨hy_int, hy_eq⟩ := hy a b hab hI
-  have h_field : (fun τ => s.vectorField (u + v) τ ((x + y) τ)) =
-      fun τ => s.vectorField u τ (x τ) + s.vectorField v τ (y τ) := by
+  have h_field : (fun τ => (s.forcedBy (u + v)).vectorField τ ((x + y) τ)) =
+      fun τ => (s.forcedBy u).vectorField τ (x τ) + (s.forcedBy v).vectorField τ (y τ) := by
     funext τ
     simp only [vectorField_apply, Pi.add_apply, map_add]
     abel
@@ -249,16 +245,17 @@ lemma IsTrajectoryOn.add {s : ContinuousLTV E U Y} {u v : ℝ → U} {x y : ℝ 
 @[blueprint "lem:continuousLTV-isTrajectoryOn-const-smul"
   (title := "Scalar multiples of trajectories of an LTV system")
   (latexEnv := "lemma")
-  (statement := /-- If $x$ is a trajectory (\cref{def:continuousLTV-isTrajectoryOn}) of an LTV
+  (statement := /-- If $x$ is a trajectory (\cref{def:continuousLTV-forcedBy}) of an LTV
     system on $I$ under the input $u$ and $c \in \mathbb{R}$, then $c\,x$ is a trajectory on $I$
     under $c\,u$. -/)
   (proof := /-- The state equation is linear in $(x, u)$, and so is the integral. -/)]
 lemma IsTrajectoryOn.const_smul {s : ContinuousLTV E U Y} {u : ℝ → U} {x : ℝ → E} {I : Set ℝ}
-    (hx : s.IsTrajectoryOn u x I) (c : ℝ) : s.IsTrajectoryOn (c • u) (c • x) I :=
+    (hx : (s.forcedBy u).IsTrajectoryOn x I) (c : ℝ) :
+    (s.forcedBy (c • u)).IsTrajectoryOn (c • x) I :=
   fun a b hab hI => by
     obtain ⟨hx_int, hx_eq⟩ := hx a b hab hI
-    have h_field : (fun τ => s.vectorField (c • u) τ ((c • x) τ)) =
-        fun τ => c • s.vectorField u τ (x τ) := by
+    have h_field : (fun τ => (s.forcedBy (c • u)).vectorField τ ((c • x) τ)) =
+        fun τ => c • (s.forcedBy u).vectorField τ (x τ) := by
       funext τ
       simp only [vectorField_apply, Pi.smul_apply, map_smul, smul_add]
     exact ⟨h_field ▸ hx_int.smul c, by
@@ -274,7 +271,7 @@ applies. -/
   (title := "Trajectories of an LTV system with continuous coefficients are classical")
   (statement := /-- Let $I \subseteq \mathbb{R}$ be an interval and let $A$ and
     $t \mapsto B(t)\,u(t)$ be continuous on $I$.  Then $x$ is a trajectory of $s$ under $u$ on $I$
-    (\cref{def:continuousLTV-isTrajectoryOn}) if and only if it is differentiable within $I$ with
+    (\cref{def:continuousLTV-forcedBy}) if and only if it is differentiable within $I$ with
     $\dot x(t) = A(t)\,x(t) + B(t)\,u(t)$ for every $t \in I$. -/)
   (proof := /-- Either kind of solution is continuous on $I$
     (\cref{lem:continuousSystem-isTrajectoryOn-continuousOn}), so
@@ -283,9 +280,11 @@ applies. -/
 theorem isTrajectoryOn_iff_isIntegralCurveOn {s : ContinuousLTV E U Y} {u : ℝ → U} {x : ℝ → E}
     {I : Set ℝ} (hA : ContinuousOn s.A I) (hBu : ContinuousOn (fun t => s.B t (u t)) I)
     (hI : I.OrdConnected) :
-    s.IsTrajectoryOn u x I ↔ IsIntegralCurveOn x (s.vectorField u) I := by
-  have hg : ContinuousOn x I → ContinuousOn (fun τ => s.vectorField u τ (x τ)) I :=
-    fun hx => (hA.clm_apply hx).add hBu
+    (s.forcedBy u).IsTrajectoryOn x I ↔ IsIntegralCurveOn x (s.forcedBy u).vectorField I := by
+  have hg (hx : ContinuousOn x I) :
+      ContinuousOn (fun τ => (s.forcedBy u).vectorField τ (x τ)) I := by
+    simp only [vectorField_apply]
+    exact (hA.clm_apply hx).add hBu
   exact ⟨fun h => (ContinuousSystem.isTrajectoryOn_iff_isIntegralCurveOn hI
       (hg (h.continuousOn hI))).1 h,
     fun h => (ContinuousSystem.isTrajectoryOn_iff_isIntegralCurveOn hI (hg h.continuousOn)).2 h⟩
@@ -295,44 +294,45 @@ continuous, `x` is a trajectory exactly when `ẋ(t) = A(t) x(t) + B(t) u(t)` at
 @[blueprint "thm:continuousLTV-isTrajectory-iff-isIntegralCurve"
   (title := "Trajectories for all time of an LTV system with continuous coefficients are classical")
   (statement := /-- Let $A$ and $t \mapsto B(t)\,u(t)$ be continuous.  Then $x$ is a trajectory
-    of $s$ under $u$ for all time (\cref{def:continuousLTV-isTrajectory}) if and only if it is
+    of $s$ under $u$ for all time (\cref{def:continuousLTV-forcedBy}) if and only if it is
     differentiable with $\dot x(t) = A(t)\,x(t) + B(t)\,u(t)$ for every $t \in \mathbb{R}$. -/)
   (proof := /-- \cref{thm:continuousLTV-isTrajectoryOn-iff-isIntegralCurveOn} on
     $I = \mathbb{R}$. -/)]
 theorem isTrajectory_iff_isIntegralCurve {s : ContinuousLTV E U Y} {u : ℝ → U} {x : ℝ → E}
     (hA : Continuous s.A) (hBu : Continuous fun t => s.B t (u t)) :
-    s.IsTrajectory u x ↔ IsIntegralCurve x (s.vectorField u) := by
+    (s.forcedBy u).IsTrajectory x ↔ IsIntegralCurve x (s.forcedBy u).vectorField := by
   rw [← isIntegralCurveOn_univ]
   exact isTrajectoryOn_iff_isIntegralCurveOn hA.continuousOn hBu.continuousOn
     Set.ordConnected_univ
 
-/-- **Unforced LTV trajectories are the classical solutions** when `A` is continuous on the
+/-- **LTV trajectories under zero input are the classical solutions** when `A` is continuous on the
 interval `I`: `x` is a trajectory under zero input on `I` exactly when `ẋ(t) = A(t) x(t)` (within
 `I`) at every `t ∈ I`.  No hypothesis on `B` appears: the input term is switched off. -/
 @[blueprint "thm:continuousLTV-isTrajectoryOn-zero-iff-isIntegralCurveOn"
-  (title := "Trajectories of an unforced LTV system with continuous A are classical")
+  (title := "Trajectories of an LTV system under zero input with continuous A are classical")
   (statement := /-- Let $I \subseteq \mathbb{R}$ be an interval and let $A$ be continuous on $I$.
     Then $x$ is a trajectory of $s$ under zero input on $I$
-    (\cref{def:continuousLTV-isTrajectoryOn}) if and only if it is differentiable within $I$ with
+    (\cref{def:continuousLTV-forcedBy}) if and only if it is differentiable within $I$ with
     $\dot x(t) = A(t)\,x(t)$ for every $t \in I$. -/)
   (proof := /-- \cref{thm:continuousLTV-isTrajectoryOn-iff-isIntegralCurveOn} with $u = 0$: the
     input term $t \mapsto B(t)\,0 = 0$ is continuous. -/)]
 theorem isTrajectoryOn_zero_iff_isIntegralCurveOn {s : ContinuousLTV E U Y} {x : ℝ → E}
     {I : Set ℝ} (hA : ContinuousOn s.A I) (hI : I.OrdConnected) :
-    s.IsTrajectoryOn 0 x I ↔ IsIntegralCurveOn x (s.vectorField 0) I :=
+    (s.forcedBy 0).IsTrajectoryOn x I ↔ IsIntegralCurveOn x (s.forcedBy 0).vectorField I :=
   isTrajectoryOn_iff_isIntegralCurveOn hA (by simpa using continuousOn_const) hI
 
 /-- `isTrajectoryOn_zero_iff_isIntegralCurveOn` for all time: if `A` is continuous, `x` is a
 trajectory under zero input exactly when `ẋ(t) = A(t) x(t)` at every `t`. -/
 @[blueprint "thm:continuousLTV-isTrajectory-zero-iff-isIntegralCurve"
-  (title := "Trajectories for all time of an unforced LTV system with continuous A are classical")
+  (title := "Trajectories for all time under zero input with continuous A are classical")
   (statement := /-- Let $A$ be continuous.  Then $x$ is a trajectory of $s$ under zero input for
-    all time (\cref{def:continuousLTV-isTrajectory}) if and only if it is differentiable with
+    all time (\cref{def:continuousLTV-forcedBy}) if and only if it is differentiable with
     $\dot x(t) = A(t)\,x(t)$ for every $t \in \mathbb{R}$. -/)
   (proof := /-- \cref{thm:continuousLTV-isTrajectory-iff-isIntegralCurve} with $u = 0$: the
     input term $t \mapsto B(t)\,0 = 0$ is continuous. -/)]
 theorem isTrajectory_zero_iff_isIntegralCurve {s : ContinuousLTV E U Y} {x : ℝ → E}
-    (hA : Continuous s.A) : s.IsTrajectory 0 x ↔ IsIntegralCurve x (s.vectorField 0) :=
+    (hA : Continuous s.A) :
+    (s.forcedBy 0).IsTrajectory x ↔ IsIntegralCurve x (s.forcedBy 0).vectorField :=
   isTrajectory_iff_isIntegralCurve hA (by simpa using continuous_const)
 
 /-- **The state equation holds wherever the data are continuous**: a trajectory on an interval is
@@ -341,19 +341,22 @@ differentiable within it, with `ẋ(t) = A(t) x(t) + B(t) u(t)`, at every time `
 @[blueprint "lem:continuousLTV-isTrajectoryOn-hasDerivWithinAt"
   (title := "The state equation holds wherever the data are continuous")
   (latexEnv := "lemma")
-  (statement := /-- Let $x$ be a trajectory (\cref{def:continuousLTV-isTrajectoryOn}) of an LTV
+  (statement := /-- Let $x$ be a trajectory (\cref{def:continuousLTV-forcedBy}) of an LTV
     system under $u$ on an interval $I$, and let $A$ and $\tau \mapsto B(\tau)u(\tau)$ be
     continuous within $I$ at $t \in I$.  Then $x$ is differentiable within $I$ at $t$ with
     $\dot x(t) = A(t)x(t) + B(t)u(t)$. -/)
   (proof := /-- The trajectory is continuous, so the field along it is continuous at $t$; apply
     \cref{lem:continuousSystem-isTrajectoryOn-hasDerivWithinAt}. -/)]
 lemma IsTrajectoryOn.hasDerivWithinAt {s : ContinuousLTV E U Y} {u : ℝ → U}
-    {x : ℝ → E} {I : Set ℝ} (hx : s.IsTrajectoryOn u x I) (hI : I.OrdConnected) {t : ℝ}
+    {x : ℝ → E} {I : Set ℝ} (hx : (s.forcedBy u).IsTrajectoryOn x I) (hI : I.OrdConnected) {t : ℝ}
     (ht : t ∈ I) (hA : ContinuousWithinAt s.A I t)
     (hBu : ContinuousWithinAt (fun τ => s.B τ (u τ)) I t) :
-    HasDerivWithinAt x (s.A t (x t) + s.B t (u t)) I t :=
-  ContinuousSystem.IsTrajectoryOn.hasDerivWithinAt hx hI ht
-    ((hA.clm_apply (ContinuousSystem.IsTrajectoryOn.continuousOn hx hI t ht)).add hBu)
+    HasDerivWithinAt x (s.A t (x t) + s.B t (u t)) I t := by
+  have hg : ContinuousWithinAt (fun τ => (s.forcedBy u).vectorField τ (x τ)) I t := by
+    simp only [vectorField_apply]
+    exact (hA.clm_apply (ContinuousSystem.IsTrajectoryOn.continuousOn hx hI t ht)).add hBu
+  rw [← vectorField_apply s u]
+  exact ContinuousSystem.IsTrajectoryOn.hasDerivWithinAt hx hI ht hg
 
 end Trajectory
 
@@ -484,16 +487,17 @@ lemma stateFeedback_A_eq_toCLM {X I : Type*} [Fintype X] [Fintype I] [DecidableE
 `s.stateFeedback K` under `v` exactly when it is a trajectory of `s` under `u = K(t) x + v`. -/
 @[blueprint "thm:continuousLTV-isTrajectoryOn-stateFeedback-iff"
   (title := "Trajectories of an LTV system under state feedback")
-  (statement := /-- A map $x$ is a trajectory (\cref{def:continuousLTV-isTrajectoryOn}) of the
+  (statement := /-- A map $x$ is a trajectory (\cref{def:continuousLTV-forcedBy}) of the
     closed loop (\cref{def:continuousLTV-stateFeedback}) under $v$ on a set $I$ if and only if it
     is a trajectory of the original system on $I$ under the input $u(t) = K(t)x(t) + v(t)$. -/)
   (proof := /-- $A x + B(Kx + v) = (A + BK)x + Bv$: the two right-hand sides agree along $x$
     (\cref{lem:continuousSystem-isTrajectoryOn-congr-vectorField}). -/)]
 theorem isTrajectoryOn_stateFeedback_iff [CompleteSpace E] {s : ContinuousLTV E U Y}
     {K : ℝ → E →L[ℝ] U} {v : ℝ → U} {x : ℝ → E} {I : Set ℝ} :
-    (s.stateFeedback K).IsTrajectoryOn v x I ↔ s.IsTrajectoryOn (fun t => K t (x t) + v t) x I := by
-  have h : ∀ t, s.A t (x t) + s.B t (K t (x t) + v t) =
-      (s.A t + s.B t ∘L K t) (x t) + s.B t (v t) := fun t => by simp [add_assoc]
+    ((s.stateFeedback K).forcedBy v).IsTrajectoryOn x I ↔
+      (s.forcedBy fun t => K t (x t) + v t).IsTrajectoryOn x I := by
+  have h : ∀ t, (s.forcedBy fun t => K t (x t) + v t).vectorField t (x t) =
+      ((s.stateFeedback K).forcedBy v).vectorField t (x t) := fun t => by simp [add_assoc]
   exact ⟨fun hx => ContinuousSystem.IsTrajectoryOn.congr_vectorField hx fun t _ => (h t).symm,
     fun hx => ContinuousSystem.IsTrajectoryOn.congr_vectorField hx fun t _ => h t⟩
 
@@ -548,8 +552,8 @@ the estimate `z` is that of `s`, plus `L(t)` times the difference between the me
   (proof := /-- Expand the product with $L(t)$. -/)]
 lemma vectorField_observer (s : ContinuousLTV E U Y) (L : ℝ → Y →L[ℝ] E) (u : ℝ → U) (y : ℝ → Y)
     (t : ℝ) (z : E) :
-    (s.observer L).vectorField (fun τ => (u τ, y τ)) t z =
-      s.vectorField u t z + L t (y t - s.outputMap u t z) := by
+    ((s.observer L).forcedBy fun τ => (u τ, y τ)).vectorField t z =
+      (s.forcedBy u).vectorField t z + L t (y t - s.outputMap u t z) := by
   simp
   abel
 
@@ -676,48 +680,46 @@ theorem isTimeInvariant_toLTV (sys : ContinuousLTI X U Y ℝ) : sys.toLTV.IsTime
 /-- The general system a real LTI system describes: `ẋ = A x + B u`, `y = C x + D u`. -/
 @[blueprint "def:continuousLTI-toContinuousSystem"
   (title := "The system of an LTI system")
-  (statement := /-- The continuous-time system (\cref{def:continuousSystem}) of the LTV system
-    of $s$ (\cref{def:continuousLTV-toContinuousSystem}, \cref{def:continuousLTI-toLTV}). -/)]
+  (statement := /-- The continuous-time system with outputs
+    (\cref{def:continuousSystemWithOutput}) of the LTV system of $s$
+    (\cref{def:continuousLTV-toContinuousSystem}, \cref{def:continuousLTI-toLTV}). -/)]
 noncomputable abbrev toContinuousSystem (sys : ContinuousLTI X U Y ℝ) :
-    ContinuousSystem (X → ℝ) (U → ℝ) (Y → ℝ) :=
+    ContinuousSystemWithOutput (X → ℝ) (U → ℝ) (Y → ℝ) :=
   sys.toLTV.toContinuousSystem
 
 /-- **LTI is linear and time-invariant.**  The system of an LTI system, reached through its LTV
 system, is the time-invariant system with state equation `A x + B u` and output equation
 `C x + D u`. -/
-@[blueprint "lem:continuousLTI-toContinuousSystem-eq-timeInvariant"
+@[blueprint "lem:continuousLTI-toContinuousSystem-eq-controlledTI"
   (title := "An LTI system is a linear time-invariant system")
   (latexEnv := "lemma")
   (statement := /-- The system of an LTI system (\cref{def:continuousLTI-toContinuousSystem}) is
-    the time-invariant system (\cref{def:continuousSystem-timeInvariant}) with
+    the time-invariant system (\cref{def:continuousSystemWithOutput-controlledTI}) with
     $f(x, u) = Ax + Bu$ and $g(x, u) = Cx + Du$: the two routes from the LTI data to a general
     system agree. -/)]
-theorem toContinuousSystem_eq_timeInvariant (sys : ContinuousLTI X U Y ℝ) :
-    sys.toContinuousSystem = ContinuousSystem.timeInvariant
+theorem toContinuousSystem_eq_controlledTI (sys : ContinuousLTI X U Y ℝ) :
+    sys.toContinuousSystem = ContinuousSystemWithOutput.controlledTI
       (fun x v => sys.A *ᵥ x + sys.B *ᵥ v)
       (fun x v => sys.C *ᵥ x + sys.D *ᵥ v) :=
-  rfl
+  ContinuousSystemWithOutput.ext (by funext t x v; simp) (by funext t x v; simp)
 
-/-- The right-hand side of the state equation, `(t, z) ↦ A z + B u(t)`. -/
-noncomputable abbrev vectorField (sys : ContinuousLTI X U Y ℝ) (u : ℝ → U → ℝ) :
-    ℝ → (X → ℝ) → (X → ℝ) :=
-  sys.toLTV.vectorField u
+/-- The LTI system under the input signal `u`: the system with no controls `ẋ = A x + B u(t)`.
+Its trajectories are those of the LTI system under `u`.  Stability of an LTI system is stability of
+`sys.forcedBy 0`, the system `ẋ = A x`. -/
+@[blueprint "def:continuousLTI-forcedBy"
+  (title := "The LTI system forced by an input signal")
+  (statement := /-- For an LTI system and an input signal $u$, the system with no controls
+    $\dot x = Ax + Bu(t)$: the LTV system of \cref{def:continuousLTI-toLTV} forced by $u$
+    (\cref{def:continuousLTV-forcedBy}).  Stability of an LTI system means stability of the system
+    forced by the zero input, $\dot x = Ax$. -/)]
+noncomputable abbrev forcedBy (sys : ContinuousLTI X U Y ℝ) (u : ℝ → U → ℝ) :
+    ContinuousSystem (X → ℝ) Unit :=
+  sys.toLTV.forcedBy u
 
 /-- The output equation, `(t, z) ↦ C z + D u(t)`. -/
 noncomputable abbrev outputMap (sys : ContinuousLTI X U Y ℝ) (u : ℝ → U → ℝ) :
     ℝ → (X → ℝ) → (Y → ℝ) :=
   sys.toLTV.outputMap u
-
-/-- The *unforced* system `ẋ = A x`, `y = C x`: the input held at `0`.  Stability of an LTI system
-is stability of this system. -/
-@[blueprint "def:continuousLTI-zeroInput"
-  (title := "The unforced system of an LTI system")
-  (statement := /-- The system $\dot x = Ax$, $y = Cx$: the unforced system
-    (\cref{def:continuousLTV-zeroInput}) of \cref{def:continuousLTI-toLTV}.  Stability of an LTI
-    system means stability of this system. -/)]
-noncomputable abbrev zeroInput (sys : ContinuousLTI X U Y ℝ) :
-    ContinuousSystem (X → ℝ) Unit (Y → ℝ) :=
-  sys.toLTV.zeroInput
 
 end Semantics
 
@@ -725,30 +727,20 @@ section Trajectory
 
 variable [Fintype X] [Fintype U] [Fintype Y] [DecidableEq X] [DecidableEq U]
 
-/-- `x` is a trajectory of the LTI system `sys` under the input `u` on the set `I`. -/
-abbrev IsTrajectoryOn (sys : ContinuousLTI X U Y ℝ) (u : ℝ → U → ℝ)
-    (x : ℝ → X → ℝ) (I : Set ℝ) : Prop :=
-  sys.toLTV.IsTrajectoryOn u x I
-
-/-- `x` is a trajectory of the LTI system `sys` under the input `u` for all time. -/
-abbrev IsTrajectory (sys : ContinuousLTI X U Y ℝ) (u : ℝ → U → ℝ)
-    (x : ℝ → X → ℝ) : Prop :=
-  sys.toLTV.IsTrajectory u x
-
 /-- **The state equation holds wherever the input is continuous**: a trajectory on an interval is
 differentiable within it, with `ẋ(t) = A x(t) + B u(t)`, at every time `t` at which `u` is
 continuous. -/
 @[blueprint "lem:continuousLTI-isTrajectoryOn-hasDerivWithinAt"
   (title := "The LTI state equation holds wherever the input is continuous")
   (latexEnv := "lemma")
-  (statement := /-- Let $x$ be a trajectory (\cref{def:continuousLTV-isTrajectoryOn}) of an LTI
+  (statement := /-- Let $x$ be a trajectory (\cref{def:continuousLTV-forcedBy}) of an LTI
     system (\cref{def:continuousLTI}) under $u$ on an interval $I$, and let $u$ be continuous
     within $I$ at $t \in I$.  Then $x$ is differentiable within $I$ at $t$ with
     $\dot x(t) = Ax(t) + Bu(t)$. -/)
   (proof := /-- \cref{lem:continuousLTV-isTrajectoryOn-hasDerivWithinAt} with
     constant $A$ and $B$. -/)]
 lemma IsTrajectoryOn.hasDerivWithinAt {sys : ContinuousLTI X U Y ℝ}
-    {u : ℝ → U → ℝ} {x : ℝ → X → ℝ} {I : Set ℝ} (hx : sys.IsTrajectoryOn u x I)
+    {u : ℝ → U → ℝ} {x : ℝ → X → ℝ} {I : Set ℝ} (hx : (sys.forcedBy u).IsTrajectoryOn x I)
     (hI : I.OrdConnected) {t : ℝ} (ht : t ∈ I) (hu : ContinuousWithinAt u I t) :
     HasDerivWithinAt x (sys.A *ᵥ x t + sys.B *ᵥ u t) I t :=
   ContinuousLTV.IsTrajectoryOn.hasDerivWithinAt hx hI ht continuousWithinAt_const
@@ -796,7 +788,7 @@ end Feedback
 `sys.stateFeedback K` under `v` exactly when it is a trajectory of `sys` under `u = K x + v`. -/
 @[blueprint "thm:continuousLTI-isTrajectoryOn-stateFeedback-iff"
   (title := "Trajectories of an LTI system under state feedback")
-  (statement := /-- A map $x$ is a trajectory (\cref{def:continuousLTV-isTrajectoryOn}) of the
+  (statement := /-- A map $x$ is a trajectory (\cref{def:continuousLTV-forcedBy}) of the
     closed loop (\cref{def:continuousLTI-stateFeedback}) under $v$ on a set $I$ if and only if it
     is a trajectory of the original system on $I$ under the input $u(t) = Kx(t) + v(t)$. -/)
   (proof := /-- $A x + B(Kx + v) = (A + BK)x + Bv$: the two right-hand sides agree along $x$
@@ -804,11 +796,11 @@ end Feedback
 theorem isTrajectoryOn_stateFeedback_iff [Fintype X] [Fintype U] [Fintype Y] [DecidableEq X]
     [DecidableEq U] {sys : ContinuousLTI X U Y ℝ} {K : Matrix U X ℝ} {v : ℝ → U → ℝ}
     {x : ℝ → X → ℝ} {I : Set ℝ} :
-    (sys.stateFeedback K).IsTrajectoryOn v x I ↔
-      sys.IsTrajectoryOn (fun t => K *ᵥ x t + v t) x I := by
-  have h : ∀ t, sys.A *ᵥ x t + sys.B *ᵥ (K *ᵥ x t + v t) =
-      (sys.A + sys.B * K) *ᵥ x t + sys.B *ᵥ v t := fun t => by
-    rw [mulVec_add, add_mulVec, ← mulVec_mulVec, add_assoc]
+    ((sys.stateFeedback K).forcedBy v).IsTrajectoryOn x I ↔
+      (sys.forcedBy fun t => K *ᵥ x t + v t).IsTrajectoryOn x I := by
+  have h : ∀ t, (sys.forcedBy fun t => K *ᵥ x t + v t).vectorField t (x t) =
+      ((sys.stateFeedback K).forcedBy v).vectorField t (x t) := fun t => by
+    simp [mulVec_add, add_mulVec, add_assoc]
   exact ⟨fun hx => ContinuousSystem.IsTrajectoryOn.congr_vectorField hx fun t _ => (h t).symm,
     fun hx => ContinuousSystem.IsTrajectoryOn.congr_vectorField hx fun t _ => h t⟩
 
@@ -924,8 +916,8 @@ and the output `sys` would have at `z`. -/
 lemma vectorField_observer [Fintype X] [Fintype U] [Fintype Y] [DecidableEq X] [DecidableEq U]
     [DecidableEq Y] (sys : ContinuousLTI X U Y ℝ) (L : Matrix X Y ℝ) (u : ℝ → U → ℝ)
     (y : ℝ → Y → ℝ) (t : ℝ) (z : X → ℝ) :
-    (sys.observer L).vectorField (fun τ => Sum.elim (u τ) (y τ)) t z =
-      sys.vectorField u t z + L *ᵥ (y t - sys.outputMap u t z) := by
+    ((sys.observer L).forcedBy fun τ => Sum.elim (u τ) (y τ)).vectorField t z =
+      (sys.forcedBy u).vectorField t z + L *ᵥ (y t - sys.outputMap u t z) := by
   simp [sub_mulVec, mulVec_sub, mulVec_add]
   abel
 
@@ -937,7 +929,7 @@ the first, under the same input. -/
 @[blueprint "lem:continuousLTI-isTrajectoryOn-mulVec"
   (title := "Linear maps between LTI systems preserve trajectories")
   (latexEnv := "lemma")
-  (statement := /-- Let $x$ be a trajectory (\cref{def:continuousLTV-isTrajectoryOn}) of an LTI
+  (statement := /-- Let $x$ be a trajectory (\cref{def:continuousLTV-forcedBy}) of an LTI
     system with matrices $A$, $B$ (\cref{def:continuousLTI}) on $I$ under $u$, and let a second LTI
     system have matrices $A'$, $B'$.  If $MA = A'M$ and $MB = B'$, then $t \mapsto Mx(t)$ is a
     trajectory of the second system on $I$ under $u$. -/)
@@ -946,10 +938,10 @@ the first, under the same input. -/
 lemma IsTrajectoryOn.mulVec {Z Y' : Type*} [Fintype X] [Fintype Z] [Fintype U] [Fintype Y]
     [Fintype Y'] [DecidableEq X] [DecidableEq Z] [DecidableEq U] {sys : ContinuousLTI X U Y ℝ}
     {sys' : ContinuousLTI Z U Y' ℝ} {u : ℝ → U → ℝ} {x : ℝ → X → ℝ} {I : Set ℝ}
-    (hx : sys.IsTrajectoryOn u x I) {M : Matrix Z X ℝ} (hA : M * sys.A = sys'.A * M)
+    (hx : (sys.forcedBy u).IsTrajectoryOn x I) {M : Matrix Z X ℝ} (hA : M * sys.A = sys'.A * M)
     (hB : M * sys.B = sys'.B) :
-    sys'.IsTrajectoryOn u (fun t => M *ᵥ x t) I := by
-  simpa using ContinuousSystem.IsTrajectoryOn.semiconj (s' := sys'.toContinuousSystem) (u' := u)
+    (sys'.forcedBy u).IsTrajectoryOn (fun t => M *ᵥ x t) I := by
+  simpa using ContinuousSystem.IsTrajectoryOn.semiconj (s' := sys'.forcedBy u)
     M.toCLM 0 (fun t v => by simp [mulVec_add, mulVec_mulVec, hA, hB]) hx
 
 section LinearChangeOfCoordinates
@@ -995,7 +987,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 @[blueprint "thm:continuousLTI-isTrajectoryOn-linearChangeOfCoordinates-iff"
   (title := "Trajectories under a linear change of coordinates")
   (statement := /-- Let $P$ be invertible.  Then $t \mapsto Px(t)$ is a trajectory
-    (\cref{def:continuousLTV-isTrajectoryOn}) of the LTI system in the coordinates $z = Px$
+    (\cref{def:continuousLTV-forcedBy}) of the LTI system in the coordinates $z = Px$
     (\cref{def:continuousLTI-linearChangeOfCoordinates}) on a set $I$ under $u$ if and only if $x$
     is a trajectory of the original system on $I$ under $u$.
 
@@ -1006,9 +998,9 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
 theorem isTrajectoryOn_linearChangeOfCoordinates_iff [Fintype X] [Fintype U] [Fintype Y]
     [DecidableEq X] [DecidableEq U] {sys : ContinuousLTI X U Y ℝ} {P : Matrix X X ℝ}
     (hP : IsUnit P.det) {u : ℝ → U → ℝ} {x : ℝ → X → ℝ} {I : Set ℝ} :
-    (sys.linearChangeOfCoordinates P).IsTrajectoryOn u (fun t => P *ᵥ x t) I ↔
-      sys.IsTrajectoryOn u x I := by
-  refine ⟨fun hz => ?_, fun hx => hx.mulVec ?_ rfl⟩
+    ((sys.linearChangeOfCoordinates P).forcedBy u).IsTrajectoryOn (fun t => P *ᵥ x t) I ↔
+      (sys.forcedBy u).IsTrajectoryOn x I := by
+  refine ⟨fun hz => ?_, fun hx => IsTrajectoryOn.mulVec hx ?_ rfl⟩
   · have h := IsTrajectoryOn.mulVec (sys' := sys) hz (M := P⁻¹)
       (by simp [Matrix.mul_assoc, nonsing_inv_mul_cancel_left _ _ hP])
       (by simp [nonsing_inv_mul_cancel_left _ _ hP])

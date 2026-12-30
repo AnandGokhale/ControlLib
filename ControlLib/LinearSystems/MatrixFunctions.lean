@@ -1925,11 +1925,13 @@ def IsTimeInvariantResponse {𝕋 : Type*} [AddCommGroup 𝕋] [LE 𝕋] (X₀ :
 /-- Helper (no book label, l06:pro:dtresponse): a solution of `x(t+1) = Ax(t) + Bu(t)` is
 `dtState A B (x 0) u`. -/
 private theorem isTrajectory_eq_dtState (s : DiscreteLTI (Fin n) (Fin m) (Fin p) ℝ)
-    (u : ℕ → Fin m → ℝ) (x : ℕ → Fin n → ℝ) (hx : s.IsTrajectory u x) (t : ℕ) :
+    (u : ℕ → Fin m → ℝ) (x : ℕ → Fin n → ℝ) (hx : (s.forcedBy u).IsTrajectory x) (t : ℕ) :
     x t = dtState s.A s.B (x 0) u t := by
   induction t with
   | zero => rfl
-  | succ t ih => rw [hx t, ih, dtState]; rfl
+  | succ t ih =>
+    rw [hx t, ih, dtState, DiscreteLTV.vectorField_apply, DiscreteLTI.toLTV_A,
+      DiscreteLTI.toLTV_B]
 
 /-- Helper (no book label, l06:pro:dtresponse): the closed form of `dtState` as a sum over
 `Finset.range`. -/
@@ -1946,12 +1948,12 @@ private theorem dtState_eq_sum_range (A : Matrix (Fin n) (Fin n) ℝ) (B : Matri
 DECISION: `x` is any solution (`IsDTSolution`) with `x 0 = x₀`; it equals the approved
 `dtState`. -/
 private theorem dt_response (s : DiscreteLTI (Fin n) (Fin m) (Fin p) ℝ) (x₀ : Fin n → ℝ)
-    (u : ℕ → Fin m → ℝ) (x : ℕ → Fin n → ℝ) (hx : s.IsTrajectory u x) (h0 : x 0 = x₀) :
+    (u : ℕ → Fin m → ℝ) (x : ℕ → Fin n → ℝ) (hx : (s.forcedBy u).IsTrajectory x) (h0 : x 0 = x₀) :
     (∀ t, x t = s.A ^ t *ᵥ x₀ + ∑ k ∈ Finset.range t, (s.A ^ (t - 1 - k) * s.B) *ᵥ u k) ∧
     (∀ t, s.C *ᵥ x t =
       (s.C * s.A ^ t) *ᵥ x₀ + ∑ k ∈ Finset.range t, (s.C * s.A ^ (t - 1 - k) * s.B) *ᵥ u k) ∧
     ∀ (t : ℕ) (u' : ℕ → Fin m → ℝ) (x' : ℕ → Fin n → ℝ),
-      s.IsTrajectory u' x' → x' 0 = x₀ → (∀ k < t, u' k = u k) →
+      (s.forcedBy u').IsTrajectory x' → x' 0 = x₀ → (∀ k < t, u' k = u k) →
         s.C *ᵥ x' t = s.C *ᵥ x t := by
   set A := s.A
   set B := s.B
@@ -2159,7 +2161,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     which is the formula at $t + 1$. -/)]
 theorem DiscreteLTI.eq_pow_mulVec_add_sum_of_isTrajectory
     (s : DiscreteLTI (Fin n) (Fin m) (Fin p) ℝ) (x₀ : Fin n → ℝ)
-    (u : ℕ → Fin m → ℝ) (x : ℕ → Fin n → ℝ) (hx : s.IsTrajectory u x) (h0 : x 0 = x₀) :
+    (u : ℕ → Fin m → ℝ) (x : ℕ → Fin n → ℝ) (hx : (s.forcedBy u).IsTrajectory x) (h0 : x 0 = x₀) :
     ∀ t, x t = s.A ^ t *ᵥ x₀ + ∑ k ∈ Finset.range t, (s.A ^ (t - 1 - k) * s.B) *ᵥ u k :=
   (dt_response s x₀ u x hx h0).1
 
@@ -2190,7 +2192,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     (\cref{thm:discreteLTI-eq-pow-mulVec-add-sum-of-isTrajectory}) by $C$. -/)]
 theorem DiscreteLTI.C_mulVec_eq_pow_mulVec_add_sum_of_isTrajectory
     (s : DiscreteLTI (Fin n) (Fin m) (Fin p) ℝ) (x₀ : Fin n → ℝ)
-    (u : ℕ → Fin m → ℝ) (x : ℕ → Fin n → ℝ) (hx : s.IsTrajectory u x) (h0 : x 0 = x₀) :
+    (u : ℕ → Fin m → ℝ) (x : ℕ → Fin n → ℝ) (hx : (s.forcedBy u).IsTrajectory x) (h0 : x 0 = x₀) :
     ∀ t, s.C *ᵥ x t =
       (s.C * s.A ^ t) *ᵥ x₀ + ∑ k ∈ Finset.range t, (s.C * s.A ^ (t - 1 - k) * s.B) *ᵥ u k :=
   (dt_response s x₀ u x hx h0).2.1
@@ -2224,9 +2226,9 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     $u(k)$ for $k < t$, where $u'$ and $u$ agree. Multiply by $C$. -/)]
 theorem DiscreteLTI.C_mulVec_eq_of_isTrajectory_of_forall_lt
     (s : DiscreteLTI (Fin n) (Fin m) (Fin p) ℝ) (x₀ : Fin n → ℝ)
-    (u : ℕ → Fin m → ℝ) (x : ℕ → Fin n → ℝ) (hx : s.IsTrajectory u x) (h0 : x 0 = x₀) :
+    (u : ℕ → Fin m → ℝ) (x : ℕ → Fin n → ℝ) (hx : (s.forcedBy u).IsTrajectory x) (h0 : x 0 = x₀) :
     ∀ (t : ℕ) (u' : ℕ → Fin m → ℝ) (x' : ℕ → Fin n → ℝ),
-      s.IsTrajectory u' x' → x' 0 = x₀ → (∀ k < t, u' k = u k) →
+      (s.forcedBy u').IsTrajectory x' → x' 0 = x₀ → (∀ k < t, u' k = u k) →
         s.C *ᵥ x' t = s.C *ᵥ x t :=
   (dt_response s x₀ u x hx h0).2.2
 

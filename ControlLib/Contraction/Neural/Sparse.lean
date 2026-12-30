@@ -479,8 +479,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 10
 theorem tendsto_minimizer_sparseField (V : SparseVariant) {H : Matrix m ι ℝ} {b : m → ℝ} {lam : ℝ}
     (hlam : 0 < lam) {x : ℝ → ι → ℝ}
     (hx :
-        (ContinuousSystem.timeInvariant (fun z _ => sparseField V H b lam z)
-          fun _ _ => ()).IsTrajectoryOn (fun _ => ()) x (Ici 0)) :
+        (ContinuousSystem.autonomousTI (sparseField V H b lam)).IsTrajectoryOn x (Ici 0)) :
     ∃ xs ∈ V.domain, IsMinOn (sparseCost H b lam) V.domain xs ∧
       Filter.Tendsto x Filter.atTop (nhds xs) := by
   have hP := posDef_one_add_transpose_mul_self H
@@ -544,24 +543,23 @@ theorem tendsto_minimizer_sparseField (V : SparseVariant) {H : Matrix m ι ℝ} 
     ⟨WithVectorNorm.of N xs, (hfix _).2 ⟨hxs, hmin⟩⟩
   -- rescale time by `α⁻¹` and read the trajectory in the weighted space
   have hv : ∀ t,
-      (ContinuousSystem.timeInvariant (fun y _ => α⁻¹ • sparseField V H b lam y)
-        fun _ _ => ()).vectorField (fun _ => ()) t =
+      (ContinuousSystem.autonomousTI fun y => α⁻¹ • sparseField V H b lam y).vectorField t =
       α⁻¹ •
-          (ContinuousSystem.timeInvariant (fun z _ => sparseField V H b lam z)
-            fun _ _ => ()).vectorField (fun _ => ()) (α⁻¹ * t) := fun t => by
-    funext y; rfl
+          (ContinuousSystem.autonomousTI (sparseField V H b lam)).vectorField (α⁻¹ * t) :=
+      fun t => by
+    funext y
+    simp only [ContinuousSystem.vectorField_autonomousTI, Pi.smul_apply]
   have hy1 := hx.comp_mul_of_vectorField_eq (inv_pos.2 hα) hv
   have hy2 :
-      (ContinuousSystem.timeInvariant (fun y _ => α⁻¹ • sparseField V H b lam y)
-        fun _ _ => ()).IsTrajectoryOn (fun _ => ())
+      (ContinuousSystem.autonomousTI fun y => α⁻¹ • sparseField V H b lam y).IsTrajectoryOn
       (fun t => x (α⁻¹ * t)) (Ici 0) :=
     hy1.mono fun t ht => mul_nonneg (inv_nonneg.2 hα.le) ht
-  have hy3 : (ContinuousSystem.fixedPointFlow T).IsTrajectoryOn (fun _ => ())
+  have hy3 : (ContinuousSystem.fixedPointFlow T).IsTrajectoryOn
       (fun t => WithVectorNorm.of N (x (α⁻¹ * t))) (Ici 0) := by
     refine (ContinuousSystem.isTrajectoryOn_withVectorNorm_iff
-      (s₀ := ContinuousSystem.timeInvariant (fun y _ => α⁻¹ • sparseField V H b lam y)
-          fun _ _ => ()) fun t z v => ?_).2 hy2
-    simp [ContinuousSystem.fixedPointFlow, ContinuousSystem.timeInvariant, T]
+      (s₀ := ContinuousSystem.autonomousTI fun y => α⁻¹ • sparseField V H b lam y)
+      fun t z v => ?_).2 hy2
+    simp [T]
   obtain ⟨zinf, hzinf, hlim⟩ := hy3.exists_mem_fixedPoints_tendsto hT hE
   obtain ⟨hzd, hzm⟩ := (hfix zinf).1 hzinf
   refine ⟨zinf.vec, hzd, hzm, ?_⟩
@@ -1437,7 +1435,7 @@ theorem sparseField_dotProduct_le (V : SparseVariant) {H : Matrix m ι ℝ} {b :
     linarith
 
 omit [DecidableEq ι] in
-/-- A trajectory of a continuous autonomous field on `[0, ∞)` has right derivative `F(x(t))`. -/
+/-- A trajectory of a continuous time-invariant field on `[0, ∞)` has right derivative `F(x(t))`. -/
 @[blueprint "lem:neural-sparse-hasDerivWithinAt-of-isTrajectoryOn"
   (title := "Right derivatives of trajectories of a continuous field")
   (latexEnv := "lemma")
@@ -1447,13 +1445,12 @@ omit [DecidableEq ι] in
     (\cref{thm:continuousSystem-isTrajectoryOn-iff-isIntegralCurveOn-of-continuous}). -/)]
 theorem hasDerivWithinAt_of_isTrajectoryOn {F : (ι → ℝ) → ι → ℝ} (hF : Continuous F)
     {x : ℝ → ι → ℝ} (hx :
-        (ContinuousSystem.timeInvariant (fun z _ => F z)
-          fun _ _ => ()).IsTrajectoryOn (fun _ => ()) x (Ici 0)) {t : ℝ}
-    (ht : 0 ≤ t) : HasDerivWithinAt x (F (x t)) (Ici t) t :=
-  ((ContinuousSystem.isTrajectoryOn_iff_isIntegralCurveOn_of_continuous
-      (s := ContinuousSystem.timeInvariant (fun z _ => F z) fun _ _ => ())
-    (u := fun _ => ()) (by exact hF.comp continuous_snd) ordConnected_Ici).1 hx t ht).mono
-      (Ici_subset_Ici.2 ht)
+        (ContinuousSystem.autonomousTI F).IsTrajectoryOn x (Ici 0)) {t : ℝ}
+    (ht : 0 ≤ t) : HasDerivWithinAt x (F (x t)) (Ici t) t := by
+  have h := ((ContinuousSystem.isTrajectoryOn_iff_isIntegralCurveOn_of_continuous
+    (ContinuousSystem.continuous_uncurry_vectorField_of_autonomousTI hF)
+    ordConnected_Ici).1 hx t ht).mono (Ici_subset_Ici.2 ht)
+  rwa [ContinuousSystem.vectorField_autonomousTI] at h
 
 /-- `D⁺d(t) ≤ -c min {d(t), ρ}` for `0 < ρ ≤ r`. -/
 @[blueprint "lem:neural-sparse-diniDerivRight-dist-le"
@@ -1471,8 +1468,7 @@ theorem diniDerivRight_dist_le (V : SparseVariant) {H : Matrix m ι ℝ} {b : m 
     [DecidablePred (· ∈ equicorrelationSet V H b lam xs)] (hP : (1 + Hᵀ * H).PosDef)
     {ρ : ℝ} (hρ : 0 < ρ) (hρr : (ρ : EReal) ≤ sparseRadius V H b lam xs) {x : ℝ → ι → ℝ}
     (hx :
-        (ContinuousSystem.timeInvariant (fun z _ => sparseField V H b lam z)
-          fun _ _ => ()).IsTrajectoryOn (fun _ => ()) x (Ici 0)) {t : ℝ}
+        (ContinuousSystem.autonomousTI (sparseField V H b lam)).IsTrajectoryOn x (Ici 0)) {t : ℝ}
     (ht : 0 ≤ t) :
     diniDerivRight (fun τ => (VectorNorm.weightedEuclidean hP) (x τ - xs)) t ≤
       ((-(sparseRate H (equicorrelationSet V H b lam xs) *
@@ -1522,8 +1518,7 @@ theorem diniDerivRight_dist_sparseField_le_finite (V : SparseVariant) {H : Matri
     [DecidablePred (· ∈ equicorrelationSet V H b lam xs)]
       (hP : (1 + Hᵀ * H).PosDef) {r : ℝ} (hr : sparseRadius V H b lam xs = (r : EReal))
       {x : ℝ → ι → ℝ} (hx :
-          (ContinuousSystem.timeInvariant (fun z _ => sparseField V H b lam z)
-            fun _ _ => ()).IsTrajectoryOn (fun _ => ()) x (Ici 0))
+          (ContinuousSystem.autonomousTI (sparseField V H b lam)).IsTrajectoryOn x (Ici 0))
       {t : ℝ}
     (ht : 0 ≤ t) :
     diniDerivRight (fun τ => (VectorNorm.weightedEuclidean hP) (x τ - xs)) t ≤
@@ -1555,8 +1550,7 @@ theorem diniDerivRight_dist_sparseField_le_infinite (V : SparseVariant) {H : Mat
     [DecidablePred (· ∈ equicorrelationSet V H b lam xs)]
       (hP : (1 + Hᵀ * H).PosDef) (hr : sparseRadius V H b lam xs = ⊤) {x : ℝ → ι → ℝ}
       (hx :
-          (ContinuousSystem.timeInvariant (fun z _ => sparseField V H b lam z)
-            fun _ _ => ()).IsTrajectoryOn (fun _ => ()) x (Ici 0)) {t : ℝ}
+          (ContinuousSystem.autonomousTI (sparseField V H b lam)).IsTrajectoryOn x (Ici 0)) {t : ℝ}
     (ht : 0 ≤ t) :
     diniDerivRight (fun τ => (VectorNorm.weightedEuclidean hP) (x τ - xs)) t ≤
       ((-((sparseRate H (equicorrelationSet V H b lam xs)) * (VectorNorm.weightedEuclidean hP)
@@ -1663,8 +1657,7 @@ omit [DecidableEq ι] in
     (\cref{lem:continuousSystem-isTrajectoryOn-continuousOn}) and norms are continuous. -/)]
 theorem continuousOn_dist_of_isTrajectoryOn {F : (ι → ℝ) → ι → ℝ} {P : Matrix ι ι ℝ}
     (hP : P.PosDef) {x : ℝ → ι → ℝ} (hx :
-        (ContinuousSystem.timeInvariant (fun z _ => F z)
-          fun _ _ => ()).IsTrajectoryOn (fun _ => ()) x (Ici 0))
+        (ContinuousSystem.autonomousTI F).IsTrajectoryOn x (Ici 0))
     (xs : ι → ℝ) :
     ContinuousOn (fun τ => (VectorNorm.weightedEuclidean hP) (x τ - xs)) (Ici 0) := by
   let e := WithVectorNorm.continuousLinearEquiv (VectorNorm.weightedEuclidean hP)
@@ -1694,8 +1687,7 @@ theorem dist_sparseField_le_led (V : SparseVariant) {H : Matrix m ι ℝ} {b : m
     (hc : 0 < sparseRate H (equicorrelationSet V H b lam xs))
       (hP : (1 + Hᵀ * H).PosDef) {r : ℝ} (hr : sparseRadius V H b lam xs = (r : EReal))
     {x : ℝ → ι → ℝ} (hx :
-        (ContinuousSystem.timeInvariant (fun z _ => sparseField V H b lam z)
-          fun _ _ => ()).IsTrajectoryOn (fun _ => ()) x (Ici 0))
+        (ContinuousSystem.autonomousTI (sparseField V H b lam)).IsTrajectoryOn x (Ici 0))
       {t : ℝ} (ht : 0 ≤ t) :
     (VectorNorm.weightedEuclidean hP) (x t - xs) ≤
       linearExponentialDecay t ((VectorNorm.weightedEuclidean hP) (x 0 - xs)) r
@@ -1725,8 +1717,7 @@ theorem dist_sparseField_le_exp (V : SparseVariant) {H : Matrix m ι ℝ} {b : m
     [DecidablePred (· ∈ equicorrelationSet V H b lam xs)]
       (hP : (1 + Hᵀ * H).PosDef) (hr : sparseRadius V H b lam xs = ⊤) {x : ℝ → ι → ℝ}
       (hx :
-          (ContinuousSystem.timeInvariant (fun z _ => sparseField V H b lam z)
-            fun _ _ => ()).IsTrajectoryOn (fun _ => ()) x (Ici 0)) {t : ℝ}
+          (ContinuousSystem.autonomousTI (sparseField V H b lam)).IsTrajectoryOn x (Ici 0)) {t : ℝ}
     (ht : 0 ≤ t) :
     (VectorNorm.weightedEuclidean hP) (x t - xs) ≤
       Real.exp (-(sparseRate H (equicorrelationSet V H b lam xs)) * t) *
@@ -1790,8 +1781,7 @@ theorem dist_sparseField_le_radius (V : SparseVariant) {H : Matrix m ι ℝ} {b 
       (hP : (1 + Hᵀ * H).PosDef) {r : ℝ}
     (hr : sparseRadius V H b lam xs = (r : EReal)) {x : ℝ → ι → ℝ}
       (hx :
-          (ContinuousSystem.timeInvariant (fun z _ => sparseField V H b lam z)
-            fun _ _ => ()).IsTrajectoryOn (fun _ => ()) x (Ici 0)) {t : ℝ}
+          (ContinuousSystem.autonomousTI (sparseField V H b lam)).IsTrajectoryOn x (Ici 0)) {t : ℝ}
     (ht : max 0 ((VectorNorm.weightedEuclidean hP) (x 0 - xs) - r) /
       ((sparseRate H (equicorrelationSet V H b lam xs)) * r) ≤ t) :
     (VectorNorm.weightedEuclidean hP) (x t - xs) ≤ r := by
@@ -2211,8 +2201,7 @@ theorem dist_le_of_isTrajectoryOn (V : SparseVariant) {H : Matrix m ι ℝ} {b :
     (hlam : 0 < lam) {xs : ι → ℝ} (hxs : xs ∈ V.domain)
     (hmin : IsMinOn (sparseCost H b lam) V.domain xs) (hP : (1 + Hᵀ * H).PosDef)
     {x : ℝ → ι → ℝ} (hx :
-        (ContinuousSystem.timeInvariant (fun z _ => sparseField V H b lam z)
-          fun _ _ => ()).IsTrajectoryOn (fun _ => ()) x (Ici 0))
+        (ContinuousSystem.autonomousTI (sparseField V H b lam)).IsTrajectoryOn x (Ici 0))
     {t : ℝ} (ht : 0 ≤ t) :
     VectorNorm.weightedEuclidean hP (x t - xs) ≤ VectorNorm.weightedEuclidean hP (x 0 - xs) := by
   classical
@@ -2348,8 +2337,8 @@ theorem exists_estimate_sparseField_example {ε : ℝ} (hε : ε ∈ Ioo (0 : �
     {lam bb : ℝ} (hlam : 0 < lam) (hb : lam < bb) {xs : Fin 2 → ℝ}
     (hmin : IsMinOn (sparseCost !![(1 : ℝ), ε] ![bb] lam) univ xs) {c' : ℝ} (hc' : c' < 1) :
     ∃ κ : ℝ, ∃ U ∈ nhds xs, ∀ x : ℝ → Fin 2 → ℝ,
-      (ContinuousSystem.timeInvariant (fun z _ => sparseField .lasso !![(1 : ℝ), ε] ![bb] lam z)
-          fun _ _ => ()).IsTrajectoryOn (fun _ => ()) x (Ici 0) →
+      (ContinuousSystem.autonomousTI
+        (sparseField .lasso !![(1 : ℝ), ε] ![bb] lam)).IsTrajectoryOn x (Ici 0) →
       x 0 ∈ U → ∀ t, 0 ≤ t →
         (VectorNorm.lpNorm ℝ 2) (x t - xs) ≤
           κ * Real.exp (-c' * t) * (VectorNorm.lpNorm ℝ 2) (x 0 - xs) := by
@@ -2457,8 +2446,8 @@ theorem not_exists_estimate_sparseField_example {ε : ℝ} (hε : ε ∈ Ioo (0 
     {lam bb : ℝ} (hlam : 0 < lam) (hb : lam < bb) {xs : Fin 2 → ℝ}
     (hmin : IsMinOn (sparseCost !![(1 : ℝ), ε] ![bb] lam) univ xs) {c' : ℝ} (hc' : 1 ≤ c') :
     ¬ ∃ κ : ℝ, ∃ U ∈ nhds xs, ∀ x : ℝ → Fin 2 → ℝ,
-      (ContinuousSystem.timeInvariant (fun z _ => sparseField .lasso !![(1 : ℝ), ε] ![bb] lam z)
-          fun _ _ => ()).IsTrajectoryOn (fun _ => ()) x (Ici 0) →
+      (ContinuousSystem.autonomousTI
+        (sparseField .lasso !![(1 : ℝ), ε] ![bb] lam)).IsTrajectoryOn x (Ici 0) →
       x 0 ∈ U → ∀ t, 0 ≤ t →
         (VectorNorm.lpNorm ℝ 2) (x t - xs) ≤
           κ * Real.exp (-c' * t) * (VectorNorm.lpNorm ℝ 2) (x 0 - xs) := by
@@ -2531,15 +2520,15 @@ theorem not_exists_estimate_sparseField_example {ε : ℝ} (hε : ε ∈ Ioo (0 
       convert h1 using 1
       ring
   have htraj :
-      (ContinuousSystem.timeInvariant (fun z _ => sparseField .lasso !![(1 : ℝ), ε] ![bb] lam z)
-        fun _ _ => ()).IsTrajectoryOn (fun _ => ())
+      (ContinuousSystem.autonomousTI
+        (sparseField .lasso !![(1 : ℝ), ε] ![bb] lam)).IsTrajectoryOn
       (fun t => ![bb - lam - ε * δ * t * Real.exp (-t), δ * Real.exp (-t)]) (Ici 0) :=
     (ContinuousSystem.isTrajectoryOn_iff_isIntegralCurveOn_of_continuous
-      (s := ContinuousSystem.timeInvariant
-          (fun z _ => sparseField .lasso !![(1 : ℝ), ε] ![bb] lam z) fun _ _ => ())
-      (u := fun _ => ())
-      (by exact (continuous_sparseField .lasso _ _ hlam.le).comp continuous_snd)
-      ordConnected_Ici).2 fun t ht => (hderiv t ht).hasDerivWithinAt
+      (ContinuousSystem.continuous_uncurry_vectorField_of_autonomousTI
+        (continuous_sparseField .lasso _ _ hlam.le))
+      ordConnected_Ici).2 fun t ht => by
+        rw [ContinuousSystem.vectorField_autonomousTI]
+        exact (hderiv t ht).hasDerivWithinAt
   have hX0 : (![bb - lam - ε * δ * 0 * Real.exp (-0), δ * Real.exp (-0)] : Fin 2 → ℝ) =
       ![bb - lam, δ] := by
     simp

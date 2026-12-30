@@ -162,9 +162,8 @@ theorem isTrajectoryOn_linearExponentialDecay {h₀ h₁ c : ℝ}
     (hh₀ : 0 ≤ h₀)
     (hh₁ : 0 < h₁)
     (hc : 0 < c) :
-    (ContinuousSystem.autonomous (fun _ r => -c * symmetricSaturation h₁ r)
-      (fun _ _ => ())).IsTrajectoryOn (fun _ => ()) (fun t => linearExponentialDecay t h₀ h₁ c)
-      (Ici 0) := by
+    (ContinuousSystem.autonomousTI fun r => -c * symmetricSaturation h₁ r).IsTrajectoryOn
+      (fun t => linearExponentialDecay t h₀ h₁ c) (Ici 0) := by
   set T := max 0 ((h₀ / h₁ - 1) / c) with hT
   have hled : ∀ s, linearExponentialDecay s h₀ h₁ c =
       if s ≤ T then h₀ - c * h₁ * s else min h₀ h₁ * Real.exp (-c * (s - T)) := fun _ => rfl
@@ -227,6 +226,7 @@ theorem isTrajectoryOn_linearExponentialDecay {h₀ h₁ c : ℝ}
   have hg : Continuous fun τ => -c * symmetricSaturation h₁ (linearExponentialDecay τ h₀ h₁ c) :=
     continuous_const.mul ((lipschitzWith_symmetricSaturation h₁).continuous.comp hcont)
   intro a b hab hJ
+  simp only [ContinuousSystem.vectorField_autonomousTI]
   exact ⟨hg.intervalIntegrable a b, (intervalIntegral.integral_eq_sub_of_hasDeriv_right_of_le hab
     hcont.continuousOn (fun t ht => (hderiv t (hJ (Ioo_subset_Icc_self ht))).mono
       Ioi_subset_Ici_self) (hg.intervalIntegrable a b)).symm⟩
@@ -257,14 +257,15 @@ theorem ContinuousSystem.IsTrajectoryOn.eqOn_linearExponentialDecay {h₀ h₁ c
     (hh₀ : 0 ≤ h₀)
     (hh₁ : 0 < h₁)
     (hc : 0 < c)
-    (hr : (ContinuousSystem.autonomous (fun _ ρ => -c * symmetricSaturation h₁ ρ)
-      (fun _ _ => ())).IsTrajectoryOn (fun _ => ()) r (Ici 0))
+    (hr : (ContinuousSystem.autonomousTI fun ρ => -c * symmetricSaturation h₁ ρ).IsTrajectoryOn r
+      (Ici 0))
     (hr₀ : r 0 = h₀) :
     EqOn r (fun t => linearExponentialDecay t h₀ h₁ c) (Ici 0) := by
-  have hu : (ContinuousSystem.autonomous (fun _ ρ => -c * symmetricSaturation h₁ ρ)
-      (fun _ _ => ())).HasUniqueSolutions (fun _ => ()) :=
-    ContinuousSystem.hasUniqueSolutions_of_lipschitz fun _ =>
-      lipschitzWith_mul_symmetricSaturation (-c) h₁
+  have hu : (ContinuousSystem.autonomousTI fun ρ =>
+      -c * symmetricSaturation h₁ ρ).HasUniqueSolutions :=
+    ContinuousSystem.hasUniqueSolutions_of_lipschitz (K := ‖-c‖₊) fun _ => by
+      rw [ContinuousSystem.vectorField_autonomousTI]
+      exact lipschitzWith_mul_symmetricSaturation (-c) h₁
   intro t ht
   exact hu 0 t r _ (hr.mono Icc_subset_Ici_self)
     ((isTrajectoryOn_linearExponentialDecay hh₀ hh₁ hc).mono Icc_subset_Ici_self)
@@ -306,11 +307,11 @@ theorem le_linearExponentialDecay_of_diniDerivRight_le {h₀ h₁ c : ℝ} {z : 
   have hf := lipschitzWith_mul_symmetricSaturation (-c) h₁
   -- `led` is a classical solution of `ṙ = -c sat_{h₁}(r)` on `[0, ∞)`
   have hr : IsIntegralCurveOn (fun t => linearExponentialDecay t h₀ h₁ c)
-      (fun _ r => -c * symmetricSaturation h₁ r) (Ici 0) :=
-    (ContinuousSystem.isTrajectoryOn_iff_isIntegralCurveOn_of_continuous
-      (ContinuousSystem.continuous_uncurry_vectorField_of_timeInvariant (fun _ _ => rfl)
-        hf.continuous) ordConnected_Ici).1
-    (isTrajectoryOn_linearExponentialDecay hh₀ hh₁ hc)
+      (fun _ r => -c * symmetricSaturation h₁ r) (Ici 0) := fun t ht => by
+    simpa only [ContinuousSystem.vectorField_autonomousTI] using
+      (ContinuousSystem.isTrajectoryOn_iff_isIntegralCurveOn_of_continuous
+        (ContinuousSystem.continuous_uncurry_vectorField_of_autonomousTI hf.continuous)
+        ordConnected_Ici).1 (isTrajectoryOn_linearExponentialDecay hh₀ hh₁ hc) t ht
   exact nonlinear_comparison_Ici (J := univ) (locallyLipschitzOn_univ.2 hf.locallyLipschitz) hz
     (mapsTo_univ _ _) hr (mapsTo_univ _ _) (hz₀.trans_eq (linearExponentialDecay_zero h₀ h₁ c).symm)
     hD
@@ -924,12 +925,11 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), equation (
 theorem isTrajectoryOn_softLinearExponentialDecay {r₀ h₁ c : ℝ}
     (hr₀ : 0 ≤ r₀)
     (hh₁ : 0 < h₁) :
-    (ContinuousSystem.autonomous (fun _ r => -(c * h₁ * (1 - Real.exp (-(r / h₁)))))
-      (fun _ _ => ())).IsTrajectoryOn (fun _ => ())
+    (ContinuousSystem.autonomousTI fun r => -(c * h₁ * (1 - Real.exp (-(r / h₁))))).IsTrajectoryOn
       (fun t => softLinearExponentialDecay t r₀ h₁ c) (Ici 0) := by
   refine (ContinuousSystem.isTrajectoryOn_iff_isIntegralCurveOn_of_continuous
-    (by exact (by fun_prop : Continuous fun p : ℝ × ℝ =>
-      -(c * h₁ * (1 - Real.exp (-(p.2 / h₁)))))) ordConnected_Ici).2 fun t _ => ?_
+    (ContinuousSystem.continuous_uncurry_vectorField_of_autonomousTI (by fun_prop))
+    ordConnected_Ici).2 fun t _ => ?_
   -- `r(t) = h₁ log u(t)` with `u(t) = 1 + A e^{-ct} > 0` and `A = e^{r₀/h₁} - 1 ≥ 0`
   set A := Real.exp (r₀ / h₁) - 1
   have hA : 0 ≤ A := sub_nonneg.2 (Real.one_le_exp (div_nonneg hr₀ hh₁.le))
@@ -938,7 +938,7 @@ theorem isTrajectoryOn_softLinearExponentialDecay {r₀ h₁ c : ℝ}
       (h₁ * ((A * (Real.exp (-c * t) * (-c * 1))) / (1 + A * Real.exp (-c * t)))) t :=
     ((((hasDerivAt_id' t).const_mul (-c)).exp.const_mul A).const_add 1).log hu.ne' |>.const_mul h₁
   refine hd.hasDerivWithinAt.congr_deriv ?_
-  change _ = -(c * h₁ * (1 - Real.exp (-(softLinearExponentialDecay t r₀ h₁ c / h₁))))
+  simp only [ContinuousSystem.vectorField_autonomousTI]
   rw [softLinearExponentialDecay, mul_div_cancel_left₀ _ hh₁.ne', Real.exp_neg,
     Real.exp_log hu]
   field_simp

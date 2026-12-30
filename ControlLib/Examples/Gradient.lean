@@ -376,7 +376,7 @@ end BilinearSaddle
 
 section LogCoshSaddle
 
-variable {Y : Type*} {s : ContinuousSystem (WithLp 2 (ℝ × ℝ)) Unit Y} {a b κ : ℝ}
+variable {a b κ : ℝ}
 
 /-- For `b ≥ 0`, `x ↦ b log cosh x + c x + d` is convex: its derivative `b tanh x + c` is
 nondecreasing. -/
@@ -431,11 +431,13 @@ private lemma strongConcaveOn_logCoshSaddle (hb : 0 ≤ b) (x : ℝ) :
   ring
 
 /-- For `b ≥ 0`, the regularized saddle flow is infinitesimally contracting with rate `a`. -/
-private lemma isInfinitesimallyContractingOn_logCoshSaddle (hb : 0 ≤ b)
-    (hF : ∀ t z, s.F t z () = saddleField (fun x y : ℝ => a / 2 * x ^ 2 +
-      b * Real.log (Real.cosh x) + κ * x * y - (a / 2 * y ^ 2 + b * Real.log (Real.cosh y))) z) :
-    s.IsInfinitesimallyContractingOn (fun _ => ()) univ a := by
-  simpa using SaddleFlow.isInfinitesimallyContractingOn_of_strongConvexOn hF
+private lemma isInfinitesimallyContractingOn_logCoshSaddle (hb : 0 ≤ b) :
+    (ContinuousSystem.autonomousTI (saddleField fun x y : ℝ => a / 2 * x ^ 2 +
+      b * Real.log (Real.cosh x) + κ * x * y -
+        (a / 2 * y ^ 2 + b * Real.log (Real.cosh y)))).IsInfinitesimallyContractingOn univ a := by
+  simpa only [min_self] using SaddleFlow.isInfinitesimallyContractingOn_of_strongConvexOn
+    (L := fun x y : ℝ => a / 2 * x ^ 2 + b * Real.log (Real.cosh x) + κ * x * y -
+      (a / 2 * y ^ 2 + b * Real.log (Real.cosh y)))
     differentiable_logCoshSaddle (strongConvexOn_logCoshSaddle hb)
     (strongConcaveOn_logCoshSaddle hb)
 
@@ -467,28 +469,28 @@ private lemma saddleField_logCoshSaddle_zero :
 -- contracting with rate `a` on `ℝ²` (strongly for `a > 0`): the case `ν_x = ν_y = a` of
 -- `SaddleFlow.isInfinitesimallyContractingOn_of_strongConvexOn`.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Section 8.3.2.
-example (hb : 0 ≤ b)
-    (hF : ∀ t z, s.F t z () = saddleField (fun x y : ℝ => a / 2 * x ^ 2 +
-      b * Real.log (Real.cosh x) + κ * x * y - (a / 2 * y ^ 2 + b * Real.log (Real.cosh y))) z) :
-    s.IsInfinitesimallyContractingOn (fun _ => ()) univ a := by
-  exact isInfinitesimallyContractingOn_logCoshSaddle hb hF
+example (hb : 0 ≤ b) :
+    (ContinuousSystem.autonomousTI (saddleField fun x y : ℝ => a / 2 * x ^ 2 +
+      b * Real.log (Real.cosh x) + κ * x * y -
+        (a / 2 * y ^ 2 + b * Real.log (Real.cosh y)))).IsInfinitesimallyContractingOn univ a := by
+  exact isInfinitesimallyContractingOn_logCoshSaddle hb
 
 -- The origin, its equilibrium (the unique one for `a > 0`), is globally exponentially stable with
 -- rate `a`.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Section 8.3.2.
-example (hb : 0 ≤ b)
-    (hF : ∀ t z, s.F t z () = saddleField (fun x y : ℝ => a / 2 * x ^ 2 +
-      b * Real.log (Real.cosh x) + κ * x * y - (a / 2 * y ^ 2 + b * Real.log (Real.cosh y))) z) :
-    s.GloballyExponentiallyStableWithRate 0 a := by
+example (hb : 0 ≤ b) :
+    (ContinuousSystem.autonomousTI (saddleField fun x y : ℝ => a / 2 * x ^ 2 +
+      b * Real.log (Real.cosh x) + κ * x * y -
+        (a / 2 * y ^ 2 + b * Real.log (Real.cosh y)))).GloballyExponentiallyStableWithRate 0 a := by
   -- the contraction bound for a trajectory and the constant trajectory at the equilibrium `0`
   refine ⟨1, one_pos, fun t₀ _ t₁ z hz _ t ht => ?_⟩
   rw [one_mul, mul_comm]
   rcases ht.1.eq_or_lt with rfl | ht'
   · simp
-  exact (isInfinitesimallyContractingOn_logCoshSaddle hb hF).isContractingOn t₀ t ht' z
-    (fun _ => 0) (hz.mono (Icc_subset_Icc_right ht.2))
-    (ContinuousSystem.isTrajectoryOn_const fun r => by
-      rw [ContinuousSystem.vectorField_eq_of_timeInvariant hF, saddleField_logCoshSaddle_zero])
+  exact (isInfinitesimallyContractingOn_logCoshSaddle (a := a) (κ := κ) hb).isContractingOn
+    t₀ t ht' z (fun _ => 0) (hz.mono (Icc_subset_Icc_right ht.2))
+    (ContinuousSystem.isTrajectoryOn_const fun _ => by
+      rw [ContinuousSystem.vectorField_autonomousTI, saddleField_logCoshSaddle_zero])
     (fun _ _ => mem_univ _) (fun _ _ => mem_univ _) t (right_mem_Icc.2 ht'.le)
 
 end LogCoshSaddle
@@ -500,7 +502,7 @@ section ProximalGradient
 section SingletonIndicator
 
 variable {X : Type*} [NormedAddCommGroup X] [InnerProductSpace ℝ X] [FiniteDimensional ℝ X]
-  {Y : Type*} {s : ContinuousSystem X Unit Y} {E : X → ℝ} {γ : ℝ}
+  {E : X → ℝ} {γ : ℝ}
 
 /-- With `R` the indicator of `{0}`, the proximal gradient field is `-x`. -/
 private lemma proximalGradientField_singleton_zero (hγ : 0 < γ) (x : X) :
@@ -508,20 +510,23 @@ private lemma proximalGradientField_singleton_zero (hγ : 0 < γ) (x : X) :
   rw [proximalGradientField, prox_convexIndicator_singleton hγ, add_zero]
 
 /-- With `R` the indicator of `{0}`, a trajectory on `[0, ∞)` is `x(t) = e^{-t} x(0)`. -/
-private lemma eq_exp_neg_smul_of_singleton (hγ : 0 < γ)
-    (hF : ∀ t x, s.F t x () = proximalGradientField γ E ({0} : Set X).convexIndicator x)
-    {x : ℝ → X} (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0)) {t : ℝ} (ht : 0 ≤ t) :
+private lemma eq_exp_neg_smul_of_singleton (hγ : 0 < γ) {x : ℝ → X}
+    (hx : (ContinuousSystem.autonomousTI
+      (proximalGradientField γ E ({0} : Set X).convexIndicator)).IsTrajectoryOn x (Ici 0))
+    {t : ℝ} (ht : 0 ≤ t) :
     x t = Real.exp (-t) • x 0 := by
-  have hF' : ∀ t x, s.F t x () = -x := fun t x => by
-    rw [hF, proximalGradientField_singleton_zero hγ]
+  rw [show proximalGradientField γ E ({0} : Set X).convexIndicator = fun y : X => -y from
+    funext (proximalGradientField_singleton_zero hγ)] at hx
   -- `x` is a classical solution of the first-order lag `ẋ = 0 - x`
   have hcurve := (ContinuousSystem.isTrajectoryOn_iff_isIntegralCurveOn_of_continuous
-    (ContinuousSystem.continuous_uncurry_vectorField_of_timeInvariant hF' continuous_neg)
-    ordConnected_Ici).1 hx
+    (ContinuousSystem.continuous_uncurry_vectorField_of_autonomousTI (f := fun y : X => -y)
+      continuous_neg) ordConnected_Ici).1 hx
   have h := eq_exp_smul_add_integral_of_hasDerivWithinAt_sub (w := fun _ => (0 : X)) ht
     continuousOn_const fun τ hτ => by
-      have h := (hcurve τ hτ.1).mono (Icc_subset_Ici_self : Icc (0 : ℝ) t ⊆ Ici 0)
-      rwa [ContinuousSystem.vectorField_apply, hF', ← zero_sub] at h
+      have h : HasDerivWithinAt x (-x τ) (Icc 0 t) τ := by
+        simpa only [ContinuousSystem.vectorField_autonomousTI] using
+          (hcurve τ hτ.1).mono (Icc_subset_Ici_self : Icc (0 : ℝ) t ⊆ Ici 0)
+      rwa [← zero_sub] at h
   simpa using h
 
 -- With `R` the indicator of `{0}`, the proximal gradient field is `-x` for every cost `E`
@@ -550,30 +555,30 @@ example :
 
 -- A trajectory from `x(0) ≠ 0`, `x(t) = e^{-t} x(0)`, never enters the effective domain `{0}`.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Section 8.4.2.
-example (hγ : 0 < γ)
-    (hF : ∀ t x, s.F t x () = proximalGradientField γ E ({0} : Set X).convexIndicator x)
-    {x : ℝ → X} (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0)) (hx₀ : x 0 ≠ 0) :
+example (hγ : 0 < γ) {x : ℝ → X}
+    (hx : (ContinuousSystem.autonomousTI
+      (proximalGradientField γ E ({0} : Set X).convexIndicator)).IsTrajectoryOn x (Ici 0))
+    (hx₀ : x 0 ≠ 0) :
     ∀ t ∈ Ici (0 : ℝ), x t ∉ effectiveDomain ({0} : Set X).convexIndicator := by
   intro t ht
-  rw [effectiveDomain_convexIndicator, mem_singleton_iff, eq_exp_neg_smul_of_singleton hγ hF hx ht]
+  rw [effectiveDomain_convexIndicator, mem_singleton_iff, eq_exp_neg_smul_of_singleton hγ hx ht]
   exact smul_ne_zero (Real.exp_pos _).ne' hx₀
 
 -- Every trajectory converges to the minimizer `0`.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Section 8.4.2.
-example (hγ : 0 < γ)
-    (hF : ∀ t x, s.F t x () = proximalGradientField γ E ({0} : Set X).convexIndicator x)
-    {x : ℝ → X} (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0)) :
+example (hγ : 0 < γ) {x : ℝ → X}
+    (hx : (ContinuousSystem.autonomousTI
+      (proximalGradientField γ E ({0} : Set X).convexIndicator)).IsTrajectoryOn x (Ici 0)) :
     Tendsto x atTop (𝓝 0) := by
   refine Tendsto.congr' ((eventually_ge_atTop 0).mono fun t ht =>
-    (eq_exp_neg_smul_of_singleton hγ hF hx ht).symm) ?_
+    (eq_exp_neg_smul_of_singleton hγ hx ht).symm) ?_
   simpa using Real.tendsto_exp_neg_atTop_nhds_zero.smul_const (x 0)
 
 end SingletonIndicator
 
 section StepSizeLimits
 
-variable {Y : Type*} {s : ContinuousSystem (EuclideanSpace ℝ (Fin 2)) Unit Y}
-  {s' : DiscreteSystem (EuclideanSpace ℝ (Fin 2)) Unit Y} {γ ℓ θ : ℝ}
+variable {γ ℓ θ : ℝ}
 
 /-- The inner product of `ℝ²` in coordinates. -/
 private lemma inner_fin_two (x y : EuclideanSpace ℝ (Fin 2)) :
@@ -637,18 +642,20 @@ example (hγ : 0 < γ) (x : EuclideanSpace ℝ (Fin 2)) :
 -- For `γ > 4/ℓ` and `4/(γℓ) < sin² θ < 1`, the dynamics are not infinitesimally nonexpansive.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 8.26.
 example (hγ : 0 < γ) (hℓ : 0 < ℓ) (hθ : 4 / (γ * ℓ) < Real.sin θ ^ 2)
-    (hθ₁ : Real.sin θ ^ 2 < 1)
-    (hF : ∀ t x, s.F t x () =
-      proximalGradientField γ (fun x : EuclideanSpace ℝ (Fin 2) => ℓ / 2 * x 0 ^ 2)
+    (hθ₁ : Real.sin θ ^ 2 < 1) :
+    ¬ (ContinuousSystem.autonomousTI
+      (proximalGradientField γ (fun x : EuclideanSpace ℝ (Fin 2) => ℓ / 2 * x 0 ^ 2)
         (Submodule.span ℝ {!₂[Real.cos θ, Real.sin θ]} :
-          Set (EuclideanSpace ℝ (Fin 2))).convexIndicator x) :
-    ¬ s.IsInfinitesimallyContractingOn (fun _ => ()) univ 0 := by
+          Set (EuclideanSpace ℝ (Fin 2))).convexIndicator)).IsInfinitesimallyContractingOn
+        univ 0 := by
   intro h
-  have hF' (t : ℝ) (x : EuclideanSpace ℝ (Fin 2)) : s.F t x () =
-      ⟪!₂[Real.cos θ, Real.sin θ] - (γ * ℓ * Real.cos θ) • !₂[1, 0], x⟫ •
-          !₂[Real.cos θ, Real.sin θ] - x := by
-    rw [hF, proximalGradientField_line hγ]
-  have ht := (ContinuousSystem.isInfinitesimallyContractingOn_iff_oneSidedLipschitz_le hF').1 h
+  rw [show proximalGradientField γ (fun x : EuclideanSpace ℝ (Fin 2) => ℓ / 2 * x 0 ^ 2)
+      (Submodule.span ℝ {!₂[Real.cos θ, Real.sin θ]} :
+        Set (EuclideanSpace ℝ (Fin 2))).convexIndicator =
+      fun x : EuclideanSpace ℝ (Fin 2) =>
+        ⟪!₂[Real.cos θ, Real.sin θ] - (γ * ℓ * Real.cos θ) • !₂[1, 0], x⟫ •
+          !₂[Real.cos θ, Real.sin θ] - x from funext (proximalGradientField_line hγ)] at h
+  have ht := ContinuousSystem.isInfinitesimallyContractingOn_iff_oneSidedLipschitz_le.1 h
   rw [neg_zero, oneSidedLipschitz_le_iff_inner] at ht
   set cθ := Real.cos θ
   set sθ := Real.sin θ
@@ -695,16 +702,19 @@ example (hγ : 0 < γ) (hℓ : 0 < ℓ) (hθ : 4 / (γ * ℓ) < Real.sin θ ^ 2)
 -- field are `-1` and `-γℓ cos² θ`.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 8.26.
 example (hγ : 0 < γ) (hℓ : 0 < ℓ) (hθ₁ : Real.sin θ ^ 2 < 1)
-    (hF : ∀ t x, s.F t x () =
-      proximalGradientField γ (fun x : EuclideanSpace ℝ (Fin 2) => ℓ / 2 * x 0 ^ 2)
+    {x : ℝ → EuclideanSpace ℝ (Fin 2)}
+    (hx : (ContinuousSystem.autonomousTI
+      (proximalGradientField γ (fun x : EuclideanSpace ℝ (Fin 2) => ℓ / 2 * x 0 ^ 2)
         (Submodule.span ℝ {!₂[Real.cos θ, Real.sin θ]} :
-          Set (EuclideanSpace ℝ (Fin 2))).convexIndicator x)
-    {x : ℝ → EuclideanSpace ℝ (Fin 2)} (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0)) :
+          Set (EuclideanSpace ℝ (Fin 2))).convexIndicator)).IsTrajectoryOn x (Ici 0)) :
     Tendsto x atTop (𝓝 0) := by
-  have hF' (t : ℝ) (x : EuclideanSpace ℝ (Fin 2)) : s.F t x () =
+  set f := proximalGradientField γ (fun x : EuclideanSpace ℝ (Fin 2) => ℓ / 2 * x 0 ^ 2)
+    (Submodule.span ℝ {!₂[Real.cos θ, Real.sin θ]} :
+      Set (EuclideanSpace ℝ (Fin 2))).convexIndicator
+  have hf (x : EuclideanSpace ℝ (Fin 2)) : f x =
       ⟪!₂[Real.cos θ, Real.sin θ] - (γ * ℓ * Real.cos θ) • !₂[1, 0], x⟫ •
-          !₂[Real.cos θ, Real.sin θ] - x := by
-    rw [hF, proximalGradientField_line hγ]
+          !₂[Real.cos θ, Real.sin θ] - x :=
+    proximalGradientField_line hγ x
   set cθ := Real.cos θ
   set sθ := Real.sin θ
   set k := γ * ℓ
@@ -749,10 +759,9 @@ example (hγ : 0 < γ) (hℓ : 0 < ℓ) (hθ₁ : Real.sin θ ^ 2 < 1)
         · simp
           linear_combination z 1 * (cθ ^ 2 + sθ ^ 2) * hq + z 1 * hcs }
   let Tc := T.toContinuousLinearEquiv
-  have hG (t : ℝ) (z : EuclideanSpace ℝ (Fin 2)) :
-      Tc (s.vectorField (fun _ => ()) t (Tc.symm z)) =
-        !₂[-lam * z 0 + ε⁻¹ * m * z 1, -z 1] := by
-    rw [ContinuousSystem.vectorField_apply, hF']
+  have hG (z : EuclideanSpace ℝ (Fin 2)) :
+      Tc (f (Tc.symm z)) = !₂[-lam * z 0 + ε⁻¹ * m * z 1, -z 1] := by
+    rw [hf]
     ext i
     fin_cases i
     · simp [Tc, T, inner_fin_two]
@@ -773,9 +782,8 @@ example (hγ : 0 < γ) (hℓ : 0 < ℓ) (hθ₁ : Real.sin θ ^ 2 < 1)
       _ = lam * (ε * ε⁻¹) ^ 2 := by ring
       _ = lam := by rw [hq, one_pow, mul_one]
   have hc : 0 < min lam 1 / 2 := half_pos (lt_min hlam one_pos)
-  have hosL : ∀ᵐ t, oneSidedLipschitz (Tc '' univ)
-      (fun z => Tc (s.vectorField (fun _ => ()) t (Tc.symm z))) ≤
-        ((-(min lam 1 / 2) : ℝ) : EReal) := .of_forall fun t => by
+  have hosL : oneSidedLipschitz (Tc '' univ) (fun z => Tc (f (Tc.symm z))) ≤
+      ((-(min lam 1 / 2) : ℝ) : EReal) := by
     rw [oneSidedLipschitz_le_iff_inner]
     intro z _ w _
     simp only [hG]
@@ -788,12 +796,14 @@ example (hγ : 0 < γ) (hℓ : 0 < ℓ) (hθ₁ : Real.sin θ ^ 2 < 1)
       mul_nonneg (by linarith [min_le_right lam 1] : (0 : ℝ) ≤ 1 / 2 - min lam 1 / 2)
         (sq_nonneg (z 1 - w 1))]
   -- the contraction bound against the equilibrium `0`, in the distance `‖T (x - y)‖`
-  have hcontr := ContinuousSystem.IsContractingOn.of_oneSidedLipschitz_conj Tc hosL
+  have hcontr := ContinuousSystem.IsContractingOn.of_oneSidedLipschitz_conj
+    (s := ContinuousSystem.autonomousTI f) (C := univ) (c := min lam 1 / 2) Tc
+    (.of_forall fun _ => by rw [ContinuousSystem.vectorField_autonomousTI]; exact hosL)
   have hbound (t : ℝ) (ht : 0 ≤ t) :
       ‖Tc (x t)‖ ≤ Real.exp (-(min lam 1 / 2) * t) * ‖Tc (x 0)‖ := by
     have h := hcontr 0 (t + 1) (by linarith) x (fun _ => 0) (hx.mono Icc_subset_Ici_self)
-      (ContinuousSystem.isTrajectoryOn_const fun τ => by
-        rw [ContinuousSystem.vectorField_apply, hF']
+      (ContinuousSystem.isTrajectoryOn_const fun _ => by
+        rw [ContinuousSystem.vectorField_autonomousTI, hf]
         simp)
       (fun _ _ => mem_univ _) (fun _ _ => mem_univ _) t ⟨ht, by linarith⟩
     simpa only [sub_zero] using h
@@ -821,13 +831,16 @@ example (hγ : 0 < γ) (x : EuclideanSpace ℝ (Fin 2)) :
 -- For `γℓ ≥ 2`, no trajectory of the iteration from `x(0) ≠ 0` converges.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Remark 8.26.
 example (hγ : 0 < γ) (hγℓ : 2 ≤ γ * ℓ)
-    (hT : ∀ k x, s'.F k x () =
-      x + proximalGradientField γ (fun x : EuclideanSpace ℝ (Fin 2) => ℓ / 2 * ‖x‖ ^ 2) 0 x)
-    {x : ℕ → EuclideanSpace ℝ (Fin 2)} (hx : s'.IsTrajectory (fun _ => ()) x) (hx₀ : x 0 ≠ 0) :
+    {x : ℕ → EuclideanSpace ℝ (Fin 2)}
+    (hx : (DiscreteSystem.autonomousTI fun y : EuclideanSpace ℝ (Fin 2) =>
+      y + proximalGradientField γ (fun x : EuclideanSpace ℝ (Fin 2) => ℓ / 2 * ‖x‖ ^ 2) 0
+        y).IsTrajectory x)
+    (hx₀ : x 0 ≠ 0) :
     ¬ ∃ xinf, Tendsto x atTop (𝓝 xinf) := by
   rintro ⟨xinf, h⟩
   have hstep (k : ℕ) : x (k + 1) = (1 - γ * ℓ) • x k := by
-    rw [hx k, DiscreteSystem.vectorField_apply, hT, add_proximalGradientField_norm_sq hγ]
+    rw [hx k, DiscreteSystem.vectorField_autonomousTI]
+    exact add_proximalGradientField_norm_sq hγ (x k)
   -- `|1 - γℓ| ≥ 1`, so the norm never decreases
   have hnorm (k : ℕ) : ‖x 0‖ ≤ ‖x k‖ := by
     induction k with
@@ -867,7 +880,7 @@ open Network LinearSystems Matrix
 open scoped NNReal LogNorm
 
 variable {ι : Type*} [Fintype ι] [DecidableEq ι] {J : ι → (ι → ℝ) → ℝ} {a : ι → ι → ℝ}
-  {b p : ι → ℝ} {ψ : ℝ → ℝ} {Y : Type*}
+  {b p : ι → ℝ} {ψ : ℝ → ℝ}
 
 /-- Agent `i`'s cost as a function of its own opinion `z`. -/
 private lemma opinionCost_update
@@ -1075,40 +1088,40 @@ example (hb : ∀ i, ∑ j ∈ (Finset.univ.erase i).filter (fun j => a i j < 0)
 -- Under weak antagonism, for continuously differentiable convex `ψ`, pseudogradient play is
 -- strongly infinitesimally contracting in a weighted ℓ₂ composite norm.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 8.37.
-example {s : ContinuousSystem (ι → ℝ) Unit Y}
+example
     (hJ : ∀ i x, J i x = 1 / 2 * ∑ j ∈ Finset.univ.erase i, a i j * (x i - x j) ^ 2 +
       b i * (x i - p i) ^ 2 + ψ (x i))
     (hψ : ConvexOn ℝ univ ψ) (hψd : ContDiff ℝ 1 ψ)
-    (hb : ∀ i, ∑ j ∈ (Finset.univ.erase i).filter (fun j => a i j < 0), |a i j| < b i)
-    (hF : ∀ t x, s.F t x () = -pseudogradient J x) :
+    (hb : ∀ i, ∑ j ∈ (Finset.univ.erase i).filter (fun j => a i j < 0), |a i j| < b i) :
     ∃ c > 0, ∃ (η : ι → ℝ) (hη : (diagonal η).PosDef), ∀ t,
       (VectorNorm.composite (fun _ => VectorNorm.induced (LinearEquiv.refl ℝ ℝ))
           (VectorNorm.isMonotone_weightedEuclidean_diagonal hη)).oneSidedLipschitz univ
-          (s.vectorField (fun _ => ()) t) ≤ ((-c : ℝ) : EReal) := by
+          ((ContinuousSystem.autonomousTI fun x : ι → ℝ => -pseudogradient J x).vectorField t) ≤
+        ((-c : ℝ) : EReal) := by
   -- the rates `νᵢ = 2bᵢ + ∑ⱼ aᵢⱼ > 0`, the gains `|aᵢⱼ|`, and the Hurwitz gain matrix
-  exact PseudogradientPlay.exists_pos_contraction_of_isHurwitz
-    (ν := fun i => ⟨_, (rate_pos_of_weakAntagonism hb i).le⟩) (ℓ := fun i j => ‖a i j‖₊) hF
+  exact PseudogradientPlay.exists_pos_contraction_of_isHurwitz (J := J)
+    (ν := fun i => ⟨_, (rate_pos_of_weakAntagonism hb i).le⟩) (ℓ := fun i j => ‖a i j‖₊)
     (contDiff_opinionCost hJ hψd) (strongConvexOn_opinionCost hJ hψ)
     (fun i j hji x => lipschitzWith_pseudogradient_opinion hJ hji x) (isHurwitz_opinionGain hb)
 
 -- Under the same assumptions, best-response play is strongly infinitesimally contracting in a
 -- weighted ℓ₂ composite norm: the best-response gain matrix is Hurwitz as well.
 -- Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Example 8.37.
-example {s : ContinuousSystem (ι → ℝ) Unit Y}
+example
     (hJ : ∀ i x, J i x = 1 / 2 * ∑ j ∈ Finset.univ.erase i, a i j * (x i - x j) ^ 2 +
       b i * (x i - p i) ^ 2 + ψ (x i))
     (hψ : ConvexOn ℝ univ ψ) (hψd : ContDiff ℝ 1 ψ)
-    (hb : ∀ i, ∑ j ∈ (Finset.univ.erase i).filter (fun j => a i j < 0), |a i j| < b i)
-    (hF : ∀ t x, s.F t x () = bestResponse J x - x) :
+    (hb : ∀ i, ∑ j ∈ (Finset.univ.erase i).filter (fun j => a i j < 0), |a i j| < b i) :
     ∃ c > 0, ∃ (η : ι → ℝ) (hη : (diagonal η).PosDef), ∀ t,
       (VectorNorm.composite (fun _ => VectorNorm.induced (LinearEquiv.refl ℝ ℝ))
           (VectorNorm.isMonotone_weightedEuclidean_diagonal hη)).oneSidedLipschitz univ
-          (s.vectorField (fun _ => ()) t) ≤ ((-c : ℝ) : EReal) := by
+          ((ContinuousSystem.autonomousTI fun x : ι → ℝ => bestResponse J x - x).vectorField t) ≤
+        ((-c : ℝ) : EReal) := by
   -- the rates `νᵢ = 2bᵢ + ∑ⱼ aᵢⱼ > 0`; the best-response gain matrix is Hurwitz too
   let ν : ι → ℝ≥0 := fun i => ⟨_, (rate_pos_of_weakAntagonism hb i).le⟩
   have hν (i : ι) : 0 < ν i := NNReal.coe_pos.1 (rate_pos_of_weakAntagonism hb i)
-  exact BestResponsePlay.exists_pos_contraction_of_isHurwitz (ν := ν) (ℓ := fun i j => ‖a i j‖₊)
-    hF (fun i => (contDiff_opinionCost hJ hψd i).differentiable one_ne_zero)
+  exact BestResponsePlay.exists_pos_contraction_of_isHurwitz (J := J) (ν := ν)
+    (ℓ := fun i j => ‖a i j‖₊) (fun i => (contDiff_opinionCost hJ hψd i).differentiable one_ne_zero)
     (strongConvexOn_opinionCost hJ hψ) hν
     (fun i j hji x => lipschitzWith_pseudogradient_opinion hJ hji x)
     ((isHurwitz_gainMatrix_iff_isHurwitz_gainMatrix_div hν _).1 (isHurwitz_opinionGain hb))

@@ -68,13 +68,13 @@ Reference: the Picard--Lindelöf local existence theorem. -/
 @[blueprint "lem:contDiffAt-exists-isIntegralCurveOn-Icc"
   (title := "Local existence for a $C^{1}$ field")
   (latexEnv := "lemma")
-  (statement := /-- Let $g$ be an autonomous field that is $C^1$ at $x_0$.  Then there is a
+  (statement := /-- Let $g$ be a time-invariant field that is $C^1$ at $x_0$.  Then there is a
     $T > 0$ and a curve $\varphi$ with $\varphi(0) = x_0$ that is an integral curve of $g$ on
     $[0, T]$: a nontrivial solution segment exists from every point at which the field is
     $C^1$.
 
-    The anchor $0$ is a construction choice rather than a restriction — an autonomous field has
-    no preferred time origin, so translating the curve in time gives a segment from any other
+    The anchor $0$ is a construction choice rather than a restriction — a time-invariant field
+    has no preferred time origin, so translating the curve in time gives a segment from any other
     anchor.
 
     Reference: the Picard--Lindelöf local existence theorem.

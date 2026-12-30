@@ -12,9 +12,9 @@ public import Architect
 /-!
 # `Stability.Discrete.Defs` — stability of discrete-time systems
 
-Stability notions for an equilibrium `x_eq` of an autonomous (input-free) discrete-time system
-`x⁺ = f(k, x)`, as a `DiscreteSystem E Unit Y`.  A system with input is unforced first, by
-`DiscreteSystem.zeroInput`.
+Stability notions for an equilibrium `x_eq` of a discrete-time system with no controls
+`x⁺ = f(k, x)`, as a `DiscreteSystem E Unit`.  For a system with controls, an input signal is
+applied first, by `DiscreteSystem.forcedBy`.
 
 These are the notions of `Stability.Continuous.Defs`, under the same names in the namespace
 `DiscreteSystem`: one definition per notion, for time-varying systems, with the initial time `k₀`
@@ -46,7 +46,6 @@ condition appears.
   `0 ≤ ρ < 1`; `ρ = e^{-γ}` recovers the continuous-time form.
   `GloballyExponentiallyStableWithFactor` fixes the factor `ρ`.
 * The equilibrium is a general `x_eq`; the references place it at the origin.
-* The output space `Y` plays no role.
 -/
 
 @[expose] public section
@@ -55,7 +54,7 @@ open Set Filter Topology
 
 namespace DiscreteSystem
 
-variable {E Y : Type*} [NormedAddCommGroup E]
+variable {E : Type*} [NormedAddCommGroup E]
 
 /-! ## Stability and instability -/
 
@@ -80,9 +79,9 @@ Definition 2 (*stability*). -/
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), Definition 4.4; Jungers and van de
     Wouw (2026), Definition 2. -/)]
-def StableOn (s : DiscreteSystem E Unit Y) (C : Set E) (x_eq : E) : Prop :=
+def StableOn (s : DiscreteSystem E Unit) (C : Set E) (x_eq : E) : Prop :=
   ∀ ε > 0, ∀ k₀ : ℕ, ∃ δ > 0, ∀ x : ℕ → E,
-    s.IsTrajectoryOn (fun _ => ()) x (Ici k₀) → x k₀ ∈ C → ‖x k₀ - x_eq‖ < δ →
+    s.IsTrajectoryOn x (Ici k₀) → x k₀ ∈ C → ‖x k₀ - x_eq‖ < δ →
       ∀ k ≥ k₀, ‖x k - x_eq‖ < ε
 
 /-- The equilibrium `x_eq` is **stable**: stable relative to all of `E`. -/
@@ -90,7 +89,7 @@ def StableOn (s : DiscreteSystem E Unit Y) (C : Set E) (x_eq : E) : Prop :=
   (title := "Stability of a discrete-time system")
   (statement := /-- The equilibrium $x_{\mathrm{eq}}$ is \emph{stable} when it is stable
     relative to all of $E$ (\cref{def:discreteSystem-stableOn}). -/)]
-abbrev Stable (s : DiscreteSystem E Unit Y) (x_eq : E) : Prop :=
+abbrev Stable (s : DiscreteSystem E Unit) (x_eq : E) : Prop :=
   s.StableOn univ x_eq
 
 /-- The equilibrium `x_eq` is **unstable relative to** `C` when it is not stable relative to
@@ -100,11 +99,11 @@ abbrev Stable (s : DiscreteSystem E Unit Y) (x_eq : E) : Prop :=
   (statement := /-- The equilibrium is \emph{unstable relative to} a set $C \subseteq E$ of
     initial states when it is not stable relative to $C$
     (\cref{def:discreteSystem-stableOn}). -/)]
-def UnstableOn (s : DiscreteSystem E Unit Y) (C : Set E) (x_eq : E) : Prop :=
+def UnstableOn (s : DiscreteSystem E Unit) (C : Set E) (x_eq : E) : Prop :=
   ¬ s.StableOn C x_eq
 
 /-- Instability relative to `C` is the negation of stability relative to `C`. -/
-lemma unstableOn_iff_not_stableOn {s : DiscreteSystem E Unit Y} {C : Set E} {x_eq : E} :
+lemma unstableOn_iff_not_stableOn {s : DiscreteSystem E Unit} {C : Set E} {x_eq : E} :
     s.UnstableOn C x_eq ↔ ¬ s.StableOn C x_eq :=
   Iff.rfl
 
@@ -114,11 +113,11 @@ stable. -/
   (title := "Instability of a discrete-time system")
   (statement := /-- The equilibrium is \emph{unstable} when it is unstable relative to all of
     $E$ (\cref{def:discreteSystem-unstableOn}). -/)]
-abbrev Unstable (s : DiscreteSystem E Unit Y) (x_eq : E) : Prop :=
+abbrev Unstable (s : DiscreteSystem E Unit) (x_eq : E) : Prop :=
   s.UnstableOn univ x_eq
 
 /-- Instability is the negation of stability. -/
-lemma unstable_iff_not_stable {s : DiscreteSystem E Unit Y} {x_eq : E} :
+lemma unstable_iff_not_stable {s : DiscreteSystem E Unit} {x_eq : E} :
     s.Unstable x_eq ↔ ¬ s.Stable x_eq :=
   Iff.rfl
 
@@ -129,9 +128,9 @@ chosen independently of the initial time, for initial states in `C`. -/
   (statement := /-- The equilibrium is \emph{uniformly stable relative to} a set $C \subseteq E$
     of initial states when $\delta$ in \cref{def:discreteSystem-stableOn} can be chosen
     independently of $k_0$, for every trajectory with $x(k_0) \in C$. -/)]
-def UniformlyStableOn (s : DiscreteSystem E Unit Y) (C : Set E) (x_eq : E) : Prop :=
+def UniformlyStableOn (s : DiscreteSystem E Unit) (C : Set E) (x_eq : E) : Prop :=
   ∀ ε > 0, ∃ δ > 0, ∀ k₀ : ℕ, ∀ x : ℕ → E,
-    s.IsTrajectoryOn (fun _ => ()) x (Ici k₀) → x k₀ ∈ C → ‖x k₀ - x_eq‖ < δ →
+    s.IsTrajectoryOn x (Ici k₀) → x k₀ ∈ C → ‖x k₀ - x_eq‖ < δ →
       ∀ k ≥ k₀, ‖x k - x_eq‖ < ε
 
 /-- The equilibrium `x_eq` is **uniformly stable**: uniformly stable relative to all of `E`. -/
@@ -139,7 +138,7 @@ def UniformlyStableOn (s : DiscreteSystem E Unit Y) (C : Set E) (x_eq : E) : Pro
   (title := "Uniform stability of a discrete-time system")
   (statement := /-- The equilibrium is \emph{uniformly stable} when it is uniformly stable
     relative to all of $E$ (\cref{def:discreteSystem-uniformlyStableOn}). -/)]
-abbrev UniformlyStable (s : DiscreteSystem E Unit Y) (x_eq : E) : Prop :=
+abbrev UniformlyStable (s : DiscreteSystem E Unit) (x_eq : E) : Prop :=
   s.UniformlyStableOn univ x_eq
 
 /-- The equilibrium `x_eq` is **globally uniformly stable relative to** `C`: uniformly stable
@@ -150,10 +149,10 @@ relative to `C`, with a choice of `δ(ε)` that grows without bound, for initial
     $C \subseteq E$ of initial states when it is uniformly stable relative to $C$
     (\cref{def:discreteSystem-uniformlyStableOn}) with a choice of $\delta(\varepsilon)$
     satisfying $\delta(\varepsilon) \to \infty$ as $\varepsilon \to \infty$. -/)]
-def GloballyUniformlyStableOn (s : DiscreteSystem E Unit Y) (C : Set E) (x_eq : E) : Prop :=
+def GloballyUniformlyStableOn (s : DiscreteSystem E Unit) (C : Set E) (x_eq : E) : Prop :=
   ∃ δ : ℝ → ℝ, (∀ ε > 0, 0 < δ ε) ∧ Tendsto δ atTop atTop ∧
     ∀ ε > 0, ∀ k₀ : ℕ, ∀ x : ℕ → E,
-      s.IsTrajectoryOn (fun _ => ()) x (Ici k₀) → x k₀ ∈ C → ‖x k₀ - x_eq‖ < δ ε →
+      s.IsTrajectoryOn x (Ici k₀) → x k₀ ∈ C → ‖x k₀ - x_eq‖ < δ ε →
         ∀ k ≥ k₀, ‖x k - x_eq‖ < ε
 
 /-- The equilibrium `x_eq` is **globally uniformly stable**: globally uniformly stable relative
@@ -163,7 +162,7 @@ to all of `E`. -/
   (statement := /-- The equilibrium is \emph{globally uniformly stable} when it is globally
     uniformly stable relative to all of $E$
     (\cref{def:discreteSystem-globallyUniformlyStableOn}). -/)]
-abbrev GloballyUniformlyStable (s : DiscreteSystem E Unit Y) (x_eq : E) : Prop :=
+abbrev GloballyUniformlyStable (s : DiscreteSystem E Unit) (x_eq : E) : Prop :=
   s.GloballyUniformlyStableOn univ x_eq
 
 /-! ## Asymptotic stability -/
@@ -183,9 +182,9 @@ Definition 2 (*asymptotic stability*). -/
     $\|x(k_0) - x_{\mathrm{eq}}\| < c$ satisfies $x(k) \to x_{\mathrm{eq}}$.  Unlike
     \cref{def:continuousSystem-locallyAsymptoticallyStableOn} no forward completeness is asked
     for: discrete-time trajectories always exist. -/)]
-def LocallyAsymptoticallyStableOn (s : DiscreteSystem E Unit Y) (C : Set E) (x_eq : E) : Prop :=
+def LocallyAsymptoticallyStableOn (s : DiscreteSystem E Unit) (C : Set E) (x_eq : E) : Prop :=
   s.StableOn C x_eq ∧ ∀ k₀ : ℕ, ∃ c > 0, ∀ x : ℕ → E,
-    s.IsTrajectoryOn (fun _ => ()) x (Ici k₀) → x k₀ ∈ C → ‖x k₀ - x_eq‖ < c →
+    s.IsTrajectoryOn x (Ici k₀) → x k₀ ∈ C → ‖x k₀ - x_eq‖ < c →
       Tendsto x atTop (𝓝 x_eq)
 
 /-- The equilibrium `x_eq` is **locally asymptotically stable**: locally asymptotically stable
@@ -195,7 +194,7 @@ relative to all of `E`. -/
   (statement := /-- The equilibrium is \emph{locally asymptotically stable} when it is locally
     asymptotically stable relative to all of $E$
     (\cref{def:discreteSystem-locallyAsymptoticallyStableOn}). -/)]
-abbrev LocallyAsymptoticallyStable (s : DiscreteSystem E Unit Y) (x_eq : E) : Prop :=
+abbrev LocallyAsymptoticallyStable (s : DiscreteSystem E Unit) (x_eq : E) : Prop :=
   s.LocallyAsymptoticallyStableOn univ x_eq
 
 /-- The equilibrium `x_eq` is **globally asymptotically stable relative to** `C`: stable
@@ -206,10 +205,10 @@ relative to `C`, and every trajectory starting in `C` converges to it. -/
     $C \subseteq E$ of initial states when it is stable relative to $C$
     (\cref{def:discreteSystem-stableOn}) and every trajectory on $[k_0, \infty)$ with
     $x(k_0) \in C$ satisfies $x(k) \to x_{\mathrm{eq}}$. -/)]
-def GloballyAsymptoticallyStableOn (s : DiscreteSystem E Unit Y) (C : Set E) (x_eq : E) :
+def GloballyAsymptoticallyStableOn (s : DiscreteSystem E Unit) (C : Set E) (x_eq : E) :
     Prop :=
   s.StableOn C x_eq ∧ ∀ k₀ : ℕ, ∀ x : ℕ → E,
-    s.IsTrajectoryOn (fun _ => ()) x (Ici k₀) → x k₀ ∈ C → Tendsto x atTop (𝓝 x_eq)
+    s.IsTrajectoryOn x (Ici k₀) → x k₀ ∈ C → Tendsto x atTop (𝓝 x_eq)
 
 /-- The equilibrium `x_eq` is **globally asymptotically stable**: globally asymptotically stable
 relative to all of `E`. -/
@@ -218,7 +217,7 @@ relative to all of `E`. -/
   (statement := /-- The equilibrium is \emph{globally asymptotically stable} when it is globally
     asymptotically stable relative to all of $E$
     (\cref{def:discreteSystem-globallyAsymptoticallyStableOn}). -/)]
-abbrev GloballyAsymptoticallyStable (s : DiscreteSystem E Unit Y) (x_eq : E) : Prop :=
+abbrev GloballyAsymptoticallyStable (s : DiscreteSystem E Unit) (x_eq : E) : Prop :=
   s.GloballyAsymptoticallyStableOn univ x_eq
 
 /-- Trajectories starting in `C` within `c` of `x_eq` are within any `η > 0` of it after a
@@ -230,10 +229,10 @@ number of steps `T(η)` that depends neither on the initial time nor on the traj
     $T = T(\eta) \in \mathbb{N}$ such that every trajectory on $[k_0, \infty)$ with
     $x(k_0) \in C$ and $\|x(k_0) - x_{\mathrm{eq}}\| < c$ satisfies
     $\|x(k) - x_{\mathrm{eq}}\| < \eta$ for $k \ge k_0 + T$. -/)]
-def HasUniformConvergenceTimeOn (s : DiscreteSystem E Unit Y) (C : Set E) (x_eq : E) (c : ℝ) :
+def HasUniformConvergenceTimeOn (s : DiscreteSystem E Unit) (C : Set E) (x_eq : E) (c : ℝ) :
     Prop :=
   ∀ η > 0, ∃ T : ℕ, ∀ k₀ : ℕ, ∀ x : ℕ → E,
-    s.IsTrajectoryOn (fun _ => ()) x (Ici k₀) → x k₀ ∈ C → ‖x k₀ - x_eq‖ < c →
+    s.IsTrajectoryOn x (Ici k₀) → x k₀ ∈ C → ‖x k₀ - x_eq‖ < c →
       ∀ k ≥ k₀ + T, ‖x k - x_eq‖ < η
 
 /-- Trajectories starting within `c` of `x_eq` have a **uniform convergence time**: relative to
@@ -243,7 +242,7 @@ all of `E`. -/
   (statement := /-- Trajectories starting within $c$ of $x_{\mathrm{eq}}$ have a \emph{uniform
     convergence time} when they have one relative to all of $E$
     (\cref{def:discreteSystem-hasUniformConvergenceTimeOn}). -/)]
-abbrev HasUniformConvergenceTime (s : DiscreteSystem E Unit Y) (x_eq : E) (c : ℝ) : Prop :=
+abbrev HasUniformConvergenceTime (s : DiscreteSystem E Unit) (x_eq : E) (c : ℝ) : Prop :=
   s.HasUniformConvergenceTimeOn univ x_eq c
 
 /-- The equilibrium `x_eq` is **uniformly asymptotically stable relative to** `C`: uniformly
@@ -256,7 +255,7 @@ states in `C`. -/
     (\cref{def:discreteSystem-uniformlyStableOn}) and there is $c > 0$ from which convergence of
     trajectories starting in $C$ has a uniform convergence time
     (\cref{def:discreteSystem-hasUniformConvergenceTimeOn}). -/)]
-def UniformlyAsymptoticallyStableOn (s : DiscreteSystem E Unit Y) (C : Set E) (x_eq : E) :
+def UniformlyAsymptoticallyStableOn (s : DiscreteSystem E Unit) (C : Set E) (x_eq : E) :
     Prop :=
   s.UniformlyStableOn C x_eq ∧ ∃ c > 0, s.HasUniformConvergenceTimeOn C x_eq c
 
@@ -267,7 +266,7 @@ stable relative to all of `E`. -/
   (statement := /-- The equilibrium is \emph{uniformly asymptotically stable} when it is
     uniformly asymptotically stable relative to all of $E$
     (\cref{def:discreteSystem-uniformlyAsymptoticallyStableOn}). -/)]
-abbrev UniformlyAsymptoticallyStable (s : DiscreteSystem E Unit Y) (x_eq : E) : Prop :=
+abbrev UniformlyAsymptoticallyStable (s : DiscreteSystem E Unit) (x_eq : E) : Prop :=
   s.UniformlyAsymptoticallyStableOn univ x_eq
 
 /-- The equilibrium `x_eq` is **globally uniformly asymptotically stable relative to** `C`:
@@ -280,7 +279,7 @@ around it, for initial states in `C`. -/
     $C$ (\cref{def:discreteSystem-globallyUniformlyStableOn}) and for every $c > 0$ the
     trajectories starting in $C$ within $c$ of $x_{\mathrm{eq}}$ have a uniform convergence time
     (\cref{def:discreteSystem-hasUniformConvergenceTimeOn}). -/)]
-def GloballyUniformlyAsymptoticallyStableOn (s : DiscreteSystem E Unit Y) (C : Set E)
+def GloballyUniformlyAsymptoticallyStableOn (s : DiscreteSystem E Unit) (C : Set E)
     (x_eq : E) : Prop :=
   s.GloballyUniformlyStableOn C x_eq ∧ ∀ c > 0, s.HasUniformConvergenceTimeOn C x_eq c
 
@@ -291,7 +290,7 @@ asymptotically stable relative to all of `E`. -/
   (statement := /-- The equilibrium is \emph{globally uniformly asymptotically stable} when it is
     globally uniformly asymptotically stable relative to all of $E$
     (\cref{def:discreteSystem-globallyUniformlyAsymptoticallyStableOn}). -/)]
-abbrev GloballyUniformlyAsymptoticallyStable (s : DiscreteSystem E Unit Y) (x_eq : E) : Prop :=
+abbrev GloballyUniformlyAsymptoticallyStable (s : DiscreteSystem E Unit) (x_eq : E) : Prop :=
   s.GloballyUniformlyAsymptoticallyStableOn univ x_eq
 
 /-! ## Exponential stability -/
@@ -317,9 +316,9 @@ stability*), estimate (6). -/
     $\rho = e^{-\gamma}$.
 
     Reference: Jungers and van de Wouw (2026), Definition 2, estimate (6). -/)]
-def LocallyExponentiallyStableOn (s : DiscreteSystem E Unit Y) (C : Set E) (x_eq : E) : Prop :=
+def LocallyExponentiallyStableOn (s : DiscreteSystem E Unit) (C : Set E) (x_eq : E) : Prop :=
   ∃ c > 0, ∃ C₀ > 0, ∃ ρ : ℝ, 0 ≤ ρ ∧ ρ < 1 ∧ ∀ k₀ : ℕ, ∀ x : ℕ → E,
-    s.IsTrajectoryOn (fun _ => ()) x (Ici k₀) → x k₀ ∈ C → ‖x k₀ - x_eq‖ < c →
+    s.IsTrajectoryOn x (Ici k₀) → x k₀ ∈ C → ‖x k₀ - x_eq‖ < c →
       ∀ k ≥ k₀, ‖x k - x_eq‖ ≤ C₀ * ‖x k₀ - x_eq‖ * ρ ^ (k - k₀)
 
 /-- The equilibrium `x_eq` is **locally exponentially stable** (geometrically stable): locally
@@ -329,7 +328,7 @@ exponentially stable relative to all of `E`. -/
   (statement := /-- The equilibrium is \emph{locally exponentially stable} when it is locally
     exponentially stable relative to all of $E$
     (\cref{def:discreteSystem-locallyExponentiallyStableOn}). -/)]
-abbrev LocallyExponentiallyStable (s : DiscreteSystem E Unit Y) (x_eq : E) : Prop :=
+abbrev LocallyExponentiallyStable (s : DiscreteSystem E Unit) (x_eq : E) : Prop :=
   s.LocallyExponentiallyStableOn univ x_eq
 
 /-- The equilibrium `x_eq` is **globally exponentially stable relative to** `C`: the geometric
@@ -340,10 +339,10 @@ estimate holds for every initial state in `C`. -/
     $C \subseteq E$ of initial states when the estimate of
     \cref{def:discreteSystem-locallyExponentiallyStableOn} holds for every trajectory with
     $x(k_0) \in C$, with no radius $c$. -/)]
-def GloballyExponentiallyStableOn (s : DiscreteSystem E Unit Y) (C : Set E) (x_eq : E) :
+def GloballyExponentiallyStableOn (s : DiscreteSystem E Unit) (C : Set E) (x_eq : E) :
     Prop :=
   ∃ C₀ > 0, ∃ ρ : ℝ, 0 ≤ ρ ∧ ρ < 1 ∧ ∀ k₀ : ℕ, ∀ x : ℕ → E,
-    s.IsTrajectoryOn (fun _ => ()) x (Ici k₀) → x k₀ ∈ C →
+    s.IsTrajectoryOn x (Ici k₀) → x k₀ ∈ C →
       ∀ k ≥ k₀, ‖x k - x_eq‖ ≤ C₀ * ‖x k₀ - x_eq‖ * ρ ^ (k - k₀)
 
 /-- The equilibrium `x_eq` is **globally exponentially stable**: globally exponentially stable
@@ -353,7 +352,7 @@ relative to all of `E`. -/
   (statement := /-- The equilibrium is \emph{globally exponentially stable} when it is globally
     exponentially stable relative to all of $E$
     (\cref{def:discreteSystem-globallyExponentiallyStableOn}). -/)]
-abbrev GloballyExponentiallyStable (s : DiscreteSystem E Unit Y) (x_eq : E) : Prop :=
+abbrev GloballyExponentiallyStable (s : DiscreteSystem E Unit) (x_eq : E) : Prop :=
   s.GloballyExponentiallyStableOn univ x_eq
 
 /-- The equilibrium `x_eq` is **globally exponentially stable with factor** `ρ` **relative to** `C`:
@@ -373,10 +372,10 @@ there is `C₀ > 0` such that every trajectory starting in `C` satisfies
     Global exponential stability relative to $C$
     (\cref{def:discreteSystem-globallyExponentiallyStableOn}) is this property for some
     $0 \le \rho < 1$. -/)]
-def GloballyExponentiallyStableWithFactorOn (s : DiscreteSystem E Unit Y) (C : Set E) (x_eq : E)
+def GloballyExponentiallyStableWithFactorOn (s : DiscreteSystem E Unit) (C : Set E) (x_eq : E)
     (ρ : ℝ) : Prop :=
   ∃ C₀ > 0, ∀ k₀ : ℕ, ∀ x : ℕ → E,
-    s.IsTrajectoryOn (fun _ => ()) x (Ici k₀) → x k₀ ∈ C →
+    s.IsTrajectoryOn x (Ici k₀) → x k₀ ∈ C →
       ∀ k ≥ k₀, ‖x k - x_eq‖ ≤ C₀ * ‖x k₀ - x_eq‖ * ρ ^ (k - k₀)
 
 /-- The equilibrium `x_eq` is **globally exponentially stable with factor** `ρ`: relative to all of
@@ -386,7 +385,7 @@ def GloballyExponentiallyStableWithFactorOn (s : DiscreteSystem E Unit Y) (C : S
   (statement := /-- The equilibrium is \emph{globally exponentially stable with factor $\rho$}
     when it is globally exponentially stable with factor $\rho$ relative to all of $E$
     (\cref{def:discreteSystem-globallyExponentiallyStableWithFactorOn}). -/)]
-abbrev GloballyExponentiallyStableWithFactor (s : DiscreteSystem E Unit Y) (x_eq : E) (ρ : ℝ) :
+abbrev GloballyExponentiallyStableWithFactor (s : DiscreteSystem E Unit) (x_eq : E) (ρ : ℝ) :
     Prop :=
   s.GloballyExponentiallyStableWithFactorOn univ x_eq ρ
 
@@ -403,7 +402,7 @@ equilibrium is globally exponentially stable iff it is so with some factor `0 �
   (proof := /-- Both say that there are $C_0 > 0$ and $0 \le \rho < 1$ with the same estimate;
     only the order of the existential quantifiers differs. -/)]
 theorem globallyExponentiallyStableOn_iff_exists_globallyExponentiallyStableWithFactorOn
-    {s : DiscreteSystem E Unit Y} {C : Set E} {x_eq : E} :
+    {s : DiscreteSystem E Unit} {C : Set E} {x_eq : E} :
     s.GloballyExponentiallyStableOn C x_eq ↔
       ∃ ρ ∈ Ico (0 : ℝ) 1, s.GloballyExponentiallyStableWithFactorOn C x_eq ρ := by
   constructor
@@ -431,9 +430,9 @@ Reference: Khalil, *Nonlinear Systems* (3rd ed.), Definition 4.6, read in discre
     \cref{def:continuousSystem-uniformlyBoundedOn}.
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), Definition 4.6. -/)]
-def UniformlyBoundedOn (s : DiscreteSystem E Unit Y) (C : Set E) (x_c : E) : Prop :=
+def UniformlyBoundedOn (s : DiscreteSystem E Unit) (C : Set E) (x_c : E) : Prop :=
   ∃ c > 0, ∀ a, 0 < a → a < c → ∃ β > 0, ∀ k₀ : ℕ, ∀ x : ℕ → E,
-    s.IsTrajectoryOn (fun _ => ()) x (Ici k₀) → x k₀ ∈ C → ‖x k₀ - x_c‖ ≤ a →
+    s.IsTrajectoryOn x (Ici k₀) → x k₀ ∈ C → ‖x k₀ - x_c‖ ≤ a →
       ∀ k ≥ k₀, ‖x k - x_c‖ ≤ β
 
 /-- Trajectories are **uniformly bounded** around `x_c`: relative to all of `E`. -/
@@ -441,7 +440,7 @@ def UniformlyBoundedOn (s : DiscreteSystem E Unit Y) (C : Set E) (x_c : E) : Pro
   (title := "Uniform boundedness of a discrete-time system")
   (statement := /-- Trajectories are \emph{uniformly bounded} around $x_c$ when the trajectories
     starting in all of $E$ are (\cref{def:discreteSystem-uniformlyBoundedOn}). -/)]
-abbrev UniformlyBounded (s : DiscreteSystem E Unit Y) (x_c : E) : Prop :=
+abbrev UniformlyBounded (s : DiscreteSystem E Unit) (x_c : E) : Prop :=
   s.UniformlyBoundedOn univ x_c
 
 /-- Trajectories starting in `C` are **globally uniformly bounded** around `x_c`:
@@ -451,9 +450,9 @@ abbrev UniformlyBounded (s : DiscreteSystem E Unit Y) (x_c : E) : Prop :=
   (statement := /-- Trajectories starting in a set $C \subseteq E$ are \emph{globally uniformly
     bounded} around $x_c$ when the bound of \cref{def:discreteSystem-uniformlyBoundedOn} holds
     for every $a > 0$, with no radius $c$. -/)]
-def GloballyUniformlyBoundedOn (s : DiscreteSystem E Unit Y) (C : Set E) (x_c : E) : Prop :=
+def GloballyUniformlyBoundedOn (s : DiscreteSystem E Unit) (C : Set E) (x_c : E) : Prop :=
   ∀ a > 0, ∃ β > 0, ∀ k₀ : ℕ, ∀ x : ℕ → E,
-    s.IsTrajectoryOn (fun _ => ()) x (Ici k₀) → x k₀ ∈ C → ‖x k₀ - x_c‖ ≤ a →
+    s.IsTrajectoryOn x (Ici k₀) → x k₀ ∈ C → ‖x k₀ - x_c‖ ≤ a →
       ∀ k ≥ k₀, ‖x k - x_c‖ ≤ β
 
 /-- Trajectories are **globally uniformly bounded** around `x_c`: relative to all of `E`. -/
@@ -462,7 +461,7 @@ def GloballyUniformlyBoundedOn (s : DiscreteSystem E Unit Y) (C : Set E) (x_c : 
   (statement := /-- Trajectories are \emph{globally uniformly bounded} around $x_c$ when the
     trajectories starting in all of $E$ are
     (\cref{def:discreteSystem-globallyUniformlyBoundedOn}). -/)]
-abbrev GloballyUniformlyBounded (s : DiscreteSystem E Unit Y) (x_c : E) : Prop :=
+abbrev GloballyUniformlyBounded (s : DiscreteSystem E Unit) (x_c : E) : Prop :=
   s.GloballyUniformlyBoundedOn univ x_c
 
 
@@ -486,10 +485,10 @@ Definition 3, for a time-invariant system. -/
 
     Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), Definition 4.6; Jungers and van de
     Wouw (2026), Definition 3. -/)]
-def UniformlyUltimatelyBoundedOn (s : DiscreteSystem E Unit Y) (C : Set E) (x_c : E) (b : ℝ) :
+def UniformlyUltimatelyBoundedOn (s : DiscreteSystem E Unit) (C : Set E) (x_c : E) (b : ℝ) :
     Prop :=
   ∃ c > 0, ∀ a, 0 < a → a < c → ∃ T : ℕ, ∀ k₀ : ℕ, ∀ x : ℕ → E,
-    s.IsTrajectoryOn (fun _ => ()) x (Ici k₀) → x k₀ ∈ C → ‖x k₀ - x_c‖ ≤ a →
+    s.IsTrajectoryOn x (Ici k₀) → x k₀ ∈ C → ‖x k₀ - x_c‖ ≤ a →
       ∀ k ≥ k₀ + T, ‖x k - x_c‖ ≤ b
 
 /-- Trajectories are **uniformly ultimately bounded** with ultimate bound `b` around `x_c`:
@@ -499,7 +498,7 @@ relative to all of `E`. -/
   (statement := /-- Trajectories are \emph{uniformly ultimately bounded} with ultimate bound $b$
     around $x_c$ when the trajectories starting in all of $E$ are
     (\cref{def:discreteSystem-uniformlyUltimatelyBoundedOn}). -/)]
-abbrev UniformlyUltimatelyBounded (s : DiscreteSystem E Unit Y) (x_c : E) (b : ℝ) : Prop :=
+abbrev UniformlyUltimatelyBounded (s : DiscreteSystem E Unit) (x_c : E) (b : ℝ) : Prop :=
   s.UniformlyUltimatelyBoundedOn univ x_c b
 
 /-- Trajectories starting in `C` are **globally uniformly ultimately bounded** with ultimate
@@ -510,10 +509,10 @@ bound `b` around `x_c`: `UniformlyUltimatelyBoundedOn` for every initial radius 
     ultimately bounded} with ultimate bound $b$ around $x_c$ when
     \cref{def:discreteSystem-uniformlyUltimatelyBoundedOn} holds for every $a > 0$, with no
     radius $c$. -/)]
-def GloballyUniformlyUltimatelyBoundedOn (s : DiscreteSystem E Unit Y) (C : Set E) (x_c : E)
+def GloballyUniformlyUltimatelyBoundedOn (s : DiscreteSystem E Unit) (C : Set E) (x_c : E)
     (b : ℝ) : Prop :=
   ∀ a > 0, ∃ T : ℕ, ∀ k₀ : ℕ, ∀ x : ℕ → E,
-    s.IsTrajectoryOn (fun _ => ()) x (Ici k₀) → x k₀ ∈ C → ‖x k₀ - x_c‖ ≤ a →
+    s.IsTrajectoryOn x (Ici k₀) → x k₀ ∈ C → ‖x k₀ - x_c‖ ≤ a →
       ∀ k ≥ k₀ + T, ‖x k - x_c‖ ≤ b
 
 /-- Trajectories are **globally uniformly ultimately bounded** with ultimate bound `b` around
@@ -523,13 +522,13 @@ def GloballyUniformlyUltimatelyBoundedOn (s : DiscreteSystem E Unit Y) (C : Set 
   (statement := /-- Trajectories are \emph{globally uniformly ultimately bounded} with ultimate
     bound $b$ around $x_c$ when the trajectories starting in all of $E$ are
     (\cref{def:discreteSystem-globallyUniformlyUltimatelyBoundedOn}). -/)]
-abbrev GloballyUniformlyUltimatelyBounded (s : DiscreteSystem E Unit Y) (x_c : E) (b : ℝ) :
+abbrev GloballyUniformlyUltimatelyBounded (s : DiscreteSystem E Unit) (x_c : E) (b : ℝ) :
     Prop :=
   s.GloballyUniformlyUltimatelyBoundedOn univ x_c b
 
 /-! ## Implications between the notions -/
 
-variable {s : DiscreteSystem E Unit Y} {x_eq : E}
+variable {s : DiscreteSystem E Unit} {x_eq : E}
 
 /-- **A stable equilibrium is a fixed point** of every step map: the trajectory from `x_eq` at
 time `k` stays within every `ε` of `x_eq`, so its first step lands on `x_eq`. -/
@@ -541,8 +540,8 @@ time `k` stays within every `ε` of `x_eq`, so its first step lands on `x_eq`. -
   (proof := /-- The trajectory from $x_{\mathrm{eq}}$ at time $k$ stays within every
     $\varepsilon > 0$ of $x_{\mathrm{eq}}$, so its value at $k + 1$, which is
     $f(k, x_{\mathrm{eq}})$, is at distance $0$. -/)]
-lemma Stable.isFixedPt (h : s.Stable x_eq) (k : ℕ) : s.F k x_eq () = x_eq := by
-  obtain ⟨x, hx, hx₀⟩ := s.exists_isTrajectoryOn (fun _ => ()) k x_eq
+lemma Stable.isFixedPt (h : s.Stable x_eq) (k : ℕ) : s.vectorField k x_eq = x_eq := by
+  obtain ⟨x, hx, hx₀⟩ := s.exists_isTrajectoryOn k x_eq
   refine eq_of_forall_dist_le fun ε hε => ?_
   obtain ⟨δ, hδ, h_bound⟩ := h ε hε k
   have h_near := h_bound x hx trivial (by simpa [hx₀] using hδ) (k + 1) (Nat.le_succ k)
@@ -562,7 +561,7 @@ relative to `C`. -/
     is unstable relative to $C$ (\cref{def:discreteSystem-unstableOn}). -/)]
 lemma unstableOn_of_escape {C : Set E} {ε : ℝ} (hε : 0 < ε) (k₀ : ℕ)
     (hescape : ∀ δ > 0, ∃ (x : ℕ → E) (k : ℕ),
-      s.IsTrajectoryOn (fun _ => ()) x (Ici k₀) ∧ x k₀ ∈ C ∧ ‖x k₀ - x_eq‖ < δ ∧ k₀ ≤ k ∧
+      s.IsTrajectoryOn x (Ici k₀) ∧ x k₀ ∈ C ∧ ‖x k₀ - x_eq‖ < δ ∧ k₀ ≤ k ∧
         ε ≤ ‖x k - x_eq‖) :
     s.UnstableOn C x_eq := by
   intro h
@@ -581,7 +580,7 @@ within `δ` of `x_eq` reaches distance `ε`, then `x_eq` is unstable. -/
     (\cref{def:discreteSystem-unstable}). -/)]
 lemma unstable_of_escape {ε : ℝ} (hε : 0 < ε) (k₀ : ℕ)
     (hescape : ∀ δ > 0, ∃ (x : ℕ → E) (k : ℕ),
-      s.IsTrajectoryOn (fun _ => ()) x (Ici k₀) ∧ ‖x k₀ - x_eq‖ < δ ∧ k₀ ≤ k ∧
+      s.IsTrajectoryOn x (Ici k₀) ∧ ‖x k₀ - x_eq‖ < δ ∧ k₀ ≤ k ∧
         ε ≤ ‖x k - x_eq‖) :
     s.Unstable x_eq :=
   unstableOn_of_escape hε k₀ fun δ hδ => (hescape δ hδ).imp fun _ ⟨k, hx, h⟩ =>
@@ -668,7 +667,7 @@ lemma GloballyAsymptoticallyStable.locallyAsymptoticallyStable
 `C` within the ball. -/
 lemma HasUniformConvergenceTimeOn.tendsto {C : Set E} {c : ℝ}
     (h : s.HasUniformConvergenceTimeOn C x_eq c) {k₀ : ℕ} {x : ℕ → E}
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici k₀)) (hxC : x k₀ ∈ C)
+    (hx : s.IsTrajectoryOn x (Ici k₀)) (hxC : x k₀ ∈ C)
     (hx₀ : ‖x k₀ - x_eq‖ < c) : Tendsto x atTop (𝓝 x_eq) := by
   rw [tendsto_iff_norm_sub_tendsto_zero, Metric.tendsto_atTop]
   intro η hη
@@ -677,7 +676,7 @@ lemma HasUniformConvergenceTimeOn.tendsto {C : Set E} {c : ℝ}
 
 /-- A uniform convergence time gives convergence of every trajectory starting in the ball. -/
 lemma HasUniformConvergenceTime.tendsto {c : ℝ} (h : s.HasUniformConvergenceTime x_eq c)
-    {k₀ : ℕ} {x : ℕ → E} (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici k₀))
+    {k₀ : ℕ} {x : ℕ → E} (hx : s.IsTrajectoryOn x (Ici k₀))
     (hx₀ : ‖x k₀ - x_eq‖ < c) : Tendsto x atTop (𝓝 x_eq) :=
   HasUniformConvergenceTimeOn.tendsto h hx trivial hx₀
 
@@ -795,7 +794,7 @@ convergence time relative to `C` from that ball: after `T` steps the distance is
 private lemma hasUniformConvergenceTimeOn_of_geom_estimate {C : Set E} {c C₀ ρ : ℝ}
     (hρ₀ : 0 ≤ ρ) (hρ₁ : ρ < 1)
     (h_est : ∀ k₀ : ℕ, ∀ x : ℕ → E,
-      s.IsTrajectoryOn (fun _ => ()) x (Ici k₀) → x k₀ ∈ C → ‖x k₀ - x_eq‖ < c →
+      s.IsTrajectoryOn x (Ici k₀) → x k₀ ∈ C → ‖x k₀ - x_eq‖ < c →
         ∀ k ≥ k₀, ‖x k - x_eq‖ ≤ C₀ * ‖x k₀ - x_eq‖ * ρ ^ (k - k₀)) (hC₀ : 0 < C₀) :
     s.HasUniformConvergenceTimeOn C x_eq c := by
   intro η hη
@@ -814,7 +813,7 @@ private lemma hasUniformConvergenceTimeOn_of_geom_estimate {C : Set E} {c C₀ �
 ball: after `T` steps the distance is below `C c ρ^T`, which is below any `η > 0` for `T` large. -/
 private lemma hasUniformConvergenceTime_of_geom_estimate {c C ρ : ℝ} (hρ₀ : 0 ≤ ρ) (hρ₁ : ρ < 1)
     (h_est : ∀ k₀ : ℕ, ∀ x : ℕ → E,
-      s.IsTrajectoryOn (fun _ => ()) x (Ici k₀) → ‖x k₀ - x_eq‖ < c →
+      s.IsTrajectoryOn x (Ici k₀) → ‖x k₀ - x_eq‖ < c →
         ∀ k ≥ k₀, ‖x k - x_eq‖ ≤ C * ‖x k₀ - x_eq‖ * ρ ^ (k - k₀)) (hC : 0 < C) :
     s.HasUniformConvergenceTime x_eq c :=
   hasUniformConvergenceTimeOn_of_geom_estimate hρ₀ hρ₁ (fun k₀ x hx _ => h_est k₀ x hx) hC

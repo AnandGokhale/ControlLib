@@ -303,7 +303,7 @@ theorem logSeminorm_proj_neg_transpose_laplacian
 omit [DecidableEq ι] in
 /-- The difference of two trajectories of `ẋ = -L x` is a trajectory of the linear system
 `ẋ = (-L) x + w` with zero input. -/
-@[blueprint "lem:semicontraction-isTrajectoryOn-sub-of-ode-neg-mulVec"
+@[blueprint "lem:semicontraction-isTrajectoryOn-sub-of-autonomousTI-neg-mulVec"
   (title := "Differences of trajectories of a linear flow")
   (latexEnv := "lemma")
   (statement := /-- Let $L \in \mathbb{R}^{n \times n}$ and let $x, y$ be trajectories of
@@ -311,21 +311,22 @@ omit [DecidableEq ι] in
     linear system $\dot z = -Lz + w$ with input $w = 0$. -/)
   (proof := /-- Subtract the integral equations of $x$ and $y$. The vector field is linear,
     so the integrands subtract. -/)]
-theorem isTrajectoryOn_sub_of_ode_neg_mulVec
+theorem isTrajectoryOn_sub_of_autonomousTI_neg_mulVec
     {L : Matrix ι ι ℝ} {x y : ℝ → ι → ℝ} {I : Set ℝ}
-    (hx : (ode fun _ z ↦ -(L *ᵥ z)).IsTrajectoryOn (fun _ ↦ ()) x I)
-    (hy : (ode fun _ z ↦ -(L *ᵥ z)).IsTrajectoryOn (fun _ ↦ ()) y I) :
-    (ContinuousSystem.timeInvariant (fun z w ↦ (-L) *ᵥ z + w) (fun _ _ ↦ ())).IsTrajectoryOn
-      (fun _ ↦ 0) (x - y) I := by
+    (hx : (ContinuousSystem.autonomousTI fun z ↦ -(L *ᵥ z)).IsTrajectoryOn x I)
+    (hy : (ContinuousSystem.autonomousTI fun z ↦ -(L *ᵥ z)).IsTrajectoryOn y I) :
+    ((ContinuousSystem.controlledTI fun z w ↦ (-L) *ᵥ z + w).forcedBy
+      fun _ ↦ 0).IsTrajectoryOn (x - y) I := by
   intro a b hab hI
   obtain ⟨hix, hex⟩ := hx a b hab hI
   obtain ⟨hiy, hey⟩ := hy a b hab hI
-  have hfun : ∀ τ, (ContinuousSystem.timeInvariant (fun z w ↦ (-L) *ᵥ z + w)
-      (fun _ _ ↦ ())).vectorField (fun _ ↦ 0) τ ((x - y) τ) =
-      (ode fun _ z ↦ -(L *ᵥ z)).vectorField (fun _ ↦ ()) τ (x τ) -
-        (ode fun _ z ↦ -(L *ᵥ z)).vectorField (fun _ ↦ ()) τ (y τ) := fun τ ↦ by
-    simp only [ContinuousSystem.vectorField_apply, ContinuousSystem.timeInvariant_F,
-      ContinuousSystem.autonomous_F, Pi.sub_apply, neg_mulVec, mulVec_sub, add_zero]
+  have hfun : ∀ τ, ((ContinuousSystem.controlledTI fun z w ↦ (-L) *ᵥ z + w).forcedBy
+      fun _ ↦ 0).vectorField τ ((x - y) τ) =
+      (ContinuousSystem.autonomousTI fun z ↦ -(L *ᵥ z)).vectorField τ (x τ) -
+        (ContinuousSystem.autonomousTI fun z ↦ -(L *ᵥ z)).vectorField τ (y τ) := fun τ ↦ by
+    simp only [ContinuousSystem.vectorField_apply, ContinuousSystem.forcedBy_F,
+      ContinuousSystem.controlledTI_F, ContinuousSystem.autonomousTI_F, Pi.sub_apply, neg_mulVec,
+      mulVec_sub, add_zero]
     abel
   simp only [hfun]
   refine ⟨hix.sub hiy, ?_⟩
@@ -356,8 +357,8 @@ theorem laplacian_dist_estimate
     (hn : 1 < Fintype.card ι)
     (hL : IsLaplacian L)
     {T : ℝ} {x y : ℝ → ι → ℝ}
-    (hx : (ode fun _ z ↦ -(L *ᵥ z)).IsTrajectoryOn (fun _ ↦ ()) x (Icc 0 T))
-    (hy : (ode fun _ z ↦ -(L *ᵥ z)).IsTrajectoryOn (fun _ ↦ ()) y (Icc 0 T))
+    (hx : (ContinuousSystem.autonomousTI fun z ↦ -(L *ᵥ z)).IsTrajectoryOn x (Icc 0 T))
+    (hy : (ContinuousSystem.autonomousTI fun z ↦ -(L *ᵥ z)).IsTrajectoryOn y (Icc 0 T))
     {t : ℝ}
     (ht : t ∈ Icc 0 T) :
     distSeminorm (consensusSpace ι) ⊤ (x t - y t) ≤
@@ -373,7 +374,7 @@ theorem laplacian_dist_estimate
     exact zero_mem _
   have h := linear_ct_bound
     (seminorm_ne_zero_of_kernel_ne_top (by rw [hkerD]; exact consensusSpace_ne_top hn)) hA
-    continuous_const (isTrajectoryOn_sub_of_ode_neg_mulVec hx hy) t ht
+    continuous_const (isTrajectoryOn_sub_of_autonomousTI_neg_mulVec hx hy) t ht
   simp only [map_zero, mul_zero, intervalIntegral.integral_zero, add_zero,
     logSeminorm_dist_neg_laplacian hn hL] at h
   exact h
@@ -403,8 +404,8 @@ theorem laplacian_dTV_estimate
     (hn : 1 < Fintype.card ι)
     (hL : IsLaplacian L)
     {T : ℝ} {π σ : ℝ → ι → ℝ}
-    (hπ : (ode fun _ z ↦ -(Lᵀ *ᵥ z)).IsTrajectoryOn (fun _ ↦ ()) π (Icc 0 T))
-    (hσ : (ode fun _ z ↦ -(Lᵀ *ᵥ z)).IsTrajectoryOn (fun _ ↦ ()) σ (Icc 0 T))
+    (hπ : (ContinuousSystem.autonomousTI fun z ↦ -(Lᵀ *ᵥ z)).IsTrajectoryOn π (Icc 0 T))
+    (hσ : (ContinuousSystem.autonomousTI fun z ↦ -(Lᵀ *ᵥ z)).IsTrajectoryOn σ (Icc 0 T))
     (hπ0 : π 0 ∈ simplex ι)
     (hσ0 : σ 0 ∈ simplex ι)
     {t : ℝ}
@@ -424,10 +425,11 @@ theorem laplacian_dTV_estimate
   have h1 : ∀ (_ : ℝ) (z : ι → ℝ), (1 : ι → ℝ) ⬝ᵥ -(Lᵀ *ᵥ z) = 0 := fun _ z ↦ by
     rw [dotProduct_neg, dotProduct_mulVec, vecMul_transpose, hL.2, zero_dotProduct, neg_zero]
   have hsum : ∀ ρ : ℝ → ι → ℝ,
-      (ode fun _ z ↦ -(Lᵀ *ᵥ z)).IsTrajectoryOn (fun _ ↦ ()) ρ (Icc 0 T) →
+      (ContinuousSystem.autonomousTI fun z ↦ -(Lᵀ *ᵥ z)).IsTrajectoryOn ρ (Icc 0 T) →
       ∀ s ∈ Icc 0 T, ∑ i, ρ s i = ∑ i, ρ 0 i := fun ρ hρ s hs ↦ by
     have h := hρ.map_eq_of_map_vectorField_eq_zero
-      (ℓ := LinearMap.toContinuousLinearMap (dotProductBilin ℝ ℝ (1 : ι → ℝ))) h1 hs.1
+      (ℓ := LinearMap.toContinuousLinearMap (dotProductBilin ℝ ℝ (1 : ι → ℝ)))
+      (fun τ z ↦ by rw [ContinuousSystem.vectorField_autonomousTI]; exact h1 τ z) hs.1
       (Icc_subset_Icc le_rfl hs.2)
     simpa only [LinearMap.coe_toContinuousLinearMap', dotProductBilin_apply_apply,
       one_dotProduct] using h
@@ -439,8 +441,8 @@ theorem laplacian_dTV_estimate
   have hp0 := seminorm_ne_zero_of_kernel_ne_top (by rw [hkerP]; exact consensusSpace_ne_top hn)
   have h := linear_ct_bound_of_perp_invariant hp0 hA
     (π - σ) (fun _ ↦ 0) T continuous_const
-    (isTrajectoryOn_sub_of_ode_neg_mulVec (L := Lᵀ) hπ hσ) (hz 0 ⟨le_rfl, ht.1.trans ht.2⟩)
-    (fun _ ↦ zero_mem _) t ht
+    (isTrajectoryOn_sub_of_autonomousTI_neg_mulVec (L := Lᵀ) hπ hσ)
+    (hz 0 ⟨le_rfl, ht.1.trans ht.2⟩) (fun _ ↦ zero_mem _) t ht
   simp only [map_zero, mul_zero, intervalIntegral.integral_zero, add_zero,
     logSeminorm_proj_neg_transpose_laplacian hn hL] at h
   have hz0 := hz 0 ⟨le_rfl, ht.1.trans ht.2⟩
@@ -1566,10 +1568,10 @@ private theorem disagreement_sub_le_of_hasJacobianAt
     {Lt : ℝ → Matrix ι ι ℝ} {T : ℝ}
     (hLS : ∀ t, Lt t ∈ S)
     {f : ℝ → (ι → ℝ) → ι → ℝ}
-    (hf : ∀ t x, HasJacobianAt ((ode f).vectorField (fun _ ↦ ()) t) (-Lt t) x)
+    (hf : ∀ t x, HasJacobianAt ((ContinuousSystem.autonomousTV f).vectorField t) (-Lt t) x)
     {x y : ℝ → ι → ℝ}
-    (hx : (ode f).IsTrajectoryOn (fun _ ↦ ()) x (Icc 0 T))
-    (hy : (ode f).IsTrajectoryOn (fun _ ↦ ()) y (Icc 0 T))
+    (hx : (ContinuousSystem.autonomousTV f).IsTrajectoryOn x (Icc 0 T))
+    (hy : (ContinuousSystem.autonomousTV f).IsTrajectoryOn y (Icc 0 T))
     {t : ℝ}
     (ht : t ∈ Icc 0 T) :
     disagreement ι (x t - y t) ≤
@@ -1626,8 +1628,10 @@ theorem timeVaryingLaplacianFlow_incremental
     {Lt : ℝ → Matrix ι ι ℝ} {u : ℝ → ι → ℝ} {T : ℝ}
     (hLS : ∀ t, Lt t ∈ S)
     {x y : ℝ → ι → ℝ}
-    (hx : (ode fun t z ↦ -(Lt t *ᵥ z) + u t).IsTrajectoryOn (fun _ ↦ ()) x (Icc 0 T))
-    (hy : (ode fun t z ↦ -(Lt t *ᵥ z) + u t).IsTrajectoryOn (fun _ ↦ ()) y (Icc 0 T))
+    (hx : (ContinuousSystem.autonomousTV fun t z ↦ -(Lt t *ᵥ z) + u t).IsTrajectoryOn x
+      (Icc 0 T))
+    (hy : (ContinuousSystem.autonomousTV fun t z ↦ -(Lt t *ᵥ z) + u t).IsTrajectoryOn y
+      (Icc 0 T))
     {t : ℝ}
     (ht : t ∈ Icc 0 T) :
     disagreement ι (x t - y t) ≤
@@ -1636,6 +1640,7 @@ theorem timeVaryingLaplacianFlow_incremental
     (fun t x ↦ by
       have h := hasJacobianAt_mulVec_add (-Lt t) (u t) x
       simp only [neg_mulVec] at h
+      rw [ContinuousSystem.vectorField_autonomousTV]
       exact h)
     hx hy ht
 
@@ -1670,17 +1675,18 @@ theorem timeVaryingLaplacianFlow_consensus
     {Lt : ℝ → Matrix ι ι ℝ} {T : ℝ}
     (hLS : ∀ t, Lt t ∈ S)
     {x : ℝ → ι → ℝ}
-    (hx : (ode fun t z ↦ -(Lt t *ᵥ z)).IsTrajectoryOn (fun _ ↦ ()) x (Icc 0 T))
+    (hx : (ContinuousSystem.autonomousTV fun t z ↦ -(Lt t *ᵥ z)).IsTrajectoryOn x (Icc 0 T))
     {t : ℝ}
     (ht : t ∈ Icc 0 T) :
     disagreement ι (x t) ≤ Real.exp (-laplacianSetRate S * t) * disagreement ι (x 0) := by
   have hf : ∀ t x, HasJacobianAt
-      ((ode fun t z ↦ -(Lt t *ᵥ z)).vectorField (fun _ ↦ ()) t) (-Lt t) x := fun t x ↦ by
+      ((ContinuousSystem.autonomousTV fun t z ↦ -(Lt t *ᵥ z)).vectorField t) (-Lt t) x :=
+    fun t x ↦ by
     simpa [neg_mulVec] using hasJacobianAt_mulVec_add (-Lt t) 0 x
-  have hy0 : (ode fun t z ↦ -(Lt t *ᵥ z)).IsTrajectoryOn (fun _ ↦ ()) (fun _ ↦ 0)
+  have hy0 : (ContinuousSystem.autonomousTV fun t z ↦ -(Lt t *ᵥ z)).IsTrajectoryOn (fun _ ↦ 0)
       (Icc 0 T) := by
     intro a b _ _
-    simp only [ContinuousSystem.vectorField_apply, ContinuousSystem.autonomous_F, mulVec_zero,
+    simp only [ContinuousSystem.vectorField_apply, ContinuousSystem.autonomousTV_F, mulVec_zero,
       neg_zero, sub_self, intervalIntegral.integral_zero]
     refine ⟨intervalIntegrable_const, ?_⟩
     simp
@@ -1709,14 +1715,15 @@ theorem timeVaryingLaplacianFlow_sum_eq
     {Lt : ℝ → Matrix ι ι ℝ} {T : ℝ}
     (hbal : ∀ t, 1 ᵥ* Lt t = 0)
     {x : ℝ → ι → ℝ}
-    (hx : (ode fun t z ↦ -(Lt t *ᵥ z)).IsTrajectoryOn (fun _ ↦ ()) x (Icc 0 T))
+    (hx : (ContinuousSystem.autonomousTV fun t z ↦ -(Lt t *ᵥ z)).IsTrajectoryOn x (Icc 0 T))
     {t : ℝ}
     (ht : t ∈ Icc 0 T) :
     ∑ i, x t i = ∑ i, x 0 i := by
   have h0 : ∀ (τ : ℝ) (z : ι → ℝ), (1 : ι → ℝ) ⬝ᵥ -(Lt τ *ᵥ z) = 0 := fun τ z ↦ by
     rw [dotProduct_neg, dotProduct_mulVec, hbal τ, zero_dotProduct, neg_zero]
   have h := hx.map_eq_of_map_vectorField_eq_zero
-    (ℓ := LinearMap.toContinuousLinearMap (dotProductBilin ℝ ℝ (1 : ι → ℝ))) h0 ht.1
+    (ℓ := LinearMap.toContinuousLinearMap (dotProductBilin ℝ ℝ (1 : ι → ℝ)))
+    (fun τ z ↦ by rw [ContinuousSystem.vectorField_autonomousTV]; exact h0 τ z) ht.1
     (Icc_subset_Icc le_rfl ht.2)
   simpa only [LinearMap.coe_toContinuousLinearMap', dotProductBilin_apply_apply,
     one_dotProduct] using h
@@ -1921,7 +1928,7 @@ theorem affineLaplacianFlow_unbounded
     (hv : v ᵥ* L = 0)
     (hvu : v ⬝ᵥ u ≠ 0)
     {x : ℝ → ι → ℝ}
-    (hx : (ode fun _ z ↦ -(L *ᵥ z) + u).IsTrajectoryOn (fun _ ↦ ()) x (Ici 0)) :
+    (hx : (ContinuousSystem.autonomousTI fun z ↦ -(L *ᵥ z) + u).IsTrajectoryOn x (Ici 0)) :
     ¬ Bornology.IsBounded (x '' Ici 0) := by
   intro hb
   obtain ⟨C, hC⟩ := isBounded_iff_forall_norm_le.1 hb
@@ -1931,9 +1938,11 @@ theorem affineLaplacianFlow_unbounded
     rw [lpNorm_one_apply, lpNorm_apply, PiLp.norm_toLp] at h
     simpa only [Real.norm_eq_abs] using h
   have hxt : ∀ t, 0 ≤ t → v ⬝ᵥ (x t - x 0) = t * (v ⬝ᵥ u) := fun t ht ↦ by
-    have h : v ⬝ᵥ (x t - x 0) = ∫ τ in 0..t, v ⬝ᵥ (-(L *ᵥ x τ) + u) :=
-      hx.map_sub_eq_integral (LinearMap.toContinuousLinearMap (dotProductBilin ℝ ℝ v)) ht
-        Icc_subset_Ici_self
+    have h : v ⬝ᵥ (x t - x 0) = ∫ τ in 0..t, v ⬝ᵥ (-(L *ᵥ x τ) + u) := by
+      simpa only [ContinuousSystem.vectorField_autonomousTI, LinearMap.coe_toContinuousLinearMap',
+        dotProductBilin_apply_apply] using
+        hx.map_sub_eq_integral (LinearMap.toContinuousLinearMap (dotProductBilin ℝ ℝ v)) ht
+          Icc_subset_Ici_self
     rw [h]
     have h1 : ∀ τ, v ⬝ᵥ (-(L *ᵥ x τ) + u) = v ⬝ᵥ u := fun τ ↦ by
       rw [dotProduct_add, dotProduct_neg, dotProduct_mulVec, hv, zero_dotProduct, neg_zero,
@@ -2097,7 +2106,7 @@ theorem affineLaplacianFlow_convergence
     (hv1 : ∑ i, v i = 1)
     (hvu : v ⬝ᵥ u = 0)
     {x : ℝ → ι → ℝ}
-    (hx : (ode fun _ z ↦ -(L *ᵥ z) + u).IsTrajectoryOn (fun _ ↦ ()) x (Ici 0)) :
+    (hx : (ContinuousSystem.autonomousTI fun z ↦ -(L *ᵥ z) + u).IsTrajectoryOn x (Ici 0)) :
     let xe := L.pseudoinverse *ᵥ u + (v ⬝ᵥ x 0 - v ⬝ᵥ (L.pseudoinverse *ᵥ u)) • (1 : ι → ℝ)
     ∀ c < -essSpecAbscissa (-L), ∃ M, ∀ t ≥ 0,
       lpNorm ℝ 2 (x t - xe) ≤ M * Real.exp (-c * t) := by
@@ -2119,15 +2128,16 @@ theorem affineLaplacianFlow_convergence
     rw [mulVec_smul, neg_mulVec, hL.2, neg_zero, smul_zero]
     exact zero_mem _
   set e : ℝ → ι → ℝ := fun t ↦ x t - xe with hedef
-  have htraj : ∀ T : ℝ, (ContinuousSystem.timeInvariant (fun y w ↦ (-L) *ᵥ y + w)
-      (fun _ _ ↦ ())).IsTrajectoryOn (fun _ ↦ 0) e (Icc 0 T) := by
+  have htraj : ∀ T : ℝ, ((ContinuousSystem.controlledTI fun y w ↦ (-L) *ᵥ y + w).forcedBy
+      fun _ ↦ 0).IsTrajectoryOn e (Icc 0 T) := by
     intro T a b hab hI
     obtain ⟨hint, heq⟩ := hx a b hab (hI.trans Icc_subset_Ici_self)
-    have hfun : ∀ τ, (ContinuousSystem.timeInvariant (fun y w ↦ (-L) *ᵥ y + w)
-        (fun _ _ ↦ ())).vectorField (fun _ ↦ 0) τ (e τ) =
-        (ode fun _ z ↦ -(L *ᵥ z) + u).vectorField (fun _ ↦ ()) τ (x τ) := fun τ ↦ by
-      simp only [ContinuousSystem.vectorField_apply, ContinuousSystem.timeInvariant_F,
-        ContinuousSystem.autonomous_F, hedef, neg_mulVec, mulVec_sub, hLxe, add_zero]
+    have hfun : ∀ τ, ((ContinuousSystem.controlledTI fun y w ↦ (-L) *ᵥ y + w).forcedBy
+        fun _ ↦ 0).vectorField τ (e τ) =
+        (ContinuousSystem.autonomousTI fun z ↦ -(L *ᵥ z) + u).vectorField τ (x τ) := fun τ ↦ by
+      simp only [ContinuousSystem.vectorField_apply, ContinuousSystem.forcedBy_F,
+        ContinuousSystem.controlledTI_F, ContinuousSystem.autonomousTI_F, hedef, neg_mulVec,
+        mulVec_sub, hLxe, add_zero]
       abel
     simp only [hfun]
     refine ⟨hint, ?_⟩
@@ -2139,7 +2149,9 @@ theorem affineLaplacianFlow_convergence
       rw [dotProduct_add, dotProduct_neg, dotProduct_mulVec, hv, zero_dotProduct, neg_zero,
         zero_add, hvu]
     have h : v ⬝ᵥ x t = v ⬝ᵥ x 0 := hx.map_eq_of_map_vectorField_eq_zero
-      (ℓ := LinearMap.toContinuousLinearMap (dotProductBilin ℝ ℝ v)) h0 ht Icc_subset_Ici_self
+      (ℓ := LinearMap.toContinuousLinearMap (dotProductBilin ℝ ℝ v))
+      (fun τ z ↦ by rw [ContinuousSystem.vectorField_autonomousTI]; exact h0 τ z) ht
+      Icc_subset_Ici_self
     have hxe : v ⬝ᵥ xe = v ⬝ᵥ x 0 := by
       simp only [xe, dotProduct_add, dotProduct_smul, dotProduct_one, hv1, smul_eq_mul, mul_one]
       ring

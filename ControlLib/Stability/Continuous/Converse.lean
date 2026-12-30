@@ -303,31 +303,31 @@ end Sensitivity
 
 namespace ContinuousSystem
 
-variable {Y : Type*} {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
   [FiniteDimensional ℝ E]
 
 /-! ## Ingredients -/
 
 omit [FiniteDimensional ℝ E] in
-/-- The solutions of an unforced system, indexed by their initial time and state:
+/-- The solutions of a system with no controls, indexed by their initial time and state:
 `flow s (t, x) τ = φ(τ; t, x)`, the state transition map. -/
-private noncomputable def flow [CompleteSpace E] (s : ContinuousSystem E Unit Y) (p : ℝ × E)
+private noncomputable def flow [CompleteSpace E] (s : ContinuousSystem E Unit) (p : ℝ × E)
     (τ : ℝ) : E :=
-  s.stateTransitionMap (fun _ => ()) τ p.1 p.2
+  s.stateTransitionMap τ p.1 p.2
 
 omit [FiniteDimensional ℝ E] in
 /-- For a forward complete system with unique solutions, `flow s p` starts at `p.2` and is a
 trajectory on `[p.1, ∞)`. -/
-private lemma flow_spec [CompleteSpace E] {s : ContinuousSystem E Unit Y}
-    (hfc : s.IsForwardComplete fun _ => ()) (hu : s.HasUniqueSolutions fun _ => ()) :
-    (∀ p, flow s p p.1 = p.2) ∧ ∀ p, s.IsTrajectoryOn (fun _ => ()) (flow s p) (Ici p.1) :=
+private lemma flow_spec [CompleteSpace E] {s : ContinuousSystem E Unit}
+    (hfc : s.IsForwardComplete) (hu : s.HasUniqueSolutions) :
+    (∀ p, flow s p p.1 = p.2) ∧ ∀ p, s.IsTrajectoryOn (flow s p) (Ici p.1) :=
   ⟨fun p => stateTransitionMap_self p.1 p.2,
     fun p => isTrajectoryOn_stateTransitionMap_Ici hfc hu p.1 p.2⟩
 
 omit [FiniteDimensional ℝ E] in
 /-- The squared distance to `x_eq` along a solution is integrable over a window `[0, δ]`. -/
-private lemma intervalIntegrable_norm_sq_flow [CompleteSpace E] {s : ContinuousSystem E Unit Y}
-    (hfc : s.IsForwardComplete fun _ => ()) (hu : s.HasUniqueSolutions fun _ => ())
+private lemma intervalIntegrable_norm_sq_flow [CompleteSpace E] {s : ContinuousSystem E Unit}
+    (hfc : s.IsForwardComplete) (hu : s.HasUniqueSolutions)
     {δ : ℝ} (hδ : 0 ≤ δ) (x_eq : E) (z : ℝ × E) :
     IntervalIntegrable (fun σ => ‖flow s z (z.1 + σ) - x_eq‖ ^ 2) MeasureTheory.volume 0 δ := by
   have hc : ContinuousOn (flow s z) (Ici z.1) :=
@@ -338,7 +338,8 @@ private lemma intervalIntegrable_norm_sq_flow [CompleteSpace E] {s : ContinuousS
 
 omit [FiniteDimensional ℝ E] in
 /-- **Appending time to the state.**  If `φ (t, x)` solves `ẋ = f(t, x)` from `x` at time `t`,
-then `σ ↦ (t + σ, φ (t, x) (t + σ))` solves the autonomous system `ż = (1, f(z))` from `(t, x)`. -/
+then `σ ↦ (t + σ, φ (t, x) (t + σ))` solves the time-invariant system `ż = (1, f(z))` from
+`(t, x)`. -/
 private lemma isIntegralCurveOn_timeAugmented {f : ℝ → E → E} {φ : ℝ × E → ℝ → E}
     (hφ : ∀ p, IsIntegralCurveOn (φ p) f (Ici p.1)) (z : ℝ × E) (δ : ℝ) :
     IsIntegralCurveOn (fun σ => (z.1 + σ, φ z (z.1 + σ)))
@@ -380,9 +381,9 @@ private lemma exists_hasFDerivAt_flow {f : ℝ → E → E}
 uniformly over a window: with `φ (t, x)` the solution of `ẋ = f(t, x)` from `x` at time `t` and
 `f` of class `C¹`, near `z₀` every `z ↦ ‖φ z (z.1 + σ) - x_eq‖²`, `σ ∈ [0, δ]`, is `C`-Lipschitz.
 Solutions from near `z₀` separate at most like `e^{Kδ}` (Gronwall) and so stay bounded. -/
-private lemma exists_lipschitzOnWith_norm_sq_flow {s : ContinuousSystem E Unit Y}
-    (hf : ContDiff ℝ 1 (Function.uncurry (s.vectorField fun _ => ())))
-    (hfc : s.IsForwardComplete fun _ => ()) (hu : s.HasUniqueSolutions fun _ => ())
+private lemma exists_lipschitzOnWith_norm_sq_flow {s : ContinuousSystem E Unit}
+    (hf : ContDiff ℝ 1 (Function.uncurry s.vectorField))
+    (hfc : s.IsForwardComplete) (hu : s.HasUniqueSolutions)
     {δ : ℝ} (hδ : 0 ≤ δ) (x_eq : E) (z₀ : ℝ × E) :
     ∃ ρ > 0, ∃ C : ℝ≥0, ∀ σ ∈ Icc 0 δ,
       LipschitzOnWith C (fun z : ℝ × E => ‖flow s z (z.1 + σ) - x_eq‖ ^ 2) (ball z₀ ρ) := by
@@ -391,7 +392,7 @@ private lemma exists_lipschitzOnWith_norm_sq_flow {s : ContinuousSystem E Unit Y
   -- near `z₀`.
   set Ψ : ℝ × E → ℝ → ℝ × E := fun z σ => (z.1 + σ, flow s z (z.1 + σ))
   obtain ⟨-, K, ρ, hρ, h_sep'⟩ :=
-    exists_hasFDerivAt_flow (f := fun t x => s.F t x ()) hf (flow_spec hfc hu).1 hφ hδ z₀
+    exists_hasFDerivAt_flow (f := s.vectorField) hf (flow_spec hfc hu).1 hφ hδ z₀
   -- The integrand is bounded by `R` near `z₀`.
   obtain ⟨B, hB⟩ := isCompact_Icc.exists_bound_of_continuousOn
     ((continuous_snd.comp_continuousOn (isIntegralCurveOn_timeAugmented hφ z₀ δ).continuousOn).sub
@@ -431,13 +432,13 @@ private lemma exists_lipschitzOnWith_norm_sq_flow {s : ContinuousSystem E Unit Y
 and state.  With `φ (t, x)` the solution of `ẋ = f(t, x)` from `x` at time `t`, the map
 `(t, x) ↦ ∫₀^δ ‖φ (t, x) (t + σ) - x_eq‖² dσ` is differentiable, provided `f` is `C¹`.
 
-Appending time to the state turns the solutions into those of the autonomous `C¹` system
+Appending time to the state turns the solutions into those of the time-invariant `C¹` system
 `ż = (1, f(z))`, differentiable in the initial state (Khalil, sensitivity equations) and
 locally Lipschitz in it (Gronwall); differentiate under the
 integral sign. -/
-private lemma differentiableAt_integral_norm_sq {s : ContinuousSystem E Unit Y}
-    (hf : ContDiff ℝ 1 (Function.uncurry (s.vectorField fun _ => ())))
-    (hfc : s.IsForwardComplete fun _ => ()) (hu : s.HasUniqueSolutions fun _ => ())
+private lemma differentiableAt_integral_norm_sq {s : ContinuousSystem E Unit}
+    (hf : ContDiff ℝ 1 (Function.uncurry s.vectorField))
+    (hfc : s.IsForwardComplete) (hu : s.HasUniqueSolutions)
     {δ : ℝ} (hδ : 0 < δ) (x_eq : E) (z₀ : ℝ × E) :
     DifferentiableAt ℝ
       (fun z : ℝ × E => ∫ σ in (0 : ℝ)..δ, ‖flow s z (z.1 + σ) - x_eq‖ ^ 2) z₀ := by
@@ -446,7 +447,7 @@ private lemma differentiableAt_integral_norm_sq {s : ContinuousSystem E Unit Y}
   -- differentiable at `z₀` with derivative `Φ σ`.
   set Ψ : ℝ × E → ℝ → ℝ × E := fun z σ => (z.1 + σ, flow s z (z.1 + σ))
   obtain ⟨⟨Φ, hΦ_cont, h_flow⟩, -⟩ :=
-    exists_hasFDerivAt_flow (f := fun t x => s.F t x ()) hf (flow_spec hfc hu).1 hφ hδ.le z₀
+    exists_hasFDerivAt_flow (f := s.vectorField) hf (flow_spec hfc hu).1 hφ hδ.le z₀
   have hΨ_cont : ∀ z, ContinuousOn (Ψ z) (Icc 0 δ) := fun z =>
     (isIntegralCurveOn_timeAugmented hφ z δ).continuousOn
   -- Step 2. Each integrand is differentiable at `z₀`, through the flow derivative `Φ`.
@@ -481,9 +482,9 @@ private lemma differentiableAt_integral_norm_sq {s : ContinuousSystem E Unit Y}
 
 /-- **The integral of the squared distance along solutions is locally Lipschitz** in the initial
 time and state, provided `f` is `C¹`: the integrands are, uniformly over the window. -/
-private lemma locallyLipschitz_integral_norm_sq {s : ContinuousSystem E Unit Y}
-    (hf : ContDiff ℝ 1 (Function.uncurry (s.vectorField fun _ => ())))
-    (hfc : s.IsForwardComplete fun _ => ()) (hu : s.HasUniqueSolutions fun _ => ())
+private lemma locallyLipschitz_integral_norm_sq {s : ContinuousSystem E Unit}
+    (hf : ContDiff ℝ 1 (Function.uncurry s.vectorField))
+    (hfc : s.IsForwardComplete) (hu : s.HasUniqueSolutions)
     {δ : ℝ} (hδ : 0 ≤ δ) (x_eq : E) :
     LocallyLipschitz (fun z : ℝ × E => ∫ σ in (0 : ℝ)..δ, ‖flow s z (z.1 + σ) - x_eq‖ ^ 2) := by
   intro z₀
@@ -527,17 +528,17 @@ complete system with unique solutions and a continuous field, `g` continuous and
     derivative is $\dot V(t, x)$
     (\cref{lem:isIntegralCurveOn-lieDerivative-eq-of-hasDerivWithinAt}). -/)]
 theorem lieDerivative_integral_stateTransitionMap [CompleteSpace E]
-    {s : ContinuousSystem E Unit Y} (hF : Continuous (Function.uncurry (s.vectorField fun _ => ())))
-    (hfc : s.IsForwardComplete fun _ => ()) (hu : s.HasUniqueSolutions fun _ => ())
+    {s : ContinuousSystem E Unit} (hF : Continuous (Function.uncurry s.vectorField))
+    (hfc : s.IsForwardComplete) (hu : s.HasUniqueSolutions)
     {g : E → ℝ} (hg : Continuous g) {δ : ℝ} (hδ : 0 ≤ δ) {t : ℝ} {x : E}
     (h_diff : DifferentiableAt ℝ (Function.uncurry fun t x =>
-      ∫ σ in (0 : ℝ)..δ, g (s.stateTransitionMap (fun _ => ()) (t + σ) t x)) (t, x)) :
+      ∫ σ in (0 : ℝ)..δ, g (s.stateTransitionMap (t + σ) t x)) (t, x)) :
     s.lieDerivative
-        (fun t x => ∫ σ in (0 : ℝ)..δ, g (s.stateTransitionMap (fun _ => ()) (t + σ) t x)) t x () =
-      g (s.stateTransitionMap (fun _ => ()) (t + δ) t x) - g x := by
-  change s.lieDerivative (fun t x => ∫ σ in (0 : ℝ)..δ, g (flow s (t, x) (t + σ))) t x () =
+        (fun t x => ∫ σ in (0 : ℝ)..δ, g (s.stateTransitionMap (t + σ) t x)) t x =
+      g (s.stateTransitionMap (t + δ) t x) - g x := by
+  change s.lieDerivative (fun t x => ∫ σ in (0 : ℝ)..δ, g (flow s (t, x) (t + σ))) t x =
     g (flow s (t, x) (t + δ)) - g x
-  have hφ : IsIntegralCurveOn (flow s (t, x)) (fun t x => s.F t x ()) (Ici t) :=
+  have hφ : IsIntegralCurveOn (flow s (t, x)) s.vectorField (Ici t) :=
     isIntegralCurveOn_stateTransitionMap_Ici hF hfc hu t x
   set V : ℝ → E → ℝ := fun t x => ∫ σ in (0 : ℝ)..δ, g (flow s (t, x) (t + σ))
   have hφ0' : flow s (t, x) t = x := stateTransitionMap_self t x
@@ -588,10 +589,10 @@ omit [FiniteDimensional ℝ E] in
 /-- **The gradient of `V` is `O(‖x - x_eq‖)`.**  Near `x`, `V(t, ·)` is Lipschitz with constant
 `2kδe^{Lδ}(‖x - x_eq‖ + r)`: solutions from `y` and `y'` separate at most like `e^{Lσ}‖y - y'‖`
 and stay within `k‖y - x_eq‖` of `x_eq`.  Letting `r → 0` bounds the derivative. -/
-private lemma norm_fderiv_integral_norm_sq_le [CompleteSpace E] {s : ContinuousSystem E Unit Y}
+private lemma norm_fderiv_integral_norm_sq_le [CompleteSpace E] {s : ContinuousSystem E Unit}
     {L : ℝ≥0}
-    (h_lip : ∀ τ, LipschitzWith L (fun x => s.F τ x ()))
-    (hfc : s.IsForwardComplete fun _ => ()) (hu : s.HasUniqueSolutions fun _ => ())
+    (h_lip : ∀ τ, LipschitzWith L (s.vectorField τ))
+    (hfc : s.IsForwardComplete) (hu : s.HasUniqueSolutions)
     {δ : ℝ} (hδ : 0 < δ) {x_eq : E} {k : ℝ} (hk : 0 < k) {t : ℝ} {U : Set E} (hU : IsOpen U)
     (h_upper : ∀ y ∈ U, ∀ τ : ℝ, t ≤ τ → ‖flow s (t, y) τ - x_eq‖ ≤ k * ‖y - x_eq‖)
     {x : E} (hx : x ∈ U) :
@@ -660,10 +661,10 @@ set `U` at times `t ≥ 0` obey the exponential estimate, then
 locally Lipschitz everywhere and is a quadratic Lyapunov function on `U` with gradient
 `O(‖x - x_eq‖)`.  Both converse theorems are this lemma: the global one with `U = E`, the local one
 for a cut-off field. -/
-private lemma exists_quadraticLyapunov_of_estimateOn {s : ContinuousSystem E Unit Y}
-    (hf : ContDiff ℝ 1 (Function.uncurry (s.vectorField fun _ => ()))) {L : ℝ≥0}
-    (hf_lip : ∀ t, LipschitzWith L (fun x => s.F t x ())) {x_eq : E}
-    (h_eq : ∀ t, s.F t x_eq () = 0) {U : Set E} (hU : IsOpen U) {k γ : ℝ} (hk : 0 < k)
+private lemma exists_quadraticLyapunov_of_estimateOn {s : ContinuousSystem E Unit}
+    (hf : ContDiff ℝ 1 (Function.uncurry s.vectorField)) {L : ℝ≥0}
+    (hf_lip : ∀ t, LipschitzWith L (s.vectorField t)) {x_eq : E}
+    (h_eq : ∀ t, s.vectorField t x_eq = 0) {U : Set E} (hU : IsOpen U) {k γ : ℝ} (hk : 0 < k)
     (hγ : 0 < γ)
     (h_exp : ∀ t : ℝ, 0 ≤ t → ∀ x ∈ U, ∀ τ, t ≤ τ →
       ‖flow s (t, x) τ - x_eq‖ ≤ k * ‖x - x_eq‖ * Real.exp (-γ * (τ - t))) :
@@ -671,11 +672,11 @@ private lemma exists_quadraticLyapunov_of_estimateOn {s : ContinuousSystem E Uni
       LocallyLipschitz (Function.uncurry V) ∧
       ∃ c₁ > 0, ∃ c₂ > 0, ∃ c₄ > 0, ∀ t : ℝ, 0 ≤ t → ∀ x ∈ U,
         c₁ * ‖x - x_eq‖ ^ 2 ≤ V t x ∧ V t x ≤ c₂ * ‖x - x_eq‖ ^ 2 ∧
-        s.lieDerivative V t x () ≤ -(1 / 2 * ‖x - x_eq‖ ^ 2) ∧
+        s.lieDerivative V t x ≤ -(1 / 2 * ‖x - x_eq‖ ^ 2) ∧
         ‖fderiv ℝ (V t) x‖ ≤ c₄ * ‖x - x_eq‖ := by
   -- Step 1. Solutions from every initial time and state: the state transition map.
-  have hfc : s.IsForwardComplete fun _ => () := isForwardComplete_of_lipschitz hf.continuous hf_lip
-  have hu : s.HasUniqueSolutions fun _ => () := hasUniqueSolutions_of_lipschitz hf_lip
+  have hfc : s.IsForwardComplete := isForwardComplete_of_lipschitz hf.continuous hf_lip
+  have hu : s.HasUniqueSolutions := hasUniqueSolutions_of_lipschitz hf_lip
   obtain ⟨hφ0, hφ⟩ := flow_spec hfc hu
   -- Step 2. The exponential estimate bounds the solutions from `U`.
   have h_upper' : ∀ t, 0 ≤ t → ∀ x ∈ U, ∀ τ, t ≤ τ → ‖flow s (t, x) τ - x_eq‖ ≤ k * ‖x - x_eq‖ :=
@@ -709,11 +710,12 @@ private lemma exists_quadraticLyapunov_of_estimateOn {s : ContinuousSystem E Uni
                   rw [show t + σ - t = σ by ring]
                   nlinarith [mul_nonneg L.coe_nonneg (sub_nonneg.mpr hσ.2)])) (by positivity)
             _ ≤ ‖flow s (t, x) (t + σ) - x_eq‖ ^ 2 := by
-                have h := (IsTrajectoryOn.norm_exp_bounds (s := s) (u := fun _ => ()) (t := t + σ)
+                have h := (IsTrajectoryOn.norm_exp_bounds (s := s) (t := t + σ)
                   (x_c := x_eq) ((hφ (t, x)).mono Icc_subset_Ici_self)
                   (Filter.Eventually.of_forall fun r _ => by
-                    simpa [h_eq r, dist_eq_norm] using
-                      (hf_lip r).dist_le_mul (flow s (t, x) r) x_eq)
+                    have h := (hf_lip r).dist_le_mul (flow s (t, x) r) x_eq
+                    rw [h_eq r, dist_zero_right, dist_eq_norm] at h
+                    exact h)
                   ⟨by linarith [hσ.1], le_rfl⟩).1
                 rw [show flow s (t, x) t = x from hφ0 (t, x), neg_mul] at h
                 calc ‖x - x_eq‖ ^ 2 * Real.exp (-(2 * L) * (t + σ - t))
@@ -735,7 +737,7 @@ private lemma exists_quadraticLyapunov_of_estimateOn {s : ContinuousSystem E Uni
           rw [intervalIntegral.integral_const, smul_eq_mul]
           ring
   · -- The decrease: `V̇ = ‖φ(t + δ) - x_eq‖² - ‖x - x_eq‖² ≤ (k² e^{-2γδ} - 1) ‖x - x_eq‖²`.
-    rw [show s.lieDerivative V t x () = ‖flow s (t, x) (t + δ) - x_eq‖ ^ 2 - ‖x - x_eq‖ ^ 2 from
+    rw [show s.lieDerivative V t x = ‖flow s (t, x) (t + δ) - x_eq‖ ^ 2 - ‖x - x_eq‖ ^ 2 from
       lieDerivative_integral_stateTransitionMap hf.continuous hfc hu (g := fun y => ‖y - x_eq‖ ^ 2)
         (by fun_prop) hδ.le (differentiableAt_integral_norm_sq hf hfc hu hδ x_eq (t, x))]
     calc ‖flow s (t, x) (t + δ) - x_eq‖ ^ 2 - ‖x - x_eq‖ ^ 2
@@ -754,13 +756,13 @@ private lemma exists_quadraticLyapunov_of_estimateOn {s : ContinuousSystem E Uni
 `f(t, x_eq) = 0`, then for `ρ₁ < r` there is a `C¹` field `fχ`, globally Lipschitz in `x`
 uniformly in `t` and bounded by `L r`, vanishing at `x_eq` and equal to `f` on the closed ball of
 radius `ρ₁`: `fχ = χ f` with `χ` a smooth bump equal to `1` on that ball. -/
-private lemma exists_cutoff {s : ContinuousSystem E Unit Y} {x_eq : E} {r ρ₁ : ℝ} {L : ℝ≥0}
-    (hρ₁ : 0 < ρ₁) (hρ₁r : ρ₁ < r) (h_eq : ∀ t : ℝ, s.F t x_eq () = 0)
-    (hf : ContDiffOn ℝ 1 (Function.uncurry (s.vectorField fun _ => ())) (univ ×ˢ ball x_eq r))
-    (hL : ∀ t : ℝ, LipschitzOnWith L (fun x => s.F t x ()) (ball x_eq r)) :
+private lemma exists_cutoff {s : ContinuousSystem E Unit} {x_eq : E} {r ρ₁ : ℝ} {L : ℝ≥0}
+    (hρ₁ : 0 < ρ₁) (hρ₁r : ρ₁ < r) (h_eq : ∀ t : ℝ, s.vectorField t x_eq = 0)
+    (hf : ContDiffOn ℝ 1 (Function.uncurry s.vectorField) (univ ×ˢ ball x_eq r))
+    (hL : ∀ t : ℝ, LipschitzOnWith L (s.vectorField t) (ball x_eq r)) :
     ∃ fχ : ℝ → E → E, ContDiff ℝ 1 (fun p : ℝ × E => fχ p.1 p.2) ∧
       (∃ L' : ℝ≥0, ∀ t, LipschitzWith L' (fχ t)) ∧ (∀ t y, ‖fχ t y‖ ≤ L * r) ∧
-      (∀ t, fχ t x_eq = 0) ∧ ∀ t, ∀ y ∈ closedBall x_eq ρ₁, fχ t y = s.F t y () := by
+      (∀ t, fχ t x_eq = 0) ∧ ∀ t, ∀ y ∈ closedBall x_eq ρ₁, fχ t y = s.vectorField t y := by
   have hr : 0 < r := hρ₁.trans hρ₁r
   -- A smooth cutoff `χ`, equal to `1` on the `ρ₁`-ball and `0` outside the `ρ₂`-ball.
   set ρ₂ := (ρ₁ + r) / 2
@@ -770,14 +772,15 @@ private lemma exists_cutoff {s : ContinuousSystem E Unit Y} {x_eq : E} {r ρ₁ 
     (χ.contDiff (n := 1)) one_ne_zero
   have hχ_zero : ∀ y ∉ ball x_eq r, χ y = 0 := fun y hy =>
     χ.zero_of_le_dist (hρ₂.le.trans (not_lt.mp (by rwa [mem_ball] at hy)))
-  have h_bound : ∀ t, ∀ y ∈ ball x_eq r, ‖s.F t y ()‖ ≤ L * r := fun t y hy =>
-    calc ‖s.F t y ()‖
-        = dist (s.F t y ()) (s.F t x_eq ()) := by rw [h_eq t, dist_zero_right]
+  have h_bound : ∀ t, ∀ y ∈ ball x_eq r, ‖s.vectorField t y‖ ≤ L * r := fun t y hy =>
+    calc ‖s.vectorField t y‖
+        = dist (s.vectorField t y) (s.vectorField t x_eq) := by rw [h_eq t, dist_zero_right]
       _ ≤ L * dist y x_eq := (hL t).dist_le_mul y hy x_eq (mem_ball_self hr)
       _ ≤ L * r := by gcongr; exact (mem_ball.mp hy).le
-  set fχ : ℝ → E → E := fun t y => χ y • s.F t y ()
+  set fχ : ℝ → E → E := fun t y => χ y • s.vectorField t y
   refine ⟨fχ, ?_, ⟨L + M * (L * r.toNNReal), fun t => ?_⟩, fun t y => ?_,
-    fun t => by simp [fχ, h_eq t], fun t y hy => by simp [fχ, χ.one_of_mem_closedBall hy]⟩
+    fun t => by simp only [fχ, h_eq t, smul_zero],
+    fun t y hy => by simp [fχ, χ.one_of_mem_closedBall hy]⟩
   · refine contDiff_iff_contDiffAt.mpr fun p => ?_
     by_cases hp : p.2 ∈ ball x_eq r
     · exact ((χ.contDiff.comp contDiff_snd).contDiffAt).smul
@@ -793,7 +796,7 @@ private lemma exists_cutoff {s : ContinuousSystem E Unit Y} {x_eq : E} {r ρ₁ 
       fun y hy => (h_bound t y hy).trans_eq (by rw [NNReal.coe_mul, Real.coe_toNNReal _ hr.le])
   · by_cases hy : y ∈ ball x_eq r
     · calc ‖fχ t y‖
-          = |χ y| * ‖s.F t y ()‖ := by rw [norm_smul, Real.norm_eq_abs]
+          = |χ y| * ‖s.vectorField t y‖ := by rw [norm_smul, Real.norm_eq_abs]
         _ ≤ 1 * (L * r) := by
             gcongr
             · rw [abs_of_nonneg χ.nonneg]; exact χ.le_one
@@ -808,15 +811,15 @@ radius `ρ₁`, and let trajectories of `f` from `D₀ = B(x_eq, r₀)` at times
 estimate `‖x(t) - x_eq‖ ≤ B(x(t₀), t₀, t)` that stays below `ρ₁`.  Then a trajectory of `fχ` from
 `D₀` never reaches the `ρ₁`-sphere: up to the first time it would, it is a trajectory of `f`, so
 the estimate keeps it inside.  It therefore obeys the estimate for all time. -/
-private lemma estimate_of_cutoff [CompleteSpace E] {s : ContinuousSystem E Unit Y} {x_eq : E}
-    {ρ₁ r₀ : ℝ} {Y' : Type*} {sχ : ContinuousSystem E Unit Y'}
-    (h_agree : ∀ t, ∀ y ∈ closedBall x_eq ρ₁, sχ.F t y () = s.F t y ())
+private lemma estimate_of_cutoff [CompleteSpace E] {s : ContinuousSystem E Unit} {x_eq : E}
+    {ρ₁ r₀ : ℝ} {sχ : ContinuousSystem E Unit}
+    (h_agree : ∀ t, ∀ y ∈ closedBall x_eq ρ₁, sχ.vectorField t y = s.vectorField t y)
     {B : E → ℝ → ℝ → ℝ} (hB : ∀ x ∈ ball x_eq r₀, ∀ t τ, t ≤ τ → B x t τ < ρ₁)
     (h_est : ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-      s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → ‖x t₀ - x_eq‖ < r₀ →
+      s.IsTrajectoryOn x (Icc t₀ t₁) → ‖x t₀ - x_eq‖ < r₀ →
         ∀ t ∈ Icc t₀ t₁, ‖x t - x_eq‖ ≤ B (x t₀) t₀ t) :
     ∀ t : ℝ, 0 ≤ t → ∀ x ∈ ball x_eq r₀, ∀ y : ℝ → E, y t = x →
-      sχ.IsTrajectoryOn (fun _ => ()) y (Ici t) → ∀ τ, t ≤ τ → ‖y τ - x_eq‖ ≤ B x t τ := by
+      sχ.IsTrajectoryOn y (Ici t) → ∀ τ, t ≤ τ → ‖y τ - x_eq‖ ≤ B x t τ := by
   intro t ht x hx y hy0 hy τ hτ
   have hx' : ‖x - x_eq‖ < r₀ := mem_ball_iff_norm.mp hx
   -- On a stretch inside the `ρ₁`-ball, `y` is a trajectory of `f`.
@@ -891,14 +894,14 @@ stability. -/
     \cref{thm:continuousSystem-exists-quadraticLyapunov-of-globallyExponentiallyStable}, run for
     $\tilde f$ from $D_0$, gives $V$; on $D_0$, where $\tilde f = f$, its derivative along
     $\tilde f$ is its derivative along $f$. -/)]
-theorem exists_quadraticLyapunov_of_exponentialEstimate {s : ContinuousSystem E Unit Y}
+theorem exists_quadraticLyapunov_of_exponentialEstimate {s : ContinuousSystem E Unit}
     {x_eq : E} {r k γ r₀ : ℝ}
-    (h_eq : ∀ t : ℝ, s.F t x_eq () = 0)
-    (hf : ContDiffOn ℝ 1 (Function.uncurry (s.vectorField fun _ => ())) (univ ×ˢ ball x_eq r))
-    (h_lip : ∃ L : ℝ≥0, ∀ t : ℝ, LipschitzOnWith L (fun x => s.F t x ()) (ball x_eq r))
+    (h_eq : ∀ t : ℝ, s.vectorField t x_eq = 0)
+    (hf : ContDiffOn ℝ 1 (Function.uncurry s.vectorField) (univ ×ˢ ball x_eq r))
+    (h_lip : ∃ L : ℝ≥0, ∀ t : ℝ, LipschitzOnWith L (s.vectorField t) (ball x_eq r))
     (hk : 0 < k) (hγ : 0 < γ) (hr₀ : 0 < r₀) (hr₀r : r₀ < r / k)
     (h_exp : ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-      s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → ‖x t₀ - x_eq‖ < r₀ →
+      s.IsTrajectoryOn x (Icc t₀ t₁) → ‖x t₀ - x_eq‖ < r₀ →
         ∀ t ∈ Icc t₀ t₁, ‖x t - x_eq‖ ≤ k * ‖x t₀ - x_eq‖ * Real.exp (-γ * (t - t₀))) :
     ∃ V : ℝ → E → ℝ, s.IsExponentialLyapunovFunction V x_eq (ball x_eq r₀) 2 ∧
       ∃ c₄ > 0, ∀ t : ℝ, 0 ≤ t → ∀ x ∈ ball x_eq r₀, ‖fderiv ℝ (V t) x‖ ≤ c₄ * ‖x - x_eq‖ := by
@@ -910,7 +913,8 @@ theorem exists_quadraticLyapunov_of_exponentialEstimate {s : ContinuousSystem E 
   obtain ⟨fχ, hfχ, ⟨L', hfχ_lip⟩, -, hfχ_eq, h_agree⟩ := exists_cutoff (ρ₁ := ρ₁)
     ((by positivity : 0 < k * r₀).trans hρ₁) (by rw [hρ₁_def]; linarith) h_eq hf hL
   -- Step 2. Starting in `D₀`, the estimate stays below `k r₀ < ρ₁`, so solutions of `fχ` obey it.
-  set sχ : ContinuousSystem E Unit Unit := autonomous fχ fun _ _ => ()
+  obtain ⟨sχ, rfl⟩ : ∃ sχ : ContinuousSystem E Unit, sχ.vectorField = fχ :=
+    ⟨autonomousTV fχ, vectorField_autonomousTV fχ⟩
   have h_exp' := estimate_of_cutoff (sχ := sχ) h_agree
     (B := fun x t τ => k * ‖x - x_eq‖ * Real.exp (-γ * (τ - t)))
     (fun x hx t τ hτ =>
@@ -941,7 +945,7 @@ theorem exists_quadraticLyapunov_of_exponentialEstimate {s : ContinuousSystem E 
   obtain ⟨h_lower, h_upper, h_lie, -⟩ := hV t ht x hx
   rw [Real.rpow_two]
   refine ⟨h_lower, h_upper, ?_⟩
-  change fderiv ℝ (Function.uncurry V) (t, x) (1, s.F t x ()) ≤ _
+  change fderiv ℝ (Function.uncurry V) (t, x) (1, s.vectorField t x) ≤ _
   rw [← h_agree t x (mem_closedBall_iff_norm.mpr (h_small x hx).le)]
   exact h_lie
 
@@ -994,10 +998,10 @@ stability, global case. -/
     \|x - x_{\mathrm{eq}}\|$; the same separation bound in $(t, x)$ makes $V$ locally Lipschitz
     in $(t, x)$. -/)]
 theorem exists_quadraticLyapunov_of_globallyExponentiallyStable
-    {s : ContinuousSystem E Unit Y} {x_eq : E}
-    (h_eq : ∀ t : ℝ, s.F t x_eq () = 0)
-    (hf : ContDiff ℝ 1 (Function.uncurry (s.vectorField fun _ => ())))
-    (h_lip : ∃ L : ℝ≥0, ∀ t : ℝ, LipschitzWith L (fun x => s.F t x ()))
+    {s : ContinuousSystem E Unit} {x_eq : E}
+    (h_eq : ∀ t : ℝ, s.vectorField t x_eq = 0)
+    (hf : ContDiff ℝ 1 (Function.uncurry s.vectorField))
+    (h_lip : ∃ L : ℝ≥0, ∀ t : ℝ, LipschitzWith L (s.vectorField t))
     (h_ges : s.GloballyExponentiallyStable x_eq) :
     ∃ V : ℝ → E → ℝ, s.IsExponentialLyapunovFunction V x_eq univ 2 ∧
       ∃ c₄ > 0, ∀ t : ℝ, 0 ≤ t → ∀ x : E, ‖fderiv ℝ (V t) x‖ ≤ c₄ * ‖x - x_eq‖ := by
@@ -1076,13 +1080,13 @@ omit [FiniteDimensional ℝ E] in
 ball around `(t₀, x₀)` every solution satisfies `‖φ(z.1 + σ) - x_eq‖ ≤ ĝ(σ)`.  From a nonnegative
 initial time this is the class `KL` estimate; from a slightly negative one, the solution reaches
 time `0` still inside `D₀` and obeys the estimate from there. -/
-private lemma norm_flow_le_klRate [CompleteSpace E] {s : ContinuousSystem E Unit Y} {B : ℝ}
-    (hf_bdd : ∀ t y, ‖s.F t y ()‖ ≤ B)
-    (hfc : s.IsForwardComplete fun _ => ())
-    (hu : s.HasUniqueSolutions fun _ => ()) {x_eq : E} {a r₀ : ℝ} (β : ClassKL a)
+private lemma norm_flow_le_klRate [CompleteSpace E] {s : ContinuousSystem E Unit} {B : ℝ}
+    (hf_bdd : ∀ t y, ‖s.vectorField t y‖ ≤ B)
+    (hfc : s.IsForwardComplete)
+    (hu : s.HasUniqueSolutions) {x_eq : E} {a r₀ : ℝ} (β : ClassKL a)
     (hr₀ : 0 < r₀) (hr₀a : r₀ < a)
     (h_KL : ∀ t : ℝ, 0 ≤ t → ∀ x ∈ ball x_eq r₀, ∀ y : ℝ → E, y t = x →
-      s.IsTrajectoryOn (fun _ => ()) y (Ici t) → ∀ τ, t ≤ τ →
+      s.IsTrajectoryOn y (Ici t) → ∀ τ, t ≤ τ →
         ‖y τ - x_eq‖ ≤ β.toFun ‖x - x_eq‖ (τ - t))
     {z₀ : ℝ × E} (ht₀ : 0 ≤ z₀.1) (hx₀ : z₀.2 ∈ ball x_eq r₀) :
     ∃ ε > 0, ∀ z ∈ ball z₀ ε, ∀ σ, 0 ≤ σ → ‖flow s z (z.1 + σ) - x_eq‖ ≤ klRate β r₀ σ := by
@@ -1167,12 +1171,12 @@ private lemma integrableOn_comp_classKL {a r₀ : ℝ} (β : ClassKL a) (hr₀ :
 omit [FiniteDimensional ℝ E] in
 /-- **`G(‖φ(t + σ; t, x) - x_eq‖²)` is integrable** for `t ≥ 0` and `x ∈ D₀`, dominated by
 `G(β(‖x - x_eq‖, σ)²)` through the class `KL` estimate. -/
-private lemma integrableOn_comp_flow [CompleteSpace E] {s : ContinuousSystem E Unit Y}
-    (hfc : s.IsForwardComplete fun _ => ())
-    (hu : s.HasUniqueSolutions fun _ => ()) {x_eq : E}
+private lemma integrableOn_comp_flow [CompleteSpace E] {s : ContinuousSystem E Unit}
+    (hfc : s.IsForwardComplete)
+    (hu : s.HasUniqueSolutions) {x_eq : E}
     {a r₀ : ℝ} (β : ClassKL a) (hr₀ : 0 < r₀) (hr₀a : r₀ < a)
     (h_KL : ∀ t : ℝ, 0 ≤ t → ∀ x ∈ ball x_eq r₀, ∀ y : ℝ → E, y t = x →
-      s.IsTrajectoryOn (fun _ => ()) y (Ici t) → ∀ τ, t ≤ τ →
+      s.IsTrajectoryOn y (Ici t) → ∀ τ, t ≤ τ →
         ‖y τ - x_eq‖ ≤ β.toFun ‖x - x_eq‖ (τ - t))
     {G : ClassKInfty} (hGg_int : IntegrableOn (fun σ => G (klRate β r₀ σ ^ 2)) (Ioi 0))
     {t : ℝ} (ht : 0 ≤ t) {x : E} (hx : x ∈ ball x_eq r₀) :
@@ -1290,12 +1294,12 @@ omit [FiniteDimensional ℝ E] in
 at most like `(2B + 1) e^{Lσ}` (`norm_stateTransitionMap_sub_le`), so by the mean value theorem
 `z ↦ G(‖φ(z.1 + σ; z) - x_eq‖²)` is Lipschitz there with constant
 `2ĝ(0)(2B + 1) G'(ĝ(σ)²) e^{Lσ}`, integrable by Massera's lemma. -/
-private lemma exists_lipschitzOnWith_comp_flow [CompleteSpace E] {s : ContinuousSystem E Unit Y}
-    {L : ℝ≥0} (hf_lip : ∀ t, LipschitzWith L (fun x => s.F t x ())) {B : ℝ}
-    (hf_bdd : ∀ t y, ‖s.F t y ()‖ ≤ B) (hfc : s.IsForwardComplete fun _ => ()) {x_eq : E}
+private lemma exists_lipschitzOnWith_comp_flow [CompleteSpace E] {s : ContinuousSystem E Unit}
+    {L : ℝ≥0} (hf_lip : ∀ t, LipschitzWith L (s.vectorField t)) {B : ℝ}
+    (hf_bdd : ∀ t y, ‖s.vectorField t y‖ ≤ B) (hfc : s.IsForwardComplete) {x_eq : E}
     {a r₀ : ℝ} (β : ClassKL a) (hr₀ : 0 < r₀) (hr₀a : r₀ < a)
     (h_KL : ∀ t : ℝ, 0 ≤ t → ∀ x ∈ ball x_eq r₀, ∀ y : ℝ → E, y t = x →
-      s.IsTrajectoryOn (fun _ => ()) y (Ici t) → ∀ τ, t ≤ τ →
+      s.IsTrajectoryOn y (Ici t) → ∀ τ, t ≤ τ →
         ‖y τ - x_eq‖ ≤ β.toFun ‖x - x_eq‖ (τ - t))
     {G G' : ClassKInfty} (hG : ∀ r, 0 ≤ r → HasDerivAt G (G' r) r) {z₀ : ℝ × E}
     (ht₀ : 0 ≤ z₀.1) (hx₀ : z₀.2 ∈ ball x_eq r₀) :
@@ -1349,14 +1353,15 @@ private lemma exists_lipschitzOnWith_comp_flow [CompleteSpace E] {s : Continuous
 so the integrands are Lipschitz with the constant `2ĝ(0)(2B + 1) G'(ĝ²) e^{Lσ}`, integrable by
 Massera's lemma.  In the state alone they separate like `e^{Lσ}`
 (`dist_stateTransitionMap_le`). -/
-private lemma hasFDerivAt_integral_comp_flow {s : ContinuousSystem E Unit Y}
-    (hf : ContDiff ℝ 1 (Function.uncurry (s.vectorField fun _ => ()))) {L : ℝ≥0}
-    (hf_lip : ∀ t, LipschitzWith L (fun x => s.F t x ())) {B : ℝ} (hf_bdd : ∀ t y, ‖s.F t y ()‖ ≤ B)
-    (hfc : s.IsForwardComplete fun _ => ())
-    (hu : s.HasUniqueSolutions fun _ => ()) {x_eq : E} {a r₀ : ℝ} (β : ClassKL a)
+private lemma hasFDerivAt_integral_comp_flow {s : ContinuousSystem E Unit}
+    (hf : ContDiff ℝ 1 (Function.uncurry s.vectorField)) {L : ℝ≥0}
+    (hf_lip : ∀ t, LipschitzWith L (s.vectorField t)) {B : ℝ}
+    (hf_bdd : ∀ t y, ‖s.vectorField t y‖ ≤ B)
+    (hfc : s.IsForwardComplete)
+    (hu : s.HasUniqueSolutions) {x_eq : E} {a r₀ : ℝ} (β : ClassKL a)
     (hr₀ : 0 < r₀) (hr₀a : r₀ < a)
     (h_KL : ∀ t : ℝ, 0 ≤ t → ∀ x ∈ ball x_eq r₀, ∀ y : ℝ → E, y t = x →
-      s.IsTrajectoryOn (fun _ => ()) y (Ici t) → ∀ τ, t ≤ τ →
+      s.IsTrajectoryOn y (Ici t) → ∀ τ, t ≤ τ →
         ‖y τ - x_eq‖ ≤ β.toFun ‖x - x_eq‖ (τ - t))
     {G G' : ClassKInfty} (hG : ∀ r, 0 ≤ r → HasDerivAt G (G' r) r)
     (hGg_int : IntegrableOn (fun σ => G (klRate β r₀ σ ^ 2)) (Ioi 0))
@@ -1398,7 +1403,7 @@ private lemma hasFDerivAt_integral_comp_flow {s : ContinuousSystem E Unit Y}
   -- Each integrand is differentiable in the initial data, with derivative continuous in `σ`.
   have h_u_diff : ∀ z₀ σ, 0 ≤ σ →
       HasFDerivAt (fun z => u z σ) (fderiv ℝ (fun z => u z σ) z₀) z₀ := fun z₀ σ hσ => by
-    obtain ⟨⟨Φ, -, hΦ⟩, -⟩ := exists_hasFDerivAt_flow (f := fun t x => s.F t x ()) hf hφ0 hφc hσ z₀
+    obtain ⟨⟨Φ, -, hΦ⟩, -⟩ := exists_hasFDerivAt_flow (f := s.vectorField) hf hφ0 hφc hσ z₀
     exact (hasFDerivAt_snd.comp z₀ (hΦ σ ⟨hσ, le_rfl⟩)).differentiableAt.hasFDerivAt
   let F' : ℝ × E → ℝ → (ℝ × E) →L[ℝ] ℝ := fun z₀ σ =>
     (D (u z₀ σ)).comp (fderiv ℝ (fun z => u z σ) z₀)
@@ -1408,7 +1413,7 @@ private lemma hasFDerivAt_integral_comp_flow {s : ContinuousSystem E Unit Y}
   have hDu_cont : ∀ z₀, ContinuousOn (fun σ => fderiv ℝ (fun z => u z σ) z₀) (Ioi 0) := by
     intro z₀ σ₀ hσ₀
     obtain ⟨⟨Φ, hΦ_cont, hΦ⟩, -⟩ :=
-      exists_hasFDerivAt_flow (f := fun t x => s.F t x ()) hf hφ0 hφc (δ := σ₀ + 1)
+      exists_hasFDerivAt_flow (f := s.vectorField) hf hφ0 hφc (δ := σ₀ + 1)
         (by linarith [mem_Ioi.1 hσ₀]) z₀
     have h_at : ContinuousAt (fun σ => (ContinuousLinearMap.snd ℝ ℝ E).comp (Φ σ)) σ₀ :=
       (continuousOn_const.clm_comp hΦ_cont).continuousAt (Icc_mem_nhds hσ₀ (lt_add_one σ₀))
@@ -1478,11 +1483,11 @@ omit [FiniteDimensional ℝ E] in
 integrands `G(‖φ(z.1 + σ; z) - x_eq‖²)` are Lipschitz in `z` with an integrable constant
 (`exists_lipschitzOnWith_comp_flow`), and integrable, so their integral is Lipschitz there. -/
 private lemma locallyLipschitzOn_integral_comp_flow [CompleteSpace E]
-    {s : ContinuousSystem E Unit Y} {L : ℝ≥0} (hf_lip : ∀ t, LipschitzWith L (fun x => s.F t x ()))
-    {B : ℝ} (hf_bdd : ∀ t y, ‖s.F t y ()‖ ≤ B) (hfc : s.IsForwardComplete fun _ => ())
+    {s : ContinuousSystem E Unit} {L : ℝ≥0} (hf_lip : ∀ t, LipschitzWith L (s.vectorField t))
+    {B : ℝ} (hf_bdd : ∀ t y, ‖s.vectorField t y‖ ≤ B) (hfc : s.IsForwardComplete)
     {x_eq : E} {a r₀ : ℝ} (β : ClassKL a) (hr₀ : 0 < r₀) (hr₀a : r₀ < a)
     (h_KL : ∀ t : ℝ, 0 ≤ t → ∀ x ∈ ball x_eq r₀, ∀ y : ℝ → E, y t = x →
-      s.IsTrajectoryOn (fun _ => ()) y (Ici t) → ∀ τ, t ≤ τ →
+      s.IsTrajectoryOn y (Ici t) → ∀ τ, t ≤ τ →
         ‖y τ - x_eq‖ ≤ β.toFun ‖x - x_eq‖ (τ - t))
     {G G' : ClassKInfty} (hG : ∀ r, 0 ≤ r → HasDerivAt G (G' r) r)
     (hGg_int : IntegrableOn (fun σ => G (klRate β r₀ σ ^ 2)) (Ioi 0))
@@ -1522,10 +1527,10 @@ omit [FiniteDimensional ℝ E] in
 /-- **`V` is bounded below** by `G(e^{-2L} ‖x - x_eq‖²)`: solutions decay no faster than
 `e^{-Lσ}` (`IsTrajectoryOn.norm_exp_bounds`), and `V` is at least its integral over
 `(0, 1]`. -/
-private lemma le_integral_comp_flow [CompleteSpace E] {s : ContinuousSystem E Unit Y} {L : ℝ≥0}
-    (hf_lip : ∀ t, LipschitzWith L (fun x => s.F t x ())) {x_eq : E} (h_eq : ∀ t, s.F t x_eq () = 0)
-    (hfc : s.IsForwardComplete fun _ => ())
-    (hu : s.HasUniqueSolutions fun _ => ()) {G : ClassKInfty} {t : ℝ} {x : E}
+private lemma le_integral_comp_flow [CompleteSpace E] {s : ContinuousSystem E Unit} {L : ℝ≥0}
+    (hf_lip : ∀ t, LipschitzWith L (s.vectorField t)) {x_eq : E}
+    (h_eq : ∀ t, s.vectorField t x_eq = 0) (hfc : s.IsForwardComplete)
+    (hu : s.HasUniqueSolutions) {G : ClassKInfty} {t : ℝ} {x : E}
     (hF_int : IntegrableOn (fun σ => G (‖flow s (t, x) (t + σ) - x_eq‖ ^ 2)) (Ioi 0)) :
     G (Real.exp (-(2 * L)) * ‖x - x_eq‖ ^ 2) ≤
       ∫ σ in Ioi 0, G (‖flow s (t, x) (t + σ) - x_eq‖ ^ 2) := by
@@ -1533,11 +1538,12 @@ private lemma le_integral_comp_flow [CompleteSpace E] {s : ContinuousSystem E Un
   have h_pt : ∀ σ ∈ Ioc (0 : ℝ) 1,
       G (Real.exp (-(2 * L)) * ‖x - x_eq‖ ^ 2) ≤ G (‖flow s (t, x) (t + σ) - x_eq‖ ^ 2) :=
     fun σ hσ => by
-      have h := (IsTrajectoryOn.norm_exp_bounds (s := s) (u := fun _ => ()) (t := t + σ)
+      have h := (IsTrajectoryOn.norm_exp_bounds (s := s) (t := t + σ)
         (x_c := x_eq) ((hφ (t, x)).mono Icc_subset_Ici_self)
         (Filter.Eventually.of_forall fun r _ => by
-          simpa [h_eq r, dist_eq_norm] using
-            (hf_lip r).dist_le_mul (flow s (t, x) r) x_eq)
+          have h := (hf_lip r).dist_le_mul (flow s (t, x) r) x_eq
+          rw [h_eq r, dist_zero_right, dist_eq_norm] at h
+          exact h)
         ⟨by linarith [hσ.1], le_rfl⟩).1
       rw [show flow s (t, x) t = x from hφ0 (t, x), add_sub_cancel_left, neg_mul] at h
       refine G.mono (mul_nonneg (Real.exp_pos _).le (sq_nonneg _)) ?_
@@ -1584,17 +1590,17 @@ limit that moves with time. -/
     the integrand at $\sigma = t$, $-g(x)$
     (\cref{lem:isIntegralCurveOn-lieDerivative-eq-of-eq-add-integral}). -/)]
 theorem lieDerivative_integral_Ioi_stateTransitionMap [CompleteSpace E]
-    {s : ContinuousSystem E Unit Y} (hF : Continuous (Function.uncurry (s.vectorField fun _ => ())))
-    (hfc : s.IsForwardComplete fun _ => ()) (hu : s.HasUniqueSolutions fun _ => ())
+    {s : ContinuousSystem E Unit} (hF : Continuous (Function.uncurry s.vectorField))
+    (hfc : s.IsForwardComplete) (hu : s.HasUniqueSolutions)
     {g : E → ℝ} (hg : Continuous g) {t : ℝ} {x : E}
-    (h_int : IntegrableOn (fun σ => g (s.stateTransitionMap (fun _ => ()) (t + σ) t x)) (Ioi 0))
+    (h_int : IntegrableOn (fun σ => g (s.stateTransitionMap (t + σ) t x)) (Ioi 0))
     (h_diff : DifferentiableAt ℝ (Function.uncurry fun t x =>
-      ∫ σ in Ioi 0, g (s.stateTransitionMap (fun _ => ()) (t + σ) t x)) (t, x)) :
+      ∫ σ in Ioi 0, g (s.stateTransitionMap (t + σ) t x)) (t, x)) :
     s.lieDerivative
-        (fun t x => ∫ σ in Ioi 0, g (s.stateTransitionMap (fun _ => ()) (t + σ) t x)) t x () =
+        (fun t x => ∫ σ in Ioi 0, g (s.stateTransitionMap (t + σ) t x)) t x =
       -g x := by
-  change s.lieDerivative (fun t x => ∫ σ in Ioi 0, g (flow s (t, x) (t + σ))) t x () = -g x
-  have hφ : IsIntegralCurveOn (flow s (t, x)) (fun t x => s.F t x ()) (Ici t) :=
+  change s.lieDerivative (fun t x => ∫ σ in Ioi 0, g (flow s (t, x) (t + σ))) t x = -g x
+  have hφ : IsIntegralCurveOn (flow s (t, x)) s.vectorField (Ici t) :=
     isIntegralCurveOn_stateTransitionMap_Ici hF hfc hu t x
   set V : ℝ → E → ℝ := fun t x => ∫ σ in Ioi 0, g (flow s (t, x) (t + σ))
   have hy0 : flow s (t, x) t = x := stateTransitionMap_self t x
@@ -1640,13 +1646,14 @@ class `KL` estimate.  With `G` from Massera's lemma,
 `[0, ∞) × D₀`, vanishes at
 `x_eq`, is sandwiched between positive definite functions, decreases at the rate
 `G(‖x - x_eq‖²)`, and has gradient bounded by a class `K` function of `‖x - x_eq‖`. -/
-private lemma exists_lyapunov_of_KLBoundedOn {s : ContinuousSystem E Unit Y}
-    (hf : ContDiff ℝ 1 (Function.uncurry (s.vectorField fun _ => ()))) {L : ℝ≥0}
-    (hf_lip : ∀ t, LipschitzWith L (fun x => s.F t x ())) {B : ℝ} (hf_bdd : ∀ t y, ‖s.F t y ()‖ ≤ B)
-    {x_eq : E} (h_eq : ∀ t, s.F t x_eq () = 0) {a r₀ : ℝ} (β : ClassKL a) (hr₀ : 0 < r₀)
+private lemma exists_lyapunov_of_KLBoundedOn {s : ContinuousSystem E Unit}
+    (hf : ContDiff ℝ 1 (Function.uncurry s.vectorField)) {L : ℝ≥0}
+    (hf_lip : ∀ t, LipschitzWith L (s.vectorField t)) {B : ℝ}
+    (hf_bdd : ∀ t y, ‖s.vectorField t y‖ ≤ B)
+    {x_eq : E} (h_eq : ∀ t, s.vectorField t x_eq = 0) {a r₀ : ℝ} (β : ClassKL a) (hr₀ : 0 < r₀)
     (hr₀a : r₀ < a)
     (h_KL : ∀ t : ℝ, 0 ≤ t → ∀ x ∈ ball x_eq r₀, ∀ y : ℝ → E, y t = x →
-      s.IsTrajectoryOn (fun _ => ()) y (Ici t) → ∀ τ, t ≤ τ →
+      s.IsTrajectoryOn y (Ici t) → ∀ τ, t ≤ τ →
         ‖y τ - x_eq‖ ≤ β.toFun ‖x - x_eq‖ (τ - t)) :
     ∃ V : ℝ → E → ℝ,
       (∀ t : ℝ, 0 ≤ t → ∀ x ∈ ball x_eq r₀, DifferentiableAt ℝ (Function.uncurry V) (t, x)) ∧
@@ -1656,15 +1663,15 @@ private lemma exists_lyapunov_of_KLBoundedOn {s : ContinuousSystem E Unit Y}
         IsPositiveDefiniteOn W₂ x_eq (ball x_eq r₀) ∧
         IsPositiveDefiniteOn W₃ x_eq (ball x_eq r₀) ∧
         (∀ t : ℝ, 0 ≤ t → ∀ x ∈ ball x_eq r₀, W₁ x ≤ V t x ∧ V t x ≤ W₂ x ∧
-          s.lieDerivative V t x () ≤ -W₃ x) ∧
+          s.lieDerivative V t x ≤ -W₃ x) ∧
         ∃ b₄ : ℝ, ∃ α₄ : ClassK r₀ b₄, ∀ t : ℝ, 0 ≤ t → ∀ x ∈ ball x_eq r₀,
           ‖fderiv ℝ (V t) x‖ ≤ α₄.toFun ‖x - x_eq‖ := by
   have hball_mem : ∀ x ∈ ball x_eq r₀, ‖x - x_eq‖ ∈ Icc 0 r₀ := fun x hx =>
     ⟨norm_nonneg _, (mem_ball_iff_norm.mp hx).le⟩
   have hIcc_Ico : ∀ ρ ∈ Icc 0 r₀, ρ ∈ Ico 0 a := fun ρ hρ => ⟨hρ.1, hρ.2.trans_lt hr₀a⟩
   -- Step 1. Solutions from every initial time and state: the state transition map.
-  have hfc : s.IsForwardComplete fun _ => () := isForwardComplete_of_lipschitz hf.continuous hf_lip
-  have hu : s.HasUniqueSolutions fun _ => () := hasUniqueSolutions_of_lipschitz hf_lip
+  have hfc : s.IsForwardComplete := isForwardComplete_of_lipschitz hf.continuous hf_lip
+  have hu : s.HasUniqueSolutions := hasUniqueSolutions_of_lipschitz hf_lip
   obtain ⟨hφ0, hφ⟩ := flow_spec hfc hu
   -- Step 2. Massera's lemma for `g = ĝ²` and `h(s) = e^{Ls}`.
   set ĝ := klRate β r₀
@@ -1741,7 +1748,7 @@ private lemma exists_lyapunov_of_KLBoundedOn {s : ContinuousSystem E Unit Y}
     · exact (hW₁.2.2 x hx hne).trans_le ((h_lower 0 le_rfl x hx).trans (h_upper 0 le_rfl x hx))
   -- Step 7. Along solutions, `V̇ = -G(‖x - x_eq‖²)`.
   have h_lie : ∀ t, 0 ≤ t → ∀ x ∈ ball x_eq r₀,
-      s.lieDerivative V t x () = -G (‖x - x_eq‖ ^ 2) := fun t ht x hx =>
+      s.lieDerivative V t x = -G (‖x - x_eq‖ ^ 2) := fun t ht x hx =>
     lieDerivative_integral_Ioi_stateTransitionMap hf.continuous hfc hu
       (g := fun y => G (‖y - x_eq‖ ^ 2))
       (G.continuous.comp_continuous (by fun_prop) fun y => mem_Ici.2 (sq_nonneg _))
@@ -1780,7 +1787,7 @@ stability.  Differences:
 - The bounds hold on the open ball `D₀`, where Khalil writes `‖x‖ ≤ r₀`.
 - The hypotheses are asked for every `t ∈ ℝ`, as in
   `exists_quadraticLyapunov_of_exponentialEstimate`.
-- The autonomous clause (`V` independent of `t`) is not stated yet. -/
+- The time-invariant clause (`V` independent of `t`) is not stated yet. -/
 @[blueprint "thm:continuousSystem-exists-lyapunov-of-KLBounded"
   (title := "Converse Lyapunov theorem for uniform asymptotic stability")
   (statement := /-- Let $x_{\mathrm{eq}}$ be an equilibrium of $\dot x = f(t, x)$ on
@@ -1802,7 +1809,7 @@ stability.  Differences:
     definite functions rather than class $\mathcal{K}$ functions of $\|x\|$ (equivalent on
     compact sub-balls, \cref{thm:lyapunov-class-K-bounds}); $V$ is differentiable and locally
     Lipschitz rather than $C^1$; the bounds hold on the open ball $D_0$; the hypotheses are
-    asked for all $t \in \mathbb{R}$; the autonomous clause is not stated. -/)
+    asked for all $t \in \mathbb{R}$; the time-invariant clause is not stated. -/)
   (proof := /-- Cut the field off outside a ball of radius between $\beta(r_0, 0)$ and $r$, as in
     \cref{thm:continuousSystem-exists-quadraticLyapunov-of-exponentialEstimate}: solutions from
     $D_0$ never see the cut, so they obey the estimate for all time.  Let
@@ -1825,13 +1832,13 @@ stability.  Differences:
     gradient by
     $\alpha_4(\rho) = \int_0^\infty 2G'(\beta(\rho, \sigma)^2)\beta(\rho, \sigma)e^{L\sigma}
     \,d\sigma + \rho$. -/)]
-theorem exists_lyapunov_of_KLBounded {s : ContinuousSystem E Unit Y} {x_eq : E}
-    {r r₀ a : ℝ} (h_eq : ∀ t : ℝ, s.F t x_eq () = 0)
-    (hf : ContDiffOn ℝ 1 (Function.uncurry (s.vectorField fun _ => ())) (univ ×ˢ ball x_eq r))
-    (h_lip : ∃ L : ℝ≥0, ∀ t : ℝ, LipschitzOnWith L (fun x => s.F t x ()) (ball x_eq r))
+theorem exists_lyapunov_of_KLBounded {s : ContinuousSystem E Unit} {x_eq : E}
+    {r r₀ a : ℝ} (h_eq : ∀ t : ℝ, s.vectorField t x_eq = 0)
+    (hf : ContDiffOn ℝ 1 (Function.uncurry s.vectorField) (univ ×ˢ ball x_eq r))
+    (h_lip : ∃ L : ℝ≥0, ∀ t : ℝ, LipschitzOnWith L (s.vectorField t) (ball x_eq r))
     (β : ClassKL a) (hr₀ : 0 < r₀) (hr₀a : r₀ < a) (hβr : β.toFun r₀ 0 < r)
     (h_KL : ∀ t₀ : ℝ, 0 ≤ t₀ → ∀ (t₁ : ℝ) (x : ℝ → E),
-      s.IsTrajectoryOn (fun _ => ()) x (Icc t₀ t₁) → ‖x t₀ - x_eq‖ < r₀ →
+      s.IsTrajectoryOn x (Icc t₀ t₁) → ‖x t₀ - x_eq‖ < r₀ →
         ∀ t ∈ Icc t₀ t₁, ‖x t - x_eq‖ ≤ β.toFun ‖x t₀ - x_eq‖ (t - t₀)) :
     ∃ V : ℝ → E → ℝ, s.IsStrictUniformLyapunovFunction V x_eq (ball x_eq r₀) ∧
       ∃ b₄ : ℝ, ∃ α₄ : ClassK r₀ b₄,
@@ -1854,7 +1861,9 @@ theorem exists_lyapunov_of_KLBounded {s : ContinuousSystem E Unit Y} {x_eq : E}
           (mem_Ici.2 (sub_nonneg.2 hτ)) (sub_nonneg.2 hτ)
       _ < β.toFun r₀ 0 := β.strict_mono_r 0 le_rfl hx_mem hr₀_mem (mem_ball_iff_norm.mp hx)
       _ < ρ₁ := hβρ₁
-  have h_KL' := estimate_of_cutoff (sχ := autonomous fχ fun _ _ => ()) h_agree
+  obtain ⟨sχ, rfl⟩ : ∃ sχ : ContinuousSystem E Unit, sχ.vectorField = fχ :=
+    ⟨autonomousTV fχ, vectorField_autonomousTV fχ⟩
+  have h_KL' := estimate_of_cutoff (sχ := sχ) h_agree
     (B := fun x t τ => β.toFun ‖x - x_eq‖ (τ - t)) hE h_KL
   have h_small : ∀ x ∈ ball x_eq r₀, ‖x - x_eq‖ < ρ₁ := fun x hx => by
     have h := h_KL 0 le_rfl 0 (fun _ => x)
@@ -1863,11 +1872,11 @@ theorem exists_lyapunov_of_KLBounded {s : ContinuousSystem E Unit Y} {x_eq : E}
     exact h.trans_lt (hE x hx 0 0 le_rfl)
   -- Step 3. The construction for the cut-off system; on `D₀` its `V̇` is that of `f`.
   obtain ⟨V, hV_diff, hV_lip, hV_zero, W₁, W₂, W₃, hW₁, hW₂, hW₃, hV, b₄, α₄, h_grad⟩ :=
-    exists_lyapunov_of_KLBoundedOn (s := autonomous fχ fun _ _ => ()) hfχ hfχ_lip hfχ_bdd hfχ_eq
+    exists_lyapunov_of_KLBoundedOn (s := sχ) hfχ hfχ_lip hfχ_bdd hfχ_eq
       β hr₀ hr₀a h_KL'
-  have h_lie : ∀ t : ℝ, 0 ≤ t → ∀ x ∈ ball x_eq r₀, s.lieDerivative V t x () ≤ -W₃ x := by
+  have h_lie : ∀ t : ℝ, 0 ≤ t → ∀ x ∈ ball x_eq r₀, s.lieDerivative V t x ≤ -W₃ x := by
     intro t ht x hx
-    change fderiv ℝ (Function.uncurry V) (t, x) (1, s.F t x ()) ≤ _
+    change fderiv ℝ (Function.uncurry V) (t, x) (1, s.vectorField t x) ≤ _
     rw [← h_agree t x (mem_closedBall_iff_norm.mpr (h_small x hx).le)]
     exact (hV t ht x hx).2.2
   exact ⟨V, ⟨⟨⟨mem_nhdsWithin_of_mem_nhds (ball_mem_nhds x_eq hr₀), hV_diff, hV_lip, hV_zero,

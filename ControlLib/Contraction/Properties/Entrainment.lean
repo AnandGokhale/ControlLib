@@ -17,13 +17,15 @@ import ControlLib.Contraction.Properties.Equilibrium
 # Entrainment of contracting systems to periodic forcing
 
 A strongly contracting system driven periodically has exactly one periodic solution, and every
-solution converges to it exponentially.
+solution converges to it exponentially.  The results are stated for a system with no controls
+whose vector field is periodic in time; for a system `s` with controls under a periodic input `u`,
+apply them to `s.forcedBy u`.
 
 ## Continuous time
 
 For a system infinitesimally contracting with rate `c > 0` on a closed nonempty forward invariant
 set `C`, with solutions from `C` forward complete from every `t₀ ≥ 0`, and vector field
-`(t, x) ↦ F(t, x, u(t))` `T`-periodic in time on `C`:
+`(t, x) ↦ F(t, x)` `T`-periodic in time on `C`:
 
 * `ContinuousSystem.IsInfinitesimallyContractingOn.exists_periodic_isTrajectoryOn` — there is a
   `T`-periodic solution `x⋆ : [0, ∞) → C`;
@@ -53,13 +55,13 @@ open scoped NNReal
 
 namespace ContinuousSystem
 
-variable {E U Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-  {s : ContinuousSystem E U Y} {u : ℝ → U} {C : Set E} {c : ℝ}
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+  {s : ContinuousSystem E Unit} {C : Set E} {c : ℝ}
 
 /-- **Entrainment to periodic forcing**: if `C` is closed, nonempty and forward invariant, with
 solutions from `C` forward complete from every initial time `t₀ ≥ 0`, the system is
 infinitesimally contracting with rate `c > 0` on `C`, and the vector field
-`(t, x) ↦ F(t, x, u(t))` is `T`-periodic in time on `C`, then the system has a `T`-periodic
+`(t, x) ↦ F(t, x)` is `T`-periodic in time on `C`, then the system has a `T`-periodic
 solution on `[0, ∞)` with values in `C`.
 
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.6. -/
@@ -74,7 +76,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     \item[(A2)] the system is strongly infinitesimally contracting with rate $c > 0$ on $C$
       (\cref{def:continuousSystem-isInfinitesimallyContractingOn}); and
     \item[(A3)] the vector field is $T$-periodic in time on $C$:
-      $F(t + T, x, u(t + T)) = F(t, x, u(t))$ for all $t \ge 0$ and $x \in C$.
+      $F(t + T, x) = F(t, x)$ for all $t \ge 0$ and $x \in C$.
     \end{enumerate}
     Then there is a $T$-periodic solution $x^\star : [0, \infty) \to C$: a trajectory on
     $[0, \infty)$ (\cref{def:continuousSystem-isTrajectoryOn}) with values in $C$ and
@@ -101,46 +103,46 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
 theorem IsInfinitesimallyContractingOn.exists_periodic_isTrajectoryOn {T : ℝ}
     (hC_closed : IsClosed C)
     (hC_ne : C.Nonempty)
-    (hC : s.IsForwardInvariant u C)
-    (hcomplete : ∀ t₀ ≥ 0, s.IsForwardCompleteOn u t₀ C)
-    (hs : s.IsInfinitesimallyContractingOn u C c)
+    (hC : s.IsForwardInvariant C)
+    (hcomplete : ∀ t₀ ≥ 0, s.IsForwardCompleteOn t₀ C)
+    (hs : s.IsInfinitesimallyContractingOn C c)
     (hc : 0 < c)
     (hT : 0 < T)
-    (hper : ∀ t ≥ 0, ∀ x ∈ C, s.vectorField u (t + T) x = s.vectorField u t x) :
-    ∃ xstar : ℝ → C, s.IsTrajectoryOn u (fun t => (xstar t : E)) (Ici 0) ∧
+    (hper : ∀ t ≥ 0, ∀ x ∈ C, s.vectorField (t + T) x = s.vectorField t x) :
+    ∃ xstar : ℝ → C, s.IsTrajectoryOn (fun t => (xstar t : E)) (Ici 0) ∧
       ∀ t ≥ 0, xstar (t + T) = xstar t := by
   have := hC_closed.completeSpace_coe
   have := hC_ne.to_subtype
   have hu := hs.hasUniqueSolutionsOn
   -- solutions from `C` at time `0` exist on `[0, ∞)`
-  have hmem : ∀ x₀ ∈ C, ∀ t ≥ 0, t ∈ s.existenceInterval u 0 x₀ := fun x₀ hx₀ t ht => by
+  have hmem : ∀ x₀ ∈ C, ∀ t ≥ 0, t ∈ s.existenceInterval 0 x₀ := fun x₀ hx₀ t ht => by
     obtain ⟨y, hy, hy₀⟩ := (hcomplete 0 le_rfl).exists_isTrajectoryOn hx₀
     exact ⟨ht, y, hy₀, hy.mono Icc_subset_Ici_self⟩
   -- `Φ = φ(T; 0, ·)` is a contraction of the complete space `C`; Banach gives a fixed point `x̄`
   obtain ⟨xbar, hxbar, -⟩ := ContractingWith.banach_existsUniqueFixedPt
     (hs.contractingWith_stateTransitionMap hc hC (fun x₀ hx₀ => hmem x₀ hx₀ T hT.le) hT)
-  have hxbar' : s.stateTransitionMap u T 0 xbar = xbar := congrArg Subtype.val hxbar
+  have hxbar' : s.stateTransitionMap T 0 xbar = xbar := congrArg Subtype.val hxbar
   -- `x⋆(t) = φ(t; 0, x̄)` is a trajectory on `[0, ∞)` with values in `C`
-  have hx : s.IsTrajectoryOn u (fun t => s.stateTransitionMap u t 0 xbar) (Ici 0) :=
+  have hx : s.IsTrajectoryOn (fun t => s.stateTransitionMap t 0 xbar) (Ici 0) :=
     isTrajectoryOn_stateTransitionMap_Ici_of_isForwardInvariant hu hC (hcomplete 0 le_rfl) xbar.2
-  have hxC (t : ℝ) : s.stateTransitionMap u t 0 xbar ∈ C :=
+  have hxC (t : ℝ) : s.stateTransitionMap t 0 xbar ∈ C :=
     hC.mapsTo_stateTransitionMap t 0 xbar.2
   refine ⟨fun t => ⟨_, hxC t⟩, hx, fun t ht => Subtype.ext ?_⟩
   -- `t ↦ x⋆(t + T)` is a trajectory on `[0, ∞)`: by periodicity, the field along it at `τ ≥ 0` is
   -- the field along `x⋆` at `τ + T`
-  have hshift : s.IsTrajectoryOn u (fun t => s.stateTransitionMap u (t + T) 0 xbar) (Ici 0) := by
+  have hshift : s.IsTrajectoryOn (fun t => s.stateTransitionMap (t + T) 0 xbar) (Ici 0) := by
     intro a b hab hab0
     beta_reduce
     have ha : 0 ≤ a := hab0 (left_mem_Icc.2 hab)
     obtain ⟨h_int, h_eq⟩ := hx (a + T) (b + T) (by linarith) fun τ hτ =>
       mem_Ici.2 (by linarith [hτ.1])
-    have h_fun : EqOn (fun τ => s.vectorField u (τ + T) (s.stateTransitionMap u (τ + T) 0 xbar))
-        (fun τ => s.vectorField u τ (s.stateTransitionMap u (τ + T) 0 xbar)) (uIcc a b) :=
+    have h_fun : EqOn (fun τ => s.vectorField (τ + T) (s.stateTransitionMap (τ + T) 0 xbar))
+        (fun τ => s.vectorField τ (s.stateTransitionMap (τ + T) 0 xbar)) (uIcc a b) :=
       fun τ hτ => hper τ (by linarith [(uIcc_of_le hab ▸ hτ).1]) _ (hxC _)
     rw [← intervalIntegral.integral_congr h_fun, intervalIntegral.integral_comp_add_right
-      (fun τ => s.vectorField u τ (s.stateTransitionMap u τ 0 xbar))]
+      (fun τ => s.vectorField τ (s.stateTransitionMap τ 0 xbar))]
     have h_int' : IntervalIntegrable
-        (fun τ => s.vectorField u (τ + T) (s.stateTransitionMap u (τ + T) 0 xbar))
+        (fun τ => s.vectorField (τ + T) (s.stateTransitionMap (τ + T) 0 xbar))
         MeasureTheory.volume a b := by
       simpa using h_int.comp_add_right T
     exact ⟨h_int'.congr fun τ hτ => h_fun (uIoc_subset_uIcc hτ), h_eq⟩
@@ -169,12 +171,12 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     $\|x(t) - y(t)\| = \|x(t + kT) - y(t + kT)\| \le e^{-c(t + kT)} \|x(0) - y(0)\|$ for every
     $k \in \mathbb{N}$, which tends to $0$. -/)]
 theorem IsInfinitesimallyContractingOn.eqOn_of_periodic {T : ℝ} {x y : ℝ → C}
-    (hs : s.IsInfinitesimallyContractingOn u C c)
+    (hs : s.IsInfinitesimallyContractingOn C c)
     (hc : 0 < c)
     (hT : 0 < T)
-    (hx : s.IsTrajectoryOn u (fun t => (x t : E)) (Ici 0))
+    (hx : s.IsTrajectoryOn (fun t => (x t : E)) (Ici 0))
     (hxper : ∀ t ≥ 0, x (t + T) = x t)
-    (hy : s.IsTrajectoryOn u (fun t => (y t : E)) (Ici 0))
+    (hy : s.IsTrajectoryOn (fun t => (y t : E)) (Ici 0))
     (hyper : ∀ t ≥ 0, y (t + T) = y t) :
     EqOn x y (Ici 0) := by
   intro t ht
@@ -236,17 +238,17 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     \cref{ctds:thm:main-contractivity-result:i} to the two solutions from time $t_0$. -/)]
 theorem IsInfinitesimallyContractingOn.norm_stateTransitionMap_sub_le_of_isTrajectoryOn
     {xstar : ℝ → E} {x₀ : E} {t₀ t : ℝ}
-    (hs : s.IsInfinitesimallyContractingOn u C c)
-    (hC : s.IsForwardInvariant u C)
-    (hxstar : s.IsTrajectoryOn u xstar (Ici 0))
+    (hs : s.IsInfinitesimallyContractingOn C c)
+    (hC : s.IsForwardInvariant C)
+    (hxstar : s.IsTrajectoryOn xstar (Ici 0))
     (hxstarC : MapsTo xstar (Ici 0) C)
     (hx₀ : x₀ ∈ C)
     (ht₀ : 0 ≤ t₀)
-    (ht : t ∈ s.existenceInterval u t₀ x₀) :
-    ‖s.stateTransitionMap u t t₀ x₀ - xstar t‖ ≤
+    (ht : t ∈ s.existenceInterval t₀ x₀) :
+    ‖s.stateTransitionMap t t₀ x₀ - xstar t‖ ≤
       Real.exp (-c * (t - t₀)) * ‖x₀ - xstar t₀‖ := by
   have hu := hs.hasUniqueSolutionsOn
-  have hxstar' : s.IsTrajectoryOn u xstar (Icc t₀ t) :=
+  have hxstar' : s.IsTrajectoryOn xstar (Icc t₀ t) :=
     hxstar.mono (Icc_subset_Ici_iff ht.1 |>.2 ht₀)
   -- `x⋆` on `[t₀, t]` is the solution from `x⋆(t₀) ∈ C`
   rw [eq_stateTransitionMap_of_isForwardInvariant hu hC hxstar' (hxstarC ht₀) t ⟨ht.1, le_rfl⟩]
@@ -258,8 +260,7 @@ namespace DiscreteSystem
 
 /-! ## Discrete time -/
 
-variable {E U Y : Type*} [MetricSpace E] {s : DiscreteSystem E U Y} {u : ℕ → U} {C : Set E}
-  {ρ : ℝ≥0}
+variable {E : Type*} [MetricSpace E] {s : DiscreteSystem E Unit} {C : Set E} {ρ : ℝ≥0}
 
 /-- **Entrainment to periodic forcing**: in a complete space, if `C` is closed and nonempty, the
 next-state maps send `C` into itself and are `T`-periodic in time on `C`, and the system is
@@ -272,11 +273,11 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
   (statement := /-- Given a period $T \in \mathbb{N}$, $T \ge 1$, assume that
     \begin{enumerate}
     \item[(P1)] $C$ is a closed nonempty subset of the complete space $E$, and
-      $F(k, C, u(k)) \subseteq C$ for every $k \in \mathbb{N}$;
+      $F(k, C) \subseteq C$ for every $k \in \mathbb{N}$;
     \item[(P2)] the system is strongly contracting with factor $\rho < 1$ on $C$
       (\cref{ctds:def:discrete-contractivity}); and
     \item[(P3)] the next-state maps are $T$-periodic on $C$:
-      $F(k + T, x, u(k + T)) = F(k, x, u(k))$ for all $k \in \mathbb{N}$ and $x \in C$.
+      $F(k + T, x) = F(k, x)$ for all $k \in \mathbb{N}$ and $x \in C$.
     \end{enumerate}
     Then there is exactly one $T$-periodic solution $x^\star : \mathbb{N} \to C$.
 
@@ -300,40 +301,40 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
 theorem IsContractingOn.existsUnique_periodic_isTrajectory [CompleteSpace E] {T : ℕ}
     (hC_closed : IsClosed C)
     (hC_ne : C.Nonempty)
-    (hC : ∀ k, MapsTo (s.vectorField u k) C C)
-    (hs : s.IsContractingOn u C ρ)
+    (hC : ∀ k, MapsTo (s.vectorField k) C C)
+    (hs : s.IsContractingOn C ρ)
     (hρ : ρ < 1)
     (hT : 0 < T)
-    (hper : ∀ k, ∀ x ∈ C, s.vectorField u (k + T) x = s.vectorField u k x) :
-    ∃! x : ℕ → C, s.IsTrajectory u (fun k => (x k : E)) ∧ Periodic x T := by
+    (hper : ∀ k, ∀ x ∈ C, s.vectorField (k + T) x = s.vectorField k x) :
+    ∃! x : ℕ → C, s.IsTrajectory (fun k => (x k : E)) ∧ Periodic x T := by
   have := hC_closed.completeSpace_coe
   have := hC_ne.to_subtype
   -- `Φ = ψ_{0,T}` is a contraction of the complete space `C`; Banach gives its fixed point `x̄`
   obtain ⟨xbar, hxbar, huniq⟩ := ContractingWith.banach_existsUniqueFixedPt
     (hs.contractingWith_trajectoryFrom hρ hC hT)
-  have htraj (x₀ : E) : s.IsTrajectoryOn u (s.trajectoryFrom u 0 x₀) (Ici 0) :=
-    s.isTrajectoryOn_trajectoryFrom u 0 x₀
+  have htraj (x₀ : E) : s.IsTrajectoryOn (s.trajectoryFrom 0 x₀) (Ici 0) :=
+    s.isTrajectoryOn_trajectoryFrom 0 x₀
   -- a solution from `C` at time `0` is `T`-periodic exactly when its initial state is a fixed
   -- point of `Φ`
-  refine ⟨fun k => ⟨s.trajectoryFrom u 0 xbar k, mapsTo_trajectoryFrom hC 0 k xbar.2⟩,
+  refine ⟨fun k => ⟨s.trajectoryFrom 0 xbar k, mapsTo_trajectoryFrom hC 0 k xbar.2⟩,
     ⟨fun k => htraj xbar k (Nat.zero_le k), fun k => Subtype.ext ?_⟩, fun y ⟨hy, hyper⟩ => ?_⟩
   · -- `k ↦ x⋆(k + T)` is a trajectory with the value `Φ(x̄) = x̄` at time `0`
-    have hshift : s.IsTrajectoryOn u (fun k => s.trajectoryFrom u 0 xbar (k + T)) (Ici 0) :=
+    have hshift : s.IsTrajectoryOn (fun k => s.trajectoryFrom 0 xbar (k + T)) (Ici 0) :=
       fun k _ => by
-        change s.trajectoryFrom u 0 xbar (k + 1 + T) =
-          s.vectorField u k (s.trajectoryFrom u 0 xbar (k + T))
+        change s.trajectoryFrom 0 xbar (k + 1 + T) =
+          s.vectorField k (s.trajectoryFrom 0 xbar (k + T))
         rw [show k + 1 + T = k + T + 1 by omega, htraj xbar (k + T) (Nat.zero_le _),
           hper k _ (mapsTo_trajectoryFrom hC 0 (k + T) xbar.2)]
-    change s.trajectoryFrom u 0 xbar (k + T) = s.trajectoryFrom u 0 xbar k
+    change s.trajectoryFrom 0 xbar (k + T) = s.trajectoryFrom 0 xbar k
     have := hshift.eq_trajectoryFrom (Nat.zero_le k)
     simp only [zero_add] at this
     rw [this]
-    exact congrArg (fun x₀ => s.trajectoryFrom u 0 x₀ k) (congrArg Subtype.val hxbar)
+    exact congrArg (fun x₀ => s.trajectoryFrom 0 x₀ k) (congrArg Subtype.val hxbar)
   · -- a `T`-periodic solution is the trajectory from `y(0)`, a fixed point of `Φ`
-    have hy_eq (k : ℕ) : (y k : E) = s.trajectoryFrom u 0 (y 0) k :=
+    have hy_eq (k : ℕ) : (y k : E) = s.trajectoryFrom 0 (y 0) k :=
       (hy.isTrajectoryOn (Ici 0)).eq_trajectoryFrom (Nat.zero_le k)
     have hfix : IsFixedPt ((mapsTo_trajectoryFrom hC 0 T).restrict
-        (fun x₀ => s.trajectoryFrom u 0 x₀ T) C C) (y 0) :=
+        (fun x₀ => s.trajectoryFrom 0 x₀ T) C C) (y 0) :=
       Subtype.ext ((hy_eq T).symm.trans (by rw [← zero_add T, hyper 0]))
     funext k
     exact Subtype.ext ((hy_eq k).trans (by rw [huniq _ hfix]))
@@ -346,7 +347,7 @@ theorem IsContractingOn.existsUnique_periodic_isTrajectory [CompleteSpace E] {T 
 Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.19. -/
 @[blueprint "ctds:thm:discrete-periodic-orbits:bound"
   (title := "Geometric convergence to the periodic solution, discrete time")
-  (statement := /-- Let $F(k, C, u(k)) \subseteq C$ for every $k$, and let the system be
+  (statement := /-- Let $F(k, C) \subseteq C$ for every $k$, and let the system be
     contracting with factor $\rho$ on $C$ (\cref{ctds:def:discrete-contractivity}).  For
     $\bar{x} \in C$, let $x^\star(k) = \psi_{0,k}(\bar{x})$
     (\cref{def:discreteSystem-trajectoryFrom}).  Then, for every initial condition $x_0 \in C$ at
@@ -363,15 +364,15 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 5.
     (\cref{lem:discreteSystem-mapsTo-trajectoryFrom}); apply
     \cref{ctds:thm:discrete-main-contractivity:i} to the two solutions from time $k_0$. -/)]
 theorem IsContractingOn.dist_trajectoryFrom_trajectoryFrom_le {xbar x₀ : E} {k₀ k : ℕ}
-    (hs : s.IsContractingOn u C ρ)
-    (hC : ∀ k, MapsTo (s.vectorField u k) C C)
+    (hs : s.IsContractingOn C ρ)
+    (hC : ∀ k, MapsTo (s.vectorField k) C C)
     (hxbar : xbar ∈ C)
     (hx₀ : x₀ ∈ C)
     (hk : k₀ ≤ k) :
-    dist (s.trajectoryFrom u k₀ x₀ k) (s.trajectoryFrom u 0 xbar k) ≤
-      ρ ^ (k - k₀) * dist x₀ (s.trajectoryFrom u 0 xbar k₀) := by
+    dist (s.trajectoryFrom k₀ x₀ k) (s.trajectoryFrom 0 xbar k) ≤
+      ρ ^ (k - k₀) * dist x₀ (s.trajectoryFrom 0 xbar k₀) := by
   -- `x⋆(k) = ψ_{k₀,k}(x⋆(k₀))`, with `x⋆(k₀) ∈ C`
-  rw [← s.trajectoryFrom_trajectoryFrom u xbar (Nat.zero_le k₀) hk]
+  rw [← s.trajectoryFrom_trajectoryFrom xbar (Nat.zero_le k₀) hk]
   exact hs.dist_trajectoryFrom_le hC hx₀ (mapsTo_trajectoryFrom hC 0 k₀ hxbar) hk
 
 end DiscreteSystem

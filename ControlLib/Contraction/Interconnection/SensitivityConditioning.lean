@@ -22,7 +22,7 @@ The interconnection of a slow system `ẋ = F(x, z)` with a fast system `ż = G(
 strongly contracting in `z`, uniformly in `x`, is *sensitivity conditioned* when the fast dynamics
 feed forward the sensitivity of the slow manifold `G(x, z) = 0` to the slow state:
 `ż = G(x, z) - (∂_z G(x, z))⁻¹ ∂_x G(x, z) ẋ`.  Along its trajectories the residual `G(x, z)`
-evolves autonomously, `d/dt G(x, z) = ∂_z G(x, z) G(x, z)`: the cross-coupling cancels exactly.
+satisfies `d/dt G(x, z) = ∂_z G(x, z) G(x, z)`: the cross-coupling cancels exactly.
 
 Throughout, `F : X → Z → X` is continuous, `G : X → Z → Z` is continuously differentiable, `Z` is
 finite-dimensional, and (C1) `osL(G(x, ·)) ≤ -c_g` for every `x`, with `c_g > 0`.  The
@@ -90,7 +90,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), equation (
       \dot z &= G(x, z) - \bigl(\partial_z G(x, z)\bigr)^{-1} \partial_x G(x, z)\, \dot x,
     \end{align*}
     that is, after substituting $\dot x = F(x, z)$ into the second equation, the system on
-    $X \times Z$ (\cref{def:continuousSystem}) with the vector field
+    $X \times Z$ (\cref{def:continuousSystem-autonomousTI}) with the vector field
     \[ (x, z) \mapsto \Bigl(F(x, z),\; G(x, z) - \bigl(\partial_z G(x, z)\bigr)^{-1}
       \partial_x G(x, z)\, F(x, z)\Bigr). \]
     Here $\partial_z G(x, z)$ and $\partial_x G(x, z)$ are the derivatives of $G(x, \cdot)$ at
@@ -200,10 +200,10 @@ theorem continuous_sensitivityConditionedField [FiniteDimensional ℝ Z]
 
 namespace ContinuousSystem
 
-variable {Y : Type*} {s : ContinuousSystem (X × Z) Unit Y} {x : ℝ → X} {z : ℝ → Z} {I : Set ℝ}
+variable {x : ℝ → X} {z : ℝ → Z} {I : Set ℝ}
 
 /-- **Exact cancellation**: along every trajectory `(x, z)` of the sensitivity-conditioned
-interconnection on an interval `I`, the residual `G(x(t), z(t))` evolves autonomously,
+interconnection on an interval `I`, the residual `G(x(t), z(t))` satisfies
 `d/dt G(x, z) = ∂_z G(x, z) G(x, z)`: the cross-coupling `∂_x G(x, z) ẋ` cancels.  Hypotheses as
 in `continuous_sensitivityConditionedField`, with `X` complete.
 
@@ -232,23 +232,24 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Section 7.
     since $\partial_z G\, (\partial_z G)^{-1} = I$ (\cref{ctds:eq:sc-system:invertible}). -/)]
 theorem IsTrajectoryOn.hasDerivWithinAt_residual_of_sensitivityConditioning [CompleteSpace X]
     [FiniteDimensional ℝ Z]
-    (hs : ∀ t p, s.F t p () = sensitivityConditionedField F G p)
     (hF : Continuous (Function.uncurry F))
     (hG : ContDiff ℝ 1 (Function.uncurry G))
     (hosL : ∀ x, osL (G x) ≤ ((-c_g : ℝ) : EReal))
     (hc : 0 < c_g)
     (hI : I.OrdConnected)
-    (hxz : s.IsTrajectoryOn (fun _ => ()) (fun t => (x t, z t)) I) :
+    (hxz : (autonomousTI (sensitivityConditionedField F G)).IsTrajectoryOn
+      (fun t => (x t, z t)) I) :
     ∀ t ∈ I, HasDerivWithinAt (fun τ => G (x τ) (z τ))
       (fderiv ℝ (G (x t)) (z t) (G (x t) (z t))) I t := by
   intro t ht
   -- the field is continuous along the trajectory, so `(ẋ, ż)` is the field
-  have hcont : ContinuousOn (fun τ => s.vectorField (fun _ => ()) τ (x τ, z τ)) I := by
-    simp only [vectorField_apply, hs]
+  have hcont : ContinuousOn (fun τ =>
+      (autonomousTI (sensitivityConditionedField F G)).vectorField τ (x τ, z τ)) I := by
+    simp only [vectorField_autonomousTI]
     exact (continuous_sensitivityConditionedField hF hG hosL hc).comp_continuousOn
       (hxz.continuousOn hI)
   have hxzd := hxz.isIntegralCurveOn hI hcont t ht
-  simp only [vectorField_apply, hs] at hxzd
+  simp only [vectorField_autonomousTI] at hxzd
   -- the chain rule, with `DG = ∂_x G ∘ π_X + ∂_z G ∘ π_Z` and `∂_x G = DG ∘ ι_X`,
   -- `∂_z G = DG ∘ ι_Z` at `(x(t), z(t))`
   have hdiff := hG.differentiable one_ne_zero (x t, z t)
@@ -295,12 +296,12 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 7.
     $\|v(t)\| \le e^{-c_g t} \|v(0)\|$ for $t \in [0, t_1]$. -/)]
 theorem IsTrajectoryOn.norm_residual_le_exp_of_sensitivityConditioning [CompleteSpace X]
     [FiniteDimensional ℝ Z]
-    (hs : ∀ t p, s.F t p () = sensitivityConditionedField F G p)
     (hF : Continuous (Function.uncurry F))
     (hG : ContDiff ℝ 1 (Function.uncurry G))
     (hosL : ∀ x, osL (G x) ≤ ((-c_g : ℝ) : EReal))
     (hc_g : 0 < c_g)
-    (hxz : s.IsTrajectoryOn (fun _ => ()) (fun t => (x t, z t)) (Icc 0 t₁)) :
+    (hxz : (autonomousTI (sensitivityConditionedField F G)).IsTrajectoryOn
+      (fun t => (x t, z t)) (Icc 0 t₁)) :
     ∀ t ∈ Icc 0 t₁, ‖G (x t) (z t)‖ ≤ Real.exp (-c_g * t) * ‖G (x 0) (z 0)‖ := by
   rcases subsingleton_or_nontrivial Z with hZ | hZ
   · intro t _
@@ -308,7 +309,7 @@ theorem IsTrajectoryOn.norm_residual_le_exp_of_sensitivityConditioning [Complete
     positivity
   have hdiff := hG.differentiable one_ne_zero
   -- the exact cancellation: `v = G(x, z)` satisfies `v̇ = J v`, `J(t) = ∂_z G(x(t), z(t))`
-  have hvd := hxz.hasDerivWithinAt_residual_of_sensitivityConditioning hs hF hG hosL hc_g
+  have hvd := hxz.hasDerivWithinAt_residual_of_sensitivityConditioning hF hG hosL hc_g
     ordConnected_Icc
   -- `J v` is continuous, as `∂_z G = DG ∘ ι_Z`
   have hJv : ContinuousOn (fun τ => fderiv ℝ (G (x τ)) (z τ) (G (x τ) (z τ))) (Icc 0 t₁) := by
@@ -369,14 +370,14 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 7.
     z^\star(x(0))\|$.  Chain the three inequalities and divide by $c_g > 0$. -/)]
 theorem IsTrajectoryOn.norm_sub_zstar_le_of_sensitivityConditioning [CompleteSpace X]
     [FiniteDimensional ℝ Z]
-    (hs : ∀ t p, s.F t p () = sensitivityConditionedField F G p)
     (hF : Continuous (Function.uncurry F))
     (hG : ContDiff ℝ 1 (Function.uncurry G))
     (hosL : ∀ x, osL (G x) ≤ ((-c_g : ℝ) : EReal))
     (hc_g : 0 < c_g)
     (hzstar : ∀ x, G x (zstar x) = 0)
     (hℓ_gz : ∀ x, LipschitzWith ℓ_gz (G x))
-    (hxz : s.IsTrajectoryOn (fun _ => ()) (fun t => (x t, z t)) (Icc 0 t₁)) :
+    (hxz : (autonomousTI (sensitivityConditionedField F G)).IsTrajectoryOn
+      (fun t => (x t, z t)) (Icc 0 t₁)) :
     ∀ t ∈ Icc 0 t₁,
       ‖z t - zstar (x t)‖ ≤ ℓ_gz / c_g * ‖z 0 - zstar (x 0)‖ * Real.exp (-c_g * t) := by
   intro t ht
@@ -391,7 +392,7 @@ theorem IsTrajectoryOn.norm_sub_zstar_le_of_sensitivityConditioning [CompleteSpa
     -- the residual decays
     _ ≤ (c_g : ℝ)⁻¹ * (Real.exp (-c_g * t) * ‖G (x 0) (z 0)‖) := by
         gcongr
-        exact hxz.norm_residual_le_exp_of_sensitivityConditioning hs hF hG hosL hc_g t ht
+        exact hxz.norm_residual_le_exp_of_sensitivityConditioning hF hG hosL hc_g t ht
     -- (C3) at `t = 0`, with `G(x(0), z⋆(x(0))) = 0`
     _ ≤ (c_g : ℝ)⁻¹ * (Real.exp (-c_g * t) * (ℓ_gz * ‖z 0 - zstar (x 0)‖)) := by
         gcongr
@@ -403,9 +404,9 @@ differentiable, with `ẋ = F(x, z)`: the first component of the trajectory equa
 continuous integrand `F(x, z)`. -/
 private lemma IsTrajectoryOn.hasDerivWithinAt_slow_of_sensitivityConditioning [CompleteSpace X]
     [CompleteSpace Z] {a b : ℝ}
-    (hs : ∀ t p, s.F t p () = sensitivityConditionedField F G p)
     (hF : Continuous (Function.uncurry F))
-    (hxz : s.IsTrajectoryOn (fun _ => ()) (fun t => (x t, z t)) (Icc a b)) :
+    (hxz : (autonomousTI (sensitivityConditionedField F G)).IsTrajectoryOn
+      (fun t => (x t, z t)) (Icc a b)) :
     ∀ t ∈ Icc a b, HasDerivWithinAt x (F (x t) (z t)) (Icc a b) t := by
   intro t ht
   have hab : a ≤ b := ht.1.trans ht.2
@@ -419,7 +420,7 @@ private lemma IsTrajectoryOn.hasDerivWithinAt_slow_of_sensitivityConditioning [C
   obtain ⟨hint, heq⟩ := hxz a τ hτ.1 (Icc_subset_Icc_right hτ.2)
   refine ⟨(hFc.mono (Icc_subset_Icc_right hτ.2)).intervalIntegrable_of_Icc hτ.1, ?_⟩
   have h1 := congrArg Prod.fst heq
-  simp only [vectorField_apply, hs, Prod.fst_sub] at h1 hint
+  simp only [vectorField_autonomousTI, Prod.fst_sub] at h1 hint
   have hfst := (ContinuousLinearMap.fst ℝ X Z).intervalIntegral_comp_comm hint
   simp only [ContinuousLinearMap.coe_fst'] at hfst
   rw [← hfst] at h1
@@ -478,12 +479,12 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 7.
     $D^{+} v_1(t) \le -c_{F_{\mathrm{red}}} v_1(t) + \ell_{F_{\mathrm{red}}} \|d(t)\|$. -/)]
 theorem IsTrajectoryOn.diniDerivRight_norm_reducedField_le_of_sensitivityConditioning
     [CompleteSpace X] [CompleteSpace Z]
-    (hs : ∀ t p, s.F t p () = sensitivityConditionedField F G p)
     (hF : Continuous (Function.uncurry F))
     (hf_r : osL (fun x => F x (zstar x)) ≤ ((-c_fred : ℝ) : EReal))
     (hℓ_fz : ∀ x, LipschitzWith ℓ_fz (F x))
     (hℓ_fred : LipschitzWith ℓ_fred (fun x => F x (zstar x)))
-    (hxz : s.IsTrajectoryOn (fun _ => ()) (fun t => (x t, z t)) (Icc 0 t₁)) :
+    (hxz : (autonomousTI (sensitivityConditionedField F G)).IsTrajectoryOn
+      (fun t => (x t, z t)) (Icc 0 t₁)) :
     ∀ t ∈ Ico 0 t₁, D⁺ (fun τ => ‖F (x τ) (zstar (x τ))‖) t ≤
       ((-c_fred * ‖F (x t) (zstar (x t))‖ + ℓ_fred * ℓ_fz * ‖z t - zstar (x t)‖ : ℝ) : EReal) := by
   intro t ht
@@ -491,7 +492,7 @@ theorem IsTrajectoryOn.diniDerivRight_norm_reducedField_le_of_sensitivityConditi
   set d := F (x t) (z t) - f_r (x t)
   -- `x` has right derivative `F(x(t), z(t)) = f_r(x(t)) + d` at `t`
   have hxd : HasDerivWithinAt x (F (x t) (z t)) (Ici t) t :=
-    (hxz.hasDerivWithinAt_slow_of_sensitivityConditioning hs hF t (Ico_subset_Icc_self ht))
+    (hxz.hasDerivWithinAt_slow_of_sensitivityConditioning hF t (Ico_subset_Icc_self ht))
       |>.mono_of_mem_nhdsWithin (Icc_mem_nhdsGE_of_mem ht)
   -- the flow `φ` of `ẏ = f_r(y)` from `x(t)` at time `t`
   obtain ⟨φ, hφ₀, hφ, -⟩ := exists_isIntegralCurveOn_Ici (f := fun _ => f_r)
@@ -499,13 +500,13 @@ theorem IsTrajectoryOn.diniDerivRight_norm_reducedField_le_of_sensitivityConditi
   -- its speed decays: `‖f_r(φ(t + h))‖ ≤ e^{-c_fred h} ‖f_r(x(t))‖` for `h ≥ 0`
   have hdecay : ∀ h, 0 ≤ h → ‖f_r (φ (t + h))‖ ≤ Real.exp (-c_fred * h) * ‖f_r (x t)‖ := by
     intro h hh
-    have hφtraj : (ContinuousSystem.timeInvariant (fun y (_ : Unit) => f_r y)
-        (fun y _ => y)).IsTrajectoryOn (fun _ => ()) φ (Icc t (t + h)) :=
-      (isTrajectoryOn_iff_isIntegralCurveOn_of_continuous
-        (s := ContinuousSystem.timeInvariant (fun y (_ : Unit) => f_r y) (fun y _ => y))
-        (hℓ_fred.continuous.comp continuous_snd) ordConnected_Icc).2
-        (hφ.mono Icc_subset_Ici_self)
-    simpa [hφ₀] using hφtraj.norm_apply_le_of_oneSidedLipschitz_le (C := univ) (fun _ _ => rfl)
+    have hφtraj : (autonomousTI f_r).IsTrajectoryOn φ (Icc t (t + h)) :=
+      (isTrajectoryOn_iff_isIntegralCurveOn_of_continuous (s := autonomousTI f_r)
+        (continuous_uncurry_vectorField_of_autonomousTI hℓ_fred.continuous) ordConnected_Icc).2
+        fun τ hτ => by
+          rw [vectorField_autonomousTI]
+          exact hφ.mono Icc_subset_Ici_self τ hτ
+    simpa [hφ₀] using hφtraj.norm_apply_le_of_oneSidedLipschitz_le (C := univ)
       hℓ_fred.continuous.continuousOn hf_r (mapsTo_univ _ _) (t + h)
       ⟨by linarith, le_rfl⟩ t ⟨le_rfl, by linarith⟩
   -- `D⁺‖f_r(x)‖(t) ≤ -c_fred ‖f_r(x(t))‖ + ℓ_fred ‖d‖`
@@ -598,7 +599,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 7.
     $c_{F_{\mathrm{red}}} > 0$. -/)]
 theorem IsTrajectoryOn.norm_sub_xstar_le_of_sensitivityConditioning [CompleteSpace X]
     [FiniteDimensional ℝ Z]
-    (hs : ∀ t p, s.F t p () = sensitivityConditionedField F G p)
     (hF : Continuous (Function.uncurry F))
     (hG : ContDiff ℝ 1 (Function.uncurry G))
     (hosL : ∀ x, osL (G x) ≤ ((-c_g : ℝ) : EReal))
@@ -610,7 +610,8 @@ theorem IsTrajectoryOn.norm_sub_xstar_le_of_sensitivityConditioning [CompleteSpa
     (hℓ_fz : ∀ x, LipschitzWith ℓ_fz (F x))
     (hℓ_fred : LipschitzWith ℓ_fred (fun x => F x (zstar x)))
     (hℓ_gz : ∀ x, LipschitzWith ℓ_gz (G x))
-    (hxz : s.IsTrajectoryOn (fun _ => ()) (fun t => (x t, z t)) (Icc 0 t₁)) :
+    (hxz : (autonomousTI (sensitivityConditionedField F G)).IsTrajectoryOn
+      (fun t => (x t, z t)) (Icc 0 t₁)) :
     ∀ t ∈ Icc 0 t₁, ‖x t - xstar‖ ≤
       ℓ_fred / c_fred * ‖x 0 - xstar‖ * Real.exp (-c_fred * t) +
         ℓ_fred * ℓ_fz * ℓ_gz / (c_fred * c_g) * ‖z 0 - zstar (x 0)‖ *
@@ -639,12 +640,12 @@ theorem IsTrajectoryOn.norm_sub_xstar_le_of_sensitivityConditioning [CompleteSpa
                 Real.integral_exp_mul_exp_eq_expConvolutionKernel, sub_zero]
       simpa only [intervalIntegral.integral_const, smul_eq_mul, sub_zero, mul_comm τ, hint] using h
     -- the Dini bound, with the tracking bound (i) on `‖z - z⋆(x)‖`
-    refine (hxz.diniDerivRight_norm_reducedField_le_of_sensitivityConditioning hs hF hf_r hℓ_fz
+    refine (hxz.diniDerivRight_norm_reducedField_le_of_sensitivityConditioning hF hf_r hℓ_fz
       hℓ_fred r hr).trans (EReal.coe_le_coe_iff.2 (add_le_add le_rfl ?_))
     calc (ℓ_fred : ℝ) * ℓ_fz * ‖z r - zstar (x r)‖
         ≤ ℓ_fred * ℓ_fz * (ℓ_gz / c_g * ‖z 0 - zstar (x 0)‖ * Real.exp (-c_g * r)) := by
           gcongr
-          exact hxz.norm_sub_zstar_le_of_sensitivityConditioning hs hF hG hosL hc_g hzstar hℓ_gz r
+          exact hxz.norm_sub_zstar_le_of_sensitivityConditioning hF hG hosL hc_g hzstar hℓ_gz r
             (Ico_subset_Icc_self hr)
       _ = β * Real.exp (-c_g * r) := by ring
   -- at `t₁` by continuity
@@ -738,7 +739,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 7.
     $\bar B(x_0, R) \times \bar B(0, M + g_0 / c_g)$. -/)]
 theorem isForwardComplete_of_sensitivityConditioning [FiniteDimensional ℝ X]
     [FiniteDimensional ℝ Z]
-    (hs : ∀ t p, s.F t p () = sensitivityConditionedField F G p)
     (hF : Continuous (Function.uncurry F))
     (hG : ContDiff ℝ 1 (Function.uncurry G))
     (hosL : ∀ x, osL (G x) ≤ ((-c_g : ℝ) : EReal))
@@ -746,11 +746,11 @@ theorem isForwardComplete_of_sensitivityConditioning [FiniteDimensional ℝ X]
     (hzstar : ∀ x, G x (zstar x) = 0)
     (hℓ_fz : ∀ x, LipschitzWith ℓ_fz (F x))
     (hℓ_fred : LipschitzWith ℓ_fred (fun x => F x (zstar x))) :
-    s.IsForwardComplete (fun _ => ()) := by
+    (autonomousTI (sensitivityConditionedField F G)).IsForwardComplete := by
   intro t₀
   refine isForwardCompleteOn_of_forall_mapsTo_isCompact
-    (((continuous_sensitivityConditionedField hF hG hosL hc_g).comp continuous_snd).congr
-      fun q => (hs q.1 q.2).symm).continuousOn fun p₀ _ T => ?_
+    (continuous_uncurry_vectorField_of_autonomousTI
+      (continuous_sensitivityConditionedField hF hG hosL hc_g)).continuousOn fun p₀ _ T => ?_
   have hc : (0 : ℝ) < c_g := hc_g
   set f_r : X → X := fun y => F y (zstar y)
   -- the fast error stays below `ρ = ‖G(p₀)‖ / c_g`; the slow state stays within `R` of `x₀`
@@ -762,13 +762,13 @@ theorem isForwardComplete_of_sensitivityConditioning [FiniteDimensional ℝ X]
   refine ⟨Metric.closedBall p₀.1 R ×ˢ Metric.closedBall 0 (M + ρ),
     (isCompact_closedBall _ _).prod (isCompact_closedBall _ _), fun t₁ ht₁ p hp hp₀ t ht => ?_⟩
   -- the fast error: the residual does not grow, after the shift `σ ↦ p(σ + t₀)`
-  have hp' : s.IsTrajectoryOn (fun _ => ())
+  have hp' : (autonomousTI (sensitivityConditionedField F G)).IsTrajectoryOn
       (fun σ => ((p (σ + t₀)).1, (p (σ + t₀)).2)) (Icc 0 (t₁ - t₀)) :=
-    hp.comp_add_of_mapsTo (fun τ τ' => funext fun q => funext fun ⟨⟩ =>
-      (hs τ q).trans (hs τ' q).symm) t₀ fun σ hσ => ⟨by linarith [hσ.1], by linarith [hσ.2]⟩
+    hp.comp_add_of_mapsTo (isTimeInvariant_autonomousTI _) t₀ fun σ hσ =>
+      ⟨by linarith [hσ.1], by linarith [hσ.2]⟩
   have hρ : ∀ τ ∈ Icc t₀ t₁, ‖(p τ).2 - zstar (p τ).1‖ ≤ ρ := by
     intro τ hτ
-    have hres := hp'.norm_residual_le_exp_of_sensitivityConditioning hs hF hG hosL hc_g (τ - t₀)
+    have hres := hp'.norm_residual_le_exp_of_sensitivityConditioning hF hG hosL hc_g (τ - t₀)
       ⟨by linarith [hτ.1], by linarith [hτ.2]⟩
     simp only [sub_add_cancel, zero_add, hp₀] at hres
     rw [le_div_iff₀ hc, mul_comm]
@@ -782,7 +782,7 @@ theorem isForwardComplete_of_sensitivityConditioning [FiniteDimensional ℝ X]
   -- the slow state: `‖ẋ‖ ≤ ‖f_r(x₀)‖ + ℓ_fred ‖x - x₀‖ + ℓ_fz ρ`, and Grönwall's inequality
   have hR : ‖(p t).1 - p₀.1‖ ≤ R := by
     have hxd := hp.hasDerivWithinAt_slow_of_sensitivityConditioning (x := fun τ => (p τ).1)
-      (z := fun τ => (p τ).2) hs hF
+      (z := fun τ => (p τ).2) hF
     refine (norm_le_gronwallBound_of_norm_deriv_right_le (f := fun τ => (p τ).1 - p₀.1)
       (f' := fun τ => F (p τ).1 (p τ).2)
       ((hp.continuousOn ordConnected_Icc).fst.sub continuousOn_const) (fun τ hτ => ?_)
@@ -814,7 +814,6 @@ theorem isForwardComplete_of_sensitivityConditioning [FiniteDimensional ℝ X]
 `(x⋆, z⋆(x⋆))` globally exponentially stable with rate `m`. -/
 private lemma globallyExponentiallyStableWithRate_of_expConvolutionKernel_le [CompleteSpace X]
     [FiniteDimensional ℝ Z] {m K : ℝ}
-    (hs : ∀ t p, s.F t p () = sensitivityConditionedField F G p)
     (hF : Continuous (Function.uncurry F))
     (hG : ContDiff ℝ 1 (Function.uncurry G))
     (hosL : ∀ x, osL (G x) ≤ ((-c_g : ℝ) : EReal))
@@ -831,7 +830,8 @@ private lemma globallyExponentiallyStableWithRate_of_expConvolutionKernel_le [Co
     (hm_g : m ≤ c_g)
     (hK : 0 ≤ K)
     (hΦ : ∀ σ, 0 ≤ σ → Real.expConvolutionKernel c_fred c_g σ ≤ K * Real.exp (-m * σ)) :
-    s.GloballyExponentiallyStableWithRate (xstar, zstar xstar) m := by
+    (autonomousTI (sensitivityConditionedField F G)).GloballyExponentiallyStableWithRate
+      (xstar, zstar xstar) m := by
   set L : ℝ := (ℓ_zstar : ℝ)
   set A : ℝ := ℓ_fred / c_fred
   set B : ℝ := ℓ_fred * ℓ_fz * ℓ_gz / (c_fred * c_g)
@@ -839,15 +839,15 @@ private lemma globallyExponentiallyStableWithRate_of_expConvolutionKernel_le [Co
   refine ⟨(1 + L) * (A + B * (1 + L) * K) + C * (1 + L) + 1, by positivity,
     fun t₀ ht₀ t₁ p hp _ t ht => ?_⟩
   -- `σ ↦ p(σ + t₀)` is a trajectory on `[0, t₁ - t₀]`: the field does not depend on time
-  have hp' : s.IsTrajectoryOn (fun _ => ())
+  have hp' : (autonomousTI (sensitivityConditionedField F G)).IsTrajectoryOn
       (fun σ => ((p (σ + t₀)).1, (p (σ + t₀)).2)) (Icc 0 (t₁ - t₀)) :=
-    hp.comp_add_of_mapsTo (fun τ τ' => funext fun q => funext fun ⟨⟩ =>
-      (hs τ q).trans (hs τ' q).symm) t₀ fun σ hσ => ⟨by linarith [hσ.1], by linarith [hσ.2]⟩
+    hp.comp_add_of_mapsTo (isTimeInvariant_autonomousTI _) t₀ fun σ hσ =>
+      ⟨by linarith [hσ.1], by linarith [hσ.2]⟩
   have hσ : t - t₀ ∈ Icc 0 (t₁ - t₀) := ⟨by linarith [ht.1], by linarith [ht.2]⟩
   -- the tracking bound (i) and the reduced-state bound (ii), at `σ = t - t₀`
-  have hi := hp'.norm_sub_zstar_le_of_sensitivityConditioning hs hF hG hosL hc_g hzstar hℓ_gz
+  have hi := hp'.norm_sub_zstar_le_of_sensitivityConditioning hF hG hosL hc_g hzstar hℓ_gz
     (t - t₀) hσ
-  have hii := hp'.norm_sub_xstar_le_of_sensitivityConditioning hs hF hG hosL hc_g hzstar hf_r
+  have hii := hp'.norm_sub_xstar_le_of_sensitivityConditioning hF hG hosL hc_g hzstar hf_r
     hc_fred hxstar hℓ_fz hℓ_fred hℓ_gz (t - t₀) hσ
   simp only [sub_add_cancel, zero_add] at hi hii
   -- every exponential is at most `e^{-m (t - t₀)}`
@@ -952,7 +952,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 7.
     trajectory. -/)]
 theorem globallyExponentiallyStableWithRate_of_sensitivityConditioning [CompleteSpace X]
     [FiniteDimensional ℝ Z]
-    (hs : ∀ t p, s.F t p () = sensitivityConditionedField F G p)
     (hF : Continuous (Function.uncurry F))
     (hG : ContDiff ℝ 1 (Function.uncurry G))
     (hosL : ∀ x, osL (G x) ≤ ((-c_g : ℝ) : EReal))
@@ -966,9 +965,10 @@ theorem globallyExponentiallyStableWithRate_of_sensitivityConditioning [Complete
     (hℓ_gz : ∀ x, LipschitzWith ℓ_gz (G x))
     (hℓ_zstar : LipschitzWith ℓ_zstar zstar)
     (hne : c_fred ≠ c_g) :
-    s.GloballyExponentiallyStableWithRate (xstar, zstar xstar) (min c_fred c_g) := by
+    (autonomousTI (sensitivityConditionedField F G)).GloballyExponentiallyStableWithRate
+      (xstar, zstar xstar) (min c_fred c_g) := by
   -- the kernel bound `Φ(c_fred, c_g, σ) ≤ e^{-min(c_fred, c_g) σ} / |c_fred - c_g|`
-  refine globallyExponentiallyStableWithRate_of_expConvolutionKernel_le hs hF hG hosL hc_g hzstar
+  refine globallyExponentiallyStableWithRate_of_expConvolutionKernel_le hF hG hosL hc_g hzstar
     hf_r hc_fred hxstar hℓ_fz hℓ_fred hℓ_gz hℓ_zstar (by simp) (by simp) (K := |c_fred - c_g|⁻¹)
     (by positivity) fun σ hσ => ?_
   rw [← div_eq_inv_mul]
@@ -1003,7 +1003,6 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 7.
     $\delta = c_g - c > 0$ (\cref{lem:real-expConvolutionKernel-self-le}). -/)]
 theorem globallyExponentiallyStableWithRate_of_lt_min_of_sensitivityConditioning [CompleteSpace X]
     [FiniteDimensional ℝ Z] {c : ℝ}
-    (hs : ∀ t p, s.F t p () = sensitivityConditionedField F G p)
     (hF : Continuous (Function.uncurry F))
     (hG : ContDiff ℝ 1 (Function.uncurry G))
     (hosL : ∀ x, osL (G x) ≤ ((-c_g : ℝ) : EReal))
@@ -1017,19 +1016,20 @@ theorem globallyExponentiallyStableWithRate_of_lt_min_of_sensitivityConditioning
     (hℓ_gz : ∀ x, LipschitzWith ℓ_gz (G x))
     (hℓ_zstar : LipschitzWith ℓ_zstar zstar)
     (hc : c < min c_fred c_g) :
-    s.GloballyExponentiallyStableWithRate (xstar, zstar xstar) c := by
+    (autonomousTI (sensitivityConditionedField F G)).GloballyExponentiallyStableWithRate
+      (xstar, zstar xstar) c := by
   rw [NNReal.coe_min, lt_min_iff] at hc
   by_cases hne : c_fred = c_g
   · -- `Φ(c_g, c_g, σ) = σ e^{-c_g σ} ≤ e^{-c σ} / ((c_g - c) e)`
     subst hne
-    refine globallyExponentiallyStableWithRate_of_expConvolutionKernel_le hs hF hG hosL hc_g
+    refine globallyExponentiallyStableWithRate_of_expConvolutionKernel_le hF hG hosL hc_g
       hzstar hf_r hc_fred hxstar hℓ_fz hℓ_fred hℓ_gz hℓ_zstar hc.1.le hc.2.le
       (K := ((c_fred - c) * Real.exp 1)⁻¹) (by have := sub_pos.2 hc.1; positivity)
       fun σ _ => ?_
     rw [← div_eq_inv_mul]
     simpa using Real.expConvolutionKernel_self_le (a := c_fred) (sub_pos.2 hc.1) σ
   -- `Φ(c_fred, c_g, σ) ≤ e^{-min(c_fred, c_g) σ} / |c_fred - c_g| ≤ e^{-c σ} / |c_fred - c_g|`
-  refine globallyExponentiallyStableWithRate_of_expConvolutionKernel_le hs hF hG hosL hc_g hzstar
+  refine globallyExponentiallyStableWithRate_of_expConvolutionKernel_le hF hG hosL hc_g hzstar
     hf_r hc_fred hxstar hℓ_fz hℓ_fred hℓ_gz hℓ_zstar hc.1.le hc.2.le (K := |c_fred - c_g|⁻¹)
     (by positivity) fun σ hσ => ?_
   rw [← div_eq_inv_mul]

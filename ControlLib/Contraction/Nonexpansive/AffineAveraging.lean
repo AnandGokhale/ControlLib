@@ -21,11 +21,11 @@ import ControlLib.Contraction.Nonexpansive.Convergence
 
 Let `W ∈ ℝ^{n×n}` be row stochastic with `Wᵏ → 1 vᵀ`, `vᵀ 1 = 1`, and `L = I - W`.  The affine
 averaging systems `ẋ = -L x + d` and `x(k+1) = W x(k) + d` are nonexpansive in `ℓ∞`; the affine
-flow systems `ż = -Lᵀ z + b` and `z(k+1) = Wᵀ z(k) + b` are nonexpansive in `ℓ₁`.  The input
-selects the branch of the dichotomy: if `vᵀ d ≠ 0` (resp. `1ᵀ b ≠ 0`) every trajectory is
-unbounded; otherwise the equilibria form the line `L† d + span {1}` (resp. `(Lᵀ)† b + span {v}`),
-with `L†` the Moore–Penrose pseudoinverse, and every trajectory converges to the point of that
-line fixed by the conserved quantity `vᵀ x` (resp. the total mass `1ᵀ z`).
+flow systems `ż = -Lᵀ z + b` and `z(k+1) = Wᵀ z(k) + b` are nonexpansive in `ℓ₁`.  The
+constant term selects the branch of the dichotomy: if `vᵀ d ≠ 0` (resp. `1ᵀ b ≠ 0`) every
+trajectory is unbounded; otherwise the equilibria form the line `L† d + span {1}` (resp.
+`(Lᵀ)† b + span {v}`), with `L†` the Moore–Penrose pseudoinverse, and every trajectory converges to
+the point of that line fixed by the conserved quantity `vᵀ x` (resp. the total mass `1ᵀ z`).
 
 ## Main results
 
@@ -272,17 +272,18 @@ end Matrix
 
 namespace ContinuousSystem
 
-variable {n Y : Type*} [Fintype n] [DecidableEq n] {W : Matrix n n ℝ} {v d : n → ℝ}
-  {s : ContinuousSystem (n → ℝ) Unit Y} {x : ℝ → n → ℝ}
+variable {n : Type*} [Fintype n] [DecidableEq n] {W : Matrix n n ℝ} {v d : n → ℝ}
+  {x : ℝ → n → ℝ}
 
 open Matrix
 
 omit [DecidableEq n] in
 /-- A linear function growing at a constant rate: if `uᵀ F(t, y) = c` for all `t` and `y`, then
 `uᵀ x(t) = uᵀ x(0) + t c` along every trajectory on `[0, ∞)`. -/
-private lemma IsTrajectoryOn.dotProduct_eq {u : n → ℝ} {c : ℝ}
-    (hu : ∀ t y, u ⬝ᵥ s.F t y () = c)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0))
+private lemma IsTrajectoryOn.dotProduct_eq {s : ContinuousSystem (n → ℝ) Unit} {u : n → ℝ}
+    {c : ℝ}
+    (hu : ∀ t y, u ⬝ᵥ s.vectorField t y = c)
+    (hx : s.IsTrajectoryOn x (Ici 0))
     {t : ℝ}
     (ht : 0 ≤ t) :
     u ⬝ᵥ x t = u ⬝ᵥ x 0 + t * c := by
@@ -290,8 +291,8 @@ private lemma IsTrajectoryOn.dotProduct_eq {u : n → ℝ} {c : ℝ}
   obtain ⟨hint, heq⟩ := hx 0 t ht Icc_subset_Ici_self
   have h := ((dotProductBilin ℝ ℝ u).toContinuousLinearMap.intervalIntegral_comp_comm hint).symm
   rw [← heq] at h
-  simp only [LinearMap.coe_toContinuousLinearMap', dotProductBilin_apply_apply, vectorField_apply,
-    hu, intervalIntegral.integral_const, sub_zero, smul_eq_mul, dotProduct_sub] at h
+  simp only [LinearMap.coe_toContinuousLinearMap', dotProductBilin_apply_apply, hu,
+    intervalIntegral.integral_const, sub_zero, smul_eq_mul, dotProduct_sub] at h
   linarith
 
 /-- **Unbounded trajectories when `vᵀ d ≠ 0`, continuous time**: if `vᵀ W = vᵀ` and `vᵀ d ≠ 0`,
@@ -314,15 +315,16 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 6.29
 theorem IsTrajectoryOn.not_isBounded_affineAveraging
     (hv : v ᵥ* W = v)
     (hvd : v ⬝ᵥ d ≠ 0)
-    (hF : ∀ t x, s.F t x () = -((1 - W) *ᵥ x) + d)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0)) :
+    (hx : (autonomousTI fun y : n → ℝ => -((1 - W) *ᵥ y) + d).IsTrajectoryOn x (Ici 0)) :
     ¬ Bornology.IsBounded (x '' Ici 0) := by
   -- `vᵀ L = 0`, so `vᵀ (-L y + d) = vᵀ d` and `vᵀ x(t) = vᵀ x(0) + t vᵀ d`
-  have hvF (t : ℝ) (y : n → ℝ) : v ⬝ᵥ s.F t y () = v ⬝ᵥ d := by
-    rw [hF, dotProduct_add, dotProduct_neg, dotProduct_mulVec, vecMul_sub, vecMul_one, hv,
+  have hvF (y : n → ℝ) : v ⬝ᵥ (-((1 - W) *ᵥ y) + d) = v ⬝ᵥ d := by
+    rw [dotProduct_add, dotProduct_neg, dotProduct_mulVec, vecMul_sub, vecMul_one, hv,
       sub_self, zero_dotProduct, neg_zero, zero_add]
   exact not_isBounded_of_dotProduct_eq hvd fun k =>
-    ⟨x k, mem_image_of_mem x (mem_Ici.2 k.cast_nonneg), hx.dotProduct_eq hvF k.cast_nonneg⟩
+    ⟨x k, mem_image_of_mem x (mem_Ici.2 k.cast_nonneg),
+      hx.dotProduct_eq (u := v) (c := v ⬝ᵥ d)
+        (fun _ y => by rw [vectorField_autonomousTI]; exact hvF y) k.cast_nonneg⟩
 
 omit [DecidableEq n] in
 /-- The common core of the two convergence results: for `ẋ = -L x + d`, nonexpansive in a
@@ -338,26 +340,24 @@ private lemma IsTrajectoryOn.tendsto_of_conserved_dotProduct {N : VectorNorm ℝ
     (hu : u ᵥ* L = 0)
     (hud : u ⬝ᵥ d = 0)
     (huw : u ⬝ᵥ w = 1)
-    (hF : ∀ t x, s.F t x () = -(L *ᵥ x) + d)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0)) :
+    (hx : (autonomousTI fun y : n → ℝ => -(L *ᵥ y) + d).IsTrajectoryOn x (Ici 0)) :
     Tendsto x atTop (𝓝 (p + (u ⬝ᵥ x 0 - u ⬝ᵥ p) • w)) := by
   classical
-  -- the system on `ℝⁿ` carrying `N`, and its field `F' y = -L y + d`
-  let s' : ContinuousSystem (WithVectorNorm N) Unit Y :=
-    ⟨fun t y v => WithVectorNorm.of N (s.F t y.vec v), fun t y v => s.h t y.vec v⟩
-  have hcoord (t : ℝ) (y : WithVectorNorm N) (v : Unit) : (s'.F t y v).vec = s.F t y.vec v := rfl
+  -- the field `F' y = -L y + d` on `ℝⁿ` carrying `N`, and its system in coordinates
   let F' : WithVectorNorm N → WithVectorNorm N :=
     fun y => -(N.toContinuousLinearMap L y) + WithVectorNorm.of N d
-  have hF' (t : ℝ) (y : WithVectorNorm N) : s'.F t y () = F' y :=
-    WithVectorNorm.ext (by simp [s', F', hF])
+  have hcoord (t : ℝ) (y : WithVectorNorm N) (v : Unit) : ((autonomousTI F').F t y v).vec =
+      (autonomousTI fun y : n → ℝ => -(L *ᵥ y) + d).F t y.vec v := by
+    simp [F']
   -- forward completeness: the field is globally Lipschitz
-  have hcomplete : s'.IsForwardCompleteOn (fun _ => ()) 0 univ := by
+  have hcomplete : (autonomousTI F').IsForwardCompleteOn 0 univ := by
     rw [← image_univ_of_surjective (f := WithVectorNorm.of N) fun z => ⟨z.vec, rfl⟩,
       isForwardCompleteOn_iff_vectorNorm hcoord]
     let T : (n → ℝ) →L[ℝ] n → ℝ := LinearMap.toContinuousLinearMap L.mulVecLin
-    have hv : s.vectorField (fun _ => ()) = fun _ x => -(T x) + d := by
-      ext t x : 2
-      simp [T, hF]
+    have hv : (autonomousTI fun y : n → ℝ => -(L *ᵥ y) + d).vectorField =
+        fun _ y => -(T y) + d := by
+      ext t y : 2
+      simp [T]
     refine isForwardComplete_of_lipschitz (K := ‖-T‖₊ + 0) ?_ (fun t => ?_) 0
     · rw [hv]
       fun_prop
@@ -368,7 +368,7 @@ private lemma IsTrajectoryOn.tendsto_of_conserved_dotProduct {N : VectorNorm ℝ
     rw [hE]
     simpa using vadd_mem_vadd_set (a := p) (Submodule.zero_mem (ℝ ∙ w))
   obtain ⟨xinf, ⟨-, hxinf⟩, htend⟩ := IsTrajectoryOn.exists_tendsto_equilibrium_of_isPolyhedral
-    (x := fun t => WithVectorNorm.of N (x t)) hN hF'
+    (F := F') (x := fun t => WithVectorNorm.of N (x t)) hN
     (fun y _ => ((N.toContinuousLinearMap L).analyticAt y).neg.add analyticAt_const)
     (by
       rwa [VectorNorm.oneSidedLipschitz,
@@ -385,11 +385,12 @@ private lemma IsTrajectoryOn.tendsto_of_conserved_dotProduct {N : VectorNorm ℝ
   obtain ⟨_, hy, hxy⟩ := hmem
   obtain ⟨β, rfl⟩ := Submodule.mem_span_singleton.1 hy
   -- `uᵀ x` is conserved: `d/dt uᵀ x = uᵀ (-L x + d) = 0`
-  have huF (t : ℝ) (y : n → ℝ) : u ⬝ᵥ s.F t y () = 0 := by
-    rw [hF, dotProduct_add, dotProduct_neg, dotProduct_mulVec, hu, zero_dotProduct, neg_zero, hud,
+  have huF (y : n → ℝ) : u ⬝ᵥ (-(L *ᵥ y) + d) = 0 := by
+    rw [dotProduct_add, dotProduct_neg, dotProduct_mulVec, hu, zero_dotProduct, neg_zero, hud,
       add_zero]
   have hcons (t : ℝ) (ht : 0 ≤ t) : u ⬝ᵥ x t = u ⬝ᵥ x 0 := by
-    simpa using hx.dotProduct_eq huF ht
+    simpa using hx.dotProduct_eq (u := u) (c := 0)
+      (fun _ y => by rw [vectorField_autonomousTI]; exact huF y) ht
   -- passing to the limit, `uᵀ p + β = uᵀ x(0)`
   have hβ : u ⬝ᵥ xinf.vec = u ⬝ᵥ x 0 :=
     tendsto_nhds_unique (((continuous_const.dotProduct continuous_id).tendsto _).comp hlim)
@@ -436,8 +437,7 @@ theorem IsTrajectoryOn.tendsto_affineAveraging
     (hW : Tendsto (fun k : ℕ => W ^ k) atTop (𝓝 (vecMulVec 1 v)))
     (hv : v ⬝ᵥ 1 = 1)
     (hvd : v ⬝ᵥ d = 0)
-    (hF : ∀ t x, s.F t x () = -((1 - W) *ᵥ x) + d)
-    (hx : s.IsTrajectoryOn (fun _ => ()) x (Ici 0)) :
+    (hx : (autonomousTI fun y : n → ℝ => -((1 - W) *ᵥ y) + d).IsTrajectoryOn x (Ici 0)) :
     Tendsto x atTop
       (𝓝 ((1 - W).pseudoinverse *ᵥ d + (v ⬝ᵥ x 0 - v ⬝ᵥ ((1 - W).pseudoinverse *ᵥ d)) • 1)) := by
   -- `ℓ∞` is the polyhedral max norm with `W = I`; `vᵀ L = vᵀ - vᵀ W = 0`
@@ -448,15 +448,15 @@ theorem IsTrajectoryOn.tendsto_affineAveraging
     rwa [VectorNorm.comap_id] at h
   refine IsTrajectoryOn.tendsto_of_conserved_dotProduct hN
     (oneSidedLipschitz_affineAveraging_nonpos hWs d) (setOf_affineAveraging_eq_zero hW hv hvd)
-    ?_ hvd hv hF hx
+    ?_ hvd hv hx
   rw [vecMul_sub, vecMul_one, vecMul_eq_self_of_tendsto_pow hW hv, sub_self]
 
 end ContinuousSystem
 
 namespace DiscreteSystem
 
-variable {n Y : Type*} [Fintype n] [DecidableEq n] {W : Matrix n n ℝ} {v d : n → ℝ}
-  {s : DiscreteSystem (n → ℝ) Unit Y} {x : ℕ → n → ℝ}
+variable {n : Type*} [Fintype n] [DecidableEq n] {W : Matrix n n ℝ} {v d : n → ℝ}
+  {x : ℕ → n → ℝ}
 
 open Matrix
 
@@ -480,15 +480,15 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 6.29
 theorem IsTrajectory.not_isBounded_affineAveraging
     (hv : v ᵥ* W = v)
     (hvd : v ⬝ᵥ d ≠ 0)
-    (hF : ∀ k x, s.F k x () = W *ᵥ x + d)
-    (hx : s.IsTrajectory (fun _ => ()) x) :
+    (hx : (autonomousTI fun y : n → ℝ => W *ᵥ y + d).IsTrajectory x) :
     ¬ Bornology.IsBounded (range x) := by
   -- `vᵀ W = vᵀ`, so `vᵀ x(k) = vᵀ x(0) + k vᵀ d`
   have hvx (k : ℕ) : v ⬝ᵥ x k = v ⬝ᵥ x 0 + k * (v ⬝ᵥ d) := by
     induction k with
     | zero => simp
     | succ k ih =>
-      rw [hx k, vectorField, hF, dotProduct_add, dotProduct_mulVec, hv, ih]
+      have hstep : x (k + 1) = W *ᵥ x k + d := by rw [hx k, vectorField_autonomousTI]
+      rw [hstep, dotProduct_add, dotProduct_mulVec, hv, ih]
       push_cast
       ring
   exact not_isBounded_of_dotProduct_eq hvd fun k => ⟨x k, mem_range_self k, hvx k⟩
@@ -547,11 +547,10 @@ theorem IsTrajectory.tendsto_affineAveraging
     (hW : Tendsto (fun k : ℕ => W ^ k) atTop (𝓝 (vecMulVec 1 v)))
     (hv : v ⬝ᵥ 1 = 1)
     (hvd : v ⬝ᵥ d = 0)
-    (hF : ∀ k x, s.F k x () = W *ᵥ x + d)
-    (hx : s.IsTrajectory (fun _ => ()) x) :
+    (hx : (autonomousTI fun y : n → ℝ => W *ᵥ y + d).IsTrajectory x) :
     Tendsto x atTop
       (𝓝 ((1 - W).pseudoinverse *ᵥ d + (v ⬝ᵥ x 0 - v ⬝ᵥ ((1 - W).pseudoinverse *ᵥ d)) • 1)) :=
-  tendsto_of_tendsto_pow hW hv hvd fun k => (hx k).trans (hF k (x k))
+  tendsto_of_tendsto_pow hW hv hvd fun k => by rw [hx k, vectorField_autonomousTI]
 
 end DiscreteSystem
 
@@ -752,8 +751,8 @@ end Matrix
 
 namespace ContinuousSystem
 
-variable {n Y : Type*} [Fintype n] [DecidableEq n] {W : Matrix n n ℝ} {v b : n → ℝ}
-  {s : ContinuousSystem (n → ℝ) Unit Y} {z : ℝ → n → ℝ}
+variable {n : Type*} [Fintype n] [DecidableEq n] {W : Matrix n n ℝ} {v b : n → ℝ}
+  {z : ℝ → n → ℝ}
 
 open Matrix
 
@@ -778,12 +777,11 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 6.30
 theorem IsTrajectoryOn.not_isBounded_affineFlow
     (hW : W *ᵥ 1 = 1)
     (hb : 1 ⬝ᵥ b ≠ 0)
-    (hF : ∀ t z, s.F t z () = -((1 - W)ᵀ *ᵥ z) + b)
-    (hz : s.IsTrajectoryOn (fun _ => ()) z (Ici 0)) :
+    (hz : (autonomousTI fun y : n → ℝ => -((1 - W)ᵀ *ᵥ y) + b).IsTrajectoryOn z (Ici 0)) :
     ¬ Bornology.IsBounded (z '' Ici 0) :=
   -- the averaging system of `Wᵀ` with `v = 1`: `1ᵀ Wᵀ = (W 1)ᵀ = 1ᵀ` and `Lᵀ = I - Wᵀ`
   IsTrajectoryOn.not_isBounded_affineAveraging (W := Wᵀ) (v := 1) (by rwa [vecMul_transpose]) hb
-    (fun t z => by rw [hF, transpose_sub, transpose_one]) hz
+    (by rwa [transpose_sub, transpose_one] at hz)
 
 /-- **Convergence when `1ᵀ b = 0`, continuous time**: for a row-stochastic `W` with `Wᵏ → 1 vᵀ`,
 `vᵀ 1 = 1`, and `1ᵀ b = 0`, every trajectory of `ż = -Lᵀ z + b`, `L = I - W`, on `[0, ∞)`
@@ -824,23 +822,22 @@ theorem IsTrajectoryOn.tendsto_affineFlow
     (hW : Tendsto (fun k : ℕ => W ^ k) atTop (𝓝 (vecMulVec 1 v)))
     (hv : v ⬝ᵥ 1 = 1)
     (hb : 1 ⬝ᵥ b = 0)
-    (hF : ∀ t z, s.F t z () = -((1 - W)ᵀ *ᵥ z) + b)
-    (hz : s.IsTrajectoryOn (fun _ => ()) z (Ici 0)) :
+    (hz : (autonomousTI fun y : n → ℝ => -((1 - W)ᵀ *ᵥ y) + b).IsTrajectoryOn z (Ici 0)) :
     Tendsto z atTop
       (𝓝 (((1 - W)ᵀ).pseudoinverse *ᵥ b +
         (1 ⬝ᵥ z 0 - 1 ⬝ᵥ (((1 - W)ᵀ).pseudoinverse *ᵥ b)) • v)) := by
   -- the total mass is conserved: `1ᵀ Lᵀ = (L 1)ᵀ = (1 - W 1)ᵀ = 0`
   refine IsTrajectoryOn.tendsto_of_conserved_dotProduct isPolyhedral_lpNorm_one
     (oneSidedLipschitz_affineFlow_nonpos hWs b) (setOf_affineFlow_eq_zero hW hv hb) ?_ hb
-    (by rwa [dotProduct_comm]) hF hz
+    (by rwa [dotProduct_comm]) hz
   rw [vecMul_transpose, sub_mulVec, one_mulVec, (mem_rowStochastic.1 hWs).2, sub_self]
 
 end ContinuousSystem
 
 namespace DiscreteSystem
 
-variable {n Y : Type*} [Fintype n] [DecidableEq n] {W : Matrix n n ℝ} {v b : n → ℝ}
-  {s : DiscreteSystem (n → ℝ) Unit Y} {z : ℕ → n → ℝ}
+variable {n : Type*} [Fintype n] [DecidableEq n] {W : Matrix n n ℝ} {v b : n → ℝ}
+  {z : ℕ → n → ℝ}
 
 open Matrix
 
@@ -864,12 +861,10 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 6.30
 theorem IsTrajectory.not_isBounded_affineFlow
     (hW : W *ᵥ 1 = 1)
     (hb : 1 ⬝ᵥ b ≠ 0)
-    (hF : ∀ k z, s.F k z () = Wᵀ *ᵥ z + b)
-    (hz : s.IsTrajectory (fun _ => ()) z) :
+    (hz : (autonomousTI fun y : n → ℝ => Wᵀ *ᵥ y + b).IsTrajectory z) :
     ¬ Bornology.IsBounded (range z) :=
   -- the averaging system of `Wᵀ` with `v = 1`: `1ᵀ Wᵀ = (W 1)ᵀ = 1ᵀ`
-  IsTrajectory.not_isBounded_affineAveraging (W := Wᵀ) (v := 1) (by rwa [vecMul_transpose]) hb
-    hF hz
+  IsTrajectory.not_isBounded_affineAveraging (W := Wᵀ) (v := 1) (by rwa [vecMul_transpose]) hb hz
 
 /-- **Convergence when `1ᵀ b = 0`, discrete time**: if `Wᵏ → 1 vᵀ`, `vᵀ 1 = 1` and `1ᵀ b = 0`,
 every trajectory of `z(k+1) = Wᵀ z(k) + b` converges to `(Lᵀ)† b + (1ᵀ z(0) - 1ᵀ (Lᵀ)† b) v`,
@@ -900,14 +895,13 @@ theorem IsTrajectory.tendsto_affineFlow
     (hW : Tendsto (fun k : ℕ => W ^ k) atTop (𝓝 (vecMulVec 1 v)))
     (hv : v ⬝ᵥ 1 = 1)
     (hb : 1 ⬝ᵥ b = 0)
-    (hF : ∀ k z, s.F k z () = Wᵀ *ᵥ z + b)
-    (hz : s.IsTrajectory (fun _ => ()) z) :
+    (hz : (autonomousTI fun y : n → ℝ => Wᵀ *ᵥ y + b).IsTrajectory z) :
     Tendsto z atTop
       (𝓝 (((1 - W)ᵀ).pseudoinverse *ᵥ b +
         (1 ⬝ᵥ z 0 - 1 ⬝ᵥ (((1 - W)ᵀ).pseudoinverse *ᵥ b)) • v)) := by
   -- `(Wᵀ)ᵏ → v 1ᵀ` with `1ᵀ v = 1`, and `Lᵀ = I - Wᵀ`
   rw [transpose_sub, transpose_one]
   exact tendsto_of_tendsto_pow (tendsto_transpose_pow hW) (by rwa [dotProduct_comm]) hb
-    fun k => (hz k).trans (hF k (z k))
+    fun k => by rw [hz k, vectorField_autonomousTI]
 
 end DiscreteSystem

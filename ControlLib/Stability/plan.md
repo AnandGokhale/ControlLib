@@ -1,6 +1,6 @@
 # Plan: Lyapunov Stability Theory
 
-## Status: Autonomous systems (`ẋ = f(x)`)
+## Status: Time-invariant systems with no controls (`ẋ = f(x)`)
 
 | Result | Lean name | File | Status |
 |---|---|---|---|
@@ -32,7 +32,7 @@ Files:
 - `Continuous/LyapunovFunctions.lean` — Lyapunov and state-only Chetaev certificates
 - `Continuous/Linearization.lean` — Lyapunov's indirect method, both branches
 
-## Status: Non-autonomous systems (`ẋ = f(t, x)`)
+## Status: Time-varying systems with no controls (`ẋ = f(t, x)`)
 
 | Result | Lean name | File | Status |
 |---|---|---|---|
@@ -47,7 +47,7 @@ Files:
 | Lyapunov's uniform stability theorem | `IsUniformLyapunovFunction.uniformlyStable` | `Continuous/LyapunovTheorems.lean` | ✅ done |
 | Lyapunov's uniform asymptotic stability theorem | `IsStrictUniformLyapunovFunction.uniformlyAsymptoticallyStable` | `Continuous/LyapunovTheorems.lean` | ✅ done |
 | Exponential stability from a power-law Lyapunov sandwich (Khalil Theorem 4.10) | `IsExponentialLyapunovFunction.locallyExponentiallyStable`, `.globallyExponentiallyStable` | `Continuous/LyapunovTheorems.lean` | ✅ done |
-| Hespanha's Definition 8.1 for `ẋ = A(t)x` ⟺ the predicates of the unforced system | `stable_iff_boundedHomogeneousResponse` and friends | `LinearSystems/Stability/Continuous/LyapunovLTV.lean` | ✅ done |
+| Hespanha's Definition 8.1 for `ẋ = A(t)x` ⟺ the predicates of the system forced by the zero input | `stable_iff_boundedHomogeneousResponse` and friends | `LinearSystems/Stability/Continuous/LyapunovLTV.lean` | ✅ done |
 
 Files:
 
@@ -67,7 +67,7 @@ Files:
   `ContinuousSystem` with the certificates of `Continuous/LyapunovFunctions.lean`
 
 The predicates of `Continuous/Defs.lean` are also the ones the linear track uses, applied to the
-unforced system `s.zeroInput`: Hespanha's Definition 8.1, stated on the state
+system forced by the zero input, `s.forcedBy 0`: Hespanha's Definition 8.1, stated on the state
 transition matrix of `ẋ = A(t)x`, is proved equivalent to them in `LinearSystems/Stability/Continuous/LyapunovLTV.lean` rather than re-defined there. That
 file lives on the linear side because its subject is the linear system; see
 `ControlLib/LinearSystems/plan.md`.
@@ -91,9 +91,9 @@ forward completeness appears.
 
 | Phase | Content | File | Status |
 |---|---|---|---|
-| 1 | Existence/uniqueness of trajectories, iterates, `zeroInput`; stability definitions, ultimate boundedness, implications | `Systems/Discrete.lean`, `Discrete/Defs.lean` | ✅ done |
+| 1 | Existence/uniqueness of trajectories, iterates, `forcedBy`; stability definitions, ultimate boundedness, implications | `Systems/Discrete.lean`, `Discrete/Defs.lean` | ✅ done |
 | 2 | Lyapunov theorems for `x⁺ = f(x)`: uniformly stable, LAS, GAS, LES, GES | `Discrete/LyapunovTheorems.lean` | ✅ done |
-| 3 | Linear: responses as trajectories, `Φ = A^(t-t₀)`; Hespanha Def. 8.2 on the unforced system | `LinearSystems/Solutions/DiscLTV.lean`, `LinearSystems/Stability/Discrete/LyapunovLTV.lean` | ✅ done |
+| 3 | Linear: responses as trajectories, `Φ = A^(t-t₀)`; Hespanha Def. 8.2 on the system forced by the zero input | `LinearSystems/Solutions/DiscLTV.lean`, `LinearSystems/Stability/Discrete/LyapunovLTV.lean` | ✅ done |
 | 4 | `IsSchur` ⇔ `Aᵏ → 0` ⇔ geometric envelope; Hespanha Thm. 8.3(2) | `MatrixAlgebra/Stability/Discrete/Schur.lean`, `LinearSystems/Stability/Discrete/LyapunovLTI.lean` | ✅ done |
 | 5 | Discrete Lyapunov equation `AᵀPA - P = -Q`; Hespanha Thm. 8.4 (TFAE) | `MatrixAlgebra/Stability/Discrete/LyapunovEquation.lean`, `LinearSystems/Stability/Discrete/LyapunovLTI.lean` | ✅ done |
 | — | Thm. 8.3(1), (3): marginal stability, instability | — | blocked: Jordan normal form |
@@ -213,7 +213,7 @@ strictly positive system Lie derivative at every nonnegative time. Boundary mean
 represented by Mathlib's `frontier D`; the corresponding field is `hmem_boundary`.
 
 `ContinuousSystem.unstable_of_geometric_chetaev` assumes a globally `C¹` field `f` and
-`s.F t x () = f x`, and concludes `s.Unstable x_eq`. This negates `Stable`, whose radius
+concludes `(autonomousTI f).Unstable x_eq`. This negates `Stable`, whose radius
 may depend on initial time, rather than merely negating `UniformlyStable`. Escape on finite
 segments at time zero contradicts either reading. The time-independent state equation was
 implicit in the original field-based formulation; there is no output restriction, equilibrium
@@ -238,7 +238,7 @@ an independent open region, stronger global regularity, and finite-segment syste
 
 ---
 
-## Infrastructure already in place (autonomous side)
+## Infrastructure already in place (time-invariant side)
 
 - Differentiating along solutions: `Analysis/LieDerivative.lean` (`lieDerivative`, and
   `IsIntegralCurveOn.antitoneOn_of_lieDerivative_nonpos` for classical solutions); along
@@ -466,8 +466,8 @@ accurate and unrelated to the retired `Forward*` stability predicates.
   comparing two solutions directly with `dist_le_of_trajectories_ODE` needs only a Lipschitz
   hypothesis, and yields the invariance with no boundedness assumption at all.
 
-- **Non-autonomous work reuses the comparison-function library** (`Comparison/ClassK.lean`
-  and related files) rather than the autonomous Lyapunov-function structures directly.
+- **Time-varying work reuses the comparison-function library** (`Comparison/ClassK.lean`
+  and related files) rather than the time-invariant Lyapunov-function structures directly.
   Stability notions are characterized via class-K / class-KL bounds, and the main theorems
   in `Continuous/LyapunovTheorems.lean` combine those bounds with the comparison bound for
   absolutely continuous subsolutions of the decay system.

@@ -1300,7 +1300,7 @@ private lemma continuous_gramian_closedLoop {A : ℝ → Matrix (Fin n) (Fin n) 
 `ẋ = (A(t) + B(t)K(t))x` the function `V(t, x) = xᵀW̄_T(t)⁻¹x` satisfies
 `(d/dt)V(t, x(t)) = -‖B(t)ᵀW̄_T(t)⁻¹x(t)‖₂² - ‖B(t + T)ᵀΦ(t, t + T)ᵀW̄_T(t)⁻¹x(t)‖₂² ≤ 0`, and the
 closed loop is uniformly stable: `‖x(t)‖₂ ≤ √(c₂/c₁)‖x(t₀)‖₂` for all `t ≥ t₀`.
-DECISION: trajectories are taken on `[t₀, ∞)` (`ContinuousLTV.IsTrajectoryOn`) for every
+DECISION: trajectories are taken on `[t₀, ∞)` (`ContinuousSystem.IsTrajectoryOn`) for every
 real `t₀`; the derivative is taken within `[t₀, ∞)` (one-sided at `t₀`); "uniformly stable" is
 stated as the displayed bound, the form the theorem gives; `ContinuousSystem.UniformlyStable` is
 `uniformlyStable_gramian_feedback`. -/
@@ -1311,7 +1311,7 @@ private theorem gramian_feedback_ltv (A : ℝ → Matrix (Fin n) (Fin n) ℝ)
     let H : ℝ → Matrix (Fin n) (Fin n) ℝ := fun t => (slidingGramian A B T t)⁻¹
     let K : ℝ → Matrix (Fin m) (Fin n) ℝ := fun t => -((B t)ᵀ * H t)
     ∀ sys : ContinuousLTV (Fin n → ℝ) U Y, (∀ t, sys.A t = (A t + B t * K t).toCLM) →
-    ∀ (t₀ : ℝ) (x : ℝ → Fin n → ℝ), sys.IsTrajectoryOn 0 x (Set.Ici t₀) →
+    ∀ (t₀ : ℝ) (x : ℝ → Fin n → ℝ), (sys.forcedBy 0).IsTrajectoryOn x (Set.Ici t₀) →
       ∀ t, t₀ ≤ t →
         let w₁ := (B t)ᵀ *ᵥ (H t *ᵥ x t)
         let w₂ := (B (t + T))ᵀ *ᵥ ((stateTransitionMatrix A t (t + T))ᵀ *ᵥ (H t *ᵥ x t))
@@ -1635,7 +1635,7 @@ private lemma continuous_weightedGramian_closedLoop {A : ℝ → Matrix (Fin n) 
 /-- Let `A(·)`, `B(·)` be continuous with bounded entries, let `ẋ = A(t)x + B(t)u` be uniformly
 controllable with horizon `T > 0` and constants `c₁`, `c₂` (`IsUniformlyControllable`), and let
 `γ > 0`. With `K_γ(t) = -B(t)ᵀ(W̄_T^{(γ)}(t))⁻¹` (`weightedSlidingGramian`), every solution `x`
-of the closed loop `ẋ = (A(t) + B(t)K_γ(t))x` on `[t₀, ∞)` (`ContinuousLTV.IsTrajectoryOn`), for
+of the closed loop `ẋ = (A(t) + B(t)K_γ(t))x` on `[t₀, ∞)` (`ContinuousSystem.IsTrajectoryOn`), for
 any real `t₀`, satisfies `‖x(t)‖₂ ≤ e^{γT}√(c₂/c₁)e^{-γ(t - t₀)}‖x(t₀)‖₂` for all `t ≥ t₀`. So the
 closed loop is globally exponentially stable (`globallyExponentiallyStable_gramian_feedback`).
 
@@ -1654,7 +1654,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \]
     (\cref{def:weightedSlidingGramian}). Then for every $t_0 \in \mathbb{R}$, every solution
     $x$ of the closed loop $\dot x = \bigl(A(t) + B(t)K_\gamma(t)\bigr)x$ on $[t_0, \infty)$
-    (\cref{def:continuousLTV-isTrajectoryOn}, \cref{def:continuousLTV-stateFeedback}) satisfies
+    (\cref{def:continuousLTV-forcedBy}, \cref{def:continuousLTV-stateFeedback}) satisfies
     \[
     \lVert x(t)\rVert_2 \le e^{\gamma T}\sqrt{c_2/c_1}\;e^{-\gamma(t - t_0)}\lVert x(t_0)\rVert_2
     \qquad\text{for all } t \ge t_0 .
@@ -1687,7 +1687,7 @@ theorem gramian_feedback_rate
       fun t => -((sys.inputMatrix t)ᵀ *
         (weightedSlidingGramian sys.stateMatrix sys.inputMatrix T γ t)⁻¹)
     ∀ (t₀ : ℝ) (x : ℝ → Fin n → ℝ),
-      (sys.stateFeedback fun t => (K t).toCLM).IsTrajectoryOn 0 x (Set.Ici t₀) →
+      ((sys.stateFeedback fun t => (K t).toCLM).forcedBy 0).IsTrajectoryOn x (Set.Ici t₀) →
       ∀ t, t₀ ≤ t → lpNorm ℝ 2 (x t) ≤
         Real.exp (γ * T) * Real.sqrt (c₂ / c₁) * Real.exp (-γ * (t - t₀)) *
           lpNorm ℝ 2 (x t₀) := by
@@ -1711,7 +1711,7 @@ theorem gramian_feedback_rate
   have hAx := continuous_weightedGramian_closedLoop hA hB hAb hBb hT hU hγ.le
   let sysz : ContinuousLTV (Fin n → ℝ) ℝ ℝ :=
     ⟨fun s => (A' s + B s * -((B s)ᵀ * (slidingGramian A' B T s)⁻¹)).toCLM, 0, 0, 0⟩
-  have hz : sysz.IsTrajectoryOn 0 z (Set.Ici t₀) := by
+  have hz : (sysz.forcedBy 0).IsTrajectoryOn z (Set.Ici t₀) := by
     have hec : Continuous e := Real.continuous_exp.comp (continuous_const.mul
       (continuous_id.sub continuous_const))
     refine ContinuousLTV.isTrajectoryOn_of_hasDerivWithinAt Set.ordConnected_Ici
@@ -1785,7 +1785,7 @@ theorem uniformlyStable_gramian_feedback
     (hU : IsUniformlyControllable sys.stateMatrix sys.inputMatrix T c₁ c₂) :
     let K : ℝ → Matrix (Fin m) (Fin n) ℝ := fun t => -((sys.inputMatrix t)ᵀ *
       (slidingGramian sys.stateMatrix sys.inputMatrix T t)⁻¹)
-    (sys.stateFeedback fun t => (K t).toCLM).zeroInput.UniformlyStable 0 := by
+    ((sys.stateFeedback fun t => (K t).toCLM).forcedBy 0).UniformlyStable 0 := by
   intro K
   have hpc : IsPiecewiseContinuousOn (Set.Ici 0) (sys.stateFeedback fun t => (K t).toCLM).A := by
     rw [funext (sys.stateFeedback_A_eq_toCLM K)]
@@ -1834,7 +1834,7 @@ theorem globallyExponentiallyStable_gramian_feedback
     (hU : IsUniformlyControllable sys.stateMatrix sys.inputMatrix T c₁ c₂) (γ : ℝ) (hγ : 0 < γ) :
     let K : ℝ → Matrix (Fin m) (Fin n) ℝ := fun t => -((sys.inputMatrix t)ᵀ *
       (weightedSlidingGramian sys.stateMatrix sys.inputMatrix T γ t)⁻¹)
-    (sys.stateFeedback fun t => (K t).toCLM).zeroInput.GloballyExponentiallyStable 0 := by
+    ((sys.stateFeedback fun t => (K t).toCLM).forcedBy 0).GloballyExponentiallyStable 0 := by
   intro K
   have hpc : IsPiecewiseContinuousOn (Set.Ici 0) (sys.stateFeedback fun t => (K t).toCLM).A := by
     rw [funext (sys.stateFeedback_A_eq_toCLM K)]
@@ -2284,7 +2284,7 @@ indices count from `0`, so the book's `kᵢ`, `α_{i-1}`, `β_{i-1}` are `k (i-1
 
 -- Output feedback gives the closed loop ẋ = (A + BKC)x + Bv
 /-- Under the static output feedback `u = Ky + v`, `y = Cx`, a signal `x` solves `ẋ = Ax + Bu`
-iff it solves the closed loop `ẋ = (A + BKC)x + Bv` (`ContinuousLTI.IsTrajectory`, for all time),
+iff it solves the closed loop `ẋ = (A + BKC)x + Bv` (`ContinuousSystem.IsTrajectory`, for all time),
 whatever the external input `v`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
@@ -2295,7 +2295,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
   (statement := /-- Let $A \in \mathbb{R}^{n\times n}$, $B \in \mathbb{R}^{n\times m}$,
     $C \in \mathbb{R}^{p\times n}$, $K \in \mathbb{R}^{m\times p}$,
     $v : \mathbb{R} \to \mathbb{R}^m$ and $x : \mathbb{R} \to \mathbb{R}^n$. Then $x$ is a
-    trajectory for all time (\cref{def:continuousLTV-isTrajectory}) of $\dot x = Ax + Bu$
+    trajectory for all time (\cref{def:continuousLTV-forcedBy}) of $\dot x = Ax + Bu$
     (\cref{def:continuousLTI-toContinuousSystem}) under the linear static output feedback
     $u(t) = Ky(t) + v(t)$, $y(t) = Cx(t)$, if and only if it is one of the closed loop
     \[
@@ -2310,8 +2310,8 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     along $x$ (\cref{lem:continuousSystem-isTrajectoryOn-congr-vectorField}). -/)]
 theorem isTrajectory_outputFeedback_iff (sys : ContinuousLTI (Fin n) (Fin m) Y ℝ)
     (K : Matrix (Fin m) Y ℝ) (v : ℝ → Fin m → ℝ) (x : ℝ → Fin n → ℝ) :
-    sys.IsTrajectory (fun t => K *ᵥ (sys.C *ᵥ x t) + v t) x ↔
-      (sys.stateFeedback (K * sys.C)).IsTrajectory v x := by
+    (sys.forcedBy fun t => K *ᵥ (sys.C *ᵥ x t) + v t).IsTrajectory x ↔
+      ((sys.stateFeedback (K * sys.C)).forcedBy v).IsTrajectory x := by
   simp only [Matrix.mulVec_mulVec]
   exact ContinuousLTI.isTrajectoryOn_stateFeedback_iff.symm
 
@@ -2652,7 +2652,7 @@ theorem ccf_conversion_mul_eq_ccfB (A : Matrix (Fin n) (Fin n) ℝ) (b : Matrix 
 -- Conversion to canonical form: solutions correspond
 /-- In the setting of `ccf_conversion_isUnit_det`, the change of state `z = Px` turns
 `ẋ = Ax + bu` into the controllable canonical form `ż = A_cz + e_nu`: for every input `u`, `x`
-solves the first equation for all time (`ContinuousLTI.IsTrajectory`) iff `Px` solves the second,
+solves the first equation for all time (`ContinuousSystem.IsTrajectory`) iff `Px` solves the second,
 with `A_c` the companion matrix of the coefficients of `χ_A`.
 
 Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Filter*
@@ -2670,7 +2670,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \[
     \dot x = Ax + bu \quad\Longleftrightarrow\quad \dot z = A_cz + e_nu, \qquad z(t) = Px(t),
     \]
-    each read as a trajectory for all time (\cref{def:continuousLTV-isTrajectory}), with $e_n$ as
+    each read as a trajectory for all time (\cref{def:continuousLTV-forcedBy}), with $e_n$ as
     in \cref{def:ccfB}.
 
     Pappas, \emph{Linear Systems Theory: From Linear Algebra to the Kalman Filter} (1st ed.),
@@ -2688,7 +2688,7 @@ theorem ccf_conversion_isTrajectory_iff {sys sys' : ContinuousLTI (Fin n) (Fin 1
     let p : Matrix (Fin 1) (Fin n) ℝ := (ccfB 1).transpose * 𝒞⁻¹
     let P : Matrix (Fin n) (Fin n) ℝ := Matrix.of fun i j => (p * sys.A ^ (i : ℕ)) 0 j
     ∀ (u : ℝ → Fin 1 → ℝ) (x : ℝ → Fin n → ℝ),
-      sys.IsTrajectory u x ↔ sys'.IsTrajectory u (fun t => P *ᵥ x t) := by
+      (sys.forcedBy u).IsTrajectory x ↔ (sys'.forcedBy u).IsTrajectory (fun t => P *ᵥ x t) := by
   intro 𝒞 p P u x
   obtain ⟨hP, hPAP, hPb⟩ := ccf_conversion sys.A sys.B hc
   rw [← hPAP] at hA'
@@ -3172,7 +3172,7 @@ theorem hasDerivAt_slidingGramian_of_continuous (A : ℝ → Matrix (Fin n) (Fin
 /-- Let `A(·)`, `B(·)` be continuous with bounded entries, let `ẋ = A(t)x + B(t)u` be uniformly
 controllable with horizon `T > 0` and constants `c₁`, `c₂` (`IsUniformlyControllable`), and let
 `K(t) = -B(t)ᵀH(t)` with `H(t) = W̄_T(t)⁻¹` (`slidingGramian`). Along every solution `x` of the
-closed loop `ẋ = (A(t) + B(t)K(t))x` on `[t₀, ∞)` (`ContinuousLTV.IsTrajectoryOn`), for every
+closed loop `ẋ = (A(t) + B(t)K(t))x` on `[t₀, ∞)` (`ContinuousSystem.IsTrajectoryOn`), for every
 `t ≥ t₀`, `V(s) = x(s)ᵀH(s)x(s)` has the derivative within `[t₀, ∞)`
 `-‖B(t)ᵀH(t)x(t)‖² - ‖B(t + T)ᵀΦ(t, t + T)ᵀH(t)x(t)‖²` at `t`.
 
@@ -3193,7 +3193,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \]
     Let $t_0 \in \mathbb{R}$ and let $x$ be a solution of the closed loop
     $\dot x = \bigl(A(t) + B(t)K(t)\bigr)x$ on $[t_0, \infty)$
-    (\cref{def:continuousLTV-isTrajectoryOn}).
+    (\cref{def:continuousLTV-forcedBy}).
     Then for every $t \ge t_0$ the function $V(s) = x(s)^{\mathsf{T}} H(s)x(s)$ is
     differentiable at $t$ within $[t_0, \infty)$, with
     \[
@@ -3226,7 +3226,7 @@ theorem hasDerivWithinAt_quadForm_inv_slidingGramian
       (slidingGramian sys.stateMatrix sys.inputMatrix T t)⁻¹
     let K : ℝ → Matrix (Fin m) (Fin n) ℝ := fun t => -((sys.inputMatrix t)ᵀ * H t)
     ∀ (t₀ : ℝ) (x : ℝ → Fin n → ℝ),
-      (sys.stateFeedback fun t => (K t).toCLM).IsTrajectoryOn 0 x (Set.Ici t₀) →
+      ((sys.stateFeedback fun t => (K t).toCLM).forcedBy 0).IsTrajectoryOn x (Set.Ici t₀) →
       ∀ t, t₀ ≤ t →
         let w₁ := (sys.inputMatrix t)ᵀ *ᵥ (H t *ᵥ x t)
         let w₂ := (sys.inputMatrix (t + T))ᵀ *ᵥ ((sys.transitionMatrix t (t + T))ᵀ *ᵥ (H t *ᵥ x t))
@@ -3241,7 +3241,7 @@ theorem hasDerivWithinAt_quadForm_inv_slidingGramian
 /-- Let `A(·)`, `B(·)` be continuous with bounded entries, let `ẋ = A(t)x + B(t)u` be uniformly
 controllable with horizon `T > 0` and constants `c₁`, `c₂` (`IsUniformlyControllable`), and let
 `K(t) = -B(t)ᵀW̄_T(t)⁻¹` (`slidingGramian`). Every solution `x` of the closed loop
-`ẋ = (A(t) + B(t)K(t))x` on `[t₀, ∞)` (`ContinuousLTV.IsTrajectoryOn`), for any real `t₀`,
+`ẋ = (A(t) + B(t)K(t))x` on `[t₀, ∞)` (`ContinuousSystem.IsTrajectoryOn`), for any real `t₀`,
 satisfies `‖x(t)‖₂ ≤ √(c₂/c₁)‖x(t₀)‖₂` for all `t ≥ t₀`. So the closed loop is uniformly stable
 (`uniformlyStable_gramian_feedback`).
 
@@ -3258,7 +3258,7 @@ Reference: Pappas, *Linear Systems Theory: From Linear Algebra to the Kalman Fil
     \]
     (\cref{def:slidingGramian}). Then for every $t_0 \in \mathbb{R}$, every solution $x$ of the
     closed loop $\dot x = \bigl(A(t) + B(t)K(t)\bigr)x$ on $[t_0, \infty)$
-    (\cref{def:continuousLTV-isTrajectoryOn}, \cref{def:continuousLTV-stateFeedback}) satisfies
+    (\cref{def:continuousLTV-forcedBy}, \cref{def:continuousLTV-stateFeedback}) satisfies
     \[
     \lVert x(t)\rVert_2 \le \sqrt{c_2/c_1}\,\lVert x(t_0)\rVert_2 \qquad
     \text{for all } t \ge t_0 .
@@ -3283,7 +3283,7 @@ theorem lpNorm_two_ltvSolution_le_of_isUniformlyControllable
     let K : ℝ → Matrix (Fin m) (Fin n) ℝ := fun t =>
       -((sys.inputMatrix t)ᵀ * (slidingGramian sys.stateMatrix sys.inputMatrix T t)⁻¹)
     ∀ (t₀ : ℝ) (x : ℝ → Fin n → ℝ),
-      (sys.stateFeedback fun t => (K t).toCLM).IsTrajectoryOn 0 x (Set.Ici t₀) →
+      ((sys.stateFeedback fun t => (K t).toCLM).forcedBy 0).IsTrajectoryOn x (Set.Ici t₀) →
       ∀ t, t₀ ≤ t →
         lpNorm ℝ 2 (x t) ≤ Real.sqrt (c₂ / c₁) * lpNorm ℝ 2 (x t₀) := by
   intro K t₀ x hx t ht

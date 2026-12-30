@@ -917,11 +917,10 @@ omit [DecidableEq ι] in
 theorem stable_flow_of_oneSidedLipschitz_le_zero (N : VectorNorm ℝ (ι → ℝ))
     {f : (ι → ℝ) → ι → ℝ} {xe : ι → ℝ} (hosL : N.oneSidedLipschitz univ f ≤ 0)
     (hfix : f xe = 0) :
-        (ContinuousSystem.timeInvariant (fun z _ => f z) fun _ _ => ()).Stable xe := by
+        (ContinuousSystem.autonomousTI f).Stable xe := by
   obtain ⟨k, hk, h⟩ :=
     ContinuousSystem.globallyExponentiallyStableWithRateOn_of_vectorNorm_oneSidedLipschitz_le
-      (s := ContinuousSystem.timeInvariant (fun z _ => f z)
-          fun _ _ => ()) (F := f) (c := 0) (fun _ _ => rfl) (by rwa [neg_zero, EReal.coe_zero])
+      (F := f) (c := 0) (by rwa [neg_zero, EReal.coe_zero])
       (fun _ _ _ _ _ _ _ => mem_univ _) (mem_univ xe) hfix
   intro ε hε t₀ ht₀
   refine ⟨ε / k, div_pos hε hk, fun t₁ x hx _ hx0 t ht => ?_⟩
@@ -2232,7 +2231,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
     the
     equilibrium is globally exponentially stable
     (\cref{def:continuousSystem-globallyExponentiallyStable},
-    \cref{def:continuousSystem-timeInvariant}).
+    \cref{def:continuousSystem-autonomousTI}).
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
     Corollary~10.8 (iii). -/)
@@ -2241,8 +2240,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
 theorem globallyExponentiallyStable_hopfieldField_of_metzlerMajorant {A : Matrix ι ι ℝ}
     (hα : (metzlerMajorant A).spectralAbscissa < 1) {φ : ι → ℝ → ℝ}
     (hφ : ∀ i, SlopeRestricted 0 1 (φ i)) {u xe : ι → ℝ} (hxe : hopfieldField 1 A φ u xe = 0) :
-    (ContinuousSystem.timeInvariant (fun z _ => hopfieldField 1 A φ u z)
-        fun _ _ => ()).GloballyExponentiallyStable xe := by
+    (ContinuousSystem.autonomousTI (hopfieldField 1 A φ u)).GloballyExponentiallyStable xe := by
   have hc : 0 < (1 - max 0 (metzlerMajorant A).spectralAbscissa) / 2 := by
     have := max_lt one_pos hα
     linarith
@@ -2251,7 +2249,7 @@ theorem globallyExponentiallyStable_hopfieldField_of_metzlerMajorant {A : Matrix
   open ContinuousSystem in
   exact globallyExponentiallyStableOn_iff_exists_globallyExponentiallyStableWithRateOn.2
     ⟨_, hc, globallyExponentiallyStableWithRateOn_of_vectorNorm_oneSidedLipschitz_le
-      (fun _ _ => rfl) (h φ hφ u) (fun _ _ _ _ _ _ _ => mem_univ _) (mem_univ _) hxe⟩
+      (h φ hφ u) (fun _ _ _ _ _ _ _ => mem_univ _) (mem_univ _) hxe⟩
 
 /-- **Unique equilibrium, firing-rate model**: for `C = I`, `(0, 1)` slope-restricted activations
 and
@@ -2295,7 +2293,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
     the
     equilibrium is globally exponentially stable
     (\cref{def:continuousSystem-globallyExponentiallyStable},
-    \cref{def:continuousSystem-timeInvariant}).
+    \cref{def:continuousSystem-autonomousTI}).
 
     Reference: Bullo, \emph{Contraction Theory for Dynamical Systems} (ed.~2),
     Corollary~10.8 (iii). -/)
@@ -2304,8 +2302,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Corollary 
 theorem globallyExponentiallyStable_firingRateField_of_metzlerMajorant {A : Matrix ι ι ℝ}
     (hα : (metzlerMajorant A).spectralAbscissa < 1) {φ : ι → ℝ → ℝ}
     (hφ : ∀ i, SlopeRestricted 0 1 (φ i)) {u xe : ι → ℝ} (hxe : firingRateField 1 A φ u xe = 0) :
-    (ContinuousSystem.timeInvariant (fun z _ => firingRateField 1 A φ u z)
-        fun _ _ => ()).GloballyExponentiallyStable xe := by
+    (ContinuousSystem.autonomousTI (firingRateField 1 A φ u)).GloballyExponentiallyStable xe := by
   have hc : 0 < (1 - max 0 (metzlerMajorant A).spectralAbscissa) / 2 := by
     have := max_lt one_pos hα
     linarith
@@ -2314,7 +2311,7 @@ theorem globallyExponentiallyStable_firingRateField_of_metzlerMajorant {A : Matr
   open ContinuousSystem in
   exact globallyExponentiallyStableOn_iff_exists_globallyExponentiallyStableWithRateOn.2
     ⟨_, hc, globallyExponentiallyStableWithRateOn_of_vectorNorm_oneSidedLipschitz_le
-      (fun _ _ => rfl) (h φ hφ u) (fun _ _ _ _ _ _ _ => mem_univ _) (mem_univ _) hxe⟩
+      (h φ hφ u) (fun _ _ _ _ _ _ _ => mem_univ _) (mem_univ _) hxe⟩
 
 /-! ### A reducible majorant -/
 
@@ -3162,13 +3159,12 @@ theorem globallyExponentiallyStable_decisionFiringRateField {A : Matrix ι ι �
     (hA : A.IsIrreducible) (hn : 1 < Fintype.card ι)
         {φ : ι → ℝ → ℝ} (hφ : ∀ i, SlopeRestricted 0 1 (φ i))
     (hφ0 : ∀ i, φ i 0 = 0) {ν : ℝ} (hν₀ : 0 ≤ ν) (hν : ν < 1) :
-    (ContinuousSystem.timeInvariant (fun z _ => decisionFiringRateField A φ ν z)
-        fun _ _ => ()).GloballyExponentiallyStable 0 := by
+    (ContinuousSystem.autonomousTI
+      (decisionFiringRateField A φ ν)).GloballyExponentiallyStable 0 := by
   open ContinuousSystem in
   exact globallyExponentiallyStableOn_iff_exists_globallyExponentiallyStableWithRateOn.2
     ⟨_, decision_rate_pos hA hn hν,
       globallyExponentiallyStableWithRateOn_of_vectorNorm_oneSidedLipschitz_le
-      (fun _ _ => rfl)
       (oneSidedLipschitz_decisionFiringRateField_le_of_isNonnegative hA.nonneg hφ hν₀ hν.le)
       (fun _ _ _ _ _ _ _ => mem_univ _) (mem_univ _) (decisionFiringRateField_zero hφ0 ν)⟩
 
@@ -3193,13 +3189,12 @@ theorem globallyExponentiallyStable_decisionHopfieldField {A : Matrix ι ι ℝ}
     {v : ι → ℝ} (hv : ∀ i, 0 < v i) (hvL : v ᵥ* (diagonal (A *ᵥ 1) - A) = 0)
     {φ : ι → ℝ → ℝ} (hφ : ∀ i, SlopeRestricted 0 1 (φ i))
     (hφ0 : ∀ i, φ i 0 = 0) {ν : ℝ} (hν₀ : 0 ≤ ν) (hν : ν < 1) :
-    (ContinuousSystem.timeInvariant (fun z _ => decisionHopfieldField A φ ν z)
-        fun _ _ => ()).GloballyExponentiallyStable 0 := by
+    (ContinuousSystem.autonomousTI
+      (decisionHopfieldField A φ ν)).GloballyExponentiallyStable 0 := by
   open ContinuousSystem in
   exact globallyExponentiallyStableOn_iff_exists_globallyExponentiallyStableWithRateOn.2
     ⟨_, decision_rate_pos hA hn hν,
       globallyExponentiallyStableWithRateOn_of_vectorNorm_oneSidedLipschitz_le
-      (fun _ _ => rfl)
       (oneSidedLipschitz_decisionHopfieldField_le_of_isNonnegative hA.nonneg hv hvL hφ hν₀ hν.le)
       (fun _ _ _ _ _ _ _ => mem_univ _) (mem_univ _) (decisionHopfieldField_zero hφ0 ν)⟩
 
@@ -3243,8 +3238,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
 theorem stable_decisionFiringRateField_one {A : Matrix ι ι ℝ} (hA : A.IsIrreducible)
         {φ : ι → ℝ → ℝ} (hφ : ∀ i, SlopeRestricted 0 1 (φ i))
     (hφ0 : ∀ i, φ i 0 = 0) :
-    (ContinuousSystem.timeInvariant (fun z _ => decisionFiringRateField A φ 1 z)
-        fun _ _ => ()).Stable 0 := by
+    (ContinuousSystem.autonomousTI (decisionFiringRateField A φ 1)).Stable 0 := by
   exact stable_flow_of_oneSidedLipschitz_le_zero _
     (oneSidedLipschitz_decisionFiringRateField_one_le hA hφ)
     (decisionFiringRateField_zero hφ0 1)
@@ -3291,8 +3285,7 @@ theorem stable_decisionHopfieldField_one {A : Matrix ι ι ℝ} (hA : A.IsIrredu
     {v : ι → ℝ} (hv : ∀ i, 0 < v i) (hvL : v ᵥ* (diagonal (A *ᵥ 1) - A) = 0)
     {φ : ι → ℝ → ℝ} (hφ : ∀ i, SlopeRestricted 0 1 (φ i))
     (hφ0 : ∀ i, φ i 0 = 0) :
-    (ContinuousSystem.timeInvariant (fun z _ => decisionHopfieldField A φ 1 z)
-        fun _ _ => ()).Stable 0 := by
+    (ContinuousSystem.autonomousTI (decisionHopfieldField A φ 1)).Stable 0 := by
   exact stable_flow_of_oneSidedLipschitz_le_zero _
     (oneSidedLipschitz_decisionHopfieldField_one_le hA hv hvL hφ)
     (decisionHopfieldField_zero hφ0 1)
@@ -3333,12 +3326,11 @@ omit [DecidableEq ι] in
   (proof := /-- Global existence for globally Lipschitz vector fields. -/)]
 theorem isForwardCompleteOn_flow_of_lipschitzWith {f : (ι → ℝ) → ι → ℝ} {K : ℝ≥0}
     (hf : LipschitzWith K f) (t₀ : ℝ) :
-    (ContinuousSystem.timeInvariant (fun z _ => f z)
-        fun _ _ => ()).IsForwardCompleteOn (fun _ => ()) t₀ univ := by
-  refine ContinuousSystem.isForwardComplete_of_lipschitz
-      (s := ContinuousSystem.timeInvariant (fun z _ => f z) fun _ _ => ()) (u := fun _ => ())
-    (K := K) ?_ (fun _ => hf) t₀
-  exact hf.continuous.comp continuous_snd
+    (ContinuousSystem.autonomousTI f).IsForwardCompleteOn t₀ univ := by
+  exact ContinuousSystem.isForwardComplete_of_lipschitz
+    (s := ContinuousSystem.autonomousTI f) (K := K)
+    (ContinuousSystem.continuous_uncurry_vectorField_of_autonomousTI hf.continuous)
+    (fun _ => by rw [ContinuousSystem.vectorField_autonomousTI]; exact hf) t₀
 
 omit [DecidableEq ι] in
 /-- Analytic flows that are nonexpansive in a polyhedral norm and have an equilibrium: every
@@ -3356,18 +3348,16 @@ theorem exists_tendsto_equilibrium_flow {N : VectorNorm ℝ (ι → ℝ)} (hN : 
     {f : (ι → ℝ) → ι → ℝ} (hfa : AnalyticOnNhd ℝ f univ)
     (hosL : N.oneSidedLipschitz univ f ≤ 0)
     (hcomplete :
-        (ContinuousSystem.timeInvariant (fun z _ => f z)
-          fun _ _ => ()).IsForwardCompleteOn (fun _ => ()) 0 univ) (hE : ∃ xe, f xe = 0)
+        (ContinuousSystem.autonomousTI f).IsForwardCompleteOn 0 univ) (hE : ∃ xe, f xe = 0)
     {t₀ : ℝ} {x : ℝ → ι → ℝ} (hx :
-        (ContinuousSystem.timeInvariant (fun z _ => f z)
-          fun _ _ => ()).IsTrajectoryOn (fun _ => ()) x (Ici t₀)) :
+        (ContinuousSystem.autonomousTI f).IsTrajectoryOn x (Ici t₀)) :
     ∃ xe, f xe = 0 ∧ Filter.Tendsto x Filter.atTop (nhds xe) := by
   let e := WithVectorNorm.continuousLinearEquiv N
-  let s' : ContinuousSystem (WithVectorNorm N) Unit Unit :=
-    ContinuousSystem.timeInvariant (fun z _ => WithVectorNorm.of N (f z.vec)) fun _ _ => ()
+  let s' : ContinuousSystem (WithVectorNorm N) Unit :=
+    ContinuousSystem.autonomousTI fun z => WithVectorNorm.of N (f z.vec)
   have hF' : ∀ t z v, (s'.F t z v).vec =
-      (ContinuousSystem.timeInvariant (fun z _ => f z)
-        fun _ _ => ()).F t z.vec v := fun _ _ _ => rfl
+      (ContinuousSystem.autonomousTI f).F t z.vec v := fun _ _ _ => by
+    simp only [s', ContinuousSystem.autonomousTI_F]
   have huniv : (univ : Set (WithVectorNorm N)) = WithVectorNorm.of N '' univ :=
     (image_univ_of_surjective fun z => ⟨z.vec, rfl⟩).symm
   have hvec : Continuous fun z : WithVectorNorm N => z.vec :=
@@ -3378,9 +3368,9 @@ theorem exists_tendsto_equilibrium_flow {N : VectorNorm ℝ (ι → ℝ)} (hN : 
         ((e.symm : WithVectorNorm N →L[ℝ] ι → ℝ).analyticAt z))
   obtain ⟨xe, hxe⟩ := hE
   obtain ⟨xinf, ⟨-, hxinf⟩, hlim⟩ :=
-    ContinuousSystem.IsTrajectoryOn.exists_tendsto_equilibrium_of_isPolyhedral (s := s')
+    ContinuousSystem.IsTrajectoryOn.exists_tendsto_equilibrium_of_isPolyhedral
       (F := fun z => WithVectorNorm.of N (f z.vec)) (C := univ) (t₀ := t₀) hN
-      (fun _ _ => rfl) hFa (by rwa [← VectorNorm.oneSidedLipschitz_univ]) isClosed_univ
+      hFa (by rwa [← VectorNorm.oneSidedLipschitz_univ]) isClosed_univ
       (fun _ _ _ _ _ _ _ => mem_univ _) (by rw [huniv]; exact
         (ContinuousSystem.isForwardCompleteOn_withVectorNorm_iff hF').2 hcomplete)
       ⟨WithVectorNorm.of N xe, mem_univ _, by simp [hxe]⟩
@@ -3395,26 +3385,24 @@ omit [DecidableEq ι] in
   (title := "Stability under a linear change of coordinates")
   (latexEnv := "lemma")
   (statement := /-- Let $e : \mathbb{R}^n \to E$ be a continuous linear isomorphism onto a
-    complete normed space and let the system $s$ on $E$ have vector field
-    $z \mapsto e(f(e^{-1} z))$. If $x_e$ is stable for $\dot x = f(x)$, then $e(x_e)$ is stable
-    for $s$. -/)
-  (proof := /-- Trajectories of $s$ map to trajectories of $\dot x = f(x)$ under $e^{-1}$;
-    rescale $\delta$ and $\varepsilon$ by the operator norms of $e^{-1}$ and $e$. -/)]
-theorem stable_of_stable_flow {E Y : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    [CompleteSpace E] {s : ContinuousSystem E Unit Y} (e : (ι → ℝ) ≃L[ℝ] E)
-    {f : (ι → ℝ) → ι → ℝ} (hF : ∀ t z, s.F t z () = e (f (e.symm z))) {xe : ι → ℝ}
-    (h :
-        (ContinuousSystem.timeInvariant (fun z _ => f z)
-          fun _ _ => ()).Stable xe) : s.Stable (e xe) := by
+    complete normed space. If $x_e$ is stable for $\dot x = f(x)$, then $e(x_e)$ is stable
+    for the system $\dot z = e(f(e^{-1} z))$ on $E$
+    (\cref{def:continuousSystem-autonomousTI}). -/)
+  (proof := /-- Trajectories of $\dot z = e(f(e^{-1} z))$ map to trajectories of
+    $\dot x = f(x)$ under $e^{-1}$; rescale $\delta$ and $\varepsilon$ by the operator norms of
+    $e^{-1}$ and $e$. -/)]
+theorem stable_of_stable_flow {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [CompleteSpace E] (e : (ι → ℝ) ≃L[ℝ] E) {f : (ι → ℝ) → ι → ℝ} {xe : ι → ℝ}
+    (h : (ContinuousSystem.autonomousTI f).Stable xe) :
+    (ContinuousSystem.autonomousTI fun z => e (f (e.symm z))).Stable (e xe) := by
   set a := ‖(e : (ι → ℝ) →L[ℝ] E)‖
   set b := ‖(e.symm : E →L[ℝ] ι → ℝ)‖
   intro ε hε t₀ ht₀
   obtain ⟨δ, hδ, hδε⟩ := h (ε / (a + 1)) (by positivity) t₀ ht₀
   refine ⟨δ / (b + 1), by positivity, fun t₁ y hy _ hy0 t ht => ?_⟩
   have hx :
-      (ContinuousSystem.timeInvariant (fun z _ => f z)
-        fun _ _ => ()).IsTrajectoryOn (fun _ => ()) (fun t => 0 + e.symm (y t)) (Icc t₀ t₁) :=
-    hy.semiconj (e.symm : E →L[ℝ] ι → ℝ) 0 fun t z => by simp [ContinuousSystem.timeInvariant, hF]
+      (ContinuousSystem.autonomousTI f).IsTrajectoryOn (fun t => 0 + e.symm (y t)) (Icc t₀ t₁) :=
+    hy.semiconj (e.symm : E →L[ℝ] ι → ℝ) 0 fun t z => by simp
   have hx0 : ‖(0 + e.symm (y t₀)) - xe‖ < δ := by
     have h1 : ‖(0 + e.symm (y t₀)) - xe‖ ≤ b * ‖y t₀ - e xe‖ := by
       have := (e.symm : E →L[ℝ] ι → ℝ).le_opNorm (y t₀ - e xe)
@@ -3449,7 +3437,7 @@ theorem unstable_flow_of_spectralAbscissa_pos {f : (ι → ℝ) → ι → ℝ} 
     {xe : ι → ℝ} (hfix : f xe = 0) {M : Matrix ι ι ℝ}
     (hD : HasFDerivAt f (LinearMap.toContinuousLinearMap (toLin' M)) xe)
     (hM : 0 < M.spectralAbscissa) :
-        (ContinuousSystem.timeInvariant (fun z _ => f z) fun _ _ => ()).Unstable xe := by
+        (ContinuousSystem.autonomousTI f).Unstable xe := by
   have : Nonempty ι := by
     by_contra h
     have := not_nonempty_iff.1 h
@@ -3468,8 +3456,6 @@ theorem unstable_flow_of_spectralAbscissa_pos {f : (ι → ℝ) → ι → ℝ} 
     ext k
     simp [he, Function.comp_def]
   let g : EuclideanSpace ℝ (Fin n) → EuclideanSpace ℝ (Fin n) := fun z => e (f (e.symm z))
-  let s' : ContinuousSystem (EuclideanSpace ℝ (Fin n)) Unit Unit :=
-    ContinuousSystem.autonomous (fun _ => g) fun _ _ => ()
   let ME : Matrix (Fin n) (Fin n) ℝ := M.submatrix eqv.symm eqv.symm
   have hg : ContDiff ℝ 1 g := e.contDiff.comp (hf.comp e.symm.contDiff)
   have hJ : fderiv ℝ g (e xe) = toEuclideanCLM (n := Fin n) (𝕜 := ℝ) ME := by
@@ -3483,9 +3469,9 @@ theorem unstable_flow_of_spectralAbscissa_pos {f : (ι → ℝ) → ι → ℝ} 
       ofLp_toEuclideanCLM, ME, submatrix_mulVec_equiv, hes, Equiv.symm_symm,
       LinearMap.coe_toContinuousLinearMap', toLin'_apply]
   intro hst
-  refine unstable_of_exists_complex_eigenvalue_re_pos (s := s') (f := g) (fun _ _ => rfl) ME hg
+  refine unstable_of_exists_complex_eigenvalue_re_pos (f := g) ME hg
     (by simp [g, hfix]) hJ ⟨μ, w ∘ eqv.symm, ?_, ?_, by rw [hμre]; exact hM⟩
-    (by simpa using stable_of_stable_flow e (s := s') (fun _ _ => rfl) hst)
+    (stable_of_stable_flow e (f := f) hst)
   · intro h0
     apply hw
     funext i
@@ -3505,8 +3491,8 @@ theorem unstable_flow_of_spectralAbscissa_pos {f : (ι → ℝ) → ι → ℝ} 
   (proof := /-- The vector field is globally Lipschitz. -/)]
 theorem isForwardCompleteOn_flow_decisionFiringRateField_one {A : Matrix ι ι ℝ}
     {φ : ι → ℝ → ℝ} (hφ : ∀ i, SlopeRestricted 0 1 (φ i)) (t₀ : ℝ) :
-    (ContinuousSystem.timeInvariant (fun z _ => decisionFiringRateField A φ 1 z)
-        fun _ _ => ()).IsForwardCompleteOn (fun _ => ()) t₀ univ := by
+    (ContinuousSystem.autonomousTI
+      (decisionFiringRateField A φ 1)).IsForwardCompleteOn t₀ univ := by
   set L₁ := -LinearMap.toContinuousLinearMap (toLin' (diagonal (A *ᵥ 1)))
   set L₂ := LinearMap.toContinuousLinearMap (toLin' A)
   have hψL : ∀ i, LipschitzWith 1 (fun y => 1 * φ i y) := fun i => by
@@ -3525,8 +3511,7 @@ theorem isForwardCompleteOn_flow_decisionFiringRateField_one {A : Matrix ι ι �
   (proof := /-- The vector field is globally Lipschitz. -/)]
 theorem isForwardCompleteOn_flow_decisionHopfieldField_one {A : Matrix ι ι ℝ}
     {φ : ι → ℝ → ℝ} (hφ : ∀ i, SlopeRestricted 0 1 (φ i)) (t₀ : ℝ) :
-    (ContinuousSystem.timeInvariant (fun z _ => decisionHopfieldField A φ 1 z)
-        fun _ _ => ()).IsForwardCompleteOn (fun _ => ()) t₀ univ := by
+    (ContinuousSystem.autonomousTI (decisionHopfieldField A φ 1)).IsForwardCompleteOn t₀ univ := by
   set L₁ := -LinearMap.toContinuousLinearMap (toLin' (diagonal (A *ᵥ 1)))
   set L₂ := LinearMap.toContinuousLinearMap (toLin' A)
   have hψL : ∀ i, LipschitzWith 1 (fun y => 1 * φ i y) := fun i => by
@@ -3558,8 +3543,7 @@ theorem tendsto_equilibrium_decisionFiringRateField_one {A : Matrix ι ι ℝ} (
     {φ : ι → ℝ → ℝ} (hφ : ∀ i, SlopeRestricted 0 1 (φ i)) (hφ0 : ∀ i, φ i 0 = 0)
     (hφa : ∀ i, AnalyticOnNhd ℝ (φ i) univ) {t₀ : ℝ} {x : ℝ → ι → ℝ}
     (hx :
-        (ContinuousSystem.timeInvariant (fun z _ => decisionFiringRateField A φ 1 z)
-          fun _ _ => ()).IsTrajectoryOn (fun _ => ()) x (Ici t₀)) :
+        (ContinuousSystem.autonomousTI (decisionFiringRateField A φ 1)).IsTrajectoryOn x (Ici t₀)) :
     ∃ xe, decisionFiringRateField A φ 1 xe = 0 ∧ Filter.Tendsto x Filter.atTop (nhds xe) := by
   set L₁ := -LinearMap.toContinuousLinearMap (toLin' (diagonal (A *ᵥ 1)))
   set L₂ := LinearMap.toContinuousLinearMap (toLin' A)
@@ -3598,8 +3582,7 @@ theorem tendsto_equilibrium_decisionHopfieldField_one {A : Matrix ι ι ℝ} (hA
     {φ : ι → ℝ → ℝ} (hφ : ∀ i, SlopeRestricted 0 1 (φ i)) (hφ0 : ∀ i, φ i 0 = 0)
     (hφa : ∀ i, AnalyticOnNhd ℝ (φ i) univ) {t₀ : ℝ} {x : ℝ → ι → ℝ}
     (hx :
-        (ContinuousSystem.timeInvariant (fun z _ => decisionHopfieldField A φ 1 z)
-          fun _ _ => ()).IsTrajectoryOn (fun _ => ()) x (Ici t₀)) :
+        (ContinuousSystem.autonomousTI (decisionHopfieldField A φ 1)).IsTrajectoryOn x (Ici t₀)) :
     ∃ xe, decisionHopfieldField A φ 1 xe = 0 ∧ Filter.Tendsto x Filter.atTop (nhds xe) := by
   set L₁ := -LinearMap.toContinuousLinearMap (toLin' (diagonal (A *ᵥ 1)))
   set L₂ := LinearMap.toContinuousLinearMap (toLin' A)
@@ -3685,8 +3668,8 @@ theorem globallyAsymptoticallyStable_decisionFiringRateField_one {A : Matrix ι 
     (hA : A.IsIrreducible) (hn : 1 < Fintype.card ι)
     {φ : ι → ℝ → ℝ} (hφ : ∀ i, SlopeRestricted 0 1 (φ i)) (hφ0 : ∀ i, φ i 0 = 0)
     (hφa : ∀ i, AnalyticOnNhd ℝ (φ i) univ) (hlt : ∀ i s, s ≠ 0 → |φ i s| < |s|) :
-    (ContinuousSystem.timeInvariant (fun z _ => decisionFiringRateField A φ 1 z)
-        fun _ _ => ()).GloballyAsymptoticallyStable 0 := by
+    (ContinuousSystem.autonomousTI
+      (decisionFiringRateField A φ 1)).GloballyAsymptoticallyStable 0 := by
   refine ⟨stable_flow_of_oneSidedLipschitz_le_zero _ (by simpa using
       oneSidedLipschitz_decisionFiringRateField_le_of_isNonnegative hA.nonneg hφ zero_le_one le_rfl)
       (decisionFiringRateField_zero hφ0 1),
@@ -3776,8 +3759,8 @@ theorem globallyAsymptoticallyStable_decisionHopfieldField_one {A : Matrix ι ι
     {v : ι → ℝ} (hv : ∀ i, 0 < v i) (hvL : v ᵥ* (diagonal (A *ᵥ 1) - A) = 0)
     {φ : ι → ℝ → ℝ} (hφ : ∀ i, SlopeRestricted 0 1 (φ i)) (hφ0 : ∀ i, φ i 0 = 0)
     (hφa : ∀ i, AnalyticOnNhd ℝ (φ i) univ) (hlt : ∀ i s, s ≠ 0 → |φ i s| < |s|) :
-    (ContinuousSystem.timeInvariant (fun z _ => decisionHopfieldField A φ 1 z)
-        fun _ _ => ()).GloballyAsymptoticallyStable 0 := by
+    (ContinuousSystem.autonomousTI
+      (decisionHopfieldField A φ 1)).GloballyAsymptoticallyStable 0 := by
   have hosL : (VectorNorm.weightedL1 hv).oneSidedLipschitz univ
       (decisionHopfieldField A φ 1) ≤ 0 := by
     simpa using oneSidedLipschitz_decisionHopfieldField_le_of_isNonnegative hA.nonneg hv hvL hφ
@@ -3938,8 +3921,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
 theorem unstable_decisionFiringRateField {A : Matrix ι ι ℝ} (hA : A.IsIrreducible)
     (hn : 1 < Fintype.card ι) {φ : ι → ℝ → ℝ} (hφs : ∀ i, ContDiff ℝ ⊤ (φ i))
     (hφ0 : ∀ i, φ i 0 = 0) (hφ' : ∀ i, deriv (φ i) 0 = 1) {ν : ℝ} (hν : 1 < ν) :
-    (ContinuousSystem.timeInvariant (fun z _ => decisionFiringRateField A φ ν z)
-        fun _ _ => ()).Unstable 0 := by
+    (ContinuousSystem.autonomousTI (decisionFiringRateField A φ ν)).Unstable 0 := by
   have hf : ContDiff ℝ 1 (decisionFiringRateField A φ ν) := by
     rw [decisionFiringRateField_eq_clm]
     exact (LinearMap.toContinuousLinearMap (toLin' (diagonal (A *ᵥ 1)))).contDiff.neg.add
@@ -3998,8 +3980,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Exercise E
 theorem unstable_decisionHopfieldField {A : Matrix ι ι ℝ} (hA : A.IsIrreducible)
     (hn : 1 < Fintype.card ι) {φ : ι → ℝ → ℝ} (hφs : ∀ i, ContDiff ℝ ⊤ (φ i))
     (hφ0 : ∀ i, φ i 0 = 0) (hφ' : ∀ i, deriv (φ i) 0 = 1) {ν : ℝ} (hν : 1 < ν) :
-    (ContinuousSystem.timeInvariant (fun z _ => decisionHopfieldField A φ ν z)
-        fun _ _ => ()).Unstable 0 := by
+    (ContinuousSystem.autonomousTI (decisionHopfieldField A φ ν)).Unstable 0 := by
   have hf : ContDiff ℝ 1 (decisionHopfieldField A φ ν) := by
     rw [decisionHopfieldField_eq_clm]
     exact (LinearMap.toContinuousLinearMap (toLin' (diagonal (A *ᵥ 1)))).contDiff.neg.add

@@ -33,8 +33,6 @@ namespace Semicontraction
 variable {ι κ κ₁ κ₂ : Type*} [Fintype ι] [DecidableEq ι] [Fintype κ] [DecidableEq κ]
   [Fintype κ₁] [DecidableEq κ₁] [Fintype κ₂] [DecidableEq κ₂]
 
-variable {U Y : Type*}
-
 /-- Along the line `s ↦ x + s w`, a map with Jacobian `J` has derivative `J(x + s w) w`. -/
 @[blueprint "lem:semicontraction-hasDerivAt-line-of-hasJacobianAt"
   (title := "Derivative along a line")
@@ -290,7 +288,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 11
 @[blueprint "ctds:thm:perpcontraction:trajectories"
   (title := "Incremental seminorm bound for semicontracting systems")
   (statement := /-- Let $p \neq 0$ be a seminorm on $\mathbb{R}^n$ with kernel $\mathcal{K}$,
-    and let the vector field $F$ of a system with input $u$ have Jacobian $J(t, x)$ at every
+    and let the vector field $F$ of a system with no controls have Jacobian $J(t, x)$ at every
     $(t, x)$. Assume $\mu_p(J(t, x)) \le -c$ for all $t, x$
     (\cref{ctds:def:semicontracting}) and
     $J(t, x) \mathcal{K} \subseteq \mathcal{K}$ for all $t, x$. Then any two trajectories $x, y$
@@ -307,26 +305,26 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 11
     (\cref{lem:semicontraction-seminorm-sub-le-exp-of-perpField}). Finally
     $p(x - y) = p(\Pi_\perp (x - y))$. -/)]
 theorem perpContraction_trajectories
-    {s : ContinuousSystem (ι → ℝ) U Y} {u : ℝ → U}
+    {s : ContinuousSystem (ι → ℝ) Unit}
     {p : Seminorm ℝ (ι → ℝ)}
     {J : ℝ → (ι → ℝ) → Matrix ι ι ℝ} {c : ℝ}
     (hp : p ≠ 0)
-    (hF : ∀ t x, HasJacobianAt (s.vectorField u t) (J t x) x)
+    (hF : ∀ t x, HasJacobianAt (s.vectorField t) (J t x) x)
     (hsc : IsSemicontracting p J c)
     (hinv : ∀ t x, ∀ w ∈ kernel p, J t x *ᵥ w ∈ kernel p)
     {x y : ℝ → ι → ℝ} {t₀ t₁ : ℝ}
-    (hx : s.IsTrajectoryOn u x (Icc t₀ t₁))
-    (hy : s.IsTrajectoryOn u y (Icc t₀ t₁)) :
+    (hx : s.IsTrajectoryOn x (Icc t₀ t₁))
+    (hy : s.IsTrajectoryOn y (Icc t₀ t₁)) :
     ∀ t ∈ Icc t₀ t₁, p (x t - y t) ≤ Real.exp (-c * (t - t₀)) * p (x t₀ - y t₀) := by
   intro t ht
   obtain ⟨Pr, hPr⟩ := exists_isPerpProj (kernel p)
   have hI : uIcc t₀ t₁ ⊆ Icc t₀ t₁ := (uIcc_of_le (ht.1.trans ht.2)).subset
   have hcas := (infInvariance_iff_cascade hPr hF).1 hinv
   -- `Π⊥ x` is absolutely continuous and follows the perpendicular field `Π⊥ F`
-  have hproj : ∀ {z : ℝ → ι → ℝ}, s.IsTrajectoryOn u z (Icc t₀ t₁) →
+  have hproj : ∀ {z : ℝ → ι → ℝ}, s.IsTrajectoryOn z (Icc t₀ t₁) →
       AbsolutelyContinuousOnInterval (fun t ↦ Pr *ᵥ z t) t₀ t₁ ∧
       ∀ᵐ r, r ∈ Ioo t₀ t₁ →
-        HasDerivAt (fun t ↦ Pr *ᵥ z t) (Pr *ᵥ s.vectorField u r (Pr *ᵥ z r)) r := by
+        HasDerivAt (fun t ↦ Pr *ᵥ z t) (Pr *ᵥ s.vectorField r (Pr *ᵥ z r)) r := by
     intro z hz
     refine ⟨Pr.toCLM.lipschitzWith.comp_absolutelyContinuousOnInterval
       (hz.absolutelyContinuousOnInterval hI), ?_⟩
@@ -347,7 +345,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 11
 @[blueprint "ctds:thm:partialcontraction"
   (title := "Partially contracting systems")
   (statement := /-- Let $p \neq 0$ be a seminorm on $\mathbb{R}^n$ with kernel $\mathcal{K}$,
-    and let the vector field $F$ of a system with input $u$ have Jacobian $J(t, x)$ at every
+    and let the vector field $F$ of a system with no controls have Jacobian $J(t, x)$ at every
     $(t, x)$. Assume $\mu_p(J(t, x)) \le -c$ for all $t, x$
     (\cref{ctds:def:semicontracting}) and that, for some
     $x^* \in \mathcal{K}^\perp$, $F(t, x^* + w) \in \mathcal{K}$ for all $t$ and
@@ -365,23 +363,23 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 11
     (\cref{lem:semicontraction-seminorm-sub-le-exp-of-perpField}) applies to them as in
     \cref{ctds:thm:perpcontraction:trajectories}. -/)]
 theorem partialContraction
-    {s : ContinuousSystem (ι → ℝ) U Y} {u : ℝ → U}
+    {s : ContinuousSystem (ι → ℝ) Unit}
     {p : Seminorm ℝ (ι → ℝ)}
     {J : ℝ → (ι → ℝ) → Matrix ι ι ℝ} {c : ℝ}
     (hp : p ≠ 0)
-    (hF : ∀ t x, HasJacobianAt (s.vectorField u t) (J t x) x)
+    (hF : ∀ t x, HasJacobianAt (s.vectorField t) (J t x) x)
     (hsc : IsSemicontracting p J c)
     {xs : ι → ℝ}
     (hxs : xs ∈ perp (kernel p))
-    (haff : ∀ t, ∀ w ∈ kernel p, s.vectorField u t (xs + w) ∈ kernel p)
+    (haff : ∀ t, ∀ w ∈ kernel p, s.vectorField t (xs + w) ∈ kernel p)
     {x : ℝ → ι → ℝ} {t₀ t₁ : ℝ}
-    (hx : s.IsTrajectoryOn u x (Icc t₀ t₁)) :
+    (hx : s.IsTrajectoryOn x (Icc t₀ t₁)) :
     ∀ t ∈ Icc t₀ t₁, p (x t - xs) ≤ Real.exp (-c * (t - t₀)) * p (x t₀ - xs) := by
   intro t ht
   obtain ⟨Pr, hPr⟩ := exists_isPerpProj (kernel p)
   have hI : uIcc t₀ t₁ ⊆ Icc t₀ t₁ := (uIcc_of_le (ht.1.trans ht.2)).subset
   -- the virtual field `G(r, y) = F(r, y + Π∥ x(r))` and its Jacobian
-  let G : ℝ → (ι → ℝ) → ι → ℝ := fun r y ↦ s.vectorField u r (y + (x r - Pr *ᵥ x r))
+  let G : ℝ → (ι → ℝ) → ι → ℝ := fun r y ↦ s.vectorField r (y + (x r - Pr *ᵥ x r))
   let JG : ℝ → (ι → ℝ) → Matrix ι ι ℝ := fun r y ↦ J r (y + (x r - Pr *ᵥ x r))
   have hG : ∀ r y, HasJacobianAt (G r) (JG r y) y := by
     intro r y
