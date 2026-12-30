@@ -9,11 +9,12 @@ public import ControlLib.Analysis.Jacobian
 public import Mathlib.Analysis.CStarAlgebra.Matrix
 public import ControlLib.Analysis.SpecialFunctions.Exp
 public import ControlLib.Analysis.SpectralRadius
-public import ControlLib.LinearSystems.Stability.DefsStability
+public import ControlLib.MatrixAlgebra.Stability.Defs
 public import ControlLib.MatrixAlgebra.Complexify
 public import ControlLib.MatrixAlgebra.EuclideanCLM
 public import ControlLib.MatrixAlgebra.Exponential
 public import Mathlib.Analysis.Matrix.Normed
+public import Mathlib.Analysis.SpecialFunctions.Exponential
 public import Architect
 
 /-!
@@ -22,7 +23,7 @@ public import Architect
 What the Hurwitz condition is equivalent to, and the rate-indexed refinement of it.
 
 `IsHurwitz A` says every eigenvalue of `A` has strictly negative real part
-(`Stability/DefsStability.lean`). This file proves it equivalent to two analytic conditions on
+(`MatrixAlgebra/Stability/Defs.lean`). This file proves it equivalent to two analytic conditions on
 the matrix exponential — that `e^{At}` vanishes, and that `‖e^{At}‖` admits an exponentially
 decaying envelope — and collects the API of `IsHurwitzWithRate`, which records a strict
 spectral margin and is related to `IsHurwitz` by a spectral shift; with a rate `c`, the envelope

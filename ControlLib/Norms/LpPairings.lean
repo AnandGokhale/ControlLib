@@ -5,11 +5,11 @@ Authors: Anand Gokhale
 -/
 module
 
-public import ControlLib.Contraction.Norms.Lp
+public import ControlLib.Norms.Lp
 public import Architect
 
 /-!
-# `Contraction.Norms.LpPairings` — the regular pairings of the weighted ℓ¹, ℓ², ℓ∞ norms
+# `Norms.LpPairings` — the regular pairings of the weighted ℓ¹, ℓ², ℓ∞ norms
 
 The regular pairings of the diagonally weighted ℓ¹ and ℓ∞ norms on `ℝⁿ`, in closed form, for a
 weight `η > 0`:

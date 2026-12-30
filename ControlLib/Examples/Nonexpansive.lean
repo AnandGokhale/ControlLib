@@ -10,7 +10,7 @@ public import ControlLib.Analysis.OmegaLimit
 public import ControlLib.Comparison.SaturatedDecay
 public import ControlLib.Contraction.Nonexpansive.RadialModulus
 public import ControlLib.Contraction.Systems.Defs
-public import ControlLib.Contraction.Norms.Lp
+public import ControlLib.Norms.Lp
 public import ControlLib.MatrixAlgebra.Complexify
 public import ControlLib.Stability.Continuous.Defs
 public import ControlLib.Stability.Discrete.Defs

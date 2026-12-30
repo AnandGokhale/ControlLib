@@ -15,7 +15,7 @@ import all ControlLib.Stability.Planar.WindingIntegral
 import all ControlLib.Stability.Planar.ZeroIndex
 public import ControlLib.Stability.Continuous.Linearization
 public import ControlLib.Analysis.OmegaLimit
-public import ControlLib.LinearSystems.Stability.DefsStability
+public import ControlLib.MatrixAlgebra.Stability.Defs
 public import Mathlib.Analysis.Complex.BranchLogRoot
 public import Mathlib.Analysis.CStarAlgebra.Matrix
 public import Architect

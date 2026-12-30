@@ -6,8 +6,8 @@ Authors: George J. Pappas, Anand Gokhale
 module
 
 public import ControlLib.LinearSystems.StateFeedback
-public import ControlLib.LinearSystems.Stability.Continuous.Hurwitz
-public import ControlLib.LinearSystems.Stability.Discrete.Schur
+public import ControlLib.MatrixAlgebra.Stability.Continuous.Hurwitz
+public import ControlLib.MatrixAlgebra.Stability.Discrete.Schur
 public import Mathlib.RingTheory.Finiteness.Nilpotent
 public import Architect
 

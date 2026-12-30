@@ -7,7 +7,7 @@ module
 
 public import ControlLib.LinearSystems.LTVStability
 public import ControlLib.LinearSystems.Controllability.Gramian
-public import ControlLib.Contraction.Norms.WeightedNorm
+public import ControlLib.Norms.WeightedNorm
 public import Mathlib.Analysis.Real.Pi.Bounds
 public import Architect
 import ControlLib.MatrixAlgebra.BlockForms

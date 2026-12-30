@@ -1,6 +1,6 @@
-# Plan: Contraction theory — norms, log norms and pairings
+# Plan: Norms, log norms and pairings
 
-Remaining work for `Contraction/Norms/` outside the book chapters tracked in `CTDS/` (chapter 3,
+Remaining work for `Norms/` outside the book chapters tracked in `CTDS/` (chapter 3,
 norms; chapter 4, one-sided Lipschitz maps: see `CTDS/map/chapter03.md`, `CTDS/map/chapter04.md`).
 Status: ✗ missing (easy / med / hard).
 

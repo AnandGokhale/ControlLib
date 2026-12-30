@@ -5,9 +5,9 @@ Authors: Anand Gokhale
 -/
 module
 
-public import ControlLib.LinearSystems.Stability.Discrete.LyapunovEquation
+public import ControlLib.MatrixAlgebra.Stability.Discrete.LyapunovEquation
 public import ControlLib.LinearSystems.Stability.Discrete.LyapunovLTV
-public import ControlLib.LinearSystems.Stability.Discrete.Schur
+public import ControlLib.MatrixAlgebra.Stability.Discrete.Schur
 public import Architect
 
 /-!

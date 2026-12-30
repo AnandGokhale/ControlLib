@@ -7,7 +7,7 @@ module
 
 public import ControlLib.Analysis.ConvexAnalysis.Prox
 public import ControlLib.Comparison.SaturatedDecay
-public import ControlLib.Contraction.Norms.OneSidedLipschitz
+public import ControlLib.Norms.OneSidedLipschitz
 public import ControlLib.Contraction.Systems.Defs
 public import ControlLib.MatrixAlgebra.SingularValues
 public import ControlLib.Stability.Continuous.LyapunovFunctions

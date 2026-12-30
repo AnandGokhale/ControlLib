@@ -7,7 +7,7 @@ module
 
 public import Architect
 public import ControlLib.Contraction.Lure.Defs
-public import ControlLib.Contraction.Norms.OneSidedLipschitz
+public import ControlLib.Norms.OneSidedLipschitz
 import ControlLib.Contraction.Lure.LosslessCertificate
 import Mathlib.Algebra.Order.Star.Real
 

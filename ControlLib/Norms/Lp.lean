@@ -5,7 +5,7 @@ Authors: Anand Gokhale
 -/
 module
 
-public import ControlLib.Contraction.Norms.WeightedNorm
+public import ControlLib.Norms.WeightedNorm
 public import ControlLib.Analysis.Jacobian
 public import ControlLib.MatrixAlgebra.Spectrum
 public import ControlLib.MatrixAlgebra.Metzler
@@ -18,10 +18,10 @@ public import Mathlib.Analysis.Convex.Quasiconvex
 public import Architect
 
 /-!
-# `Contraction.Norms.Lp` — induced norms and log norms of matrices for the ℓᵖ norms
+# `Norms.Lp` — induced norms and log norms of matrices for the ℓᵖ norms
 
 Explicit formulas for the induced norm `N.opNorm A` and the log norm `N.logNorm A` of a matrix
-`A ∈ ℝⁿˣⁿ` in the ℓᵖ norms `lpNorm ℝ p`, plain or weighted (`Contraction/Norms/Defs.lean`,
+`A ∈ ℝⁿˣⁿ` in the ℓᵖ norms `lpNorm ℝ p`, plain or weighted (`Norms/Defs.lean`,
 `WeightedNorm.lean`); `λ_max` is `Matrix.lambdaMax` (`MatrixAlgebra/Spectrum.lean`), the Metzler
 majorant `|A|_M` is in `MatrixAlgebra/Metzler.lean`, and `|A|` is `A.map fun a => |a|`.
 

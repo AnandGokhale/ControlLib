@@ -20,7 +20,7 @@ import ControlLib.Contraction.Semicontraction.LinearBounds
 import ControlLib.Contraction.Semicontraction.PartialContraction
 import ControlLib.Contraction.Semicontraction.PsdSeminorm
 import ControlLib.Contraction.Semicontraction.Averaging
-import ControlLib.Contraction.Norms.Lp
+import ControlLib.Norms.Lp
 import ControlLib.MatrixAlgebra.HermitianEigen
 import ControlLib.MatrixAlgebra.PerronFrobenius
 import Mathlib.LinearAlgebra.Matrix.Charpoly.Eigs

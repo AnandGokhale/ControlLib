@@ -5,7 +5,7 @@ Authors: Anand Gokhale
 -/
 module
 
-public import ControlLib.Contraction.Norms.RegularPairing
+public import ControlLib.Norms.RegularPairing
 public import ControlLib.Analysis.AbsolutelyContinuous
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 public import Mathlib.Analysis.SpecialFunctions.ExpDeriv
@@ -14,7 +14,7 @@ public import Mathlib.Analysis.Calculus.Rademacher
 public import Architect
 
 /-!
-# `Contraction.Norms.CurveNormDerivative` — differentiating the norm along a curve
+# `Norms.CurveNormDerivative` — differentiating the norm along a curve
 
 * `le_ofNorm`, `neg_ofNorm_neg_le` — the Deimling sandwich: every regular pairing lies between the
   left and the right derivative of the norm.

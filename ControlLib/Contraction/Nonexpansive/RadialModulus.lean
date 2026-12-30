@@ -5,16 +5,16 @@ Authors: Anand Gokhale
 -/
 module
 
-public import ControlLib.Contraction.Norms.CurveNormDerivative
+public import ControlLib.Norms.CurveNormDerivative
 public import ControlLib.Contraction.Systems.Defs
-public import ControlLib.Contraction.Norms.LogNorm
+public import ControlLib.Norms.LogNorm
 public import ControlLib.Comparison.SaturatedDecay
 public import ControlLib.Stability.Continuous.Defs
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
 public import Mathlib.Analysis.Convex.Function
 public import Architect
 
-import ControlLib.Contraction.Norms.OneSidedLipschitz
+import ControlLib.Norms.OneSidedLipschitz
 import ControlLib.Analysis.Integrals
 import Mathlib.Analysis.Calculus.FDeriv.OfCompLeft
 import Mathlib.MeasureTheory.Integral.IntegralEqImproper

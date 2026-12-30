@@ -5,7 +5,7 @@ Authors: Anand Gokhale
 -/
 module
 
-public import ControlLib.Contraction.Norms.LogNorm
+public import ControlLib.Norms.LogNorm
 public import Mathlib.Analysis.Normed.Lp.Matrix
 public import Mathlib.Algebra.Algebra.StrictPositivity
 public import Mathlib.Analysis.InnerProductSpace.Positive
@@ -14,7 +14,7 @@ public import Mathlib.Topology.Algebra.Module.FiniteDimension
 public import Architect
 
 /-!
-# `Contraction.Norms.WeightedNorm` — weighted norms
+# `Norms.WeightedNorm` — weighted norms
 
 A weighted norm is a norm like any other (`VectorNorm`, `Defs.lean`), so every result proved for an
 arbitrary norm (regular pairings, the curve norm derivative, the logarithmic norm and Lumer's

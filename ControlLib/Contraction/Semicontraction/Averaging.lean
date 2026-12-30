@@ -10,7 +10,7 @@ public import Mathlib.LinearAlgebra.Matrix.Stochastic
 public import ControlLib.Contraction.Semicontraction.Duality
 import Mathlib.Algebra.Order.Star.Real
 import Mathlib.Tactic.Positivity
-import ControlLib.Contraction.Norms.WeightedNorm
+import ControlLib.Norms.WeightedNorm
 
 /-!
 # Averaging systems and Markov chains

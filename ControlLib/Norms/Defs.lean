@@ -17,9 +17,9 @@ public import ControlLib.Analysis.Lipschitz
 public import Architect
 
 /-!
-# `Contraction.Norms.Defs` — definitions and notation
+# `Norms.Defs` — definitions and notation
 
-The definitions of `Contraction/Norms`, with their notation; the results about them are in the other
+The definitions of `Norms`, with their notation; the results about them are in the other
 files.  After `open scoped LogNorm`:
 
 | Notation | Definition | Meaning |

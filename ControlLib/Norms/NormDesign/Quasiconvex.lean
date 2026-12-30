@@ -5,7 +5,7 @@ Authors: Anand Gokhale
 -/
 module
 
-public import ControlLib.Contraction.Norms.NormDesign.NormalForms
+public import ControlLib.Norms.NormDesign.NormalForms
 
 /-!
 # Optimal norms via quasiconvex optimization

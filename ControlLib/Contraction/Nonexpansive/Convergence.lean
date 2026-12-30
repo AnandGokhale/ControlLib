@@ -8,8 +8,8 @@ module
 public import ControlLib.Analysis.SpecialFunctions.LambertW
 public import ControlLib.Comparison.SaturatedDecay
 public import ControlLib.Contraction.Nonexpansive.Monotonicity
-public import ControlLib.Contraction.Norms.Polyhedral
-public import ControlLib.LinearSystems.Stability.DefsStability
+public import ControlLib.Norms.Polyhedral
+public import ControlLib.MatrixAlgebra.Stability.Defs
 public import ControlLib.ODEs.Analytic
 public import Mathlib.Analysis.Calculus.Deriv.Basic
 public import Architect
@@ -19,8 +19,8 @@ import ControlLib.Contraction.Systems.ContractionBound
 import ControlLib.Contraction.Properties.Equilibrium
 import ControlLib.Analysis.OmegaLimit
 import ControlLib.Stability.Continuous.LaSalle
-import ControlLib.LinearSystems.Stability.Continuous.HurwitzLogNorm
-import ControlLib.LinearSystems.Stability.Discrete.LyapunovEquation
+import ControlLib.MatrixAlgebra.Stability.Continuous.HurwitzLogNorm
+import ControlLib.MatrixAlgebra.Stability.Discrete.LyapunovEquation
 
 /-!
 # Convergence to equilibria of nonexpansive systems

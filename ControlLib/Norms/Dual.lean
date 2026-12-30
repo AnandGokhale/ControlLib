@@ -6,7 +6,7 @@ Authors: Francesco Bullo
 module
 
 public import Architect
-public import ControlLib.Contraction.Norms.Defs
+public import ControlLib.Norms.Defs
 
 /-!
 # Dual norms

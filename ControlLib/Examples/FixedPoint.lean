@@ -8,7 +8,7 @@ module
 public import ControlLib.Analysis.ConvexAnalysis.Prox
 public import ControlLib.Analysis.FixedPoint
 public import ControlLib.Comparison.SaturatedDecay
-public import ControlLib.Contraction.Norms.LipschitzAlmostEverywhere
+public import ControlLib.Norms.LipschitzAlmostEverywhere
 public import Mathlib.Analysis.Calculus.Rademacher
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import Mathlib.Analysis.SpecialFunctions.Complex.LogBounds

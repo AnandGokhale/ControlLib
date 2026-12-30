@@ -18,8 +18,8 @@ import ControlLib.ODEs.GronwallBellman
 import ControlLib.ODEs.ComparisonLemma
 import ControlLib.Analysis.FixedPoint
 import ControlLib.Analysis.Lipschitz
-import ControlLib.Contraction.Norms.LipschitzAlmostEverywhere
-import ControlLib.Contraction.Norms.LogNorm
+import ControlLib.Norms.LipschitzAlmostEverywhere
+import ControlLib.Norms.LogNorm
 import ControlLib.Contraction.Properties.Equilibrium
 import ControlLib.Contraction.Systems.ContractionBound
 import Mathlib.Analysis.Calculus.ImplicitContDiff

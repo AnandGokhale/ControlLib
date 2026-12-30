@@ -5,7 +5,7 @@ Authors: Anand Gokhale
 -/
 module
 
-public import ControlLib.LinearSystems.Stability.Discrete.Schur
+public import ControlLib.MatrixAlgebra.Stability.Discrete.Schur
 public import ControlLib.MatrixAlgebra.PosDef
 public import ControlLib.MatrixAlgebra.QuadraticForm
 public import Mathlib.LinearAlgebra.Matrix.Charpoly.Eigs
@@ -13,10 +13,10 @@ public import Mathlib.Topology.Instances.Matrix
 public import Architect
 
 /-!
-# `LinearSystems.Stability.Discrete.LyapunovEquation`
+# `MatrixAlgebra.Stability.Discrete.LyapunovEquation`
 
 The discrete-time Lyapunov equation `Aᵀ P A - P = -Q` and its relation to the Schur condition:
-the discrete-time counterpart of `LinearSystems.Stability.Continuous.LyapunovEquation`.
+the discrete-time counterpart of `MatrixAlgebra.Stability.Continuous.LyapunovEquation`.
 
 * `IsSchur.existsUnique_stein` — for Schur `F` and `G` and any `D`, the Stein equation
   `S = F S G + D` has exactly one solution. It is the series `∑ₖ Fᵏ D Gᵏ`

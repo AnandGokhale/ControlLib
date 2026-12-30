@@ -6,7 +6,7 @@ Authors: Francesco Bullo
 module
 
 public import Architect
-public import ControlLib.Contraction.Norms.Defs
+public import ControlLib.Norms.Defs
 public import ControlLib.Contraction.Semicontraction.Defs
 public import ControlLib.Systems.Continuous
 public import Mathlib.Analysis.LocallyConvex.AbsConvexOpen

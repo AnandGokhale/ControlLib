@@ -8,7 +8,7 @@ module
 public import ControlLib.Contraction.Systems.ContractionBound
 public import ControlLib.Analysis.Metric.HilbertMetric
 public import ControlLib.MatrixAlgebra.PerronFrobenius
-public import ControlLib.LinearSystems.Stability.Discrete.LyapunovEquation
+public import ControlLib.MatrixAlgebra.Stability.Discrete.LyapunovEquation
 public import Mathlib.Analysis.Calculus.LHopital
 
 import ControlLib.Analysis.SpecialFunctions.Tanh

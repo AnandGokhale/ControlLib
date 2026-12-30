@@ -2,7 +2,8 @@
 
 Roadmap for `MatrixAlgebra/Jordan.lean` and the modules it needs. The rest of
 `MatrixAlgebra/` is covered by `ControlLib/LinearSystems/plan.md` (`L`); this file exists
-because Jordan normal form is a project in its own right rather than a file.
+because Jordan normal form is a project in its own right rather than a file. The files of the
+`Stability/` subfolder are listed at the end.
 
 **Status: parked.** Nothing here is started. See *Why it is parked* below.
 
@@ -131,7 +132,8 @@ Clauses 1 and 4 are the least useful clauses of Theorem 8.1 — marginal stabili
 boundary case, and the workhorses, clauses 2 and 3, are already proved. Theorem 8.2 (the
 Lyapunov equation) needs no Jordan theory at all, and is also what structurally unblocks the
 rewrite of `LinearSystems/Stability/Continuous/`, because `Stability/Continuous/
-Linearization.lean` on the nonlinear side depends on `LyapunovEquation.lean`.
+Linearization.lean` on the nonlinear side depends on
+`MatrixAlgebra/Stability/Continuous/LyapunovEquation.lean`.
 
 So Jordan buys two boundary-case clauses; 8.2 buys the next textbook result and the demolition.
 8.2 goes first.
@@ -160,3 +162,19 @@ If clauses 1 and 4 are ever wanted before Jordan form exists, the specialized ro
 - The reverse direction needs J2 (shared), restriction of `exp` to an invariant subspace,
   boundedness on the semisimple imaginary part, and `IsHurwitz.exists_norm_exp_le` reused
   verbatim on the Hurwitz part.
+
+## The `Stability/` subfolder
+
+Hurwitz and Schur matrices and the Lyapunov equations. These are facts about a matrix: no
+statement mentions a system. The statements about `ẋ = A x` and `x⁺ = A x` are in
+`LinearSystems/Stability/`.
+
+| File | Content |
+|---|---|
+| `Stability/Defs.lean` | `IsHurwitz`, `IsHurwitzWithRate`, `IsSchur`, `ContinuousLyapunovEquation`, `DiscreteLyapunovEquation` |
+| `Stability/Continuous/Hurwitz.lean` | Hurwitz ⟺ `e^{At} → 0` ⟺ an exponentially decaying envelope of `‖e^{At}‖`; the API of `IsHurwitzWithRate`; the `2 × 2` test by trace and determinant |
+| `Stability/Continuous/LyapunovEquation.lean` | `PA + AᵀP = -Q`: for a Hurwitz `A` and a positive definite `Q`, a positive definite solution, unique among all solutions; the derivative of the quadratic form of a solution along a linear vector field |
+| `Stability/Continuous/HurwitzLogNorm.lean` | Hurwitz ⟺ negative log norm in a weighted Euclidean norm `√(xᵀ P x)` ⟺ negative spectral abscissa; polytopes of Hurwitz matrices; operators on a finite-dimensional inner product space |
+| `Stability/Continuous/InstabilityCertificate.lean` | a quadratic Chetaev certificate from an eigenvalue with positive real part |
+| `Stability/Discrete/Schur.lean` | Schur ⟺ `Aᵏ → 0` ⟺ a geometric envelope `‖Aᵏ‖ ≤ C ρᵏ`; the `2 × 2` test by trace and determinant |
+| `Stability/Discrete/LyapunovEquation.lean` | `AᵀPA - P = -Q` and the Stein equation `S = F S G + D`: solutions for Schur matrices, their uniqueness, and the converse (a positive definite solution makes `A` Schur) |

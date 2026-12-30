@@ -5,7 +5,7 @@ Authors: Anand Gokhale
 -/
 module
 
-public import ControlLib.Contraction.Norms.Defs
+public import ControlLib.Norms.Defs
 public import Architect
 
 /-!

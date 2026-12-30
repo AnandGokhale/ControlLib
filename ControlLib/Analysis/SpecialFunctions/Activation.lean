@@ -9,14 +9,14 @@ public import Architect
 public import ControlLib.Analysis.SpecialFunctions.Saturation
 public import ControlLib.Analysis.SpecialFunctions.Tanh
 public import ControlLib.Analysis.ConvexAnalysis.MoreauEnvelope
-public import ControlLib.Contraction.Norms.WeightedNorm
-public import ControlLib.Contraction.Norms.RegularPairing
+public import ControlLib.Norms.WeightedNorm
+public import ControlLib.Norms.RegularPairing
 public import Mathlib.Analysis.SpecialFunctions.Sigmoid
 public import Mathlib.Analysis.Calculus.Rademacher
 import Mathlib.Analysis.Calculus.Deriv.MeanValue
 import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 import ControlLib.Analysis.AbsolutelyContinuous
-import ControlLib.Contraction.Norms.OneSidedLipschitz
+import ControlLib.Norms.OneSidedLipschitz
 
 /-!
 # Activation functions

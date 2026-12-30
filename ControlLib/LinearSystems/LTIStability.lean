@@ -6,11 +6,11 @@ Authors: George J. Pappas, Anand Gokhale
 module
 
 public import ControlLib.LinearSystems.LyapunovStability
-public import ControlLib.Contraction.Norms.WeightedNorm
-public import ControlLib.LinearSystems.Stability.Continuous.Hurwitz
-public import ControlLib.LinearSystems.Stability.Continuous.LyapunovEquation
+public import ControlLib.Norms.WeightedNorm
+public import ControlLib.MatrixAlgebra.Stability.Continuous.Hurwitz
+public import ControlLib.MatrixAlgebra.Stability.Continuous.LyapunovEquation
 public import ControlLib.LinearSystems.Stability.DefsStability
-public import ControlLib.LinearSystems.Stability.Discrete.LyapunovEquation
+public import ControlLib.MatrixAlgebra.Stability.Discrete.LyapunovEquation
 public import ControlLib.LinearSystems.Stability.Discrete.LyapunovLTI
 public import ControlLib.MatrixAlgebra.Jordan
 public import ControlLib.MatrixAlgebra.Spectrum
@@ -26,8 +26,9 @@ the Lyapunov equation (integral formula, the Lyapunov operator and its spectrum,
 quadratic cost); LaSalle's principle for linear systems; marginal stability in discrete time; and
 Lyapunov's indirect method.
 
-George Pappas's statements and proofs, for the results where `LinearSystems/Stability/` is weaker or
-silent. Everything is stated on a system `sys` (`ContinuousLTI`, `DiscreteLTI`) under zero input,
+George Pappas's statements and proofs, for the results where `LinearSystems/Stability/` and
+`MatrixAlgebra/Stability/` are weaker or silent. Everything is stated on a system `sys`
+(`ContinuousLTI`, `DiscreteLTI`) under zero input,
 with the library's stability notions at the origin; Hurwitz and Schur matrices are `IsHurwitz` and
 `IsSchur`, with George's spectrum form proved as `isHurwitz_iff_forall_mem_spectrum` and
 `isSchur_iff_forall_mem_spectrum`. The eigenvalue test for asymptotic stability is

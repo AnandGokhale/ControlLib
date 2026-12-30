@@ -6,7 +6,7 @@ Authors: Francesco Bullo
 module
 
 public import Architect
-public import ControlLib.Contraction.Norms.Defs
+public import ControlLib.Norms.Defs
 public import Mathlib.Analysis.Normed.Lp.PiLp
 public import Mathlib.LinearAlgebra.Matrix.PosDef
 import Mathlib.Algebra.Order.Star.Real

@@ -72,13 +72,29 @@ def changed_lean_files(base: str | None) -> list[Path]:
     return [Path(f) for f in files if f.endswith(".lean") and Path(f).exists()]
 
 
+def rename_source(path: Path, rev: str) -> str | None:
+    """The path this file was moved from, if git sees it as a rename relative to `rev`."""
+    out = git("diff", "-M", "--name-status", "--diff-filter=R", rev)
+    for line in out.splitlines():
+        _, old, new = line.split("\t")
+        if new == str(path):
+            return old
+    return None
+
+
 def added_lines(path: Path, base: str | None) -> set[int] | None:
-    """1-based line numbers added relative to the base, or None if the whole file is new."""
-    if base is not None:
-        new = git("diff", "--name-only", "--diff-filter=A", f"{base}...HEAD", "--", str(path))
+    """1-based line numbers added relative to the base, or None if the whole file is new.
+
+    A moved file is compared with the file it was moved from, so a move alone adds no lines."""
+    rev = f"{base}...HEAD" if base is not None else "HEAD"
+    old = rename_source(path, rev)
+    if old is not None:
+        diff = git("diff", "-M", "-U0", rev, "--", old, str(path))
+    elif base is not None:
+        new = git("diff", "--name-only", "--diff-filter=A", rev, "--", str(path))
         if new.strip():
             return None
-        diff = git("diff", "-U0", f"{base}...HEAD", "--", str(path))
+        diff = git("diff", "-U0", rev, "--", str(path))
     else:
         tracked = subprocess.run(["git", "ls-files", "--error-unmatch", str(path)],
                                  capture_output=True).returncode == 0

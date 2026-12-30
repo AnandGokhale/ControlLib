@@ -7,9 +7,9 @@ module
 
 public import ControlLib.Analysis.FixedPoint
 public import ControlLib.Analysis.Metric.HilbertMetric
-public import ControlLib.LinearSystems.Stability.Continuous.LyapunovEquation
-public import ControlLib.LinearSystems.Stability.DefsStability
-public import ControlLib.LinearSystems.Stability.Discrete.Schur
+public import ControlLib.MatrixAlgebra.Stability.Continuous.LyapunovEquation
+public import ControlLib.MatrixAlgebra.Stability.Defs
+public import ControlLib.MatrixAlgebra.Stability.Discrete.Schur
 public import ControlLib.MatrixAlgebra.Complexify
 public import ControlLib.MatrixAlgebra.Metzler
 public import ControlLib.MatrixAlgebra.Spectrum
@@ -20,7 +20,7 @@ public import Mathlib.LinearAlgebra.Matrix.Irreducible.Defs
 public import Mathlib.LinearAlgebra.Matrix.Stochastic
 public import Mathlib.LinearAlgebra.Matrix.ToLin
 public import Architect
-import ControlLib.Contraction.Norms.Lp
+import ControlLib.Norms.Lp
 import Mathlib.LinearAlgebra.Matrix.Charpoly.Eigs
 
 /-!

@@ -44,7 +44,7 @@ whether you or an AI tool wrote it.
 | Systems and trajectories | `ContinuousSystem`, `DiscreteSystem` | `Systems/` |
 | Stability | `Stable`, `UniformlyStable`, … | `Stability/Continuous/Defs.lean` |
 | Comparison functions | `ClassK`, `ClassKInfty`, `ClassKL` | `Comparison/` |
-| Norms | `VectorNorm`, `RegularPairing` | `Contraction/Norms/Defs.lean` |
+| Norms | `VectorNorm`, `RegularPairing` | `Norms/Defs.lean` |
 
 ## Files and documentation
 

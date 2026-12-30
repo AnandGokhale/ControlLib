@@ -86,9 +86,10 @@ ControlLib/                          ← Lean source
 ├── Comparison/                          ← class K / K∞ / KL / L comparison-function library
 ├── ODEs/                                ← comparison lemma, Gronwall–Bellman, ODE existence
 ├── Analysis/                            ← supporting analysis: Dini derivatives, limsup, integrals, derivative remainders
-├── MatrixAlgebra/                       ← matrix facts with no system semantics (rank, spectrum, exp, quadratic forms)
-├── LinearSystems/                       ← solutions, controllability/observability, Hurwitz theory, Lyapunov equations
-├── Contraction/                         ← norms, log norms, contracting and semicontracting systems
+├── MatrixAlgebra/                       ← matrix facts with no system semantics (rank, spectrum, exp, quadratic forms, Hurwitz and Schur matrices, Lyapunov equations)
+├── Norms/                               ← norms, log norms, regular pairings, one-sided Lipschitz maps
+├── LinearSystems/                       ← solutions, controllability/observability, stability of linear systems
+├── Contraction/                         ← contracting and semicontracting systems
 ├── NeuralNetworks/                      ← recurrent neural network models
 └── Examples/                            ← worked examples
 blueprint/src/                           ← .tex sources (run leanblueprint web to render)

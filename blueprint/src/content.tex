@@ -11,9 +11,9 @@
 
 \chapter{Mathematical foundations}
 
-Real analysis and matrix algebra with no control content of their own, one section per
-folder (\texttt{Analysis/}, \texttt{MatrixAlgebra/}) and one subsection per file.  Each
-subsection says which later results consume it.
+Real analysis, matrix algebra and norms with no control content of their own, followed by
+Hurwitz and Schur matrices and ordinary differential equations.  The Analysis and Matrix algebra
+sections have one subsection per file, and each says which later results consume it.
 
 \section{Analysis}
 
@@ -1327,7 +1327,7 @@ blocks, and the Jordan form of a nilpotent map over any field; the real Jordan f
 matrix; semisimple eigenvalues, whose real Jordan blocks are the smallest ones. The two growth
 classifications say when $e^{tA}$ and the
 powers $A^k$ stay bounded. They are consumed by the existence of optimal norms and by the
-weighted Euclidean constructions of the norms chapter.
+weighted Euclidean constructions of the Norms section.
 
 \inputleannode{def:jordanBlock}
 
@@ -1991,6 +1991,950 @@ identity factor.
 \inputleannode{lem:matrix-adjoint-kroneckerOneCLM}
 
 \inputleannode{lem:matrix-mul-norm-sq-le-norm-kroneckerOneCLM-sq}
+
+\section{Norms}
+
+A \emph{pairing} replaces the inner product in contraction analysis for norms that come from no
+inner product.  Regular pairings are the pairings for which the norm of a curve can be
+differentiated through the pairing, which is what contraction arguments use.
+
+\subsection{Regular pairings}
+
+\inputleannode{def:regularPairing}
+\inputleannode{lem:regularPairing-abs-le-norm-mul-norm}
+\inputleannode{lem:regularPairing-abs-sub-le}
+\inputleannode{lem:regularPairing-continuous-left}
+\inputleannode{lem:regularPairing-add-smul-self}
+
+Every normed space carries a regular pairing, built from the norm alone; on an inner product space
+the inner product is another.
+
+\inputleannode{def:regularPairing-ofInner}
+\inputleannode{def:regularPairing-ofNorm}
+\inputleannode{lem:normPairing-eq-inner}
+
+A regular pairing can also be given without a norm, as a positive definite map with a two-sided
+Cauchy--Schwarz inequality; it then induces a norm, for which it is a regular pairing.
+
+\inputleannode{ctds:def:regular-pairing}
+\inputleannode{ctds:def:regular-pairing:induced-norm}
+\inputleannode{ctds:def:regular-pairing:compatible}
+
+\subsection{What a regular pairing says about the norm}
+
+Every regular pairing lies between the left and right derivatives of the norm, and so it computes
+the derivative of the norm along any curve.  This is what makes $\frac12 \|x\|^2$ usable as a
+Lyapunov function for every norm.
+
+\inputleannode{thm:regularPairing-le-ofNorm}
+\inputleannode{ctds:rem:regular-unique:differentiable}
+\inputleannode{ctds:rem:regular-unique:ae}
+\inputleannode{ctds:rem:regular-unique:unique}
+\inputleannode{lem:hasDerivWithinAt-norm-sq}
+\inputleannode{ctds:eq:upper-pairing-curve}
+\inputleannode{lem:diniDerivRight-norm-le-of-pairing-le}
+\inputleannode{thm:hasDerivAt-norm-sq}
+\inputleannode{ctds:fact:regular-pairing:curve-norm-derivative}
+\inputleannode{thm:norm-le-exp-integral-of-pairing-le}
+\inputleannode{thm:norm-le-exp-integral-add-of-pairing-le}
+
+\subsection{The logarithmic norm}
+
+\inputleannode{def:logNorm}
+\inputleannode{thm:regularPairing-pairing-le-logNorm}
+\inputleannode{thm:regularPairing-logNorm-le}
+\inputleannode{ctds:fact:regular-pairing:quadratic-equality:quotient}
+\inputleannode{ctds:fact:regular-pairing:quadratic-equality:unit-sphere}
+
+With Lumer's property, each basic property of the log norm reduces to a property of a pairing.
+
+\inputleannode{lem:logNorm-add-le}
+
+\inputleannode{ctds:eq:equivalence:mu-monotone-perturbation}
+\inputleannode{lem:logNorm-smul}
+\inputleannode{lem:logNorm-add-smul-one}
+\inputleannode{ctds:eq:lognorm:difference-norm}
+\inputleannode{lem:abs-logNorm-sub-logNorm-le}
+\inputleannode{lem:neg-logNorm-mul-norm-le}
+\inputleannode{ctds:eq:lognorm:product}
+\inputleannode{lem:isInvertible-of-logNorm-neg}
+\inputleannode{lem:opNorm-symm-le-of-logNorm-neg}
+\inputleannode{lem:opNorm-symm-le-of-min-logNorm-neg}
+\inputleannode{lem:vectorNorm-logNorm-neg-eq}
+\inputleannode{ctds:eq:lognorm:uniform-monotonicity:isUnit}
+\inputleannode{ctds:eq:lognorm:uniform-monotonicity}
+\inputleannode{lem:vectorNorm-logNorm-add-smul-one}
+\inputleannode{thm:logNorm-le-sup-of-mem-convexHull}
+\inputleannode{lem:logNorm-conj}
+\inputleannode{lem:oneSidedLipschitz-conj}
+
+On a Banach space, the log norm is also the growth rate of the operator exponential at time zero.
+
+\inputleannode{thm:hasDerivWithinAt-norm-exp-smul}
+\inputleannode{ctds:eq:lognorm:equivalent:limit}
+\inputleannode{ctds:eq:lognorm:equivalent}
+\inputleannode{ctds:rem:lognorm-interpretation:log-derivative}
+
+Along a curve with derivative $J(t)\, v(t)$, a bound on the log norm of $J(t)$ bounds the growth
+of the curve.
+
+\inputleannode{lem:norm-le-exp-mul-of-hasDerivWithinAt-of-logNorm-le}
+\inputleannode{thm:norm-exp-smul-le}
+
+On an inner product space the pairing is the inner product, so a log-norm bound is a quadratic-form
+inequality.
+
+\inputleannode{thm:logNorm-le-iff-inner-le}
+\inputleannode{ctds:cor:OFO:euclidean-plant}
+
+\subsection{Norms as data}
+
+A norm on a vector space is a value, and the space carrying it is a normed space like any other,
+so every result above applies to it.  Each concept below is defined once, for every norm, and
+relations between weights are equalities of norms; the one new fact about a weighted norm is how
+its operator and log norms relate to the unweighted ones.
+
+\inputleannode{def:vectorNorm}
+\inputleannode{def:vectorNorm-induced}
+\inputleannode{def:vectorNorm-comap}
+\inputleannode{def:withVectorNorm}
+\inputleannode{lem:withVectorNorm-mem-image-of-iff}
+\inputleannode{def:withVectorNorm-continuousLinearEquiv}
+\inputleannode{lem:vectorNorm-norm-le-mul}
+\inputleannode{lem:vectorNorm-le-mul-norm}
+\inputleannode{lem:vectorNorm-continuous}
+\inputleannode{lem:vectorNorm-tendsto-zero-iff}
+\inputleannode{lem:vectorNorm-isCompact-le}
+\inputleannode{def:vectorNorm-lpNorm}
+\inputleannode{lem:vectorNorm-lpNorm-top-eq-norm}
+\inputleannode{lem:vectorNorm-norm-apply-le-lpNorm}
+\inputleannode{lem:vectorNorm-norm-le-lpNorm}
+\inputleannode{lem:vectorNorm-lpNorm-of-unique}
+\inputleannode{lem:vectorNorm-lpNorm-top-le}
+\inputleannode{lem:vectorNorm-lpNorm-two-sq-eq-dotProduct-self}
+\inputleannode{def:vectorNorm-weighted}
+\inputleannode{def:vectorNorm-toContinuousLinearMap}
+\inputleannode{ctds:eq:j-to-i-induced-norm}
+\inputleannode{ctds:eq:j-to-i-induced-norm:max}
+\inputleannode{lem:vectorNorm-opNormFromTo-nonneg}
+\inputleannode{lem:vectorNorm-le-opNormFromTo}
+\inputleannode{lem:vectorNorm-opNormFromTo-le-bound}
+\inputleannode{lem:vectorNorm-opNormFromTo-zero}
+\inputleannode{lem:vectorNorm-opNormFromTo-add-le}
+\inputleannode{lem:vectorNorm-opNormFromTo-mul-le}
+\inputleannode{lem:vectorNorm-continuous-opNormFromTo}
+\inputleannode{lem:vectorNorm-opNormFromTo-eq-abs}
+\inputleannode{def:vectorNorm-opNorm}
+\inputleannode{def:vectorNorm-logNorm}
+\inputleannode{def:vectorNorm-oneSidedLipschitz}
+\inputleannode{lem:vectorNorm-oneSidedLipschitz-univ}
+\inputleannode{def:vectorNorm-lipschitzConstant}
+\inputleannode{lem:vectorNorm-lipschitzConstant-le-iff}
+\inputleannode{def:vectorNorm-weightedEuclidean}
+\inputleannode{def:vectorNorm-weightedL1}
+\inputleannode{def:vectorNorm-weightedLinfty}
+\inputleannode{lem:continuousLinearMap-isPositive-norm-inner-sq-le}
+\inputleannode{lem:continuousLinearMap-isPositive-apply-eq-zero-of-inner-eq-zero}
+\inputleannode{lem:continuousLinearMap-norm-apply-sq-le-mul-inner}
+\inputleannode{def:vectorNorm-weightedInner}
+\inputleannode{lem:continuousLinearMap-zeroLEOneClass}
+\inputleannode{lem:continuousLinearMap-mul-norm-sq-le-inner-of-smul-one-le}
+\inputleannode{lem:continuousLinearMap-smul-one-le-iff-mul-norm-sq-le-inner}
+\inputleannode{lem:continuousLinearMap-le-smul-one-iff-inner-le-mul-norm-sq}
+\inputleannode{lem:continuousLinearMap-adjoint-rangeRestrict-apply}
+\inputleannode{lem:continuousLinearMap-smul-one-le-rangeRestrict-comp-adjoint}
+\inputleannode{lem:continuousLinearMap-norm-sub-smul-apply-sq-le}
+\inputleannode{lem:continuousLinearMap-lmi-iff-inner-le}
+\inputleannode{lem:vectorNorm-weightedInner-one}
+\inputleannode{lem:vectorNorm-sqrt-mul-weightedInner-le-of-smul-le}
+\inputleannode{lem:vectorNorm-weightedInner-le-sqrt-mul-of-le-smul}
+\inputleannode{lem:isStrictlyPositive-exists-pos-smul-le}
+\inputleannode{lem:isStrictlyPositive-exists-le-smul}
+\inputleannode{def:withVectorNorm-innerProductSpaceWeightedInner}
+
+Spaces carrying related norms are isometric, and a regular pairing passes along an isometry.
+
+\inputleannode{def:withVectorNorm-comapLinearIsometryEquiv}
+\inputleannode{def:withVectorNorm-inducedLinearIsometryEquiv}
+\inputleannode{def:withVectorNorm-lpNormLinearIsometryEquiv}
+\inputleannode{def:regularPairing-comap}
+
+\inputleannode{lem:vectorNorm-comap-comap}
+\inputleannode{lem:vectorNorm-comap-id}
+\inputleannode{lem:vectorNorm-weighted-one}
+\inputleannode{lem:vectorNorm-weighted-weighted}
+\inputleannode{thm:vectorNorm-weightedEuclidean-eq-weighted-sqrt}
+\inputleannode{thm:vectorNorm-weighted-lpNorm-two-eq-weightedEuclidean}
+\inputleannode{lem:vectorNorm-weightedEuclidean-one}
+\inputleannode{lem:vectorNorm-weightedEuclidean-le-of-sq-le}
+\inputleannode{lem:vectorNorm-weightedL1-one}
+\inputleannode{ctds:sec:norms:weightedEuclidean-diagonal}
+\inputleannode{lem:isUnit-diagonal-sqrt-div}
+\inputleannode{lem:weightedEuclidean-diagonal-eq-weighted-lpNorm-two}
+
+A norm on $\mathbb{K}^n$ is monotonic when it grows with the moduli of the entries; the diagonally
+weighted $\ell_p$ norms are monotonic, and the $\ell_p$ norms for $p = 1, 2, \infty$ bound each
+other with constants depending on $n$.
+
+\inputleannode{ctds:fact:weighted-norm:monotonic}
+\inputleannode{ctds:fact:weighted-norm:absolute}
+\inputleannode{ctds:sec:properties-norms:weighted-lpNorm-diagonal-monotone}
+\inputleannode{lem:isMonotone-weightedEuclidean-diagonal}
+\inputleannode{ctds:eq:equivalent-ellp-norms:i}
+\inputleannode{ctds:eq:equivalent-ellp-norms:ii}
+\inputleannode{ctds:eq:equivalent-ellp-norms:iii}
+\inputleannode{ctds:eq:equivalent-ellp-norms:iv}
+\inputleannode{lem:vectorNorm-lpNorm-two-le-sqrt-card-mul-norm}
+\inputleannode{lem:vectorNorm-norm-apply-le-opNormFromTo-lpNorm}
+\inputleannode{thm:vectorNorm-opNormFromTo-lpNorm-top}
+\inputleannode{lem:vectorNorm-norm-mulVec-le-opNormFromTo-lpNorm-top}
+\inputleannode{lem:vectorNorm-opNormFromTo-lpNorm-top-le-sum}
+\inputleannode{lem:vectorNorm-opNormFromTo-lpNorm-two-le}
+\inputleannode{lem:vectorNorm-opNorm-lpNorm-two-le-card-mul}
+\inputleannode{lem:vectorNorm-abs-dotProduct-le-lpNorm-mul}
+\inputleannode{lem:vectorNorm-exists-dotProduct-eq-lpNorm}
+
+\inputleannode{thm:vectorNorm-opNorm-comap}
+\inputleannode{thm:vectorNorm-opNorm-weighted}
+\inputleannode{thm:vectorNorm-logNorm-comap}
+\inputleannode{thm:vectorNorm-logNorm-weighted}
+\inputleannode{thm:vectorNorm-oneSidedLipschitz-comap}
+\inputleannode{thm:vectorNorm-oneSidedLipschitz-weighted}
+\inputleannode{thm:vectorNorm-logNorm-lpNorm-top}
+\inputleannode{def:withVectorNorm-innerProductSpace}
+
+The dual norm $N^*(y) = \sup_{N(x) \le 1} x^\top y$ is the operator norm of the functional
+$x \mapsto x^\top y$.
+
+\inputleannode{def:vectorNorm-dotFunctional}
+\inputleannode{lem:vectorNorm-dotFunctional-injective}
+\inputleannode{def:vectorNorm-dual}
+\inputleannode{lem:vectorNorm-abs-dotProduct-le-mul-dual}
+\inputleannode{lem:vectorNorm-dual-le-of-dotProduct-le}
+
+\subsection{Polyhedral norms}
+
+A norm is polyhedral when its unit disk is a polyhedron.  The polyhedral norms are exactly the
+polyhedral max norms $\|W x\|_\infty$, $W$ of full column rank, and such a norm is the largest of
+finitely many linear functions; the convergence theorem for analytic nonexpansive systems rests on
+this.
+
+\inputleannode{ctds:sec:properties-norms:polyhedral}
+\inputleannode{ctds:ex:polyhedral-norms:unit-disk}
+\inputleannode{lem:isPolyhedral-lpNorm-top}
+\inputleannode{ctds:ex:polyhedral-norms:l1}
+\inputleannode{ctds:ex:polyhedral-norms:ii}
+\inputleannode{ctds:ex:analytic-velocity-polyhedral:i}
+
+\subsection{Induced norms and log norms of matrices}
+
+\inputleannode{ctds:table:lognorms:opNorm-linfty}
+\inputleannode{thm:logNorm-linfty}
+\inputleannode{thm:l1-opNorm-eq-linfty-transpose}
+\inputleannode{ctds:table:lognorms:opNorm-l1}
+\inputleannode{thm:logNorm-l1}
+\inputleannode{ctds:table:lognorms:linfty-neg-iff}
+\inputleannode{ctds:table:lognorms:l1-neg-iff}
+\inputleannode{ctds:eq:mu-1-R:opNorm}
+\inputleannode{thm:logNorm-l1-diagonal}
+\inputleannode{ctds:eq:mu-inf-R:opNorm}
+\inputleannode{thm:logNorm-linfty-diagonal}
+\inputleannode{thm:logNorm-l1-diagonal-le-iff}
+\inputleannode{thm:logNorm-linfty-diagonal-le-iff}
+
+In the diagonally weighted $\ell_1$ and $\ell_\infty$ norms, the induced norm of a matrix depends
+only on the absolute values of its entries, and the log norm only on its Metzler majorant; each is
+the largest entry of a vector.
+
+\inputleannode{ctds:eq:nonnegative-majorant:a:abs}
+\inputleannode{ctds:eq:nonnegative-majorant:a:max}
+\inputleannode{ctds:eq:nonnegative-majorant:b:abs}
+\inputleannode{ctds:eq:nonnegative-majorant:b:max}
+\inputleannode{ctds:eq:Metzler-majorant:a:majorant}
+\inputleannode{ctds:eq:Metzler-majorant:a:max}
+\inputleannode{ctds:eq:Metzler-majorant:b:majorant}
+\inputleannode{ctds:eq:Metzler-majorant:b:max}
+
+\inputleannode{thm:convex-setOf-logNorm-weightedL1-le}
+\inputleannode{thm:convex-setOf-logNorm-weightedLinfty-le}
+
+The same log norms are extreme values of quadratic expressions over the unit sphere, and least
+solutions of linear inequalities in the weight.
+
+\inputleannode{ctds:eq:ell1:quadratic-form}
+\inputleannode{ctds:eq:ell1:LP-formula}
+\inputleannode{ctds:eq:ellinfty:quadratic-form}
+\inputleannode{ctds:eq:ellinfty:LP-formula}
+
+The diagonally weighted $\ell_1$ and $\ell_\infty$ norms have regular pairings in closed form, and
+through any regular pairing a log-norm bound in a weighted norm is an inequality for every vector.
+
+\inputleannode{def:regularPairing-weightedSign}
+\inputleannode{def:regularPairing-weightedMax}
+\inputleannode{def:regularPairing-sign}
+\inputleannode{def:regularPairing-max}
+\inputleannode{ctds:prop:regular-exists:max}
+\inputleannode{ctds:def:regular-pairing:euclidean}
+
+Along a curve, the max pairing gives the right derivative of the squared weighted $\ell_\infty$
+norm at every time, and the sign pairing that of the squared weighted $\ell_1$ norm up to a term
+from the vanishing entries.
+
+\inputleannode{ctds:rem:curve-norm-derivative:max}
+\inputleannode{ctds:rem:curve-norm-derivative:sign}
+
+Changing the signs of the same entries of both arguments leaves the sign and max pairings
+unchanged.
+
+\inputleannode{ctds:fact:RPmon:invariance}
+\inputleannode{ctds:fact:RPmon:invariance:weightedSign}
+\inputleannode{ctds:fact:RPmon:invariance:weightedMax}
+\inputleannode{thm:vectorNorm-logNorm-weighted-le-iff-pairing}
+
+For the norm $\sqrt{x^\top P x}$ the log norm is a quadratic-form bound and an eigenvalue; the
+Euclidean norm is the case $P = I$.
+
+\inputleannode{thm:logNorm-weightedEuclidean-le-iff}
+\inputleannode{thm:logNorm-weightedEuclidean-isGreatest}
+\inputleannode{thm:logNorm-weightedEuclidean-eq-lambdaMax}
+\inputleannode{ctds:eq:norm2R-formula}
+\inputleannode{thm:logNorm-weightedEuclidean-le-iff-lmi}
+\inputleannode{thm:logNorm-weightedInner-le-iff-lmi}
+\inputleannode{thm:convex-setOf-logNorm-weightedEuclidean-le}
+\inputleannode{thm:logNorm-euclidean-le-iff}
+\inputleannode{thm:logNorm-euclidean-isGreatest}
+\inputleannode{thm:logNorm-euclidean-eq-lambdaMax}
+\inputleannode{thm:logNorm-euclidean-le-iff-lmi}
+\inputleannode{ctds:table:lognorms:opNorm-euclidean}
+\inputleannode{ctds:table:lognorms:skew}
+\inputleannode{ctds:table:lognorms:negSemidef-singular}
+
+For the norm $\sqrt{x^\top P x}$ the induced norm and the log norm are maxima of quadratic forms
+over the unit sphere and least solutions of LMIs in $P$; the log norm is also a generalized
+eigenvalue.
+
+\inputleannode{ctds:eq:norm2:quadratic}
+\inputleannode{ctds:eq:norm2:LMI}
+\inputleannode{ctds:eq:mu2:quadratic}
+\inputleannode{ctds:eq:mu2:LMI}
+\inputleannode{ctds:eq:equivalence:Stein-contractivity-LMI}
+\inputleannode{ctds:eq:mu2-generalized-eigenvalue}
+
+Over the row scalings $[d] A$ with $d \in [0,1]^n$, the largest $\ell_1$ and $\ell_\infty$ log
+norms and induced norms are attained at one or two vertices of the hypercube.
+
+\inputleannode{ctds:eq:diagonal-scaling:ell1}
+\inputleannode{ctds:eq:diagonal-scaling:ellinfty}
+\inputleannode{ctds:lemma:lognorm-mult-weighted-matrix:opNorm-l1}
+\inputleannode{ctds:lemma:lognorm-mult-weighted-matrix:opNorm-linfty}
+
+\subsection{Optimal norms: analysis and design}
+
+A norm on $\mathbb{C}^n$ restricts to $\mathbb{R}^n$, and a monotonic norm on $\mathbb{R}^n$ extends to
+$\mathbb{C}^n$.  A triangularization followed by a scaled diagonal gives $\varepsilon$-optimal norms.
+
+\inputleannode{ctds:rem:complex-norms:restriction}
+
+\inputleannode{ctds:lemma:optimal-norms-Jordan:extension}
+
+\inputleannode{ctds:lemma:optimal-norms-Jordan:extension-monotonic}
+
+\inputleannode{ctds:lemma:optimal-norms-Jordan:extension-restriction}
+
+\inputleannode{ctds:rem:complex-norms:restriction-opNorm}
+
+\inputleannode{ctds:sec:efficient-norms:symmetric-optimal}
+
+\inputleannode{ctds:sec:efficient-norms:symmetric-log-optimal}
+
+\inputleannode{ctds:eq:triangular-optimality:norm}
+
+\inputleannode{ctds:eq:triangular-optimality:lognorm}
+
+\inputleannode{ctds:fact:optimal-norms-Jordan:epsilon-optimal}
+
+\inputleannode{ctds:fact:optimal-norms-Jordan:diagonalizable}
+
+\inputleannode{ctds:lemma:optimal-norms-Jordan:restriction-epsilon-optimal}
+
+\inputleannode{ctds:lemma:optimal-norms-Jordan:restriction-optimal}
+
+An optimal norm exists exactly when the eigenvalues of largest modulus, respectively of largest
+real part, are semisimple, and a weighted Euclidean norm can then be chosen; logarithmically
+$\varepsilon$-optimal weighted Euclidean norms always exist.
+
+\inputleannode{ctds:fact:optimal-norms-exist:optimal}
+
+\inputleannode{ctds:fact:optimal-norms-exist:logarithmically-optimal}
+
+\inputleannode{ctds:fact:optimal-norms-exist:logarithmically-optimal:weightedEuclidean}
+
+\inputleannode{ctds:lemma:optimal-norms-exist:epsilon-optimal-weightedEuclidean}
+
+The sublevel sets of the weighted log norms, as functions of the weight, are cut out by an LMI or
+by linear inequalities.
+
+\inputleannode{ctds:fact:quasiconvex-weights:ell2}
+
+\inputleannode{ctds:fact:quasiconvex-weights:ell1-ellinfty:ell1}
+
+\inputleannode{ctds:fact:quasiconvex-weights:ell1-ellinfty:ellinfty}
+
+The Lyapunov inequality $A^\top P + P A \preceq 2 b P$ above and at the spectral abscissa.
+
+\inputleannode{ctds:fact:2norm-Lyapunov:logarithmic-efficiency}
+
+\inputleannode{ctds:fact:2norm-Lyapunov:logarithmic-efficiency:epsilon-optimal}
+
+\inputleannode{ctds:fact:2norm-Lyapunov:logarithmic-optimality}
+
+\inputleannode{ctds:fact:2norm-Lyapunov:logarithmic-optimality:log-optimal}
+
+Perron eigenvectors give $\varepsilon$-optimal, and for irreducible matrices optimal,
+diagonally weighted $\ell_p$ norms of nonnegative matrices and log norms of Metzler matrices.
+
+\inputleannode{ctds:fact:optimal-norms-nonnegative:epsilon-optimal}
+
+\inputleannode{ctds:fact:optimal-norms-nonnegative:epsilon-optimal:metzler}
+
+\inputleannode{ctds:eq:gain-matrix:step-ii}
+
+\inputleannode{ctds:fact:optimal-norms-nonnegative:irreducible}
+
+\inputleannode{ctds:fact:optimal-norms-nonnegative:irreducible:metzler}
+
+\inputleannode{ctds:eq:Stoer-Albrecht:norm:ell1}
+
+\inputleannode{ctds:eq:Stoer-Albrecht:norm:ellinfty}
+
+\inputleannode{ctds:eq:Stoer-Albrecht:norm:ell2}
+
+\inputleannode{ctds:eq:Stoer-Albrecht:lognorm:ell1}
+
+\inputleannode{ctds:eq:Stoer-Albrecht:lognorm:ellinfty}
+
+\inputleannode{ctds:eq:Stoer-Albrecht:lognorm:ell2}
+
+Classes of Hurwitz and Schur matrices, their inclusions, and their characterizations by log
+norms.
+
+\inputleannode{ctds:sec:stability-notions:hurwitz-diagonally-stable}
+
+\inputleannode{ctds:sec:stability-notions:totally-hurwitz}
+
+\inputleannode{ctds:sec:stability-notions:majorant-hurwitz}
+
+\inputleannode{ctds:sec:stability-notions:schur-diagonally-stable}
+
+\inputleannode{ctds:sec:stability-notions:totally-schur}
+
+\inputleannode{ctds:sec:stability-notions:majorant-schur}
+
+\inputleannode{ctds:fact:matrix-classes:majorant-to-diagonal}
+
+\inputleannode{ctds:fact:matrix-classes:diagonal-to-totally}
+
+\inputleannode{ctds:fact:matrix-classes:totally-to-Hurwitz}
+
+\inputleannode{ctds:fact:matrix-classes:majorant-to-diagonal:schur}
+
+\inputleannode{ctds:fact:matrix-classes:diagonal-to-totally:schur}
+
+\inputleannode{ctds:fact:matrix-classes:totally-to-Hurwitz:schur}
+
+\inputleannode{ctds:fact:Hurwitz-matrices:chain:complex}
+
+\inputleannode{ctds:fact:Hurwitz-matrices:chain:real}
+
+\inputleannode{ctds:fact:Hurwitz-matrices:chain:diagonal}
+
+\inputleannode{ctds:fact:Hurwitz-matrices:chain:majorant}
+
+\inputleannode{ctds:fact:Hurwitz-matrices:chain:ell1}
+
+\inputleannode{ctds:fact:Hurwitz-matrices:chain:ellinfty}
+
+\inputleannode{ctds:fact:Hurwitz-matrices:classes:hurwitz}
+
+\inputleannode{ctds:fact:Hurwitz-matrices:classes:diagonally-stable}
+
+\inputleannode{ctds:fact:Hurwitz-matrices:classes:majorant}
+
+\inputleannode{ctds:cor:Hurwitz-matrices:metzler:ell1}
+
+\inputleannode{ctds:cor:Hurwitz-matrices:metzler:ellinfty}
+
+\inputleannode{ctds:cor:Hurwitz-matrices:metzler:ell2}
+
+Further properties of Hurwitz diagonally stable matrices: the certificate as a weighted sum,
+negative diagonal entries, closure under transpose, inverse, positive diagonal scaling and
+subtraction of nonnegative diagonal matrices, D-stability, principal submatrices, the convex cone
+of matrices with a given certificate and its robustness, the $2 \times 2$ case, and the
+nonsingularity of $[e] - [k] A$ for nonnegative $e$ and $k$ with $e + k > 0$, with a uniform lower
+bound over compact sets of such pairs.
+
+\inputleannode{lem:dotProduct-diagonalLyapunov-mulVec}
+
+\inputleannode{lem:posDef-neg-diagonalLyapunov-iff-sum}
+
+\inputleannode{lem:isHurwitzDiagonallyStable-iff-sum}
+
+\inputleannode{lem:isHurwitzDiagonallyStable-diag-neg}
+
+\inputleannode{lem:isHurwitzDiagonallyStable-diagonal-mul-iff}
+
+\inputleannode{lem:isHurwitzDiagonallyStable-smul-iff}
+
+\inputleannode{lem:isHurwitzDiagonallyStable-det-sub-diagonal-mul-ne-zero}
+
+\inputleannode{lem:isCompact-exists-forall-le-norm-mulVec}
+
+\inputleannode{lem:isHurwitzDiagonallyStable-exists-forall-le-norm-mulVec}
+
+\inputleannode{lem:posDef-neg-diagonalLyapunov-transpose}
+
+\inputleannode{lem:isHurwitzDiagonallyStable-transpose-iff}
+
+\inputleannode{lem:posDef-neg-diagonalLyapunov-inv}
+
+\inputleannode{lem:isHurwitzDiagonallyStable-inv}
+
+\inputleannode{lem:posDef-neg-diagonalLyapunov-diagonal-mul}
+
+\inputleannode{lem:posDef-neg-diagonalLyapunov-mul-diagonal}
+
+\inputleannode{lem:isHurwitzDiagonallyStable-mul-diagonal-iff}
+
+\inputleannode{lem:posDef-neg-diagonalLyapunov-sub-diagonal}
+
+\inputleannode{lem:isHurwitzDiagonallyStable-sub-diagonal}
+
+\inputleannode{lem:isHurwitzDiagonallyStable-isHurwitz-diagonal-mul}
+
+\inputleannode{lem:isHurwitzDiagonallyStable-isHurwitz-mul-diagonal}
+
+\inputleannode{lem:isHurwitzDiagonallyStable-submatrix}
+
+\inputleannode{lem:posDef-neg-diagonalLyapunov-sub-smul-one}
+
+\inputleannode{lem:posDef-neg-diagonalLyapunov-add-of-logNorm}
+
+\inputleannode{lem:posDef-neg-diagonalLyapunov-smul}
+
+\inputleannode{lem:convex-setOf-posDef-neg-diagonalLyapunov}
+
+\inputleannode{lem:isHurwitzDiagonallyStable-fin-two-iff}
+
+\subsection{Composite norms and aggregate majorants}
+
+A product of normed spaces carries the composite norm, the monotonic aggregating norm of the
+vector of local norms.  On stacked vectors the induced norm and the log norm of a block matrix
+are bounded by those of two small matrices of block norms, the aggregate majorants.
+
+\inputleannode{ctds:thm:composite-norm-majorants:i}
+\inputleannode{lem:vectorNorm-composite-le-opNorm-mul-composite}
+\inputleannode{def:vectorNorm-stackedComposite}
+\inputleannode{ctds:eq:aggregate-Metzler-majorant:aggregate}
+\inputleannode{ctds:eq:aggregate-Metzler-majorant}
+\inputleannode{ctds:eq:aggregate-Metzler-majorant:nonnegative}
+\inputleannode{ctds:eq:aggregate-Metzler-majorant:metzler}
+\inputleannode{ctds:eq:aggregate-Metzler-majorant:scalar-abs}
+\inputleannode{ctds:eq:aggregate-Metzler-majorant:scalar-metzler}
+
+\inputleannode{ctds:eq:bound:Strom-Dahlquist:a:lower}
+\inputleannode{ctds:eq:bound:Strom-Dahlquist:a:upper}
+\inputleannode{ctds:eq:bound:Strom-Dahlquist:b:lower}
+\inputleannode{ctds:eq:bound:Strom-Dahlquist:b:upper}
+\inputleannode{ctds:thm:composite-norm-majorants:schur}
+\inputleannode{ctds:thm:composite-norm-majorants:hurwitz}
+
+With a diagonally weighted aggregating norm built from Perron eigenvectors of a majorant, the
+bounds are within any $\varepsilon$ of the spectral radius or abscissa of the majorant.
+
+\inputleannode{ctds:cor:composite-norm-majorants-efficiency:i:norm}
+\inputleannode{ctds:cor:composite-norm-majorants-efficiency:i:log}
+\inputleannode{ctds:cor:composite-norm-majorants-efficiency:ii:schur}
+\inputleannode{ctds:cor:composite-norm-majorants-efficiency:ii:hurwitz}
+\inputleannode{ctds:eq:gain-matrix:step-iii}
+
+\subsection{One-sided Lipschitz maps}
+
+The one-sided Lipschitz constant extends the log norm from linear to nonlinear maps.  For a
+differentiable map it is the largest log norm of the Jacobian, which is how
+contractivity of a nonlinear system is checked in practice.
+
+\inputleannode{ctds:eq:osLip}
+\inputleannode{def:oneSidedLipschitz}
+\inputleannode{lem:regularPairing-ofNorm-oneSidedLipschitz}
+\inputleannode{def:regularPairing-oneSidedLipschitzVec}
+\inputleannode{lem:regularPairing-ofNorm-oneSidedLipschitzVec}
+\inputleannode{lem:vectorNorm-oneSidedLipschitz-induced-refl}
+
+\inputleannode{thm:oneSidedLipschitz-le-iff}
+\inputleannode{thm:regularPairing-oneSidedLipschitz-le-iff}
+\inputleannode{thm:regularPairing-pairing-le-of-oneSidedLipschitz-le}
+\inputleannode{thm:regularPairing-pairing-sub-le-of-oneSidedLipschitz-le}
+\inputleannode{thm:oneSidedLipschitz-le-iff-inner}
+\inputleannode{thm:strongConvexOn-oneSidedLipschitz-neg-gradient-le}
+\inputleannode{ctds:lemma:convexity+Demidovich:C1-iff-C4:osL}
+\inputleannode{ctds:eq:osLip:product}
+\inputleannode{lem:lipschitzOnWith-oneSidedLipschitz-le}
+
+Affine maps, multiples of the identity among them: the minimal Lipschitz constant is the induced
+norm, the one-sided Lipschitz constant the log norm.
+
+\inputleannode{thm:oneSidedLipschitz-affine}
+\inputleannode{ctds:exa:Lipschitz-osLip:ii:Lip}
+\inputleannode{ctds:exa:Lipschitz-osLip:ii:osL}
+\inputleannode{lem:vectorNorm-oneSidedLipschitz-mulVec-add}
+\inputleannode{lem:vectorNorm-lipschitzConstant-mulVec-add}
+
+\inputleannode{lem:logNorm-le-of-oneSidedLipschitz-le}
+\inputleannode{thm:regularPairing-logNorm-fderiv-le-iff}
+\inputleannode{lem:regularPairing-pairing-sub-le-of-hasFDerivAt-segment}
+\inputleannode{thm:regularPairing-pairing-le-of-logNorm-le}
+\inputleannode{thm:oneSidedLipschitz-eq-iSup-logNorm}
+\inputleannode{ctds:rem:convergence:iii:neighborhood}
+\inputleannode{ctds:eq:Lip:norm-Jacobian}
+\inputleannode{ctds:eq:osLip:norm-Jacobian}
+
+The basic properties of the one-sided Lipschitz constant are those of the log norm.
+
+\inputleannode{ctds:eq:osLip:scaling}
+\inputleannode{ctds:eq:osLip:subadd}
+\inputleannode{ctds:eq:osLip:translation}
+\inputleannode{lem:oneSidedLipschitz-add-const}
+\inputleannode{ctds:eq:osLip:lower-bound}
+\inputleannode{ctds:eq:osLip:difference-Lip}
+\inputleannode{ctds:eq:osLip:Lip-inv-prop:injective}
+\inputleannode{ctds:eq:osLip:Lip-inv-prop:inverse}
+
+\inputleannode{thm:norm-sub-le-exp-integral-of-oneSidedLipschitz}
+
+For maps of $\mathbb{R}^n$ the Jacobian test combines with the matrix norms and log norms above;
+in a weighted Euclidean norm it gives the Demidovich conditions.
+
+\inputleannode{thm:vectorNorm-oneSidedLipschitz-eq-iSup-logNorm}
+\inputleannode{thm:regularPairing-oneSidedLipschitzVec-eq-iSup-logNorm}
+\inputleannode{thm:vectorNorm-lipschitzConstant-eq-iSup-opNorm}
+\inputleannode{thm:oneSidedLipschitz-weightedEuclidean-le-iff}
+\inputleannode{lem:vectorNorm-dotProduct-sub-le-of-logNorm-weighted-le}
+\inputleannode{thm:vectorNorm-oneSidedLipschitz-weighted-le-iff-pairing}
+\inputleannode{ctds:lemma:Demidovich-ct:ii-iii}
+\inputleannode{ctds:lemma:Demidovich-dt:ii-iii}
+\inputleannode{thm:oneSidedLipschitz-weightedInner-le-iff}
+\inputleannode{thm:oneSidedLipschitz-weightedInner-le-iff-lmi}
+\inputleannode{thm:row-test-iff-ordered-increments}
+
+For a map with a Metzler Jacobian on a rectangular set, the one-sided Lipschitz constant is a
+supremum over ordered pairs, and the weighted $\ell_1$ and $\ell_\infty$ conditions are tests
+along ordered increments.
+
+\inputleannode{lem:regularPairing-pairing-le-pairing-of-isSignInvariant}
+\inputleannode{ctds:eq:osL-monotone}
+\inputleannode{ctds:lemma:Demidovich-Metzler:ell1}
+\inputleannode{ctds:lemma:Demidovich-Metzler:ellinfty}
+\inputleannode{ctds:eq:osL-monotone:ell1}
+\inputleannode{ctds:eq:osL-monotone:ellinfty}
+
+In the $\ell_1$ and $\ell_\infty$ norms, the sign and max pairings make the log norm, Demidovich
+and one-sided Lipschitz conditions explicit.
+
+\inputleannode{ctds:table:Demidovich:l1}
+\inputleannode{ctds:table:Demidovich:linfty}
+
+\subsection{Locally Lipschitz maps}
+
+A locally Lipschitz map is differentiable almost everywhere, and its Lipschitz and one-sided
+Lipschitz constants on a convex set with nonempty interior are essential suprema of the norm and
+of the log norm of its derivative.  For a continuous function the essential supremum over the
+interior is the supremum, so these formulas extend the Jacobian test for continuously
+differentiable maps.
+
+\inputleannode{ctds:eq:esssup-continuous}
+\inputleannode{lem:essSup-le-iff-ae-le}
+
+The proofs integrate the derivative along translates of a segment that avoid the points where the
+map is not differentiable.
+
+\inputleannode{lem:locallyLipschitzOn-ae-differentiableWithinAt}
+\inputleannode{ctds:lemma:mvt-translated:i:subset}
+\inputleannode{ctds:lemma:mvt-translated:i:avoid}
+\inputleannode{ctds:lemma:mvt-translated:ii}
+\inputleannode{ctds:lemma:mvt-translated:iii}
+
+Along such translates, the increments of a locally Lipschitz map lie in every closed convex set
+that contains the derivative applied to the increment of the argument almost everywhere.
+
+\inputleannode{lem:locallyLipschitzOn-sub-mem-of-ae-fderiv-mem}
+
+\inputleannode{ctds:eq:Lip-ae-Jacobian}
+\inputleannode{ctds:eq:osL-ae-Jacobian-appendix}
+\inputleannode{thm:oneSidedLipschitz-weightedInner-le-iff-ae-lmi}
+
+On $\mathbb{R}^n$, sign conditions on the derivative almost everywhere give inequalities between
+ordered increments.
+
+\inputleannode{ctds:fact:ae-Jacobian-ordered-increments:quasimonotone}
+\inputleannode{ctds:fact:ae-Jacobian-ordered-increments:column-dissipation}
+\inputleannode{ctds:cor:ae-Jacobian-ordered-increments:Kamke-Muller}
+
+\section{Hurwitz and Schur matrices}
+
+Real matrices whose eigenvalues lie in the open left half-plane (Hurwitz) or in the open unit
+disc (Schur), characterized by the decay of $e^{At}$ and of $A^{k}$, by Lyapunov equations and by
+log norms.  The stability results for linear time-invariant systems in the Linear systems chapter
+rest on them.
+
+\subsection{The Hurwitz condition and its rate-indexed refinement}
+
+For a real square matrix $A$, Hurwitz stability is expressed through the complex eigenpairs
+of its entrywise complexification, over an abstract index type. The rate-indexed predicate
+records a strict spectral margin. Ordinary Hurwitz stability is the zero-rate case, but is
+stated separately rather than derived, so that it unfolds directly to
+$\operatorname{Re}(\mu) < 0$.
+
+\inputleannode{def:stability-isHurwitz}
+
+\inputleannode{def:stability-isHurwitzWithRate}
+
+\inputleannode{thm:isHurwitzWithRate-iff-spectral-shift}
+
+\inputleannode{thm:isHurwitz-exists-pos-rate}
+
+The two predicates are related by a spectral shift
+(\cref{thm:isHurwitzWithRate-iff-spectral-shift}), and they agree at rate zero.
+
+\inputleannode{lem:isHurwitz-iff-isHurwitzWithRate-zero}
+
+\inputleannode{lem:isHurwitzWithRate-mono}
+
+\inputleannode{lem:isHurwitzWithRate-of-isEmpty}
+
+\inputleannode{lem:isHurwitzWithRate-neg-one-by-one}
+
+The Hurwitz condition bounds each eigenvalue away from the imaginary axis one at a time;
+because the spectrum is compact, that upgrades to a uniform margin
+(\cref{thm:isHurwitz-exists-pos-rate}). This is what turns a qualitative hypothesis into a
+quantitative rate, and it is used twice below.
+
+\subsection{Equivalent analytic conditions}
+
+Nothing in this subsection mentions a system: the Hurwitz condition, decay of $e^{At}$, and an
+explicit exponential envelope for $\|e^{At}\|$ are shown to be the same condition on the
+matrix. Two generic facts about exponential envelopes are recorded first.
+
+\inputleannode{lem:tendsto-const-mul-exp-neg}
+
+\inputleannode{lem:tendsto-zero-of-norm-le-envelope}
+
+\inputleannode{thm:isHurwitz-exists-norm-toCLM-exp-le}
+
+\inputleannode{thm:isHurwitz-exists-norm-toEuclideanCLM-exp-le}
+
+With a decay rate $c$, the envelope decays at the rate $c$ itself.
+
+\inputleannode{thm:isHurwitzWithRate-exists-norm-toEuclideanCLM-exp-le}
+
+\inputleannode{thm:isHurwitz-of-tendsto-exp}
+
+\inputleannode{thm:isHurwitz-of-tendsto-exp-mulVec}
+
+\inputleannode{thm:isHurwitz-iff-tendsto-exp}
+
+\inputleannode{thm:isHurwitz-iff-exists-tendsto-exp}
+
+\subsection{The \texorpdfstring{$2 \times 2$}{2x2} Hurwitz test}
+
+A real $2 \times 2$ matrix is Hurwitz exactly when its trace is negative and its determinant
+positive; for a Metzler matrix the test reads off the entries.
+
+\inputleannode{ctds:ex:2x2-Hurwitz:i}
+
+\inputleannode{ctds:ex:2x2-Hurwitz:ii}
+
+\subsection{The Lyapunov equation}
+
+\inputleannode{def:continuousLyapunovEquation}
+
+The Hurwitz condition is equivalent to solvability of $PA + A^{\mathsf T}P = -Q$.
+The direction a Lyapunov certificate is \emph{used} in comes first: exhibiting a single
+positive-definite $P$ proves the spectrum lies in the open left half-plane.
+
+\inputleannode{thm:isHurwitz-of-continuousLyapunovEquation}
+
+\inputleannode{thm:isHurwitz-of-posDef-neg-lyapunovResidual}
+
+The converse is a construction. One finite block of the integral
+$\int_{0}^{m} e^{tA^{\mathsf T}}Qe^{tA}\,\mathrm{d}t$ is summed into a convergent discrete
+Lyapunov series, with convergence and uniqueness both coming from the contraction
+$\|e^{Am}\| < 1$. A Hurwitz matrix supplies that contraction, which is
+\cref{thm:hurwitz-lyapunov-equation}.
+
+\inputleannode{thm:exists-posDef-unique-lyapunov-solution-of-contraction}
+
+\inputleannode{thm:hurwitz-lyapunov-equation}
+\inputleannode{lem:isHurwitz-existsUnique-continuousLyapunovEquation}
+\inputleannode{lem:isHurwitz-posSemidef-of-continuousLyapunovEquation}
+
+\inputleannode{lem:exists-posDef-neg-lyapunovResidual-of-forall-posDef}
+
+\subsection{The rate form}
+
+The Lyapunov inequality $PA + A^{\mathsf T}P \preceq -2cP$ carries an explicit decay rate:
+along a trajectory it gives $\dot V \le -2cV$ for $V = x^{\mathsf T}Px$. Contraction and
+guaranteed-decay-rate conditions are written in this form.
+
+\inputleannode{thm:isHurwitz-of-posDef-lyapunovRate}
+
+\inputleannode{thm:exists-posDef-lyapunovRate-of-isHurwitz}
+
+\subsection{Lyapunov characterizations of Hurwitz matrices}
+
+\inputleannode{thm:isHurwitz-iff-forall-posDef-exists-solution}
+
+\inputleannode{thm:isHurwitz-iff-exists-posDef-lyapunovResidual}
+
+\inputleannode{thm:isHurwitz-iff-exists-posDef-lyapunovRate}
+
+\subsection{Weighted Euclidean log norms}
+
+Read through the LMI form of the weighted Euclidean log norm
+(\cref{thm:logNorm-weightedEuclidean-le-iff-lmi}), a Lyapunov certificate is a norm in which $A$ is
+contracting.
+
+\inputleannode{thm:isHurwitz-iff-exists-logNorm-weightedEuclidean-neg}
+
+Hurwitz matrices are those with negative spectral abscissa, and a negative log norm in any norm
+makes a matrix Hurwitz.
+
+\inputleannode{ctds:sec:spectral:isHurwitz-iff}
+
+A decay rate $c$ is the bound $\alpha(A) < -c$.
+
+\inputleannode{thm:isHurwitzWithRate-iff-spectralAbscissa-lt}
+
+\inputleannode{ctds:thm:spectrum-norm+monotonicity:hurwitz}
+
+\inputleannode{thm:isHurwitzWithRate-iff-exists-logNorm-weightedEuclidean-lt}
+
+\subsection{Polytopes of Hurwitz matrices}
+
+On a polytope of Hurwitz matrices closed under transposition the $\ell_2$ log norm is negative,
+and a polytope whose vertices have negative log norm in one norm consists of Hurwitz matrices.
+
+\inputleannode{ctds:fact:polytope-norm-bounds:Hurwitz}
+\inputleannode{ctds:lemma:polytope-norm-bounds:isHurwitz}
+
+\subsection{Hurwitz operators}
+
+An operator on a finite-dimensional inner product space is Hurwitz when its matrix in a basis is,
+which does not depend on the basis; the Lyapunov certificates carry over to operators.
+
+\inputleannode{lem:linearMap-isHurwitz-toMatrix-iff}
+\inputleannode{thm:continuousLinearMap-exists-isStrictlyPositive-lyapunovRate-of-isHurwitz}
+\inputleannode{thm:continuousLinearMap-isHurwitz-toMatrix-of-lyapunov-nonpos}
+
+\subsection{Quadratic forms along a linear vector field}
+
+What makes a solution of the Lyapunov equation a Lyapunov \emph{function}: the forcing matrix
+is exactly the dissipation rate of the associated quadratic form.
+
+\inputleannode{thm:fderiv-centeredQuadraticForm-linear-general}
+
+\inputleannode{lem:fderiv-centeredQuadraticForm-linear}
+
+\subsection{A quadratic certificate for an unstable eigenmode}
+
+The instability counterpart (\cref{thm:positive-real-eigenvalue-quadratic-certificate}): an
+eigenvalue with positive real part yields a real quadratic Chetaev certificate. The
+construction solves a shifted Lyapunov--Sylvester equation, whose injectivity rests on a
+nonresonance condition on the spectrum --- which is what the lemmas below supply.
+
+\inputleannode{lem:bilinear-eq-zero-on-genEigenspaces}
+
+\inputleannode{lem:hasEigenvalue-of-mem-maxGenEigenspace-ne-zero}
+
+\inputleannode{lem:bilinear-eq-zero-of-no-resonance}
+
+\inputleannode{lem:toBilin-right-mul}
+
+\inputleannode{lem:toBilin-left-transpose-mul}
+
+\inputleannode{lem:toBilin-symm-real}
+
+\inputleannode{thm:positive-real-eigenvalue-quadratic-certificate}
+
+\subsection{The Schur condition}
+
+For $x(t+1) = Ax(t)$ the spectral condition is the \emph{Schur} condition: every eigenvalue in the
+open unit disc.
+
+Nothing in this subsection mentions a system: the Schur condition, decay of $A^{k}$, and a
+geometric envelope for $\|A^{k}\|$ are the same condition on the matrix.  The proof runs through
+Gelfand's formula, as for the Hurwitz condition, with powers in place of the exponential.
+
+\inputleannode{def:stability-isSchur}
+
+\inputleannode{thm:isSchur-exists-norm-pow-le}
+
+\inputleannode{thm:isSchur-exists-norm-pow-mulVec-le}
+
+\inputleannode{thm:isSchur-of-tendsto-pow}
+
+\inputleannode{thm:isSchur-of-tendsto-pow-mulVec}
+
+\inputleannode{thm:isSchur-iff-tendsto-pow}
+
+\inputleannode{thm:isSchur-iff-exists-norm-pow-le}
+
+Schur matrices are those with spectral radius below one, and an induced norm below one makes a
+matrix Schur.
+
+\inputleannode{ctds:sec:spectral:isSchur-iff}
+
+\inputleannode{lem:isSchur-mul-comm}
+
+\inputleannode{ctds:thm:spectrum-norm+monotonicity:schur}
+
+Every rate above the spectral radius bounds the powers of a matrix geometrically.
+
+\inputleannode{thm:exists-norm-pow-le-of-realSpectralRadius-lt}
+
+\subsection{The \texorpdfstring{$2 \times 2$}{2x2} Schur test}
+
+A real $2 \times 2$ matrix is Schur exactly when three inequalities in its trace and determinant
+hold; for a nonnegative matrix two inequalities in the entries suffice.
+
+\inputleannode{ctds:ex:2x2-Schur:i}
+
+\inputleannode{ctds:ex:2x2-Schur:ii}
+
+\subsection{The discrete Lyapunov equation}
+
+The discrete-time counterpart of $PA + A^{\mathsf T}P = -Q$ is $A^{\mathsf T}PA - P = -Q$.
+Unlike continuous time, the solution needs no integral: it is the convergent series
+$\sum_{k} (A^{\mathsf T})^{k}QA^{k}$.
+
+\inputleannode{def:discreteLyapunovEquation}
+
+\inputleannode{lem:discreteLyapunovEquation-dotProduct-mulVec-sub}
+
+\inputleannode{lem:isSchur-transpose}
+\inputleannode{lem:isSchur-tendsto-stein-recursion}
+\inputleannode{lem:isSchur-existsUnique-stein}
+\inputleannode{lem:isSchur-hasSum-stein}
+\inputleannode{lem:isSchur-posSemidef-stein}
+
+\inputleannode{thm:isSchur-exists-posDef-unique-discrete-lyapunov}
+
+\inputleannode{thm:isSchur-of-discreteLyapunovEquation}
+
+\inputleannode{thm:isSchur-of-posDef-neg-discreteLyapunovResidual}
+
+\inputleannode{thm:isSchur-iff-forall-posDef-exists-discrete-solution}
+
+\inputleannode{thm:isSchur-iff-exists-posDef-discreteLyapunovResidual}
 
 \section{Gronwall--Bellman inequality}
 
@@ -4588,73 +5532,6 @@ Forward invariant sets (\cref{def:continuousSystem-isForwardInvariantWithin}), r
 
 Stability of $\dot x = Ax$ and $x(t+1) = Ax(t)$, the Lyapunov equation, LaSalle's principle for linear systems and Lyapunov's indirect method (Pappas, Chapter 10). Hurwitz and Schur matrices are those of \cref{def:stability-isHurwitz} and \cref{def:stability-isSchur}; the stability notions are those of the previous section, applied to the unforced system (\cref{def:continuousSystem-zeroInput}). What linearity adds is that each notion becomes a condition on the state transition matrix, and for constant $A$ a condition on its eigenvalues.
 
-\subsection{The Hurwitz condition and its rate-indexed refinement}
-
-For a real square matrix $A$, Hurwitz stability is expressed through the complex eigenpairs
-of its entrywise complexification, over an abstract index type. The rate-indexed predicate
-records a strict spectral margin. Ordinary Hurwitz stability is the zero-rate case, but is
-stated separately rather than derived, so that it unfolds directly to
-$\operatorname{Re}(\mu) < 0$.
-
-\inputleannode{def:stability-isHurwitz}
-
-\inputleannode{def:stability-isHurwitzWithRate}
-
-\inputleannode{thm:isHurwitzWithRate-iff-spectral-shift}
-
-\inputleannode{thm:isHurwitz-exists-pos-rate}
-
-The two predicates are related by a spectral shift
-(\cref{thm:isHurwitzWithRate-iff-spectral-shift}), and they agree at rate zero.
-
-\inputleannode{lem:isHurwitz-iff-isHurwitzWithRate-zero}
-
-\inputleannode{lem:isHurwitzWithRate-mono}
-
-\inputleannode{lem:isHurwitzWithRate-of-isEmpty}
-
-\inputleannode{lem:isHurwitzWithRate-neg-one-by-one}
-
-The Hurwitz condition bounds each eigenvalue away from the imaginary axis one at a time;
-because the spectrum is compact, that upgrades to a uniform margin
-(\cref{thm:isHurwitz-exists-pos-rate}). This is what turns a qualitative hypothesis into a
-quantitative rate, and it is used twice below.
-
-\subsection{Equivalent analytic conditions}
-
-Nothing in this subsection mentions a system: the Hurwitz condition, decay of $e^{At}$, and an
-explicit exponential envelope for $\|e^{At}\|$ are shown to be the same condition on the
-matrix. Two generic facts about exponential envelopes are recorded first.
-
-\inputleannode{lem:tendsto-const-mul-exp-neg}
-
-\inputleannode{lem:tendsto-zero-of-norm-le-envelope}
-
-\inputleannode{thm:isHurwitz-exists-norm-toCLM-exp-le}
-
-\inputleannode{thm:isHurwitz-exists-norm-toEuclideanCLM-exp-le}
-
-With a decay rate $c$, the envelope decays at the rate $c$ itself.
-
-\inputleannode{thm:isHurwitzWithRate-exists-norm-toEuclideanCLM-exp-le}
-
-\inputleannode{thm:isHurwitz-of-tendsto-exp}
-
-\inputleannode{thm:isHurwitz-of-tendsto-exp-mulVec}
-
-\inputleannode{thm:isHurwitz-iff-tendsto-exp}
-
-\inputleannode{thm:isHurwitz-iff-exists-tendsto-exp}
-
-\subsection{The \texorpdfstring{$2 \times 2$}{2x2} Hurwitz test}
-
-A real $2 \times 2$ matrix is Hurwitz exactly when its trace is negative and its determinant
-positive; for a Metzler matrix the test reads off the entries.
-
-\inputleannode{ctds:ex:2x2-Hurwitz:i}
-
-\inputleannode{ctds:ex:2x2-Hurwitz:ii}
-
 \subsection{Asymptotic stability and the Hurwitz condition}
 
 A time-invariant system is asymptotically stable, and then exponentially stable, exactly when $A$
@@ -4685,49 +5562,10 @@ The spectrum form of Hurwitz and Schur matrices; asymptotic stability of a linea
 
 \inputleannode{thm:not-stable-linear-iff-re-pos-or-defective}
 
-\subsection{The Lyapunov equation}
+\subsection{Lyapunov characterizations of asymptotic stability}
 
-\inputleannode{def:continuousLyapunovEquation}
-
-The Hurwitz condition is equivalent to solvability of $PA + A^{\mathsf T}P = -Q$.
-The direction a Lyapunov certificate is \emph{used} in comes first: exhibiting a single
-positive-definite $P$ proves the spectrum lies in the open left half-plane.
-
-\inputleannode{thm:isHurwitz-of-continuousLyapunovEquation}
-
-\inputleannode{thm:isHurwitz-of-posDef-neg-lyapunovResidual}
-
-The converse is a construction. One finite block of the integral
-$\int_{0}^{m} e^{tA^{\mathsf T}}Qe^{tA}\,\mathrm{d}t$ is summed into a convergent discrete
-Lyapunov series, with convergence and uniqueness both coming from the contraction
-$\|e^{Am}\| < 1$. A Hurwitz matrix supplies that contraction, which is
-\cref{thm:hurwitz-lyapunov-equation}.
-
-\inputleannode{thm:exists-posDef-unique-lyapunov-solution-of-contraction}
-
-\inputleannode{thm:hurwitz-lyapunov-equation}
-\inputleannode{lem:isHurwitz-existsUnique-continuousLyapunovEquation}
-\inputleannode{lem:isHurwitz-posSemidef-of-continuousLyapunovEquation}
-
-\inputleannode{lem:exists-posDef-neg-lyapunovResidual-of-forall-posDef}
-
-\subsection{The rate form}
-
-The Lyapunov inequality $PA + A^{\mathsf T}P \preceq -2cP$ carries an explicit decay rate:
-along a trajectory it gives $\dot V \le -2cV$ for $V = x^{\mathsf T}Px$. Contraction and
-guaranteed-decay-rate conditions are written in this form.
-
-\inputleannode{thm:isHurwitz-of-posDef-lyapunovRate}
-
-\inputleannode{thm:exists-posDef-lyapunovRate-of-isHurwitz}
-
-\subsection{Lyapunov characterizations of Hurwitz matrices}
-
-\inputleannode{thm:isHurwitz-iff-forall-posDef-exists-solution}
-
-\inputleannode{thm:isHurwitz-iff-exists-posDef-lyapunovResidual}
-
-\inputleannode{thm:isHurwitz-iff-exists-posDef-lyapunovRate}
+For $\dot x = Ax$, asymptotic stability, exponential stability, the Hurwitz condition and the
+solvability of the Lyapunov equation (\cref{def:continuousLyapunovEquation}) are equivalent.
 
 \inputleannode{thm:lyapunovStability-tfae}
 
@@ -4769,137 +5607,21 @@ Quadratic Lyapunov functions for $\dot x = Ax$; the solution $P = \int_0^\infty 
 
 \inputleannode{thm:locallyAsymptoticallyStable-linear-iff-lasalle}
 
-\subsection{Weighted Euclidean log norms}
-
-Read through the LMI form of the weighted Euclidean log norm
-(\cref{thm:logNorm-weightedEuclidean-le-iff-lmi}), a Lyapunov certificate is a norm in which $A$ is
-contracting.
-
-\inputleannode{thm:isHurwitz-iff-exists-logNorm-weightedEuclidean-neg}
-
-Hurwitz matrices are those with negative spectral abscissa, and a negative log norm in any norm
-makes a matrix Hurwitz.
-
-\inputleannode{ctds:sec:spectral:isHurwitz-iff}
-
-A decay rate $c$ is the bound $\alpha(A) < -c$.
-
-\inputleannode{thm:isHurwitzWithRate-iff-spectralAbscissa-lt}
-
-\inputleannode{ctds:thm:spectrum-norm+monotonicity:hurwitz}
-
-\inputleannode{thm:isHurwitzWithRate-iff-exists-logNorm-weightedEuclidean-lt}
-
-\subsection{Quadratic forms along a linear vector field}
-
-What makes a solution of the Lyapunov equation a Lyapunov \emph{function}: the forcing matrix
-is exactly the dissipation rate of the associated quadratic form.
-
-\inputleannode{thm:fderiv-centeredQuadraticForm-linear-general}
-
-\inputleannode{lem:fderiv-centeredQuadraticForm-linear}
-
-\subsection{A quadratic certificate for an unstable eigenmode}
-
-The instability counterpart (\cref{thm:positive-real-eigenvalue-quadratic-certificate}): an
-eigenvalue with positive real part yields a real quadratic Chetaev certificate. The
-construction solves a shifted Lyapunov--Sylvester equation, whose injectivity rests on a
-nonresonance condition on the spectrum --- which is what the lemmas below supply.
-
-\inputleannode{lem:bilinear-eq-zero-on-genEigenspaces}
-
-\inputleannode{lem:hasEigenvalue-of-mem-maxGenEigenspace-ne-zero}
-
-\inputleannode{lem:bilinear-eq-zero-of-no-resonance}
-
-\inputleannode{lem:toBilin-right-mul}
-
-\inputleannode{lem:toBilin-left-transpose-mul}
-
-\inputleannode{lem:toBilin-symm-real}
-
-\inputleannode{thm:positive-real-eigenvalue-quadratic-certificate}
-
-\subsection{The Schur condition}
-
-For $x(t+1) = Ax(t)$ the spectral condition is the \emph{Schur} condition: every eigenvalue in the
-open unit disc.
-
-Nothing in this subsection mentions a system: the Schur condition, decay of $A^{k}$, and a
-geometric envelope for $\|A^{k}\|$ are the same condition on the matrix.  The proof runs through
-Gelfand's formula, as for the Hurwitz condition, with powers in place of the exponential.
-
-\inputleannode{def:stability-isSchur}
-
-\inputleannode{thm:isSchur-exists-norm-pow-le}
-
-\inputleannode{thm:isSchur-exists-norm-pow-mulVec-le}
-
-\inputleannode{thm:isSchur-of-tendsto-pow}
-
-\inputleannode{thm:isSchur-of-tendsto-pow-mulVec}
-
-\inputleannode{thm:isSchur-iff-tendsto-pow}
-
-\inputleannode{thm:isSchur-iff-exists-norm-pow-le}
-
-Schur matrices are those with spectral radius below one, and an induced norm below one makes a
-matrix Schur.
-
-\inputleannode{ctds:sec:spectral:isSchur-iff}
-
-\inputleannode{lem:isSchur-mul-comm}
-
-\inputleannode{ctds:thm:spectrum-norm+monotonicity:schur}
-
-Every rate above the spectral radius bounds the powers of a matrix geometrically.
-
-\inputleannode{thm:exists-norm-pow-le-of-realSpectralRadius-lt}
-
-\subsection{The \texorpdfstring{$2 \times 2$}{2x2} Schur test}
-
-A real $2 \times 2$ matrix is Schur exactly when three inequalities in its trace and determinant
-hold; for a nonnegative matrix two inequalities in the entries suffice.
-
-\inputleannode{ctds:ex:2x2-Schur:i}
-
-\inputleannode{ctds:ex:2x2-Schur:ii}
-
 \subsection{Asymptotic stability and the Schur condition}
 
-A time-invariant system is asymptotically stable, and then exponentially stable, exactly when $A$
-is Schur. Marginal stability also depends on whether the eigenvalues of magnitude one are
-semisimple (\cref{thm:discreteLTI-stable-linear-iff-norm-le-one-semisimple}).
+A discrete-time time-invariant system is asymptotically stable, and then exponentially stable,
+exactly when $A$ is Schur. Marginal stability also depends on whether the eigenvalues of magnitude
+one are semisimple (\cref{thm:discreteLTI-stable-linear-iff-norm-le-one-semisimple}).
 
 \inputleannode{thm:discreteLTI-locallyAsymptoticallyStable-iff-isSchur}
 
 \inputleannode{thm:discreteLTI-locallyExponentiallyStable-iff-isSchur}
 
-\subsection{The discrete Lyapunov equation}
+\subsection{Lyapunov characterizations of asymptotic stability in discrete time}
 
-The discrete-time counterpart of $PA + A^{\mathsf T}P = -Q$ is $A^{\mathsf T}PA - P = -Q$.
-Unlike continuous time, the solution needs no integral: it is the convergent series
-$\sum_{k} (A^{\mathsf T})^{k}QA^{k}$.
-
-\inputleannode{def:discreteLyapunovEquation}
-
-\inputleannode{lem:discreteLyapunovEquation-dotProduct-mulVec-sub}
-
-\inputleannode{lem:isSchur-transpose}
-\inputleannode{lem:isSchur-tendsto-stein-recursion}
-\inputleannode{lem:isSchur-existsUnique-stein}
-\inputleannode{lem:isSchur-hasSum-stein}
-\inputleannode{lem:isSchur-posSemidef-stein}
-
-\inputleannode{thm:isSchur-exists-posDef-unique-discrete-lyapunov}
-
-\inputleannode{thm:isSchur-of-discreteLyapunovEquation}
-
-\inputleannode{thm:isSchur-of-posDef-neg-discreteLyapunovResidual}
-
-\inputleannode{thm:isSchur-iff-forall-posDef-exists-discrete-solution}
-
-\inputleannode{thm:isSchur-iff-exists-posDef-discreteLyapunovResidual}
+For $x(t+1) = Ax(t)$, asymptotic stability, exponential stability, the Schur condition and the
+solvability of the discrete Lyapunov equation (\cref{def:discreteLyapunovEquation}) are
+equivalent.
 
 \inputleannode{thm:discreteLTI-lyapunovStability-tfae}
 
@@ -7518,705 +8240,9 @@ one-dimensional reduction of the optimal affine cost, and a threshold lower boun
 
 \chapter{Contraction theory}
 
-A \emph{pairing} replaces the inner product in contraction analysis for norms that come from no
-inner product.  Regular pairings are the pairings for which the norm of a curve can be
-differentiated through the pairing, which is what contraction arguments use.
-
-\section{Norms}
-
-\subsection{Regular pairings}
-
-\inputleannode{def:regularPairing}
-\inputleannode{lem:regularPairing-abs-le-norm-mul-norm}
-\inputleannode{lem:regularPairing-abs-sub-le}
-\inputleannode{lem:regularPairing-continuous-left}
-\inputleannode{lem:regularPairing-add-smul-self}
-
-Every normed space carries a regular pairing, built from the norm alone; on an inner product space
-the inner product is another.
-
-\inputleannode{def:regularPairing-ofInner}
-\inputleannode{def:regularPairing-ofNorm}
-\inputleannode{lem:normPairing-eq-inner}
-
-A regular pairing can also be given without a norm, as a positive definite map with a two-sided
-Cauchy--Schwarz inequality; it then induces a norm, for which it is a regular pairing.
-
-\inputleannode{ctds:def:regular-pairing}
-\inputleannode{ctds:def:regular-pairing:induced-norm}
-\inputleannode{ctds:def:regular-pairing:compatible}
-
-\subsection{What a regular pairing says about the norm}
-
-Every regular pairing lies between the left and right derivatives of the norm, and so it computes
-the derivative of the norm along any curve.  This is what makes $\frac12 \|x\|^2$ usable as a
-Lyapunov function for every norm.
-
-\inputleannode{thm:regularPairing-le-ofNorm}
-\inputleannode{ctds:rem:regular-unique:differentiable}
-\inputleannode{ctds:rem:regular-unique:ae}
-\inputleannode{ctds:rem:regular-unique:unique}
-\inputleannode{lem:hasDerivWithinAt-norm-sq}
-\inputleannode{ctds:eq:upper-pairing-curve}
-\inputleannode{lem:diniDerivRight-norm-le-of-pairing-le}
-\inputleannode{thm:hasDerivAt-norm-sq}
-\inputleannode{ctds:fact:regular-pairing:curve-norm-derivative}
-\inputleannode{thm:norm-le-exp-integral-of-pairing-le}
-\inputleannode{thm:norm-le-exp-integral-add-of-pairing-le}
-
-\subsection{The logarithmic norm}
-
-\inputleannode{def:logNorm}
-\inputleannode{thm:regularPairing-pairing-le-logNorm}
-\inputleannode{thm:regularPairing-logNorm-le}
-\inputleannode{ctds:fact:regular-pairing:quadratic-equality:quotient}
-\inputleannode{ctds:fact:regular-pairing:quadratic-equality:unit-sphere}
-
-With Lumer's property, each basic property of the log norm reduces to a property of a pairing.
-
-\inputleannode{lem:logNorm-add-le}
-
-\inputleannode{ctds:eq:equivalence:mu-monotone-perturbation}
-\inputleannode{lem:logNorm-smul}
-\inputleannode{lem:logNorm-add-smul-one}
-\inputleannode{ctds:eq:lognorm:difference-norm}
-\inputleannode{lem:abs-logNorm-sub-logNorm-le}
-\inputleannode{lem:neg-logNorm-mul-norm-le}
-\inputleannode{ctds:eq:lognorm:product}
-\inputleannode{lem:isInvertible-of-logNorm-neg}
-\inputleannode{lem:opNorm-symm-le-of-logNorm-neg}
-\inputleannode{lem:opNorm-symm-le-of-min-logNorm-neg}
-\inputleannode{lem:vectorNorm-logNorm-neg-eq}
-\inputleannode{ctds:eq:lognorm:uniform-monotonicity:isUnit}
-\inputleannode{ctds:eq:lognorm:uniform-monotonicity}
-\inputleannode{lem:vectorNorm-logNorm-add-smul-one}
-\inputleannode{thm:logNorm-le-sup-of-mem-convexHull}
-\inputleannode{lem:logNorm-conj}
-\inputleannode{lem:oneSidedLipschitz-conj}
-
-On a Banach space, the log norm is also the growth rate of the operator exponential at time zero.
-
-\inputleannode{thm:hasDerivWithinAt-norm-exp-smul}
-\inputleannode{ctds:eq:lognorm:equivalent:limit}
-\inputleannode{ctds:eq:lognorm:equivalent}
-\inputleannode{ctds:rem:lognorm-interpretation:log-derivative}
-
-Along a curve with derivative $J(t)\, v(t)$, a bound on the log norm of $J(t)$ bounds the growth
-of the curve.
-
-\inputleannode{lem:norm-le-exp-mul-of-hasDerivWithinAt-of-logNorm-le}
-
-On an inner product space the pairing is the inner product, so a log-norm bound is a quadratic-form
-inequality.
-
-\inputleannode{thm:logNorm-le-iff-inner-le}
-\inputleannode{ctds:cor:OFO:euclidean-plant}
-
-\subsection{Norms as data}
-
-A norm on a vector space is a value, and the space carrying it is a normed space like any other,
-so every result above applies to it.  Each concept below is defined once, for every norm, and
-relations between weights are equalities of norms; the one new fact about a weighted norm is how
-its operator and log norms relate to the unweighted ones.
-
-\inputleannode{def:vectorNorm}
-\inputleannode{def:vectorNorm-induced}
-\inputleannode{def:vectorNorm-comap}
-\inputleannode{def:withVectorNorm}
-\inputleannode{lem:withVectorNorm-mem-image-of-iff}
-\inputleannode{def:withVectorNorm-continuousLinearEquiv}
-\inputleannode{lem:vectorNorm-norm-le-mul}
-\inputleannode{lem:vectorNorm-le-mul-norm}
-\inputleannode{lem:vectorNorm-continuous}
-\inputleannode{lem:vectorNorm-tendsto-zero-iff}
-\inputleannode{lem:vectorNorm-isCompact-le}
-\inputleannode{def:vectorNorm-lpNorm}
-\inputleannode{lem:vectorNorm-lpNorm-top-eq-norm}
-\inputleannode{lem:vectorNorm-norm-apply-le-lpNorm}
-\inputleannode{lem:vectorNorm-norm-le-lpNorm}
-\inputleannode{lem:vectorNorm-lpNorm-of-unique}
-\inputleannode{lem:vectorNorm-lpNorm-top-le}
-\inputleannode{lem:vectorNorm-lpNorm-two-sq-eq-dotProduct-self}
-\inputleannode{def:vectorNorm-weighted}
-\inputleannode{def:vectorNorm-toContinuousLinearMap}
-\inputleannode{ctds:eq:j-to-i-induced-norm}
-\inputleannode{ctds:eq:j-to-i-induced-norm:max}
-\inputleannode{lem:vectorNorm-opNormFromTo-nonneg}
-\inputleannode{lem:vectorNorm-le-opNormFromTo}
-\inputleannode{lem:vectorNorm-opNormFromTo-le-bound}
-\inputleannode{lem:vectorNorm-opNormFromTo-zero}
-\inputleannode{lem:vectorNorm-opNormFromTo-add-le}
-\inputleannode{lem:vectorNorm-opNormFromTo-mul-le}
-\inputleannode{lem:vectorNorm-continuous-opNormFromTo}
-\inputleannode{lem:vectorNorm-opNormFromTo-eq-abs}
-\inputleannode{def:vectorNorm-opNorm}
-\inputleannode{def:vectorNorm-logNorm}
-\inputleannode{def:vectorNorm-oneSidedLipschitz}
-\inputleannode{lem:vectorNorm-oneSidedLipschitz-univ}
-\inputleannode{def:vectorNorm-lipschitzConstant}
-\inputleannode{lem:vectorNorm-lipschitzConstant-le-iff}
-\inputleannode{def:vectorNorm-weightedEuclidean}
-\inputleannode{def:vectorNorm-weightedL1}
-\inputleannode{def:vectorNorm-weightedLinfty}
-\inputleannode{lem:continuousLinearMap-isPositive-norm-inner-sq-le}
-\inputleannode{lem:continuousLinearMap-isPositive-apply-eq-zero-of-inner-eq-zero}
-\inputleannode{lem:continuousLinearMap-norm-apply-sq-le-mul-inner}
-\inputleannode{def:vectorNorm-weightedInner}
-\inputleannode{lem:continuousLinearMap-zeroLEOneClass}
-\inputleannode{lem:continuousLinearMap-mul-norm-sq-le-inner-of-smul-one-le}
-\inputleannode{lem:continuousLinearMap-smul-one-le-iff-mul-norm-sq-le-inner}
-\inputleannode{lem:continuousLinearMap-le-smul-one-iff-inner-le-mul-norm-sq}
-\inputleannode{lem:continuousLinearMap-adjoint-rangeRestrict-apply}
-\inputleannode{lem:continuousLinearMap-smul-one-le-rangeRestrict-comp-adjoint}
-\inputleannode{lem:continuousLinearMap-norm-sub-smul-apply-sq-le}
-\inputleannode{lem:continuousLinearMap-lmi-iff-inner-le}
-\inputleannode{lem:vectorNorm-weightedInner-one}
-\inputleannode{lem:vectorNorm-sqrt-mul-weightedInner-le-of-smul-le}
-\inputleannode{lem:vectorNorm-weightedInner-le-sqrt-mul-of-le-smul}
-\inputleannode{lem:isStrictlyPositive-exists-pos-smul-le}
-\inputleannode{lem:isStrictlyPositive-exists-le-smul}
-\inputleannode{def:withVectorNorm-innerProductSpaceWeightedInner}
-
-Spaces carrying related norms are isometric, and a regular pairing passes along an isometry.
-
-\inputleannode{def:withVectorNorm-comapLinearIsometryEquiv}
-\inputleannode{def:withVectorNorm-inducedLinearIsometryEquiv}
-\inputleannode{def:withVectorNorm-lpNormLinearIsometryEquiv}
-\inputleannode{def:regularPairing-comap}
-
-\inputleannode{lem:vectorNorm-comap-comap}
-\inputleannode{lem:vectorNorm-comap-id}
-\inputleannode{lem:vectorNorm-weighted-one}
-\inputleannode{lem:vectorNorm-weighted-weighted}
-\inputleannode{thm:vectorNorm-weightedEuclidean-eq-weighted-sqrt}
-\inputleannode{thm:vectorNorm-weighted-lpNorm-two-eq-weightedEuclidean}
-\inputleannode{lem:vectorNorm-weightedEuclidean-one}
-\inputleannode{lem:vectorNorm-weightedEuclidean-le-of-sq-le}
-\inputleannode{lem:vectorNorm-weightedL1-one}
-\inputleannode{ctds:sec:norms:weightedEuclidean-diagonal}
-\inputleannode{lem:isUnit-diagonal-sqrt-div}
-\inputleannode{lem:weightedEuclidean-diagonal-eq-weighted-lpNorm-two}
-
-A norm on $\mathbb{K}^n$ is monotonic when it grows with the moduli of the entries; the diagonally
-weighted $\ell_p$ norms are monotonic, and the $\ell_p$ norms for $p = 1, 2, \infty$ bound each
-other with constants depending on $n$.
-
-\inputleannode{ctds:fact:weighted-norm:monotonic}
-\inputleannode{ctds:fact:weighted-norm:absolute}
-\inputleannode{ctds:sec:properties-norms:weighted-lpNorm-diagonal-monotone}
-\inputleannode{lem:isMonotone-weightedEuclidean-diagonal}
-\inputleannode{ctds:eq:equivalent-ellp-norms:i}
-\inputleannode{ctds:eq:equivalent-ellp-norms:ii}
-\inputleannode{ctds:eq:equivalent-ellp-norms:iii}
-\inputleannode{ctds:eq:equivalent-ellp-norms:iv}
-\inputleannode{lem:vectorNorm-lpNorm-two-le-sqrt-card-mul-norm}
-\inputleannode{lem:vectorNorm-norm-apply-le-opNormFromTo-lpNorm}
-\inputleannode{thm:vectorNorm-opNormFromTo-lpNorm-top}
-\inputleannode{lem:vectorNorm-norm-mulVec-le-opNormFromTo-lpNorm-top}
-\inputleannode{lem:vectorNorm-opNormFromTo-lpNorm-top-le-sum}
-\inputleannode{lem:vectorNorm-opNormFromTo-lpNorm-two-le}
-\inputleannode{lem:vectorNorm-opNorm-lpNorm-two-le-card-mul}
-\inputleannode{lem:vectorNorm-abs-dotProduct-le-lpNorm-mul}
-\inputleannode{lem:vectorNorm-exists-dotProduct-eq-lpNorm}
-
-\inputleannode{thm:vectorNorm-opNorm-comap}
-\inputleannode{thm:vectorNorm-opNorm-weighted}
-\inputleannode{thm:vectorNorm-logNorm-comap}
-\inputleannode{thm:vectorNorm-logNorm-weighted}
-\inputleannode{thm:vectorNorm-oneSidedLipschitz-comap}
-\inputleannode{thm:vectorNorm-oneSidedLipschitz-weighted}
-\inputleannode{thm:vectorNorm-logNorm-lpNorm-top}
-\inputleannode{def:withVectorNorm-innerProductSpace}
-
-The dual norm $N^*(y) = \sup_{N(x) \le 1} x^\top y$ is the operator norm of the functional
-$x \mapsto x^\top y$.
-
-\inputleannode{def:vectorNorm-dotFunctional}
-\inputleannode{lem:vectorNorm-dotFunctional-injective}
-\inputleannode{def:vectorNorm-dual}
-\inputleannode{lem:vectorNorm-abs-dotProduct-le-mul-dual}
-\inputleannode{lem:vectorNorm-dual-le-of-dotProduct-le}
-
-\subsection{Polyhedral norms}
-
-A norm is polyhedral when its unit disk is a polyhedron.  The polyhedral norms are exactly the
-polyhedral max norms $\|W x\|_\infty$, $W$ of full column rank, and such a norm is the largest of
-finitely many linear functions; the convergence theorem for analytic nonexpansive systems rests on
-this.
-
-\inputleannode{ctds:sec:properties-norms:polyhedral}
-\inputleannode{ctds:ex:polyhedral-norms:unit-disk}
-\inputleannode{lem:isPolyhedral-lpNorm-top}
-\inputleannode{ctds:ex:polyhedral-norms:l1}
-\inputleannode{ctds:ex:polyhedral-norms:ii}
-\inputleannode{ctds:ex:analytic-velocity-polyhedral:i}
-
-\subsection{Induced norms and log norms of matrices}
-
-\inputleannode{ctds:table:lognorms:opNorm-linfty}
-\inputleannode{thm:logNorm-linfty}
-\inputleannode{thm:l1-opNorm-eq-linfty-transpose}
-\inputleannode{ctds:table:lognorms:opNorm-l1}
-\inputleannode{thm:logNorm-l1}
-\inputleannode{ctds:table:lognorms:linfty-neg-iff}
-\inputleannode{ctds:table:lognorms:l1-neg-iff}
-\inputleannode{ctds:eq:mu-1-R:opNorm}
-\inputleannode{thm:logNorm-l1-diagonal}
-\inputleannode{ctds:eq:mu-inf-R:opNorm}
-\inputleannode{thm:logNorm-linfty-diagonal}
-\inputleannode{thm:logNorm-l1-diagonal-le-iff}
-\inputleannode{thm:logNorm-linfty-diagonal-le-iff}
-
-In the diagonally weighted $\ell_1$ and $\ell_\infty$ norms, the induced norm of a matrix depends
-only on the absolute values of its entries, and the log norm only on its Metzler majorant; each is
-the largest entry of a vector.
-
-\inputleannode{ctds:eq:nonnegative-majorant:a:abs}
-\inputleannode{ctds:eq:nonnegative-majorant:a:max}
-\inputleannode{ctds:eq:nonnegative-majorant:b:abs}
-\inputleannode{ctds:eq:nonnegative-majorant:b:max}
-\inputleannode{ctds:eq:Metzler-majorant:a:majorant}
-\inputleannode{ctds:eq:Metzler-majorant:a:max}
-\inputleannode{ctds:eq:Metzler-majorant:b:majorant}
-\inputleannode{ctds:eq:Metzler-majorant:b:max}
-
-\inputleannode{thm:convex-setOf-logNorm-weightedL1-le}
-\inputleannode{thm:convex-setOf-logNorm-weightedLinfty-le}
-
-The same log norms are extreme values of quadratic expressions over the unit sphere, and least
-solutions of linear inequalities in the weight.
-
-\inputleannode{ctds:eq:ell1:quadratic-form}
-\inputleannode{ctds:eq:ell1:LP-formula}
-\inputleannode{ctds:eq:ellinfty:quadratic-form}
-\inputleannode{ctds:eq:ellinfty:LP-formula}
-
-The diagonally weighted $\ell_1$ and $\ell_\infty$ norms have regular pairings in closed form, and
-through any regular pairing a log-norm bound in a weighted norm is an inequality for every vector.
-
-\inputleannode{def:regularPairing-weightedSign}
-\inputleannode{def:regularPairing-weightedMax}
-\inputleannode{def:regularPairing-sign}
-\inputleannode{def:regularPairing-max}
-\inputleannode{ctds:prop:regular-exists:max}
-\inputleannode{ctds:def:regular-pairing:euclidean}
-
-Along a curve, the max pairing gives the right derivative of the squared weighted $\ell_\infty$
-norm at every time, and the sign pairing that of the squared weighted $\ell_1$ norm up to a term
-from the vanishing entries.
-
-\inputleannode{ctds:rem:curve-norm-derivative:max}
-\inputleannode{ctds:rem:curve-norm-derivative:sign}
-
-Changing the signs of the same entries of both arguments leaves the sign and max pairings
-unchanged.
-
-\inputleannode{ctds:fact:RPmon:invariance}
-\inputleannode{ctds:fact:RPmon:invariance:weightedSign}
-\inputleannode{ctds:fact:RPmon:invariance:weightedMax}
-\inputleannode{thm:vectorNorm-logNorm-weighted-le-iff-pairing}
-
-For the norm $\sqrt{x^\top P x}$ the log norm is a quadratic-form bound and an eigenvalue; the
-Euclidean norm is the case $P = I$.
-
-\inputleannode{thm:logNorm-weightedEuclidean-le-iff}
-\inputleannode{thm:logNorm-weightedEuclidean-isGreatest}
-\inputleannode{thm:logNorm-weightedEuclidean-eq-lambdaMax}
-\inputleannode{ctds:eq:norm2R-formula}
-\inputleannode{thm:logNorm-weightedEuclidean-le-iff-lmi}
-\inputleannode{thm:logNorm-weightedInner-le-iff-lmi}
-\inputleannode{thm:convex-setOf-logNorm-weightedEuclidean-le}
-\inputleannode{thm:logNorm-euclidean-le-iff}
-\inputleannode{thm:logNorm-euclidean-isGreatest}
-\inputleannode{thm:logNorm-euclidean-eq-lambdaMax}
-\inputleannode{thm:logNorm-euclidean-le-iff-lmi}
-\inputleannode{ctds:table:lognorms:opNorm-euclidean}
-\inputleannode{ctds:table:lognorms:skew}
-\inputleannode{ctds:table:lognorms:negSemidef-singular}
-
-For the norm $\sqrt{x^\top P x}$ the induced norm and the log norm are maxima of quadratic forms
-over the unit sphere and least solutions of LMIs in $P$; the log norm is also a generalized
-eigenvalue.
-
-\inputleannode{ctds:eq:norm2:quadratic}
-\inputleannode{ctds:eq:norm2:LMI}
-\inputleannode{ctds:eq:mu2:quadratic}
-\inputleannode{ctds:eq:mu2:LMI}
-\inputleannode{ctds:eq:equivalence:Stein-contractivity-LMI}
-\inputleannode{ctds:eq:mu2-generalized-eigenvalue}
-
-Over the row scalings $[d] A$ with $d \in [0,1]^n$, the largest $\ell_1$ and $\ell_\infty$ log
-norms and induced norms are attained at one or two vertices of the hypercube.
-
-\inputleannode{ctds:eq:diagonal-scaling:ell1}
-\inputleannode{ctds:eq:diagonal-scaling:ellinfty}
-\inputleannode{ctds:lemma:lognorm-mult-weighted-matrix:opNorm-l1}
-\inputleannode{ctds:lemma:lognorm-mult-weighted-matrix:opNorm-linfty}
-\inputleannode{ctds:fact:polytope-norm-bounds:Hurwitz}
-\inputleannode{ctds:lemma:polytope-norm-bounds:isHurwitz}
-
-An operator on a finite-dimensional inner product space is Hurwitz when its matrix in a basis is,
-which does not depend on the basis; the Lyapunov certificates carry over to operators.
-
-\inputleannode{lem:linearMap-isHurwitz-toMatrix-iff}
-\inputleannode{thm:continuousLinearMap-exists-isStrictlyPositive-lyapunovRate-of-isHurwitz}
-\inputleannode{thm:continuousLinearMap-isHurwitz-toMatrix-of-lyapunov-nonpos}
-
-\subsection{Optimal norms: analysis and design}
-
-A norm on $\mathbb{C}^n$ restricts to $\mathbb{R}^n$, and a monotonic norm on $\mathbb{R}^n$ extends to
-$\mathbb{C}^n$.  A triangularization followed by a scaled diagonal gives $\varepsilon$-optimal norms.
-
-\inputleannode{ctds:rem:complex-norms:restriction}
-
-\inputleannode{ctds:lemma:optimal-norms-Jordan:extension}
-
-\inputleannode{ctds:lemma:optimal-norms-Jordan:extension-monotonic}
-
-\inputleannode{ctds:lemma:optimal-norms-Jordan:extension-restriction}
-
-\inputleannode{ctds:rem:complex-norms:restriction-opNorm}
-
-\inputleannode{ctds:sec:efficient-norms:symmetric-optimal}
-
-\inputleannode{ctds:sec:efficient-norms:symmetric-log-optimal}
-
-\inputleannode{ctds:eq:triangular-optimality:norm}
-
-\inputleannode{ctds:eq:triangular-optimality:lognorm}
-
-\inputleannode{ctds:fact:optimal-norms-Jordan:epsilon-optimal}
-
-\inputleannode{ctds:fact:optimal-norms-Jordan:diagonalizable}
-
-\inputleannode{ctds:lemma:optimal-norms-Jordan:restriction-epsilon-optimal}
-
-\inputleannode{ctds:lemma:optimal-norms-Jordan:restriction-optimal}
-
-An optimal norm exists exactly when the eigenvalues of largest modulus, respectively of largest
-real part, are semisimple, and a weighted Euclidean norm can then be chosen; logarithmically
-$\varepsilon$-optimal weighted Euclidean norms always exist.
-
-\inputleannode{ctds:fact:optimal-norms-exist:optimal}
-
-\inputleannode{ctds:fact:optimal-norms-exist:logarithmically-optimal}
-
-\inputleannode{ctds:fact:optimal-norms-exist:logarithmically-optimal:weightedEuclidean}
-
-\inputleannode{ctds:lemma:optimal-norms-exist:epsilon-optimal-weightedEuclidean}
-
-The sublevel sets of the weighted log norms, as functions of the weight, are cut out by an LMI or
-by linear inequalities.
-
-\inputleannode{ctds:fact:quasiconvex-weights:ell2}
-
-\inputleannode{ctds:fact:quasiconvex-weights:ell1-ellinfty:ell1}
-
-\inputleannode{ctds:fact:quasiconvex-weights:ell1-ellinfty:ellinfty}
-
-The Lyapunov inequality $A^\top P + P A \preceq 2 b P$ above and at the spectral abscissa.
-
-\inputleannode{ctds:fact:2norm-Lyapunov:logarithmic-efficiency}
-
-\inputleannode{ctds:fact:2norm-Lyapunov:logarithmic-efficiency:epsilon-optimal}
-
-\inputleannode{ctds:fact:2norm-Lyapunov:logarithmic-optimality}
-
-\inputleannode{ctds:fact:2norm-Lyapunov:logarithmic-optimality:log-optimal}
-
-Perron eigenvectors give $\varepsilon$-optimal, and for irreducible matrices optimal,
-diagonally weighted $\ell_p$ norms of nonnegative matrices and log norms of Metzler matrices.
-
-\inputleannode{ctds:fact:optimal-norms-nonnegative:epsilon-optimal}
-
-\inputleannode{ctds:fact:optimal-norms-nonnegative:epsilon-optimal:metzler}
-
-\inputleannode{ctds:eq:gain-matrix:step-ii}
-
-\inputleannode{ctds:fact:optimal-norms-nonnegative:irreducible}
-
-\inputleannode{ctds:fact:optimal-norms-nonnegative:irreducible:metzler}
-
-\inputleannode{ctds:eq:Stoer-Albrecht:norm:ell1}
-
-\inputleannode{ctds:eq:Stoer-Albrecht:norm:ellinfty}
-
-\inputleannode{ctds:eq:Stoer-Albrecht:norm:ell2}
-
-\inputleannode{ctds:eq:Stoer-Albrecht:lognorm:ell1}
-
-\inputleannode{ctds:eq:Stoer-Albrecht:lognorm:ellinfty}
-
-\inputleannode{ctds:eq:Stoer-Albrecht:lognorm:ell2}
-
-Classes of Hurwitz and Schur matrices, their inclusions, and their characterizations by log
-norms.
-
-\inputleannode{ctds:sec:stability-notions:hurwitz-diagonally-stable}
-
-\inputleannode{ctds:sec:stability-notions:totally-hurwitz}
-
-\inputleannode{ctds:sec:stability-notions:majorant-hurwitz}
-
-\inputleannode{ctds:sec:stability-notions:schur-diagonally-stable}
-
-\inputleannode{ctds:sec:stability-notions:totally-schur}
-
-\inputleannode{ctds:sec:stability-notions:majorant-schur}
-
-\inputleannode{ctds:fact:matrix-classes:majorant-to-diagonal}
-
-\inputleannode{ctds:fact:matrix-classes:diagonal-to-totally}
-
-\inputleannode{ctds:fact:matrix-classes:totally-to-Hurwitz}
-
-\inputleannode{ctds:fact:matrix-classes:majorant-to-diagonal:schur}
-
-\inputleannode{ctds:fact:matrix-classes:diagonal-to-totally:schur}
-
-\inputleannode{ctds:fact:matrix-classes:totally-to-Hurwitz:schur}
-
-\inputleannode{ctds:fact:Hurwitz-matrices:chain:complex}
-
-\inputleannode{ctds:fact:Hurwitz-matrices:chain:real}
-
-\inputleannode{ctds:fact:Hurwitz-matrices:chain:diagonal}
-
-\inputleannode{ctds:fact:Hurwitz-matrices:chain:majorant}
-
-\inputleannode{ctds:fact:Hurwitz-matrices:chain:ell1}
-
-\inputleannode{ctds:fact:Hurwitz-matrices:chain:ellinfty}
-
-\inputleannode{ctds:fact:Hurwitz-matrices:classes:hurwitz}
-
-\inputleannode{ctds:fact:Hurwitz-matrices:classes:diagonally-stable}
-
-\inputleannode{ctds:fact:Hurwitz-matrices:classes:majorant}
-
-\inputleannode{ctds:cor:Hurwitz-matrices:metzler:ell1}
-
-\inputleannode{ctds:cor:Hurwitz-matrices:metzler:ellinfty}
-
-\inputleannode{ctds:cor:Hurwitz-matrices:metzler:ell2}
-
-Further properties of Hurwitz diagonally stable matrices: the certificate as a weighted sum,
-negative diagonal entries, closure under transpose, inverse, positive diagonal scaling and
-subtraction of nonnegative diagonal matrices, D-stability, principal submatrices, the convex cone
-of matrices with a given certificate and its robustness, the $2 \times 2$ case, and the
-nonsingularity of $[e] - [k] A$ for nonnegative $e$ and $k$ with $e + k > 0$, with a uniform lower
-bound over compact sets of such pairs.
-
-\inputleannode{lem:dotProduct-diagonalLyapunov-mulVec}
-
-\inputleannode{lem:posDef-neg-diagonalLyapunov-iff-sum}
-
-\inputleannode{lem:isHurwitzDiagonallyStable-iff-sum}
-
-\inputleannode{lem:isHurwitzDiagonallyStable-diag-neg}
-
-\inputleannode{lem:isHurwitzDiagonallyStable-diagonal-mul-iff}
-
-\inputleannode{lem:isHurwitzDiagonallyStable-smul-iff}
-
-\inputleannode{lem:isHurwitzDiagonallyStable-det-sub-diagonal-mul-ne-zero}
-
-\inputleannode{lem:isCompact-exists-forall-le-norm-mulVec}
-
-\inputleannode{lem:isHurwitzDiagonallyStable-exists-forall-le-norm-mulVec}
-
-\inputleannode{lem:posDef-neg-diagonalLyapunov-transpose}
-
-\inputleannode{lem:isHurwitzDiagonallyStable-transpose-iff}
-
-\inputleannode{lem:posDef-neg-diagonalLyapunov-inv}
-
-\inputleannode{lem:isHurwitzDiagonallyStable-inv}
-
-\inputleannode{lem:posDef-neg-diagonalLyapunov-diagonal-mul}
-
-\inputleannode{lem:posDef-neg-diagonalLyapunov-mul-diagonal}
-
-\inputleannode{lem:isHurwitzDiagonallyStable-mul-diagonal-iff}
-
-\inputleannode{lem:posDef-neg-diagonalLyapunov-sub-diagonal}
-
-\inputleannode{lem:isHurwitzDiagonallyStable-sub-diagonal}
-
-\inputleannode{lem:isHurwitzDiagonallyStable-isHurwitz-diagonal-mul}
-
-\inputleannode{lem:isHurwitzDiagonallyStable-isHurwitz-mul-diagonal}
-
-\inputleannode{lem:isHurwitzDiagonallyStable-submatrix}
-
-\inputleannode{lem:posDef-neg-diagonalLyapunov-sub-smul-one}
-
-\inputleannode{lem:posDef-neg-diagonalLyapunov-add-of-logNorm}
-
-\inputleannode{lem:posDef-neg-diagonalLyapunov-smul}
-
-\inputleannode{lem:convex-setOf-posDef-neg-diagonalLyapunov}
-
-\inputleannode{lem:isHurwitzDiagonallyStable-fin-two-iff}
-
-\subsection{Composite norms and aggregate majorants}
-
-A product of normed spaces carries the composite norm, the monotonic aggregating norm of the
-vector of local norms.  On stacked vectors the induced norm and the log norm of a block matrix
-are bounded by those of two small matrices of block norms, the aggregate majorants.
-
-\inputleannode{ctds:thm:composite-norm-majorants:i}
-\inputleannode{lem:vectorNorm-composite-le-opNorm-mul-composite}
-\inputleannode{def:vectorNorm-stackedComposite}
-\inputleannode{ctds:eq:aggregate-Metzler-majorant:aggregate}
-\inputleannode{ctds:eq:aggregate-Metzler-majorant}
-\inputleannode{ctds:eq:aggregate-Metzler-majorant:nonnegative}
-\inputleannode{ctds:eq:aggregate-Metzler-majorant:metzler}
-\inputleannode{ctds:eq:aggregate-Metzler-majorant:scalar-abs}
-\inputleannode{ctds:eq:aggregate-Metzler-majorant:scalar-metzler}
-
-\inputleannode{ctds:eq:bound:Strom-Dahlquist:a:lower}
-\inputleannode{ctds:eq:bound:Strom-Dahlquist:a:upper}
-\inputleannode{ctds:eq:bound:Strom-Dahlquist:b:lower}
-\inputleannode{ctds:eq:bound:Strom-Dahlquist:b:upper}
-\inputleannode{ctds:thm:composite-norm-majorants:schur}
-\inputleannode{ctds:thm:composite-norm-majorants:hurwitz}
-
-With a diagonally weighted aggregating norm built from Perron eigenvectors of a majorant, the
-bounds are within any $\varepsilon$ of the spectral radius or abscissa of the majorant.
-
-\inputleannode{ctds:cor:composite-norm-majorants-efficiency:i:norm}
-\inputleannode{ctds:cor:composite-norm-majorants-efficiency:i:log}
-\inputleannode{ctds:cor:composite-norm-majorants-efficiency:ii:schur}
-\inputleannode{ctds:cor:composite-norm-majorants-efficiency:ii:hurwitz}
-\inputleannode{ctds:eq:gain-matrix:step-iii}
-
-\subsection{One-sided Lipschitz maps}
-
-The one-sided Lipschitz constant extends the log norm from linear to nonlinear maps.  For a
-differentiable map it is the largest log norm of the Jacobian, which is how
-contractivity of a nonlinear system is checked in practice.
-
-\inputleannode{ctds:eq:osLip}
-\inputleannode{def:oneSidedLipschitz}
-\inputleannode{lem:regularPairing-ofNorm-oneSidedLipschitz}
-\inputleannode{def:regularPairing-oneSidedLipschitzVec}
-\inputleannode{lem:regularPairing-ofNorm-oneSidedLipschitzVec}
-\inputleannode{lem:vectorNorm-oneSidedLipschitz-induced-refl}
-
-\inputleannode{thm:oneSidedLipschitz-le-iff}
-\inputleannode{thm:regularPairing-oneSidedLipschitz-le-iff}
-\inputleannode{thm:regularPairing-pairing-le-of-oneSidedLipschitz-le}
-\inputleannode{thm:regularPairing-pairing-sub-le-of-oneSidedLipschitz-le}
-\inputleannode{thm:oneSidedLipschitz-le-iff-inner}
-\inputleannode{thm:strongConvexOn-oneSidedLipschitz-neg-gradient-le}
-\inputleannode{ctds:lemma:convexity+Demidovich:C1-iff-C4:osL}
-\inputleannode{ctds:eq:osLip:product}
-\inputleannode{lem:lipschitzOnWith-oneSidedLipschitz-le}
-
-Affine maps, multiples of the identity among them: the minimal Lipschitz constant is the induced
-norm, the one-sided Lipschitz constant the log norm.
-
-\inputleannode{thm:oneSidedLipschitz-affine}
-\inputleannode{ctds:exa:Lipschitz-osLip:ii:Lip}
-\inputleannode{ctds:exa:Lipschitz-osLip:ii:osL}
-\inputleannode{lem:vectorNorm-oneSidedLipschitz-mulVec-add}
-\inputleannode{lem:vectorNorm-lipschitzConstant-mulVec-add}
-
-\inputleannode{lem:logNorm-le-of-oneSidedLipschitz-le}
-\inputleannode{thm:regularPairing-logNorm-fderiv-le-iff}
-\inputleannode{lem:regularPairing-pairing-sub-le-of-hasFDerivAt-segment}
-\inputleannode{thm:regularPairing-pairing-le-of-logNorm-le}
-\inputleannode{thm:oneSidedLipschitz-eq-iSup-logNorm}
-\inputleannode{ctds:rem:convergence:iii:neighborhood}
-\inputleannode{ctds:eq:Lip:norm-Jacobian}
-\inputleannode{ctds:eq:osLip:norm-Jacobian}
-
-The basic properties of the one-sided Lipschitz constant are those of the log norm.
-
-\inputleannode{ctds:eq:osLip:scaling}
-\inputleannode{ctds:eq:osLip:subadd}
-\inputleannode{ctds:eq:osLip:translation}
-\inputleannode{lem:oneSidedLipschitz-add-const}
-\inputleannode{ctds:eq:osLip:lower-bound}
-\inputleannode{ctds:eq:osLip:difference-Lip}
-\inputleannode{ctds:eq:osLip:Lip-inv-prop:injective}
-\inputleannode{ctds:eq:osLip:Lip-inv-prop:inverse}
-
-\inputleannode{thm:norm-sub-le-exp-integral-of-oneSidedLipschitz}
-
-For maps of $\mathbb{R}^n$ the Jacobian test combines with the matrix norms and log norms above;
-in a weighted Euclidean norm it gives the Demidovich conditions.
-
-\inputleannode{thm:vectorNorm-oneSidedLipschitz-eq-iSup-logNorm}
-\inputleannode{thm:regularPairing-oneSidedLipschitzVec-eq-iSup-logNorm}
-\inputleannode{thm:vectorNorm-lipschitzConstant-eq-iSup-opNorm}
-\inputleannode{thm:oneSidedLipschitz-weightedEuclidean-le-iff}
-\inputleannode{lem:vectorNorm-dotProduct-sub-le-of-logNorm-weighted-le}
-\inputleannode{thm:vectorNorm-oneSidedLipschitz-weighted-le-iff-pairing}
-\inputleannode{ctds:lemma:Demidovich-ct:ii-iii}
-\inputleannode{ctds:lemma:Demidovich-dt:ii-iii}
-\inputleannode{thm:oneSidedLipschitz-weightedInner-le-iff}
-\inputleannode{thm:oneSidedLipschitz-weightedInner-le-iff-lmi}
-\inputleannode{thm:row-test-iff-ordered-increments}
-
-For a map with a Metzler Jacobian on a rectangular set, the one-sided Lipschitz constant is a
-supremum over ordered pairs, and the weighted $\ell_1$ and $\ell_\infty$ conditions are tests
-along ordered increments.
-
-\inputleannode{lem:regularPairing-pairing-le-pairing-of-isSignInvariant}
-\inputleannode{ctds:eq:osL-monotone}
-\inputleannode{ctds:lemma:Demidovich-Metzler:ell1}
-\inputleannode{ctds:lemma:Demidovich-Metzler:ellinfty}
-\inputleannode{ctds:eq:osL-monotone:ell1}
-\inputleannode{ctds:eq:osL-monotone:ellinfty}
-
-In the $\ell_1$ and $\ell_\infty$ norms, the sign and max pairings make the log norm, Demidovich
-and one-sided Lipschitz conditions explicit.
-
-\inputleannode{ctds:table:Demidovich:l1}
-\inputleannode{ctds:table:Demidovich:linfty}
-
-\subsection{Locally Lipschitz maps}
-
-A locally Lipschitz map is differentiable almost everywhere, and its Lipschitz and one-sided
-Lipschitz constants on a convex set with nonempty interior are essential suprema of the norm and
-of the log norm of its derivative.  For a continuous function the essential supremum over the
-interior is the supremum, so these formulas extend the Jacobian test for continuously
-differentiable maps.
-
-\inputleannode{ctds:eq:esssup-continuous}
-
-The proofs integrate the derivative along translates of a segment that avoid the points where the
-map is not differentiable.
-
-\inputleannode{lem:locallyLipschitzOn-ae-differentiableWithinAt}
-\inputleannode{ctds:lemma:mvt-translated:i:subset}
-\inputleannode{ctds:lemma:mvt-translated:i:avoid}
-\inputleannode{ctds:lemma:mvt-translated:ii}
-\inputleannode{ctds:lemma:mvt-translated:iii}
-
-Along such translates, the increments of a locally Lipschitz map lie in every closed convex set
-that contains the derivative applied to the increment of the argument almost everywhere.
-
-\inputleannode{lem:locallyLipschitzOn-sub-mem-of-ae-fderiv-mem}
-
-\inputleannode{ctds:eq:Lip-ae-Jacobian}
-\inputleannode{ctds:eq:osL-ae-Jacobian-appendix}
-\inputleannode{thm:oneSidedLipschitz-weightedInner-le-iff-ae-lmi}
-
-On $\mathbb{R}^n$, sign conditions on the derivative almost everywhere give inequalities between
-ordered increments.
-
-\inputleannode{ctds:fact:ae-Jacobian-ordered-increments:quasimonotone}
-\inputleannode{ctds:fact:ae-Jacobian-ordered-increments:column-dissipation}
-\inputleannode{ctds:cor:ae-Jacobian-ordered-increments:Kamke-Muller}
-
-The grades of contractivity of a locally Lipschitz vector field or map, in their
-almost-everywhere Jacobian form.
-
-\inputleannode{ctds:rem:contractivity-locally-Lipschitz:continuous}
-\inputleannode{ctds:rem:contractivity-locally-Lipschitz:discrete}
+Contraction of a system is measured in a norm.  The norms, regular pairings, log norms and
+one-sided Lipschitz constants used in this chapter are those of the Norms section of the
+Mathematical foundations chapter.
 
 \section{Contracting systems}
 
@@ -8256,6 +8282,12 @@ $\rho < 1$).  On a convex set the nonexpansive and strong grades are bounds on t
 \inputleannode{ctds:fact:three-grades:ordering:discrete-strong-nonexpansive}
 \inputleannode{lem:discreteSystem-isContractingOn-of-lipschitzOnWith}
 \inputleannode{ctds:fact:three-grades:classical:contraction}
+
+The grades of contractivity of a locally Lipschitz vector field or map, in their
+almost-everywhere Jacobian form.
+
+\inputleannode{ctds:rem:contractivity-locally-Lipschitz:continuous}
+\inputleannode{ctds:rem:contractivity-locally-Lipschitz:discrete}
 
 \inputleannode{thm:continuousSystem-isContractingOn-of-oneSidedLipschitz-conj}
 \inputleannode{thm:continuousSystem-isInfinitesimallyContractingOn-isContractingOn}

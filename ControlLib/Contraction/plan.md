@@ -6,9 +6,12 @@ Dynamical Systems*, ed. 2) is planned and tracked in `CTDS/`: chapter 3 (norms) 
 with the book ↔ Lean maps in `CTDS/map/`.  Each folder's `plan.md` keeps only the work outside
 those chapters.
 
+Norms, log norms, regular pairings and one-sided Lipschitz maps are not part of this folder:
+they are general mathematics in `ControlLib/Norms/` ([plan](../Norms/plan.md)), which the
+folders below import.
+
 | Folder | Topic | Status |
 |---|---|---|
 | [`Gradient/`](Gradient/plan.md) | gradient, saddle-point, primal-dual and proximal dynamics | chapter 8 in progress |
-| [`Norms/`](Norms/plan.md) | norms, induced and log norms, regular pairings, one-sided Lipschitz maps | chapters 3 and 4 done |
-| [`Systems/`](Systems/plan.md) | well-posedness, grades of contractivity, certificates | chapter 4 done |
+| [`Systems/`](Systems/plan.md) | well-posedness, grades of contractivity, certificates, locally Lipschitz vector fields (`Systems/LocallyLipschitz.lean`) | chapter 4 done |
 | [`Lure/`](Lure/plan.md) | Lur'e systems: multipliers, vertex criterion, absolute contractivity LMIs, design | chapter 9 done |

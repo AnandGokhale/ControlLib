@@ -5,7 +5,7 @@ Authors: Francesco Bullo
 -/
 module
 
-public import ControlLib.Contraction.Norms.NormDesign.HurwitzSchur
+public import ControlLib.Norms.NormDesign.HurwitzSchur
 public import Architect
 
 /-!

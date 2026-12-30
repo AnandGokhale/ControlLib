@@ -7,8 +7,8 @@ module
 
 public import ControlLib.Systems.Continuous
 public import ControlLib.Systems.Discrete
-public import ControlLib.Contraction.Norms.RegularPairing
-public import ControlLib.Contraction.Norms.OneSidedLipschitz
+public import ControlLib.Norms.RegularPairing
+public import ControlLib.Norms.OneSidedLipschitz
 public import Architect
 
 /-!

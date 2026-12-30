@@ -5,8 +5,8 @@ Authors: Anand Gokhale
 -/
 module
 
-public import ControlLib.Contraction.Norms.Lp
-public import ControlLib.LinearSystems.Stability.Continuous.LyapunovEquation
+public import ControlLib.Norms.Lp
+public import ControlLib.MatrixAlgebra.Stability.Continuous.LyapunovEquation
 public import Architect
 
 /-!

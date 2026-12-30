@@ -12,7 +12,7 @@ public import Mathlib.Analysis.Calculus.ContDiff.Defs
 public import Mathlib.Topology.Algebra.Module.ContinuousLinearMap.Invertible
 public import Architect
 import ControlLib.Contraction.Properties.Equilibrium
-import ControlLib.Contraction.Norms.LogNorm
+import ControlLib.Norms.LogNorm
 import ControlLib.ODEs.ComparisonLemma
 
 /-!
