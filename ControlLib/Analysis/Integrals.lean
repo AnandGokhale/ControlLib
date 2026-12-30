@@ -578,6 +578,99 @@ lemma tendsto_integral_average_atTop_zero {f a b : ℝ → ℝ}
       _ = f (a η) * (b η - a η) := by
           rw [intervalIntegral.integral_const_eq]; ring
 
+/-- **Barbalat's lemma.** If `f` is uniformly continuous on `[a, ∞)` and its integral from `a`
+to `t` has a limit as `t → ∞`, then `f t → 0`.
+
+Reference: Khalil, *Nonlinear Systems* (3rd ed.), Lemma 8.2. -/
+@[blueprint "lem:barbalat"
+  (title := "Barbalat's lemma")
+  (latexEnv := "lemma")
+  (statement := /-- Let $E$ be a Banach space and let $f : \mathbb{R} \to E$ be uniformly
+    continuous on $[a, \infty)$. If $\int_a^t f(\tau)\,\mathrm{d}\tau$ has a limit as
+    $t \to \infty$, then $f(t) \to 0$ as $t \to \infty$.
+
+    Reference: Khalil, \emph{Nonlinear Systems} (3rd ed.), Lemma 8.2. -/)
+  (proof := /-- Fix $\varepsilon > 0$ and take $\delta > 0$ with
+    $\|f(s) - f(t)\| \le \varepsilon / 2$ whenever $s, t \ge a$ and $|s - t| \le \delta$.
+    The integral of $f$ over a window $[t, t + \delta]$ is the difference of two integrals from
+    $a$ with the same limit, so its norm is below $\delta \varepsilon / 2$ for large $t$. Over
+    the window $f$ stays within $\varepsilon / 2$ of $f(t)$, so the error integral
+    $\int_t^{t + \delta} \bigl(f(t) - f(\tau)\bigr)\,\mathrm{d}\tau$ has norm at most
+    $\delta \varepsilon / 2$. Since $\delta f(t)$ is the sum of these two integrals,
+    $\|f(t)\| < \varepsilon$ for large $t$. -/)]
+theorem barbalat {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+    {f : ℝ → E} {a : ℝ} {L : E} (hf : UniformContinuousOn f (Ici a))
+    (hL : Tendsto (fun t ↦ ∫ τ in a..t, f τ) atTop (𝓝 L)) :
+    Tendsto f atTop (𝓝 0) := by
+  have hI : ∀ x y, a ≤ x → x ≤ y → IntervalIntegrable f volume x y := fun x y hx hxy =>
+    (hf.continuousOn.mono fun s (hs : s ∈ Icc x y) => hx.trans hs.1).intervalIntegrable_of_Icc hxy
+  rw [Metric.tendsto_nhds]
+  intro ε hε
+  obtain ⟨δ, hδ, hfδ⟩ := Metric.uniformContinuousOn_iff_le.1 hf (ε / 2) (by positivity)
+  -- The integral of `f` over a window `[t, t + δ]` tends to zero.
+  have hwindow : ∀ᶠ t in atTop, ‖∫ τ in t..(t + δ), f τ‖ < δ * (ε / 2) := by
+    have h : Tendsto (fun t ↦ (∫ τ in a..(t + δ), f τ) - ∫ τ in a..t, f τ) atTop (𝓝 (L - L)) :=
+      (hL.comp (tendsto_atTop_add_const_right _ δ tendsto_id)).sub hL
+    rw [sub_self] at h
+    filter_upwards [Metric.tendsto_nhds.1 h (δ * (ε / 2)) (by positivity), eventually_ge_atTop a]
+      with t ht hta
+    rwa [dist_zero_right, intervalIntegral.integral_interval_sub_left
+      (hI a _ le_rfl (by linarith)) (hI a t le_rfl hta)] at ht
+  -- Over a window, `f` stays within `ε / 2` of its value at the left end.
+  have hmoves : ∀ t ≥ a, ‖∫ τ in t..(t + δ), (f t - f τ)‖ ≤ δ * (ε / 2) := by
+    intro t ht
+    calc ‖∫ τ in t..(t + δ), (f t - f τ)‖ ≤ ε / 2 * |t + δ - t| := by
+          refine intervalIntegral.norm_integral_le_of_norm_le_const fun x hx => ?_
+          rw [uIoc_of_le (by linarith)] at hx
+          rw [← dist_eq_norm]
+          refine hfδ t ht x (ht.trans hx.1.le) ?_
+          rw [Real.dist_eq, abs_of_nonpos (by linarith [hx.1])]
+          linarith [hx.2]
+      _ = δ * (ε / 2) := by rw [abs_of_pos (by linarith : 0 < t + δ - t)]; ring
+  -- `δ • f t` is the window integral plus an error integral; the two bounds give `‖f t‖ < ε`.
+  filter_upwards [hwindow, eventually_ge_atTop a] with t hwin ht
+  rw [dist_zero_right]
+  calc ‖f t‖ = δ⁻¹ * ‖δ • f t‖ := by
+        rw [norm_smul, Real.norm_of_nonneg hδ.le, inv_mul_cancel_left₀ hδ.ne']
+    _ = δ⁻¹ * ‖(∫ τ in t..(t + δ), f τ) + ∫ τ in t..(t + δ), (f t - f τ)‖ := by
+        rw [intervalIntegral.integral_sub intervalIntegrable_const (hI t _ ht (by linarith)),
+          intervalIntegral.integral_const, add_sub_cancel_left, add_sub_cancel]
+    _ ≤ δ⁻¹ * (‖∫ τ in t..(t + δ), f τ‖ + ‖∫ τ in t..(t + δ), (f t - f τ)‖) := by
+        gcongr; exact norm_add_le _ _
+    _ < δ⁻¹ * (δ * (ε / 2) + δ * (ε / 2)) :=
+        mul_lt_mul_of_pos_left (add_lt_add_of_lt_of_le hwin (hmoves t ht)) (inv_pos.2 hδ)
+    _ = ε := by rw [← mul_add, inv_mul_cancel_left₀ hδ.ne']; ring
+
+/-- **Barbalat's lemma, derivative form.** If `g` has a limit at infinity and its derivative is
+uniformly continuous on `[a, ∞)`, then the derivative tends to zero.
+
+Reference: Slotine and Li, *Applied Nonlinear Control* (1991), Lemma 4.2. -/
+@[blueprint "lem:barbalat-deriv"
+  (title := "Barbalat's lemma, derivative form")
+  (latexEnv := "lemma")
+  (statement := /-- Let $E$ be a Banach space and let $g : \mathbb{R} \to E$ have a right
+    derivative $g'(t)$ within $[a, \infty)$ at every $t \ge a$. If $g(t)$ has a limit as
+    $t \to \infty$ and $g'$ is uniformly continuous on $[a, \infty)$, then $g'(t) \to 0$ as
+    $t \to \infty$.
+
+    Reference: Slotine and Li, \emph{Applied Nonlinear Control} (1991), Lemma 4.2. -/)
+  (proof := /-- For $t \ge a$ the fundamental theorem of calculus gives
+    $\int_a^t g'(\tau)\,\mathrm{d}\tau = g(t) - g(a)$, which tends to $L - g(a)$. Barbalat's
+    lemma (\cref{lem:barbalat}) applies to $g'$. -/)]
+theorem barbalat_deriv {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+    {g g' : ℝ → E} {a : ℝ} {L : E}
+    (hg : ∀ t ∈ Ici a, HasDerivWithinAt g (g' t) (Ici a) t)
+    (hg' : UniformContinuousOn g' (Ici a)) (hL : Tendsto g atTop (𝓝 L)) :
+    Tendsto g' atTop (𝓝 0) := by
+  -- for `t ≥ a`, the integral of `g'` from `a` to `t` is `g t - g a`, which tends to `L - g a`
+  refine barbalat (L := L - g a) hg' ((hL.sub_const (g a)).congr' ?_)
+  filter_upwards [eventually_ge_atTop a] with t ht
+  symm
+  apply intervalIntegral.integral_eq_sub_of_hasDeriv_right_of_le ht
+  · exact fun x hx => (hg x hx.1).continuousWithinAt.mono Icc_subset_Ici_self
+  · exact fun x hx => (hg x hx.1.le).mono (Ioi_subset_Ici hx.1.le)
+  · exact (hg'.continuousOn.mono fun s (hs : s ∈ Icc a t) => hs.1).intervalIntegrable_of_Icc ht
+
 /-- **Translating an integral over a half-line**: `∫_a^∞ w(σ + c) dσ = ∫_{a+c}^∞ w`.  Lebesgue
 measure is translation invariant. -/
 @[blueprint "lem:setIntegral-Ioi-comp-add-right"
