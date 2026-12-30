@@ -912,6 +912,32 @@ theorem norm_le_exp_mul_of_hasDerivWithinAt_of_logNorm_le {E : Type*} [NormedAdd
       (mul_le_mul_of_nonneg_right (hJ r (Ioo_subset_Ico_self hr)) (sq_nonneg _))) t ht
   rwa [intervalIntegral.integral_const, smul_eq_mul, mul_comm (t - t₀)] at h
 
+/-- **The log norm bounds the growth of the exponential**: for a bounded operator `A` on a real
+Banach space and `t ≥ 0`, `‖e^{tA}‖ ≤ e^{t μ(A)}`. -/
+@[blueprint "thm:norm-exp-smul-le"
+  (title := "Growth of the exponential in the log norm")
+  (statement := /-- For a bounded linear operator $A$ on a real Banach space and $t \ge 0$,
+    \[ \|e^{tA}\| \le e^{t \mu(A)} \]
+    (\cref{def:logNorm}). -/)
+  (proof := /-- For a vector $x$, the curve $v(s) = e^{sA} x$ satisfies $\dot v = A v$ and
+    $v(0) = x$.  Coppel's inequality along a curve
+    (\cref{lem:norm-le-exp-mul-of-hasDerivWithinAt-of-logNorm-le}) with $J \equiv A$ and
+    $c = -\mu(A)$ gives $\|e^{tA} x\| \le e^{t \mu(A)} \|x\|$. -/)]
+theorem norm_exp_smul_le [CompleteSpace E] (A : E →L[ℝ] E) {t : ℝ} (ht : 0 ≤ t) :
+    ‖NormedSpace.exp (t • A)‖ ≤ Real.exp (t * μ A) := by
+  refine ContinuousLinearMap.opNorm_le_bound _ (Real.exp_nonneg _) fun x => ?_
+  -- the curve `v s = e^{sA} x` satisfies `v̇ = A v`
+  have hv (s : ℝ) : HasDerivAt (fun u : ℝ => NormedSpace.exp (u • A) x)
+      (A (NormedSpace.exp (s • A) x)) s :=
+    (ContinuousLinearMap.apply ℝ E x).hasFDerivAt.comp_hasDerivAt s
+      (hasDerivAt_exp_smul_const' (𝕂 := ℝ) A s)
+  -- Coppel's inequality with `J = A` and `c = -μ(A)`
+  have h := norm_le_exp_mul_of_hasDerivWithinAt_of_logNorm_le (J := fun _ => A) (c := -μ A)
+    (fun s _ => (hv s).hasDerivWithinAt)
+    (A.continuous.comp_continuousOn fun s _ => (hv s).continuousAt.continuousWithinAt)
+    (fun _ _ => (_root_.neg_neg _).ge) t (right_mem_Icc.2 ht)
+  simpa [mul_comm] using h
+
 end Curve
 
 /-! ### Inner product spaces -/

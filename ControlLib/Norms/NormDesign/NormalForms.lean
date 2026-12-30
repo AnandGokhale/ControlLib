@@ -10,7 +10,6 @@ public import ControlLib.Norms.Lp
 public import ControlLib.MatrixAlgebra.Triangularization
 public import ControlLib.MatrixAlgebra.Jordan
 public import ControlLib.MatrixAlgebra.Stability.Continuous.HurwitzLogNorm
-public import ControlLib.LinearSystems.Solutions.LogNormBounds
 
 /-!
 # Optimal norms via Jordan and Schur normal forms
@@ -1219,7 +1218,7 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Lemma 3.20
     Lemma~3.20(ii). -/)
   (proof := /-- Necessity.  If $\mu(A) = \alpha(A)$, then $\mu(A - \alpha(A) I_n) = 0$
     (\cref{lem:logNorm-add-smul-one}), so $\|e^{(A - \alpha(A) I_n) t}\| \le 1$ for all $t \ge 0$
-    (\cref{thm:continuousLTV-norm-stateTransition-le}).  By \cref{thm:exists-bound-exp-smul-iff}
+    (\cref{thm:norm-exp-smul-le}).  By \cref{thm:exists-bound-exp-smul-iff}
     every eigenvalue of $A - \alpha(A) I_n$ of real part $0$ is semisimple; these are the numbers
     $\lambda - \alpha(A)$ with $\operatorname{Re}(\lambda) = \alpha(A)$
     (\cref{lem:isSemisimpleEigenvalue-smul-add-smul-one-iff}).
@@ -1248,14 +1247,8 @@ theorem exists_isLogOptimal_iff (A : Matrix n n ℝ) :
       have : CompleteSpace (Matrix n n ℝ) := FiniteDimensional.completeSpace ℝ _
       let _ : Algebra ℚ (WithVectorNorm N →L[ℝ] WithVectorNorm N) :=
         Algebra.compHom _ (algebraMap ℚ ℝ)
-      let s : LinearSystems.ContinuousLTV (WithVectorNorm N) (WithVectorNorm N)
-          (WithVectorNorm N) :=
-        ⟨fun _ => N.toContinuousLinearMap (A + (-α) • 1), fun _ => 0, fun _ => 0, fun _ => 0⟩
-      have h : ‖s.stateTransition t 0‖ ≤
-          Real.exp (_root_.logNorm (N.toContinuousLinearMap (A + (-α) • 1)) * (t - 0)) :=
-        s.norm_stateTransition_le_of_const (fun _ => rfl) ht
-      rw [s.stateTransition_eq_exp_of_const (fun _ => rfl), hM, zero_mul, Real.exp_zero,
-        sub_zero] at h
+      have h := norm_exp_smul_le (N.toContinuousLinearMap (A + (-α) • 1)) ht
+      rw [hM, mul_zero, Real.exp_zero] at h
       have e := NormedSpace.map_exp N.toContinuousLinearMap
         (LinearMap.continuous_of_finiteDimensional N.toContinuousLinearMap.toLinearMap)
         (t • (A + (-α) • 1))
