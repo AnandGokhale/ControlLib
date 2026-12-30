@@ -7,7 +7,7 @@ module
 
 public import ControlLib.Analysis.PositiveDefinite
 public import ControlLib.Analysis.SublevelSet
-public import ControlLib.Contraction.Norms.Defs
+public import ControlLib.Norms.Defs
 public import ControlLib.LinearSystems.LTVSolutions
 public import ControlLib.LinearSystems.Stability.Continuous.LyapunovLTI
 public import ControlLib.Stability.Continuous.LaSalle

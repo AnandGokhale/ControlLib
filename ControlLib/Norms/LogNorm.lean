@@ -5,7 +5,7 @@ Authors: Anand Gokhale
 -/
 module
 
-public import ControlLib.Contraction.Norms.CurveNormDerivative
+public import ControlLib.Norms.CurveNormDerivative
 public import Mathlib.Analysis.Calculus.Deriv.Inv
 public import Mathlib.Analysis.InnerProductSpace.Adjoint
 public import Mathlib.Analysis.InnerProductSpace.Rayleigh
@@ -14,7 +14,7 @@ public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 public import Architect
 
 /-!
-# `Contraction.Norms.LogNorm` — the logarithmic norm and Lumer's property
+# `Norms.LogNorm` — the logarithmic norm and Lumer's property
 
 The log norm `μ(A) = lim_{h → 0⁺} (‖I + h A‖ - 1) / h` is defined in `Defs.lean`.
 

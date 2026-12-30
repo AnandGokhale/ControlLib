@@ -7,8 +7,8 @@ module
 
 public import Architect
 public import ControlLib.Contraction.Neural.NonEuclidean
-public import ControlLib.Contraction.Norms.Dual
-public import ControlLib.Contraction.Norms.NormDesign.HurwitzSchur
+public import ControlLib.Norms.Dual
+public import ControlLib.Norms.NormDesign.HurwitzSchur
 
 /-!
 # Recurrent neural networks: Euclidean contractivity certificates

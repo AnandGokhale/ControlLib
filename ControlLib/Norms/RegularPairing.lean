@@ -5,7 +5,7 @@ Authors: Anand Gokhale
 -/
 module
 
-public import ControlLib.Contraction.Norms.Defs
+public import ControlLib.Norms.Defs
 public import Mathlib.Analysis.InnerProductSpace.Calculus
 public import Mathlib.Analysis.SpecialFunctions.Sqrt
 public import ControlLib.Analysis.Norm
@@ -13,7 +13,7 @@ public import ControlLib.Analysis.DiniDeriv
 public import Architect
 
 /-!
-# `Contraction.Norms.RegularPairing` — the algebra of regular pairings, and constructions
+# `Norms.RegularPairing` — the algebra of regular pairings, and constructions
 
 Facts that follow from the axioms of a regular pairing alone, the two regular pairings every
 space of interest carries, the one-sided Lipschitz constant for the pairing of the norm, and the

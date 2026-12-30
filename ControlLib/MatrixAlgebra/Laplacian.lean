@@ -16,8 +16,8 @@ public import Mathlib.Analysis.Matrix.Spectrum
 public import Mathlib.LinearAlgebra.Matrix.Rank
 public import ControlLib.MatrixAlgebra.Exponential
 public import ControlLib.MatrixAlgebra.Kronecker
-public import ControlLib.LinearSystems.Stability.DefsStability
-import ControlLib.LinearSystems.Stability.Continuous.Hurwitz
+public import ControlLib.MatrixAlgebra.Stability.Defs
+import ControlLib.MatrixAlgebra.Stability.Continuous.Hurwitz
 import ControlLib.MatrixAlgebra.HermitianEigen
 import Mathlib.Analysis.ODE.ExistUnique
 import Mathlib.Analysis.Real.Sqrt

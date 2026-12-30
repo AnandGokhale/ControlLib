@@ -5,15 +5,15 @@ Authors: Anand Gokhale
 -/
 module
 
-public import ControlLib.Contraction.Norms.Lp
-public import ControlLib.Contraction.Norms.LpPairings
+public import ControlLib.Norms.Lp
+public import ControlLib.Norms.LpPairings
 public import ControlLib.Analysis.FrechetDerivative
 public import ControlLib.Analysis.ConvexAnalysis.Subdifferential
 public import Mathlib.Basic.Real.Sign
 public import Architect
 
 /-!
-# `Contraction.Norms.OneSidedLipschitz` — one-sided Lipschitz constants
+# `Norms.OneSidedLipschitz` — one-sided Lipschitz constants
 
 The one-sided Lipschitz constant `osL F on C` (`oneSidedLipschitz`, in `RegularPairing.lean`)
 extends the log norm from linear to nonlinear maps,

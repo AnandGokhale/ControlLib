@@ -411,11 +411,11 @@ need that PR first.  It was built with and without the Chapter 11 modules (`lake
 | `ContinuousSystem.IsTrajectoryOn.map_sub_eq_integral` (LaplacianFlows) | unchanged | `lem:continuousSystem-isTrajectoryOn-map-sub-eq-integral` | `Systems/Continuous.lean` |
 | `ContinuousSystem.IsTrajectoryOn.map_eq_of_map_vectorField_eq_zero` (LaplacianFlows) | unchanged | `lem:continuousSystem-isTrajectoryOn-map-eq-of-map-vectorField-eq-zero` | `Systems/Continuous.lean` |
 | `ContinuousSystem.IsTrajectoryOn.hasDerivWithinAt_mulVec_add` (LinearBounds) | unchanged | `lem:continuousSystem-isTrajectoryOn-hasDerivWithinAt-mulVec-add` | `Systems/Continuous.lean` |
-| `Semicontraction.lpNorm_top_le` (Duality) | `VectorNorm.lpNorm_top_le` | `lem:vectorNorm-lpNorm-top-le` | `Contraction/Norms/Defs.lean` |
-| `Semicontraction.lpNorm_two_sq_eq_dotProduct_self` (Diffusive) | `VectorNorm.lpNorm_two_sq_eq_dotProduct_self` | `lem:vectorNorm-lpNorm-two-sq-eq-dotProduct-self` | `Contraction/Norms/Defs.lean` |
-| `Semicontraction.abs_dotProduct_le_lpNorm_mul` (Duality) | `VectorNorm.abs_dotProduct_le_lpNorm_mul` | `lem:vectorNorm-abs-dotProduct-le-lpNorm-mul` | `Contraction/Norms/WeightedNorm.lean` (see below) |
-| `Semicontraction.exists_dotProduct_eq_lpNorm` (Duality) | `VectorNorm.exists_dotProduct_eq_lpNorm` | `lem:vectorNorm-exists-dotProduct-eq-lpNorm` | `Contraction/Norms/WeightedNorm.lean` (see below) |
-| `Semicontraction.dotProduct_sub_le_of_logNorm_weighted_le` (Diffusive) | `VectorNorm.dotProduct_sub_le_of_logNorm_weighted_le` | `lem:vectorNorm-dotProduct-sub-le-of-logNorm-weighted-le` | `Contraction/Norms/OneSidedLipschitz.lean` |
+| `Semicontraction.lpNorm_top_le` (Duality) | `VectorNorm.lpNorm_top_le` | `lem:vectorNorm-lpNorm-top-le` | `Norms/Defs.lean` |
+| `Semicontraction.lpNorm_two_sq_eq_dotProduct_self` (Diffusive) | `VectorNorm.lpNorm_two_sq_eq_dotProduct_self` | `lem:vectorNorm-lpNorm-two-sq-eq-dotProduct-self` | `Norms/Defs.lean` |
+| `Semicontraction.abs_dotProduct_le_lpNorm_mul` (Duality) | `VectorNorm.abs_dotProduct_le_lpNorm_mul` | `lem:vectorNorm-abs-dotProduct-le-lpNorm-mul` | `Norms/WeightedNorm.lean` (see below) |
+| `Semicontraction.exists_dotProduct_eq_lpNorm` (Duality) | `VectorNorm.exists_dotProduct_eq_lpNorm` | `lem:vectorNorm-exists-dotProduct-eq-lpNorm` | `Norms/WeightedNorm.lean` (see below) |
+| `Semicontraction.dotProduct_sub_le_of_logNorm_weighted_le` (Diffusive) | `VectorNorm.dotProduct_sub_le_of_logNorm_weighted_le` | `lem:vectorNorm-dotProduct-sub-le-of-logNorm-weighted-le` | `Norms/OneSidedLipschitz.lean` |
 | `ContinuousSystem.IsTrajectoryOn.eqOn_Ici_of_vectorNorm_oneSidedLipschitz_le` (Diffusive) | unchanged | `lem:continuousSystem-isTrajectoryOn-eqOn-Ici-of-vectorNorm-oneSidedLipschitz-le` | `Contraction/Systems/ContractionBound.lean` |
 | `ContinuousSystem.isForwardCompleteOn_univ_of_vectorNorm_oneSidedLipschitz_le` (Diffusive) | unchanged | `lem:continuousSystem-isForwardCompleteOn-univ-of-vectorNorm-oneSidedLipschitz-le` | `Contraction/Systems/ContractionBound.lean` |
 
@@ -430,7 +430,7 @@ Not moved:
   for `Systems/Continuous.lean` only.  `node X i` is `Function.curry X i`, kept as the book's
   notation for the state of node `i`.
 - The private one-way copies of `ofReal_mem_spectrum_complexify_iff` in
-  `MatrixAlgebra/PerronFrobenius.lean` and `NormDesign/NormalForms.lean` are replaced by the
+  `MatrixAlgebra/PerronFrobenius.lean` and `Norms/NormDesign/NormalForms.lean` are replaced by the
   public lemma (follow-up PR).
 
 Still open: the four exponential lemmas of `MatrixAlgebra/Laplacian.lean`
@@ -481,7 +481,7 @@ stay.  Facts that involve induced, log, projection or distance seminorms stay wh
 
 - `dualSeminorm` (equation (11.29), `Defs.lean`) is the dual of a seminorm, taken over the
   perpendicular complement of its kernel. `main` has the dual norm `VectorNorm.dual`
-  (`Contraction/Norms/Dual.lean`). For a norm the two agree: `dualSeminorm_eq_dual`
+  (`Norms/Dual.lean`). For a norm the two agree: `dualSeminorm_eq_dual`
   (`Duality.lean`) proves `dualSeminorm N.toSeminorm = N.dual.toSeminorm` from
   `dualSeminorm_isGreatest` and the Hölder bounds `VectorNorm.abs_dotProduct_le_mul_dual` and
   `VectorNorm.dual_le_of_dotProduct_le` of `Dual.lean`.

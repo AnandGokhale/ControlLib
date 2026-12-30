@@ -7,7 +7,7 @@ module
 
 public import ControlLib.LinearSystems.Discrete
 public import ControlLib.LinearSystems.Solutions.CtsLTV
-public import ControlLib.Contraction.Norms.LogNorm
+public import ControlLib.Norms.LogNorm
 public import ControlLib.Analysis.DiniDeriv
 public import Architect
 

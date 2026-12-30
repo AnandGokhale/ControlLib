@@ -12,8 +12,8 @@ public import ControlLib.Contraction.Gradient.ProximalGradient
 public import ControlLib.MatrixAlgebra.Spectrum
 import Mathlib.Data.EReal.BigOperators
 import ControlLib.MatrixAlgebra.PerronFrobenius
-import ControlLib.LinearSystems.Stability.Continuous.HurwitzLogNorm
-import ControlLib.Contraction.Norms.Lp
+import ControlLib.MatrixAlgebra.Stability.Continuous.HurwitzLogNorm
+import ControlLib.Norms.Lp
 
 /-!
 # Recurrent neural networks: exact vertex criteria

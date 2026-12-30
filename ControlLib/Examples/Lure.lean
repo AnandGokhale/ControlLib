@@ -7,7 +7,7 @@ module
 
 public import Architect
 public import ControlLib.Contraction.Lure.Defs
-public import ControlLib.Contraction.Norms.RegularPairing
+public import ControlLib.Norms.RegularPairing
 import ControlLib.Contraction.Lure.Vertices
 
 /-!

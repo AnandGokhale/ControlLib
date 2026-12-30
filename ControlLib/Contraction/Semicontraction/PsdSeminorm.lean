@@ -6,15 +6,15 @@ Authors: Francesco Bullo
 module
 
 public import Architect
-public import ControlLib.Contraction.Norms.WeightedNorm
+public import ControlLib.Norms.WeightedNorm
 public import ControlLib.Contraction.Semicontraction.Defs
 public import ControlLib.MatrixAlgebra.Spectrum
 public import Mathlib.Analysis.Matrix.Order
-import ControlLib.Contraction.Norms.NormDesign.NormalForms
+import ControlLib.Norms.NormDesign.NormalForms
 import ControlLib.Contraction.Semicontraction.InducedSeminorm
 import ControlLib.Contraction.Semicontraction.LinearBounds
 import ControlLib.Contraction.Semicontraction.Seminorms
-import ControlLib.LinearSystems.Stability.Discrete.LyapunovEquation
+import ControlLib.MatrixAlgebra.Stability.Discrete.LyapunovEquation
 import Mathlib.Algebra.Ring.IsFormallyReal
 import Mathlib.Analysis.LocallyConvex.AbsConvexOpen
 

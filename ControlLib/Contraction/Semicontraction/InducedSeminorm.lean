@@ -7,7 +7,7 @@ module
 
 public import Architect
 public import Mathlib.Analysis.Convex.Deriv
-public import ControlLib.Contraction.Norms.Defs
+public import ControlLib.Norms.Defs
 public import ControlLib.Contraction.Semicontraction.Defs
 public import ControlLib.Contraction.Semicontraction.Seminorms
 import ControlLib.Analysis.Norm

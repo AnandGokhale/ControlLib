@@ -5,9 +5,9 @@ Authors: Anand Gokhale
 -/
 module
 
-public import ControlLib.Contraction.Norms.NormDesign.Quasiconvex
+public import ControlLib.Norms.NormDesign.Quasiconvex
 public import ControlLib.MatrixAlgebra.PerronFrobenius
-public import ControlLib.Contraction.Norms.OneSidedLipschitz
+public import ControlLib.Norms.OneSidedLipschitz
 
 /-!
 # Optimal norms via Perron eigenvectors

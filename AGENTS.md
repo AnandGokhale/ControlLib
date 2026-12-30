@@ -10,7 +10,8 @@ the workflow: statements are approved in an issue before they are proved, and PR
 - One definition per topic. If the existing one does not fit, stop and propose a change to it;
   never add a second version.
 - Put the result in the existing file for its concept. Definitions go in `Defs*.lean` files;
-  general mathematics goes in `ControlLib/Analysis/` or `ControlLib/MatrixAlgebra/`.
+  general mathematics goes in `ControlLib/Analysis/`, `ControlLib/MatrixAlgebra/` or
+  `ControlLib/Norms/`.
 - Every file is a Lean module: `module`, imports (`public import` if statements need it),
   module docstring, `@[expose] public section`. `@[blueprint]` needs `public import Architect`.
 - A public definition cannot use a `private` declaration; make the helper public.

@@ -13,7 +13,7 @@ public import Mathlib.Analysis.Calculus.Gradient.Basic
 public import Mathlib.Analysis.Convex.Strong
 public import Architect
 import ControlLib.Analysis.ConvexAnalysis.Subdifferential
-import ControlLib.Contraction.Norms.OneSidedLipschitz
+import ControlLib.Norms.OneSidedLipschitz
 import ControlLib.Contraction.Properties.Equilibrium
 
 /-!

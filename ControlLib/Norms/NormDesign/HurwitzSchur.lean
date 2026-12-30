@@ -5,8 +5,8 @@ Authors: Anand Gokhale
 -/
 module
 
-public import ControlLib.Contraction.Norms.NormDesign.Perron
-public import ControlLib.LinearSystems.Stability.Discrete.LyapunovEquation
+public import ControlLib.Norms.NormDesign.Perron
+public import ControlLib.MatrixAlgebra.Stability.Discrete.LyapunovEquation
 
 /-!
 # Induced-norm characterizations of Hurwitz and Schur matrices

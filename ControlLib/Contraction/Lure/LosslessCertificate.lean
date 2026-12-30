@@ -7,7 +7,7 @@ module
 
 public import Architect
 public import ControlLib.Contraction.Lure.Defs
-public import ControlLib.Contraction.Norms.OneSidedLipschitz
+public import ControlLib.Norms.OneSidedLipschitz
 import ControlLib.Analysis.SLemma
 import Mathlib.Analysis.InnerProductSpace.PiL2
 

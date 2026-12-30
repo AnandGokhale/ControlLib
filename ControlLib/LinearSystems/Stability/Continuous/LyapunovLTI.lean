@@ -6,8 +6,8 @@ Authors: Anand Gokhale
 module
 
 public import ControlLib.LinearSystems.Solutions.CtsLTI
-public import ControlLib.LinearSystems.Stability.Continuous.Hurwitz
-public import ControlLib.LinearSystems.Stability.Continuous.LyapunovEquation
+public import ControlLib.MatrixAlgebra.Stability.Continuous.Hurwitz
+public import ControlLib.MatrixAlgebra.Stability.Continuous.LyapunovEquation
 public import ControlLib.LinearSystems.Stability.Continuous.LyapunovLTV
 public import Architect
 

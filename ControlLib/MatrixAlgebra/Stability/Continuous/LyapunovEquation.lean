@@ -6,8 +6,8 @@ Authors: Anand Gokhale, math-experiments
 module
 
 public import ControlLib.Analysis.SpectralRadius
-public import ControlLib.LinearSystems.Stability.Continuous.Hurwitz
-public import ControlLib.LinearSystems.Stability.DefsStability
+public import ControlLib.MatrixAlgebra.Stability.Continuous.Hurwitz
+public import ControlLib.MatrixAlgebra.Stability.Defs
 public import ControlLib.MatrixAlgebra.Exponential
 public import ControlLib.MatrixAlgebra.PosDef
 public import ControlLib.MatrixAlgebra.QuadraticForm

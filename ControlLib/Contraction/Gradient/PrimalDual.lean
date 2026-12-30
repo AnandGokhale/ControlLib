@@ -8,18 +8,18 @@ module
 public import ControlLib.Contraction.Interconnection.TwoTimescale
 public import ControlLib.Analysis.FrechetDerivative
 public import ControlLib.Comparison.SaturatedDecay
-public import ControlLib.Contraction.Norms.WeightedNorm
+public import ControlLib.Norms.WeightedNorm
 public import ControlLib.MatrixAlgebra.Laplacian
 public import Mathlib.Analysis.InnerProductSpace.ProdL2
 public import Mathlib.Analysis.InnerProductSpace.StarOrder
 public import Mathlib.Order.SaddlePoint
 public import Architect
 import ControlLib.Analysis.ConvexAnalysis.Subdifferential
-import ControlLib.Contraction.Norms.OneSidedLipschitz
+import ControlLib.Norms.OneSidedLipschitz
 import ControlLib.Contraction.Properties.Equilibrium
 import ControlLib.Contraction.Nonexpansive.Convergence
 import ControlLib.Contraction.Systems.ContractionBound
-import ControlLib.LinearSystems.Stability.Continuous.HurwitzLogNorm
+import ControlLib.MatrixAlgebra.Stability.Continuous.HurwitzLogNorm
 
 /-!
 # Primal-dual dynamics

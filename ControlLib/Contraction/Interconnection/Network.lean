@@ -5,11 +5,11 @@ Authors: Anand Gokhale
 -/
 module
 
-public import ControlLib.Contraction.Norms.CompositeNorm
+public import ControlLib.Norms.CompositeNorm
 public import ControlLib.Systems.Continuous
 public import ControlLib.Systems.Discrete
 public import Architect
-import ControlLib.Contraction.Norms.Lp
+import ControlLib.Norms.Lp
 import ControlLib.Contraction.Systems.ContractionBound
 
 /-!

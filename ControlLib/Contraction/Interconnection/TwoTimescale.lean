@@ -6,8 +6,8 @@ Authors: Anand Gokhale
 module
 
 public import ControlLib.Analysis.DiniDeriv
-public import ControlLib.Contraction.Norms.RegularPairing
-public import ControlLib.LinearSystems.Stability.DefsStability
+public import ControlLib.Norms.RegularPairing
+public import ControlLib.MatrixAlgebra.Stability.Defs
 public import ControlLib.MatrixAlgebra.Metzler
 public import ControlLib.MatrixAlgebra.Spectrum
 public import ControlLib.Stability.Continuous.Defs
@@ -20,16 +20,16 @@ public import Mathlib.LinearAlgebra.Matrix.Notation
 public import Architect
 import ControlLib.Analysis.ConvexAnalysis.Subdifferential
 import ControlLib.Contraction.Systems.ContractionBound
-import ControlLib.Contraction.Norms.CurveNormDerivative
-import ControlLib.Contraction.Norms.LipschitzAlmostEverywhere
-import ControlLib.Contraction.Norms.LogNorm
-import ControlLib.Contraction.Norms.OneSidedLipschitz
+import ControlLib.Norms.CurveNormDerivative
+import ControlLib.Norms.LipschitzAlmostEverywhere
+import ControlLib.Norms.LogNorm
+import ControlLib.Norms.OneSidedLipschitz
 import ControlLib.Contraction.Interconnection.Network
 import ControlLib.Contraction.Properties.Equilibrium
 import ControlLib.Contraction.Properties.Tracking
-import ControlLib.LinearSystems.Stability.Continuous.Hurwitz
-import ControlLib.LinearSystems.Stability.Continuous.HurwitzLogNorm
-import ControlLib.LinearSystems.Stability.Discrete.Schur
+import ControlLib.MatrixAlgebra.Stability.Continuous.Hurwitz
+import ControlLib.MatrixAlgebra.Stability.Continuous.HurwitzLogNorm
+import ControlLib.MatrixAlgebra.Stability.Discrete.Schur
 import ControlLib.MatrixAlgebra.Exponential
 import ControlLib.ODEs.ComparisonLemma
 
@@ -128,7 +128,7 @@ Theorem gives their global exponential stability below an explicit time-scale ra
   (`existsUnique_isMinOn`). The closed loop is globally exponentially stable
   (`globallyExponentiallyStable`, `globallyExponentiallyStableWithRate`). With Euclidean norms the
   constants are explicit (`lipschitzWith_interconnection`, `lipschitzWith_reducedField`; the plant
-  condition is `logNorm_neg_of_inner_symmetricPart_neg` in `Contraction.Norms.LogNorm`).
+  condition is `logNorm_neg_of_inner_symmetricPart_neg` in `Norms.LogNorm`).
   The term `Z_uᵀ ∇ψ(z)` is written `(toDual ℝ U).symm ((fderiv ℝ ψ z).comp Z_u)`, the vector of `U`
   that represents `v ↦ Dψ(z) (Z_u v)`.  Only the inner product of `U` enters: on `Z = ℝ^{n_z}`
   with any norm it is the transpose of `Z_u` times the vector of partial derivatives of `ψ`, and

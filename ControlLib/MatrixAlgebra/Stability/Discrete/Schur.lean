@@ -6,21 +6,21 @@ Authors: Anand Gokhale
 module
 
 public import ControlLib.Analysis.SpectralRadius
-public import ControlLib.LinearSystems.Stability.DefsStability
+public import ControlLib.MatrixAlgebra.Stability.Defs
 public import ControlLib.MatrixAlgebra.Complexify
 public import ControlLib.MatrixAlgebra.Spectrum
-public import ControlLib.Contraction.Norms.Defs
+public import ControlLib.Norms.Defs
 public import Mathlib.Analysis.Matrix.Normed
 public import Mathlib.Analysis.SpecificLimits.Normed
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
 public import Architect
 
 /-!
-# `LinearSystems.Stability.Discrete.Schur`
+# `MatrixAlgebra.Stability.Discrete.Schur`
 
 The Schur condition (every eigenvalue in the open unit disc) as a condition on the powers of
 `A`: it is equivalent to `Aᵏ → 0` and to a geometric envelope `‖Aᵏ‖ ≤ C ρᵏ` with `ρ < 1`.  The
-discrete-time counterpart of `LinearSystems.Stability.Continuous.Hurwitz`, with `Aᵏ` in place of
+discrete-time counterpart of `MatrixAlgebra.Stability.Continuous.Hurwitz`, with `Aᵏ` in place of
 `e^{At}`; no system semantics appear.
 
 * `IsSchur.exists_norm_pow_le` — Schur gives a geometric envelope.  The spectral radius of `A`

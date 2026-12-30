@@ -6,12 +6,12 @@ Authors: Francesco Bullo
 module
 
 public import Architect
-public import ControlLib.Contraction.Norms.Defs
+public import ControlLib.Norms.Defs
 public import ControlLib.MatrixAlgebra.Complexify
 public import ControlLib.MatrixAlgebra.Laplacian
 public import ControlLib.Systems.Continuous
 public import Mathlib.Analysis.Matrix.Order
-import ControlLib.Contraction.Norms.WeightedNorm
+import ControlLib.Norms.WeightedNorm
 
 /-!
 # Semicontracting systems: definitions

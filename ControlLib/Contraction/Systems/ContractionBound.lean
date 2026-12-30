@@ -7,8 +7,8 @@ module
 
 public import ControlLib.Contraction.Systems.Defs
 public import ControlLib.Systems.Discrete
-public import ControlLib.Contraction.Norms.OneSidedLipschitz
-public import ControlLib.LinearSystems.Stability.Continuous.HurwitzLogNorm
+public import ControlLib.Norms.OneSidedLipschitz
+public import ControlLib.MatrixAlgebra.Stability.Continuous.HurwitzLogNorm
 public import Architect
 import ControlLib.ODEs.ComparisonLemma
 
@@ -32,7 +32,7 @@ one-sided Lipschitz with `-c` on `C` in some norm, is contracting with rate `c` 
   system has unique solutions.
 
 The distance bound for a time-varying rate `b(t)` is a statement about curves,
-`norm_sub_le_exp_integral_of_oneSidedLipschitz` (`Contraction/Norms/OneSidedLipschitz.lean`).
+`norm_sub_le_exp_integral_of_oneSidedLipschitz` (`Norms/OneSidedLipschitz.lean`).
 
 ## Well-posedness and the Main Equivalence Theorem
 

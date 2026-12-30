@@ -5,7 +5,7 @@ Authors: Anand Gokhale
 -/
 module
 
-public import ControlLib.Contraction.Norms.Lp
+public import ControlLib.Norms.Lp
 public import ControlLib.MatrixAlgebra.Pseudoinverse
 public import ControlLib.MatrixAlgebra.PowerLimit
 public import ControlLib.Systems.Continuous
@@ -13,7 +13,7 @@ public import ControlLib.Systems.Discrete
 public import Mathlib.LinearAlgebra.Matrix.Stochastic
 public import Architect
 
-import ControlLib.Contraction.Norms.OneSidedLipschitz
+import ControlLib.Norms.OneSidedLipschitz
 import ControlLib.Contraction.Nonexpansive.Convergence
 
 /-!

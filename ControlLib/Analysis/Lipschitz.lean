@@ -29,7 +29,7 @@ is submultiplicative under composition.  After `open scoped Lipschitz`:
 
 The file also holds a Lipschitz map along a locally Lipschitz curve
 (`LipschitzOnWith.locallyLipschitzOn_comp`; the speed bound, which needs Rademacher's theorem, is
-in `Contraction/Norms/LipschitzAlmostEverywhere.lean`) and the strict grade between nonexpansive
+in `Norms/LipschitzAlmostEverywhere.lean`) and the strict grade between nonexpansive
 and contraction (`StrictlyContractingOn`).
 -/
 

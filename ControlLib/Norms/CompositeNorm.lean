@@ -5,10 +5,10 @@ Authors: Anand Gokhale
 -/
 module
 
-public import ControlLib.Contraction.Norms.NormDesign.Perron
-public import ControlLib.Contraction.Norms.WeightedNorm
-public import ControlLib.LinearSystems.Stability.Continuous.HurwitzLogNorm
-public import ControlLib.LinearSystems.Stability.Discrete.Schur
+public import ControlLib.Norms.NormDesign.Perron
+public import ControlLib.Norms.WeightedNorm
+public import ControlLib.MatrixAlgebra.Stability.Continuous.HurwitzLogNorm
+public import ControlLib.MatrixAlgebra.Stability.Discrete.Schur
 
 /-!
 # Composite norms and aggregate majorants

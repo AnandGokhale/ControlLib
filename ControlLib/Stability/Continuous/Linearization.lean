@@ -10,8 +10,8 @@ public import ControlLib.LinearSystems.SystemModels
 public import ControlLib.MatrixAlgebra.QuadraticForm
 public import ControlLib.MatrixAlgebra.Complexify
 public import ControlLib.LinearSystems.Stability.DefsStability
-public import ControlLib.LinearSystems.Stability.Continuous.LyapunovEquation
-public import ControlLib.LinearSystems.Stability.Continuous.InstabilityCertificate
+public import ControlLib.MatrixAlgebra.Stability.Continuous.LyapunovEquation
+public import ControlLib.MatrixAlgebra.Stability.Continuous.InstabilityCertificate
 public import ControlLib.Stability.Continuous.LyapunovTheorems
 public import ControlLib.Stability.Continuous.Chetaev
 public import ControlLib.Stability.Continuous.Converse

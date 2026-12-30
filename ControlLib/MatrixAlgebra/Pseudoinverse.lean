@@ -9,7 +9,7 @@ public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import Mathlib.Analysis.InnerProductSpace.Projection.FiniteDimensional
 public import Mathlib.LinearAlgebra.Matrix.Rank
 public import Mathlib.LinearAlgebra.Matrix.Symmetric
-public import ControlLib.Contraction.Norms.Defs
+public import ControlLib.Norms.Defs
 public import Architect
 import Mathlib.Analysis.Matrix.Hermitian
 

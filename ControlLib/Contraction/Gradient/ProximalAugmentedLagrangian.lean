@@ -8,12 +8,12 @@ module
 public import ControlLib.Analysis.ConvexAnalysis.MoreauEnvelope
 public import ControlLib.Analysis.FrechetDerivative
 public import ControlLib.Contraction.Gradient.PrimalDual
-public import ControlLib.Contraction.Norms.WeightedNorm
+public import ControlLib.Norms.WeightedNorm
 public import ControlLib.Systems.Continuous
 public import Mathlib.Analysis.CStarAlgebra.Matrix
 public import Architect
 import ControlLib.Analysis.ConvexAnalysis.CocoerciveGradient
-import ControlLib.Contraction.Norms.LipschitzAlmostEverywhere
+import ControlLib.Norms.LipschitzAlmostEverywhere
 import ControlLib.Contraction.Properties.Equilibrium
 
 /-!

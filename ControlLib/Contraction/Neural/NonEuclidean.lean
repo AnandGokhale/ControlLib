@@ -8,9 +8,9 @@ module
 public import Architect
 public import ControlLib.Contraction.Neural.Vertices
 public import ControlLib.NeuralNetworks.Basic
-public import ControlLib.Contraction.Norms.NormDesign.HurwitzSchur
+public import ControlLib.Norms.NormDesign.HurwitzSchur
 public import ControlLib.Contraction.Properties.Equilibrium
-public import ControlLib.Contraction.Norms.NormDesign.Perron
+public import ControlLib.Norms.NormDesign.Perron
 public import ControlLib.Stability.Continuous.Defs
 public import ControlLib.Contraction.Nonexpansive.Convergence
 public import ControlLib.Stability.Continuous.Linearization

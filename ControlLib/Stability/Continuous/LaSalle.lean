@@ -6,7 +6,7 @@ Authors: Anand Gokhale
 module
 
 public import ControlLib.Analysis.OmegaLimit
-public import ControlLib.Contraction.Norms.OneSidedLipschitz
+public import ControlLib.Norms.OneSidedLipschitz
 public import ControlLib.Stability.Continuous.LyapunovTheorems
 public import ControlLib.Stability.Continuous.Linearization
 public import Mathlib.Analysis.Calculus.Gradient.Basic

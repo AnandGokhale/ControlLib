@@ -9,8 +9,8 @@ public import Architect
 public import ControlLib.Contraction.Semicontraction.Defs
 public import ControlLib.MatrixAlgebra.Laplacian
 public import ControlLib.Systems.Continuous
-import ControlLib.Contraction.Norms.LogNorm
-import ControlLib.Contraction.Norms.WeightedNorm
+import ControlLib.Norms.LogNorm
+import ControlLib.Norms.WeightedNorm
 import ControlLib.Contraction.Semicontraction.Diffusive
 import ControlLib.Contraction.Semicontraction.Seminorms
 import ControlLib.MatrixAlgebra.Kronecker

@@ -10,8 +10,8 @@ public import Mathlib.Analysis.InnerProductSpace.Basic
 public import Mathlib.Analysis.Normed.Lp.PiLp
 public import ControlLib.Contraction.Semicontraction.Seminorms
 public import ControlLib.Contraction.Semicontraction.InducedSeminorm
-public import ControlLib.Contraction.Norms.Dual
-import ControlLib.Contraction.Norms.WeightedNorm
+public import ControlLib.Norms.Dual
+import ControlLib.Norms.WeightedNorm
 import Mathlib.Algebra.Order.Star.Real
 import Mathlib.Analysis.Calculus.Deriv.Basic
 import Mathlib.Analysis.LocallyConvex.AbsConvexOpen

@@ -17,6 +17,16 @@ ControlLib/
     Exponential.lean            the matrix exponential as an algebraic object
     QuadraticForm.lean          matrix quadratic forms, derivatives, PD/PSD bounds
     Jordan.lean                 Jordan normal form (planned)
+    Stability/                  Hurwitz and Schur matrices, Lyapunov equations
+      Defs.lean                 IsHurwitz, IsHurwitzWithRate, IsSchur, the two Lyapunov equations
+      Continuous/
+        Hurwitz.lean            rate monotonicity, spectral shift, decay bounds
+        LyapunovEquation.lean   AᵀP + PA = -Q
+        HurwitzLogNorm.lean     Hurwitz ⟺ negative log norm in a weighted Euclidean norm
+        InstabilityCertificate.lean
+      Discrete/
+        Schur.lean              IsSchur ⟺ Aᵏ → 0 ⟺ geometric envelope
+        LyapunovEquation.lean   AᵀPA - P = -Q
 
   LinearSystems/
     Basic.lean                  shared conventions and index-type choices
@@ -48,16 +58,15 @@ ControlLib/
       DefsDiscLTV.lean          discrete state transition matrix (ordered product)
       DiscLTV.lean              discrete variation of constants
 
-    Stability/
+    Stability/                  the matrix facts are in MatrixAlgebra/Stability/
+      DefsStability.lean        the differential Lyapunov equation -Ṗ = PA + AᵀP + Q
       Continuous/
-        DefsHurwitz.lean        IsHurwitz, IsHurwitzWithRate
-        Hurwitz.lean            rate monotonicity, spectral shift, decay bounds
-        LyapunovEquation.lean   AᵀP + PA = -Q
-        ExponentialStability.lean
+        LyapunovLTV.lean        stability of ẋ = A(t)x as bounds on Φ(t, t₀)
+        LyapunovLTI.lean        stability of ẋ = Ax as eigenvalue conditions on A
+        DifferentialLyapunovEquation.lean
       Discrete/
-        DefsSchur.lean          IsSchur (spectral radius < 1) (planned)
-        Schur.lean              (planned)
-        LyapunovEquation.lean   AᵀPA - P = -Q (planned)
+        LyapunovLTV.lean        stability of x⁺ = A(t)x as bounds on Φ(t, t₀)
+        LyapunovLTI.lean        stability of x⁺ = Ax as eigenvalue conditions on A
 
     Gramians/                   (planned)
       Continuous.lean           ∫ e^{At} B Bᵀ e^{Aᵀt} dt
@@ -70,7 +79,9 @@ ControlLib/
 Note that `LinearSystems/Stability/` and the top-level `Stability/` are different subjects,
 not a split of one: the former is the stability theory *of linear systems* (a spectral
 condition on `A`), the latter is Lyapunov theory for a general vector field `f`. Rule 2
-below is what keeps them apart.
+below is what keeps them apart. The spectral conditions themselves (`IsHurwitz`, `IsSchur`)
+and the Lyapunov equations are facts about a matrix: by Rule 1 they are in
+`MatrixAlgebra/Stability/`.
 
 ## Placement rules
 
@@ -97,12 +108,10 @@ PR is opened rather than during review.
    directory's `Continuous` or `Discrete` half — as a subdirectory where that half has
    several files, as a single `Continuous.lean` / `Discrete.lean` where it does not.
 
-**Tie-breaker, for the Lyapunov-equation cluster.** Rule 1 read literally would send
-`ContinuousLyapunovEquation` to `MatrixAlgebra/` — it quantifies only over matrices. It does
-not go there: a statement mentioning `IsHurwitz` or `ContinuousLyapunovEquation` goes to
-`LinearSystems/Stability/Continuous/`; one mentioning neither, and no `f`, goes to
-`MatrixAlgebra/`. The topic table below places the Lyapunov equation explicitly, and explicit
-wins over the mechanical rule.
+**The Lyapunov-equation cluster follows Rule 1.** `IsHurwitz`, `IsSchur`,
+`ContinuousLyapunovEquation`, `DiscreteLyapunovEquation` and the results that quantify only
+over matrices are in `MatrixAlgebra/Stability/`. A statement about the system `ẋ = A x`,
+`ẋ = A(t) x` or a discrete-time counterpart goes to `LinearSystems/Stability/`.
 
 ### Why the time split is per-topic, and controllability/observability are split apart
 
@@ -201,11 +210,11 @@ visible gap rather than an unstated assumption that this library is continuous-t
 
 | Result | Lean name | File | Status |
 |---|---|---|---|
-| Hurwitz predicates | `IsHurwitz`, `IsHurwitzWithRate` | `Continuous/DefsHurwitz.lean` | ✅ done |
-| Rate monotonicity, spectral shift | `IsHurwitzWithRate.mono`, `isHurwitzWithRate_iff_add_smul_one` | `Continuous/Hurwitz.lean` | ✅ done |
+| Hurwitz predicates | `IsHurwitz`, `IsHurwitzWithRate` | `MatrixAlgebra/Stability/Defs.lean` | ✅ done |
+| Rate monotonicity, spectral shift | `IsHurwitzWithRate.mono`, `isHurwitzWithRate_iff_add_smul_one` | `MatrixAlgebra/Stability/Continuous/Hurwitz.lean` | ✅ done |
 | Hurwitz ⟹ `‖exp(kA)‖ < 1` for some `k` | `IsHurwitz.exists_norm_exp_nat_smul_lt_one` | `Continuous/ExponentialStability.lean` | ✅ done |
-| Lyapunov equation solvable with `P` positive definite | `IsHurwitz.exists_posDef_unique_solution_continuous_lyapunov` | `Continuous/LyapunovEquation.lean` | ✅ done |
-| Quadratic instability certificate from an unstable eigenpair | `exists_instability_quadratic_certificate_of_complex_eigenvalue_re_pos` | `Continuous/InstabilityCertificate.lean` | ✅ done |
+| Lyapunov equation solvable with `P` positive definite | `IsHurwitz.exists_posDef_unique_solution_continuous_lyapunov` | `MatrixAlgebra/Stability/Continuous/LyapunovEquation.lean` | ✅ done |
+| Quadratic instability certificate from an unstable eigenpair | `exists_instability_quadratic_certificate_of_complex_eigenvalue_re_pos` | `MatrixAlgebra/Stability/Continuous/InstabilityCertificate.lean` | ✅ done |
 | Eigenvalue assignment by state feedback | — | — | planned |
 | Schur predicate and discrete Lyapunov equation | — | `Discrete/` | planned |
 
@@ -348,6 +357,16 @@ nonlinear side, since by Rule 2 a definition mentioning a vector field `f` is no
 needs an `(A, B, C, D)` record, and the open question below about `D` is unsettled. It stays
 in the directory tree above marked `(planned)`.
 
+**Reorganization after 1.0, done.** The files of `LinearSystems/Stability/` that state facts
+about a matrix and mention no system moved to `MatrixAlgebra/Stability/`, by Rule 1. No
+declaration was renamed.
+
+| Before | Now |
+|---|---|
+| `LinearSystems/Stability/Continuous/{Hurwitz, LyapunovEquation, HurwitzLogNorm, InstabilityCertificate}.lean` | `MatrixAlgebra/Stability/Continuous/` |
+| `LinearSystems/Stability/Discrete/{Schur, LyapunovEquation}.lean` | `MatrixAlgebra/Stability/Discrete/` |
+| `LinearSystems/Stability/DefsStability.lean` | split: `IsHurwitz`, `IsHurwitzWithRate`, `IsSchur` and the two Lyapunov equations → `MatrixAlgebra/Stability/Defs.lean`; the differential Lyapunov equation and the integral that solves it stay |
+
 ## Known tech debt
 
 Not blocking anything; recorded so it is not rediscovered.
@@ -398,7 +417,7 @@ naming and grouping generally, now that everything sits in one place.
 `conjugationOperator C : X ↦ Cᵀ X C` **is** the discrete Lyapunov operator, and
 `tsum_conjugationOperator_pow_apply_posDef` is essentially *"`P = Σₖ (Cᵀ)ᵏ Q Cᵏ` is positive
 definite"* — the Schur-case solution. Both are `private` helpers inside
-`Stability/Continuous/LyapunovEquation.lean`, serving the continuous-time proof.
+`MatrixAlgebra/Stability/Continuous/LyapunovEquation.lean`, serving the continuous-time proof.
 
 Promoting these seven into a shared home (`MatrixAlgebra/Congruence.lean`, or
 `Stability/Congruence.lean` to keep them inside the track) —
@@ -414,7 +433,8 @@ rather than new proof. Deferred deliberately: the decision was to finish the alr
 
 ### Small cleanup
 
-`entryCLM` and `quadraticEvalCLM` (`Stability/Continuous/LyapunovEquation.lean`) — check whether
+`entryCLM` and `quadraticEvalCLM` (`MatrixAlgebra/Stability/Continuous/LyapunovEquation.lean`) —
+check whether
 Mathlib's `Matrix.entryLinearMap` or existing CLM combinators already cover these.
 
 ## Open questions

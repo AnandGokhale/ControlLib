@@ -8,7 +8,7 @@ blueprint labels.
 | File | Content | Book |
 |---|---|---|
 | `Analysis/SpecialFunctions/Activation.lean` | slope-restricted maps (moved from `Lure/Defs.lean`), their secant, Lipschitz and derivative characterizations, the catalogue (ReLU, unit saturation, `tanh`, sigmoid, leaky and shifted ReLU, soft thresholding), elementwise maps, activation functions as proximal operators | Section 10.1, Definition 10.1, Example 10.2, Figure 10.1, Exercise E10.1, Exercise E9.1 (i) |
-| `Contraction/Norms/Dual.lean` | the dual norm of a norm on `ι → ℝ`, Hölder's inequality `|xᵀ y| ≤ N(x) N*(y)` and upper bounds on `N*` | used in Theorem 10.13 (iv), Exercise E10.4 |
+| `Norms/Dual.lean` | the dual norm of a norm on `ι → ℝ`, Hölder's inequality `|xᵀ y| ≤ N(x) N*(y)` and upper bounds on `N*` | used in Theorem 10.13 (iv), Exercise E10.4 |
 | `NeuralNetworks/Models.lean` | the network models, with no contraction notion: the four Hopfield and firing-rate models, further models of the exercises (Persidskii, nonlinear dissipation, synaptic activations, multi-agent decision), the quadratic firing-rate cost, sparse reconstruction networks (variants, feasible sets, activations, correlation, cost, vector field, equicorrelation set), echo state networks, reservoir solutions, echoes, echo state property, fading memory, echo map operator, deep reservoirs | equations (10.1)–(10.4), (10.19)–(10.26), Exercises |
 | `NeuralNetworks/Basic.lean` | contraction-free facts on the models: forward Euler steps of the continuous-time models, secant slopes, derivative, Lipschitz constant, smoothness and analyticity of elementwise maps, continuity of the fields, equilibria at the origin, rewritings of the decision and Persidskii models, the sparse field coordinatewise, the linearization of the `tanh` echo state network | used throughout |
 | `Defs.lean` | contraction notions: vertex matrices, mixed-slope matrix, nonnegative majorant, worst-case set, the eight certificates, shifted square-root weight, direct parametrization, local rate and radius of a sparse reconstruction network | equations (10.5), (10.11)–(10.18), (10.21), Theorem 10.20, Exercises |
@@ -104,11 +104,11 @@ added to `MatrixAlgebra/PerronFrobenius.lean` for this chapter.
 | Exercise E10.1 (ii) | theorem | `sigmoidPotential_zero` | `ctds:ex:proximal-activations:catalog:sigmoid-endpoint-zero` | `ControlLib/Analysis/SpecialFunctions/Activation.lean:1453` | proved |
 | Exercise E10.1 (ii) | theorem | `sigmoidPotential_one` | `ctds:ex:proximal-activations:catalog:sigmoid-endpoint-one` | `ControlLib/Analysis/SpecialFunctions/Activation.lean:1467` | proved |
 | Exercise E10.1 (iii) | theorem | `prox_sum_eq_elementwiseMap` | `ctds:ex:proximal-activations:elementwise` | `ControlLib/Analysis/SpecialFunctions/Activation.lean:1490` | proved |
-| — | definition | `VectorNorm.dotFunctional` | `def:vectorNorm-dotFunctional` | `ControlLib/Contraction/Norms/Dual.lean:32` | — |
-| — | theorem | `VectorNorm.dotFunctional_injective` | `lem:vectorNorm-dotFunctional-injective` | `ControlLib/Contraction/Norms/Dual.lean:47` | proved |
-| — | definition | `VectorNorm.dual` | `def:vectorNorm-dual` | `ControlLib/Contraction/Norms/Dual.lean:61` | — |
-| — | theorem | `VectorNorm.abs_dotProduct_le_mul_dual` | `lem:vectorNorm-abs-dotProduct-le-mul-dual` | `ControlLib/Contraction/Norms/Dual.lean:73` | proved |
-| — | theorem | `VectorNorm.dual_le_of_dotProduct_le` | `lem:vectorNorm-dual-le-of-dotProduct-le` | `ControlLib/Contraction/Norms/Dual.lean:90` | proved |
+| — | definition | `VectorNorm.dotFunctional` | `def:vectorNorm-dotFunctional` | `ControlLib/Norms/Dual.lean:32` | — |
+| — | theorem | `VectorNorm.dotFunctional_injective` | `lem:vectorNorm-dotFunctional-injective` | `ControlLib/Norms/Dual.lean:47` | proved |
+| — | definition | `VectorNorm.dual` | `def:vectorNorm-dual` | `ControlLib/Norms/Dual.lean:61` | — |
+| — | theorem | `VectorNorm.abs_dotProduct_le_mul_dual` | `lem:vectorNorm-abs-dotProduct-le-mul-dual` | `ControlLib/Norms/Dual.lean:73` | proved |
+| — | theorem | `VectorNorm.dual_le_of_dotProduct_le` | `lem:vectorNorm-dual-le-of-dotProduct-le` | `ControlLib/Norms/Dual.lean:90` | proved |
 | equation (10.3) | definition | `Neural.hopfieldMap` | `ctds:eq:Hopfield-dt` | `ControlLib/NeuralNetworks/Models.lean:51` | — |
 | equation (10.4) | definition | `Neural.firingRateMap` | `ctds:eq:firing-rate-dt` | `ControlLib/NeuralNetworks/Models.lean:65` | — |
 | equation (10.1) | definition | `Neural.hopfieldField` | `ctds:eq:Hopfield` | `ControlLib/NeuralNetworks/Models.lean:83` | — |
@@ -675,7 +675,7 @@ Modelling choices (no action needed unless the author disagrees):
 - The echo state network between normed spaces is `echoStateReservoir N NU …` on
   `WithVectorNorm N × WithVectorNorm NU`, so that the generic reservoir results apply in the norm
   of Corollary 10.18.
-- The dual norm is new (`Contraction/Norms/Dual.lean`): the operator norm of `x ↦ xᵀy`.
+- The dual norm is new (`Norms/Dual.lean`): the operator norm of `x ↦ xᵀy`.
 - The Euclidean certificates are `(-fromBlocks …).PosSemidef` of the book's block matrices
   `⪯ 0`.
 - The negative-slope leaky ReLU of Figure 10.1 is `leakyReLU (-β)`, with `β ∈ (0, 1]` as in

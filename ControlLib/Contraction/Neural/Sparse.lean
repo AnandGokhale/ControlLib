@@ -12,8 +12,8 @@ public import ControlLib.Analysis.DiniDeriv
 public import ControlLib.Comparison.SaturatedDecay
 public import ControlLib.Stability.Continuous.Defs
 import ControlLib.Contraction.Nonexpansive.FixedPointIteration
-import ControlLib.Contraction.Norms.CurveNormDerivative
-import ControlLib.Contraction.Norms.OneSidedLipschitz
+import ControlLib.Norms.CurveNormDerivative
+import ControlLib.Norms.OneSidedLipschitz
 
 /-!
 # Recurrent neural networks: sparse reconstruction

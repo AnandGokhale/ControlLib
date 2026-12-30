@@ -94,8 +94,8 @@ forward completeness appears.
 | 1 | Existence/uniqueness of trajectories, iterates, `zeroInput`; stability definitions, ultimate boundedness, implications | `Systems/Discrete.lean`, `Discrete/Defs.lean` | ✅ done |
 | 2 | Lyapunov theorems for `x⁺ = f(x)`: uniformly stable, LAS, GAS, LES, GES | `Discrete/LyapunovTheorems.lean` | ✅ done |
 | 3 | Linear: responses as trajectories, `Φ = A^(t-t₀)`; Hespanha Def. 8.2 on the unforced system | `LinearSystems/Solutions/DiscLTV.lean`, `LinearSystems/Stability/Discrete/LyapunovLTV.lean` | ✅ done |
-| 4 | `IsSchur` ⇔ `Aᵏ → 0` ⇔ geometric envelope; Hespanha Thm. 8.3(2) | `LinearSystems/Stability/Discrete/Schur.lean`, `.../Discrete/LyapunovLTI.lean` | ✅ done |
-| 5 | Discrete Lyapunov equation `AᵀPA - P = -Q`; Hespanha Thm. 8.4 (TFAE) | `LinearSystems/Stability/Discrete/LyapunovEquation.lean`, `.../Discrete/LyapunovLTI.lean` | ✅ done |
+| 4 | `IsSchur` ⇔ `Aᵏ → 0` ⇔ geometric envelope; Hespanha Thm. 8.3(2) | `MatrixAlgebra/Stability/Discrete/Schur.lean`, `LinearSystems/Stability/Discrete/LyapunovLTI.lean` | ✅ done |
+| 5 | Discrete Lyapunov equation `AᵀPA - P = -Q`; Hespanha Thm. 8.4 (TFAE) | `MatrixAlgebra/Stability/Discrete/LyapunovEquation.lean`, `LinearSystems/Stability/Discrete/LyapunovLTI.lean` | ✅ done |
 | — | Thm. 8.3(1), (3): marginal stability, instability | — | blocked: Jordan normal form |
 | — | Difference along the system; time-varying certificates `V(k, x)` and uniform Lyapunov theorems | — | later |
 
@@ -131,11 +131,11 @@ There is no separate "forward" API: `Stable`, `LocallyExponentiallyStable` and `
 | Exponential stability implies stability | `LocallyExponentiallyStable.uniformlyStable` | `Continuous/Defs.lean` | ✅ done |
 | Escape witness gives instability | `unstable_of_escape` | `Continuous/Defs.lean` | ✅ done |
 | Hurwitz exponential contractivity block | `IsHurwitz.exists_norm_exp_nat_smul_lt_one` | `LinearSystems/Stability/Continuous/ExponentialStability.lean` | ✅ done |
-| Arbitrary-`Q` continuous Lyapunov equation | `IsHurwitz.exists_posDef_unique_solution_continuous_lyapunov` | `LinearSystems/Stability/Continuous/LyapunovEquation.lean` | ✅ done, axiom-free |
+| Arbitrary-`Q` continuous Lyapunov equation | `IsHurwitz.exists_posDef_unique_solution_continuous_lyapunov` | `MatrixAlgebra/Stability/Continuous/LyapunovEquation.lean` | ✅ done, axiom-free |
 | Linearization-error bound, `ε`–`δ` form | Mathlib: `HasFDerivAt.isLittleO.bound` | — | ✅ done (the wrapper was removed) |
 | Remainder absorption shared by both branches | `exists_abs_fderiv_centeredQuadraticForm_remainder_le` | `MatrixAlgebra/QuadraticForm.lean` | ✅ done |
 | Hurwitz Jacobian gives local exponential stability | `hurwitz_linearization_locally_exponentially_stable` | `Continuous/Linearization.lean` | ✅ done |
-| Positive-real eigenpair gives a quadratic Chetaev certificate | `exists_instability_quadratic_certificate_of_complex_eigenvalue_re_pos` | `LinearSystems/Stability/Continuous/InstabilityCertificate.lean` | ✅ done, axiom-free |
+| Positive-real eigenpair gives a quadratic Chetaev certificate | `exists_instability_quadratic_certificate_of_complex_eigenvalue_re_pos` | `MatrixAlgebra/Stability/Continuous/InstabilityCertificate.lean` | ✅ done, axiom-free |
 | Positive-real mode destabilizes `ẋ = A x` at the origin | `unstable_linear_of_eigenvalue_re_pos` | `Continuous/Linearization.lean` (corollary of the nonlinear theorem) | ✅ done |
 | Exponential Chetaev criterion on finite segments | `unstable_of_exponential_chetaev` | `Continuous/Chetaev.lean` | ✅ done |
 | Positive-real Jacobian eigenpair destabilizes a `C¹` equilibrium | `unstable_of_exists_complex_eigenvalue_re_pos` | `Continuous/Linearization.lean` | ✅ done |
@@ -148,10 +148,10 @@ Supporting files outside `Stability/`:
 - `MatrixAlgebra/Spectrum.lean` — eigenpairs, real/imaginary transport, spectral radius
 - `LinearSystems/Stability/Continuous/ExponentialStability.lean` — the contractive
   integer-time exponential block, from spectral mapping and Gelfand's formula
-- `LinearSystems/Stability/Continuous/LyapunovEquation.lean` — an axiom-free construction of
+- `MatrixAlgebra/Stability/Continuous/LyapunovEquation.lean` — an axiom-free construction of
   the continuous-time Lyapunov solution for every `Q.PosDef`, positive definiteness of the
   solution, and uniqueness among all matrix solutions
-- `LinearSystems/Stability/Continuous/InstabilityCertificate.lean` — an axiom-free shifted
+- `MatrixAlgebra/Stability/Continuous/InstabilityCertificate.lean` — an axiom-free shifted
   Lyapunov–Sylvester construction of a quadratic instability certificate
 
 ### Stable branch

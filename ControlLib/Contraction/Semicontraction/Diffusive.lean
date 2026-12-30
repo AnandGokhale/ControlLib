@@ -6,13 +6,13 @@ Authors: Francesco Bullo
 module
 
 public import Architect
-public import ControlLib.Contraction.Norms.RegularPairing
+public import ControlLib.Norms.RegularPairing
 public import ControlLib.Contraction.Semicontraction.Defs
 public import ControlLib.MatrixAlgebra.Laplacian
 public import ControlLib.MatrixAlgebra.Spectrum
 public import ControlLib.Systems.Continuous
-import ControlLib.Contraction.Norms.NormDesign.NormalForms
-import ControlLib.Contraction.Norms.OneSidedLipschitz
+import ControlLib.Norms.NormDesign.NormalForms
+import ControlLib.Norms.OneSidedLipschitz
 import ControlLib.Contraction.Systems.ContractionBound
 import ControlLib.Contraction.Semicontraction.PartialContraction
 import ControlLib.Contraction.Semicontraction.Seminorms

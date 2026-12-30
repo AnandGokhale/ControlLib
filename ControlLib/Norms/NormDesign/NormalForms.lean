@@ -5,11 +5,11 @@ Authors: Anand Gokhale
 -/
 module
 
-public import ControlLib.Contraction.Norms.ComplexNorms
-public import ControlLib.Contraction.Norms.Lp
+public import ControlLib.Norms.ComplexNorms
+public import ControlLib.Norms.Lp
 public import ControlLib.MatrixAlgebra.Triangularization
 public import ControlLib.MatrixAlgebra.Jordan
-public import ControlLib.LinearSystems.Stability.Continuous.HurwitzLogNorm
+public import ControlLib.MatrixAlgebra.Stability.Continuous.HurwitzLogNorm
 public import ControlLib.LinearSystems.Solutions.LogNormBounds
 
 /-!

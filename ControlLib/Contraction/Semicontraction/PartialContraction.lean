@@ -10,7 +10,7 @@ public import ControlLib.Contraction.Semicontraction.Defs
 public import ControlLib.MatrixAlgebra.Laplacian
 public import ControlLib.Systems.Continuous
 public import Mathlib.Analysis.LocallyConvex.AbsConvexOpen
-import ControlLib.Contraction.Norms.OneSidedLipschitz
+import ControlLib.Norms.OneSidedLipschitz
 import ControlLib.Contraction.Semicontraction.InducedSeminorm
 import ControlLib.Contraction.Semicontraction.Seminorms
 import Mathlib.Order.CompletePartialOrder

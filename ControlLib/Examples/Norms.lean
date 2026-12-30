@@ -5,9 +5,9 @@ Authors: Anand Gokhale
 -/
 module
 
-public import ControlLib.Contraction.Norms.Lp
-public import ControlLib.Contraction.Norms.NormDesign.NormalForms
-public import ControlLib.Contraction.Norms.OneSidedLipschitz
+public import ControlLib.Norms.Lp
+public import ControlLib.Norms.NormDesign.NormalForms
+public import ControlLib.Norms.OneSidedLipschitz
 
 /-!
 # Examples: induced norms and log norms of `2 × 2` matrices

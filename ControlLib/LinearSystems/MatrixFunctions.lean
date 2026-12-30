@@ -6,7 +6,7 @@ Authors: George J. Pappas, Anand Gokhale
 module
 
 public import ControlLib.LinearSystems.SingularValueDecomposition
-public import ControlLib.Contraction.Norms.WeightedNorm
+public import ControlLib.Norms.WeightedNorm
 public import ControlLib.LinearSystems.Discrete
 public import ControlLib.MatrixAlgebra.Jordan
 public import ControlLib.MatrixAlgebra.Triangularization
