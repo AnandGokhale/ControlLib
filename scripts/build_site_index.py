@@ -952,8 +952,11 @@ def main():
         macros=read_macros(MACROS),
         rows=index_rows)
     INDEX.parent.mkdir(parents=True, exist_ok=True)
-    INDEX.write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")) + "\n",
-                     encoding="utf-8")
+    # written whole, then moved: scripts/search.js may be reading the index meanwhile
+    partial = INDEX.with_name(INDEX.name + ".partial")
+    partial.write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")) + "\n",
+                       encoding="utf-8")
+    partial.replace(INDEX)
 
     names = defaultdict(list)
     for r in rows:

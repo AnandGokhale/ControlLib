@@ -5,8 +5,10 @@ the workflow: statements are approved in an issue before they are proved, and PR
 
 ## Before writing a declaration
 
-- Search Mathlib and this library first (`exact?`, Loogle, LeanSearch, `grep -rn` over
-  `ControlLib/`). Use what exists; never restate a Mathlib lemma under a new name.
+- Search this library and Mathlib first. For this library, `node scripts/search.js comparison lemma`
+  finds results by what they say: it searches titles, statements in English and Lean names, and
+  prints each result's name, file and statement. Then `grep -rn` over `ControlLib/`; for Mathlib,
+  `exact?`, Loogle and LeanSearch. Use what exists; never restate a Mathlib lemma under a new name.
 - One definition per topic. If the existing one does not fit, stop and propose a change to it;
   never add a second version.
 - Put the result in the existing file for its concept. Definitions go in `Defs*.lean` files;
