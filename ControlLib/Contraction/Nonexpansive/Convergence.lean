@@ -19,6 +19,7 @@ import ControlLib.Contraction.Systems.ContractionBound
 import ControlLib.Contraction.Properties.Equilibrium
 import ControlLib.Analysis.OmegaLimit
 import ControlLib.Stability.Continuous.LaSalle
+import ControlLib.Stability.Continuous.CoordinateChange
 import ControlLib.MatrixAlgebra.Stability.Continuous.HurwitzLogNorm
 import ControlLib.MatrixAlgebra.Stability.Discrete.LyapunovEquation
 
@@ -1508,12 +1509,11 @@ Reference: Bullo, *Contraction Theory for Dynamical Systems* (ed. 2), Theorem 6.
     Theorem~6.7 (iii). -/)
   (proof := /-- With $V$, $e$ and $s'$ as in the proof of
     \cref{ctds:thm:convergence:iii:vectorNorm}, \cref{ctds:thm:convergence:iii:gas} makes
-    $e(x^\star)$ globally asymptotically stable for $s'$ relative to $e(C)$.  Trajectories
-    correspond under $e$ in both directions
-    (\cref{lem:continuousSystem-isTrajectoryOn-semiconj}), and $e$ and $e^{-1}$ are continuous
-    and map $x^\star$ and $e(x^\star)$ to each other, so stability, forward completeness and
-    convergence to the equilibrium transfer back to the system $\dot x = F(x)$, $C$ and
-    $x^\star$. -/)]
+    $e(x^\star)$ globally asymptotically stable for $s'$ relative to $e(C)$.  The system $s'$
+    is $\dot x = F(x)$ in the coordinates $z = e(x)$
+    (\cref{def:continuousSystem-changeCoordinates}), and global asymptotic stability does not
+    depend on the coordinates
+    (\cref{lem:continuousSystem-globallyAsymptoticallyStableOn-changeCoordinates-iff}). -/)]
 theorem globallyAsymptoticallyStableOn_of_vectorNorm_sub_le_mul_exp_mul {c δ κ : ℝ}
     (hosL : N.oneSidedLipschitz C F ≤ 0)
     (hC_conv : Convex ℝ C)
@@ -1533,44 +1533,16 @@ theorem globallyAsymptoticallyStableOn_of_vectorNorm_sub_le_mul_exp_mul {c δ κ
   have hF' : ∀ t z v, (s'.F t z v).vec = (autonomousTI F).F t z.vec v := fun _ _ _ => by
     simp only [s', autonomousTI_F]
   -- `of N x⋆` is globally asymptotically stable for `s'` relative to `of N '' C`
-  obtain ⟨hstable, hconv⟩ := globallyAsymptoticallyStableOn_of_norm_sub_le_mul_exp_mul
+  have h := globallyAsymptoticallyStableOn_of_norm_sub_le_mul_exp_mul
     (F := fun z => WithVectorNorm.of N (F z.vec)) hosL
     (hC_conv.linear_image (WithVectorNorm.equiv N).toLinearMap)
     ((isForwardInvariant_withVectorNorm_iff hF').2 hC_inv)
     ((isForwardCompleteOn_withVectorNorm_iff hF').2 hcomplete) ⟨xstar, hxstar, rfl⟩ hc hδ hκ
     (fun y hy hy₀ hyδ => hloc _ ((isTrajectoryOn_withVectorNorm_iff hF').1 hy)
       (WithVectorNorm.mem_image_of_iff.1 hy₀) hyδ)
-  -- `N` and the norm of `E` are equivalent: `‖z‖ ≤ a N(z)` and `N(z) ≤ b ‖z‖`
-  set e := WithVectorNorm.continuousLinearEquiv N
-  set a := ‖(e.symm : WithVectorNorm N →L[ℝ] E)‖
-  set b := ‖(e : E →L[ℝ] WithVectorNorm N)‖
-  have ha (z : E) : ‖z‖ ≤ a * N z := N.norm_le_mul z
-  have hb (z : E) : N z ≤ b * ‖z‖ := N.le_mul_norm z
-  have ha₀ : 0 < a + 1 := by positivity
-  have hb₀ : 0 < b + 1 := by positivity
-  refine ⟨fun ε hε t₀ ht₀ => ?_, fun t₀ ht₀ =>
-    ⟨(isForwardCompleteOn_withVectorNorm_iff hF').1 (hconv t₀ ht₀).1, fun x hx hx₀ => ?_⟩⟩
-  · -- stability: `ε / (a + 1)` for `s'` in `N`, and `δ = δ' / (b + 1)`
-    obtain ⟨δ', hδ', h⟩ := hstable (ε / (a + 1)) (by positivity) t₀ ht₀
-    refine ⟨δ' / (b + 1), by positivity, fun t₁ x hx hx₀ hxδ t ht => ?_⟩
-    have hN := h t₁ (fun t => WithVectorNorm.of N (x t))
-      ((isTrajectoryOn_withVectorNorm_iff (x := fun t => WithVectorNorm.of N (x t)) hF').2 hx)
-      ⟨x t₀, hx₀, rfl⟩ (by
-        change N (x t₀ - xstar) < δ'
-        calc N (x t₀ - xstar) ≤ (b + 1) * ‖x t₀ - xstar‖ :=
-              (hb _).trans (by gcongr; linarith)
-          _ < (b + 1) * (δ' / (b + 1)) := by gcongr
-          _ = δ' := mul_div_cancel₀ _ hb₀.ne') t ht
-    change N (x t - xstar) < ε / (a + 1) at hN
-    calc ‖x t - xstar‖ ≤ (a + 1) * N (x t - xstar) :=
-          (ha _).trans (by gcongr; linarith)
-      _ < (a + 1) * (ε / (a + 1)) := by gcongr
-      _ = ε := mul_div_cancel₀ _ ha₀.ne'
-  · -- convergence: read `x` on `E` carrying `N`, where it converges, and come back through `e⁻¹`
-    have h := (hconv t₀ ht₀).2 (fun t => WithVectorNorm.of N (x t))
-      ((isTrajectoryOn_withVectorNorm_iff (x := fun t => WithVectorNorm.of N (x t)) hF').2 hx)
-      ⟨x t₀, hx₀, rfl⟩
-    exact (e.symm.continuous.tendsto _).comp h
+  -- the coordinates `z = x`, with the state space carrying the norm `N`: `s'` is the system in them
+  let φ : E ≃ᴬ[ℝ] WithVectorNorm N := WithVectorNorm.continuousLinearEquiv N
+  exact (globallyAsymptoticallyStableOn_changeCoordinates_iff (φ := φ)).mp h
 
 end VectorNorm
 

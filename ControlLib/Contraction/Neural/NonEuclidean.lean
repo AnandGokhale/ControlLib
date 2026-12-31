@@ -3380,24 +3380,6 @@ theorem exists_tendsto_equilibrium_flow {N : VectorNorm ℝ (ι → ℝ)} (hN : 
   exact ⟨xinf.vec, by simpa using congrArg WithVectorNorm.vec hxinf,
     (hvec.tendsto xinf).comp hlim⟩
 
-omit [DecidableEq ι] in
-/-- Stability is preserved by a continuous linear change of coordinates. -/
-@[blueprint "lem:neural-stable-of-stable-flow"
-  (title := "Stability under a linear change of coordinates")
-  (latexEnv := "lemma")
-  (statement := /-- Let $e : \mathbb{R}^n \to E$ be a continuous linear isomorphism onto a
-    complete normed space. If $x_e$ is stable for $\dot x = f(x)$, then $e(x_e)$ is stable
-    for the system $\dot z = e(f(e^{-1} z))$ on $E$
-    (\cref{def:continuousSystem-autonomousTI}). -/)
-  (proof := /-- The system $\dot z = e(f(e^{-1} z))$ is $\dot x = f(x)$ in the coordinates
-    $z = e(x)$ (\cref{def:continuousSystem-map}), and stability does not depend on the
-    coordinates (\cref{lem:continuousSystem-stable-map-iff}). -/)]
-theorem stable_of_stable_flow {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    [CompleteSpace E] (e : (ι → ℝ) ≃L[ℝ] E) {f : (ι → ℝ) → ι → ℝ} {xe : ι → ℝ}
-    (h : (ContinuousSystem.autonomousTI f).Stable xe) :
-    (ContinuousSystem.autonomousTI fun z => e (f (e.symm z))).Stable (e xe) :=
-  (ContinuousSystem.stable_map_iff (φ := e.toContinuousAffineEquiv)).mpr h
-
 /-- Instability by linearization on `ι → ℝ`: a `C¹` vector field whose Jacobian at an
 equilibrium has positive spectral abscissa has an unstable equilibrium. -/
 @[blueprint "lem:neural-unstable-flow-of-spectralAbscissa-pos"
@@ -3445,9 +3427,11 @@ theorem unstable_flow_of_spectralAbscissa_pos {f : (ι → ℝ) → ι → ℝ} 
       ofLp_toEuclideanCLM, ME, submatrix_mulVec_equiv, hes, Equiv.symm_symm,
       LinearMap.coe_toContinuousLinearMap', toLin'_apply]
   intro hst
+  -- in the coordinates `z = e x` the equilibrium is still stable, against the instability there
+  let φ : (ι → ℝ) ≃ᴬ[ℝ] EuclideanSpace ℝ (Fin n) := e
   refine unstable_of_exists_complex_eigenvalue_re_pos (f := g) ME hg
     (by simp [g, hfix]) hJ μ (w ∘ eqv.symm) ?_ ?_ (by rw [hμre]; exact hM)
-    (stable_of_stable_flow e (f := f) hst)
+    (ContinuousSystem.Stable.changeCoordinates hst φ)
   · intro h0
     apply hw
     funext i

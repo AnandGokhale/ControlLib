@@ -323,7 +323,6 @@ added to `MatrixAlgebra/PerronFrobenius.lean` for this chapter.
 | — | theorem | `Neural.isPolyhedral_weightedL1` | `lem:neural-isPolyhedral-weightedL1` | `ControlLib/Contraction/Neural/NonEuclidean.lean:3320` | proved |
 | — | theorem | `Neural.isForwardCompleteOn_flow_of_lipschitzWith` | `lem:neural-isForwardCompleteOn-flow-of-lipschitzWith` | `ControlLib/Contraction/Neural/NonEuclidean.lean:3334` | proved |
 | — | theorem | `Neural.exists_tendsto_equilibrium_flow` | `lem:neural-exists-tendsto-equilibrium-flow` | `ControlLib/Contraction/Neural/NonEuclidean.lean:3355` | proved |
-| — | theorem | `Neural.stable_of_stable_flow` | `lem:neural-stable-of-stable-flow` | `ControlLib/Contraction/Neural/NonEuclidean.lean:3403` | proved |
 | — | theorem | `Neural.unstable_flow_of_spectralAbscissa_pos` | `lem:neural-unstable-flow-of-spectralAbscissa-pos` | `ControlLib/Contraction/Neural/NonEuclidean.lean:3448` | proved |
 | — | theorem | `Neural.isForwardCompleteOn_flow_decisionFiringRateField_one` | `lem:neural-isForwardCompleteOn-flow-decisionFiringRateField-one` | `ControlLib/Contraction/Neural/NonEuclidean.lean:3506` | proved |
 | — | theorem | `Neural.isForwardCompleteOn_flow_decisionHopfieldField_one` | `lem:neural-isForwardCompleteOn-flow-decisionHopfieldField-one` | `ControlLib/Contraction/Neural/NonEuclidean.lean:3526` | proved |

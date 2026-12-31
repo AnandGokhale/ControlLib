@@ -364,10 +364,11 @@ declarations that exist on `main`.
 
 ### Coordinate changes for systems
 
-Done for invertible continuous affine maps: `ContinuousSystem.map` (`Systems/CoordinateChange.lean`)
+Done for invertible continuous affine maps: `ContinuousSystem.changeCoordinates` (`Systems/CoordinateChange.lean`)
 with trajectories, invariance, forward completeness, uniqueness and the state transition map, and
 every stability notion without a fixed radius or bound, each relative to a set and for the whole
-space (`Stability/Continuous/CoordinateChange.lean`).  `ContinuousSystem.withVectorNorm` is the
+space (`Stability/Continuous/CoordinateChange.lean`).  A proof defines the coordinate change on
+one line and applies it on the next: `h.changeCoordinates φ`.  `ContinuousSystem.withVectorNorm` is the
 system measured in a chosen norm.  The hand-written transfers elsewhere (for example the
 `VectorNorm` sections of `Contraction/Nonexpansive/Convergence.lean`, the `s` with `hF` pattern in
 the example files, and `LocallyExponentiallyStable.of_semiconj`) can now be replaced one at a time.

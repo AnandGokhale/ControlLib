@@ -3548,33 +3548,33 @@ completeness, uniqueness of solutions and the state transition map of the two sy
 A translation shifts an equilibrium to the origin, a linear map is a similarity transformation,
 and the identity onto the space carrying a chosen norm measures the system in that norm.
 
-\inputleannode{def:continuousSystem-map}
+\inputleannode{def:continuousSystem-changeCoordinates}
 
-\inputleannode{lem:continuousSystem-map-refl}
+\inputleannode{lem:continuousSystem-changeCoordinates-refl}
 
-\inputleannode{lem:continuousSystem-map-map}
+\inputleannode{lem:continuousSystem-changeCoordinates-changeCoordinates}
 
-\inputleannode{lem:continuousSystem-map-map-symm}
+\inputleannode{lem:continuousSystem-changeCoordinates-changeCoordinates-symm}
 
-\inputleannode{lem:continuousSystem-forcedBy-map}
+\inputleannode{lem:continuousSystem-forcedBy-changeCoordinates}
 
-\inputleannode{def:continuousSystemWithOutput-map}
+\inputleannode{def:continuousSystemWithOutput-changeCoordinates}
 
-\inputleannode{lem:continuousSystem-isTrajectoryOn-map}
+\inputleannode{lem:continuousSystem-isTrajectoryOn-changeCoordinates}
 
-\inputleannode{lem:continuousSystem-isTrajectoryOn-map-iff}
+\inputleannode{lem:continuousSystem-isTrajectoryOn-changeCoordinates-iff}
 
-\inputleannode{lem:continuousSystem-isForwardInvariant-map-iff}
+\inputleannode{lem:continuousSystem-isForwardInvariant-changeCoordinates-iff}
 
-\inputleannode{lem:continuousSystem-isForwardCompleteOn-map-iff}
+\inputleannode{lem:continuousSystem-isForwardCompleteOn-changeCoordinates-iff}
 
-\inputleannode{lem:continuousSystem-isForwardComplete-map-iff}
+\inputleannode{lem:continuousSystem-isForwardComplete-changeCoordinates-iff}
 
-\inputleannode{lem:continuousSystem-hasUniqueSolutionsOn-map-iff}
+\inputleannode{lem:continuousSystem-hasUniqueSolutionsOn-changeCoordinates-iff}
 
-\inputleannode{lem:continuousSystem-existenceInterval-map}
+\inputleannode{lem:continuousSystem-existenceInterval-changeCoordinates}
 
-\inputleannode{lem:continuousSystem-stateTransitionMap-map}
+\inputleannode{lem:continuousSystem-stateTransitionMap-changeCoordinates}
 
 \inputleannode{def:continuousSystem-withVectorNorm}
 
@@ -4045,40 +4045,68 @@ initial time $0$, on solutions defined for all $t \ge 0$.
 \section{Change of coordinates}
 
 An invertible continuous affine map distorts distances by bounded factors, so each stability
-notion holds in the coordinates $z = \varphi(x)$ (\cref{def:continuousSystem-map}) exactly when
+notion holds in the coordinates $z = \varphi(x)$ (\cref{def:continuousSystem-changeCoordinates}) exactly when
 it holds in the original ones: the constants change and the notion does not. The notions that
 carry a fixed radius or bound are not included, since that number changes with the coordinates.
 
-\inputleannode{lem:continuousSystem-stableOn-map-iff}
-\inputleannode{lem:continuousSystem-stable-map-iff}
-\inputleannode{lem:continuousSystem-unstableOn-map-iff}
-\inputleannode{lem:continuousSystem-unstable-map-iff}
-\inputleannode{lem:continuousSystem-uniformlyStableOn-map-iff}
-\inputleannode{lem:continuousSystem-uniformlyStable-map-iff}
-\inputleannode{lem:continuousSystem-globallyUniformlyStableOn-map-iff}
-\inputleannode{lem:continuousSystem-globallyUniformlyStable-map-iff}
-\inputleannode{lem:continuousSystem-locallyAsymptoticallyStableOn-map-iff}
-\inputleannode{lem:continuousSystem-locallyAsymptoticallyStable-map-iff}
-\inputleannode{lem:continuousSystem-globallyAsymptoticallyStableOn-map-iff}
-\inputleannode{lem:continuousSystem-globallyAsymptoticallyStable-map-iff}
-\inputleannode{lem:continuousSystem-regionOfAttractionWithin-map}
-\inputleannode{lem:continuousSystem-regionOfAttraction-map}
-\inputleannode{lem:continuousSystem-uniformlyAsymptoticallyStableOn-map-iff}
-\inputleannode{lem:continuousSystem-uniformlyAsymptoticallyStable-map-iff}
-\inputleannode{lem:continuousSystem-globallyUniformlyAsymptoticallyStableOn-map-iff}
-\inputleannode{lem:continuousSystem-globallyUniformlyAsymptoticallyStable-map-iff}
-\inputleannode{lem:continuousSystem-locallyExponentiallyStableOn-map-iff}
-\inputleannode{lem:continuousSystem-locallyExponentiallyStable-map-iff}
-\inputleannode{lem:continuousSystem-globallyExponentiallyStableOn-map-iff}
-\inputleannode{lem:continuousSystem-globallyExponentiallyStable-map-iff}
-\inputleannode{lem:continuousSystem-nonuniformlyExponentiallyStableOn-map-iff}
-\inputleannode{lem:continuousSystem-nonuniformlyExponentiallyStable-map-iff}
-\inputleannode{lem:continuousSystem-globallyExponentiallyStableWithRateOn-map-iff}
-\inputleannode{lem:continuousSystem-globallyExponentiallyStableWithRate-map-iff}
-\inputleannode{lem:continuousSystem-uniformlyBoundedOn-map-iff}
-\inputleannode{lem:continuousSystem-uniformlyBounded-map-iff}
-\inputleannode{lem:continuousSystem-globallyUniformlyBoundedOn-map-iff}
-\inputleannode{lem:continuousSystem-globallyUniformlyBounded-map-iff}
+\inputleannode{lem:continuousSystem-stableOn-changeCoordinates}
+\inputleannode{lem:continuousSystem-stableOn-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-stable-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-stable-changeCoordinates}
+\inputleannode{lem:continuousSystem-unstableOn-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-unstableOn-changeCoordinates}
+\inputleannode{lem:continuousSystem-unstable-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-unstable-changeCoordinates}
+\inputleannode{lem:continuousSystem-uniformlyStableOn-changeCoordinates}
+\inputleannode{lem:continuousSystem-uniformlyStableOn-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-uniformlyStable-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-uniformlyStable-changeCoordinates}
+\inputleannode{lem:continuousSystem-globallyUniformlyStableOn-changeCoordinates}
+\inputleannode{lem:continuousSystem-globallyUniformlyStableOn-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-globallyUniformlyStable-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-globallyUniformlyStable-changeCoordinates}
+\inputleannode{lem:continuousSystem-locallyAsymptoticallyStableOn-changeCoordinates}
+\inputleannode{lem:continuousSystem-locallyAsymptoticallyStableOn-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-locallyAsymptoticallyStable-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-locallyAsymptoticallyStable-changeCoordinates}
+\inputleannode{lem:continuousSystem-globallyAsymptoticallyStableOn-changeCoordinates}
+\inputleannode{lem:continuousSystem-globallyAsymptoticallyStableOn-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-globallyAsymptoticallyStable-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-globallyAsymptoticallyStable-changeCoordinates}
+\inputleannode{lem:continuousSystem-regionOfAttractionWithin-changeCoordinates}
+\inputleannode{lem:continuousSystem-regionOfAttraction-changeCoordinates}
+\inputleannode{lem:continuousSystem-uniformlyAsymptoticallyStableOn-changeCoordinates}
+\inputleannode{lem:continuousSystem-uniformlyAsymptoticallyStableOn-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-uniformlyAsymptoticallyStable-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-uniformlyAsymptoticallyStable-changeCoordinates}
+\inputleannode{lem:continuousSystem-globallyUniformlyAsymptoticallyStableOn-changeCoordinates}
+\inputleannode{lem:continuousSystem-globallyUniformlyAsymptoticallyStableOn-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-globallyUniformlyAsymptoticallyStable-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-globallyUniformlyAsymptoticallyStable-changeCoordinates}
+\inputleannode{lem:continuousSystem-locallyExponentiallyStableOn-changeCoordinates}
+\inputleannode{lem:continuousSystem-locallyExponentiallyStableOn-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-locallyExponentiallyStable-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-locallyExponentiallyStable-changeCoordinates}
+\inputleannode{lem:continuousSystem-globallyExponentiallyStableOn-changeCoordinates}
+\inputleannode{lem:continuousSystem-globallyExponentiallyStableOn-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-globallyExponentiallyStable-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-globallyExponentiallyStable-changeCoordinates}
+\inputleannode{lem:continuousSystem-nonuniformlyExponentiallyStableOn-changeCoordinates}
+\inputleannode{lem:continuousSystem-nonuniformlyExponentiallyStableOn-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-nonuniformlyExponentiallyStable-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-nonuniformlyExponentiallyStable-changeCoordinates}
+\inputleannode{lem:continuousSystem-globallyExponentiallyStableWithRateOn-changeCoordinates}
+\inputleannode{lem:continuousSystem-globallyExponentiallyStableWithRateOn-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-globallyExponentiallyStableWithRate-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-globallyExponentiallyStableWithRate-changeCoordinates}
+\inputleannode{lem:continuousSystem-uniformlyBoundedOn-changeCoordinates}
+\inputleannode{lem:continuousSystem-uniformlyBoundedOn-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-uniformlyBounded-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-uniformlyBounded-changeCoordinates}
+\inputleannode{lem:continuousSystem-globallyUniformlyBoundedOn-changeCoordinates}
+\inputleannode{lem:continuousSystem-globallyUniformlyBoundedOn-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-globallyUniformlyBounded-changeCoordinates-iff}
+\inputleannode{lem:continuousSystem-globallyUniformlyBounded-changeCoordinates}
 
 \section{Comparison-function characterizations}
 
@@ -9952,7 +9980,6 @@ majorant condition, dual norms, unbounded slopes, further models and a decision 
 \inputleannode{lem:neural-contDiff-elementwiseMap}
 \inputleannode{lem:neural-isForwardCompleteOn-flow-of-lipschitzWith}
 \inputleannode{lem:neural-exists-tendsto-equilibrium-flow}
-\inputleannode{lem:neural-stable-of-stable-flow}
 \inputleannode{lem:neural-unstable-flow-of-spectralAbscissa-pos}
 \inputleannode{lem:neural-decisionFiringRateField-eq-clm}
 \inputleannode{lem:neural-decisionHopfieldField-eq-clm}
