@@ -12,6 +12,7 @@ public import ControlLib.Norms.NormDesign.HurwitzSchur
 public import ControlLib.Contraction.Properties.Equilibrium
 public import ControlLib.Norms.NormDesign.Perron
 public import ControlLib.Stability.Continuous.Defs
+public import ControlLib.Stability.Continuous.CoordinateChange
 public import ControlLib.Contraction.Nonexpansive.Convergence
 public import ControlLib.Stability.Continuous.Linearization
 public import Mathlib.LinearAlgebra.Matrix.Irreducible.Defs
@@ -3379,49 +3380,6 @@ theorem exists_tendsto_equilibrium_flow {N : VectorNorm ℝ (ι → ℝ)} (hN : 
   exact ⟨xinf.vec, by simpa using congrArg WithVectorNorm.vec hxinf,
     (hvec.tendsto xinf).comp hlim⟩
 
-omit [DecidableEq ι] in
-/-- Stability is preserved by a continuous linear change of coordinates. -/
-@[blueprint "lem:neural-stable-of-stable-flow"
-  (title := "Stability under a linear change of coordinates")
-  (latexEnv := "lemma")
-  (statement := /-- Let $e : \mathbb{R}^n \to E$ be a continuous linear isomorphism onto a
-    complete normed space. If $x_e$ is stable for $\dot x = f(x)$, then $e(x_e)$ is stable
-    for the system $\dot z = e(f(e^{-1} z))$ on $E$
-    (\cref{def:continuousSystem-autonomousTI}). -/)
-  (proof := /-- Trajectories of $\dot z = e(f(e^{-1} z))$ map to trajectories of
-    $\dot x = f(x)$ under $e^{-1}$; rescale $\delta$ and $\varepsilon$ by the operator norms of
-    $e^{-1}$ and $e$. -/)]
-theorem stable_of_stable_flow {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    [CompleteSpace E] (e : (ι → ℝ) ≃L[ℝ] E) {f : (ι → ℝ) → ι → ℝ} {xe : ι → ℝ}
-    (h : (ContinuousSystem.autonomousTI f).Stable xe) :
-    (ContinuousSystem.autonomousTI fun z => e (f (e.symm z))).Stable (e xe) := by
-  set a := ‖(e : (ι → ℝ) →L[ℝ] E)‖
-  set b := ‖(e.symm : E →L[ℝ] ι → ℝ)‖
-  intro ε hε t₀ ht₀
-  obtain ⟨δ, hδ, hδε⟩ := h (ε / (a + 1)) (by positivity) t₀ ht₀
-  refine ⟨δ / (b + 1), by positivity, fun t₁ y hy _ hy0 t ht => ?_⟩
-  have hx :
-      (ContinuousSystem.autonomousTI f).IsTrajectoryOn (fun t => 0 + e.symm (y t)) (Icc t₀ t₁) :=
-    hy.semiconj (e.symm : E →L[ℝ] ι → ℝ) 0 fun t z => by simp
-  have hx0 : ‖(0 + e.symm (y t₀)) - xe‖ < δ := by
-    have h1 : ‖(0 + e.symm (y t₀)) - xe‖ ≤ b * ‖y t₀ - e xe‖ := by
-      have := (e.symm : E →L[ℝ] ι → ℝ).le_opNorm (y t₀ - e xe)
-      simpa [map_sub] using this
-    calc _ ≤ b * ‖y t₀ - e xe‖ := h1
-      _ ≤ b * (δ / (b + 1)) := by gcongr
-      _ < δ := by
-        rw [mul_div_assoc', div_lt_iff₀ (by positivity)]
-        nlinarith
-  have hxt := hδε t₁ _ hx (mem_univ _) hx0 t ht
-  have h2 : ‖y t - e xe‖ ≤ a * ‖(0 + e.symm (y t)) - xe‖ := by
-    have := (e : (ι → ℝ) →L[ℝ] E).le_opNorm ((0 + e.symm (y t)) - xe)
-    simpa [map_sub] using this
-  calc ‖y t - e xe‖ ≤ a * ‖(0 + e.symm (y t)) - xe‖ := h2
-    _ ≤ a * (ε / (a + 1)) := by gcongr
-    _ < ε := by
-      rw [mul_div_assoc', div_lt_iff₀ (by positivity)]
-      nlinarith
-
 /-- Instability by linearization on `ι → ℝ`: a `C¹` vector field whose Jacobian at an
 equilibrium has positive spectral abscissa has an unstable equilibrium. -/
 @[blueprint "lem:neural-unstable-flow-of-spectralAbscissa-pos"
@@ -3469,9 +3427,11 @@ theorem unstable_flow_of_spectralAbscissa_pos {f : (ι → ℝ) → ι → ℝ} 
       ofLp_toEuclideanCLM, ME, submatrix_mulVec_equiv, hes, Equiv.symm_symm,
       LinearMap.coe_toContinuousLinearMap', toLin'_apply]
   intro hst
+  -- in the coordinates `z = e x` the equilibrium is still stable, against the instability there
+  let φ : (ι → ℝ) ≃ᴬ[ℝ] EuclideanSpace ℝ (Fin n) := e
   refine unstable_of_exists_complex_eigenvalue_re_pos (f := g) ME hg
     (by simp [g, hfix]) hJ μ (w ∘ eqv.symm) ?_ ?_ (by rw [hμre]; exact hM)
-    (stable_of_stable_flow e (f := f) hst)
+    (ContinuousSystem.Stable.changeCoordinates hst φ)
   · intro h0
     apply hw
     funext i

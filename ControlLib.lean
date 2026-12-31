@@ -214,6 +214,7 @@ public import ControlLib.Stability.Continuous.Boundedness
 public import ControlLib.Stability.Continuous.Cascade
 public import ControlLib.Stability.Continuous.Chetaev
 public import ControlLib.Stability.Continuous.Converse
+public import ControlLib.Stability.Continuous.CoordinateChange
 public import ControlLib.Stability.Continuous.Defs
 public import ControlLib.Stability.Continuous.ISS
 public import ControlLib.Stability.Continuous.KLCharacterization
@@ -237,4 +238,5 @@ public import ControlLib.Stability.Planar.Transfer
 public import ControlLib.Stability.Planar.WindingIntegral
 public import ControlLib.Stability.Planar.ZeroIndex
 public import ControlLib.Systems.Continuous
+public import ControlLib.Systems.CoordinateChange
 public import ControlLib.Systems.Discrete
