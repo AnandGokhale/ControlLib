@@ -106,6 +106,7 @@ sub, sup { line-height: 0; }
 .topics .follows { font-size: 16px; color: var(--ink); }
 .topics .source { font-size: 15px; }
 .topics .source a { color: var(--muted); }
+.more { margin-top: 32px; }
 
 .ways { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; margin: 26px 0 0; }
 .ways dt { font-size: 18px; font-weight: 600; }
@@ -123,6 +124,61 @@ sub, sup { line-height: 0; }
 
 .missing { min-height: 60vh; max-width: 760px; margin-left: auto; }
 
+// Search, textbook and topic pages.
+.page { min-height: 60vh; overflow-wrap: break-word; }
+.page :not(pre) > code { overflow-wrap: anywhere; }
+.page h1 { font-size: clamp(30px, 4vw, 40px); }
+.page h2 { margin-top: 44px; font-size: 24px; }
+.page h3 { margin-top: 32px; }
+.page h4, .page h5, .page h6 { margin: 22px 0 0; font-size: 17px; font-weight: 600; }
+.page > p, .page > ul { max-width: 46em; }
+.page .search { margin-top: 20px; }
+.crumb, .aside, .filters { font-size: 15px; }
+.crumb { margin: 0 0 6px; }
+.toc a, .filters label { display: inline-block; margin-right: 16px; padding: 4px 0; }
+
+.table-scroll { margin-top: 18px; overflow-x: auto; }
+.page table { border-collapse: collapse; font-size: 16px; }
+.listing { width: 100%; min-width: 640px; }
+.page th, .page td { padding: 8px 20px 8px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.page th { font-size: 15px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.page td p { margin: 0; }
+.page td code { overflow-wrap: normal; }
+.listing td:first-child { min-width: 9em; }
+
+.results { list-style: none; margin: 4px 0 20px; padding: 0; max-width: 50em; }
+.results li { padding: 18px 0; border-bottom: 1px solid var(--line); }
+.results h2 { margin: 0; font-size: 19px; }
+.results .kind { margin-left: 6px; font-size: 14px; font-weight: 400; color: var(--muted); }
+.results p { margin-top: 6px; font-size: 16px; overflow-wrap: anywhere; }
+.results .reference, .results .meta { font-size: 15px; color: var(--muted); }
+.results .meta code, .results .meta a { margin-right: 10px; }
+#search-status { color: var(--muted); }
+
+// A statement: text from the blueprint, formulas typeset by MathJax. A wide formula scrolls.
+.statement { margin-top: 8px; font-size: 16px; overflow-x: auto; }
+.statement p:first-child { margin-top: 0; }
+.statement ol, .statement ul { margin: 6px 0 0; padding-left: 26px; }
+.statement li { padding: 2px 0; border: 0; }
+.statement ol ol { list-style-type: lower-alpha; }
+.statement .labelled { list-style: none; padding-left: 0; }
+.statement .labelled > li { padding-left: 3.2em; }
+.statement .label { display: inline-block; min-width: 2.9em; margin-left: -3.2em; margin-right: .3em; }
+.statement mjx-container[display="true"] { margin: .6em 0; overflow-x: auto; overflow-y: hidden; }
+
+// The chapters on the topics page, and the number of results next to a section.
+.count { font-size: 15px; color: var(--muted); }
+.sections { list-style: none; margin: 10px 0 0; padding: 0; }
+.sections li { padding: 3px 0; }
+.sections .count { margin-left: 6px; }
+
+// Module summaries on the topic pages are Markdown: a table scrolls on its own.
+.prose table { display: block; margin-top: 14px; overflow-x: auto; }
+.prose ul, .prose ol { margin: 10px 0 0; padding-left: 22px; max-width: 46em; }
+.prose li { padding: 2px 0; }
+.prose p { max-width: 46em; }
+.prose pre { margin-top: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--band); }
+
 @media (max-width: 900px) {
   section.wrap, .band { padding-top: 44px; padding-bottom: 44px; }
   .hero, .pair, .columns { grid-template-columns: minmax(0, 1fr); }
@@ -135,7 +191,8 @@ sub, sup { line-height: 0; }
 @media (max-width: 600px) {
   body { font-size: 16px; }
   .wrap { padding-left: 18px; padding-right: 18px; }
-  .site-header nav { gap: 0 18px; font-size: 14.5px; }
+  .site-header nav { gap: 0 16px; font-size: 14.5px; }
+  .site-header nav a { padding: 6px 0; }
   .lead { font-size: 18px; }
   .topics, .ways { grid-template-columns: minmax(0, 1fr); }
   .topics { gap: 32px; }

@@ -35,6 +35,12 @@ blueprint/src/*.synctex.gz
 # Stray pdflatex output from a run outside blueprint/.
 texput.log
 
+# Search index, textbook pages and topic pages of the home page: written by
+# scripts/build_site_index.py on every site build.
+home_page/assets/search-index.json
+home_page/textbooks/
+home_page/topics/
+
 # Browser "Save Page As" dumps.
 *_files/
 

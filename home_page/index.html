@@ -74,6 +74,7 @@ layout: default
     </article>
     {% endfor %}
   </div>
+  <p class="more"><a href="{{ '/topics/' | relative_url }}">Browse by chapter</a></p>
 </section>
 
 <section class="band">
@@ -93,6 +94,18 @@ layout: default
 <section class="wrap">
   <h2>Ways to read it</h2>
   <dl class="ways">
+    <div>
+      <dt><a href="{{ '/search/' | relative_url }}">Search</a></dt>
+      <dd>Find a result by its title, by its statement in words, or by its Lean name.</dd>
+    </div>
+    <div>
+      <dt><a href="{{ '/topics/' | relative_url }}">Topics</a></dt>
+      <dd>The Lean files behind each chapter, with the line that imports each and what it contains.</dd>
+    </div>
+    <div>
+      <dt><a href="{{ '/textbooks/' | relative_url }}">Textbooks</a></dt>
+      <dd>The results that follow a textbook, by theorem, lemma or exercise number.</dd>
+    </div>
     <div>
       <dt><a href="{{ '/blueprint/' | relative_url }}">Theorems</a></dt>
       <dd>Statements and proof sketches in mathematical prose, also as a

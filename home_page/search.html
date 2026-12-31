@@ -1,0 +1,33 @@
+---
+layout: default
+title: Search
+permalink: /search/
+---
+<section class="wrap page" id="search-app" data-base="{{ '/' | relative_url }}" data-repository="{{ site.repository }}">
+  <h1>Search</h1>
+  {% include search.html %}
+  <p class="filters">
+    <label><input type="radio" name="kind" value="" checked> Everything</label>
+    <label><input type="radio" name="kind" value="definition"> Definitions</label>
+    <label><input type="radio" name="kind" value="theorem"> Theorems and lemmas</label>
+  </p>
+  <p id="search-scope" hidden>Only results in the chapter <span></span>.
+    <a href="{{ '/search/' | relative_url }}">Search the whole library</a></p>
+  <div id="search-hint">
+    <p>Type a few words from the title or the statement of a result, or part of its Lean name.
+      For example:
+      <a href="?q=LaSalle">LaSalle</a>,
+      <a href="?q=controllability+rank">controllability rank</a>,
+      <a href="?q=input-to-state+stability">input-to-state stability</a>,
+      <a href="?q=log+norm">log norm</a>,
+      <a href="?q=Kalman+filter">Kalman filter</a>,
+      <a href="?q=IsContractingOn">IsContractingOn</a>.</p>
+  </div>
+  <p id="search-status" role="status" aria-live="polite">Loading the index…</p>
+  <ol id="search-results" class="results"></ol>
+  <p><button id="search-more" type="button" hidden>Show more</button></p>
+  <p class="aside"><a id="search-lean-docs" href="{{ '/docs/search.html' | relative_url }}">Search Lean names in the Lean docs</a></p>
+  <noscript><p>This page needs JavaScript. The
+    <a href="{{ '/blueprint/' | relative_url }}">list of theorems</a> works without it.</p></noscript>
+</section>
+<script src="{{ '/assets/js/search.js' | relative_url }}?v={{ site.time | date: '%s' }}"></script>
