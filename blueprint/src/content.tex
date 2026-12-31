@@ -3540,6 +3540,44 @@ origin of a positive monotone system is nondecreasing and bounds the others from
 
 \inputleannode{lem:continuousSystem-cascade-isTrajectoryOn-iff}
 
+\subsection{Change of coordinates}
+
+For an invertible continuous affine map $\varphi(x) = L x + b$, the system in the coordinates
+$z = \varphi(x)$ is $\dot z = L\,F(t, \varphi^{-1}(z), u)$. Trajectories, invariant sets, forward
+completeness, uniqueness of solutions and the state transition map of the two systems correspond.
+A translation shifts an equilibrium to the origin, a linear map is a similarity transformation,
+and the identity onto the space carrying a chosen norm measures the system in that norm.
+
+\inputleannode{def:continuousSystem-map}
+
+\inputleannode{lem:continuousSystem-map-refl}
+
+\inputleannode{lem:continuousSystem-map-map}
+
+\inputleannode{lem:continuousSystem-map-map-symm}
+
+\inputleannode{lem:continuousSystem-forcedBy-map}
+
+\inputleannode{def:continuousSystemWithOutput-map}
+
+\inputleannode{lem:continuousSystem-isTrajectoryOn-map}
+
+\inputleannode{lem:continuousSystem-isTrajectoryOn-map-iff}
+
+\inputleannode{lem:continuousSystem-isForwardInvariant-map-iff}
+
+\inputleannode{lem:continuousSystem-isForwardCompleteOn-map-iff}
+
+\inputleannode{lem:continuousSystem-isForwardComplete-map-iff}
+
+\inputleannode{lem:continuousSystem-hasUniqueSolutionsOn-map-iff}
+
+\inputleannode{lem:continuousSystem-existenceInterval-map}
+
+\inputleannode{lem:continuousSystem-stateTransitionMap-map}
+
+\inputleannode{def:continuousSystem-withVectorNorm}
+
 \section{Discrete time}
 
 \inputleannode{def:discreteSystem}
@@ -4003,6 +4041,44 @@ that stays in a small ball exists for all forward time.
 
 For a time-invariant system forward complete from $C$ at time $0$, each notion may be read at the
 initial time $0$, on solutions defined for all $t \ge 0$.
+
+\section{Change of coordinates}
+
+An invertible continuous affine map distorts distances by bounded factors, so each stability
+notion holds in the coordinates $z = \varphi(x)$ (\cref{def:continuousSystem-map}) exactly when
+it holds in the original ones: the constants change and the notion does not. The notions that
+carry a fixed radius or bound are not included, since that number changes with the coordinates.
+
+\inputleannode{lem:continuousSystem-stableOn-map-iff}
+\inputleannode{lem:continuousSystem-stable-map-iff}
+\inputleannode{lem:continuousSystem-unstableOn-map-iff}
+\inputleannode{lem:continuousSystem-unstable-map-iff}
+\inputleannode{lem:continuousSystem-uniformlyStableOn-map-iff}
+\inputleannode{lem:continuousSystem-uniformlyStable-map-iff}
+\inputleannode{lem:continuousSystem-globallyUniformlyStableOn-map-iff}
+\inputleannode{lem:continuousSystem-globallyUniformlyStable-map-iff}
+\inputleannode{lem:continuousSystem-locallyAsymptoticallyStableOn-map-iff}
+\inputleannode{lem:continuousSystem-locallyAsymptoticallyStable-map-iff}
+\inputleannode{lem:continuousSystem-globallyAsymptoticallyStableOn-map-iff}
+\inputleannode{lem:continuousSystem-globallyAsymptoticallyStable-map-iff}
+\inputleannode{lem:continuousSystem-regionOfAttractionWithin-map}
+\inputleannode{lem:continuousSystem-regionOfAttraction-map}
+\inputleannode{lem:continuousSystem-uniformlyAsymptoticallyStableOn-map-iff}
+\inputleannode{lem:continuousSystem-uniformlyAsymptoticallyStable-map-iff}
+\inputleannode{lem:continuousSystem-globallyUniformlyAsymptoticallyStableOn-map-iff}
+\inputleannode{lem:continuousSystem-globallyUniformlyAsymptoticallyStable-map-iff}
+\inputleannode{lem:continuousSystem-locallyExponentiallyStableOn-map-iff}
+\inputleannode{lem:continuousSystem-locallyExponentiallyStable-map-iff}
+\inputleannode{lem:continuousSystem-globallyExponentiallyStableOn-map-iff}
+\inputleannode{lem:continuousSystem-globallyExponentiallyStable-map-iff}
+\inputleannode{lem:continuousSystem-nonuniformlyExponentiallyStableOn-map-iff}
+\inputleannode{lem:continuousSystem-nonuniformlyExponentiallyStable-map-iff}
+\inputleannode{lem:continuousSystem-globallyExponentiallyStableWithRateOn-map-iff}
+\inputleannode{lem:continuousSystem-globallyExponentiallyStableWithRate-map-iff}
+\inputleannode{lem:continuousSystem-uniformlyBoundedOn-map-iff}
+\inputleannode{lem:continuousSystem-uniformlyBounded-map-iff}
+\inputleannode{lem:continuousSystem-globallyUniformlyBoundedOn-map-iff}
+\inputleannode{lem:continuousSystem-globallyUniformlyBounded-map-iff}
 
 \section{Comparison-function characterizations}
 

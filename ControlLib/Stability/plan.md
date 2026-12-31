@@ -364,20 +364,27 @@ declarations that exist on `main`.
 
 ### Coordinate changes for systems
 
-Khalil, Hespanha and the linear-systems theory change coordinates constantly: shifting an
-equilibrium to the origin ("without loss of generality `x = 0`"), similarity transforms `z = Tx`
-(`A' = TAT⁻¹`, `B' = TB`, `C' = CT⁻¹`; modal and Kalman forms), and later Lyapunov
-transformations `z = T(t)x` and diffeomorphisms.  Today each use is done by hand: Theorem 4.13 is
-stated at the origin and generalized to `x_eq` with an inline shifted system and
-`LocallyExponentiallyStable.of_semiconj`.
+Done for invertible continuous affine maps: `ContinuousSystem.map` (`Systems/CoordinateChange.lean`)
+with trajectories, invariance, forward completeness, uniqueness and the state transition map, and
+every stability notion without a fixed radius or bound, each relative to a set and for the whole
+space (`Stability/Continuous/CoordinateChange.lean`).  `ContinuousSystem.withVectorNorm` is the
+system measured in a chosen norm.  The hand-written transfers elsewhere (for example the
+`VectorNorm` sections of `Contraction/Nonexpansive/Convergence.lean`, the `s` with `hF` pattern in
+the example files, and `LocallyExponentiallyStable.of_semiconj`) can now be replaced one at a time.
 
-Plan, after the audit backlog is down: an affine coordinate change `s.map φ`,
-`φ(x) = Lx + b` with `L : E ≃L[ℝ] E'`, `F'(t, z, u) = L F(t, φ⁻¹ z, u)`; trajectories and
-equilibria correspond; every stability notion transfers both ways (norms distort by at most
-`‖L‖`, `‖L⁻¹‖`), with `of_semiconj` a special case.  Similarity transforms of `ContinuousLTV` and
-`ContinuousLTI` as instances.  Put it in leaf files (`Systems/CoordinateChange.lean`,
-`Stability/Continuous/CoordinateChange.lean`), not in `Systems/Continuous.lean`.  Nonlinear and
-time-varying changes only when a theorem needs them.
+Open:
+
+* Discrete-time systems: `z⁺ = φ(F(k, φ⁻¹ z, u))` makes sense for any bijection `φ`.
+* Similarity transformations of `ContinuousLTV` and `ContinuousLTI` as instances.
+* A nonlinear change of coordinates, `ż = Dφ(φ⁻¹ z) F(t, φ⁻¹ z, u)` for a bijection `φ`, with each
+  result asking for what it uses: `C¹` at the points of a region for trajectories and uniqueness;
+  `φ` and `φ⁻¹` `C¹` everywhere for the notions over all trajectories, for stability, asymptotic
+  stability and local exponential stability; bounded sets to bounded sets for the global uniform
+  notions and boundedness; two linear bounds on the distance to the equilibrium for the global
+  exponential notions.  Statements with these hypotheses were drafted and typecheck.
+* Time-varying changes `z = T(t) x`, and changes defined only on a region.
+* The notions with a fixed radius or bound (`HasUniformConvergenceTimeOn`, the ultimate
+  boundedness notions) transfer for isometries only.
 
 ### `comparison_lemma` asks for its comparison solutions
 
