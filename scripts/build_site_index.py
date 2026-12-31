@@ -6,9 +6,10 @@ Usage (from anywhere):  python3 scripts/build_site_index.py
 Reads the Lean sources and blueprint/src/content.tex as text (it does not run Lean) and writes,
 under home_page/:
 
-* assets/search-index.json  one row per declaration with a `@[blueprint "label" ...]` node: its
-                            title, its statement as HTML with the mathematics left in TeX, its
-                            reference, and where it is in the Lean docs and in the blueprint;
+* assets/search-index.json  one row per public declaration.  With a `@[blueprint "label" ...]`
+                            node: its title, its statement as HTML with the mathematics left in
+                            TeX, its reference, and where it is in the Lean docs and in the
+                            blueprint.  Without one: its docstring as the statement;
 * textbooks/                a page per textbook, from the `Reference:` lines of the docstrings;
 * topics/                   a page per chapter of the blueprint: the Lean files behind each of
                             its sections, with their module docstrings.
@@ -143,6 +144,11 @@ REFERENCE = re.compile(r"^([^*;]+?), \*([^*]+)\* \(([^()]+)\), (.+)$")
 SPACE = re.compile(r"\s*")
 WORD = re.compile(r"[A-Za-z_]+")
 DECLARATION = re.compile(r"(%s)\b[ \t]*([^\s(:{\[]*)" % "|".join(KINDS))
+# A declaration at the start of a line, after attributes that fit on that line: its modifiers,
+# keyword and name.  Instances are left out: they are found by class, not by name.
+LINE_DECLARATION = re.compile(
+    r"^[ \t]*(?:@\[[^\]\n]*\][ \t]*)*((?:(?:%s)\s+)*)(%s)\b[ \t]*([^\s(:{\[]*)"
+    % ("|".join(MODIFIERS), "|".join(k for k in KINDS if k != "instance")), re.M)
 
 
 def split_references(doc):
@@ -173,15 +179,37 @@ def split_references(doc):
     return doc, refs
 
 
+def docstring_before(src, j, attributes):
+    """The docstring that ends just before position `j`, attributes in between skipped."""
+    for attr_start, attr_end in reversed(attributes):
+        if attr_end > j:
+            continue
+        if src[attr_end:j].strip():
+            break
+        j = attr_start
+    close = src.rfind("-/", 0, j)
+    if close < 0 or src[close + 2:j].strip():
+        return ""
+    opening = src.rfind("/--", 0, close)
+    doc = src[opening + 3:close] if opening >= 0 else ""
+    return "" if "-/" in doc else doc  # the comment that ends here is not a docstring
+
+
+def full_name(namespace, short):
+    if short.startswith("_root_."):
+        return short[len("_root_."):]
+    return f"{namespace}.{short}" if namespace else short
+
+
 def parse_file(path, problems):
-    """The blueprint nodes of one Lean file."""
+    """The public declarations of one Lean file: those with a blueprint node, then the others."""
     src = path.read_text(encoding="utf-8")
     rel = path.relative_to(ROOT).as_posix()
     code = mask(src)
     ns_at, wrong = namespaces(code)
     problems += [f"{rel}: {w}" for w in wrong]
     line_of = lambda pos: src.count("\n", 0, pos) + 1
-    rows, attributes = [], []
+    rows, attributes, with_node = [], [], set()
     for m in re.finditer(r"@\[", code):
         start, end = m.start(), attribute_end(code, m.start())
         attributes.append((start, end))
@@ -210,29 +238,16 @@ def parse_file(path, problems):
             problems.append(f"{where}: no declaration after the attribute")
             continue
         kind, short = d.group(1), src[d.start(2):d.end(2)]
+        with_node.add(d.start())
         if "private" in modifiers:
             continue
         if not short:
             problems.append(f"{where}: {kind} without a name")
             continue
-        ns = ns_at[line_of(i) - 1]
-        if short.startswith("_root_."):
-            name = short[len("_root_."):]
-        else:
-            name = f"{ns}.{short}" if ns else short
+        name = full_name(ns_at[line_of(i) - 1], short)
 
         # Before the attribute: other attributes, then the docstring.
-        j = start
-        for attr_start, attr_end in reversed(attributes[:-1]):
-            if src[attr_end:j].strip():
-                break
-            j = attr_start
-        close, doc = src.rfind("-/", 0, j), ""
-        if close >= 0 and not src[close + 2:j].strip():
-            opening = src.rfind("/--", 0, close)
-            doc = src[opening + 3:close] if opening >= 0 else ""
-            if "-/" in doc:  # the comment that ends here is not a docstring
-                doc = ""
+        doc = docstring_before(src, start, attributes[:-1])
         if not doc:
             problems.append(f"{where}: no docstring")
         doc, refs = split_references(" ".join(doc.split()))
@@ -247,6 +262,18 @@ def parse_file(path, problems):
         rows.append(dict(name=name, kind=kind, env=env, file=rel, line=line_of(i), label=label,
                          title=tex_to_text(title), doc=doc,
                          statement=field(attr, "statement"), refs=refs))
+
+    # The public declarations without a node.  They have no label and no title; `docstring` is
+    # what the search shows for them.  A theorem is listed as a lemma: without a node nothing
+    # says it is a main result.
+    for m in LINE_DECLARATION.finditer(code):
+        short = src[m.start(3):m.end(3)]
+        if m.start(2) in with_node or "private" in m.group(1).split() or not short:
+            continue
+        kind, line = m.group(2), line_of(m.start(2))
+        rows.append(dict(name=full_name(ns_at[line - 1], short), kind=kind,
+                         env=KIND_ENV.get(kind, "lemma"), file=rel, line=line,
+                         docstring=docstring_before(src, m.start(), attributes).strip()))
     return rows
 
 
@@ -577,8 +604,9 @@ def list_markup(environment, options, body, notes):
 def statement_html(statement, titles, notes):
     """A LaTeX statement as HTML: <p>, <em>, <ol>, <ul>, <li>, a label <span>, a reference <a>.
 
-    Every character of the source is escaped; these tags are the only markup, and search.js
-    refuses anything else.  Formulas keep their TeX source and delimiters.
+    Every character of the source is escaped; these tags and the <code> of `docstring_html` are
+    the only markup, and search.js refuses anything else.  Formulas keep their TeX source and
+    delimiters.
     """
     held = []
     s = hold_math(without_citation(statement), held)
@@ -595,6 +623,13 @@ def statement_html(statement, titles, notes):
     out = re.sub(r"\s+", " ", out)
     out = re.sub(r"\s+(</(?:p|li|em)>)", r"\1", re.sub(r"(<(?:p|li)>)\s+", r"\1", out))
     return HELD.sub(lambda m: held[int(m.group(1))], out)
+
+
+def docstring_html(doc):
+    """A docstring as HTML: its paragraphs as <p>, `code` as <code>, everything else escaped."""
+    paragraphs = [" ".join(p.split()) for p in re.split(r"\n[ \t]*\n", doc) if p.strip()]
+    return "".join("<p>%s</p>" % re.sub(r"`([^`]+)`", r"<code>\1</code>", escape(p))
+                   for p in paragraphs)
 
 
 def statement_text(markup):
@@ -906,9 +941,10 @@ STOP = {"a", "an", "and", "for", "in", "is", "of", "on", "or", "the", "to", "wit
 
 def main():
     problems = []
-    rows = []
+    rows, plain = [], []   # the declarations with a blueprint node, and the other public ones
     for path in sorted(SRC.rglob("*.lean")):
-        rows += parse_file(path, problems)
+        for r in parse_file(path, problems):
+            (rows if "label" in r else plain).append(r)
     rows.sort(key=lambda r: (r["name"], r["file"], r["line"]))
 
     # Sources of the references, numbered in sorted order.
@@ -943,6 +979,11 @@ def main():
         if r["label"] in pages:
             row["page"] = pages[r["label"]]
         index_rows.append({k: v for k, v in row.items() if v != ""})
+    for r in plain:
+        row = {k: r[k] for k in ("name", "kind", "env", "file", "line")}
+        row["statement"] = docstring_html(r["docstring"])
+        index_rows.append({k: v for k, v in row.items() if v != ""})
+    index_rows.sort(key=lambda row: (row["name"], row["file"], row["line"]))
     index = dict(
         sources=[dict(author=a, title=t, edition=e, slug=slugs[k],
                       page=slugs[k] in BOOK_PAGES)
@@ -966,7 +1007,9 @@ def main():
             problems.append(f"name {name} declared {len(places)} times: {', '.join(places)}")
 
     n_sections = sum(1 for c in chapters for s in c["sections"] if s["title"])
-    print(f"{len(rows)} rows from {len(list(SRC.rglob('*.lean')))} files")
+    print(f"{len(rows)} rows from {len(list(SRC.rglob('*.lean')))} files, and "
+          f"{len(plain)} public declarations without a node "
+          f"({sum(1 for r in plain if not r['docstring'])} of them without a docstring)")
     print(f"{sum(1 for r in rows if r['refs'])} rows with a reference, "
           f"{len(sources)} sources, {len(unparsed)} references not in the standard form")
     print(f"{INDEX.relative_to(ROOT)}: {INDEX.stat().st_size / 1e6:.2f} MB")

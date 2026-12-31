@@ -2,7 +2,8 @@
 //
 // Matching: every word of the query must occur in the title, the Lean name, the statement or the
 // docstring of a result. Words such as "of" and "the" are ignored; words shorter than four
-// letters must match a whole word, longer ones may match part of a word.
+// letters must match a whole word, longer ones may match part of a word. When no result has
+// every word, the results that lack the fewest words are given, each with the words it lacks.
 //
 // Ranking: each word scores in the best field where it occurs (title 8, Lean name 4,
 // statement 2, docstring 1), twice that for a whole-word match; the score of a result is the
@@ -21,7 +22,7 @@ const MATHJAX = "https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js";
 const INLINE_MATH = [["$", "$"], ["\\(", "\\)"]];
 // The only markup a statement may contain: see statement_html in scripts/build_site_index.py.
 const NOT_STATEMENT_MARKUP =
-  /<(?!\/?(?:p|em|ol|ul|li)>|\/(?:span|a)>|ol class="labelled">|span class="label">|a data-ref="[^"<>]*">)/;
+  /<(?!\/?(?:p|em|ol|ul|li|code)>|\/(?:span|a)>|ol class="labelled">|span class="label">|a data-ref="[^"<>]*">)/;
 
 // Lower case, no diacritics, every run of other characters one space ("Grönwall–Bellman" and
 // "gronwall bellman" agree). scripts/build_site_index.py normalises the docstrings the same way.
@@ -45,7 +46,7 @@ function statementText(markup) {
 function prepare(index) {
   index.byLabel = new Map();
   for (const row of index.rows) {
-    index.byLabel.set(row.label, row);
+    if (row.label) index.byLabel.set(row.label, row);
     row.text = {
       title: ` ${normalise(row.title || "")} `,
       name: ` ${nameText(row.name)} `,
@@ -56,10 +57,12 @@ function prepare(index) {
   return index;
 }
 
-function score(row, words) {
+// The score of `row` and the words it lacks; null when it lacks more than `allowed` of them.
+function score(row, words, allowed) {
   let needed = words.filter((w) => !STOP.has(w));
   if (!needed.length) needed = words;
   let total = 0;
+  const missing = [];
   for (const word of needed) {
     let best = 0;
     for (const field of FIELDS) {
@@ -67,7 +70,10 @@ function score(row, words) {
       const quality = text.includes(` ${word} `) ? 2 : word.length >= 4 && text.includes(word) ? 1 : 0;
       best = Math.max(best, quality * WEIGHT[field]);
     }
-    if (!best) return 0;
+    if (!best) {
+      missing.push(word);
+      if (missing.length > allowed || missing.length === needed.length) return null;
+    }
     total += best;
   }
   const phrase = ` ${words.join(" ")} `;
@@ -76,28 +82,37 @@ function score(row, words) {
     if (row.text[field].includes(phrase)) bonus = Math.max(bonus, 3 * WEIGHT[field]);
   }
   if (row.text.title === phrase) bonus += WEIGHT.title;
-  return total / needed.length + bonus;
+  return { score: total / needed.length + bonus, missing };
 }
 
-// Rows matching `query`, best first. `options.kind`: "definition" or "theorem" (everything that
-// is not a definition); `options.chapter`: an entry of `index.chapters`, for its results only.
+// Rows matching `query`, best first, as `{ row, score, missing }`. `missing` is empty: the row
+// has every word. Only when no row has every word, the rows that lack the fewest words are
+// returned, each with the words it lacks in `missing`.
+// `options.kind`: "definition" or "theorem" (everything that is not a definition);
+// `options.chapter`: an entry of `index.chapters`, for its results only.
 function search(index, query, options = {}) {
   const words = normalise(query).split(" ").filter(Boolean);
   if (!words.length) return [];
   const exact = query.trim();
   const { kind, chapter } = options;
-  const found = [];
+  let found = [], allowed = 0;
   for (const row of index.rows) {
     if (chapter && !(row.page >= chapter.first && row.page <= chapter.last)) continue;
     if (kind === "definition" && row.env !== "definition") continue;
     if (kind === "theorem" && row.env === "definition") continue;
-    let best = score(row, words);
-    if (!best) continue;
-    if (row.name === exact || row.name.endsWith("." + exact)) best += 10;
-    found.push({ row, score: best + (BOOST[row.env] || 0) });
+    const hit = score(row, words, found.length ? allowed : Infinity);
+    if (!hit) continue;
+    if (!found.length || hit.missing.length < allowed) {
+      found = [];
+      allowed = hit.missing.length;
+    }
+    if (row.name === exact || row.name.endsWith("." + exact)) hit.score += 10;
+    found.push({ row, score: hit.score + (BOOST[row.env] || 0), missing: hit.missing });
   }
+  // equal scores: the shorter title first, and a result without a title after those with one
+  const length = (hit) => (hit.row.title || "").length || Infinity;
   found.sort((x, y) => y.score - x.score
-    || (x.row.title || "").length - (y.row.title || "").length
+    || (length(x) === length(y) ? 0 : length(x) - length(y))
     || (x.row.name < y.row.name ? -1 : 1));
   return found;
 }
@@ -158,7 +173,7 @@ function page({ index, base, repository }) {
       ` (${s.edition}), `, ...inline(item));
   }
 
-  return function result(row) {
+  return function result({ row, missing }) {
     const source = `https://github.com/${repository}/blob/main/${row.file}#L${row.line}`;
     const item = element("li", {},
       element("h2", {}, element("a", { href: docs(row) }, row.title || row.name), " ",
@@ -171,6 +186,10 @@ function page({ index, base, repository }) {
       element("a", { href: source }, "Source"));
     if (row.page) meta.append(" ", element("a", { href: blueprint(row) }, "Statement and proof sketch"));
     item.append(meta);
+    if (missing.length) {
+      item.append(element("p", { class: "without" }, "Without: ",
+        element("s", {}, missing.join(" "))));
+    }
     return item;
   };
 }
@@ -223,8 +242,8 @@ async function start() {
   let found = [], shown = 0;
   function showMore() {
     const statements = [];
-    for (const { row } of found.slice(shown, shown + PAGE)) {
-      const item = result(row);
+    for (const hit of found.slice(shown, shown + PAGE)) {
+      const item = result(hit);
       statements.push(...item.querySelectorAll(".statement"));
       list.append(item);
     }
@@ -250,8 +269,9 @@ async function start() {
     if (window.MathJax && window.MathJax.typesetClear) window.MathJax.typesetClear();
     list.replaceChildren();
     hint.hidden = Boolean(query);
+    const count = found.length === 1 ? "1 result" : `${found.length} results`;
     status.textContent = !query ? "" : !found.length ? "No results"
-      : found.length === 1 ? "1 result" : `${found.length} results`;
+      : found[0].missing.length ? `No result has every word. ${count} with most of them:` : count;
     showMore();
   }
   let pending;

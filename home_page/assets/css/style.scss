@@ -151,7 +151,7 @@ sub, sup { line-height: 0; }
 .results h2 { margin: 0; font-size: 19px; }
 .results .kind { margin-left: 6px; font-size: 14px; font-weight: 400; color: var(--muted); }
 .results p { margin-top: 6px; font-size: 16px; overflow-wrap: anywhere; }
-.results .reference, .results .meta { font-size: 15px; color: var(--muted); }
+.results .reference, .results .meta, .results .without { font-size: 15px; color: var(--muted); }
 .results .meta code, .results .meta a { margin-right: 10px; }
 #search-status { color: var(--muted); }
 

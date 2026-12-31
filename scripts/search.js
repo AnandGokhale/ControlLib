@@ -7,9 +7,11 @@
 //   node scripts/search.js -n 10 --kind definition input-to-state
 //
 // Prints, for each result, its Lean name, kind, file and line, its title, its statement in English
-// with the mathematics in TeX, and its textbook reference. It searches the declarations that have
-// a blueprint node, in the index written by scripts/build_site_index.py, and writes that index
-// again first when a Lean file is newer than it (a few seconds; Lean is not run).
+// with the mathematics in TeX, and its textbook reference; for a declaration without a blueprint
+// node, its docstring. When no result has every word of the query, it prints the results that lack
+// the fewest words, each with the words it lacks. It searches the public declarations, in the
+// index written by scripts/build_site_index.py, and writes that index again first when a Lean file
+// is newer than it (a few seconds; Lean is not run).
 
 const fs = require("fs");
 const path = require("path");
@@ -97,6 +99,8 @@ function statementLines(markup, index) {
     } else if (part === "</a>") {
       if (linked) line += ` (${linked.name})`;
       linked = null;
+    } else if (part === "<code>" || part === "</code>") {
+      line += "`";
     }
   }
   flush();
@@ -127,12 +131,17 @@ function main() {
   const index = loadIndex();
   const found = search(index, query, { kind });
   if (!found.length) {
-    console.log(`No results for "${query}". Every word must occur in a title, a Lean name, a `
-      + "statement or a docstring: try fewer or other words.");
+    console.log(`No results for "${query}": no title, Lean name, statement or docstring has any `
+      + "of its words.");
     return;
   }
-  for (const { row } of found.slice(0, count)) {
+  if (found[0].missing.length) {
+    console.log(`No result has every word of "${query}". The closest, each with the words it `
+      + "lacks:\n");
+  }
+  for (const { row, missing } of found.slice(0, count)) {
     console.log(`${row.name}  [${row.env}]  ${row.file}:${row.line}`);
+    if (missing.length) console.log(`  (without: ${missing.join(" ")})`);
     if (row.title) console.log(`  ${row.title}`);
     for (const line of statementLines(row.statement || "", index)) console.log(`    ${line}`);
     for (const ref of row.refs || []) console.log(`    ${reference(index, ref)}`);
