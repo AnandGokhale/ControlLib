@@ -3,6 +3,10 @@
 ControlLib is a Lean 4 + Mathlib library for control theory. `CONTRIBUTING.md` describes
 the workflow: statements are approved in an issue before they are proved, and PRs are small.
 
+If you are formalizing a paper in a project that imports ControlLib, follow
+https://anandgokhale.github.io/ControlLib/formalize/ instead. Of this file, only "Writing statements"
+applies to you.
+
 ## Before writing a declaration
 
 - Search this library and Mathlib first. For this library, `node scripts/search.js comparison lemma`

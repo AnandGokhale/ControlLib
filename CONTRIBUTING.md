@@ -10,8 +10,8 @@ A contribution should be:
 2. **From a standard source**, such as a textbook or a well-known paper.
 3. **A basic result** in some field of control theory. Any field is welcome.
 
-Anything else, such as the new results of your own paper, belongs in a library that imports
-ControlLib.
+Anything else, such as the new results of your own paper, belongs in a project that imports
+ControlLib. See [Formalize your paper](https://anandgokhale.github.io/ControlLib/formalize/).
 
 For a larger project, such as formalizing a whole textbook, please contact
 [Anand Gokhale](mailto:anand_gokhale@ucsb.edu).

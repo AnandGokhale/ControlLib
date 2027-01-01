@@ -9,6 +9,7 @@ layout: default
     <p class="actions">
       <a class="button primary" href="{{ '/blueprint/' | relative_url }}">Read the theorems</a>
       <a class="button" href="{{ '/docs/ControlLib.html' | relative_url }}">Browse the Lean library</a>
+      <a class="button" href="{{ '/formalize/' | relative_url }}">Formalize your paper</a>
     </p>
     {% include search.html %}
   </div>
@@ -154,16 +155,4 @@ lake build</code></pre>
   </div>
 </section>
 
-<script>
-  for (const box of document.querySelectorAll(".copyable")) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = "Copy";
-    button.addEventListener("click", async () => {
-      await navigator.clipboard.writeText(box.querySelector("code").textContent);
-      button.textContent = "Copied";
-      setTimeout(() => { button.textContent = "Copy"; }, 2000);
-    });
-    box.append(button);
-  }
-</script>
+{% include copy-buttons.html %}

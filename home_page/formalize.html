@@ -1,0 +1,117 @@
+---
+layout: default
+title: Formalize your paper
+description: Instructions for a coding agent that formalizes a control theory paper in Lean with ControlLib
+permalink: /formalize/
+---
+<section class="wrap page">
+  <h1>Formalize your paper</h1>
+  <p>This page is written for your coding agent. Put your paper in an empty folder, open the agent
+    there, and tell it:</p>
+  <div class="copyable">
+    <pre tabindex="0"><code>Read {{ '/formalize/' | absolute_url }} and do step 1 for Theorem 1 of paper.pdf.</code></pre>
+  </div>
+  <p>You do not need to read Lean. You approve the statement after step 2, by comparing the agent’s
+    LaTeX with your paper.</p>
+
+  <h2>Instructions for the agent</h2>
+  <p>The paper lives in the author’s own project, which imports ControlLib. Do not edit ControlLib.
+    Stop after each step and report to the author.</p>
+
+  <h3>Set up the project</h3>
+  <p>If the folder has no <code>lakefile.toml</code>, create this one.</p>
+  <div class="copyable">
+    <pre tabindex="0"><code>name = "MyPaper"
+defaultTargets = ["MyPaper"]
+
+[[require]]
+name = "ControlLib"
+git = "https://github.com/{{ site.repository }}"
+rev = "main"
+
+[[lean_lib]]
+name = "MyPaper"
+globs = ["Statement", "MyPaper"]</code></pre>
+  </div>
+  <p>Then run this once. Do not run <code>lake update</code> again later: it would change the version
+    of ControlLib.</p>
+  <div class="copyable">
+    <pre tabindex="0"><code>curl -O https://raw.githubusercontent.com/{{ site.repository }}/main/lean-toolchain
+lake update</code></pre>
+  </div>
+
+  <h3>Find what exists</h3>
+  <div class="copyable">
+    <pre tabindex="0"><code>node .lake/packages/ControlLib/scripts/search.js -n 10 smallest eigenvalue
+node .lake/packages/ControlLib/scripts/search.js --kind definition input-to-state</code></pre>
+  </div>
+  <ul>
+    <li>Search for one object at a time, in two or three words.</li>
+    <li>A result marked <code>(without: …)</code> is a partial match. Try other words, then
+      <code>grep</code> in <code>.lake/packages/ControlLib/ControlLib/</code>, before you conclude
+      that something is missing.</li>
+    <li>Each result shows its file. <code>ControlLib/Stability/Continuous/Defs.lean</code> is imported
+      with <code>import ControlLib.Stability.Continuous.Defs</code>.</li>
+    <li>For general mathematics, search Mathlib.</li>
+  </ul>
+
+  <h3>Write the main objects</h3>
+  <p>State results on these objects. Read a definition before you use it. More rules are in the section
+    “Writing statements” of <code>.lake/packages/ControlLib/AGENTS.md</code>.</p>
+  <table>
+    <tr><th>Mathematics</th><th>Lean</th></tr>
+    <tr><td>ẋ = f(x)</td><td><code>ContinuousSystem.autonomousTI f</code></td></tr>
+    <tr><td>ẋ = f(t, x)</td><td><code>ContinuousSystem.autonomousTV f</code></td></tr>
+    <tr><td>ẋ = f(x, u)</td><td><code>ContinuousSystem.controlledTI f</code></td></tr>
+    <tr><td>the system s under the input signal u(t)</td><td><code>s.forcedBy u</code></td></tr>
+    <tr><td>x⁺ = f(x)</td><td><code>DiscreteSystem.autonomousTI f</code></td></tr>
+    <tr><td>x(t) is a trajectory of s on [0, T]</td><td><code>s.IsTrajectoryOn x (Set.Icc 0 T)</code></td></tr>
+    <tr><td>x* is uniformly stable</td><td><code>s.UniformlyStable xs</code></td></tr>
+    <tr><td>x* is globally asymptotically stable</td><td><code>s.GloballyAsymptoticallyStable xs</code></td></tr>
+    <tr><td>x* is globally exponentially stable</td><td><code>s.GloballyExponentiallyStable xs</code></td></tr>
+    <tr><td>s is input-to-state stable about (x*, u*)</td><td><code>s.InputToStateStable xs us</code></td></tr>
+    <tr><td>A is Hurwitz, A is Schur</td><td><code>LinearSystems.IsHurwitz A</code>, <code>LinearSystems.IsSchur A</code></td></tr>
+    <tr><td>a norm N on ℝⁿ other than the default one, and ‖x‖<sub>N</sub></td><td><code>N : VectorNorm ℝ (Fin n → ℝ)</code>, <code>N x</code></td></tr>
+    <tr><td>f has one-sided Lipschitz constant at most −c in N</td><td><code>N.oneSidedLipschitz Set.univ f ≤ ((-c : ℝ) : EReal)</code></td></tr>
+  </table>
+
+  <h3>Step 1: state the theorem</h3>
+  <ol>
+    <li>List everything the theorem relies on: notation, definitions, and assumptions made elsewhere in
+      the paper.</li>
+    <li>Find each item in ControlLib, then in Mathlib. Define only what neither has.</li>
+    <li>Write the definitions and the theorem in <code>Statement.lean</code>, with the paper’s notation
+      and numbering, and <code>sorry</code> as the proof. Write no comments in this file. Check it with
+      <code>lake build Statement</code>.</li>
+    <li>Report each item of the paper, its Lean counterpart and any difference, including what the paper
+      leaves open: norms, time intervals, corner cases.</li>
+    <li>Stop. Ask the author to start step 2 in a new session.</li>
+  </ol>
+
+  <h3>Step 2: translate it back</h3>
+  <p>Do this in a new session that has not seen the paper. Do not open the paper.</p>
+  <ol>
+    <li>Write in LaTeX exactly what <code>Statement.lean</code> says. Read every ControlLib definition it
+      uses and write out what it means. Do not guess from a name.</li>
+    <li>State each theorem with all its hypotheses and nothing added.</li>
+    <li>List what is worth checking: expected hypotheses that are absent, corner cases (division by zero,
+      empty sets, dimension zero, rounding), and the choice of norms and time intervals.</li>
+    <li>Stop. The author compares this with the paper, and either approves the statement or returns to
+      step 1.</li>
+  </ol>
+
+  <h3>Step 3: prove it</h3>
+  <ol>
+    <li>Import <code>Statement.lean</code> in <code>MyPaper.lean</code> and prove the theorem there, under
+      a new name. Follow the steps of the paper’s proof.</li>
+    <li>Do not change the statement. If it is false or needs another hypothesis, stop and show why.</li>
+    <li>Use no <code>sorry</code> and no axioms. If you cannot prove a step, stop and say which one.</li>
+    <li>Apply the theorem to a concrete example, to show that its hypotheses can hold together.</li>
+    <li>Run <code>lake build</code>, and <code>#print axioms</code> on your theorem. It should list at most
+      <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>.</li>
+    <li>List the general lemmas you proved because ControlLib lacks them. The author can
+      <a href="https://github.com/{{ site.repository }}/issues/new/choose">propose them</a> for the
+      library. The results of the paper stay in the paper’s project.</li>
+  </ol>
+</section>
+{% include copy-buttons.html %}
